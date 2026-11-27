@@ -10,7 +10,6 @@
 
 import type { GraphBadge } from "../../../core/provider-model";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
-import { useAppState } from "../../context/state";
 import { useT } from "../../hooks/use-t";
 import { formatRelativeDate } from "../../utils/date";
 import { cachedWidths, chipColumnWidths, ciBadgeCounts } from "../graph-column-widths";
@@ -60,10 +59,8 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
 }
 
 /** Column headers for CI views (replace Author / Date). */
-export function ActionsColumnHeaders(props: Readonly<{ first: number; second: number }>) {
-  const { state } = useAppState();
-  const t = useT();
-  const color = () => (!state.detailFocused() ? t().accent : t().foregroundMuted);
+export function ActionsColumnHeaders(props: Readonly<{ first: number; second: number; color: string }>) {
+  const color = () => props.color;
 
   return (
     <>

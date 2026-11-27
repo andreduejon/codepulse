@@ -1,7 +1,6 @@
 import type { GraphBadge } from "../../../core/provider-model";
 import type { SnykScanResult, SnykSeverity } from "../../../core/snyk/types";
 import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
-import { useAppState } from "../../context/state";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
@@ -101,10 +100,8 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
   );
 }
 
-export function SnykColumnHeaders(props: Readonly<{ first: number; second: number }>) {
-  const { state } = useAppState();
-  const t = useT();
-  const color = () => (!state.detailFocused() ? t().accent : t().foregroundMuted);
+export function SnykColumnHeaders(props: Readonly<{ first: number; second: number; color: string }>) {
+  const color = () => props.color;
 
   return (
     <>

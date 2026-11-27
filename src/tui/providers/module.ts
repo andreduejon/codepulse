@@ -43,7 +43,8 @@ export interface ProviderContext<Adapters, Settings extends SettingsSection> {
 export interface ProviderGraphColumns {
   /** How wide the two columns are for these badges: wide enough for the widest. */
   widths: (badges: ReadonlyMap<string, GraphBadge>) => GraphColumnWidths;
-  Headers: Component<GraphColumnWidths>;
+  /** Its column headers, in the color the graph's header has now (focused, hovered or not). */
+  Headers: Component<GraphColumnWidths & { color: string }>;
   /** A commit's two cells. */
   Cells: Component<{
     sha: string;

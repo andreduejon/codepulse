@@ -748,3 +748,47 @@ test("a left click on the graph's header focuses the graph, as a click on a row 
     setup.renderer.destroy();
   }
 });
+
+test("the graph's header lights up under the mouse while the details have the focus, as their tabs do", async () => {
+  let app!: ReturnType<typeof createAppState>;
+  const theme = createThemeState();
+  const setup = await testRender(
+    () => {
+      app = createAppState(100, 0, 0);
+      app.actions.setDetailFocused(true);
+      return createComponent(ThemeContext.Provider, {
+        value: theme,
+        get children() {
+          return createComponent(AppStateContext.Provider, {
+            value: app,
+            get children() {
+              return createComponent(ColumnHeader, { mouseEnabled: () => true });
+            },
+          });
+        },
+      });
+    },
+    { width: 100, height: 6, useMouse: true, enableMouseMovement: true },
+  );
+  const fg = (label: string) => {
+    const rows = setup.captureCharFrame().split("\n");
+    const y = rows.findIndex(row => row.includes(label));
+    return setup.captureSpans().lines[y]?.spans.find(span => span.text.includes(label))?.fg;
+  };
+  try {
+    await setup.flush();
+    const t = theme.theme();
+    expect(fg("Commit")).toEqual(RGBA.fromHex(t.foregroundMuted));
+    const rows = setup.captureCharFrame().split("\n");
+    const y = rows.findIndex(row => row.includes("Commit"));
+    await setup.mockMouse.moveTo((rows[y]?.indexOf("Commit") ?? 0) + 1, y);
+    await setup.flush();
+    expect(fg("Commit")).toEqual(RGBA.fromHex(t.foreground));
+    expect(fg("Description")).toEqual(RGBA.fromHex(t.foreground));
+    await setup.mockMouse.moveTo(0, 5);
+    await setup.flush();
+    expect(fg("Commit")).toEqual(RGBA.fromHex(t.foregroundMuted));
+  } finally {
+    setup.renderer.destroy();
+  }
+});

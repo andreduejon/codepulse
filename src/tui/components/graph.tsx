@@ -106,6 +106,14 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
   const t = useT();
   const { state } = useAppState();
   const leftPanelFocused = () => !state.detailFocused();
+  const [hovered, setHovered] = createSignal(false);
+  /** As the details' tabs: the accent with the focus, the text color under the mouse, else muted. */
+  const color = () =>
+    leftPanelFocused()
+      ? t().accent
+      : hovered() && props.mouseEnabled?.() !== false
+        ? t().foreground
+        : t().foregroundMuted;
   const providerColumns = useGraphColumns();
   const dimensions = useTerminalDimensions();
 
@@ -115,50 +123,35 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the graph takes the focus from the keyboard with Tab and Esc.
+    // biome-ignore lint/a11y/useKeyWithMouseEvents: hover only lightens the header; the keyboard focus shows in the accent.
     <box
       flexDirection="column"
       width="100%"
       flexShrink={0}
+      onMouseOver={() => setHovered(true)}
+      onMouseOut={() => setHovered(false)}
       onMouseDown={(event: MouseEvent) => {
         if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
         event.preventDefault();
         props.onFocus?.();
       }}
     >
-      <box
-        flexDirection="row"
-        width="100%"
-        border={["top"]}
-        borderStyle="single"
-        borderColor={leftPanelFocused() ? t().accent : t().foregroundMuted}
-      >
+      <box flexDirection="row" width="100%" border={["top"]} borderStyle="single" borderColor={color()}>
         {/* Graph header */}
-        <text
-          flexShrink={0}
-          width={graphWidth()}
-          wrapMode="none"
-          paddingLeft={1}
-          fg={leftPanelFocused() ? t().accent : t().foregroundMuted}
-        >
+        <text flexShrink={0} width={graphWidth()} wrapMode="none" paddingLeft={1} fg={color()}>
           <strong>{"Graph "}</strong>
         </text>
 
         {/* Commit hash */}
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1}>
-          <text wrapMode="none" truncate fg={leftPanelFocused() ? t().accent : t().foregroundMuted}>
+          <text wrapMode="none" truncate fg={color()}>
             <strong>Commit</strong>
           </text>
         </box>
 
         {/* Description (commit message + refs) — box wrapper matches data row structure */}
         <box flexDirection="row" flexGrow={1} flexShrink={1} paddingLeft={1} paddingRight={2}>
-          <text
-            flexGrow={1}
-            flexShrink={1}
-            wrapMode="none"
-            truncate
-            fg={leftPanelFocused() ? t().accent : t().foregroundMuted}
-          >
+          <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={color()}>
             <strong>Description</strong>
           </text>
         </box>
@@ -171,21 +164,21 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
             <>
               {/* Author */}
               <box flexShrink={0} width={AUTHOR_COL_WIDTH} paddingRight={2}>
-                <text wrapMode="none" truncate fg={leftPanelFocused() ? t().accent : t().foregroundMuted}>
+                <text wrapMode="none" truncate fg={color()}>
                   <strong>Author</strong>
                 </text>
               </box>
 
               {/* Date */}
               <box flexShrink={0} width={DATE_COL_WIDTH}>
-                <text wrapMode="none" truncate fg={leftPanelFocused() ? t().accent : t().foregroundMuted}>
+                <text wrapMode="none" truncate fg={color()}>
                   <strong>Date</strong>
                 </text>
               </box>
             </>
           }
         >
-          {columns => <columns.Headers {...columnWidths()} />}
+          {columns => <columns.Headers {...columnWidths()} color={color()} />}
         </Show>
       </box>
       {/* Muted separator below headers */}

@@ -2,7 +2,6 @@ import { openShiftBadgeCounts } from "../../../core/openshift/resources";
 import type { OpenShiftStatus } from "../../../core/openshift/types";
 import type { GraphBadge } from "../../../core/provider-model";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH } from "../../constants";
-import { useAppState } from "../../context/state";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { cachedWidths, FIRST_COLUMN_PADDING } from "../graph-column-widths";
@@ -75,10 +74,8 @@ function OpenShiftChipsColumn(
   );
 }
 
-export function OpenShiftColumnHeaders(props: Readonly<{ first: number; second: number }>) {
-  const { state } = useAppState();
-  const t = useT();
-  const color = () => (!state.detailFocused() ? t().accent : t().foregroundMuted);
+export function OpenShiftColumnHeaders(props: Readonly<{ first: number; second: number; color: string }>) {
+  const color = () => props.color;
 
   return (
     <>
