@@ -30,16 +30,25 @@ async function readCapped(
   return { text: new TextDecoder().decode(Buffer.concat(chunks)), truncated: false };
 }
 
+/** A Git command still running after this says so in the debug log. */
+const GIT_SLOW_MS = 10_000;
+/** A local Git command stops after this; one over the network (`fetch`) after `GIT_NETWORK_TIMEOUT_MS`. */
+const GIT_TIMEOUT_MS = 60_000;
+const GIT_NETWORK_TIMEOUT_MS = 300_000;
+
 /**
  * Shared helper to run a git command and capture its output.
  * With `maxStdoutBytes`, git is stopped once stdout exceeds the cap and `truncated` is set
  * (exitCode then reflects the kill, so callers must check `truncated` first).
+ * A command that hangs (a lock, a slow disk, a hook) says so in the debug log after `slowMs`, and is stopped after
+ * `timeoutMs` as a failure (exit 124, stderr `timed out`), so the app reports it instead of waiting forever.
  */
 export async function runGit(
   repoPath: string,
   args: string[],
   signal?: AbortSignal,
   maxStdoutBytes?: number,
+  limits: { slowMs?: number; timeoutMs?: number } = {},
 ): Promise<{ stdout: string; stderr: string; exitCode: number; truncated?: boolean }> {
   const started = monotonicNow();
   const command = redactDebugValue(`git ${args.join(" ")}`);
@@ -65,21 +74,36 @@ export async function runGit(
 
   let treeCleanup: Promise<unknown> | undefined;
   // Git can spawn credential/network helpers; stop descendants on Windows too.
+  const stop = () => {
+    try {
+      if (process.platform === "win32") {
+        treeCleanup = Bun.spawn(["taskkill.exe", "/PID", String(proc.pid), "/T", "/F"], {
+          stdout: "ignore",
+          stderr: "ignore",
+        }).exited;
+      } else proc.kill();
+    } catch {}
+  };
   if (signal) {
-    const onAbort = () => {
-      try {
-        if (process.platform === "win32") {
-          treeCleanup = Bun.spawn(["taskkill.exe", "/PID", String(proc.pid), "/T", "/F"], {
-            stdout: "ignore",
-            stderr: "ignore",
-          }).exited;
-        } else proc.kill();
-      } catch {}
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-    if (signal.aborted) onAbort();
-    proc.exited.then(() => signal.removeEventListener("abort", onAbort)).catch(() => {});
+    signal.addEventListener("abort", stop, { once: true });
+    if (signal.aborted) stop();
+    proc.exited.then(() => signal.removeEventListener("abort", stop)).catch(() => {});
   }
+  const timeoutMs = limits.timeoutMs ?? (args.includes("fetch") ? GIT_NETWORK_TIMEOUT_MS : GIT_TIMEOUT_MS);
+  let timedOut = false;
+  const slow = setTimeout(
+    () =>
+      addDebugEvent({ source: "Git", message: command, status: "still running", durationMs: monotonicNow() - started }),
+    limits.slowMs ?? GIT_SLOW_MS,
+  );
+  const limit = setTimeout(() => {
+    timedOut = true;
+    stop();
+  }, timeoutMs);
+  const clearTimers = () => {
+    clearTimeout(slow);
+    clearTimeout(limit);
+  };
 
   try {
     const [out, stderr] = await Promise.all([
@@ -87,6 +111,8 @@ export async function runGit(
       new Response(proc.stderr).text(),
     ]);
     await proc.exited;
+    clearTimers();
+    if (timedOut) return timedOutResult(command, started, timeoutMs);
     const exitCode = proc.exitCode ?? 1;
     addDebugEvent({
       source: "Git",
@@ -96,10 +122,19 @@ export async function runGit(
     });
     return { stdout: out.text, stderr, exitCode, truncated: out.truncated };
   } catch {
+    clearTimers();
+    if (timedOut) return timedOutResult(command, started, timeoutMs);
     // Process was killed — pipes may throw
     addDebugEvent({ source: "Git", message: command, status: "aborted", durationMs: monotonicNow() - started });
     return { stdout: "", stderr: "aborted", exitCode: 1 };
   } finally {
+    clearTimers();
     await treeCleanup;
   }
+}
+
+/** A command stopped at its time limit: a failure with its own debug entry. */
+function timedOutResult(command: string, started: number, timeoutMs: number) {
+  addDebugEvent({ source: "Git", message: command, status: "timed out", durationMs: monotonicNow() - started });
+  return { stdout: "", stderr: `${command} timed out after ${Math.round(timeoutMs / 1000)} s`, exitCode: 124 };
 }
