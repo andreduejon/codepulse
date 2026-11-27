@@ -12,7 +12,7 @@ import DiffBlameDialog from "./diff-blame-dialog";
 const descendants = (node: Renderable): Renderable[] =>
   node.getChildren().flatMap(child => [child, ...descendants(child)]);
 
-async function renderDiff(long = false) {
+async function renderDiff(long = false, height = 30) {
   const lines: DiffLine[] = long
     ? Array.from({ length: 200 }, (_, i) => ({
         type: "context",
@@ -75,7 +75,7 @@ async function renderDiff(long = false) {
           </ThemeContext.Provider>
         );
       },
-      { width: 80, height: 30, useMouse: true, enableMouseMovement: true, kittyKeyboard: true },
+      { width: 80, height, useMouse: true, enableMouseMovement: true, kittyKeyboard: true },
     );
     await setup.flush();
   } catch (error) {
@@ -355,6 +355,26 @@ test("native wheel updates the rendered diff window; keyboard scrolling and togg
     expect(d.scrollbox().scrollTop).toBe(0);
     expect(d.frame()).toContain("row-001");
     expect(d.rowTexts()).not.toContain("row-100");
+  } finally {
+    await d.dispose();
+  }
+});
+
+test("a long hunk fills the dialog to its bottom, also when the dialog grows after it opened, without a scroll", async () => {
+  const d = await renderDiff(true, 30);
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      await Bun.sleep(0);
+      await d.flush();
+    }
+  };
+  try {
+    await settle();
+    expect(d.frame()).toContain("row-001");
+    // The terminal grows: the dialog shows more lines at once, drawn without waiting for a scroll.
+    d.resize(80, 80);
+    await settle();
+    expect(d.frame()).toContain("row-058");
   } finally {
     await d.dispose();
   }

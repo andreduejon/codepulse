@@ -311,8 +311,10 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     if (lines.length === 0) return { startIdx: 0, endIdx: 0, topRows: 0, bottomRows: 0 };
 
     const st = scrollTop();
-    // Estimate viewport height: use scrollbox viewport if available, else fallback
-    const vpHeight = scrollboxRef?.viewport.height ?? dialogHeight() - 6;
+    // The rows on screen. The dialog's height is tracked, so a dialog that grows (a taller terminal) draws the lines it
+    // now shows at once; the scrollbox's own height is read without being tracked (0 before its first layout), so it
+    // only ever adds to that.
+    const vpHeight = Math.max(dialogHeight() - 6, scrollboxRef?.viewport.height ?? 0);
 
     // Find first visible line (the line that contains the row at scrollTop)
     const firstVisible = findLineAtRow(offsets, st);
