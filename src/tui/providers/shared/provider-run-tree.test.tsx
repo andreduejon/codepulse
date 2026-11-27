@@ -333,6 +333,30 @@ test("an expanded run whose status changes on auto refresh reloads its jobs", as
   }
 });
 
+test("an expanded run still running reloads its jobs on every auto refresh, also when nothing about it changed", async () => {
+  // Jenkins: a running build's end is its start (its duration is 0 until it ends), so its status line stays the same.
+  const t = await renderTree();
+  try {
+    t.setCursor(1);
+    t.navRef.activateCurrentItem();
+    await t.settle();
+    expect(t.fetchJobs).toHaveBeenCalledTimes(1);
+    t.setRuns([run("in_progress", null, "2026-01-01T00:01:00Z")]);
+    await t.settle();
+    expect(t.fetchJobs).toHaveBeenCalledTimes(2);
+    // A finished run whose jobs are final is not read again.
+    t.setJobs([job("completed", "success", "completed")]);
+    t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
+    await t.settle();
+    expect(t.fetchJobs).toHaveBeenCalledTimes(3);
+    t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
+    await t.settle();
+    expect(t.fetchJobs).toHaveBeenCalledTimes(3);
+  } finally {
+    t.renderer.destroy();
+  }
+});
+
 test("failure first: focusing the tab opens the first failed run with the cursor on its failed job", async () => {
   const [runs] = createSignal([
     { ...run("completed", "success", "2026-01-01T00:01:00Z"), id: "ok", label: "Lint" },

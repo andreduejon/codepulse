@@ -433,8 +433,10 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     );
   };
 
-  // Auto refresh replaces the runs: an expanded run whose status moved reloads its jobs and steps. If its jobs are
-  // still loading, they load again once that request settles (its answer may predate the change).
+  // Auto refresh replaces the runs: an expanded run whose status moved reloads its jobs and steps, and so does one still
+  // running on every refresh (a Jenkins build's status line stays the same while it runs: its end is its start until
+  // it ends, so its next stage would never show). If its jobs are still loading, they load again once that request
+  // settles (its answer may predate the change).
   const runSignatures = opened.runSignatures;
   createEffect(() => {
     const runs = props.runs;
@@ -443,7 +445,8 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
         const signature = `${run.status}:${run.conclusion}:${run.updatedAt}`;
         const previous = runSignatures.get(run.id);
         runSignatures.set(run.id, signature);
-        if (previous === undefined || previous === signature || !expandedRuns().has(run.id)) continue;
+        if (previous === undefined || !expandedRuns().has(run.id)) continue;
+        if (previous === signature && run.status === "completed") continue;
         if (loadingRuns().has(run.id)) reloadAfterLoad.add(run.id);
         else if (loadedRuns().has(run.id)) void loadJobsForRun(run);
       }
