@@ -132,7 +132,13 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                 {/* Graph area: kept behind the dashboard, so it comes back where it was */}
                 <box flexDirection="column" flexGrow={1} paddingBottom={1} visible={!props.dashboard.dashboardShown()}>
                   {/* Sticky column headers - above scrollbox */}
-                  <ColumnHeader />
+                  <ColumnHeader
+                    mouseEnabled={mouseEnabled}
+                    onFocus={() => {
+                      props.commandBar.leave();
+                      actions.setDetailFocused(false);
+                    }}
+                  />
 
                   <GraphView
                     mouseEnabled={mouseEnabled}

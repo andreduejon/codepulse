@@ -11,7 +11,7 @@ import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext, themes } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
 import { OPENSHIFT_GRAPH_COLUMNS } from "../providers/openshift/graph-columns";
-import GraphView from "./graph";
+import GraphView, { ColumnHeader } from "./graph";
 
 test("graph wheel preserves selection; left click selects; modal blocks mouse", async () => {
   let app!: ReturnType<typeof createAppState>;
@@ -700,6 +700,50 @@ test("a terminal made smaller keeps the selected commit on screen", async () => 
       await setup.flush();
     }
     expect(setup.captureCharFrame()).toContain("Commit 39");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a left click on the graph's header focuses the graph, as a click on a row does; not while the mouse is off", async () => {
+  let app!: ReturnType<typeof createAppState>;
+  let mouseEnabled = true;
+  let focused = 0;
+  const setup = await testRender(
+    () => {
+      app = createAppState(100, 0, 0);
+      app.actions.setDetailFocused(true);
+      return createComponent(ThemeContext.Provider, {
+        value: createThemeState(),
+        get children() {
+          return createComponent(AppStateContext.Provider, {
+            value: app,
+            get children() {
+              return createComponent(ColumnHeader, {
+                mouseEnabled: () => mouseEnabled,
+                onFocus: () => {
+                  focused++;
+                },
+              });
+            },
+          });
+        },
+      });
+    },
+    { width: 100, height: 6, useMouse: true },
+  );
+  try {
+    await setup.flush();
+    const rows = setup.captureCharFrame().split("\n");
+    const y = rows.findIndex(row => row.includes("Commit"));
+    const x = rows[y]?.indexOf("Commit") ?? 0;
+    await setup.mockMouse.click(x + 1, y, MouseButtons.RIGHT);
+    expect(focused).toBe(0);
+    await setup.mockMouse.click(x + 1, y);
+    expect(focused).toBe(1);
+    mouseEnabled = false;
+    await setup.mockMouse.click(x + 1, y);
+    expect(focused).toBe(1);
   } finally {
     setup.renderer.destroy();
   }

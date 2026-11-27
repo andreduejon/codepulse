@@ -98,7 +98,11 @@ function budgetedColumnWidths(
   return { first, second: Math.max(base.second, wanted.second - excess) };
 }
 
-export function ColumnHeader() {
+/**
+ * The graph's column headers. A left click on them focuses the graph, as a click on a row does (and as a click on the
+ * details' tabs focuses the details).
+ */
+export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onFocus?: () => void }> = {}) {
   const t = useT();
   const { state } = useAppState();
   const leftPanelFocused = () => !state.detailFocused();
@@ -110,7 +114,17 @@ export function ColumnHeader() {
     budgetedColumnWidths(providerColumns(), state.graphBadges(), dimensions().width, graphWidth());
 
   return (
-    <box flexDirection="column" width="100%" flexShrink={0}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: the graph takes the focus from the keyboard with Tab and Esc.
+    <box
+      flexDirection="column"
+      width="100%"
+      flexShrink={0}
+      onMouseDown={(event: MouseEvent) => {
+        if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
+        event.preventDefault();
+        props.onFocus?.();
+      }}
+    >
       <box
         flexDirection="row"
         width="100%"
