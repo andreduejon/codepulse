@@ -10,7 +10,8 @@ import type { DashboardState } from "../dashboard/use-dashboard";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import { commandBarPlaceholder, commitCountText, filterBadgeLabel, realCommitCount } from "../utils/command-bar-utils";
-import { groupMembersForRepo, repoDisplayName } from "../utils/group-repos";
+import { fitProjectWindow, groupMembersForRepo, repoDisplayName } from "../utils/group-repos";
+import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
 
 interface CommandBarProps {
@@ -92,25 +93,6 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     if (members.length > 0) return members;
     return [{ path: props.currentRepo, group: props.currentGroup, appName: props.currentAppName }];
   });
-  const visibleProjects = createMemo(() => {
-    const members = projectBadges();
-    if (members.length <= 3) return { leftHidden: 0, repos: members, rightHidden: 0 };
-
-    const currentIdx = Math.max(
-      0,
-      members.findIndex(repo => repo.path === props.currentRepo),
-    );
-    const manual = projectWindow();
-    const start =
-      manual?.members === members && manual.currentRepo === props.currentRepo
-        ? manual.start
-        : Math.min(Math.max(currentIdx - 1, 0), members.length - 3);
-    return {
-      leftHidden: start,
-      repos: members.slice(start, start + 3),
-      rightHidden: members.length - start - 3,
-    };
-  });
   /** The dashboard's providers: each a badge in its knot color, which hides or shows its events. */
   const eventSources = createMemo(() => enabledProviders().filter((view): view is EventSource => view !== "dashboard"));
   /** "23 events", or "20 / 23 events" while a provider is hidden, like the graph's highlighted count. */
@@ -142,6 +124,44 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         : [];
     return branches.reduce((width, name) => width + name.length + 3, countText().length + 2);
   };
+  /** What the branch badges and the count may take of the row: what they need, at most 45%. */
+  const rightBudget = () => Math.floor(contentWidth() * 0.45);
+  /**
+   * A branch badge's longest name: a long one shortens so the count beside it stays whole (each badge its name + 2,
+   * one column between them).
+   */
+  const branchMaxLength = () => {
+    const badges = viewingOtherBranch() ? 2 : 1;
+    const room = rightBudget() - (countText().length + 2) - badges * 3;
+    return Math.max(8, Math.floor(room / badges));
+  };
+  /** The project row's room: the row less what the branch badges and the count beside it take (at most 45%). */
+  const projectRoom = () => contentWidth() - Math.min(rightWidth(), rightBudget()) - 2;
+  /**
+   * The projects shown: as many as fit beside the branch and the count, each whole, around the current one or where
+   * the arrows moved the window; the others counted on each side (`◂2`, `3▸`).
+   */
+  const visibleProjects = createMemo(() => {
+    const members = projectBadges();
+    const currentIdx = Math.max(
+      0,
+      members.findIndex(repo => repo.path === props.currentRepo),
+    );
+    const manual = projectWindow();
+    const manualStart = manual?.members === members && manual.currentRepo === props.currentRepo ? manual.start : null;
+    const { start, size } = fitProjectWindow(
+      members.map(repoDisplayName),
+      currentIdx,
+      projectRoom(),
+      manualStart,
+      cellWidth,
+    );
+    return {
+      leftHidden: start,
+      repos: members.slice(start, start + size),
+      rightHidden: members.length - start - size,
+    };
+  });
   const HiddenProjectCount = (badgeProps: { direction: -1 | 1 }) => (
     // biome-ignore lint/a11y/noStaticElementInteractions: TUI projects also support Shift+Left/Right.
     // biome-ignore lint/a11y/useKeyWithMouseEvents: Hover only changes the badge text color.
@@ -163,7 +183,13 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         setProjectWindow({
           members: projectBadges(),
           currentRepo: props.currentRepo,
-          start: Math.max(0, Math.min(visibleProjects().leftHidden + badgeProps.direction, projectBadges().length - 3)),
+          start: Math.max(
+            0,
+            Math.min(
+              visibleProjects().leftHidden + badgeProps.direction,
+              projectBadges().length - visibleProjects().repos.length,
+            ),
+          ),
         });
       }}
     >
@@ -254,7 +280,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           top={wide() ? 2 : 4}
           left={0}
           flexDirection="row"
-          width={wide() ? "45%" : Math.max(0, contentWidth() - rightWidth() - 1)}
+          width={Math.max(0, projectRoom())}
           minWidth={0}
           flexShrink={0}
         >
@@ -424,6 +450,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                   name={checkedOutBranch()}
                   colorIndex={branchColorIndex(checkedOutBranch()) ?? undefined}
                   color={branchColorIndex(checkedOutBranch()) === null ? t().accent : undefined}
+                  maxLength={branchMaxLength()}
                   noShrink
                 />
               }
@@ -433,12 +460,13 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                   name={viewingBranch() ?? ""}
                   colorIndex={branchColorIndex(viewingBranch()) ?? undefined}
                   color={branchColorIndex(viewingBranch()) === null ? t().accent : undefined}
+                  maxLength={branchMaxLength()}
                   noShrink
                 />
                 <text flexShrink={0} wrapMode="none">
                   {" "}
                 </text>
-                <Badge name={checkedOutBranch()} dimmed noShrink />
+                <Badge name={checkedOutBranch()} dimmed maxLength={branchMaxLength()} noShrink />
               </box>
             </Show>
           </Show>

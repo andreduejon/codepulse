@@ -695,3 +695,58 @@ test("on the dashboard: provider badges take the modes' place and filter, the ev
     setup.renderer.destroy();
   }
 });
+
+test("projects that do not fit beside the branch and the count show as many as fit, then how many are hidden", async () => {
+  const app = createAppState(200, 0, 0);
+  app.actions.setCurrentBranch("feature/payments-retry-with-a-long-branch-name");
+  const theme = createThemeState();
+  const names = ["e-ant-backend-service", "e-ant-frontend-application", "e-ant-microservice-gateway"];
+  const repos = names.map(name => ({ path: `/repo/${name}`, group: "e-ant" }));
+  const [width, setWidth] = createSignal(160);
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <AppStateContext.Provider value={app}>
+          <box width={width()}>
+            <CommandBar
+              commandBarMode={() => "idle"}
+              commandBarValue={() => ""}
+              searchInputValue={() => ""}
+              searchFocused={() => false}
+              detailFocused={app.state.detailFocused}
+              onInput={() => {}}
+              mouseEnabled={() => true}
+              knownRepos={repos}
+              currentRepo="/repo/e-ant-backend-service"
+            />
+          </box>
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 160, height: 14 },
+  );
+  const lines = () => setup.captureCharFrame().split("\n");
+  const row = () => lines().find(line => line.includes("0 commits")) ?? "";
+  try {
+    await setup.flush();
+    // Wide enough: all three, no count.
+    for (const name of names) expect(row()).toContain(` ${name} `);
+    expect(row()).not.toMatch(/\d▸/);
+    // Narrower: the current one and those that fit whole, then how many are hidden; the count stays whole.
+    setWidth(100);
+    setup.resize(100, 14);
+    await setup.flush();
+    expect(row()).toContain(" e-ant-backend-service ");
+    expect(row()).toMatch(/ [12]▸ /);
+    expect(row()).toContain(" 0 commits ");
+    // A long branch shortens so the count stays whole beside it.
+    expect(row()).toMatch(/feature\/payments.*… +0 commits/);
+    // No name is cut: each shown one is whole.
+    for (const name of names) {
+      const at = row().indexOf(name.slice(0, 8));
+      if (at >= 0) expect(row()).toContain(name);
+    }
+  } finally {
+    await setup.dispose();
+  }
+});
