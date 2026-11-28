@@ -6,7 +6,7 @@
     │                                                                                                                                         total events                                          21
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······            ├─ ▾ shop-dev                                          5
     │                                                                                                                                         │  ├─ ▾ DockerBuildFailed                              1
-    █                           3447db9   v0.42.0   main   origin/…   shop-pr…   +2  docs: rewrite the RE…   5             ·······            │  │  └─ shop-api-41                              Failed
+    █                           3447db9   v0.42.0   main   origin/…   +2   shop-pr…  docs: rewrite the RE…   5             ·······            │  │  └─ shop-api-41                              Failed
     │                                                                                                                                         │  ├─ ▾ Error                                          1
     │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  ·······        ·······            │  │  └─ shop-api-41-build            ended docker-build
     │ │                                                                                                                                       │  ├─ ▾ BuildFailed                                    1

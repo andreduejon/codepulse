@@ -6,7 +6,7 @@
     │
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······
     │
-    █                           3447db9   v0.42.0   main   origin/…   origin/…   +1  docs: rewrite the REA  ·······        ·······
+    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for   ·······        ·······
     │
     │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  ·······        ·······
     │ │

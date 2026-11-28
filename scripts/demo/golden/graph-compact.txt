@@ -6,7 +6,7 @@
     │
     █                           e6209dd  fea     Details                                              esc close                 Demo Dev       50m ago
     │
-    █                           3447db9   v0     ──────────────────────────────────────────────────────────────     README fo…  Noah Park      1h ago
+    █                           3447db9   v0     ──────────────────────────────────────────────────────────────     rt flow …   Noah Park      1h ago
     │                                                        Files (6)                         Info
     │ █                         6adc455   fe     ──────────────────────────────────────────────────────────────     s): retry…  Mei Chen       6h ago
     │ │                                          total lines changed                                    +267 -5
@@ -53,7 +53,7 @@
     │
     █                           e6209dd  fea     Details                                              esc close                 Demo Dev       50m ago
     │
-    █                           3447db9   v0     ──────────────────────────────────────────────────────────────     README fo…  Noah Park      1h ago
+    █                           3447db9   v0     ──────────────────────────────────────────────────────────────     rt flow …   Noah Park      1h ago
     │                                                        Files (6)                         Info
     │ █                         6adc455   fe     ──────────────────────────────────────────────────────────────     s): retry…  Mei Chen       6h ago
     │ │                                          Branch
@@ -80,10 +80,10 @@
     │ │ │ █─╮                   ae57e03  Mer                                                                                    Mei Chen       6d ago
     │ │ │ │ │                                    ▾ Children (2)
     │ │ │ █ │                   a89a18f  fea       3447db9  main                                                                Mei Chen       6d ago
-    │ │ │ │ │                                      6adc455
+    │ │ │ │ │                                      6adc455  feature/payments-retry-with-a…
     │ │ │ █ │                   52defc5  fea                                                                                    Mei Chen       20. Feb 13:30
-                                                    feature/payments-retry-with-a-really-long-branch-name
-  │
+                                                 ▾ Parents (1)
+  │                                                917f7b3  main
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
   │                                                                  enter copy · ←/→ switch tab · ↑/↓ navigate
   │   customer-notification-service   shop                                                                                                main   86 commits
@@ -100,7 +100,7 @@
     │
     █                           e6209dd  feat(api): add a health endpoint                                                       Demo Dev       50m ago
     │
-    █                           3447db9   v0.42.0   main   origin/main   origin/HEAD   stash (1)  docs: rewrite the README fo…  Noah Park      1h ago
+    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for the new cart flow …   Noah Park      1h ago
     │
     │ █                         6adc455   feature/payments-retry-with-…   origin/feature/payments-retr…  wip(payments): retry…  Mei Chen       6h ago
     │ │

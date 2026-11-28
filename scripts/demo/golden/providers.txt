@@ -6,7 +6,7 @@
     │                                                                                                                                         total workflow runs                                    1
     █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            └─ ▾ CI #812  attempt 2                        51m ago ✗
     │                                                                                                                                            ├─ build                                            ✓
-    █                           3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago               ├─ test                                             ✗
+    █                           3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the R…   2             28m ago               ├─ test                                             ✗
     │                                                                                                                                            │  ├─ Set up job                                    ✓
     │ █                         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry…   1             4h ago                │  ├─ Checkout                                      ✓
     │ │                                                                                                                                          │  ├─ Install dependencies                          ✓
@@ -53,7 +53,7 @@
     │                                                                                                                                         total builds                                           1
     █                           e6209dd  feat(api): add a health endpoint                                    1             46m ago            └─ ▾ main #41                                   2h ago ✗
     │                                                                                                                                            ├─ Checkout                                         ✓
-    █                           3447db9   v0.42.0   main   origin/…   origin/…   +1  docs: rewrite the RE…   1             29m ago               ├─ Build                                            ✓
+    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for…   1             29m ago               ├─ Build                                            ✓
     │                                                                                                                                            ├─ Unit tests                                       ✗
     │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…   1             5h ago                ├─ Publish image to the internal registry           –
     │ │                                                                                                                                          └─ Tests                                            ✗
@@ -100,7 +100,7 @@
     │                                                                                                                                         total resources                                        4
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······            └─ ▾ shop-dev                                          4
     │                                                                                                                                            ├─ Deployments
-    █                           3447db9   v0.42.0   main   origin/…   shop-pr…   +2  docs: rewrite the RE…   5             ·······               │  └─ shop-api                                      ●
+    █                           3447db9   v0.42.0   main   origin/…   +2   shop-pr…  docs: rewrite the RE…   5             ·······               │  └─ shop-api                                      ●
     │                                                                                                                                            ├─ Pods
     │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  ·······        ·······               │  ├─ shop-api-7d9f8-r2m4p                          ✓
     │ │                                                                                                                                          │  └─ shop-api-7d9f8-pull9                          ●
@@ -147,7 +147,7 @@
     │                                                                                                                                         total events                                          21
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······            ├─ ▾ shop-dev                                          5
     │                                                                                                                                         │  ├─ ▾ DockerBuildFailed                              1
-    █                           3447db9   v0.42.0   main   origin/…   shop-pr…   +2  docs: rewrite the RE…   5             ·······            │  │  └─ shop-api-41                              Failed
+    █                           3447db9   v0.42.0   main   origin/…   +2   shop-pr…  docs: rewrite the RE…   5             ·······            │  │  └─ shop-api-41                              Failed
     │                                                                                                                                         │  ├─ ▾ Error                                          1
     │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  ·······        ·······            │  │  └─ shop-api-41-build            ended docker-build
     │ │                                                                                                                                       │  ├─ ▾ BuildFailed                                    1

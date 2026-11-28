@@ -263,7 +263,13 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
           <>
             {/* ══════════════ Info tab ══════════════ */}
             <Show when={activeTab() === "info"}>
-              <DetailRefs commit={c()} row={r()} panelWidth={panelUsableWidth()} getTagForHash={getTagForHash} />
+              <DetailRefs
+                commit={c()}
+                row={r()}
+                panelWidth={panelUsableWidth()}
+                getTagForHash={getTagForHash}
+                mouseEnabled={props.mouseEnabled}
+              />
 
               {/* ── Metadata block (subheaders with copyable values) ── */}
               <text fg={t().accent} wrapMode="none">

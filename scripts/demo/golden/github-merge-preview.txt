@@ -6,7 +6,7 @@
     │                                                                                                                                         total pull requests                                    1
     █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            └─ ▸ PR #123 feat(payments): retry failed pa…  40m ago ◀
     │
-    █                           3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago
+    █                           3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the R…   2             28m ago
     │
     │ █                         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry    1             4h ago
     │ │
@@ -108,7 +108,7 @@
     │                                                                                                                                         total pull requests                                    1
     █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            └─ ▸ PR #123 feat(payments): retry failed pa…  40m ago ◀
     │
-    █◀╮                         3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago
+    █◀╮                         3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the R…   2             28m ago
     │ │
     │ █                         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry    1             4h ago
     │ │
@@ -210,7 +210,7 @@
     │ │                                                                                                                                       total pull requests                                    2
     █ │                         e6209dd  feat(api): add a health endpoint                                    1             45m ago            ├─ ▸ PR #124 release: dev into main             5m ago ◀
     │ │                                                                                                                                       └─ ▸ PR #125 release: dev into release/1.x      5m ago ◀
-    █◀╯                         3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago
+    █◀╯                         3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the R…   2             28m ago
     │
     │ █                         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry…   1             4h ago
     │ │
@@ -312,7 +312,7 @@
     │                 │                                                                                                                       total pull requests                                    2
     █                 │         e6209dd  feat(api): add a health endpoint                                    1             45m ago            ├─ ▸ PR #124 release: dev into main             5m ago ◀
     │                 │                                                                                                                       └─ ▾ PR #125 release: dev into release/1.x      5m ago ◀
-    █                 │         3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago               ├─ dev → release/1.x
+    █                 │         3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the R…   2             28m ago               ├─ dev → release/1.x
     │                 │                                                                                                                          ├─ @ana-lima
     │ █               │         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry…   1             4h ago                ├─ ▾ data/
     │ │               │                                                                                                                          │  ├─ ▾ prices/
@@ -414,7 +414,7 @@
     │               │                                                                                                                         total pull requests                                    1
     █               │           e6209dd  feat(api): add a health endpoint                                    1             45m ago            └─ ▸ PR #119 feat(theme): dark mode             2h ago ◀
     │               │
-    █               │           3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago
+    █               │           3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the R…   2             28m ago
     │               │
     │ █             │           6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry…   1             4h ago
     │ │             │
@@ -516,7 +516,7 @@
     │                                                                                                                                         total pull requests                                    1
     █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            └─ ▾ PR #127 feat(metrics): sales dashboard     3d ago ◀
     │                                                                                                                                            ├─ feature/metrics-dashboard → staging
-    █                           3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago               ├─ @demo-dev
+    █                           3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the R…   2             28m ago               ├─ @demo-dev
     │                                                                                                                                            ├─ ▾ public/vendor/
     │ █                         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry…   1             4h ago                │  └─ chart.min.js                           A  +1 -0
     │ │                                                                                                                                          └─ ▾ src/metrics/

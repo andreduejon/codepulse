@@ -6,7 +6,7 @@
     │                                                                                                                                         total workflow runs                                    2
     █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            ├─ ▸ Deploy to shop-prod with a long workflow… 28m ago ✓
     │                                                                                                                                         └─ ▸ CI #813                                   34m ago ✓
-    █                           3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the RE   2             28m ago
+    █                           3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the RE   2             28m ago
     │
     │ █                         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry…   1             4h ago
     │ │
@@ -53,7 +53,7 @@
     │                                                                                                                                         total pull requests                                    2
     █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            ├─ ▸ PR #124 release: dev into main             5m ago ◀
     │                                                                                                                                         └─ ▸ PR #125 release: dev into release/1.x      5m ago ◀
-    █                           3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago
+    █                           3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the R…   2             28m ago
     │
     │ █                         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry…   1             4h ago
     │ │
@@ -100,7 +100,7 @@
     │ │                                                                                                                                       total pull requests                                    2
     █ │                         e6209dd  feat(api): add a health endpoint                                    1             45m ago            ├─ ▾ PR #124 release: dev into main             5m ago ◀
     │ │                                                                                                                                       │  ├─ dev → main
-    █◀╯                         3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago            │  ├─ @ana-lima
+    █◀╯                         3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the R…   2             28m ago            │  ├─ @ana-lima
     │                                                                                                                                         │  └─ ▾ src/
     │ █                         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry…   1             4h ago             │     ├─ ▾ api/
     │ │                                                                                                                                       │     │  ├─ health.ts                           A +14 -0
@@ -241,7 +241,7 @@
     │ │                                                                                                                                       total pull requests                                    2
     █ │                         e6209dd  feat(api): add a health endpoint                                    1             45m ago            ├─ ▾ PR #124 release: dev into main             5m ago ◀
     │ │                                                                                                                                       │  ├─ dev → main
-    █◀╯                         3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago            │  ├─ @ana-lima
+    █◀╯                         3447db9   v0.42.0   main   origin/ma…   +2   PR #122  docs: rewrite the R…   2             28m ago            │  ├─ @ana-lima
     │                                                                                                                                         │  └─ ▾ src/
     │ █                         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry…   1             4h ago             │     ├─ ▾ api/
     │ │                                                                                                                                       │     │  ├─ health.ts                           A +14 -0

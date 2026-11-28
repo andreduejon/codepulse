@@ -328,6 +328,9 @@ async function renderRefRow(
     unseen?: { sha: string; namespaces: NonNullable<GraphBadge["namespaces"]> };
     /** The provider's own names after the refs, instead of OpenShift's namespaces (GitHub's pull requests). */
     providerRefs?: { name: string; whole?: boolean }[];
+    /** Mouse movement on, for hover and tooltips. */
+    mouse?: boolean;
+    height?: number;
   } = {},
 ) {
   const sha = "f".repeat(40);
@@ -416,7 +419,11 @@ async function renderRefRow(
       });
     },
     // Compact layout (no sidebar): the graph has the full 90 columns.
-    { width: options.width ?? 90, height: 10 },
+    {
+      width: options.width ?? 90,
+      height: options.height ?? 10,
+      ...(options.mouse ? { useMouse: true, enableMouseMovement: true } : {}),
+    },
   );
   await setup.renderOnce();
   return setup;
@@ -788,6 +795,77 @@ test("the graph's header lights up under the mouse while the details have the fo
     await setup.mockMouse.moveTo(0, 5);
     await setup.flush();
     expect(fg("Commit")).toEqual(RGBA.fromHex(t.foregroundMuted));
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("refs and the provider's names each show at most three badges, then a +N in their color with the rest in a tooltip", async () => {
+  const setup = await renderRefRow(
+    [
+      { name: "v1.0.0", type: "tag", isCurrent: false },
+      { name: "v1.1.0", type: "tag", isCurrent: false },
+      { name: "v1.2.0", type: "tag", isCurrent: false },
+      { name: "main", type: "branch", isCurrent: true },
+      { name: "origin/main", type: "remote", isCurrent: false },
+    ],
+    {
+      providerRefs: ["dev", "test", "prod", "qa", "uat"].map(name => ({ name })),
+      width: 200,
+      height: 14,
+      mouse: true,
+    },
+  );
+  try {
+    const lines = () => setup.captureCharFrame().split("\n");
+    const y = lines().findIndex(line => line.includes("Visible"));
+    // The checked-out branch first, then the others in display order; the rest of each kind in its own count.
+    expect(lines()[y]).toMatch(/ v1\.0\.0 {3}v1\.1\.0 {3}main {3}\+2 {3}dev {3}test {3}prod {3}\+2 {2}Visible/);
+    const spans = () => setup.captureSpans().lines[y]?.spans ?? [];
+    const bgOf = (text: string, nth = 0) => spans().filter(span => span.text === text)[nth]?.bg;
+    // The refs' count in the lane's color, as the branch badges; the names' in the provider's.
+    expect(bgOf(" +2 ", 0)).toEqual(bgOf(" main "));
+    expect(bgOf(" +2 ", 1)).toEqual(bgOf(" dev "));
+    expect(bgOf(" +2 ", 0)).not.toEqual(bgOf(" +2 ", 1));
+
+    const hover = async (nth: number) => {
+      const x = [...(lines()[y] ?? "").matchAll(/\+2/g)][nth]?.index ?? -1;
+      await setup.mockMouse.moveTo(x, y);
+      await setup.renderOnce();
+    };
+    await hover(0);
+    expect(lines()[y + 2]).toContain("│  v1.2.0   origin/main  │");
+    // The row stays hovered under its badge.
+    expect(spans().find(span => span.text.includes("Visible"))?.bg).toEqual(
+      RGBA.fromHex(themes["catppuccin-mocha"].backgroundElement),
+    );
+    await setup.mockMouse.moveTo(0, 0);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("origin/main");
+    await hover(1);
+    expect(lines()[y + 2]).toContain("│  qa   uat  │");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a ref badge cut to the row's room shows its whole name under the mouse, in its color", async () => {
+  const name = "feature/a-branch-name-longer-than-thirty-columns";
+  const setup = await renderRefRow([{ name, type: "branch", isCurrent: true }], {
+    width: 200,
+    height: 14,
+    mouse: true,
+  });
+  try {
+    const lines = () => setup.captureCharFrame().split("\n");
+    const y = lines().findIndex(line => line.includes("Visible"));
+    expect(lines()[y]).not.toContain(name);
+    expect(lines()[y]).toContain("feature/a-branch");
+    await setup.mockMouse.moveTo((lines()[y]?.indexOf("feature/a-branch") ?? 0) + 2, y);
+    await setup.renderOnce();
+    expect(lines()[y + 2]).toContain(`│  ${name}  │`);
+    const tip = setup.captureSpans().lines[y + 2]?.spans.find(span => span.text === ` ${name} `)?.bg;
+    expect(tip).toEqual(setup.captureSpans().lines[y]?.spans.find(span => span.text.includes("feature/a-branch"))?.bg);
   } finally {
     setup.renderer.destroy();
   }

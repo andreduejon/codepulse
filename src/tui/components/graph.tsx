@@ -41,6 +41,7 @@ import { formatRelativeDate } from "../utils/date";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
+import { BADGE_NAME_MAX, BADGES_SHOWN_MAX, BadgeTooltip, createBadgeTip } from "./badge-tooltip";
 import { graphCharsToContent } from "./graph-text";
 
 /** Shared graph dimension computations used by ColumnHeader and GraphLine. */
@@ -426,11 +427,17 @@ function GraphLine(
   // and 1 paddingRight after the badge box. Returns 0 when no refs are visible.
   // Ref badge names are capped at 30 characters, and shorter when the row is tight, so the subject keeps
   // MIN_SUBJECT_WIDTH (each badge takes name + 2, one gap between badges and one after them).
-  // When even 8-character badges do not fit, the refs that do not fit collapse into one muted `+N` badge; when not
-  // even one fits beside it, `+N` stands for all of them.
+  // Each kind, the Git refs and the provider's names, shows at most BADGES_SHOWN_MAX; the rest of each go into its own
+  // `+N` (in the lane's color for the refs, the provider's for its names), whose tooltip shows them. When the row is
+  // tight, more go into them, the least important first; when not even one fits, the `+N`s stand for all.
   const refLayout = createMemo(() => {
     const refs = visibleRefs();
-    if (refs.length === 0) return { shown: refs, hidden: 0, maxLength: 30 };
+    const split = (kept: ReadonlySet<RowBadge>) => ({
+      shown: refs.filter(ref => kept.has(ref)),
+      hiddenRefs: refs.filter(ref => !ref.namespace && !kept.has(ref)),
+      hiddenNames: refs.filter(ref => ref.namespace && !kept.has(ref)),
+    });
+    if (refs.length === 0) return { ...split(new Set()), maxLength: BADGE_NAME_MAX };
     const room =
       rowTextRoom(props.terminalWidth(), graphWidth()) -
       columnWidths().first -
@@ -440,28 +447,50 @@ function GraphLine(
     // is about), then the others in display order. Kept badges still render in display order.
     const rank = (badge: RowBadge) => (badge.isCurrent ? 0 : badge.namespace ? 1 : 2);
     const byPriority = [...refs].sort((a, b) => rank(a) - rank(b));
-    const keep = (count: number) => {
-      const kept = new Set(byPriority.slice(0, count));
-      return refs.filter(ref => kept.has(ref));
-    };
-    for (let shown = refs.length; shown >= 1; shown--) {
-      const hidden = refs.length - shown;
-      // `+N` badge: its text + 2, plus one gap.
-      const overflow = hidden > 0 ? `+${hidden}`.length + 3 : 0;
-      const kept = keep(shown);
+    const capped = new Set([
+      ...byPriority.filter(ref => !ref.namespace).slice(0, BADGES_SHOWN_MAX),
+      ...byPriority.filter(ref => ref.namespace).slice(0, BADGES_SHOWN_MAX),
+    ]);
+    const candidates = byPriority.filter(ref => capped.has(ref));
+    // A `+N`: its text + 2, plus one gap.
+    const countWidth = (hidden: number) => (hidden > 0 ? `+${hidden}`.length + 3 : 0);
+    for (let count = candidates.length; count >= 1; count--) {
+      const layout = split(new Set(candidates.slice(0, count)));
+      const overflow = countWidth(layout.hiddenRefs.length) + countWidth(layout.hiddenNames.length);
       // Each shown badge: its name (cut at `cap`) + 2, one gap between badges and one after them. Short names
       // (`dev`) take only their own width, so they are not folded into `+N` for the room a long name would need.
       const needed = (cap: number) =>
-        kept.reduce((sum, ref) => sum + (ref.whole ? cellWidth(ref.name) : Math.min(cellWidth(ref.name), cap)) + 3, 0) +
-        overflow;
-      for (let cap = 30; cap >= 8; cap--) {
-        if (needed(cap) <= room) return { shown: kept, hidden, maxLength: cap };
+        layout.shown.reduce(
+          (sum, ref) => sum + (ref.whole ? cellWidth(ref.name) : Math.min(cellWidth(ref.name), cap)) + 3,
+          0,
+        ) + overflow;
+      for (let cap = BADGE_NAME_MAX; cap >= 8; cap--) {
+        if (needed(cap) <= room) return { ...layout, maxLength: cap };
       }
     }
-    // Not even one shortened badge fits beside `+N`: all refs collapse into it, so the subject keeps its room.
-    return { shown: [], hidden: refs.length, maxLength: 8 };
+    return { ...split(new Set()), maxLength: 8 };
   });
   const refMaxLength = () => refLayout().maxLength;
+  /** A ref badge's look: a provider's name in its color, a ref in its lane's; stash, working tree or muted ones dimmed. */
+  const refColor = (ref: RowBadge) =>
+    ref.namespace ? providerColors(t(), state.activeProviderView(), providerModules).bg : laneColor();
+  const refDimmed = (ref: RowBadge) => ref.type === "stash" || ref.type === "uncommitted" || !!ref.muted || isDimmed();
+  const isCut = (ref: RowBadge) => !ref.whole && cellWidth(ref.name) > refMaxLength();
+  /** A shown ref badge: cut to the row's room; a cut one shows its whole name in a tooltip. */
+  const RefBadge = (badgeProps: { badge: RowBadge }) => (
+    <Badge
+      name={badgeProps.badge.name}
+      color={refColor(badgeProps.badge)}
+      dimmed={refDimmed(badgeProps.badge)}
+      maxLength={badgeProps.badge.whole ? cellWidth(badgeProps.badge.name) : refMaxLength()}
+      noShrink
+      onHover={isCut(badgeProps.badge) ? tipFor(() => [badgeProps.badge]) : undefined}
+    />
+  );
+  /** The hovered `+N` (its refs) or cut badge (itself): its tooltip shows them whole, in their colors. */
+  const refTip = createBadgeTip();
+  const tipFor = (refs: () => RowBadge[]) =>
+    refTip.hover(() => refs().map(ref => ({ name: ref.name, color: refColor(ref), dimmed: refDimmed(ref) })));
 
   const subjectText = () => (isUncommitted() ? "Staged and unstaged changes in working tree" : commit().subject);
 
@@ -506,23 +535,29 @@ function GraphLine(
         <box flexDirection="row" flexGrow={1} flexShrink={1} paddingLeft={1} paddingRight={2}>
           <Show when={visibleRefs().length > 0}>
             <box flexDirection="row" flexShrink={0} gap={1} paddingRight={1}>
-              <For each={refLayout().shown}>
-                {ri => (
-                  <Badge
-                    name={ri.name}
-                    color={
-                      ri.namespace ? providerColors(t(), state.activeProviderView(), providerModules).bg : laneColor()
-                    }
-                    dimmed={ri.type === "stash" || ri.type === "uncommitted" || !!ri.muted || isDimmed()}
-                    maxLength={ri.whole ? cellWidth(ri.name) : refMaxLength()}
-                    noShrink
-                  />
-                )}
-              </For>
-              <Show when={refLayout().hidden > 0}>
-                <Badge name={`+${refLayout().hidden}`} dimmed noShrink />
+              <For each={refLayout().shown.filter(ref => !ref.namespace)}>{ri => <RefBadge badge={ri} />}</For>
+              <Show when={refLayout().hiddenRefs.length > 0}>
+                <Badge
+                  name={`+${refLayout().hiddenRefs.length}`}
+                  color={laneColor()}
+                  dimmed={isDimmed()}
+                  noShrink
+                  onHover={tipFor(() => refLayout().hiddenRefs)}
+                />
+              </Show>
+              <For each={refLayout().shown.filter(ref => ref.namespace)}>{ri => <RefBadge badge={ri} />}</For>
+              <Show when={refLayout().hiddenNames.length > 0}>
+                <Badge
+                  name={`+${refLayout().hiddenNames.length}`}
+                  color={providerColors(t(), state.activeProviderView(), providerModules).bg}
+                  dimmed={isDimmed()}
+                  noShrink
+                  onHover={tipFor(() => refLayout().hiddenNames)}
+                />
               </Show>
             </box>
+            {/* `+N`'s refs, or a cut badge's whole name, in their colors. */}
+            <BadgeTooltip tip={refTip.tip()} mouseEnabled={props.mouseEnabled} />
           </Show>
           {/* Measured like the detail rows: cut with … in terminal columns, and the active subject scrolls. */}
           <ScrollingLabel
