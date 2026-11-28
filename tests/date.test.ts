@@ -5,7 +5,7 @@
  * days, same-year absolute, different-year absolute), and empty string guard.
  */
 import { describe, expect, spyOn, test } from "bun:test";
-import { formatClock, formatDayLabel, formatGraphDate, formatRelativeDate } from "../src/tui/utils/date";
+import { formatClock, formatDate, formatDayLabel, formatGraphDate, formatRelativeDate } from "../src/tui/utils/date";
 
 /** Create an ISO date string offset from now by the given milliseconds. */
 const ago = (ms: number): string => new Date(Date.now() - ms).toISOString();
@@ -197,4 +197,11 @@ describe("formatDayLabel and formatClock", () => {
     expect(formatDayLabel(new Date(2025, 11, 31, 9, 0).getTime(), now)).toBe("Wed, Dec 31, 2025");
     expect(formatClock(new Date(2026, 2, 2, 9, 5).getTime())).toBe("09:05");
   });
+});
+
+test("a full date reads the time on a 24-hour clock, as the graph's dates do", () => {
+  const afternoon = new Date(2026, 8, 11, 13, 26);
+  const morning = new Date(2026, 8, 11, 0, 5);
+  expect(formatDate(afternoon.toISOString())).toBe("Fri, Sep 11, 2026 at 13:26");
+  expect(formatDate(morning.toISOString())).toBe("Fri, Sep 11, 2026 at 00:05");
 });
