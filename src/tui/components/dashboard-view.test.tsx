@@ -46,6 +46,7 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     },
   ];
   const [active] = createSignal(true);
+  const opened: number[] = [];
   const dashboard = createRoot(() =>
     useDashboard({
       app: () => ({ path: "/shop", name: "shop" }),
@@ -57,7 +58,7 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
-        <DashboardView dashboard={dashboard} now={() => NOW} />
+        <DashboardView dashboard={dashboard} now={() => NOW} onRowOpen={() => opened.push(dashboard.cursor())} />
       </ThemeContext.Provider>
     ),
     { width: 100, height: 16, useMouse: true },
@@ -89,11 +90,19 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     );
     expect(scan.indexOf("10:05")).toBe(event.indexOf("10:52"));
     const y = lines.findIndex(line => line.includes("round totals"));
+    await setup.mockMouse.click(
+      30,
+      lines.findIndex(line => line.includes("CI #812")),
+      MouseButtons.LEFT,
+    );
     await setup.mockMouse.click(30, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
-    // A second click opens nothing: the details' first row shows the event in the graph.
+    // A click on another event than the one before only selects: the details' first row shows the event in the graph.
+    expect(opened).toEqual([]);
+    // A double click opens it, as Enter: its details in the compact layout, the event in the graph beside the panel.
     await setup.mockMouse.click(30, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
+    expect(opened).toEqual([dashboard.cursor()]);
   } finally {
     setup.renderer.destroy();
   }

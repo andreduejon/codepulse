@@ -25,6 +25,7 @@ export type Step =
   | { kind: "size"; width: number; height: number }
   | { kind: "advance" }
   | { kind: "click"; target: Target }
+  | { kind: "dblclick"; target: Target }
   | { kind: "hover"; target: Target }
   | { kind: "scroll"; direction: "up" | "down" | "left" | "right"; repeat: number; target: Target | null }
   | { kind: "sleep"; ms: number };
@@ -177,6 +178,7 @@ function parseStep({ text: source, quotedTo }: StepSource): Step {
       return { kind: "size", ...size };
     }
     case "click":
+    case "dblclick":
     case "hover":
       return { kind: command, target: parseTarget(value, source, quotedIn()) };
     case "scroll": {

@@ -144,6 +144,13 @@ export async function play(config: PlayConfig): Promise<number> {
         await setup.mockMouse.click(x, y);
         return settle();
       }
+      case "dblclick": {
+        // Two clicks without settling between: steps settle for longer than a double click may take.
+        const { x, y } = locate(step.target);
+        await setup.mockMouse.click(x, y);
+        await setup.mockMouse.click(x, y);
+        return settle();
+      }
       case "hover": {
         const { x, y } = locate(step.target);
         await setup.mockMouse.moveTo(x, y);

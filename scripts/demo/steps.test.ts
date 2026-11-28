@@ -60,11 +60,14 @@ describe("parsePlay", () => {
 
   test("mouse steps point at text, its nth place, or a cell", () => {
     expect(
-      steps('click:Jenkins click:"previous stage"#2 click:12,3 hover:Console scroll:down*5@Console scroll:up'),
+      steps(
+        'click:Jenkins click:"previous stage"#2 click:12,3 dblclick:Console hover:Console scroll:down*5@Console scroll:up',
+      ),
     ).toEqual([
       { kind: "click", target: { kind: "text", text: "Jenkins", nth: 1 } },
       { kind: "click", target: { kind: "text", text: "previous stage", nth: 2 } },
       { kind: "click", target: { kind: "cell", x: 12, y: 3 } },
+      { kind: "dblclick", target: { kind: "text", text: "Console", nth: 1 } },
       { kind: "hover", target: { kind: "text", text: "Console", nth: 1 } },
       { kind: "scroll", direction: "down", repeat: 5, target: { kind: "text", text: "Console", nth: 1 } },
       { kind: "scroll", direction: "up", repeat: 1, target: null },

@@ -38,6 +38,7 @@ import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
 import type { ProviderGraphColumns } from "../providers/module";
 import { ScrollingLabel } from "../providers/shared/detail-rows";
 import { formatRelativeDate } from "../utils/date";
+import { doubleClicks } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
@@ -728,9 +729,12 @@ export default function GraphView(
     suppressAutoScroll?: () => boolean;
     mouseEnabled?: () => boolean;
     onSelectRow?: (index: number) => void;
+    /** A double click on a row, after it selected the row: its details, as Enter. */
+    onOpenRow?: (index: number) => void;
   }>,
 ) {
   const { state, actions } = useAppState();
+  const isDoubleClick = doubleClicks();
   const t = useT();
   const dimensions = useTerminalDimensions();
 
@@ -917,6 +921,7 @@ export default function GraphView(
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
                     event.preventDefault();
                     props.onSelectRow?.(index());
+                    if (isDoubleClick(row.commit.hash)) props.onOpenRow?.(index());
                   }}
                   viewportOffset={viewportOffset}
                   ancestryActive={() => brightColumnsByHash() !== null}

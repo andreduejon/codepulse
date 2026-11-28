@@ -11,6 +11,7 @@ import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import { formatClock, formatDayLabel } from "../utils/date";
+import { doubleClicks } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { DashboardEventText } from "./dashboard-event-text";
 
@@ -27,8 +28,11 @@ export function DashboardView(
     now?: () => number;
     /** A click on an event: the event list has the keyboard (also on the event already selected). */
     onRowClick?: () => void;
+    /** A double click on an event, after it selected it: as Enter. */
+    onRowOpen?: () => void;
   }>,
 ) {
+  const isDoubleClick = doubleClicks();
   const t = useT();
   const modules = useProviderModules();
   const d = props.dashboard;
@@ -155,9 +159,11 @@ export function DashboardView(
                   onMouseDown={event => {
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false || !selectable()) return;
                     event.preventDefault();
-                    // Like the graph, a click only selects: the details' first row shows the event in the graph.
+                    // Like the graph, a click only selects (the details' first row shows the event in the graph), and a
+                    // double click opens it, as Enter.
                     d.select(index());
                     props.onRowClick?.();
+                    if (isDoubleClick(row.kind === "event" ? row.event.id : row)) props.onRowOpen?.();
                   }}
                 >
                   <Rope row={row} />

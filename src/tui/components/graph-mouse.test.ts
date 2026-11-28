@@ -870,3 +870,70 @@ test("a ref badge cut to the row's room shows its whole name under the mouse, in
     setup.renderer.destroy();
   }
 });
+
+test("a double click on a row selects it and opens its details, as Enter; single clicks, or on two rows, only select", async () => {
+  let app!: ReturnType<typeof createAppState>;
+  const opened: number[] = [];
+  const setup = await testRender(
+    () => {
+      app = createAppState(100, 0, 0);
+      const commits: Commit[] = Array.from({ length: 5 }, (_, index) => ({
+        hash: `${index}`,
+        shortHash: `${index}`,
+        parents: index < 4 ? [`${index + 1}`] : [],
+        subject: `Commit ${index}`,
+        body: "",
+        author: "Author",
+        authorEmail: "author@example.com",
+        authorDate: "2026-01-01T00:00:00Z",
+        committer: "Author",
+        committerEmail: "author@example.com",
+        commitDate: "2026-01-01T00:00:00Z",
+        refs: [],
+      }));
+      app.actions.setGraphRows(buildGraph(commits));
+      app.actions.setCommits(commits);
+      app.actions.setLoading(false);
+      app.actions.setHasMore(false);
+      return createComponent(ThemeContext.Provider, {
+        value: createThemeState(),
+        get children() {
+          return createComponent(AppStateContext.Provider, {
+            value: app,
+            get children() {
+              return createComponent(GraphView, {
+                onSelectRow: index => app.actions.setCursorIndex(index),
+                onOpenRow: index => opened.push(index),
+              });
+            },
+          });
+        },
+      });
+    },
+    { width: 200, height: 14, useMouse: true },
+  );
+  try {
+    await setup.renderOnce();
+    const rowOf = (subject: string) =>
+      setup
+        .captureCharFrame()
+        .split("\n")
+        .findIndex(line => line.includes(subject));
+    const click = async (subject: string) => {
+      await setup.mockMouse.click(40, rowOf(subject));
+      await setup.renderOnce();
+    };
+    await click("Commit 2");
+    expect(app.state.cursorIndex()).toBe(2);
+    expect(opened).toEqual([]);
+    await click("Commit 3"); // Another row: a first click there.
+    expect(opened).toEqual([]);
+    await click("Commit 3");
+    expect(app.state.cursorIndex()).toBe(3);
+    expect(opened).toEqual([3]);
+    await click("Commit 3"); // A third click starts over.
+    expect(opened).toEqual([3]);
+  } finally {
+    setup.renderer.destroy();
+  }
+});

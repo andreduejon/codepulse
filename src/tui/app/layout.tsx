@@ -65,6 +65,15 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
   const dimensions = useTerminalDimensions();
   /** The mouse works on the graph, the dashboard and their panels while no dialog covers them. */
   const mouseEnabled = () => props.dialogs.dialog() == null;
+  /** The selected commit's details, as Enter: focused beside the graph, or the dialog in the compact layout. */
+  const openDetails = () =>
+    openGraphDetails({
+      state,
+      actions,
+      layoutMode: props.layoutMode,
+      setDialog: props.dialogs.setDialog,
+      detailNavRef: props.detail.navRef,
+    });
   const dashboard = () => props.dashboard.dashboard;
   const display = () => props.settings.display();
 
@@ -126,6 +135,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                       dashboard={dashboard()}
                       mouseEnabled={mouseEnabled}
                       onRowClick={() => actions.setDetailFocused(false)}
+                      onRowOpen={props.dashboard.activateDashboard}
                     />
                   </box>
                 </Show>
@@ -143,6 +153,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                   <GraphView
                     mouseEnabled={mouseEnabled}
                     onSelectRow={props.graph.selectRow}
+                    onOpenRow={openDetails}
                     onLoadMore={props.graph.loadMoreData}
                     scrollboxRef={props.graph.setGraphScrollbox}
                     suppressAutoScroll={() => props.session.pendingGraphScrollTop() != null}
@@ -192,14 +203,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                     onClose={props.keys.onEscape}
                     mouseEnabled={mouseEnabled()}
                     onOpenDetails={() => {
-                      if (!mouseEnabled()) return;
-                      openGraphDetails({
-                        state,
-                        actions,
-                        layoutMode: props.layoutMode,
-                        setDialog: props.dialogs.setDialog,
-                        detailNavRef: props.detail.navRef,
-                      });
+                      if (mouseEnabled()) openDetails();
                     }}
                     commandBarMode={props.commandBar.commandBarMode}
                     filterActive={!!state.highlightSet() || !!state.viewingBranch()}

@@ -44,7 +44,8 @@ when started or when an auto-scan branch moves.
 
 In the compact layout (narrower than 180 columns) details open as a dialog: use
 `enter` to open it and `esc` to close it; `→` / `l` do not open it and `←` / `h`
-on the first tab does not close it.
+on the first tab does not close it. With the mouse, a click selects a row and a double click does what `enter`
+does, on the graph's rows and on the Dashboard's events.
 
 Search (`/`) and path filtering (`p`) apply on Enter. Esc cancels without
 changing the current filter. Badge clicks offer the same filtering controls.
