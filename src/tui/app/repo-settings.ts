@@ -1,5 +1,5 @@
 /**
- * The open repository's settings: each provider's, the Dashboard's, the start view, Auto fast-forward, the app's
+ * The open repository's settings: each provider's, the Dashboard's, the start view, Auto fast-forward, tooltips, the app's
  * name and group, and its theme. Read once at startup and again whenever another repository opens; a value the config
  * can't use goes to Debug. The Menu changes them through the setters.
  */
@@ -10,6 +10,7 @@ import type { ProviderView } from "../../core/provider-model";
 import type { ProviderSet } from "../../core/provider-set";
 import {
   type CodepulseConfig,
+  DEFAULT_TOOLTIP_DELAY_MS,
   defaultConfig,
   providerSettings,
   reportConfigWarnings,
@@ -35,6 +36,12 @@ export interface RepoSettings {
   /** Menu → Repository → Preferences → Auto fast-forward: `f` and Auto fetch fast-forward too. */
   autoFastForward: Accessor<boolean>;
   setAutoFastForward: Setter<boolean>;
+  /** Menu → Repository → Preferences → Tooltips: a badge whose text is cut or that counts hidden ones shows the rest. */
+  tooltips: Accessor<boolean>;
+  setTooltips: Setter<boolean>;
+  /** Menu → Repository → Preferences → Tooltip delay (ms): how long the mouse rests before a tooltip opens. */
+  tooltipDelay: Accessor<number>;
+  setTooltipDelay: Setter<number>;
   /** The app's name and group, for the project row and switching within the group. */
   display: Accessor<Pick<CodepulseConfig, "group" | "appName">>;
   setDisplay: Setter<Pick<CodepulseConfig, "group" | "appName">>;
@@ -87,6 +94,8 @@ export function useRepoSettings(opts: {
   const [dashboard, setDashboard] = createSignal(dashboardSettings(startConfig.dashboard));
   const [startView, setStartView] = createSignal<ProviderView>(startConfig.startView ?? "git");
   const [autoFastForward, setAutoFastForward] = createSignal(startConfig.autoFastForward ?? false);
+  const [tooltips, setTooltips] = createSignal(startConfig.tooltips ?? true);
+  const [tooltipDelay, setTooltipDelay] = createSignal(startConfig.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS);
   const [display, setDisplay] = createSignal(opts.port.display(untrack(opts.repoPath)));
   actions.setActiveProviderView(startViewFor(startConfig, providers.definitions));
 
@@ -105,6 +114,8 @@ export function useRepoSettings(opts: {
     setDashboard(dashboardSettings(config.dashboard));
     setStartView(config.startView ?? "git");
     setAutoFastForward(config.autoFastForward ?? false);
+    setTooltips(config.tooltips ?? true);
+    setTooltipDelay(config.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS);
     setDisplay(opts.port.display(path));
     // The theme is per repository; without this a switch keeps the previous repo's theme, and the next settings
     // change saves it into this one. An unknown theme falls back to the default, as at startup.
@@ -127,6 +138,10 @@ export function useRepoSettings(opts: {
     setStartView,
     autoFastForward,
     setAutoFastForward,
+    tooltips,
+    setTooltips,
+    tooltipDelay,
+    setTooltipDelay,
     display,
     setDisplay,
     read,

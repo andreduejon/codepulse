@@ -9,6 +9,7 @@ import { PortsProvider } from "../context/ports-provider";
 import { defaultProviderModules, ProviderModulesContext } from "../context/provider-modules";
 import { AppStateContext, createAppState } from "../context/state";
 import { ThemeContext } from "../context/theme";
+import { TooltipSettingsContext } from "../context/tooltips";
 import { useAncestry } from "../hooks/use-ancestry";
 import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
 import { providerAccent } from "../providers/colors";
@@ -351,25 +352,27 @@ export function AppContent(props: Readonly<AppContentProps>) {
         <GraphColumnsContext.Provider value={providers.graphColumns}>
           <ThemeContext.Provider value={{ ...themeState, theme: providerTheme }}>
             <AppStateContext.Provider value={{ state, actions }}>
-              <AppLayout
-                baseTheme={themeState.theme}
-                layoutMode={layoutMode}
-                repoPath={activeRepoPath}
-                configInfo={props.configInfo}
-                setup={{ visible: setupVisible, onComplete: handleSetupComplete }}
-                session={session}
-                cacheScreenVisible={cacheScreenVisible}
-                settings={settings}
-                providers={providers}
-                dialogs={dialogs}
-                messages={messages}
-                commandBar={commandBar}
-                graph={graph}
-                dashboard={dashboardController}
-                keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
-                run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
-                detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
-              />
+              <TooltipSettingsContext.Provider value={{ enabled: settings.tooltips, delay: settings.tooltipDelay }}>
+                <AppLayout
+                  baseTheme={themeState.theme}
+                  layoutMode={layoutMode}
+                  repoPath={activeRepoPath}
+                  configInfo={props.configInfo}
+                  setup={{ visible: setupVisible, onComplete: handleSetupComplete }}
+                  session={session}
+                  cacheScreenVisible={cacheScreenVisible}
+                  settings={settings}
+                  providers={providers}
+                  dialogs={dialogs}
+                  messages={messages}
+                  commandBar={commandBar}
+                  graph={graph}
+                  dashboard={dashboardController}
+                  keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
+                  run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
+                  detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
+                />
+              </TooltipSettingsContext.Provider>
             </AppStateContext.Provider>
           </ThemeContext.Provider>
         </GraphColumnsContext.Provider>

@@ -41,6 +41,10 @@ interface MenuDialogProps {
   onStartViewChange?: (view: ProviderView) => void;
   autoFastForward?: boolean;
   onAutoFastForwardChange?: (enabled: boolean) => void;
+  tooltips?: boolean;
+  onTooltipsChange?: (enabled: boolean) => void;
+  tooltipDelay?: number;
+  onTooltipDelayChange?: (ms: number) => void;
   onRepoDisplayConfigChange?: (cfg: { group?: string; appName?: string }) => void;
 }
 
@@ -105,6 +109,10 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     onStartViewChange: props.onStartViewChange,
     autoFastForward: () => props.autoFastForward,
     onAutoFastForwardChange: props.onAutoFastForwardChange,
+    tooltips: () => props.tooltips,
+    onTooltipsChange: props.onTooltipsChange,
+    tooltipDelay: () => props.tooltipDelay,
+    onTooltipDelayChange: props.onTooltipDelayChange,
     onRepoDisplayConfigChange: props.onRepoDisplayConfigChange,
   });
 

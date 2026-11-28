@@ -168,5 +168,10 @@ Auto fast-forward** (off by default, saved per repository as
 report a branch that stayed behind. Provider request, cache, and diagnostic behavior is described in
 the [provider guide](providers/README.md).
 
+A badge that is cut (a long branch name) or that counts hidden ones (`◂2`, `3▸` beside the projects) shows the rest
+in a tooltip once the mouse rests on it. **Menu → Repository → Preferences → Tooltips** turns them off (on by
+default, saved per repository as `tooltips`), and **Tooltip delay** sets how long the mouse rests first: 250ms (the
+default), 500ms, 750ms or 1000ms, saved as `tooltipDelayMs`. Both apply at once.
+
 Use `:cache` to inspect storage across repositories. See the [cache guide](cache.md)
 for inactivity cleanup, timer resets, and confirmed repository eviction.

@@ -27,6 +27,18 @@ export const MAX_COUNT_OPTIONS = [10, 20, 50, 100, 200, 500];
 /** Available auto-refresh interval labels. */
 export const INTERVAL_OPTIONS = ["off", "10s", "30s", "60s"];
 
+/** Menu → Preferences → Tooltip delay: how long the mouse rests on a badge before its tooltip opens. */
+export const TOOLTIP_DELAY_MS: Record<string, number> = {
+  "250ms": 250,
+  "500ms": 500,
+  "750ms": 750,
+  "1000ms": 1000,
+};
+
+/** A tooltip delay's label: one of the Menu's, else its milliseconds (a value set in the config file). */
+export const tooltipDelayLabel = (ms: number): string =>
+  Object.entries(TOOLTIP_DELAY_MS).find(([, value]) => value === ms)?.[0] ?? `${ms}ms`;
+
 /** Maps an auto-refresh label to its millisecond value. */
 export const AUTO_REFRESH_MS: Record<string, number> = {
   off: 0,
