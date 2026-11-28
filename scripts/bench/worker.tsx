@@ -90,6 +90,25 @@ async function until(setup: TestSetup, done: (screen: string) => boolean, what: 
   }
 }
 
+/**
+ * Waits until the screen stays the same for `quietMs` (at most `limitMs`): what a switch still loads after its first
+ * screen is then in memory whole, not half-way, so two readings compare the same state.
+ */
+async function settle(setup: TestSetup, quietMs = 200, limitMs = 5_000) {
+  const start = performance.now();
+  let screen = setup.captureCharFrame();
+  let since = performance.now();
+  while (performance.now() - since < quietMs && performance.now() - start < limitMs) {
+    await Bun.sleep(10);
+    await setup.renderOnce();
+    const now = setup.captureCharFrame();
+    if (now !== screen) {
+      screen = now;
+      since = performance.now();
+    }
+  }
+}
+
 /** Mean time of `count` key presses, each rendered. */
 async function perKey(setup: TestSetup, key: string, count: number): Promise<number> {
   const start = performance.now();
@@ -302,27 +321,36 @@ async function dashboard() {
   setup.renderer.destroy();
 }
 
-/** Switching between three apps of a group, again and again: time per switch and the memory that stays. */
+/**
+ * Switching between three apps of a group, again and again: time per switch and the memory that stays. The heap is
+ * read once the app settled after each round there and back; the first round still fills the apps' caches, and one
+ * reading moves a few MB with the collector, so the later rounds' mean is compared with the earlier ones'.
+ */
 async function switching() {
   const names = repos.switching.map((_, index) => `switch-${index}`);
   const { setup } = await startApp(repos.switching[0] ?? "");
   await until(setup, screen => screen.includes(newestSubject(names[0] ?? "")), "the first app");
-  // The group doesn't wrap around: there and back, 0 → 1 → 2 → 1 → 0, three times.
-  const route = [1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1, 0];
+  // The group doesn't wrap around: there and back, 0 → 1 → 2 → 1 → 0, six times.
+  const rounds = 6;
+  const route = Array.from({ length: rounds }, () => [1, 2, 1, 0]).flat();
   const times: number[] = [];
-  let firstRound = 0;
+  const heaps: number[] = [];
   let at = 0;
   for (const [step, next] of route.entries()) {
     setup.mockInput.pressKey(next > at ? "ARROW_RIGHT" : "ARROW_LEFT", { shift: true });
     at = next;
     const name = names[next] ?? "";
     times.push(await until(setup, screen => screen.includes(newestSubject(name)), `switching to ${name}`));
-    // Once each app was shown: what the later switches add stays.
-    if (step === 3) firstRound = memory().heap;
+    if (step % 4 === 3) {
+      await settle(setup);
+      heaps.push(memory().heap);
+    }
   }
   report("app switch to another app of the group", median(times), "ms");
-  const later = reportMemory("after 12 switches between 3 apps");
-  report("switches 5 to 12: JavaScript heap added", later.heap - firstRound, "MB");
+  reportMemory("after 24 switches between 3 apps");
+  const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  // Rounds 2 and 3 against rounds 5 and 6: a leak grows with every round, caches stay.
+  report("switches 13 to 24: JavaScript heap added", mean(heaps.slice(4, 6)) - mean(heaps.slice(1, 3)), "MB");
   setup.renderer.destroy();
 }
 

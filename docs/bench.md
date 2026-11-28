@@ -18,7 +18,7 @@ bun run bench --save       # keep this run as the baseline (scripts/bench/baseli
 | `graph` | the graph view alone: mounting 200 to 2,000 rows and the memory they take, a refresh that brings one new commit, cursor moves, memory kept after 20 refreshes |
 | `app` | the whole app: startup until the graph shows, keys, pages of older commits, memory after five pages |
 | `dashboard` | opening the Dashboard on 1,000 events, keys there, the memory it adds |
-| `switching` | switching between the three apps of a group, the memory twelve switches keep |
+| `switching` | switching between the three apps of a group, the memory later switches add (rounds 5 and 6 against 2 and 3, each read once the app settled) |
 | `log` | a CI log of 20,000 lines: opening it, its memory, `G`, wrapping it (`w`) and its memory, the memory kept after ten more opens |
 
 Memory is read after a full garbage collection: the process (with OpenTUI's native buffers) and the JavaScript heap.
