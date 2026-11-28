@@ -28,6 +28,11 @@ export interface BrightColumns {
    *  itself stay bright (when the ancestry connection uses the commit row's own
    *  connectors rather than a fan-out row). */
   commitHorizontal: Map<string, Set<number>>;
+  /** Per-row-hash: the first of its fan-out rows (above its own line) from which its node column is bright, where the
+   *  ancestry path runs down into the node: 0 when it comes straight down the node's column, the row it joins on when
+   *  it comes from the side. Absent: none, as for the topmost ancestry commit, whose children's lanes join there
+   *  (drawn as junctions, ├, that stay dim). */
+  fanOutNodeFrom: Map<string, number>;
 }
 
 /**
@@ -51,6 +56,7 @@ export function computeBrightColumns(ancestrySet: Set<string>, rows: GraphRow[])
   const fanOutVertical = new Map<string, Set<number>>();
   const fanOutHorizontal = new Map<string, Map<number, Set<number>>>();
   const commitHorizontal = new Map<string, Set<number>>();
+  const fanOutNodeFrom = new Map<string, number>();
 
   const addCol = (hash: string, col: number) => {
     let set = vertical.get(hash);
@@ -112,6 +118,9 @@ export function computeBrightColumns(ancestrySet: Set<string>, rows: GraphRow[])
     const childCol = childRow.nodeColumn;
     const parentCol = parentRow.nodeColumn;
 
+    // Straight down the parent's column: the path runs through all of the parent's fan-out rows into its node.
+    if (childCol === parentCol) fanOutNodeFrom.set(parentRow.commit.hash, 0);
+
     // Intermediate rows: brighten only the child's column if the lane is active.
     // The parent's column on intermediate rows is just that branch's own
     // passthrough — the ancestry path doesn't run through it until the
@@ -164,6 +173,8 @@ export function computeBrightColumns(ancestrySet: Set<string>, rows: GraphRow[])
           );
           if (reachesChild) {
             for (let c = lo; c <= hi; c++) addFoHCol(parentHash, fi, c);
+            // From the row it joins on, the path runs down the node's column into the node.
+            fanOutNodeFrom.set(parentHash, fi);
             foundInFanOut = true;
             break;
           }
@@ -191,29 +202,9 @@ export function computeBrightColumns(ancestrySet: Set<string>, rows: GraphRow[])
     }
   }
 
-  // Leading rows: when the ancestry chain extends beyond the loaded data
-  // upward (the first ancestry node has no loaded first-child — the forward
-  // walk stopped because descendants aren't loaded), the rows above the
-  // first ancestry node should still have the ancestry column brightened.
-  // We detect this by checking whether the lane is active on the row
-  // immediately above the first ancestry node — if so, the lane continues
-  // upward past the loaded boundary.
-  if (ancestryIndices.length > 0) {
-    const firstIdx = ancestryIndices[0];
-    const firstRow = rows[firstIdx];
-    const firstCol = firstRow.nodeColumn;
-    // Only extend if there are rows above AND the lane is active on the row above
-    if (firstIdx > 0 && rows[firstIdx - 1].columns[firstCol]?.active) {
-      for (let r = firstIdx - 1; r >= 0; r--) {
-        const row = rows[r];
-        if (row.columns[firstCol]?.active) {
-          addCol(row.commit.hash, firstCol);
-        } else {
-          break; // lane ended — no need to keep walking
-        }
-      }
-    }
-  }
+  // No leading rows: newer commits are above and always loaded, and the ancestry walks forward through every loaded
+  // first-parent child, so a lane active above the first ancestry commit is another commit's (a child that has it as a
+  // second parent, or a branch passing by), not the path: brightening it drew a line over commits outside the ancestry.
 
   // Trailing rows: when the ancestry chain extends beyond the loaded data
   // (the last ancestry node's first parent is not in the loaded rows), the
@@ -238,5 +229,5 @@ export function computeBrightColumns(ancestrySet: Set<string>, rows: GraphRow[])
     }
   }
 
-  return { vertical, fanOutVertical, fanOutHorizontal, commitHorizontal };
+  return { vertical, fanOutVertical, fanOutHorizontal, commitHorizontal, fanOutNodeFrom };
 }

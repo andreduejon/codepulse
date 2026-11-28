@@ -255,6 +255,9 @@ function GraphLine(
     /** Set of column indices where horizontal glyphs on the commit row itself should
      *  stay bright (ancestry connection via commit-row merge arms, not fan-out rows). */
     brightCommitHorizontals: () => Set<number> | undefined;
+    /** The first fan-out row from which the node's column is bright (the ancestry path running down into the node);
+     *  undefined: none, the rows above the node are its children's lanes joining. */
+    fanOutNodeFrom: () => number | undefined;
   }>,
 ) {
   const t = useT();
@@ -301,8 +304,18 @@ function GraphLine(
   const laneColor = () => getColorForColumn(props.row.nodeColor, t().graphColors);
 
   /** Thin wrapper around the pure `dimGraphChars` function, binding reactive closure values. */
-  const dimChars = (chars: GraphChar[], hBright?: Set<number>, extraVertical?: Set<number>): GraphChar[] => {
+  const dimChars = (
+    chars: GraphChar[],
+    hBright?: Set<number>,
+    extraVertical?: Set<number>,
+    nodeColumnDim = false,
+  ): GraphChar[] => {
     let vBright = props.brightColumns();
+    // A fan-out line the ancestry path doesn't run down: the node's column there is its children's lanes joining.
+    if (nodeColumnDim && vBright?.has(props.row.nodeColumn)) {
+      vBright = new Set(vBright);
+      vBright.delete(props.row.nodeColumn);
+    }
     // Merge extra vertical-bright columns (fan-out rows only) into the set.
     if (extraVertical && extraVertical.size > 0) {
       const merged = new Set(vBright);
@@ -378,15 +391,18 @@ function GraphLine(
     if (!foRows || foRows.length === 0) return [];
     const foHBrightMap = props.brightFanOutHorizontals();
     const foVBright = props.brightFanOutVerticals();
+    const nodeFrom = props.fanOutNodeFrom();
     // The last row stands in for the commit's own row when the commit has no connections: only it draws the block.
     const lastIsCommitRow = canMergeFanOut();
-    return foRows.map((foConnectors, idx) =>
-      dimChars(
-        renderFanOutRow(foConnectors, renderOpts(), props.row.nodeColumn, lastIsCommitRow && idx === foRows.length - 1),
+    return foRows.map((foConnectors, idx) => {
+      const isCommitRow = lastIsCommitRow && idx === foRows.length - 1;
+      return dimChars(
+        renderFanOutRow(foConnectors, renderOpts(), props.row.nodeColumn, isCommitRow),
         foHBrightMap?.get(idx),
         foVBright,
-      ),
-    );
+        !isCommitRow && (nodeFrom === undefined || idx < nodeFrom),
+      );
+    });
   });
 
   // Derive fan-out display: rows above the commit + the commit row's graph content.
@@ -966,6 +982,7 @@ export default function GraphView(
                   brightFanOutVerticals={() => brightColumnsByHash()?.fanOutVertical.get(row.commit.hash)}
                   brightFanOutHorizontals={() => brightColumnsByHash()?.fanOutHorizontal.get(row.commit.hash)}
                   brightCommitHorizontals={() => brightColumnsByHash()?.commitHorizontal.get(row.commit.hash)}
+                  fanOutNodeFrom={() => brightColumnsByHash()?.fanOutNodeFrom.get(row.commit.hash)}
                 />
               );
             }}

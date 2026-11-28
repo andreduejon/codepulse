@@ -109,3 +109,35 @@ test("a cut subject shows whole in a tooltip under the mouse; one that fits has 
     setup.renderer.destroy();
   }
 });
+
+test("in ancestry mode the selected merge's fan-out lines keep their junctions, dim: its children are not its ancestry", async () => {
+  const child = (hash: string): Commit => ({ ...commit(hash), parents: ["d".repeat(40)] });
+  const commits = [child("a"), child("b"), child("c"), { ...commit("d"), parents: [] }];
+  const app = createAppState(100, 0, 0);
+  app.actions.setGraphRows(buildGraph(commits));
+  app.actions.setCommits(commits);
+  app.actions.setLoading(false);
+  app.actions.setHasMore(false);
+  app.actions.setAncestrySet(new Set(["d".repeat(40)]));
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <AppStateContext.Provider value={app}>
+          <GraphView />
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 14 },
+  );
+  try {
+    await setup.renderOnce();
+    const lines = setup.captureCharFrame().split("\n");
+    const node = lines.findIndex(line => line.includes("ddddddd"));
+    // The fan-out line above d's own line (its other one is d's line): a junction where c's lane joins, dim, not a
+    // plain line through it. d's own line keeps its block.
+    expect(lines[node - 1]?.trimStart()).toStartWith("├─┼─╯");
+    expect(lines[node]?.trimStart()).toStartWith("█");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
