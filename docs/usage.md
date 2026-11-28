@@ -179,5 +179,10 @@ row) shows the rest in a tooltip once the mouse rests on it, and so does a commi
 and **Tooltip delay** sets how long the mouse rests first: 250ms (the default), 500ms, 750ms or 1000ms, saved as
 `tooltipDelayMs`. Both apply at once.
 
+A copy (Enter on a copyable value) uses the platform's tool: `pbcopy` on macOS, `clip.exe` on Windows, `wl-copy` or
+`xclip` on Linux. Over SSH it goes through the terminal instead (OSC 52), so it lands in the clipboard of the machine
+in front of you, not the remote one's; the same happens locally when the tool is missing. The terminal has to allow
+it: most do, iTerm2 asks under Settings → General → Selection, and tmux needs `set -g set-clipboard on`.
+
 Use `:cache` to inspect storage across repositories. See the [cache guide](cache.md)
 for inactivity cleanup, timer resets, and confirmed repository eviction.
