@@ -6,9 +6,9 @@
     │                                                                                                                                         total events                                          21
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······            ├─ ▾ shop-dev                                          5
     │                                                                                                                                         │  ├─ ▾ DockerBuildFailed                              1
-    █                           3447db9   v0.42.0   main   origin/…   +2   shop-pr…  docs: rewrite the RE…   5             ·······            │  │  └─ shop-api-41                              Failed
+    █                           3447db9   main   +4   shop-prod  docs: rewrite the README for the new car…   5             ·······            │  │  └─ shop-api-41                              Failed
     │                                                                                                                                         │  ├─ ▾ Error                                          1
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  ·······        ·······            │  │  └─ shop-api-41-build            ended docker-build
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  ·······        ·······            │  │  └─ shop-api-41-build            ended docker-build
     │ │                                                                                                                                       │  ├─ ▾ BuildFailed                                    1
     █─╯                         64ddc8a   shop-test  feat(payments): retry failed payments with exponentia   5   1   3      8   8   5         │  │  └─ shop-api-41                              2h ago
     │                                                                                                                                         │  ├─ ▾ FailedMount                                    1

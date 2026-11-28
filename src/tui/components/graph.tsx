@@ -1,6 +1,7 @@
 import {
   MouseButton,
   type MouseEvent,
+  type Renderable,
   type ScrollBoxRenderable,
   type StyledText,
   type TextRenderable,
@@ -29,7 +30,7 @@ import {
   renderFanOutRow,
   renderGraphRow,
 } from "../graph/render";
-import { edgeMarks, MAX_GRAPH_COLUMNS, sliceGraphToViewport } from "../graph/viewport";
+import { edgeMarks, sliceGraphToViewport } from "../graph/viewport";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
@@ -44,11 +45,18 @@ import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
 import { BADGE_NAME_MAX, BADGES_SHOWN_MAX, BadgeTooltip, createBadgeTip } from "./badge-tooltip";
 import { graphCharsToContent } from "./graph-text";
+import { anchorOf, TextTooltip, type TooltipAnchor } from "./tooltip";
+
+/** A cut subject under the mouse: where it is, and its whole text. */
+interface SubjectTip {
+  anchor: TooltipAnchor;
+  text: string;
+}
 
 /** Shared graph dimension computations used by ColumnHeader and GraphLine. */
-function useGraphDimensions(maxGraphColumns: () => number) {
-  const effectiveGraphColumns = () => Math.min(maxGraphColumns(), MAX_GRAPH_COLUMNS);
-  const viewportActive = () => maxGraphColumns() > MAX_GRAPH_COLUMNS;
+function useGraphDimensions(maxGraphColumns: () => number, laneLimit: () => number) {
+  const effectiveGraphColumns = () => Math.min(maxGraphColumns(), laneLimit());
+  const viewportActive = () => maxGraphColumns() > laneLimit();
   // While scrolling sideways, a 2-character mark column on each side (see `edgeMarks`).
   const graphWidth = () => Math.max(effectiveGraphColumns() * 2 + 1 + (viewportActive() ? 4 : 0), 6);
   return { effectiveGraphColumns, viewportActive, graphWidth };
@@ -56,6 +64,8 @@ function useGraphDimensions(maxGraphColumns: () => number) {
 
 /** The subject keeps at least this many columns before provider columns or ref badges take more. */
 const MIN_SUBJECT_WIDTH = 20;
+/** What the subject keeps of a row's Description column from its ref badges: half of it, and at least 20 columns. */
+const subjectKeeps = (description: number) => Math.max(MIN_SUBJECT_WIDTH, Math.ceil(description / 2));
 /** Provider columns also leave room for one shortened ref badge and a `+N` badge (8 + 3 and `+N` + 3). */
 const MIN_REFS_WIDTH = 16;
 const NO_BADGES = new Map<string, GraphBadge>();
@@ -119,7 +129,10 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
   const providerColumns = useGraphColumns();
   const dimensions = useTerminalDimensions();
 
-  const { graphWidth } = useGraphDimensions(() => state.maxGraphColumns() + (state.mergePreviewSpan()?.extra ? 1 : 0));
+  const { graphWidth } = useGraphDimensions(
+    () => state.maxGraphColumns() + (state.mergePreviewSpan()?.extra ? 1 : 0),
+    state.graphLaneLimit,
+  );
   const columnWidths = () =>
     budgetedColumnWidths(providerColumns(), state.graphBadges(), dimensions().width, graphWidth());
 
@@ -215,6 +228,8 @@ function GraphLine(
     isLast: boolean;
     terminalWidth: () => number;
     onMouseDown: (event: MouseEvent) => void;
+    /** The mouse on this row's subject while it is cut (and off it): the graph's tooltip shows it whole. */
+    onSubjectHover?: (tip: SubjectTip | null) => void;
     mouseEnabled?: () => boolean;
     viewportOffset: () => number;
     /** Whether ancestry highlighting is currently active (any commit selected).
@@ -260,6 +275,7 @@ function GraphLine(
   // A previewed merge's line takes one more column only when every column is taken (never to scroll sideways for).
   const { viewportActive, graphWidth } = useGraphDimensions(
     () => state.maxGraphColumns() + (state.mergePreviewSpan()?.extra ? 1 : 0),
+    state.graphLaneLimit,
   );
 
   const renderOpts = () => {
@@ -330,10 +346,10 @@ function GraphLine(
   const frameRow = (full: GraphChar[], nodeColumn: number | null): GraphChar[] => {
     if (!viewportActive()) return full;
     const offset = props.viewportOffset();
-    const marks = edgeMarks(full, offset, MAX_GRAPH_COLUMNS, state.maxGraphColumns(), nodeColumn, edgeColor());
+    const marks = edgeMarks(full, offset, state.graphLaneLimit(), state.maxGraphColumns(), nodeColumn, edgeColor());
     return [
       ...marks.left,
-      ...sliceGraphToViewport(full, offset, MAX_GRAPH_COLUMNS, props.row, renderOpts()),
+      ...sliceGraphToViewport(full, offset, state.graphLaneLimit(), props.row, renderOpts()),
       ...marks.right,
     ];
   };
@@ -426,8 +442,8 @@ function GraphLine(
   // Width of the ref badges area for this row (variable per row).
   // Each badge renders as " name " (name + 2 spaces), with a gap of 1 between badges
   // and 1 paddingRight after the badge box. Returns 0 when no refs are visible.
-  // Ref badge names are capped at 30 characters, and shorter when the row is tight, so the subject keeps
-  // MIN_SUBJECT_WIDTH (each badge takes name + 2, one gap between badges and one after them).
+  // Ref badge names are capped at 30 characters, and shorter when the row is tight, so the subject keeps half the
+  // Description column, at least MIN_SUBJECT_WIDTH (each badge takes name + 2, one gap between badges and one after).
   // Each kind, the Git refs and the provider's names, shows at most BADGES_SHOWN_MAX; the rest of each go into its own
   // `+N` (in the lane's color for the refs, the provider's for its names), whose tooltip shows them. When the row is
   // tight, more go into them, the least important first; when not even one fits, the `+N`s stand for all.
@@ -439,11 +455,8 @@ function GraphLine(
       hiddenNames: refs.filter(ref => ref.namespace && !kept.has(ref)),
     });
     if (refs.length === 0) return { ...split(new Set()), maxLength: BADGE_NAME_MAX };
-    const room =
-      rowTextRoom(props.terminalWidth(), graphWidth()) -
-      columnWidths().first -
-      columnWidths().second -
-      MIN_SUBJECT_WIDTH;
+    const description = rowTextRoom(props.terminalWidth(), graphWidth()) - columnWidths().first - columnWidths().second;
+    const room = description - subjectKeeps(description);
     // The checked-out branch (or a detached HEAD) keeps its badge first, then the namespaces (what the OpenShift view
     // is about), then the others in display order. Kept badges still render in display order.
     const rank = (badge: RowBadge) => (badge.isCurrent ? 0 : badge.namespace ? 1 : 2);
@@ -494,6 +507,15 @@ function GraphLine(
     refTip.hover(() => refs().map(ref => ({ name: ref.name, color: refColor(ref), dimmed: refDimmed(ref) })));
 
   const subjectText = () => (isUncommitted() ? "Staged and unstaged changes in working tree" : commit().subject);
+  /** A cut subject under the mouse, for the graph's one tooltip; a row that goes (scrolled away) takes its tip along. */
+  let subjectHovered = false;
+  const hoverSubject = (target: Renderable | null) => {
+    subjectHovered = target !== null;
+    props.onSubjectHover?.(target ? { anchor: anchorOf(target), text: subjectText() } : null);
+  };
+  onCleanup(() => {
+    if (subjectHovered) props.onSubjectHover?.(null);
+  });
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: TUI block uses existing keyboard graph navigation, not DOM roles.
@@ -566,6 +588,7 @@ function GraphLine(
             active={!!props.active}
             bold={!!props.active}
             fg={effectiveTextColor()}
+            onHover={hoverSubject}
           />
         </box>
 
@@ -735,6 +758,8 @@ export default function GraphView(
 ) {
   const { state, actions } = useAppState();
   const isDoubleClick = doubleClicks();
+  /** The cut subject under the mouse, whole in one tooltip for all rows. */
+  const [subjectTip, setSubjectTip] = createSignal<SubjectTip | null>(null);
   const t = useT();
   const dimensions = useTerminalDimensions();
 
@@ -770,13 +795,14 @@ export default function GraphView(
     const idx = state.cursorIndex();
     const maxCols = state.maxGraphColumns();
 
-    if (maxCols <= MAX_GRAPH_COLUMNS || idx < 0 || idx >= rows.length) {
+    const limit = state.graphLaneLimit();
+    if (maxCols <= limit || idx < 0 || idx >= rows.length) {
       setViewportOffset(0);
       return;
     }
 
     const nodeCol = rows[idx].nodeColumn;
-    setViewportOffset(prev => computeSingleViewportOffset(prev, nodeCol, MAX_GRAPH_COLUMNS, maxCols));
+    setViewportOffset(prev => computeSingleViewportOffset(prev, nodeCol, limit, maxCols));
   });
 
   /** Scroll the row at `idx` into view (again after the next layout when its lines aren't there yet). */
@@ -917,6 +943,7 @@ export default function GraphView(
                   isLast={index() === state.graphRows().length - 1}
                   terminalWidth={() => dimensions().width}
                   mouseEnabled={props.mouseEnabled}
+                  onSubjectHover={setSubjectTip}
                   onMouseDown={event => {
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
                     event.preventDefault();
@@ -962,6 +989,10 @@ export default function GraphView(
           </Show>
         </Show>
       </box>
+      <TextTooltip
+        anchor={props.mouseEnabled?.() === false ? null : (subjectTip()?.anchor ?? null)}
+        text={subjectTip()?.text ?? ""}
+      />
     </scrollbox>
   );
 }

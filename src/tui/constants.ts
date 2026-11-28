@@ -12,9 +12,13 @@ export const NAV_REPEAT_MIN_MS = 16;
 /** Detail panel width as a fraction of terminal width. */
 export const DETAIL_PANEL_WIDTH_FRACTION = 0.25;
 
-/** Terminal size breakpoints for adaptive layout. */
+/**
+ * Terminal size breakpoints for adaptive layout: narrower than 90 columns (or lower than 30 rows) is too small; from
+ * 90 the layout is narrow, from 135 medium, and from 180 wide, with the details panel beside the graph.
+ */
 export const MIN_TERMINAL_WIDTH = 90;
 export const MIN_TERMINAL_HEIGHT = 30;
+export const MEDIUM_THRESHOLD_WIDTH = 135;
 export const COMPACT_THRESHOLD_WIDTH = 180;
 
 /** Placeholder text shown in columns where the uncommitted node has no real value. */

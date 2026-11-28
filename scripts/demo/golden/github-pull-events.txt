@@ -314,7 +314,7 @@
     │ │                                                                                                                                                                               └─ ▸ PR #125 release: dev into release/1.x      5m ago ◀
     █◀╯                         3447db9   v0.42.0   main   origin/main   +2   PR #122  docs: rewrite the README for the new cart flow 🚀 and expl…   2             28m ago
     │
-    │ █                         6adc455   feature/payments-retry-with-a…   origin/feature/payments-retry…   PR #123  wip(payments): retry policy …   1             4h ago
+    │ █                         6adc455   feature/payments-…   origin/feature/pa…   PR #123  wip(payments): retry policy types                       1             4h ago
     │ │
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, and a subject long enough to need cutting   1             51m ago
     │

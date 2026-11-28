@@ -1,0 +1,111 @@
+import { expect, test } from "bun:test";
+import { testRender } from "@opentui/solid";
+import { buildGraph } from "../../core/git/graph";
+import type { Commit } from "../../core/git/types";
+import { AppStateContext, createAppState } from "../context/state";
+import { createThemeState, ThemeContext } from "../context/theme";
+import { graphLaneLimit } from "../graph/viewport";
+import GraphView from "./graph";
+
+const SUBJECT = "Visible subject words that go on and on for a long while";
+
+const commit = (hash: string, refs: Commit["refs"] = [], subject = SUBJECT): Commit => ({
+  hash: hash.repeat(40),
+  shortHash: hash.repeat(7),
+  parents: [],
+  subject,
+  body: "",
+  author: "Author",
+  authorEmail: "author@example.com",
+  authorDate: "2026-01-01T00:00:00Z",
+  committer: "Author",
+  committerEmail: "author@example.com",
+  commitDate: "2026-01-01T00:00:00Z",
+  refs,
+});
+
+/** The graph alone in a terminal `width` wide (no sidebar), its column sized for `lanes` lanes, at most `limit`. */
+async function render(commits: Commit[], width: number, options: { lanes?: number; limit?: number } = {}) {
+  const app = createAppState(100, 0, 0);
+  app.actions.setGraphRows(buildGraph(commits));
+  app.actions.setCommits(commits);
+  app.actions.setLoading(false);
+  app.actions.setHasMore(false);
+  if (options.lanes) app.actions.setMaxGraphColumns(options.lanes);
+  if (options.limit) app.actions.setGraphLaneLimit(options.limit);
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <AppStateContext.Provider value={app}>
+          <GraphView />
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width, height: 12, useMouse: true, enableMouseMovement: true },
+  );
+  await setup.renderOnce();
+  return setup;
+}
+
+test("the graph shows at most 6 lanes narrower than 135 columns, 9 up to 179 and 12 from 180", () => {
+  expect([90, 134, 135, 179, 180, 300].map(graphLaneLimit)).toEqual([6, 6, 9, 9, 12, 12]);
+});
+
+test("the graph's column is as wide as its lane limit lets it be, with the marks for scrolling sideways", async () => {
+  const commitColumn = async (limit: number) => {
+    const setup = await render([commit("a")], 160, { lanes: 20, limit });
+    try {
+      const row =
+        setup
+          .captureCharFrame()
+          .split("\n")
+          .find(line => line.includes("aaaaaaa")) ?? "";
+      return row.indexOf("aaaaaaa");
+    } finally {
+      setup.renderer.destroy();
+    }
+  };
+  const [six, nine, twelve] = [await commitColumn(6), await commitColumn(9), await commitColumn(12)];
+  // Each lane is 2 columns.
+  expect(nine - six).toBe(6);
+  expect(twelve - nine).toBe(6);
+});
+
+test("ref badges leave the subject at least half of the Description column", async () => {
+  const refs: Commit["refs"] = [
+    { name: "feature/one-long-branch-name", type: "branch", isCurrent: false },
+    { name: "origin/feature/one-long-branch-name", type: "remote", isCurrent: false },
+    { name: "v1.0.0", type: "tag", isCurrent: false },
+  ];
+  // 100 columns: the Description column is 48 wide (100 - padding 4 - graph 6 - hash 9 - 3 - Author 15 - Date 15).
+  const setup = await render([commit("a", refs)], 100);
+  try {
+    const row =
+      setup
+        .captureCharFrame()
+        .split("\n")
+        .find(line => line.includes("aaaaaaa")) ?? "";
+    expect(row).toContain(SUBJECT.slice(0, 23));
+    expect(row).toContain("+2");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a cut subject shows whole in a tooltip under the mouse; one that fits has none", async () => {
+  const setup = await render([commit("a"), commit("b", [], "Short one")], 100);
+  try {
+    const lines = () => setup.captureCharFrame().split("\n");
+    const hover = async (text: string) => {
+      const row = lines().findIndex(line => line.includes(text));
+      await setup.mockMouse.moveTo((lines()[row]?.indexOf(text) ?? 0) + 1, row);
+      await setup.renderOnce();
+    };
+    await hover("Visible subject");
+    expect(setup.captureCharFrame()).toContain(`│ ${SUBJECT} │`);
+    await hover("Short one");
+    expect(setup.captureCharFrame()).not.toContain(SUBJECT);
+  } finally {
+    setup.renderer.destroy();
+  }
+});

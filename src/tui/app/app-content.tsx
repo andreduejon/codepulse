@@ -1,5 +1,5 @@
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
-import { createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import { createDetailMemory } from "../components/detail-memory";
 import type { DetailNavRef } from "../components/detail-types";
@@ -10,6 +10,7 @@ import { defaultProviderModules, ProviderModulesContext } from "../context/provi
 import { AppStateContext, createAppState } from "../context/state";
 import { ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
+import { graphLaneLimit } from "../graph/viewport";
 import { useAncestry } from "../hooks/use-ancestry";
 import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
 import { providerAccent } from "../providers/colors";
@@ -122,6 +123,9 @@ export function AppContent(props: Readonly<AppContentProps>) {
     if (width < COMPACT_THRESHOLD_WIDTH) return "compact";
     return "normal";
   });
+
+  // Before the first frame (a computation runs at once), so the graph never draws with the wrong number of lanes.
+  createComputed(() => actions.setGraphLaneLimit(graphLaneLimit(dimensions().width)));
 
   const dialogs = useDialogHost({ state, layoutMode });
   const { dialog, setDialog, openJobLog, openProviderDialog } = dialogs;

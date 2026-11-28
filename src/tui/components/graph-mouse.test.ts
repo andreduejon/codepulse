@@ -487,7 +487,7 @@ test("a pull request's chip is never shortened: a cut number reads as another, s
     { name: "PR #12346", whole: true },
   ];
   const shown: string[] = [];
-  for (const width of [64, 90, 120]) {
+  for (const width of [64, 90, 150]) {
     const setup = await renderRefRow(refs, { providerRefs: pulls, width });
     try {
       const frame = setup.captureCharFrame();
@@ -811,7 +811,7 @@ test("refs and the provider's names each show at most three badges, then a +N in
     ],
     {
       providerRefs: ["dev", "test", "prod", "qa", "uat"].map(name => ({ name })),
-      width: 200,
+      width: 260,
       height: 14,
       mouse: true,
     },

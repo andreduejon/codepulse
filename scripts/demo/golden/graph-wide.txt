@@ -6,9 +6,9 @@
     │                                                                                                                                         └─ README.md                                    M +35 -2
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
     │
-    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for   Noah Park      1h ago
+    █                           3447db9   v0.42.0   main   +3  docs: rewrite the README for the new cart f  Noah Park      1h ago
     │
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  Mei Chen       6h ago
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago
     │ │
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …  Demo Dev       7h ago
     │
@@ -53,9 +53,9 @@
     │                                                                                                                                         ├─ ▾ src/payments/
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-wit...g-file-name.test.ts A +170 -0
     │                                                                                                                                         │  ├─ gateway.ts                               M   +2 -2
-    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for…  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
+    █                           3447db9   v0.42.0   main   +3  docs: rewrite the README for the new cart …  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
     │ │                                                                                                                                       └─ package.json                                M   +5 -1
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a  Demo Dev       7h ago
     │
@@ -100,9 +100,9 @@
     │                                                                                                                                         ├─ ▾ src/payments/
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-wit...g-file-name.test.ts A +170 -0
     │                                                                                                                                         │  ├─ gateway.ts                               M   +2 -2
-    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for…  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
+    █                           3447db9   v0.42.0   main   +3  docs: rewrite the README for the new cart …  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
     │ │                                                                                                                                       └─ package.json                                M   +5 -1
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a  Demo Dev       7h ago
     │
@@ -194,9 +194,9 @@
     │                                                                                                                                         ├─ ▾ src/payments/
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-wit...g-file-name.test.ts A +170 -0
     │                                                                                                                                         │  ├─ gateway.ts                               M   +2 -2
-    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for…  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
+    █                           3447db9   v0.42.0   main   +3  docs: rewrite the README for the new cart …  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
     │ │                                                                                                                                       └─ package.json                                M   +5 -1
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a  Demo Dev       7h ago
     │
@@ -241,9 +241,9 @@
     │                                                                                                                                          main                                              ↑0 ↓0
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
     │                                                                                                                                         Commit
-    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for…  Noah Park      1h ago             64ddc8a07e61b0859d0645dde49bb4051b24e341
+    █                           3447db9   v0.42.0   main   +3  docs: rewrite the README for the new cart …  Noah Park      1h ago             64ddc8a07e61b0859d0645dde49bb4051b24e341
     │
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  Mei Chen       6h ago             Author
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago             Author
     │ │                                                                                                                                       Demo Dev <demo.dev@demo.invalid>
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a  Demo Dev       7h ago
     │                                                                                                                                         Date
@@ -288,9 +288,9 @@
     │                                                                                                                                         ├─ ▾ src/payments/
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-wit...g-file-name.test.ts A +170 -0
     │                                                                                                                                         │  ├─ gateway.ts                               M   +2 -2
-    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for…  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
+    █                           3447db9   v0.42.0   main   +3  docs: rewrite the README for the new cart …  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
     │ │                                                                                                                                       └─ package.json                                M   +5 -1
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a  Demo Dev       7h ago
     │

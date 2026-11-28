@@ -74,6 +74,8 @@ export interface AppState extends Omit<CoreAppState, "detailFor"> {
   menuTab: Accessor<MenuTab>;
   /** The merge the graph previews (a pull request's, while its tab is open), and where its line runs; null for none. */
   mergePreviewSpan: Accessor<MergePreviewSpan | null>;
+  /** The most lanes the graph shows, for the terminal's width (`graphLaneLimit`); more scroll sideways. */
+  graphLaneLimit: Accessor<number>;
   /** The entry the graph's details put the cursor on for a commit: the Dashboard event "Show in" jumped from. */
   graphDetailTarget: Accessor<{ sha: string; entry: string } | null>;
 }
@@ -83,6 +85,7 @@ export interface AppActions extends Omit<CoreAppActions, "detailFor"> {
   setDetailCursorShortcut: (shortcut: CursorShortcut) => void;
   setMenuTab: (tab: MenuTab) => void;
   setMergePreview: (preview: MergePreview | null) => void;
+  setGraphLaneLimit: (limit: number) => void;
   setGraphDetailTarget: (target: { sha: string; entry: string } | null) => void;
 }
 
@@ -174,6 +177,8 @@ export function createAppState(
   const [loading, setLoading] = createSignal(true);
   const [showAllBranches, setShowAllBranches] = createSignal(initialShowAllBranches);
   const [maxGraphColumns, setMaxGraphColumns] = createSignal(0);
+  /** The most lanes the graph shows (see `graphLaneLimit`): the terminal's width sets it. */
+  const [graphLaneLimit, setGraphLaneLimit] = createSignal(MAX_GRAPH_COLUMNS);
   const [maxCount, setMaxCount] = createSignal(initialMaxCount);
   const [autoRefreshInterval, setAutoRefreshInterval] = createSignal(
     initialAutoRefreshInterval ?? DEFAULT_AUTO_REFRESH_INTERVAL,
@@ -222,10 +227,10 @@ export function createAppState(
   // (mutual exclusion enforced by the keyboard handler / command dispatch).
 
   const highlightMode = createMemo(() => highlightModeOf(ancestrySet(), pathMatchSet(), searchQuery()));
-  // After graphRows, maxGraphColumns and mergePreview (a memo runs at once: AGENTS.md rule 1).
+  // After graphRows, maxGraphColumns, graphLaneLimit and mergePreview (a memo runs at once: AGENTS.md rule 1).
   // An equal span keeps its object: new rows (a page, a refresh) redraw no line for it.
   const mergePreviewSpan = createMemo(
-    () => spanOf(graphRows(), mergePreview(), maxGraphColumns(), MAX_GRAPH_COLUMNS),
+    () => spanOf(graphRows(), mergePreview(), maxGraphColumns(), graphLaneLimit()),
     null,
     { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
@@ -287,6 +292,7 @@ export function createAppState(
     showAllBranches,
     searchQuery,
     maxGraphColumns,
+    graphLaneLimit,
     maxCount,
     autoRefreshInterval,
     autoFetchInterval,
@@ -346,6 +352,7 @@ export function createAppState(
     setStashByParent,
     setError,
     setMaxGraphColumns,
+    setGraphLaneLimit,
     setMaxCount,
     setAutoRefreshInterval,
     setAutoFetchInterval,

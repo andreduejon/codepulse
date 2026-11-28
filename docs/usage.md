@@ -47,6 +47,10 @@ In the compact layout (narrower than 180 columns) details open as a dialog: use
 on the first tab does not close it. With the mouse, a click selects a row and a double click does what `enter`
 does, on the graph's rows and on the Dashboard's events.
 
+The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
+more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the
+Description column, folding the rest into `+N`.
+
 Search (`/`) and path filtering (`p`) apply on Enter. Esc cancels without
 changing the current filter. Badge clicks offer the same filtering controls.
 Normal clears highlighting without changing branch perspective.
@@ -169,10 +173,11 @@ Auto fast-forward** (off by default, saved per repository as
 report a branch that stayed behind. Provider request, cache, and diagnostic behavior is described in
 the [provider guide](providers/README.md).
 
-A badge that is cut (a long branch name) or that counts hidden ones (`◂2`, `3▸` beside the projects) shows the rest
-in a tooltip once the mouse rests on it. **Menu → Repository → Preferences → Tooltips** turns them off (on by
-default, saved per repository as `tooltips`), and **Tooltip delay** sets how long the mouse rests first: 250ms (the
-default), 500ms, 750ms or 1000ms, saved as `tooltipDelayMs`. Both apply at once.
+A badge that is cut (a long branch name) or that counts hidden ones (`◂2`, `3▸` beside the projects, `+N` in a graph
+row) shows the rest in a tooltip once the mouse rests on it, and so does a commit's cut subject in the graph.
+**Menu → Repository → Preferences → Tooltips** turns them off (on by default, saved per repository as `tooltips`),
+and **Tooltip delay** sets how long the mouse rests first: 250ms (the default), 500ms, 750ms or 1000ms, saved as
+`tooltipDelayMs`. Both apply at once.
 
 Use `:cache` to inspect storage across repositories. See the [cache guide](cache.md)
 for inactivity cleanup, timer resets, and confirmed repository eviction.

@@ -1,9 +1,11 @@
 import type { BoxRenderable, Renderable } from "@opentui/core";
 import { Portal, useTerminalDimensions } from "@opentui/solid";
-import { createEffect, createSignal, type JSX, on, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, Show, untrack } from "solid-js";
 import { monotonicNow } from "../../core/monotonic";
 import { useTooltipSettings } from "../context/tooltips";
 import { useT } from "../hooks/use-t";
+import { cellWidth } from "../utils/terminal-text";
+import { wrapWords } from "../utils/wrap-words";
 
 /** With a delay: back on something within this long after a tooltip closed (the next badge in a row), it opens at once. */
 const REOPEN_MS = 300;
@@ -69,6 +71,29 @@ export function Tooltip(
         </TooltipBox>
       )}
     </Show>
+  );
+}
+
+/** A tooltip of plain text, whole: wrapped at spaces into lines at most `room` columns wide (60 by default). */
+export function TextTooltip(props: Readonly<{ anchor: TooltipAnchor | null; text: string; room?: number }>) {
+  const t = useT();
+  const lines = createMemo(() => wrapWords(props.text, props.room ?? 60));
+  return (
+    <Tooltip
+      anchor={props.anchor}
+      width={lines().reduce((width, line) => Math.max(width, cellWidth(line)), 0)}
+      height={lines().length}
+    >
+      <box flexDirection="column">
+        <For each={lines()}>
+          {line => (
+            <text fg={t().foreground} wrapMode="none">
+              {line}
+            </text>
+          )}
+        </For>
+      </box>
+    </Tooltip>
   );
 }
 

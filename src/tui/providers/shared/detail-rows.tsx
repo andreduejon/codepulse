@@ -127,6 +127,8 @@ export function ScrollingLabel(
      */
     tail?: string;
     tailFg?: string;
+    /** The mouse on the label while its text is cut (and off it): for a tooltip with the whole text. */
+    onHover?: (target: Renderable | null) => void;
   }>,
 ) {
   const [width, setWidth] = createSignal(0);
@@ -166,6 +168,8 @@ export function ScrollingLabel(
         setWidth(this.width);
       }}
     >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
+      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
       <text
         position="absolute"
         left={0}
@@ -174,6 +178,14 @@ export function ScrollingLabel(
         selectable={props.selectable}
         wrapMode="none"
         fg={props.fg}
+        onMouseOver={
+          props.onHover
+            ? (event: MouseEvent) => {
+                if (width() > 0 && cellWidth(full()) > width()) props.onHover?.(event.target);
+              }
+            : undefined
+        }
+        onMouseOut={props.onHover ? () => props.onHover?.(null) : undefined}
       >
         <Show when={props.bold} fallback={parts()[0]}>
           <strong>

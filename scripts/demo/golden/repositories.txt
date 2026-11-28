@@ -100,9 +100,9 @@
     │                                                                                                                                         └─ README.md                                    M +35 -2
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
     │
-    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for   Noah Park      1h ago
+    █                           3447db9   v0.42.0   main   +3  docs: rewrite the README for the new cart f  Noah Park      1h ago
     │
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  Mei Chen       6h ago
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago
     │ │
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …  Demo Dev       7h ago
     │
