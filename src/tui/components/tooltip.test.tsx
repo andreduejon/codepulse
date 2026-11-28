@@ -1,0 +1,135 @@
+import { expect, test } from "bun:test";
+import { testRender } from "@opentui/solid";
+import { createSignal } from "solid-js";
+import { createThemeState, ThemeContext } from "../context/theme";
+import { TooltipSettingsContext } from "../context/tooltips";
+import { Tooltip, type TooltipAnchor } from "./tooltip";
+
+/** A tooltip under the given settings (none: the app's are not there, as in a component's own test). */
+const render = async (settings?: { enabled?: boolean; delay?: number }) => {
+  const [anchor, setAnchor] = createSignal<TooltipAnchor | null>(null);
+  const [enabled, setEnabled] = createSignal(settings?.enabled ?? true);
+  const [delay, setDelay] = createSignal(settings?.delay ?? 0);
+  const tooltip = () => (
+    <box width={40} height={8}>
+      <Tooltip anchor={anchor()} width={4} height={1}>
+        <text>tip!</text>
+      </Tooltip>
+    </box>
+  );
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        {settings ? (
+          <TooltipSettingsContext.Provider value={{ enabled, delay }}>{tooltip()}</TooltipSettingsContext.Provider>
+        ) : (
+          tooltip()
+        )}
+      </ThemeContext.Provider>
+    ),
+    { width: 40, height: 8 },
+  );
+  return { setup, setAnchor, setEnabled, setDelay };
+};
+
+test("without the settings (or a delay) a tooltip opens at once, under its anchor", async () => {
+  const { setup, setAnchor } = await render();
+  try {
+    setAnchor({ x: 3, y: 1, width: 4 });
+    await setup.flush();
+    const lines = setup.captureCharFrame().split("\n");
+    expect(lines[3]?.indexOf("│ tip! │")).toBe(3);
+    setAnchor(null);
+    await setup.flush();
+    expect(setup.captureCharFrame()).not.toContain("tip!");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("with a delay it opens once the mouse has rested that long, and not when it left before", async () => {
+  const { setup, setAnchor } = await render({ delay: 60 });
+  try {
+    setAnchor({ x: 3, y: 1, width: 4 });
+    await setup.flush();
+    expect(setup.captureCharFrame()).not.toContain("tip!");
+    setAnchor(null); // Passing over: left before the delay.
+    await Bun.sleep(80);
+    await setup.flush();
+    expect(setup.captureCharFrame()).not.toContain("tip!");
+    setAnchor({ x: 3, y: 1, width: 4 });
+    await Bun.sleep(80);
+    await setup.flush();
+    expect(setup.captureCharFrame()).toContain("tip!");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("back on an anchor just after one closed (the next badge in a row), it opens at once", async () => {
+  const { setup, setAnchor } = await render({ delay: 60 });
+  try {
+    setAnchor({ x: 3, y: 1, width: 4 });
+    await Bun.sleep(80);
+    await setup.flush();
+    expect(setup.captureCharFrame()).toContain("tip!");
+    setAnchor(null);
+    await setup.flush();
+    setAnchor({ x: 10, y: 1, width: 4 });
+    await setup.flush();
+    expect(setup.captureCharFrame()).toContain("tip!");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("turned off, none opens and an open one closes; turned on again, it opens; a new delay applies at once", async () => {
+  const { setup, setAnchor, setEnabled, setDelay } = await render({ enabled: false });
+  try {
+    setAnchor({ x: 3, y: 1, width: 4 });
+    await setup.flush();
+    expect(setup.captureCharFrame()).not.toContain("tip!");
+    setEnabled(true);
+    await setup.flush();
+    expect(setup.captureCharFrame()).toContain("tip!");
+    setEnabled(false);
+    await setup.flush();
+    expect(setup.captureCharFrame()).not.toContain("tip!");
+    setAnchor(null);
+    await Bun.sleep(400); // Past the moment in which one reopens at once.
+    setEnabled(true);
+    setDelay(60);
+    setAnchor({ x: 3, y: 1, width: 4 });
+    await setup.flush();
+    expect(setup.captureCharFrame()).not.toContain("tip!");
+    await Bun.sleep(80);
+    await setup.flush();
+    expect(setup.captureCharFrame()).toContain("tip!");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a closed tooltip does not listen to the screen: one per graph row stays under the renderer's listener limit", async () => {
+  const count = 20;
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <box width={40} height={8} flexDirection="column">
+          {Array.from({ length: count }, () => (
+            <Tooltip anchor={null} width={4} height={1}>
+              <text>tip!</text>
+            </Tooltip>
+          ))}
+        </box>
+      </ThemeContext.Provider>
+    ),
+    { width: 40, height: 8 },
+  );
+  try {
+    await setup.flush();
+    expect(setup.renderer.listenerCount("resize")).toBeLessThan(count);
+  } finally {
+    await setup.dispose();
+  }
+});

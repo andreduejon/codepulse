@@ -58,7 +58,9 @@ test("provider badges switch directly; panel width switches between two and thre
     expect(lineWith("normal")).toBe(providersLine + 2);
     expect(lineWith("codepulse")).toBe(providersLine + 4);
     expect(lineWith("develop")).toBe(providersLine + 4);
-    expect(lineWith("0 commits")).toBe(providersLine + 4);
+    // Narrow: the count goes up beside the modes, right-aligned; the branch stays with the projects.
+    expect(lineWith("0 commits")).toBe(providersLine + 2);
+    expect(lines()[providersLine + 2]).toMatch(/ancestry {3,}0 commits\s*$/);
     expect(lines()[providersLine + 1].slice(1).trim()).toBe("");
     expect(lines()[providersLine + 3].slice(1).trim()).toBe("");
     expect(lineWith("after bar")).toBe(7);
@@ -282,7 +284,12 @@ test("hidden project counts slide one project per left click, preserve focus, an
     node.getChildren().flatMap(child => [child, ...descendants(child)]);
   const input = () => descendants(setup.renderer.root).find(node => node instanceof InputRenderable);
   const lines = () => setup.captureCharFrame().split("\n");
-  const row = () => lines().findIndex(line => line.includes("0 commits"));
+  // The project row: below the modes, which have a row of their own when narrow.
+  const row = () => {
+    const providers = lines().findIndex(line => line.includes("Git"));
+    const modes = lines().findIndex(line => line.includes("ancestry"));
+    return (modes === providers ? providers : modes) + 2;
+  };
   const span = (label: string) => setup.captureSpans().lines[row()]?.spans.find(s => s.text.includes(label));
   const click = async (
     label: string,
@@ -496,6 +503,8 @@ test("all non-idle modes add a focused inline input above the spaced rows; group
     setValue("help");
     await setup.flush();
     expect(lines()[1]).toContain(":help");
+    // The mouse leaves the bar: over the hidden count it would open its tooltip over the line below.
+    await setup.mockMouse.moveTo(0, 0);
     setMode("idle");
     setCurrentRepo("/repo/echo");
     await setup.flush();
@@ -691,6 +700,15 @@ test("on the dashboard: provider badges take the modes' place and filter, the ev
     const tabs = narrow.findIndex(line => line.includes("Dashboard"));
     expect(narrow[tabs + 2]).toMatch(/^\W*Git {3}GitHub {3}Snyk\s*$/);
     expect(narrow[tabs + 4]).toMatch(/shop\s.*\s20 \/ 23 events\s*$/);
+    // Narrow with room beside the providers: the event count goes up beside them, as the commit count beside the
+    // modes, both counting what those filters show; the projects keep their row.
+    setup.resize(100, 12);
+    await setup.flush();
+    const roomy = setup.captureCharFrame().split("\n");
+    const roomyTabs = roomy.findIndex(line => line.includes("Dashboard"));
+    expect(roomy[roomyTabs + 2]).toMatch(/^\W*Git {3}GitHub {3}Snyk\s{3,}20 \/ 23 events\s*$/);
+    expect(roomy[roomyTabs + 4]).toMatch(/shop\s/);
+    expect(roomy[roomyTabs + 4]).not.toContain("events");
   } finally {
     setup.renderer.destroy();
   }
@@ -726,26 +744,279 @@ test("projects that do not fit beside the branch and the count show as many as f
     { width: 160, height: 14 },
   );
   const lines = () => setup.captureCharFrame().split("\n");
-  const row = () => lines().find(line => line.includes("0 commits")) ?? "";
+  const row = () => lines().find(line => line.includes("e-ant-backend-service")) ?? "";
   try {
     await setup.flush();
     // Wide enough: all three, no count.
     for (const name of names) expect(row()).toContain(` ${name} `);
     expect(row()).not.toMatch(/\d▸/);
-    // Narrower: the current one and those that fit whole, then how many are hidden; the count stays whole.
+    // Narrower: the current one and those that fit whole, then how many are hidden; the count, up beside the modes,
+    // stays whole.
     setWidth(100);
     setup.resize(100, 14);
     await setup.flush();
     expect(row()).toContain(" e-ant-backend-service ");
     expect(row()).toMatch(/ [12]▸ /);
-    expect(row()).toContain(" 0 commits ");
-    // A long branch shortens so the count stays whole beside it.
-    expect(row()).toMatch(/feature\/payments.*… +0 commits/);
+    expect(setup.captureCharFrame()).toContain(" 0 commits ");
+    // A long branch shortens to fit beside the projects.
+    expect(row()).toMatch(/feature\/payments.*… *$/);
     // No name is cut: each shown one is whole.
     for (const name of names) {
       const at = row().indexOf(name.slice(0, 8));
       if (at >= 0) expect(row()).toContain(name);
     }
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a hidden-project count names the projects it hides under the mouse, in a box over what is below", async () => {
+  const app = createAppState(200, 0, 0);
+  app.actions.setCurrentBranch("main");
+  const theme = createThemeState();
+  const names = ["e-ant-backend-service", "e-ant-frontend-application", "e-ant-microservice-gateway", "e-ant-docs"];
+  const repos = names.map(name => ({ path: `/repo/${name}`, group: "e-ant" }));
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <AppStateContext.Provider value={app}>
+          <box width={90} height={14} flexDirection="column">
+            <CommandBar
+              commandBarMode={() => "idle"}
+              commandBarValue={() => ""}
+              searchInputValue={() => ""}
+              searchFocused={() => false}
+              detailFocused={app.state.detailFocused}
+              onInput={() => {}}
+              mouseEnabled={() => true}
+              knownRepos={repos}
+              currentRepo="/repo/e-ant-backend-service"
+            />
+          </box>
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 14 },
+  );
+  try {
+    await setup.flush();
+    const lines = () => setup.captureCharFrame().split("\n");
+    const y = lines().findIndex(line => line.includes("e-ant-backend-service"));
+    const x = lines()[y]?.search(/\d▸/) ?? -1;
+    expect(x).toBeGreaterThan(0);
+    const hidden = names.filter(name => !lines()[y]?.includes(name));
+    expect(hidden.length).toBeGreaterThan(0);
+    await setup.mockMouse.moveTo(x, y);
+    await setup.flush();
+    const shown = lines();
+    if (process.env.SHOW_FRAME) console.log(shown.join("\n"));
+    // The hidden ones as the row's badges, in its order, side by side.
+    expect(shown[y + 2]).toContain(`│  ${hidden.join("   ")}  │`);
+    await setup.mockMouse.moveTo(1, 1);
+    await setup.flush();
+    expect(setup.captureCharFrame()).not.toContain(`│  ${hidden[0]}`);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("at the screen's bottom, as in the app, the hidden projects open above their count", async () => {
+  const app = createAppState(200, 0, 0);
+  app.actions.setCurrentBranch("main");
+  const theme = createThemeState();
+  const names = ["e-ant-backend-service", "e-ant-frontend-application", "e-ant-microservice-gateway", "e-ant-docs"];
+  const repos = names.map(name => ({ path: `/repo/${name}`, group: "e-ant" }));
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <AppStateContext.Provider value={app}>
+          <box width={90} height={20} flexDirection="column">
+            <box flexGrow={1}>
+              <text>graph</text>
+            </box>
+            <CommandBar
+              commandBarMode={() => "idle"}
+              commandBarValue={() => ""}
+              searchInputValue={() => ""}
+              searchFocused={() => false}
+              detailFocused={app.state.detailFocused}
+              onInput={() => {}}
+              mouseEnabled={() => true}
+              knownRepos={repos}
+              currentRepo="/repo/e-ant-backend-service"
+            />
+          </box>
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 20 },
+  );
+  try {
+    await setup.flush();
+    const lines = () => setup.captureCharFrame().split("\n");
+    const y = lines().findIndex(line => line.includes("e-ant-backend-service"));
+    const hidden = names.filter(name => !lines()[y]?.includes(name));
+    expect(hidden.length).toBeGreaterThan(0);
+    await setup.mockMouse.moveTo(lines()[y]?.search(/\d▸/) ?? -1, y);
+    await setup.flush();
+    if (process.env.SHOW_FRAME) console.log(lines().join("\n"));
+    expect(lines()[y - 2]).toContain(`│  ${hidden.join("   ")}  │`);
+    expect(lines()[y]).toContain("e-ant-backend-service");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("many hidden projects wrap into lines of badges, in their order, a line between", async () => {
+  const app = createAppState(200, 0, 0);
+  app.actions.setCurrentBranch("main");
+  const theme = createThemeState();
+  const names = [
+    "e-ant-backend-service",
+    "e-ant-docs",
+    "e-ant-frontend-application",
+    "e-ant-microservice-gateway",
+    "e-ant-payments",
+    "e-ant-notification-service",
+    "e-ant-search-indexer",
+    "e-ant-admin-portal",
+  ];
+  const repos = names.map(name => ({ path: `/repo/${name}`, group: "e-ant" }));
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <AppStateContext.Provider value={app}>
+          <box width={90} height={24} flexDirection="column">
+            <box flexGrow={1} />
+            <CommandBar
+              commandBarMode={() => "idle"}
+              commandBarValue={() => ""}
+              searchInputValue={() => ""}
+              searchFocused={() => false}
+              detailFocused={app.state.detailFocused}
+              onInput={() => {}}
+              mouseEnabled={() => true}
+              knownRepos={repos}
+              currentRepo="/repo/e-ant-backend-service"
+            />
+          </box>
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 24 },
+  );
+  try {
+    await setup.flush();
+    const lines = () => setup.captureCharFrame().split("\n");
+    const y = lines().findIndex(line => line.includes("e-ant-backend-service"));
+    await setup.mockMouse.moveTo(lines()[y]?.search(/\d▸/) ?? -1, y);
+    await setup.flush();
+    if (process.env.SHOW_FRAME) console.log(lines().join("\n"));
+    // The box's lines inside its frame, from its top corner's column.
+    const top = lines().findIndex(line => line.includes("┌"));
+    const left = lines()[top]?.indexOf("┌") ?? -1;
+    const bottom = lines().findIndex(line => line.includes("┘"));
+    const inBox = lines()
+      .slice(top + 1, bottom)
+      .map(line => line.slice(left + 1, line.indexOf("│", left + 1)));
+    // More than one line of badges, a blank one between, and every hidden one in the row's order (by name).
+    const badgeLines = inBox.filter(line => line.trim() !== "");
+    expect(badgeLines.length).toBeGreaterThan(1);
+    expect(inBox.length).toBe(badgeLines.length * 2 - 1);
+    const shown = badgeLines.flatMap(line => line.trim().split(/ {3}/));
+    expect(shown).toEqual([...names].sort().filter(name => !lines()[y]?.includes(name)));
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a branch badge cut to its room shows its whole name under the mouse, as the same badge", async () => {
+  const app = createAppState(200, 0, 0);
+  const branch = "feature/payments-retry-with-a-long-branch-name-for-the-gateway";
+  app.actions.setCurrentBranch(branch);
+  const theme = createThemeState();
+  const repos = [{ path: "/repo/shop" }];
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <AppStateContext.Provider value={app}>
+          <box width={90} height={20} flexDirection="column">
+            <box flexGrow={1} />
+            <CommandBar
+              commandBarMode={() => "idle"}
+              commandBarValue={() => ""}
+              searchInputValue={() => ""}
+              searchFocused={() => false}
+              detailFocused={app.state.detailFocused}
+              onInput={() => {}}
+              mouseEnabled={() => true}
+              knownRepos={repos}
+              currentRepo="/repo/shop"
+            />
+          </box>
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 20 },
+  );
+  try {
+    await setup.flush();
+    const lines = () => setup.captureCharFrame().split("\n");
+    const y = lines().findIndex(line => line.includes("feature/payments"));
+    expect(lines()[y]).toContain("shop");
+    expect(lines()[y]).not.toContain(branch);
+    const x = lines()[y]?.indexOf("feature/payments") ?? -1;
+    const badgeColor = () => setup.captureSpans().lines[y]?.spans.find(span => span.text.includes("feature/"))?.bg;
+    await setup.mockMouse.moveTo(x + 2, y);
+    await setup.flush();
+    if (process.env.SHOW_FRAME) console.log(lines().join("\n"));
+    const at = lines().findIndex(line => line.includes(branch));
+    expect(at).toBe(y - 2);
+    const tipColor = setup.captureSpans().lines[at]?.spans.find(span => span.text.includes(branch))?.bg;
+    expect(tipColor).toEqual(badgeColor());
+    await setup.mockMouse.moveTo(1, 1);
+    await setup.flush();
+    expect(setup.captureCharFrame()).not.toContain(branch);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a branch badge whose name is whole opens no tooltip", async () => {
+  const app = createAppState(200, 0, 0);
+  app.actions.setCurrentBranch("main");
+  const theme = createThemeState();
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <AppStateContext.Provider value={app}>
+          <box width={90} height={20} flexDirection="column">
+            <box flexGrow={1} />
+            <CommandBar
+              commandBarMode={() => "idle"}
+              commandBarValue={() => ""}
+              searchInputValue={() => ""}
+              searchFocused={() => false}
+              detailFocused={app.state.detailFocused}
+              onInput={() => {}}
+              mouseEnabled={() => true}
+              knownRepos={[{ path: "/repo/shop" }]}
+              currentRepo="/repo/shop"
+            />
+          </box>
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 20 },
+  );
+  try {
+    await setup.flush();
+    const before = setup.captureCharFrame();
+    const lines = before.split("\n");
+    const y = lines.findIndex(line => line.includes("e-ant-backend-service"));
+    await setup.mockMouse.moveTo((lines[y]?.indexOf(" main ") ?? -1) + 2, y);
+    await setup.flush();
+    expect(setup.captureCharFrame()).toBe(before);
   } finally {
     await setup.dispose();
   }

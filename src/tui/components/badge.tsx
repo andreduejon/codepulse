@@ -1,19 +1,20 @@
+import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
+import { createSignal } from "solid-js";
 import { getColorForColumn } from "../graph/render";
 import { useT } from "../hooks/use-t";
 import { truncateName } from "../utils/truncate";
 
 /**
- * Unified colored badge component used across the app for branch names,
- * tag names, and other ref labels.
+ * The app's badge: a name with a column of padding on both sides, filled in a color (a graph lane's, `colorIndex`, or
+ * `color`) or muted (`dimmed`) on the raised background.
  *
- * Supports two truncation strategies (mutually exclusive):
- * - `maxLength`: static end-truncation via `truncateName()` — for graph ref
- *   badges and menu badges where the display is not interactive.
- * - `visibleWidth` + `bannerOffset`: sliding-window banner scroll — for detail
- *   panel badges where the cursored item can scroll long names.
+ * Two truncations (mutually exclusive):
+ * - `maxLength`: static end-truncation via `truncateName()`, ending in `…`.
+ * - `visibleWidth` + `bannerOffset`: a sliding window, for the cursored item that scrolls a long name.
  *
- * Color is resolved either from a graph column index (`colorIndex`) or from a
- * direct color string (`color`), allowing both graph-colored and fixed-color uses.
+ * With the mouse: a muted badge that can be clicked (`onClick`) brightens under it, and a click takes the left button
+ * only while the mouse is on (`mouseEnabled`, off behind a dialog). `onHover` hands its renderable over as it comes
+ * under the mouse (null as it leaves): a tooltip's anchor.
  */
 export default function Badge(
   props: Readonly<{
@@ -22,9 +23,11 @@ export default function Badge(
     colorIndex?: number;
     /** Direct resolved color string — skips `getColorForColumn` lookup (e.g. graph lane color). */
     color?: string;
-    /** When true, renders with muted colors to visually recede. */
+    /** Muted on the raised background: unselected, or receding. */
     dimmed?: boolean;
-    /** Static end-truncation: cap name at N chars with `...` suffix. */
+    /** The text's color, over the others (a provider's own on its fill, the selected mode's accent). */
+    fg?: string;
+    /** Static end-truncation: cap name at N columns with `…`. */
     maxLength?: number;
     /** Banner-scroll truncation: visible window width in chars. */
     visibleWidth?: number;
@@ -32,9 +35,18 @@ export default function Badge(
     bannerOffset?: number;
     /** When true, the badge refuses to shrink (use in flex rows). */
     noShrink?: boolean;
+    /** Off behind a dialog: no hover, no click. */
+    mouseEnabled?: () => boolean | undefined;
+    /** A left click; without it, the mouse does not brighten the badge. */
+    onClick?: () => void;
+    /** The mouse came onto the badge (its renderable) or left it (null). */
+    onHover?: (target: Renderable | null) => void;
   }>,
 ) {
   const t = useT();
+  const [hovered, setHovered] = createSignal(false);
+  const mouseOn = () => props.mouseEnabled?.() !== false;
+  const interactive = () => !!props.onClick || !!props.onHover;
 
   const bgColor = () => {
     if (props.dimmed) return t().backgroundElementActive;
@@ -42,7 +54,11 @@ export default function Badge(
     return getColorForColumn(props.colorIndex ?? 0, t().graphColors);
   };
 
-  const fgColor = () => (props.dimmed ? t().foregroundMuted : t().background);
+  const fgColor = () => {
+    if (props.fg) return props.fg;
+    if (!props.dimmed) return t().background;
+    return props.onClick && hovered() && mouseOn() ? t().foreground : t().foregroundMuted;
+  };
 
   const displayName = () => {
     const name = props.name;
@@ -59,7 +75,41 @@ export default function Badge(
   };
 
   return (
-    <text flexShrink={props.noShrink ? 0 : undefined} wrapMode="none" fg={fgColor()} bg={bgColor()}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: A badge's click also has a key.
+    // biome-ignore lint/a11y/useKeyWithMouseEvents: Hover only brightens the badge or opens its tooltip.
+    <text
+      selectable={interactive() ? false : undefined}
+      flexShrink={props.noShrink ? 0 : undefined}
+      wrapMode="none"
+      fg={fgColor()}
+      bg={bgColor()}
+      // Only a badge that uses the mouse handles it: a ref badge in a graph row leaves it to the row.
+      onMouseOver={
+        interactive()
+          ? (event: MouseEvent) => {
+              setHovered(true);
+              props.onHover?.(event.target);
+            }
+          : undefined
+      }
+      onMouseOut={
+        interactive()
+          ? () => {
+              setHovered(false);
+              props.onHover?.(null);
+            }
+          : undefined
+      }
+      onMouseDown={
+        props.onClick
+          ? (event: MouseEvent) => {
+              if (event.button !== MouseButton.LEFT || !mouseOn()) return;
+              event.preventDefault();
+              props.onClick?.();
+            }
+          : undefined
+      }
+    >
       {` ${displayName()} `}
     </text>
   );
