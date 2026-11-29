@@ -549,6 +549,7 @@ function GraphLine(
       dimmed={refDimmed(badgeProps.badge)}
       maxLength={badgeProps.badge.whole ? cellWidth(badgeProps.badge.name) : refMaxLength()}
       noShrink
+      opens={!!badgeProps.badge.open}
       onHover={
         badgeProps.badge.about || badgeProps.badge.preview
           ? target => hoverAbout(badgeProps.badge, target)
@@ -684,6 +685,7 @@ function GraphLine(
                   color={laneColor()}
                   dimmed={isDimmed()}
                   noShrink
+                  opens={refLayout().hiddenRefs.some(ref => ref.open)}
                   onHover={hoverHiddenRefs}
                 />
               </Show>
@@ -696,6 +698,7 @@ function GraphLine(
                   color={laneColor()}
                   dimmed
                   noShrink
+                  opens
                   onHover={hoverHiddenStashes}
                 />
               </Show>
@@ -706,6 +709,7 @@ function GraphLine(
                   color={providerColors(t(), state.activeProviderView(), providerModules).bg}
                   dimmed={isDimmed()}
                   noShrink
+                  opens={!!refLayout().hiddenNames[0]?.open}
                   onHover={hoverHiddenNames}
                 />
               </Show>

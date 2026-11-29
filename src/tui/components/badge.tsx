@@ -12,8 +12,9 @@ import { truncateName } from "../utils/truncate";
  * - `maxLength`: static end-truncation via `truncateName()`, ending in `…`.
  * - `visibleWidth` + `bannerOffset`: a sliding window, for the cursored item that scrolls a long name.
  *
- * With the mouse: a muted badge that can be clicked (`onClick`) brightens under it, and a click takes the left button
- * only while the mouse is on (`mouseEnabled`, off behind a dialog). `onHover` hands its renderable over as it comes
+ * With the mouse: a badge that can be clicked (`onClick`) or that opens something (`opens`: a graph row's badge, on a
+ * double click the row handles) shows it under the mouse, a muted one brighter, one in a colour bold; a click takes the
+ * left button only while the mouse is on (`mouseEnabled`, off behind a dialog). `onHover` hands its renderable over as it comes
  * under the mouse (null as it leaves): a tooltip's anchor.
  */
 export default function Badge(
@@ -37,8 +38,10 @@ export default function Badge(
     noShrink?: boolean;
     /** Off behind a dialog: no hover, no click. */
     mouseEnabled?: () => boolean | undefined;
-    /** A left click; without it, the mouse does not brighten the badge. */
+    /** A left click; without it (or `opens`), the mouse does not brighten the badge. */
     onClick?: () => void;
+    /** A double click on it opens something (the graph row handles it): the mouse shows it as on a clickable one. */
+    opens?: boolean;
     /** The mouse came onto the badge (its renderable) or left it (null). */
     onHover?: (target: Renderable | null) => void;
   }>,
@@ -47,6 +50,8 @@ export default function Badge(
   const [hovered, setHovered] = createSignal(false);
   const mouseOn = () => props.mouseEnabled?.() !== false;
   const interactive = () => !!props.onClick || !!props.onHover;
+  /** Under the mouse and it does something there. */
+  const hot = () => (!!props.onClick || !!props.opens) && hovered() && mouseOn();
 
   const bgColor = () => {
     if (props.dimmed) return t().backgroundElementActive;
@@ -57,7 +62,7 @@ export default function Badge(
   const fgColor = () => {
     if (props.fg) return props.fg;
     if (!props.dimmed) return t().background;
-    return props.onClick && hovered() && mouseOn() ? t().foreground : t().foregroundMuted;
+    return hot() ? t().foreground : t().foregroundMuted;
   };
 
   const displayName = () => {
@@ -110,7 +115,7 @@ export default function Badge(
           : undefined
       }
     >
-      {` ${displayName()} `}
+      {hot() && !props.dimmed ? <strong>{` ${displayName()} `}</strong> : ` ${displayName()} `}
     </text>
   );
 }

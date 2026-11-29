@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test";
+import { RGBA, TextAttributes } from "@opentui/core";
 import { testRender } from "@opentui/solid";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit, RefInfo } from "../../core/git/types";
@@ -261,6 +262,31 @@ test("a double click on a provider's column opens the tab that column is about; 
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "first-tab" });
     await doubleClickAt(line.lastIndexOf("·······") + 1, 0);
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a badge a double click opens something with shows it under the mouse: bold in its colour, brighter when muted", async () => {
+  const { setup, moveTo } = await render([], undefined, [ref("main", "branch"), STASH], { view: "git" });
+  const theme = createThemeState().theme();
+  const span = (text: string) => {
+    const row = setup
+      .captureCharFrame()
+      .split("\n")
+      .findIndex(line => line.includes(text));
+    return setup.captureSpans().lines[row]?.spans.find(candidate => candidate.text.includes(text));
+  };
+  const bold = (text: string) => ((span(text)?.attributes ?? 0) & TextAttributes.BOLD) !== 0;
+  try {
+    expect(bold("main")).toBe(false);
+    await moveTo("main");
+    expect(bold("main")).toBe(true);
+    await moveTo("stash (2)");
+    expect(bold("main")).toBe(false);
+    expect(span("stash (2)")?.fg).toEqual(RGBA.fromHex(theme.foreground));
+    await moveTo("Base");
+    expect(span("stash (2)")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
   } finally {
     setup.renderer.destroy();
   }

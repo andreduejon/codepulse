@@ -49,7 +49,8 @@ does, on the graph's rows and on the Dashboard's events. On a badge in the graph
 badge names: a branch's, a tag's or HEAD's (or their `+N`) on the Info tab, the stashes' badge (or its `+N`) on the
 Stashes tab, a pull request's chip on that pull request, an OpenShift namespace on it in the Resources tab. On a
 provider's column it opens the tab that column counts: OpenShift's Resources and Events, Snyk's severities on
-Vulnerabilities, GitHub's runs on its runs tab; on a column of dates, as `enter`.
+Vulnerabilities, GitHub's runs on its runs tab; on a column of dates, as `enter`. A badge that opens something shows it
+under the mouse, as a clickable one does: bold in its colour, a muted one brighter.
 
 The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
 more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the
