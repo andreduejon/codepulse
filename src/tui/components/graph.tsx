@@ -733,9 +733,22 @@ function GraphLine(
           keyed
           fallback={
             <>
-              {/* Author */}
+              {/* Author, with their email in a tooltip */}
               <box flexShrink={0} width={AUTHOR_COL_WIDTH} paddingRight={2} overflow="hidden">
-                <text fg={secondaryColumnColor()} wrapMode="none" truncate>
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the author's tooltip. */}
+                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details show the author to the keyboard. */}
+                <text
+                  fg={secondaryColumnColor()}
+                  wrapMode="none"
+                  truncate
+                  onMouseOver={(event: MouseEvent) =>
+                    hoverTip(
+                      event.target,
+                      isUncommitted() ? null : { text: `${commit().author} <${commit().authorEmail}>` },
+                    )
+                  }
+                  onMouseOut={() => hoverTip(null)}
+                >
                   {(() => {
                     const v = isUncommitted() ? UNCOMMITTED_PLACEHOLDER : commit().author;
                     return props.active ? (

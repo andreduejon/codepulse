@@ -194,3 +194,16 @@ test("a commit's date shows its full date and time under the mouse", async () =>
     setup.renderer.destroy();
   }
 });
+
+test("a commit's author shows their name and email under the mouse", async () => {
+  const setup = await render([commit("a")], 100);
+  try {
+    const lines = setup.captureCharFrame().split("\n");
+    const row = lines.findIndex(line => line.includes("aaaaaaa"));
+    await setup.mockMouse.moveTo((lines[row]?.indexOf("Author") ?? 0) + 1, row);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).toContain("│ Author <author@example.com> │");
+  } finally {
+    setup.renderer.destroy();
+  }
+});

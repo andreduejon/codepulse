@@ -1,9 +1,11 @@
+import type { MouseEvent, TextRenderable } from "@opentui/core";
 import { For, type JSX, Show } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import { useProviderModules } from "../context/provider-modules";
 import { eventMark } from "../dashboard/legend";
 import { useT } from "../hooks/use-t";
 import { severityColor } from "../utils/severity";
+import { useCutTip } from "./hover-tip";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 
@@ -17,6 +19,7 @@ export function DashboardEventText(
 ) {
   const t = useT();
   const modules = useProviderModules();
+  const cutTip = useCutTip();
   const event = () => props.event;
   const counts = () => {
     const found = event().counts;
@@ -88,11 +91,18 @@ export function DashboardEventText(
 
   function line() {
     return (
+      // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip.
+      // biome-ignore lint/a11y/useKeyWithMouseEvents: the details show the whole text to the keyboard.
       <text
         wrapMode={props.wrap ? "word" : "none"}
         truncate={!props.wrap}
         fg={props.color ?? t().foreground}
         flexShrink={props.wrap ? 0 : undefined}
+        // In a row the text is cut at its room: whole under the mouse. The details' headline wraps instead.
+        onMouseOver={(event: MouseEvent) => {
+          if (!props.wrap) cutTip.over(event.target, (event.target as TextRenderable | null)?.plainText ?? "");
+        }}
+        onMouseOut={() => cutTip.out()}
       >
         <Show when={eventMark(event(), modules)}>
           {mark => <span style={{ fg: mark().color(t()) }}>{`${mark().icon} `}</span>}

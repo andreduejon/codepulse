@@ -9,6 +9,7 @@ import {
   onCleanup,
   useContext,
 } from "solid-js";
+import { cellWidth } from "../utils/terminal-text";
 import { BadgeTooltip, type TipBadge, type TitledBadge, TitledBadgeTooltip } from "./badge-tooltip";
 import { anchorOf, TextTooltip, type TooltipAnchor } from "./tooltip";
 
@@ -81,5 +82,17 @@ export function useHoverTip(): (target: Renderable | null, content?: HoverTipCon
   return (target, content) => {
     hovered = target !== null && !!content;
     setTip?.(target && content ? { anchor: anchorOf(target), content } : null);
+  };
+}
+
+/**
+ * A text's whole content in the tooltip while it is cut, wider than its renderable: `over` as the mouse comes onto it,
+ * with that content (nothing when it fits), `out` as the mouse leaves.
+ */
+export function useCutTip(): { over: (target: Renderable | null, text: string) => void; out: () => void } {
+  const hoverTip = useHoverTip();
+  return {
+    over: (target, text) => hoverTip(target, target && cellWidth(text) > target.width ? { text } : null),
+    out: () => hoverTip(null),
   };
 }

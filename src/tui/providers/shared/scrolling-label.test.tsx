@@ -1,0 +1,45 @@
+import { expect, test } from "bun:test";
+import { testRender } from "@opentui/solid";
+import { HoverTipHost } from "../../components/hover-tip";
+import { createThemeState, ThemeContext } from "../../context/theme";
+import { ScrollingLabel } from "./detail-rows";
+
+const LONG = "deploy-payments-api-to-the-staging-cluster-and-wait";
+
+/** Labels in a detail list `width` wide, under the app's tooltip, with the mouse moving. */
+async function render(text: string, width: number) {
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <box flexDirection="row" width={width}>
+            <ScrollingLabel text={text} active={false} fg="#ffffff" />
+          </box>
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 80, height: 8, useMouse: true, enableMouseMovement: true },
+  );
+  await setup.renderOnce();
+  await setup.mockMouse.moveTo(2, 0);
+  await setup.renderOnce();
+  return setup;
+}
+
+test("a detail row's label that is cut shows whole under the mouse", async () => {
+  const setup = await render(LONG, 20);
+  try {
+    expect(setup.captureCharFrame()).toContain(`│ ${LONG} │`);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a label that fits has no tooltip", async () => {
+  const setup = await render("deploy", 20);
+  try {
+    expect(setup.captureCharFrame()).not.toContain("│");
+  } finally {
+    setup.renderer.destroy();
+  }
+});

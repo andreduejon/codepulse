@@ -181,8 +181,10 @@ report a branch that stayed behind. Provider request, cache, and diagnostic beha
 the [provider guide](providers/README.md).
 
 A badge that is cut (a long branch name) or that counts hidden ones (`◂2`, `3▸` beside the projects, `+N` in a graph
-row) shows the rest in a tooltip once the mouse rests on it, and so do a commit's cut subject in the graph and a cut
-search or path term in the command bar. A date (`5m ago`, `11. Sep 13:26`) shows its full date and time, and a
+row) shows the rest in a tooltip once the mouse rests on it, and so do a commit's cut subject in the graph, a cut
+search or path term in the command bar, a Dashboard event's cut text or branch, and a cut name in the details (a run,
+job or step, a resource, an event, a pull request's title, a file, a finding or a package). A commit's author shows
+their name and email. A date (`5m ago`, `11. Sep 13:26`) shows its full date and time, and a
 provider's counts in the graph say what they count (`2 failed`, `3 high`). A pull request's chip in the graph
 shows its target and branch (`main ◀ feature/x`) and its title; a `+N` of them lists each that way.
 **Menu → Repository → Preferences → Tooltips** turns them off (on by default, saved per repository as `tooltips`),

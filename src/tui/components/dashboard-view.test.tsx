@@ -8,6 +8,7 @@ import { createThemeState, ThemeContext } from "../context/theme";
 import { useDashboard } from "../dashboard/use-dashboard";
 import * as dates from "../utils/date";
 import { DashboardView } from "./dashboard-view";
+import { HoverTipHost } from "./hover-tip";
 
 const NOW = new Date(2026, 2, 2, 11, 0).getTime();
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
@@ -381,5 +382,73 @@ test("a reload after midnight names the days again: yesterday's events are no lo
     expect(d.setup.captureCharFrame()).not.toContain("Today");
   } finally {
     d.finish();
+  }
+});
+
+test("an event's cut branch and text show whole under the mouse; what fits has no tooltip", async () => {
+  const BRANCH = "feature/payments-retry-with-a-really-long-branch-name";
+  const TEXT = "deploy of payments-api to the staging cluster finished after a rollout";
+  const events: DashboardEvent[] = [
+    {
+      id: "a",
+      app: "/shop",
+      source: "github-actions",
+      time: NOW - 60_000,
+      status: "pass",
+      text: TEXT,
+      sha: SHA,
+      branch: BRANCH,
+    },
+    {
+      id: "b",
+      app: "/shop",
+      source: "git",
+      time: NOW - 120_000,
+      status: null,
+      text: "short",
+      sha: SHA,
+      branch: "main",
+    },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <DashboardView dashboard={dashboard} now={() => NOW} />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 16, useMouse: true, enableMouseMovement: true },
+  );
+  const hover = async (text: string) => {
+    const lines = setup.captureCharFrame().split("\n");
+    const row = lines.findIndex(line => line.includes(text));
+    await setup.mockMouse.moveTo((lines[row]?.indexOf(text) ?? 0) + 1, row);
+    await Bun.sleep(50);
+    await setup.renderOnce();
+    return setup.captureCharFrame();
+  };
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain(TEXT);
+    expect(await hover("feature/")).toContain(`│ ${BRANCH} │`);
+    // Whole, wrapped at the tooltip's width.
+    const shown = await hover("deploy of");
+    expect(shown).toMatch(/│ ✓ deploy of payments-api to the staging cluster finished +│/);
+    expect(shown).toMatch(/│ after a rollout +│/);
+    expect(await hover("short")).not.toContain("│ ✓");
+    expect(await hover("short")).not.toContain("│ short │");
+  } finally {
+    setup.renderer.destroy();
   }
 });

@@ -107,10 +107,10 @@
     █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    2             running            Reload commit
     │                                                                                                                                         total pull requests                                    1
     █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            └─ ▸ PR #123 feat(payments): retry failed pa…  40m ago ◀
-    │
-    █◀╮                         3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   2             28m ago
-    │ │
-    │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   1             4h ago
+    │                                                                                                                                             ┌────────────────────────────────────────────────────┐
+    █◀╮                         3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   2             28m ago                │ PR #123 feat(payments): retry failed payments with │
+    │ │                                                                                                                                           │ exponential backoff                                │
+    │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   1             4h ago                 └────────────────────────────────────────────────────┘
     │ │
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …   1             51m ago
     │

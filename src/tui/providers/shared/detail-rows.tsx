@@ -1,5 +1,6 @@
 import { type BoxRenderable, MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
+import { useHoverTip } from "../../components/hover-tip";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useT } from "../../hooks/use-t";
 import { cellWidth, sliceCells, truncateCells } from "../../utils/terminal-text";
@@ -127,11 +128,17 @@ export function ScrollingLabel(
      */
     tail?: string;
     tailFg?: string;
-    /** The mouse on the label while its text is cut (and off it): for a tooltip with the whole text. */
+    /**
+     * The mouse on the label while its text is cut (and off it): for a tooltip with the whole text. Without it, the
+     * app's tooltip shows the whole text.
+     */
     onHover?: (target: Renderable | null) => void;
   }>,
 ) {
   const [width, setWidth] = createSignal(0);
+  const ownTip = useHoverTip();
+  const hover = (target: Renderable | null) =>
+    props.onHover ? props.onHover(target) : ownTip(target, target ? { text: full() } : null);
   const tail = () => props.tail ?? "";
   const full = () => props.text + tail();
   // Measured in terminal columns, so wide (CJK) characters and emoji scroll and cut correctly.
@@ -178,14 +185,10 @@ export function ScrollingLabel(
         selectable={props.selectable}
         wrapMode="none"
         fg={props.fg}
-        onMouseOver={
-          props.onHover
-            ? (event: MouseEvent) => {
-                if (width() > 0 && cellWidth(full()) > width()) props.onHover?.(event.target);
-              }
-            : undefined
-        }
-        onMouseOut={props.onHover ? () => props.onHover?.(null) : undefined}
+        onMouseOver={(event: MouseEvent) => {
+          if (width() > 0 && cellWidth(full()) > width()) hover(event.target);
+        }}
+        onMouseOut={() => hover(null)}
       >
         <Show when={props.bold} fallback={parts()[0]}>
           <strong>
