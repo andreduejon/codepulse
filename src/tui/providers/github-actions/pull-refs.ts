@@ -14,14 +14,16 @@ const pullRef = (pr: GitHubPullRequest, muted: boolean): ProviderRef => ({
     from: pr.headRef,
     ...(pr.baseRef ? { into: pr.baseRef } : {}),
   },
-  preview: { head: pr.headSha, base: pr.baseSha, baseRef: pr.baseRef },
+  // Only an open one's merge is ahead to preview; an ended one's is history (where it went isn't known here), and
+  // drawing it to its target's tip would draw a merge that never happened.
+  ...(pr.state === "open" ? { preview: { head: pr.headSha, base: pr.baseSha, baseRef: pr.baseRef } } : {}),
   // A click: the Pull requests tab on it, as its Dashboard event opens it.
   open: { tab: GITHUB_PULLS_TAB, entry: String(pr.number) },
 });
 
 /**
- * A chip per pull request: its number only, its branches and title under the mouse, where the graph previews its merge
- * as the Pull requests tab does. A draft's muted; one merged or closed recently too, so the tab's other rows are found
+ * A chip per pull request: its number only, its branches and title under the mouse, where the graph previews an open
+ * one's merge as the Pull requests tab does. A draft's muted; one merged or closed recently too, so the tab's other rows are found
  * (the tab says which).
  */
 export const pullRequestRefs = (open: readonly GitHubPullRequest[], ended: readonly GitHubPullRequest[]) => [

@@ -59,3 +59,11 @@ test("each says its state as the Pull requests tab's legend does: open, draft, m
   );
   expect(refs.map(ref => ref.about?.state)).toEqual(["open", "draft", "merged", "closed"]);
 });
+
+test("only an open one previews its merge: an ended one's merge is history, and drawing it would draw one that never happened", () => {
+  const refs = pullRequestRefs(
+    [pull({}), pull({ number: 119, draft: true })],
+    [pull({ number: 117, state: "merged" }), pull({ number: 116, state: "closed" })],
+  );
+  expect(refs.map(ref => !!ref.preview)).toEqual([true, true, false, false]);
+});
