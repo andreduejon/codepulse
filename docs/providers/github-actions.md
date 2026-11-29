@@ -92,11 +92,11 @@ recently gets a muted chip too (`PR #122`), so its row in the tab is found; the 
 marks say whether it was merged or closed. Under the mouse a chip shows the pull
 request's target ◀ its branch, each in its lane's colour (`PR #123  main ◀ feature/x`;
 the chip muted as in the row), below its state as the tab's legend names it and its title
-(`draft · Retry failed payments`), and the graph previews its merge
+(`draft · Retry failed payments`), and the graph previews an open one's merge
 as the tab does (below), for as long as the mouse is on it. A `+N` of pull requests
-lists each it holds the same way, without a preview. A click on a chip opens the
+lists each it holds the same way, without a preview (a `+1` is as its one chip). A click on a chip opens the
 commit's details on the **Pull requests** tab with the cursor on that pull request (on a
-`+N`, the first it holds), as its Dashboard event does; a click on its runs' counts opens
+`+N` of several, the tab with none picked), as its Dashboard event does; a click on its runs' counts opens
 the runs tab. Only the branch's
 tip gets one; a commit with two open pull requests (one branch into `main` and into
 `release/1.x`) gets two. On a tight row the chips come right after the checked-out

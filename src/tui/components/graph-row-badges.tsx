@@ -89,11 +89,23 @@ export function GraphRowBadges(
   /** A group's `+N` under the mouse: the badges it holds; a provider's pull requests each as their own badge says them. */
   const hoverHidden = (group: BadgeGroup) => (target: Renderable | null) => {
     const hidden = props.layout().hidden[group];
-    if (hidden.length > 0 && hidden.every(badge => badge.about)) hoverTip(target, { titled: hidden.map(titledOf) });
+    // One alone is as its own badge: what it stands for, and its merge previewed.
+    const only = hidden.length === 1 ? hidden[0] : undefined;
+    if (only && (only.about || only.preview)) hoverAbout(only, target);
+    else if (hidden.length > 0 && hidden.every(badge => badge.about))
+      hoverTip(target, { titled: hidden.map(titledOf) });
     else tipOf(() => hidden)(target);
   };
-  /** What a click on a group's `+N` opens: what the first badge it holds that opens something opens. */
-  const hiddenOpens = (group: BadgeGroup) => props.layout().hidden[group].find(badge => badge.open)?.open;
+  /**
+   * What a click on a group's `+N` opens: what its one badge opens; for several, their tab with none of them picked
+   * (they would each pick another), or what they all open alike (the Info tab).
+   */
+  const hiddenOpens = (group: BadgeGroup): RefOpens | undefined => {
+    const opens = props.layout().hidden[group].flatMap(badge => (badge.open ? [badge.open] : []));
+    const [first] = opens;
+    if (!first) return undefined;
+    return opens.every(open => open.tab === first.tab && open.entry === first.entry) ? first : { tab: first.tab };
+  };
 
   const ShownBadge = (badgeProps: { badge: RowBadge }) => {
     const badge = () => badgeProps.badge;

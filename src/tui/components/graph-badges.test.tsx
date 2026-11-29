@@ -165,15 +165,36 @@ test("a click on a pull request's badge opens its details on that pull request; 
   }
 });
 
-test("a click on the +N of pull requests opens the first it holds", async () => {
+test("a click on a +N of several pull requests opens their tab with none picked; on a +1, that one", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
-  const { setup, clickOn } = await render(
+  const several = await render(
     [1, 2, 3, 4, 5].map(number => pullRef(number, `Title of ${number}`)),
     opened,
   );
   try {
-    await clickOn("+2");
+    await several.clickOn("+2");
+    expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls" });
+  } finally {
+    several.setup.renderer.destroy();
+  }
+  const one = await render(
+    [1, 2, 3, 4].map(number => pullRef(number, `Title of ${number}`)),
+    opened,
+  );
+  try {
+    await one.clickOn("+1");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "4" });
+  } finally {
+    one.setup.renderer.destroy();
+  }
+});
+
+test("a +1 holding one pull request previews its merge, as its own chip would", async () => {
+  const { setup, app, moveTo } = await render([1, 2, 3, 4].map(number => pullRef(number, `Title of ${number}`)));
+  try {
+    const over = await moveTo("+1");
+    expect(over[pullLine(over, 4) + 1]).toContain("Title of 4");
+    expect(app.state.mergePreviewSpan()).not.toBeNull();
   } finally {
     setup.renderer.destroy();
   }
