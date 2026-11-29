@@ -22,7 +22,7 @@ import {
 import { useProviderModules } from "../context/provider-modules";
 import { useAppState } from "../context/state";
 import { dimGraphChars } from "../graph/dim";
-import { type GraphLinePart, withMergePreview } from "../graph/merge-preview";
+import { type GraphLinePart, targetRowIndex, withMergePreview } from "../graph/merge-preview";
 import {
   type GraphChar,
   getColorForColumn,
@@ -43,7 +43,14 @@ import { doubleClicks } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
-import { BADGE_NAME_MAX, BADGES_SHOWN_MAX, BadgeTooltip, createBadgeTip } from "./badge-tooltip";
+import {
+  BADGE_NAME_MAX,
+  BADGES_SHOWN_MAX,
+  BadgeTooltip,
+  createBadgeTip,
+  type TipPart,
+  type TitledBadge,
+} from "./badge-tooltip";
 import { graphCharsToContent } from "./graph-text";
 import { useHoverTip } from "./hover-tip";
 
@@ -538,24 +545,36 @@ function GraphLine(
   /** A cut subject, or a date, under the mouse: the app's one tooltip shows it whole. */
   const hoverTip = useHoverTip();
   const hoverSubject = (target: Renderable | null) => hoverTip(target, { text: subjectText() });
-  /** A pull request's badge under the mouse: its title and branches in the tooltip, its merge previewed in the graph. */
+  /**
+   * What a pull request's badge stands for: the badge, `into ◀ from` as branch badges in their lanes' colors (its branch
+   * is this row's; the target's is its commit's, muted when the graph doesn't show it), a muted note, its title below.
+   */
+  const titledOf = (ref: RowBadge): TitledBadge => {
+    const about = ref.about;
+    const line: TipPart[] = [{ name: ref.name, color: refColor(ref), dimmed: !!ref.muted }];
+    if (about?.into) {
+      const rows = state.graphRows();
+      const target = ref.preview ? targetRowIndex(rows, ref.preview) : -1;
+      const color = target >= 0 ? getColorForColumn(rows[target]?.nodeColor ?? 0, t().graphColors) : undefined;
+      line.push({ name: about.into, color, dimmed: color === undefined }, { text: "◀" });
+    }
+    if (about?.from) line.push({ name: about.from, color: laneColor() });
+    if (about?.note) line.push({ text: about.note });
+    return { line, title: about?.title };
+  };
+  /** A pull request's badge under the mouse: what it stands for in the tooltip, its merge previewed in the graph. */
   let previewing = false;
   const hoverAbout = (ref: RowBadge, target: Renderable | null) => {
-    const about = ref.about;
-    hoverTip(
-      target,
-      about
-        ? {
-            titled: {
-              badge: { name: ref.name, color: refColor(ref), dimmed: !!ref.muted },
-              title: about.title,
-              detail: about.detail,
-            },
-          }
-        : null,
-    );
+    hoverTip(target, ref.about ? { titled: [titledOf(ref)] } : null);
     previewing = !!target && !!ref.preview;
     actions.setHoveredMergePreview(target ? (ref.preview ?? null) : null);
+  };
+  /** The provider's `+N`: its pull requests each as their own badge's tooltip says them (no preview: several), else badges. */
+  const hoverHiddenNames = (target: Renderable | null) => {
+    const names = refLayout().hiddenNames;
+    const titled = names.length > 0 && names.every(ref => ref.about);
+    hoverTip(target, titled ? { titled: names.map(titledOf) } : null);
+    tipFor(() => names)(titled ? null : target);
   };
   // A row scrolled away under the mouse takes its preview along.
   onCleanup(() => {
@@ -620,7 +639,7 @@ function GraphLine(
                   color={providerColors(t(), state.activeProviderView(), providerModules).bg}
                   dimmed={isDimmed()}
                   noShrink
-                  onHover={tipFor(() => refLayout().hiddenNames)}
+                  onHover={hoverHiddenNames}
                 />
               </Show>
             </box>

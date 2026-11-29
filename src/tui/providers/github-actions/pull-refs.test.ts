@@ -29,23 +29,23 @@ test("a pull request's badge carries its title, its branches and its merge to pr
       name: "PR #118",
       muted: false,
       whole: true,
-      about: { title: "Retry failed payments", detail: "feature/payments-retry → main" },
+      about: { title: "Retry failed payments", from: "feature/payments-retry", into: "main" },
       preview: { head: "a".repeat(40), base: "b".repeat(40), baseRef: "main" },
     },
     expect.objectContaining({
       name: "PR #119",
       muted: true,
-      about: expect.objectContaining({ detail: "feature/payments-retry → main · draft" }),
+      about: expect.objectContaining({ note: "draft" }),
     }),
     expect.objectContaining({
       name: "PR #117",
       muted: true,
-      about: expect.objectContaining({ detail: "feature/payments-retry → main · merged" }),
+      about: expect.objectContaining({ note: "merged" }),
     }),
     expect.objectContaining({
       name: "PR #116",
       muted: true,
-      about: expect.objectContaining({ detail: "feature/payments-retry → main · closed" }),
+      about: expect.objectContaining({ note: "closed" }),
     }),
   ]);
 });

@@ -28,8 +28,15 @@ const commit = (letter: string, parents: string[], subject: string): Commit => (
 
 const TITLE = "Retry failed payments with a backoff";
 
-/** GitHub's view of a pull request whose branch points at `a`, into the branch at `b`. */
-async function render() {
+const pullRef = (number: number, title: string) => ({
+  name: `PR #${number}`,
+  whole: true,
+  about: { title, from: "feature/payments-retry", into: "main" },
+  preview: { head: hash("a"), base: hash("b"), baseRef: "main" },
+});
+
+/** GitHub's view with pull requests whose branch points at `a`, into the branch at `b`. */
+async function render(pulls = [pullRef(118, TITLE)]) {
   const commits = [
     commit("a", ["c"], "Head of the branch"),
     commit("b", ["c"], "Target moved on"),
@@ -41,19 +48,13 @@ async function render() {
   app.actions.setLoading(false);
   app.actions.setHasMore(false);
   app.actions.setActiveProviderView(GITHUB_ID);
-  const pull = {
-    name: "PR #118",
-    whole: true,
-    about: { title: TITLE, detail: "feature/payments-retry → main" },
-    preview: { head: hash("a"), base: hash("b"), baseRef: "main" },
-  };
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
         <AppStateContext.Provider value={app}>
           <GraphColumnsContext.Provider
             value={view =>
-              view === GITHUB_ID ? { ...CI_GRAPH_COLUMNS, refs: sha => (sha === hash("a") ? [pull] : []) } : null
+              view === GITHUB_ID ? { ...CI_GRAPH_COLUMNS, refs: sha => (sha === hash("a") ? pulls : []) } : null
             }
           >
             <HoverTipHost>
@@ -63,7 +64,7 @@ async function render() {
         </AppStateContext.Provider>
       </ThemeContext.Provider>
     ),
-    { width: 150, height: 16, useMouse: true, enableMouseMovement: true },
+    { width: 150, height: 24, useMouse: true, enableMouseMovement: true },
   );
   await setup.renderOnce();
   const lines = () => setup.captureCharFrame().split("\n");
@@ -72,24 +73,41 @@ async function render() {
     await setup.mockMouse.moveTo((lines()[row]?.indexOf(text) ?? 0) + 1, row);
     await Bun.sleep(300);
     await setup.renderOnce();
-    return setup.captureCharFrame();
+    return setup.captureCharFrame().split("\n");
   };
   return { setup, app, moveTo };
 }
 
-test("a pull request's badge in the graph shows its title and branches, and previews its merge, under the mouse", async () => {
+/** The tooltip line with the pull request's badge, its target ◀ its branch; the next one has its title. */
+const pullLine = (frame: string[], number: number) =>
+  frame.findIndex(line => new RegExp(`│ +PR #${number} +main +◀ +feature/payments-retry +│`).test(line));
+
+test("a pull request's badge in the graph shows its target ◀ its branch, its title below, and previews its merge", async () => {
   const { setup, app, moveTo } = await render();
   try {
     expect(setup.captureCharFrame()).not.toContain("◀");
     const over = await moveTo("PR #118");
-    expect(over).toContain(TITLE);
-    expect(over).toContain("feature/payments-retry → main");
+    const line = pullLine(over, 118);
+    expect(line).toBeGreaterThanOrEqual(0);
+    expect(over[line + 1]).toContain(TITLE);
     expect(app.state.mergePreviewSpan()).not.toBeNull();
-    expect(over).toContain("◀");
     const away = await moveTo("Base");
-    expect(away).not.toContain(TITLE);
+    expect(away.join("\n")).not.toContain(TITLE);
     expect(app.state.mergePreviewSpan()).toBeNull();
-    expect(away).not.toContain("◀");
+    expect(away.join("\n")).not.toContain("◀");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("the +N of pull requests lists each it holds the same way, with no preview: it stands for several", async () => {
+  const { setup, app, moveTo } = await render([1, 2, 3, 4, 5].map(number => pullRef(number, `Title of ${number}`)));
+  try {
+    const over = await moveTo("+2");
+    expect(over[pullLine(over, 4) + 1]).toContain("Title of 4");
+    expect(over[pullLine(over, 5) + 1]).toContain("Title of 5");
+    expect(pullLine(over, 3)).toBe(-1);
+    expect(app.state.mergePreviewSpan()).toBeNull();
   } finally {
     setup.renderer.destroy();
   }

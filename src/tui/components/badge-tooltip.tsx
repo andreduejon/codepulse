@@ -1,6 +1,6 @@
 import type { Renderable } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
-import { type Accessor, createMemo, createSignal, For, Show } from "solid-js";
+import { type Accessor, createMemo, createSignal, For } from "solid-js";
 import { useT } from "../hooks/use-t";
 import { wrapBadges } from "../utils/badges";
 import { cellWidth } from "../utils/terminal-text";
@@ -111,71 +111,80 @@ export function BadgeTooltip(
   );
 }
 
-/** A badge's tooltip that says what it stands for: the badge, its title beside it, and a muted line below. */
+/** A part of a titled badge's line: a badge, or muted text (`◀`, `draft`). */
+export type TipPart = TipBadge | { text: string };
+
+/** A badge and what it stands for: a line of badges and words (a pull request's: `PR #123  main ◀ feature/x`), its title below. */
 export interface TitledBadge {
-  badge: TipBadge;
-  title: string;
-  /** Below the title, after a blank line (a pull request's branches: `feature/x → main`). */
-  detail?: string;
+  line: readonly TipPart[];
+  title?: string;
 }
 
 /**
- * A tooltip of one badge and what it stands for (a pull request's: its number, its title, its branches): the title
- * wrapped beside the badge, the detail below, each within `room` columns (60 by default).
+ * A tooltip of badges that say what they stand for (a pull request's, or a `+N`'s pull requests): each its line, then
+ * its title wrapped within `room` columns (60 by default) or the widest line's, a blank line between two.
  */
 export function TitledBadgeTooltip(
-  props: Readonly<{ anchor: TooltipAnchor | null; tip: TitledBadge | null; room?: number }>,
+  props: Readonly<{ anchor: TooltipAnchor | null; tips: readonly TitledBadge[] | null; room?: number }>,
 ) {
   const t = useT();
+  const renderer = useRenderer();
   const room = () => props.room ?? TOOLTIP_ROOM;
+  // As BadgeTooltip's: a name is cut only to what the screen holds.
+  const longest = () => Math.max(8, renderer.width - 6);
+  const partWidth = (part: TipPart) =>
+    "text" in part ? cellWidth(part.text) : cellWidth(truncateName(part.name, longest())) + 2;
   const layout = createMemo(() => {
-    const tip = props.tip;
-    if (!tip) return { badgeWidth: 0, title: [], detail: [], width: 0, height: 0 };
-    const badgeWidth = cellWidth(tip.badge.name) + 2;
-    const title = wrapWords(tip.title, Math.max(8, room() - badgeWidth - 1));
-    const detail = tip.detail ? wrapWords(tip.detail, room()) : [];
-    const widest = (lines: string[]) => lines.reduce((width, line) => Math.max(width, cellWidth(line)), 0);
+    const tips = props.tips ?? [];
+    const lineWidth = (line: readonly TipPart[]) =>
+      line.reduce((sum, part) => sum + partWidth(part), Math.max(0, line.length - 1));
+    // A title takes the width of the widest line of badges, when that is wider than `room`.
+    const titleRoom = Math.max(room(), ...tips.map(tip => lineWidth(tip.line)));
+    const entries = tips.map(tip => ({ line: tip.line, title: tip.title ? wrapWords(tip.title, titleRoom) : [] }));
+    const widths = entries.flatMap(entry => [lineWidth(entry.line), ...entry.title.map(cellWidth)]);
     return {
-      badgeWidth,
-      title,
-      detail,
-      width: Math.max(badgeWidth + 1 + widest(title), widest(detail)),
-      height: title.length + (detail.length > 0 ? detail.length + 1 : 0),
+      entries,
+      width: Math.max(0, ...widths),
+      height: entries.reduce((sum, entry) => sum + 1 + entry.title.length, Math.max(0, entries.length - 1)),
     };
   });
   return (
-    <Tooltip anchor={props.tip ? props.anchor : null} width={layout().width} height={layout().height}>
+    <Tooltip anchor={props.tips?.length ? props.anchor : null} width={layout().width} height={layout().height}>
       <box flexDirection="column" gap={1}>
-        <box flexDirection="row" gap={1}>
-          <Badge
-            name={props.tip?.badge.name ?? ""}
-            color={props.tip?.badge.color}
-            colorIndex={props.tip?.badge.colorIndex}
-            dimmed={props.tip?.badge.dimmed}
-            fg={props.tip?.badge.fg}
-            noShrink
-          />
-          <box flexDirection="column">
-            <For each={layout().title}>
-              {line => (
-                <text fg={t().foreground} wrapMode="none">
-                  {line}
-                </text>
-              )}
-            </For>
-          </box>
-        </box>
-        <Show when={layout().detail.length > 0}>
-          <box flexDirection="column">
-            <For each={layout().detail}>
-              {line => (
-                <text fg={t().foregroundMuted} wrapMode="none">
-                  {line}
-                </text>
-              )}
-            </For>
-          </box>
-        </Show>
+        <For each={layout().entries}>
+          {entry => (
+            <box flexDirection="column">
+              <box flexDirection="row" gap={1}>
+                <For each={entry.line}>
+                  {part =>
+                    "text" in part ? (
+                      <text fg={t().foregroundMuted} wrapMode="none" flexShrink={0}>
+                        {part.text}
+                      </text>
+                    ) : (
+                      <Badge
+                        name={part.name}
+                        color={part.color}
+                        colorIndex={part.colorIndex}
+                        dimmed={part.dimmed}
+                        fg={part.fg}
+                        maxLength={longest()}
+                        noShrink
+                      />
+                    )
+                  }
+                </For>
+              </box>
+              <For each={entry.title}>
+                {line => (
+                  <text fg={t().foreground} wrapMode="none">
+                    {line}
+                  </text>
+                )}
+              </For>
+            </box>
+          )}
+        </For>
       </box>
     </Tooltip>
   );

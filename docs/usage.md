@@ -177,7 +177,7 @@ A badge that is cut (a long branch name) or that counts hidden ones (`◂2`, `3�
 row) shows the rest in a tooltip once the mouse rests on it, and so do a commit's cut subject in the graph and a cut
 search or path term in the command bar. A date (`5m ago`, `11. Sep 13:26`) shows its full date and time, and a
 provider's counts in the graph say what they count (`2 failed`, `3 high`). A pull request's chip in the graph
-shows its title and branches (`feature/x → main`).
+shows its target and branch (`main ◀ feature/x`) and its title; a `+N` of them lists each that way.
 **Menu → Repository → Preferences → Tooltips** turns them off (on by default, saved per repository as `tooltips`),
 and **Tooltip delay** sets how long the mouse rests first: 250ms (the default), 500ms, 750ms or 1000ms, saved as
 `tooltipDelayMs`. Both apply at once.

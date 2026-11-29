@@ -12,11 +12,11 @@ import {
 import { BadgeTooltip, type TipBadge, type TitledBadge, TitledBadgeTooltip } from "./badge-tooltip";
 import { anchorOf, TextTooltip, type TooltipAnchor } from "./tooltip";
 
-/** What a hovered thing explains: a line of text (wrapped), badges in their colors, or a badge and what it stands for. */
+/** What a hovered thing explains: a line of text (wrapped), badges in their colors, or badges and what they stand for. */
 export type HoverTipContent =
   | { text: string }
   | { badges: readonly TipBadge[]; room?: number }
-  | { titled: TitledBadge };
+  | { titled: readonly TitledBadge[] };
 
 interface HoverTip {
   anchor: TooltipAnchor;
@@ -61,7 +61,7 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
       {props.children}
       <TextTooltip anchor={text() === null ? null : (shown()?.anchor ?? null)} text={text() ?? ""} />
       <BadgeTooltip tip={badges()} />
-      <TitledBadgeTooltip anchor={titled() === null ? null : (shown()?.anchor ?? null)} tip={titled()} />
+      <TitledBadgeTooltip anchor={titled() === null ? null : (shown()?.anchor ?? null)} tips={titled()} />
     </HoverTipContext.Provider>
   );
 }

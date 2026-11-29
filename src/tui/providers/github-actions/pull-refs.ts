@@ -2,23 +2,24 @@
 import type { GitHubPullRequest } from "../../../core/github/types";
 import type { ProviderRef } from "../module";
 
-/** Its branches, as the merge would join them, and how it stands when not open and ready (`· draft`, `· merged`). */
-const branches = (pr: GitHubPullRequest) => {
-  const into = pr.baseRef ? `${pr.headRef} → ${pr.baseRef}` : pr.headRef;
-  const state = pr.state !== "open" ? pr.state : pr.draft ? "draft" : null;
-  return state ? `${into} · ${state}` : into;
-};
+/** How it stands when not open and ready. */
+const noteOf = (pr: GitHubPullRequest) => (pr.state !== "open" ? pr.state : pr.draft ? "draft" : null);
 
 const pullRef = (pr: GitHubPullRequest, muted: boolean): ProviderRef => ({
   name: `PR #${pr.number}`,
   muted,
   whole: true,
-  about: { title: pr.title, detail: branches(pr) },
+  about: {
+    title: pr.title,
+    from: pr.headRef,
+    ...(pr.baseRef ? { into: pr.baseRef } : {}),
+    ...(noteOf(pr) ? { note: noteOf(pr) ?? "" } : {}),
+  },
   preview: { head: pr.headSha, base: pr.baseSha, baseRef: pr.baseRef },
 });
 
 /**
- * A chip per pull request: its number only, its title and branches under the mouse, where the graph previews its merge
+ * A chip per pull request: its number only, its branches and title under the mouse, where the graph previews its merge
  * as the Pull requests tab does. A draft's muted; one merged or closed recently too, so the tab's other rows are found
  * (the tab says which).
  */

@@ -70,8 +70,11 @@ export interface ProviderRef {
   name: string;
   muted?: boolean;
   whole?: boolean;
-  /** What it stands for, under the mouse: its title beside the badge, a muted line below (a pull request's branches). */
-  about?: { title: string; detail?: string };
+  /**
+   * What it stands for, under the mouse: the badge, then `into ◀ from` as branch badges (a pull request's target and
+   * its branch, in their lanes' colors) and a muted note (`draft`); its title below.
+   */
+  about?: { title: string; from?: string; into?: string; note?: string };
   /** The merge the graph previews while the mouse is on it (a pull request's). */
   preview?: MergePreview;
 }
