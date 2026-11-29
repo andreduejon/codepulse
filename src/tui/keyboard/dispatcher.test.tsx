@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
-import { useKeys } from "./dispatcher";
+import { useKeys, useKeyWatch } from "./dispatcher";
 
 function Keys(props: {
   name: string;
@@ -88,6 +88,33 @@ test("a handler that stops a key keeps it from the handlers below", async () => 
     setup.mockInput.pressKey("a");
     setup.mockInput.pressKey("x");
     expect(seen).toEqual(["third:a", "second:a", "first:a", "third:x", "second:x"]);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+function Watch(props: { seen: string[] }) {
+  useKeyWatch(event => props.seen.push(`watch:${event.name}`));
+  return null;
+}
+
+test("a watch sees every key before any handler, also one a modal handler or a stop keeps from the others", async () => {
+  const seen: string[] = [];
+  const setup = await testRender(
+    () => (
+      <>
+        <Watch seen={seen} />
+        <Keys name="app" seen={seen} />
+        <Keys name="dialog" seen={seen} modal onKey={(name, stop) => name === "x" && stop()} />
+      </>
+    ),
+    { width: 40, height: 10 },
+  );
+  try {
+    await setup.flush();
+    setup.mockInput.pressKey("j");
+    setup.mockInput.pressKey("x");
+    expect(seen).toEqual(["watch:j", "dialog:j", "watch:x", "dialog:x"]);
   } finally {
     setup.renderer.destroy();
   }

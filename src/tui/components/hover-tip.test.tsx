@@ -84,3 +84,17 @@ test("a dialog opening closes the tooltip and undoes what it set up; so does the
     setup.renderer.destroy();
   }
 });
+
+test("a key press closes the tooltip and undoes what it set up: the keyboard moves what was under the mouse", async () => {
+  const { setup, closed, hover } = await render();
+  try {
+    await hover();
+    expect(setup.captureCharFrame()).toContain("what it means");
+    setup.mockInput.pressKey("j");
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("what it means");
+    expect(closed).toHaveBeenCalledTimes(1);
+  } finally {
+    setup.renderer.destroy();
+  }
+});

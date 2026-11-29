@@ -9,6 +9,7 @@ import {
   onCleanup,
   useContext,
 } from "solid-js";
+import { useKeyWatch } from "../keyboard/dispatcher";
 import { cellWidth } from "../utils/terminal-text";
 import { BadgeTooltip, type TipBadge, type TitledBadge, TitledBadgeTooltip } from "./badge-tooltip";
 import { anchorOf, TextTooltip, type TooltipAnchor } from "./tooltip";
@@ -33,7 +34,7 @@ const HoverTipContext = createContext<(tip: HoverTip | null) => void>();
 /**
  * One tooltip for everything below it that explains itself under the mouse (a date, a count, a cut name): a row
  * carries no tooltip of its own, only a handler, so a graph of thousands of rows costs none. A dialog opening or
- * closing (`layer` changing) closes it: what was under the mouse is covered, or back. So does what it explains going:
+ * closing (`layer` changing) closes it: what was under the mouse is covered, or back. So do a key, and what it explains going:
  * OpenTUI tells nothing that is gone the mouse left it. A dialog's own rows use it too.
  */
 export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; children: JSX.Element }>) {
@@ -53,6 +54,9 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
     setShown(next);
   };
   onCleanup(() => setTip(null));
+  // A key moves what was under the mouse (the cursor, the rows), or opens something over it: the tooltip ends. The
+  // next thing the mouse comes onto opens one again.
+  useKeyWatch(() => setTip(null));
   createEffect(
     on(
       () => props.layer?.(),

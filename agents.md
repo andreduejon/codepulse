@@ -77,7 +77,8 @@ adapters, its terminal module), listed once in `src/providers.ts`; no other file
 Every key handler goes through `src/tui/keyboard/dispatcher.ts`, never OpenTUI's `useKeyboard` (the linter refuses it in
 `src`). The newest handler sees a key first. A dialog or a screen uses `useModalKeys`: nothing beneath it, the app's
 keys included, sees a key while it is open, so it handles Esc itself. Other handlers use `useKeys` and can keep one key
-from those below with `stopPropagation()`. A handler removed while a key is handled never sees that key.
+from those below with `stopPropagation()`. A handler removed while a key is handled never sees that key. What a key
+should only end, without handling it (the tooltip), uses `useKeyWatch`: it sees every key first and keeps none.
 
 ## Checking UI changes
 
