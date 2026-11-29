@@ -1,5 +1,6 @@
 import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
+import { SNYK_ID } from "../../../core/snyk/id";
 import type { SnykScanResult, SnykSeverity } from "../../../core/snyk/types";
 import { useHoverTip } from "../../components/hover-tip";
 import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
@@ -142,6 +143,8 @@ export function snykGraphColumns(scans: {
   return {
     widths: cachedWidths(badges => ({ first: severityColumnWidth(badges.values()), second: LAST_SCAN_COL_WIDTH })),
     Headers: SnykColumnHeaders,
+    // Its severities are the Vulnerabilities tab's; when it scanned is the commit's, as Enter.
+    opens: [SNYK_ID, undefined],
     Cells: props => (
       <>
         <SnykCountsColumn

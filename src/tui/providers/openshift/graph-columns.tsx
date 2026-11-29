@@ -1,4 +1,4 @@
-import { OPENSHIFT_ID } from "../../../core/openshift/id";
+import { OPENSHIFT_EVENTS_TAB, OPENSHIFT_ID } from "../../../core/openshift/id";
 import { openShiftBadgeCounts } from "../../../core/openshift/resources";
 import type { OpenShiftStatus } from "../../../core/openshift/types";
 import type { GraphBadge } from "../../../core/provider-model";
@@ -156,6 +156,7 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
       </>
     );
   },
+  opens: [OPENSHIFT_ID, OPENSHIFT_EVENTS_TAB],
   // By name only: whether it is ready, rolling out or failing shows in the counts and the details. A double click opens
   // the Resources tab on it.
   refs: (_sha, badge) =>

@@ -1,4 +1,5 @@
 import {
+  type BoxRenderable,
   MouseButton,
   type MouseEvent,
   type Renderable,
@@ -434,11 +435,18 @@ function GraphLine(
   const visibleRefs = createMemo((): RowBadge[] => {
     const allRefs = commit().refs;
     // The stashes' badge only where their tab is, the Git view; it opens them, and is never cut (its count would go).
+    // A branch's, a tag's or HEAD's opens the Info tab, which names them with their upstreams.
     const gitView = state.activeProviderView() === "git";
     const refs: RowBadge[] = [...allRefs]
       .filter(ref => gitView || ref.type !== "stash")
       .sort((a, b) => (REF_SORT_ORDER[a.type] ?? 9) - (REF_SORT_ORDER[b.type] ?? 9))
-      .map(ref => (ref.type === "stash" ? { ...ref, open: STASHES_OPEN, whole: true } : ref));
+      .map(ref =>
+        ref.type === "stash"
+          ? { ...ref, open: STASHES_OPEN, whole: true }
+          : ref.type === "uncommitted"
+            ? ref
+            : { ...ref, open: INFO_OPEN },
+      );
     const names = providerColumns()?.refs?.(commit().hash, badgeOf(state.graphBadges(), commit().hash)) ?? [];
     return [
       ...refs,
@@ -590,6 +598,24 @@ function GraphLine(
     previewing = !!target && !!ref.preview;
     actions.setHoveredMergePreview(target ? (ref.preview ?? null) : null);
   };
+  /** The refs' `+N`: them whole, in their colors; a double click opens what they open (the Info tab). */
+  const hoverHiddenRefs = (target: Renderable | null) => {
+    pointed = target ? refLayout().hiddenRefs.find(ref => ref.open)?.open : undefined;
+    tipFor(() => refLayout().hiddenRefs)(target);
+  };
+  /**
+   * A double click on the provider's columns: the tab that column is about (`opens`), on the commit's own line only.
+   * The columns end the line, so where they start comes from their widths.
+   */
+  let commitLine: BoxRenderable | undefined;
+  const columnOpens = (event: MouseEvent): RefOpens | undefined => {
+    const tabs = providerColumns()?.opens;
+    if (!tabs || !commitLine || event.y !== commitLine.y) return undefined;
+    const { first, second } = columnWidths();
+    const end = commitLine.x + commitLine.width;
+    const tab = event.x >= end - second ? tabs[1] : event.x >= end - second - first ? tabs[0] : undefined;
+    return tab ? { tab } : undefined;
+  };
   /** The stashes' `+N`: their badge in the tooltip; a double click opens them. */
   const hoverHiddenStashes = (target: Renderable | null) => {
     pointed = target ? STASHES_OPEN : undefined;
@@ -617,7 +643,7 @@ function GraphLine(
       backgroundColor={
         props.active || (hovered() && props.mouseEnabled?.() !== false) ? t().backgroundElement : undefined
       }
-      onMouseDown={(event: MouseEvent) => props.onMouseDown(event, pointed)}
+      onMouseDown={(event: MouseEvent) => props.onMouseDown(event, pointed ?? columnOpens(event))}
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
     >
@@ -628,7 +654,7 @@ function GraphLine(
       </For>
 
       {/* Commit row */}
-      <box flexDirection="row" width="100%">
+      <box ref={commitLine} flexDirection="row" width="100%">
         {/* Graph part: styled via ref + StyledText to bypass reconciler stringification */}
         <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" truncate paddingLeft={1} />
 
@@ -658,7 +684,7 @@ function GraphLine(
                   color={laneColor()}
                   dimmed={isDimmed()}
                   noShrink
-                  onHover={tipFor(() => refLayout().hiddenRefs)}
+                  onHover={hoverHiddenRefs}
                 />
               </Show>
               <For each={refLayout().shown.filter(ref => badgeGroup(ref) === "stash")}>
@@ -786,6 +812,8 @@ type RowBadge = {
 };
 
 const REF_SORT_ORDER: Record<string, number> = { tag: 0, branch: 1, remote: 2, stash: 3, uncommitted: 4, head: 5 };
+/** A double click on a branch's, a tag's or HEAD's badge: the Info tab. */
+const INFO_OPEN: RefOpens = { tab: "info" };
 /** A double click on the stashes' badge: the Stashes tab, its first stash. */
 const STASHES_OPEN: RefOpens = { tab: "stashes" };
 /** Which `+N` a badge folds into: the Git refs', the stashes' own, or the provider's names'. */

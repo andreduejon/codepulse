@@ -42,7 +42,11 @@ async function render(
   pulls: readonly ProviderRef[] = [pullRef(118, TITLE)],
   onOpenRow?: (index: number, opens?: unknown) => void,
   refs: RefInfo[] = [],
-  { view = GITHUB_ID, width = 150 }: { view?: string; width?: number } = {},
+  {
+    view = GITHUB_ID,
+    width = 150,
+    opens,
+  }: { view?: string; width?: number; opens?: readonly [string | undefined, string | undefined] } = {},
 ) {
   const commits = [
     { ...commit("a", ["c"], "Head of the branch"), refs },
@@ -61,7 +65,9 @@ async function render(
         <AppStateContext.Provider value={app}>
           <GraphColumnsContext.Provider
             value={view =>
-              view === GITHUB_ID ? { ...CI_GRAPH_COLUMNS, refs: sha => (sha === hash("a") ? pulls : []) } : null
+              view === GITHUB_ID
+                ? { ...CI_GRAPH_COLUMNS, refs: sha => (sha === hash("a") ? pulls : []), ...(opens ? { opens } : {}) }
+                : null
             }
           >
             <HoverTipHost>
@@ -82,15 +88,18 @@ async function render(
     await setup.renderOnce();
     return setup.captureCharFrame().split("\n");
   };
-  const doubleClick = async (text: string) => {
-    const row = lines().findIndex(line => line.includes(text));
-    const x = (lines()[row]?.indexOf(text) ?? 0) + 1;
+  const doubleClickAt = async (x: number, row: number) => {
     await setup.mockMouse.moveTo(x, row);
     await setup.mockMouse.click(x, row);
     await setup.mockMouse.click(x, row);
     await setup.renderOnce();
   };
-  return { setup, app, moveTo, doubleClick };
+  const doubleClick = async (text: string) => {
+    const row = lines().findIndex(line => line.includes(text));
+    expect(row).toBeGreaterThanOrEqual(0);
+    await doubleClickAt((lines()[row]?.indexOf(text) ?? 0) + 1, row);
+  };
+  return { setup, app, moveTo, doubleClick, doubleClickAt };
 }
 
 /** The tooltip line with the pull request's badge, its target ◀ its branch; the next one has its title. */
@@ -222,6 +231,36 @@ test("on a tight row the stashes' badge folds into its own +N, whose double clic
     expect(over.join("\n")).toContain("stash (2)");
     await doubleClick("+1");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "stashes" });
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a double click on a branch's or a tag's badge, or on the refs' +N, opens its details on the Info tab", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const refs = [ref("v1.0.0", "tag"), ref("main", "branch"), ref("origin/main", "remote"), ref("origin/dev", "remote")];
+  const { setup, doubleClick } = await render([], opened, refs, { view: "git" });
+  try {
+    for (const name of ["v1.0.0", "main", "+1"]) {
+      opened.mockClear();
+      await doubleClick(name);
+      expect(opened).toHaveBeenLastCalledWith(0, { tab: "info" });
+    }
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a double click on a provider's column opens the tab that column is about; on one with none, as Enter", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const { setup, doubleClickAt } = await render([], opened, [], { opens: ["first-tab", undefined] });
+  try {
+    // Its two cells, each `·······` with nothing in them.
+    const line = setup.captureCharFrame().split("\n")[0] ?? "";
+    await doubleClickAt(line.indexOf("·······") + 1, 0);
+    expect(opened).toHaveBeenLastCalledWith(0, { tab: "first-tab" });
+    await doubleClickAt(line.lastIndexOf("·······") + 1, 0);
+    expect(opened).toHaveBeenLastCalledWith(0, undefined);
   } finally {
     setup.renderer.destroy();
   }

@@ -2,7 +2,7 @@
 
 import { githubProvider } from "../../../core/github/definition";
 import { githubEvents, githubPullEventKind, githubPullEvents } from "../../../core/github/events";
-import { GITHUB_PULLS_TAB } from "../../../core/github/id";
+import { GITHUB_ID, GITHUB_PULLS_TAB } from "../../../core/github/id";
 import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
 import { statusIcon } from "../../utils/status-icon";
 import { providerModule } from "../module";
@@ -47,6 +47,8 @@ export const githubModule = providerModule({
       graphColumns: {
         ...CI_GRAPH_COLUMNS,
         refs: sha => pullRequestRefs(github.pullRequestsAt(sha), github.closedPullRequestsAt(sha)),
+        // Its runs' counts are the runs tab's (beside Pull requests); the last run's age, as Enter.
+        opens: [GITHUB_ID, undefined],
       },
     };
   },

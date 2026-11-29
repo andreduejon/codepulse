@@ -61,6 +61,8 @@ export interface ProviderGraphColumns {
    * a cut number reads as another): when it does not fit, it goes into `+N`.
    */
   refs?: (sha: string, badge: GraphBadge | undefined) => readonly ProviderRef[];
+  /** The tab a double click on each of its two columns opens (none: as Enter, the details on the tab they show). */
+  opens?: readonly [first: string | undefined, second: string | undefined];
   /** A line at the end of the graph about what it holds for commits the graph doesn't show. */
   unseen?: (shown: ReadonlySet<string>, badges: ReadonlyMap<string, GraphBadge>) => string | null;
 }

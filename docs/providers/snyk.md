@@ -75,6 +75,7 @@ C0 H2 M0 L4
 ```
 
 Zero counts remain visible in muted color. Unscanned commits show placeholders.
+A double click on a commit's counts opens its **Vulnerabilities** tab.
 A partial scan adds a `?` in the warning colour after its scan time (zero findings
 there is not a clean result), and a commit being scanned says `scanning...`. The **Vulnerabilities** tab lists findings by severity, dependency, installed version, and fixed version when available. Stashes appear only in the Git view.
 

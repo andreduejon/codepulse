@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { SNYK_ID } from "../../../core/snyk/id";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
-import { severityColumnWidth, snykScanLabel } from "./graph-columns";
+import { severityColumnWidth, snykGraphColumns, snykScanLabel } from "./graph-columns";
 
 const scan = (partial = false): SnykScanResult => ({
   sha: "a".repeat(40),
@@ -42,4 +43,9 @@ describe("severityColumnWidth", () => {
       ]),
     ).toBe(21);
   });
+});
+
+test("a double click on its severities opens the Vulnerabilities tab; Last scan, as Enter", () => {
+  const columns = snykGraphColumns({ getCommitData: () => null, isScanning: () => false });
+  expect(columns.opens).toEqual([SNYK_ID, undefined]);
 });

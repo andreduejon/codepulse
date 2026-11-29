@@ -46,8 +46,10 @@ In the compact layout (narrower than 180 columns) details open as a dialog: use
 `enter` to open it and `esc` to close it; `→` / `l` do not open it and `←` / `h`
 on the first tab does not close it. With the mouse, a click selects a row and a double click does what `enter`
 does, on the graph's rows and on the Dashboard's events. On a badge in the graph it opens the details on what the
-badge names: a pull request's chip on that pull request, an OpenShift namespace on it in the Resources tab, and the
-stashes' badge (or its `+N`) on the Stashes tab.
+badge names: a branch's, a tag's or HEAD's (or their `+N`) on the Info tab, the stashes' badge (or its `+N`) on the
+Stashes tab, a pull request's chip on that pull request, an OpenShift namespace on it in the Resources tab. On a
+provider's column it opens the tab that column counts: OpenShift's Resources and Events, Snyk's severities on
+Vulnerabilities, GitHub's runs on its runs tab; on a column of dates, as `enter`.
 
 The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
 more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the

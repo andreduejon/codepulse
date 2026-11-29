@@ -95,7 +95,8 @@ the chip muted as in the row), its title below, and the graph previews its merge
 as the tab does (below), for as long as the mouse is on it. A `+N` of pull requests
 lists each it holds the same way, without a preview. A double click on a chip opens the
 commit's details on the **Pull requests** tab with the cursor on that pull request (on a
-`+N`, the first it holds), as its Dashboard event does. Only the branch's
+`+N`, the first it holds), as its Dashboard event does; one on its runs' counts opens
+the runs tab. Only the branch's
 tip gets one; a commit with two open pull requests (one branch into `main` and into
 `release/1.x`) gets two. On a tight row the chips come right after the checked-out
 branch; a chip is never shortened (a cut number would read as another), so one that
