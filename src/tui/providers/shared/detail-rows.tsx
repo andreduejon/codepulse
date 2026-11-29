@@ -136,9 +136,11 @@ export function ScrollingLabel(
   }>,
 ) {
   const [width, setWidth] = createSignal(0);
-  const ownTip = useHoverTip();
+  // Its own tooltip only when the caller brings none (every graph row's subject brings one): a hook it would not use is
+  // a cost on every row.
+  const ownTip = props.onHover ? undefined : useHoverTip();
   const hover = (target: Renderable | null) =>
-    props.onHover ? props.onHover(target) : ownTip(target, target ? { text: full() } : null);
+    props.onHover ? props.onHover(target) : ownTip?.(target, target ? { text: full() } : null);
   const tail = () => props.tail ?? "";
   const full = () => props.text + tail();
   // Measured in terminal columns, so wide (CJK) characters and emoji scroll and cut correctly.
