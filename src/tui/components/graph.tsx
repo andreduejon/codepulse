@@ -7,7 +7,7 @@ import {
   type StyledText,
   type TextRenderable,
 } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
+import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
 import type { GraphRow, RefInfo } from "../../core/git/types";
@@ -40,7 +40,7 @@ import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
 import type { ProviderGraphColumns, ProviderRef, RefOpens } from "../providers/module";
 import { ScrollingLabel } from "../providers/shared/detail-rows";
 import { formatDate, formatRelativeDate } from "../utils/date";
-import { doubleClicks } from "../utils/double-click";
+import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
@@ -918,6 +918,7 @@ export default function GraphView(
 ) {
   const { state, actions } = useAppState();
   const isDoubleClick = doubleClicks();
+  const renderer = useRenderer();
   const t = useT();
   const dimensions = useTerminalDimensions();
 
@@ -1106,6 +1107,7 @@ export default function GraphView(
                     event.preventDefault();
                     props.onSelectRow?.(index());
                     if (isDoubleClick(row.commit.hash)) props.onOpenRow?.(index(), opens);
+                    dropRepeatSelection(renderer);
                   }}
                   viewportOffset={viewportOffset}
                   ancestryActive={() => brightColumnsByHash() !== null}

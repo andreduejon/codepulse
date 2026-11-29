@@ -103,6 +103,8 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     await setup.mockMouse.click(30, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
     expect(opened).toEqual([dashboard.cursor()]);
+    // It selects no word in the event's text, as OpenTUI does under a repeated click on text.
+    expect(setup.renderer.getSelection()).toBeNull();
   } finally {
     setup.renderer.destroy();
   }

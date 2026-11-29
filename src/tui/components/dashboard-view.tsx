@@ -1,5 +1,5 @@
 import { MouseButton } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
+import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Match, Show, Switch } from "solid-js";
 import type { DashboardRow } from "../../core/dashboard/events";
 import { HASH_COL_WIDTH } from "../constants";
@@ -11,7 +11,7 @@ import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import { formatClock, formatDayLabel } from "../utils/date";
-import { doubleClicks } from "../utils/double-click";
+import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { DashboardEventText } from "./dashboard-event-text";
 
@@ -33,6 +33,7 @@ export function DashboardView(
   }>,
 ) {
   const isDoubleClick = doubleClicks();
+  const renderer = useRenderer();
   const t = useT();
   const modules = useProviderModules();
   const d = props.dashboard;
@@ -164,6 +165,7 @@ export function DashboardView(
                     d.select(index());
                     props.onRowClick?.();
                     if (isDoubleClick(row.kind === "event" ? row.event.id : row)) props.onRowOpen?.();
+                    dropRepeatSelection(renderer);
                   }}
                 >
                   <Rope row={row} />

@@ -16,3 +16,16 @@ export function doubleClicks(now: () => number = monotonicNow): (target: unknown
     return double;
   };
 }
+
+/**
+ * OpenTUI selects the word under a repeated click on text (a third click, the line). Where clicks select and open (a
+ * graph row, a Dashboard event), that selection goes as the click lands, before it shows; a drag, which starts with a
+ * single click, still selects text.
+ */
+export function dropRepeatSelection(renderer: {
+  getSelection(): { behavior: string } | null;
+  clearSelection(): void;
+}): void {
+  const selection = renderer.getSelection();
+  if (selection && selection.behavior !== "cell") renderer.clearSelection();
+}

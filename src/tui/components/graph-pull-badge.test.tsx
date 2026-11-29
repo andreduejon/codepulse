@@ -292,3 +292,21 @@ test("a badge a double click opens something with shows it under the mouse: 20% 
     setup.renderer.destroy();
   }
 });
+
+test("a double click on a row's text opens it without selecting a word in it; a drag still selects", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const { setup, doubleClick } = await render([], opened, [], { view: "git" });
+  try {
+    await doubleClick("Head of the branch");
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(setup.renderer.getSelection()).toBeNull();
+    const line = setup.captureCharFrame().split("\n")[2] ?? "";
+    const x = line.indexOf("Target moved on");
+    await Bun.sleep(600);
+    await setup.mockMouse.drag(x, 2, x + 5, 2);
+    await setup.renderOnce();
+    expect(setup.renderer.getSelection()?.getSelectedText()).toBe("Target");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
