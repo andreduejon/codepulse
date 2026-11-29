@@ -74,10 +74,14 @@ export function Tooltip(
   );
 }
 
-/** A tooltip of plain text, whole: wrapped at spaces into lines at most `room` columns wide (60 by default). */
+/**
+ * A tooltip of plain text, whole: wrapped at spaces into lines at most `room` columns wide (60 by default), or what the
+ * screen holds inside the frame and its padding.
+ */
 export function TextTooltip(props: Readonly<{ anchor: TooltipAnchor | null; text: string; room?: number }>) {
   const t = useT();
-  const lines = createMemo(() => wrapWords(props.text, props.room ?? 60));
+  const dimensions = useTerminalDimensions();
+  const lines = createMemo(() => wrapWords(props.text, Math.min(props.room ?? 60, dimensions().width - 4)));
   return (
     <Tooltip
       anchor={props.anchor}
@@ -101,8 +105,8 @@ export function TextTooltip(props: Readonly<{ anchor: TooltipAnchor | null; text
 function TooltipBox(props: Readonly<{ anchor: TooltipAnchor; width: number; height: number; children: JSX.Element }>) {
   const t = useT();
   const dimensions = useTerminalDimensions();
-  /** The content, a column of padding on both sides, inside a frame. */
-  const width = () => props.width + 4;
+  /** The content, a column of padding on both sides, inside a frame; never wider than the screen. */
+  const width = () => Math.min(props.width + 4, dimensions().width);
   const height = () => props.height + 2;
   const left = () => Math.max(0, Math.min(props.anchor.x, dimensions().width - width()));
   const top = () => {

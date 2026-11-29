@@ -1,6 +1,16 @@
-/** Text cut into lines of at most `width` columns at spaces; a word longer than a line is split. */
+import { cellWidth, splitCells } from "./terminal-text";
+
+/**
+ * Text cut into lines of at most `width` terminal columns (a wide character takes two) at spaces; a word longer than
+ * a line is split between whole characters. The text's own line breaks stay.
+ */
 export function wrapWords(value: string, width: number): string[] {
-  if (value.length <= width) return [value];
+  const room = Math.max(1, width);
+  return value.split("\n").flatMap(paragraph => wrapLine(paragraph, room));
+}
+
+function wrapLine(value: string, width: number): string[] {
+  if (cellWidth(value) <= width) return [value];
   const lines: string[] = [];
   let line = "";
   for (const word of value.split(/\s+/)) {
@@ -8,17 +18,12 @@ export function wrapWords(value: string, width: number): string[] {
       line = word;
       continue;
     }
-    if (line.length + 1 + word.length <= width) line += ` ${word}`;
+    if (cellWidth(line) + 1 + cellWidth(word) <= width) line += ` ${word}`;
     else {
       lines.push(line);
       line = word;
     }
   }
   if (line) lines.push(line);
-  return lines.flatMap(entry => {
-    if (entry.length <= width) return [entry];
-    const chunks: string[] = [];
-    for (let offset = 0; offset < entry.length; offset += width) chunks.push(entry.slice(offset, offset + width));
-    return chunks;
-  });
+  return lines.flatMap(entry => (cellWidth(entry) <= width ? [entry] : splitCells(entry, width)));
 }

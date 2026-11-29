@@ -3,7 +3,8 @@ import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
-import { Tooltip, type TooltipAnchor } from "./tooltip";
+import { cellWidth } from "../utils/terminal-text";
+import { TextTooltip, Tooltip, type TooltipAnchor } from "./tooltip";
 
 /** A tooltip under the given settings (none: the app's are not there, as in a component's own test). */
 const render = async (settings?: { enabled?: boolean; delay?: number }) => {
@@ -131,5 +132,29 @@ test("a closed tooltip does not listen to the screen: one per graph row stays un
     expect(setup.renderer.listenerCount("resize")).toBeLessThan(count);
   } finally {
     await setup.dispose();
+  }
+});
+
+test("a text tooltip wraps to the screen when the screen is narrower than its line, frame included", async () => {
+  const text = "修复支付重试的退避策略并在网关超时时记录每次尝试的详细原因以便排查问题 and some words after it";
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <TextTooltip anchor={{ x: 2, y: 0, width: 4 }} text={text} />
+      </ThemeContext.Provider>
+    ),
+    { width: 30, height: 16 },
+  );
+  try {
+    await setup.renderOnce();
+    const lines = setup
+      .captureCharFrame()
+      .split("\n")
+      .filter(line => line.includes("│"));
+    expect(lines.length).toBeGreaterThan(2);
+    for (const line of lines) expect(cellWidth(line.trimEnd())).toBeLessThanOrEqual(30);
+    expect(lines.every(line => line.trimEnd().endsWith("│"))).toBe(true);
+  } finally {
+    setup.renderer.destroy();
   }
 });

@@ -114,8 +114,9 @@ export function TitledBadgeTooltip(
     const tips = props.tips ?? [];
     const lineWidth = (line: readonly TipPart[]) =>
       line.reduce((sum, part) => sum + partWidth(part), Math.max(0, line.length - 1));
-    // A title takes the width of the widest line of badges, when that is wider than `room`.
-    const titleRoom = Math.max(room(), ...tips.map(tip => lineWidth(tip.line)));
+    // A title takes the width of the widest line of badges, when that is wider than `room`, up to what the screen
+    // holds inside the frame and its padding.
+    const titleRoom = Math.min(Math.max(room(), ...tips.map(tip => lineWidth(tip.line))), renderer.width - 4);
     const entries = tips.map(tip => ({ line: tip.line, title: tip.title ? wrapWords(tip.title, titleRoom) : [] }));
     const widths = entries.flatMap(entry => [lineWidth(entry.line), ...entry.title.map(cellWidth)]);
     return {

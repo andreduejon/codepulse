@@ -37,3 +37,22 @@ export function truncateCells(text: string, width: number): string {
   if (cellWidth(text) <= width) return text;
   return `${sliceCells(text, 0, width - 1)}…`;
 }
+
+/** `text` in pieces of at most `width` columns, split between whole characters (an emoji, a wide one, never halved). */
+export function splitCells(text: string, width: number): string[] {
+  const pieces: string[] = [];
+  let piece = "";
+  let used = 0;
+  for (const { segment } of graphemes.segment(text)) {
+    const w = Bun.stringWidth(segment);
+    if (piece && used + w > width) {
+      pieces.push(piece);
+      piece = "";
+      used = 0;
+    }
+    piece += segment;
+    used += w;
+  }
+  if (piece) pieces.push(piece);
+  return pieces;
+}
