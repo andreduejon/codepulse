@@ -61,7 +61,7 @@ export interface ProviderGraphColumns {
    * a cut number reads as another): when it does not fit, it goes into `+N`.
    */
   refs?: (sha: string, badge: GraphBadge | undefined) => readonly ProviderRef[];
-  /** The tab a double click on each of its two columns opens (none: as Enter, the details on the tab they show). */
+  /** The tab a click on each of its two columns opens (none: the click only selects the row, as elsewhere on it). */
   opens?: readonly [first: string | undefined, second: string | undefined];
   /** A line at the end of the graph about what it holds for commits the graph doesn't show. */
   unseen?: (shown: ReadonlySet<string>, badges: ReadonlyMap<string, GraphBadge>) => string | null;
@@ -79,7 +79,7 @@ export interface ProviderRef {
   about?: { title: string; from?: string; into?: string };
   /** The merge the graph previews while the mouse is on it (a pull request's). */
   preview?: MergePreview;
-  /** Where a double click on it goes: the commit's details on this tab, the cursor on this entry (a pull request's). */
+  /** Where a click on it goes: the commit's details on this tab, the cursor on this entry (a pull request's). */
   open?: RefOpens;
 }
 

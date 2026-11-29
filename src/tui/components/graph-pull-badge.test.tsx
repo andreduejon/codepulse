@@ -95,12 +95,20 @@ async function render(
     await setup.mockMouse.click(x, row);
     await setup.renderOnce();
   };
+  const clickOn = async (text: string) => {
+    const row = lines().findIndex(line => line.includes(text));
+    expect(row).toBeGreaterThanOrEqual(0);
+    const x = (lines()[row]?.indexOf(text) ?? 0) + 1;
+    await setup.mockMouse.moveTo(x, row);
+    await setup.mockMouse.click(x, row);
+    await setup.renderOnce();
+  };
   const doubleClick = async (text: string) => {
     const row = lines().findIndex(line => line.includes(text));
     expect(row).toBeGreaterThanOrEqual(0);
     await doubleClickAt((lines()[row]?.indexOf(text) ?? 0) + 1, row);
   };
-  return { setup, app, moveTo, doubleClick, doubleClickAt };
+  return { setup, app, moveTo, clickOn, doubleClick, doubleClickAt };
 }
 
 /** The tooltip line with the pull request's badge, its target ◀ its branch; the next one has its title. */
@@ -138,11 +146,11 @@ test("the +N of pull requests lists each it holds the same way, with no preview:
   }
 });
 
-test("a double click on a pull request's badge opens its details on that pull request; elsewhere on the row, as Enter", async () => {
+test("a click on a pull request's badge opens its details on that pull request; a double click elsewhere on the row, as Enter", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
-  const { setup, doubleClick } = await render([pullRef(118, TITLE)], opened);
+  const { setup, clickOn, doubleClick } = await render([pullRef(118, TITLE)], opened);
   try {
-    await doubleClick("PR #118");
+    await clickOn("PR #118");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "118" });
     await doubleClick("Head of the branch");
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
@@ -151,26 +159,26 @@ test("a double click on a pull request's badge opens its details on that pull re
   }
 });
 
-test("a double click on the +N of pull requests opens the first it holds", async () => {
+test("a click on the +N of pull requests opens the first it holds", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
-  const { setup, doubleClick } = await render(
+  const { setup, clickOn } = await render(
     [1, 2, 3, 4, 5].map(number => pullRef(number, `Title of ${number}`)),
     opened,
   );
   try {
-    await doubleClick("+2");
+    await clickOn("+2");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "4" });
   } finally {
     setup.renderer.destroy();
   }
 });
 
-test("a double click on a namespace's badge opens its details on that namespace", async () => {
+test("a click on a namespace's badge opens its details on that namespace", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
   const namespace = { name: "payments-dev", open: { tab: "openshift", entry: "namespace:payments-dev" } };
-  const { setup, doubleClick } = await render([namespace], opened);
+  const { setup, clickOn } = await render([namespace], opened);
   try {
-    await doubleClick("payments-dev");
+    await clickOn("payments-dev");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "openshift", entry: "namespace:payments-dev" });
   } finally {
     setup.renderer.destroy();
@@ -194,11 +202,11 @@ test("the stashes' badge shows only in the Git view: only it has the Stashes tab
   }
 });
 
-test("a double click on the stashes' badge opens its details on the Stashes tab", async () => {
+test("a click on the stashes' badge opens its details on the Stashes tab", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
-  const { setup, doubleClick } = await render([], opened, [STASH], { view: "git" });
+  const { setup, clickOn } = await render([], opened, [STASH], { view: "git" });
   try {
-    await doubleClick("stash (2)");
+    await clickOn("stash (2)");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "stashes" });
   } finally {
     setup.renderer.destroy();
@@ -218,9 +226,9 @@ test("the stashes' badge is its own, not one of the refs' +N", async () => {
   }
 });
 
-test("on a tight row the stashes' badge folds into its own +N, whose double click opens the Stashes tab", async () => {
+test("on a tight row the stashes' badge folds into its own +N, whose click opens the Stashes tab", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
-  const { setup, moveTo, doubleClick } = await render([], opened, [ref("main", "branch"), STASH], {
+  const { setup, moveTo, clickOn } = await render([], opened, [ref("main", "branch"), STASH], {
     view: "git",
     width: 86,
   });
@@ -230,21 +238,21 @@ test("on a tight row the stashes' badge folds into its own +N, whose double clic
     expect(frame).not.toContain("stash (2)");
     const over = await moveTo("+1");
     expect(over.join("\n")).toContain("stash (2)");
-    await doubleClick("+1");
+    await clickOn("+1");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "stashes" });
   } finally {
     setup.renderer.destroy();
   }
 });
 
-test("a double click on a branch's or a tag's badge, or on the refs' +N, opens its details on the Info tab", async () => {
+test("a click on a branch's or a tag's badge, or on the refs' +N, opens its details on the Info tab", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
   const refs = [ref("v1.0.0", "tag"), ref("main", "branch"), ref("origin/main", "remote"), ref("origin/dev", "remote")];
-  const { setup, doubleClick } = await render([], opened, refs, { view: "git" });
+  const { setup, clickOn } = await render([], opened, refs, { view: "git" });
   try {
     for (const name of ["v1.0.0", "main", "+1"]) {
       opened.mockClear();
-      await doubleClick(name);
+      await clickOn(name);
       expect(opened).toHaveBeenLastCalledWith(0, { tab: "info" });
     }
   } finally {
@@ -252,13 +260,14 @@ test("a double click on a branch's or a tag's badge, or on the refs' +N, opens i
   }
 });
 
-test("a double click on a provider's column opens the tab that column is about; on one with none, as Enter", async () => {
+test("a click on a provider's column opens the tab that column is about; on one with none, a double click as Enter", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
   const { setup, doubleClickAt } = await render([], opened, [], { opens: ["first-tab", undefined] });
   try {
     // Its two cells, each `·······` with nothing in them.
     const line = setup.captureCharFrame().split("\n")[0] ?? "";
-    await doubleClickAt(line.indexOf("·······") + 1, 0);
+    await setup.mockMouse.moveTo(line.indexOf("·······") + 1, 0);
+    await setup.mockMouse.click(line.indexOf("·······") + 1, 0);
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "first-tab" });
     await doubleClickAt(line.lastIndexOf("·······") + 1, 0);
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
@@ -267,7 +276,7 @@ test("a double click on a provider's column opens the tab that column is about; 
   }
 });
 
-test("a badge a double click opens something with shows it under the mouse: 20% lighter, a muted one brighter", async () => {
+test("a badge that a click opens something with shows it under the mouse: 20% lighter, a muted one brighter", async () => {
   const { setup, moveTo } = await render([], undefined, [ref("main", "branch"), STASH], { view: "git" });
   const theme = createThemeState().theme();
   const span = (text: string) => {
@@ -306,6 +315,29 @@ test("a double click on a row's text opens it without selecting a word in it; a 
     await setup.mockMouse.drag(x, 2, x + 5, 2);
     await setup.renderOnce();
     expect(setup.renderer.getSelection()?.getSelectedText()).toBe("Target");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a single click on a badge that opens something opens it; on a row's text it only selects, a double click opens", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const { setup, clickOn, doubleClick } = await render([pullRef(118, TITLE)], opened, [ref("main", "branch")]);
+  try {
+    await clickOn("PR #118");
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "118" });
+    await Bun.sleep(500);
+    await clickOn("main");
+    expect(opened).toHaveBeenLastCalledWith(0, { tab: "info" });
+    await Bun.sleep(500);
+    opened.mockClear();
+    await clickOn("Head of the branch");
+    expect(opened).not.toHaveBeenCalled();
+    await Bun.sleep(500);
+    await doubleClick("Head of the branch");
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(opened).toHaveBeenLastCalledWith(0, undefined);
   } finally {
     setup.renderer.destroy();
   }

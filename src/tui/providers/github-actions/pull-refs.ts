@@ -9,7 +9,7 @@ const pullRef = (pr: GitHubPullRequest, muted: boolean): ProviderRef => ({
   whole: true,
   about: { title: pr.title, from: pr.headRef, ...(pr.baseRef ? { into: pr.baseRef } : {}) },
   preview: { head: pr.headSha, base: pr.baseSha, baseRef: pr.baseRef },
-  // A double click: the Pull requests tab on it, as its Dashboard event opens it.
+  // A click: the Pull requests tab on it, as its Dashboard event opens it.
   open: { tab: GITHUB_PULLS_TAB, entry: String(pr.number) },
 });
 

@@ -14,7 +14,7 @@ import { truncateName } from "../utils/truncate";
  * - `visibleWidth` + `bannerOffset`: a sliding window, for the cursored item that scrolls a long name.
  *
  * With the mouse: a muted badge that can be clicked (`onClick`) brightens under it; one that opens something (`opens`: a
- * graph row's badge, on a double click the row handles) also when it is in a colour, 20% lighter (`hoverFill`). A
+ * graph row's badge, on a click the row handles) also when it is in a colour, 20% lighter (`hoverFill`). A
  * colored one that can be clicked is the selected one (a view, a project): a click on it changes nothing, so it stays.
  * A click takes the left button only while the mouse is on (`mouseEnabled`, off behind a dialog). `onHover` hands its renderable over as it comes
  * under the mouse (null as it leaves): a tooltip's anchor.
@@ -42,7 +42,7 @@ export default function Badge(
     mouseEnabled?: () => boolean | undefined;
     /** A left click; without it (or `opens`), the mouse does not brighten the badge. */
     onClick?: () => void;
-    /** A double click on it opens something (the graph row handles it): the mouse shows it as on a clickable one. */
+    /** A click on it opens something (the graph row handles it): the mouse shows it as on a clickable one. */
     opens?: boolean;
     /** The mouse came onto the badge (its renderable) or left it (null). */
     onHover?: (target: Renderable | null) => void;

@@ -157,8 +157,8 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
     );
   },
   opens: [OPENSHIFT_ID, OPENSHIFT_EVENTS_TAB],
-  // By name only: whether it is ready, rolling out or failing shows in the counts and the details. A double click opens
-  // the Resources tab on it.
+  // By name only: whether it is ready, rolling out or failing shows in the counts and the details. A click opens the
+  // Resources tab on it.
   refs: (_sha, badge) =>
     badge?.namespaces?.map(marker => ({
       name: marker.namespace,

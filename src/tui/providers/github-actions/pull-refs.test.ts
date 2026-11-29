@@ -20,7 +20,7 @@ const pull = (fields: Partial<GitHubPullRequest>): GitHubPullRequest => ({
   ...fields,
 });
 
-test("a pull request's badge carries its title, its branches and its merge to preview, the tab a double click opens; a draft or ended one is muted", () => {
+test("a pull request's badge carries its title, its branches and its merge to preview, the tab a click opens; a draft or ended one is muted", () => {
   const refs = pullRequestRefs(
     [pull({}), pull({ number: 119, draft: true, title: "Draft one" })],
     [pull({ number: 117, state: "merged", title: "Merged one" }), pull({ number: 116, state: "closed" })],

@@ -40,9 +40,9 @@ does not show (older than the loaded history, or filtered out) is named at the
 end of the graph: `Not in the graph: prod runs 4c5d6e7`.
 
 When the row is narrow, the checked-out branch keeps its badge first, then the
-namespaces; the rest fold into `+N`. A double click on a namespace's badge opens
+namespaces; the rest fold into `+N`. A click on a namespace's badge opens
 the commit's details on the Resources tab, the cursor on that namespace; on the
-namespaces' `+N`, on the first it holds. A double click on a commit's Resources
+namespaces' `+N`, on the first it holds. A click on a commit's Resources
 or Events counts opens that tab.
 
 ## Configuration

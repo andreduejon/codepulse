@@ -45,11 +45,11 @@ when started or when an auto-scan branch moves.
 In the compact layout (narrower than 180 columns) details open as a dialog: use
 `enter` to open it and `esc` to close it; `→` / `l` do not open it and `←` / `h`
 on the first tab does not close it. With the mouse, a click selects a row and a double click does what `enter`
-does, on the graph's rows and on the Dashboard's events. On a badge in the graph it opens the details on what the
-badge names: a branch's, a tag's or HEAD's (or their `+N`) on the Info tab, the stashes' badge (or its `+N`) on the
+does, on the graph's rows and on the Dashboard's events. A single click on a badge in the graph opens the details
+on what the badge names, beside the graph or in the dialog, like the command bar's badges: a branch's, a tag's or HEAD's (or their `+N`) on the Info tab, the stashes' badge (or its `+N`) on the
 Stashes tab, a pull request's chip on that pull request, an OpenShift namespace on it in the Resources tab. On a
-provider's column it opens the tab that column counts: OpenShift's Resources and Events, Snyk's severities on
-Vulnerabilities, GitHub's runs on its runs tab; on a column of dates, as `enter`. A badge that opens something shows it
+provider's column a click opens the tab that column counts: OpenShift's Resources and Events, Snyk's severities on
+Vulnerabilities, GitHub's runs on its runs tab; a column of dates only selects the row. A badge that opens something shows it
 under the mouse, as a clickable one does: its colour 20% lighter (darker when it is near the text colour, or in a
 light theme), a muted one's text brighter.
 

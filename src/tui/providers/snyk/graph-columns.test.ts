@@ -45,7 +45,7 @@ describe("severityColumnWidth", () => {
   });
 });
 
-test("a double click on its severities opens the Vulnerabilities tab; Last scan, as Enter", () => {
+test("a click on its severities opens the Vulnerabilities tab; one on Last scan only selects the row", () => {
   const columns = snykGraphColumns({ getCommitData: () => null, isScanning: () => false });
   expect(columns.opens).toEqual([SNYK_ID, undefined]);
 });

@@ -229,7 +229,7 @@ function GraphLine(
     active: boolean;
     isLast: boolean;
     terminalWidth: () => number;
-    /** With what a double click on the badge under the mouse opens (a pull request's), if it is on one. */
+    /** With what the badge or column under the mouse opens on a click, if it is on one. */
     onMouseDown: (event: MouseEvent, opens: RefOpens | undefined) => void;
     mouseEnabled?: () => boolean;
     viewportOffset: () => number;
@@ -584,7 +584,7 @@ function GraphLine(
     if (about?.from) line.push({ name: about.from, color: laneColor() });
     return { line, title: about?.title };
   };
-  /** What a double click opens: what the badge (or the provider's `+N`) under the mouse opens. */
+  /** What a click opens: what the badge (or a `+N`) under the mouse opens. */
   let pointed: RefOpens | undefined;
   /** Any other badge under the mouse: what it opens, its whole name in a tooltip when it is cut. */
   const hoverBadge = (ref: RowBadge, target: Renderable | null) => {
@@ -599,13 +599,13 @@ function GraphLine(
     previewing = !!target && !!ref.preview;
     actions.setHoveredMergePreview(target ? (ref.preview ?? null) : null);
   };
-  /** The refs' `+N`: them whole, in their colors; a double click opens what they open (the Info tab). */
+  /** The refs' `+N`: them whole, in their colors; a click opens what they open (the Info tab). */
   const hoverHiddenRefs = (target: Renderable | null) => {
     pointed = target ? refLayout().hiddenRefs.find(ref => ref.open)?.open : undefined;
     tipFor(() => refLayout().hiddenRefs)(target);
   };
   /**
-   * A double click on the provider's columns: the tab that column is about (`opens`), on the commit's own line only.
+   * A click on the provider's columns: the tab that column is about (`opens`), on the commit's own line only.
    * The columns end the line, so where they start comes from their widths.
    */
   let commitLine: BoxRenderable | undefined;
@@ -617,7 +617,7 @@ function GraphLine(
     const tab = event.x >= end - second ? tabs[1] : event.x >= end - second - first ? tabs[0] : undefined;
     return tab ? { tab } : undefined;
   };
-  /** The stashes' `+N`: their badge in the tooltip; a double click opens them. */
+  /** The stashes' `+N`: their badge in the tooltip; a click opens them. */
   const hoverHiddenStashes = (target: Renderable | null) => {
     pointed = target ? STASHES_OPEN : undefined;
     tipFor(() => refLayout().hiddenStashes)(target);
@@ -822,16 +822,16 @@ type RowBadge = {
   /** Never shortened (a pull request's number): it goes into `+N` instead. */
   whole?: boolean;
   /** A provider's: what it stands for, and the merge the graph previews, under the mouse (a pull request's), and where a
-   *  double click on it goes. */
+   *  click on it goes. */
   about?: ProviderRef["about"];
   preview?: ProviderRef["preview"];
   open?: RefOpens;
 };
 
 const REF_SORT_ORDER: Record<string, number> = { tag: 0, branch: 1, remote: 2, stash: 3, uncommitted: 4, head: 5 };
-/** A double click on a branch's, a tag's or HEAD's badge: the Info tab. */
+/** A click on a branch's, a tag's or HEAD's badge: the Info tab. */
 const INFO_OPEN: RefOpens = { tab: "info" };
-/** A double click on the stashes' badge: the Stashes tab, its first stash. */
+/** A click on the stashes' badge: the Stashes tab, its first stash. */
 const STASHES_OPEN: RefOpens = { tab: "stashes" };
 /** Which `+N` a badge folds into: the Git refs', the stashes' own, or the provider's names'. */
 const badgeGroup = (badge: RowBadge): "ref" | "stash" | "name" =>
@@ -923,8 +923,8 @@ export default function GraphView(
     mouseEnabled?: () => boolean;
     onSelectRow?: (index: number) => void;
     /**
-     * A double click on a row, after it selected the row: its details, as Enter; on a pull request's badge, on it
-     * (`opens`: its tab and entry).
+     * A double click on a row, after it selected the row: its details, as Enter; a click on a badge or column that
+     * opens something, on it (`opens`: its tab and entry).
      */
     onOpenRow?: (index: number, opens?: RefOpens) => void;
   }>,
@@ -1119,7 +1119,10 @@ export default function GraphView(
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
                     event.preventDefault();
                     props.onSelectRow?.(index());
-                    if (isDoubleClick(row.commit.hash)) props.onOpenRow?.(index(), opens);
+                    // A badge or column that opens something opens it on a single click, like the command bar's badges;
+                    // elsewhere a click selects the row, and a double click opens it, as Enter.
+                    if (opens) props.onOpenRow?.(index(), opens);
+                    else if (isDoubleClick(row.commit.hash)) props.onOpenRow?.(index(), opens);
                     dropRepeatSelection(renderer);
                   }}
                   viewportOffset={viewportOffset}

@@ -76,8 +76,8 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
       detailNavRef: props.detail.navRef,
     });
   /**
-   * A double click on a graph row: its details; on a badge that opens something (a pull request, a namespace, the
-   * stashes), on its tab with the cursor on its entry, as a Dashboard event's jump opens it (a new target each time: it
+   * A double click on a graph row: its details; a click on a badge or column that opens something (a pull request, a
+   * namespace, the stashes, a provider's counts), on its tab with the cursor on its entry, as a Dashboard event's jump opens it (a new target each time: it
    * lands on it again after the cursor moved), else on the tab's first row.
    */
   const openRow = (_index: number, opens?: RefOpens) => {
