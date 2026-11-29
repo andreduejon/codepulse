@@ -1,4 +1,5 @@
 /** GitHub's badges after a commit's refs in the graph: a pull request whose branch points at the commit. */
+import { GITHUB_PULLS_TAB } from "../../../core/github/id";
 import type { GitHubPullRequest } from "../../../core/github/types";
 import type { ProviderRef } from "../module";
 
@@ -8,6 +9,8 @@ const pullRef = (pr: GitHubPullRequest, muted: boolean): ProviderRef => ({
   whole: true,
   about: { title: pr.title, from: pr.headRef, ...(pr.baseRef ? { into: pr.baseRef } : {}) },
   preview: { head: pr.headSha, base: pr.baseSha, baseRef: pr.baseRef },
+  // A double click: the Pull requests tab on it, as its Dashboard event opens it.
+  open: { tab: GITHUB_PULLS_TAB, entry: String(pr.number) },
 });
 
 /**

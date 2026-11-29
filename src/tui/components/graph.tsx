@@ -36,7 +36,7 @@ import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import { GIT_WIDTHS, type GraphColumnWidths } from "../providers/graph-column-widths";
 import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
-import type { ProviderGraphColumns, ProviderRef } from "../providers/module";
+import type { ProviderGraphColumns, ProviderRef, RefOpens } from "../providers/module";
 import { ScrollingLabel } from "../providers/shared/detail-rows";
 import { formatDate, formatRelativeDate } from "../utils/date";
 import { doubleClicks } from "../utils/double-click";
@@ -228,7 +228,8 @@ function GraphLine(
     active: boolean;
     isLast: boolean;
     terminalWidth: () => number;
-    onMouseDown: (event: MouseEvent) => void;
+    /** With what a double click on the badge under the mouse opens (a pull request's), if it is on one. */
+    onMouseDown: (event: MouseEvent, opens: RefOpens | undefined) => void;
     mouseEnabled?: () => boolean;
     viewportOffset: () => number;
     /** Whether ancestry highlighting is currently active (any commit selected).
@@ -436,7 +437,7 @@ function GraphLine(
     const names = providerColumns()?.refs?.(commit().hash, badgeOf(state.graphBadges(), commit().hash)) ?? [];
     return [
       ...refs,
-      ...names.map(({ name, muted, whole, about, preview }) => ({
+      ...names.map(({ name, muted, whole, about, preview, open }) => ({
         name,
         isCurrent: false,
         namespace: true,
@@ -444,6 +445,7 @@ function GraphLine(
         whole,
         about,
         preview,
+        open,
       })),
     ];
   });
@@ -561,9 +563,12 @@ function GraphLine(
     if (about?.from) line.push({ name: about.from, color: laneColor() });
     return { line, title: about?.title };
   };
+  /** What a double click opens: the pull request whose badge (or `+N`) is under the mouse. */
+  let pointed: RefOpens | undefined;
   /** A pull request's badge under the mouse: what it stands for in the tooltip, its merge previewed in the graph. */
   let previewing = false;
   const hoverAbout = (ref: RowBadge, target: Renderable | null) => {
+    pointed = target ? ref.open : undefined;
     hoverTip(target, ref.about ? { titled: [titledOf(ref)] } : null);
     previewing = !!target && !!ref.preview;
     actions.setHoveredMergePreview(target ? (ref.preview ?? null) : null);
@@ -572,6 +577,7 @@ function GraphLine(
   const hoverHiddenNames = (target: Renderable | null) => {
     const names = refLayout().hiddenNames;
     const titled = names.length > 0 && names.every(ref => ref.about);
+    pointed = target ? names[0]?.open : undefined;
     hoverTip(target, titled ? { titled: names.map(titledOf) } : null);
     tipFor(() => names)(titled ? null : target);
   };
@@ -589,7 +595,7 @@ function GraphLine(
       backgroundColor={
         props.active || (hovered() && props.mouseEnabled?.() !== false) ? t().backgroundElement : undefined
       }
-      onMouseDown={props.onMouseDown}
+      onMouseDown={(event: MouseEvent) => props.onMouseDown(event, pointed)}
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
     >
@@ -736,9 +742,11 @@ type RowBadge = {
   muted?: boolean;
   /** Never shortened (a pull request's number): it goes into `+N` instead. */
   whole?: boolean;
-  /** A provider's: what it stands for, and the merge the graph previews, under the mouse (a pull request's). */
+  /** A provider's: what it stands for, and the merge the graph previews, under the mouse (a pull request's), and where a
+   *  double click on it goes. */
   about?: ProviderRef["about"];
   preview?: ProviderRef["preview"];
+  open?: RefOpens;
 };
 
 const REF_SORT_ORDER: Record<string, number> = { tag: 0, branch: 1, remote: 2, stash: 3, uncommitted: 4, head: 5 };
@@ -828,8 +836,11 @@ export default function GraphView(
     suppressAutoScroll?: () => boolean;
     mouseEnabled?: () => boolean;
     onSelectRow?: (index: number) => void;
-    /** A double click on a row, after it selected the row: its details, as Enter. */
-    onOpenRow?: (index: number) => void;
+    /**
+     * A double click on a row, after it selected the row: its details, as Enter; on a pull request's badge, on it
+     * (`opens`: its tab and entry).
+     */
+    onOpenRow?: (index: number, opens?: RefOpens) => void;
   }>,
 ) {
   const { state, actions } = useAppState();
@@ -1017,11 +1028,11 @@ export default function GraphView(
                   isLast={index() === state.graphRows().length - 1}
                   terminalWidth={() => dimensions().width}
                   mouseEnabled={props.mouseEnabled}
-                  onMouseDown={event => {
+                  onMouseDown={(event, opens) => {
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
                     event.preventDefault();
                     props.onSelectRow?.(index());
-                    if (isDoubleClick(row.commit.hash)) props.onOpenRow?.(index());
+                    if (isDoubleClick(row.commit.hash)) props.onOpenRow?.(index(), opens);
                   }}
                   viewportOffset={viewportOffset}
                   ancestryActive={() => brightColumnsByHash() !== null}

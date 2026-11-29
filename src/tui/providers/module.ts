@@ -77,6 +77,14 @@ export interface ProviderRef {
   about?: { title: string; from?: string; into?: string };
   /** The merge the graph previews while the mouse is on it (a pull request's). */
   preview?: MergePreview;
+  /** Where a double click on it goes: the commit's details on this tab, the cursor on this entry (a pull request's). */
+  open?: RefOpens;
+}
+
+/** A tab of a commit's details and the entry in it the cursor starts on, as a Dashboard event's jump names them. */
+export interface RefOpens {
+  tab: string;
+  entry: string;
 }
 
 /** What one of its messages says: a failure in the background, or a notice on its tab. */

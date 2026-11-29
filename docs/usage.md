@@ -45,7 +45,8 @@ when started or when an auto-scan branch moves.
 In the compact layout (narrower than 180 columns) details open as a dialog: use
 `enter` to open it and `esc` to close it; `→` / `l` do not open it and `←` / `h`
 on the first tab does not close it. With the mouse, a click selects a row and a double click does what `enter`
-does, on the graph's rows and on the Dashboard's events.
+does, on the graph's rows and on the Dashboard's events; on a pull request's chip in the graph, it opens the
+details on that pull request.
 
 The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
 more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the

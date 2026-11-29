@@ -22,6 +22,7 @@ import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import { openGraphDetails } from "../hooks/handle-graph-keys";
+import type { RefOpens } from "../providers/module";
 import type { useCommandBar } from "./command-bar";
 import type { useDashboardController } from "./dashboard-controller";
 import { DialogLayer } from "./dialog-layer";
@@ -74,6 +75,18 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
       setDialog: props.dialogs.setDialog,
       detailNavRef: props.detail.navRef,
     });
+  /**
+   * A double click on a graph row: its details; on a pull request's badge, on its tab with the cursor on it, as its
+   * Dashboard event's jump opens it (a new target each time: it lands on it again after the cursor moved).
+   */
+  const openRow = (_index: number, opens?: RefOpens) => {
+    const sha = state.selectedCommit()?.hash;
+    if (opens && sha) {
+      actions.setGraphDetailTarget({ sha, entry: opens.entry });
+      actions.detailFor("graph").setDetailActiveTab(opens.tab);
+    }
+    openDetails();
+  };
   const dashboard = () => props.dashboard.dashboard;
   const display = () => props.settings.display();
 
@@ -153,7 +166,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                   <GraphView
                     mouseEnabled={mouseEnabled}
                     onSelectRow={props.graph.selectRow}
-                    onOpenRow={openDetails}
+                    onOpenRow={openRow}
                     onLoadMore={props.graph.loadMoreData}
                     scrollboxRef={props.graph.setGraphScrollbox}
                     suppressAutoScroll={() => props.session.pendingGraphScrollTop() != null}

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit } from "../../core/git/types";
@@ -33,10 +33,11 @@ const pullRef = (number: number, title: string) => ({
   whole: true,
   about: { title, from: "feature/payments-retry", into: "main" },
   preview: { head: hash("a"), base: hash("b"), baseRef: "main" },
+  open: { tab: "pulls", entry: String(number) },
 });
 
 /** GitHub's view with pull requests whose branch points at `a`, into the branch at `b`. */
-async function render(pulls = [pullRef(118, TITLE)]) {
+async function render(pulls = [pullRef(118, TITLE)], onOpenRow?: (index: number, opens?: unknown) => void) {
   const commits = [
     commit("a", ["c"], "Head of the branch"),
     commit("b", ["c"], "Target moved on"),
@@ -58,7 +59,7 @@ async function render(pulls = [pullRef(118, TITLE)]) {
             }
           >
             <HoverTipHost>
-              <GraphView />
+              <GraphView onOpenRow={onOpenRow} />
             </HoverTipHost>
           </GraphColumnsContext.Provider>
         </AppStateContext.Provider>
@@ -75,7 +76,15 @@ async function render(pulls = [pullRef(118, TITLE)]) {
     await setup.renderOnce();
     return setup.captureCharFrame().split("\n");
   };
-  return { setup, app, moveTo };
+  const doubleClick = async (text: string) => {
+    const row = lines().findIndex(line => line.includes(text));
+    const x = (lines()[row]?.indexOf(text) ?? 0) + 1;
+    await setup.mockMouse.moveTo(x, row);
+    await setup.mockMouse.click(x, row);
+    await setup.mockMouse.click(x, row);
+    await setup.renderOnce();
+  };
+  return { setup, app, moveTo, doubleClick };
 }
 
 /** The tooltip line with the pull request's badge, its target ◀ its branch; the next one has its title. */
@@ -108,6 +117,33 @@ test("the +N of pull requests lists each it holds the same way, with no preview:
     expect(over[pullLine(over, 5) + 1]).toContain("Title of 5");
     expect(pullLine(over, 3)).toBe(-1);
     expect(app.state.mergePreviewSpan()).toBeNull();
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a double click on a pull request's badge opens its details on that pull request; elsewhere on the row, as Enter", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const { setup, doubleClick } = await render([pullRef(118, TITLE)], opened);
+  try {
+    await doubleClick("PR #118");
+    expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "118" });
+    await doubleClick("Head of the branch");
+    expect(opened).toHaveBeenLastCalledWith(0, undefined);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a double click on the +N of pull requests opens the first it holds", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const { setup, doubleClick } = await render(
+    [1, 2, 3, 4, 5].map(number => pullRef(number, `Title of ${number}`)),
+    opened,
+  );
+  try {
+    await doubleClick("+2");
+    expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "4" });
   } finally {
     setup.renderer.destroy();
   }
