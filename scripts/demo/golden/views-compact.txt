@@ -6,7 +6,7 @@
     │
     █                     e6209dd  feat(api)     Details                                              esc close                 Demo Dev       50m ago
     │
-    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     w    and …  Noah Park      1h ago
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────      cart flo…  Noah Park      1h ago
     │                                                        Files (6)                         Info
     │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                 Mei Chen       6h ago
     │ │                                          total lines changed                                    +267 -5
@@ -100,7 +100,7 @@
     │
     █                     e6209dd  feat(api)     Details                                              esc close                 Demo Dev       50m ago
     │
-    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     w    and …  Noah Park      1h ago
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────      cart flo…  Noah Park      1h ago
     │                                                        Files (6)                         Info
     │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                 Mei Chen       6h ago
     │ │                                          total lines changed                                    +267 -5
@@ -147,7 +147,7 @@
     │
     █                     e6209dd  feat(api)     Details                                              esc close                 Demo Dev       50m ago
     │
-    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     w    and …  Noah Park      1h ago
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────      cart flo…  Noah Park      1h ago
     │                                                        Files (6)                         Info
     │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                 Mei Chen       6h ago
     │ │                                          total lines changed                                    +267 -5

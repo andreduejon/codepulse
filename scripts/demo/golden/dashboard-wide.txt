@@ -241,7 +241,7 @@
     │                                                                                                                                         total workflow runs                                    2
     █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            ├─ ▾ Deploy preview #78                       just now ●
     │                                                                                                                                         │  └─ deploy                                           ●
-    █                           3447db9   v0.42.0   main   +3   PR #122  docs: rewrite the README for the…   2             28m ago            └─ ▸ CI #814                                  just now ●
+    █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   2             28m ago            └─ ▸ CI #814                                  just now ●
     │
     │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   1             4h ago
     │ │

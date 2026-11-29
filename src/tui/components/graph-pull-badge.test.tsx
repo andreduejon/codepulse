@@ -1,11 +1,12 @@
 import { expect, mock, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import { buildGraph } from "../../core/git/graph";
-import type { Commit } from "../../core/git/types";
+import type { Commit, RefInfo } from "../../core/git/types";
 import { GITHUB_ID } from "../../core/github/id";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
+import type { ProviderRef } from "../providers/module";
 import { CI_GRAPH_COLUMNS } from "../providers/shared/ci-columns";
 import GraphView from "./graph";
 import { HoverTipHost } from "./hover-tip";
@@ -37,9 +38,14 @@ const pullRef = (number: number, title: string) => ({
 });
 
 /** GitHub's view with pull requests whose branch points at `a`, into the branch at `b`. */
-async function render(pulls = [pullRef(118, TITLE)], onOpenRow?: (index: number, opens?: unknown) => void) {
+async function render(
+  pulls: readonly ProviderRef[] = [pullRef(118, TITLE)],
+  onOpenRow?: (index: number, opens?: unknown) => void,
+  refs: RefInfo[] = [],
+  { view = GITHUB_ID, width = 150 }: { view?: string; width?: number } = {},
+) {
   const commits = [
-    commit("a", ["c"], "Head of the branch"),
+    { ...commit("a", ["c"], "Head of the branch"), refs },
     commit("b", ["c"], "Target moved on"),
     commit("c", [], "Base"),
   ];
@@ -48,7 +54,7 @@ async function render(pulls = [pullRef(118, TITLE)], onOpenRow?: (index: number,
   app.actions.setCommits(commits);
   app.actions.setLoading(false);
   app.actions.setHasMore(false);
-  app.actions.setActiveProviderView(GITHUB_ID);
+  app.actions.setActiveProviderView(view);
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
@@ -65,7 +71,7 @@ async function render(pulls = [pullRef(118, TITLE)], onOpenRow?: (index: number,
         </AppStateContext.Provider>
       </ThemeContext.Provider>
     ),
-    { width: 150, height: 24, useMouse: true, enableMouseMovement: true },
+    { width, height: 24, useMouse: true, enableMouseMovement: true },
   );
   await setup.renderOnce();
   const lines = () => setup.captureCharFrame().split("\n");
@@ -144,6 +150,78 @@ test("a double click on the +N of pull requests opens the first it holds", async
   try {
     await doubleClick("+2");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "4" });
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a double click on a namespace's badge opens its details on that namespace", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const namespace = { name: "payments-dev", open: { tab: "openshift", entry: "namespace:payments-dev" } };
+  const { setup, doubleClick } = await render([namespace], opened);
+  try {
+    await doubleClick("payments-dev");
+    expect(opened).toHaveBeenLastCalledWith(0, { tab: "openshift", entry: "namespace:payments-dev" });
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+const ref = (name: string, type: RefInfo["type"]): RefInfo => ({ name, type, isCurrent: false });
+const STASH = ref("stash (2)", "stash");
+
+test("the stashes' badge shows only in the Git view: only it has the Stashes tab", async () => {
+  for (const [view, shown] of [
+    ["git", true],
+    [GITHUB_ID, false],
+  ] as const) {
+    const { setup } = await render([], undefined, [STASH], { view });
+    try {
+      expect(setup.captureCharFrame().includes("stash (2)")).toBe(shown);
+    } finally {
+      setup.renderer.destroy();
+    }
+  }
+});
+
+test("a double click on the stashes' badge opens its details on the Stashes tab", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const { setup, doubleClick } = await render([], opened, [STASH], { view: "git" });
+  try {
+    await doubleClick("stash (2)");
+    expect(opened).toHaveBeenLastCalledWith(0, { tab: "stashes" });
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("the stashes' badge is its own, not one of the refs' +N", async () => {
+  const refs = [ref("v1.0.0", "tag"), ref("main", "branch"), ref("origin/main", "remote"), ref("origin/dev", "remote")];
+  const { setup, moveTo } = await render([], undefined, [...refs, STASH], { view: "git" });
+  try {
+    expect(setup.captureCharFrame()).toContain("stash (2)");
+    const over = await moveTo("+1");
+    expect(over.join("\n")).toContain("origin/dev");
+    expect(over.join("\n").match(/stash \(2\)/g)?.length).toBe(1);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("on a tight row the stashes' badge folds into its own +N, whose double click opens the Stashes tab", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const { setup, moveTo, doubleClick } = await render([], opened, [ref("main", "branch"), STASH], {
+    view: "git",
+    width: 86,
+  });
+  try {
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("main");
+    expect(frame).not.toContain("stash (2)");
+    const over = await moveTo("+1");
+    expect(over.join("\n")).toContain("stash (2)");
+    await doubleClick("+1");
+    expect(opened).toHaveBeenLastCalledWith(0, { tab: "stashes" });
   } finally {
     setup.renderer.destroy();
   }

@@ -1,3 +1,4 @@
+import { OPENSHIFT_ID } from "../../../core/openshift/id";
 import { openShiftBadgeCounts } from "../../../core/openshift/resources";
 import type { OpenShiftStatus } from "../../../core/openshift/types";
 import type { GraphBadge } from "../../../core/provider-model";
@@ -155,8 +156,13 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
       </>
     );
   },
-  // By name only: whether it is ready, rolling out or failing shows in the counts and the details.
-  refs: (_sha, badge) => badge?.namespaces?.map(marker => ({ name: marker.namespace })) ?? [],
+  // By name only: whether it is ready, rolling out or failing shows in the counts and the details. A double click opens
+  // the Resources tab on it.
+  refs: (_sha, badge) =>
+    badge?.namespaces?.map(marker => ({
+      name: marker.namespace,
+      open: { tab: OPENSHIFT_ID, entry: `namespace:${marker.namespace}` },
+    })) ?? [],
   // Namespaces that run a commit the graph does not show (older than the loaded history, or filtered out), named at
   // the end of the graph since they have no row to carry the badge.
   unseen: (shown, badges) => {

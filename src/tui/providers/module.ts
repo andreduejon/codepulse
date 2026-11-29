@@ -81,10 +81,13 @@ export interface ProviderRef {
   open?: RefOpens;
 }
 
-/** A tab of a commit's details and the entry in it the cursor starts on, as a Dashboard event's jump names them. */
+/**
+ * A tab of a commit's details and the entry in it the cursor starts on, as a Dashboard event's jump names them; with no
+ * entry, the cursor starts on the tab's first row.
+ */
 export interface RefOpens {
   tab: string;
-  entry: string;
+  entry?: string;
 }
 
 /** What one of its messages says: a failure in the background, or a notice on its tab. */

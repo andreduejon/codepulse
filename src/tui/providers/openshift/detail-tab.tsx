@@ -287,7 +287,12 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
     const key = `${props.sha}\u0000${id}`;
     if (targetFocus.key === key) return;
     // Tracked: a build that arrives later (its commit's data loads after the focus) still gets the cursor, once.
-    const index = flatItems().findIndex(item => item.kind === "resource" && item.resource.id === id);
+    // A resource's id (a Dashboard event), or `namespace:` and its name (its badge in the graph).
+    const index = flatItems().findIndex(
+      item =>
+        (item.kind === "resource" && item.resource.id === id) ||
+        (item.kind === "namespace" && `namespace:${item.namespace}` === id),
+    );
     if (index < 0) return;
     targetFocus.key = key;
     props.setDetailCursorIndex(index);

@@ -45,12 +45,14 @@ when started or when an auto-scan branch moves.
 In the compact layout (narrower than 180 columns) details open as a dialog: use
 `enter` to open it and `esc` to close it; `→` / `l` do not open it and `←` / `h`
 on the first tab does not close it. With the mouse, a click selects a row and a double click does what `enter`
-does, on the graph's rows and on the Dashboard's events; on a pull request's chip in the graph, it opens the
-details on that pull request.
+does, on the graph's rows and on the Dashboard's events. On a badge in the graph it opens the details on what the
+badge names: a pull request's chip on that pull request, an OpenShift namespace on it in the Resources tab, and the
+stashes' badge (or its `+N`) on the Stashes tab.
 
 The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
 more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the
-Description column, folding the rest into `+N`.
+Description column, folding the rest into `+N`: one for the branches and tags, one for the stashes' badge (`stash (2)`,
+shown only in the Git view, where the Stashes tab is) and one for a provider's chips.
 
 Search (`/`) and path filtering (`p`) apply on Enter. Esc cancels without
 changing the current filter. Badge clicks offer the same filtering controls.

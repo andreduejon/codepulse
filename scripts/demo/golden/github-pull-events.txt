@@ -312,7 +312,7 @@
     │ │                                                                                                                                                                               total pull requests                                    2
     █ │                         e6209dd  feat(api): add a health endpoint                                                                            1             45m ago            ├─ ▸ PR #124 release: dev into main             5m ago ◀
     │ │                                                                                                                                                                               └─ ▸ PR #125 release: dev into release/1.x      5m ago ◀
-    █◀╯                         3447db9   v0.42.0   main   origin/main   +2   PR #122  docs: rewrite the README for the new cart flow 🚀 and expl…   2             28m ago
+    █◀╯                         3447db9   v0.42.0   main   origin/main   +1   PR #122  docs: rewrite the README for the new cart flow 🚀 and expl…   2             28m ago
     │
     │ █                         6adc455   feature/payments-…   origin/feature/pa…   PR #123  wip(payments): retry policy types                       1             4h ago
     │ │

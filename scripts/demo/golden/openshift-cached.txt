@@ -6,7 +6,7 @@
     │                                                                                                                                         total events                                          20
     █                           e6209dd  feat(api): add a health endpoint                                 ·······          ·······            ├─ ▾ shop-dev                                          4
     │                                                                                                                                         │  ├─ ▾ DockerBuildFailed                              1
-    █                           3447db9   main   +4   shop-prod  docs: rewrite the README for the new c…   5               ·······            │  │  └─ shop-api-41 (cached)                     Failed
+    █                           3447db9   main   +3   shop-prod  docs: rewrite the README for the new c…   5               ·······            │  │  └─ shop-api-41 (cached)                     Failed
     │                                                                                                                                         │  ├─ ▾ BuildFailed                                    1
     │ █                         6adc455   feature/pay…   origin/feat…  wip(payments): retry policy types  ·······          ·······            │  │  └─ shop-api-41 (cached)                     2h ago
     │ │                                                                                                                                       │  ├─ ▾ FailedMount                                    1
@@ -194,7 +194,7 @@
     │                                                                                                                                         total events                                          21
     █                           e6209dd  feat(api): add a health endpoint                                 ·······          ·······            ├─ ▾ shop-dev                                          4
     │                                                                                                                                         │  ├─ ▾ DockerBuildFailed                              1
-    █                           3447db9   main   +4   shop-prod  docs: rewrite the README for the new c…   5               ·······            │  │  └─ shop-api-41 (cached)                     Failed
+    █                           3447db9   main   +3   shop-prod  docs: rewrite the README for the new c…   5               ·······            │  │  └─ shop-api-41 (cached)                     Failed
     │                                                                                                                                         │  ├─ ▾ BuildFailed                                    1
     │ █                         6adc455   feature/pay…   origin/feat…  wip(payments): retry policy types  ·······          ·······            │  │  └─ shop-api-41 (cached)                     2h ago
     │ │                                                                                                                                       │  ├─ ▾ FailedMount                                    1

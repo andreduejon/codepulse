@@ -76,13 +76,14 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
       detailNavRef: props.detail.navRef,
     });
   /**
-   * A double click on a graph row: its details; on a pull request's badge, on its tab with the cursor on it, as its
-   * Dashboard event's jump opens it (a new target each time: it lands on it again after the cursor moved).
+   * A double click on a graph row: its details; on a badge that opens something (a pull request, a namespace, the
+   * stashes), on its tab with the cursor on its entry, as a Dashboard event's jump opens it (a new target each time: it
+   * lands on it again after the cursor moved), else on the tab's first row.
    */
   const openRow = (_index: number, opens?: RefOpens) => {
     const sha = state.selectedCommit()?.hash;
     if (opens && sha) {
-      actions.setGraphDetailTarget({ sha, entry: opens.entry });
+      if (opens.entry) actions.setGraphDetailTarget({ sha, entry: opens.entry });
       actions.detailFor("graph").setDetailActiveTab(opens.tab);
     }
     openDetails();

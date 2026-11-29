@@ -41,21 +41,21 @@ export async function renderOpenShiftTab(
     targetResourceId?: string;
     targetColor?: string;
     warnings?: OpenShiftWarning[];
+    /** Each with the same resources; payments-dev alone by default. */
+    namespaces?: string[];
   }> = {},
 ) {
   const data: OpenShiftCommitData = {
     sha: SHA,
     liveFetched: true,
-    namespaces: [
-      {
-        namespace: "payments-dev",
-        builds: opts.builds ?? [],
-        imageStreamTags: [],
-        deployments: opts.deployments ?? [],
-        deploymentConfigs: [],
-        pods: opts.pods ?? [resource("Pod", "payments-api-7f9c-x2k4")],
-      },
-    ],
+    namespaces: (opts.namespaces ?? ["payments-dev"]).map(namespace => ({
+      namespace,
+      builds: opts.builds ?? [],
+      imageStreamTags: [],
+      deployments: opts.deployments ?? [],
+      deploymentConfigs: [],
+      pods: opts.pods ?? [resource("Pod", "payments-api-7f9c-x2k4")],
+    })),
     ...(opts.warnings ? { warnings: opts.warnings } : {}),
   };
   const [cursor, setCursor] = createSignal(0);
@@ -276,6 +276,19 @@ test("the dashboard's event: its build is marked in the given color, and the tab
     expect(span(y, "shop-api-43")?.fg).toEqual(RGBA.fromHex("#00ff00"));
     const other = lines.findIndex(line => line.includes("shop-api-42"));
     expect(span(other, "shop-api-42")?.fg).toEqual(RGBA.fromHex(tab.theme.foreground));
+  } finally {
+    tab.renderer.destroy();
+  }
+});
+
+test("a namespace's badge in the graph: the tab's focus starts on that namespace", async () => {
+  const tab = await renderOpenShiftTab({
+    namespaces: ["payments-dev", "payments-test"],
+    targetResourceId: "namespace:payments-test",
+  });
+  try {
+    // The reload row, payments-dev, its pod, then payments-test.
+    expect(tab.cursor()).toBe(3);
   } finally {
     tab.renderer.destroy();
   }

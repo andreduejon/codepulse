@@ -6,7 +6,7 @@
     │
     █                     e6209dd  feat(api)     Details                                              esc close                 Demo Dev       50m ago
     │
-    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     w    and …  Noah Park      1h ago
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────      cart flo…  Noah Park      1h ago
     │                                                        Files (6)                         Info
     │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                 Mei Chen       6h ago
     │ │                                          total lines changed                                    +267 -5
@@ -53,7 +53,7 @@
     │
     █                     e6209dd  feat(api)     Details                                              esc close                 Demo Dev       50m ago
     │
-    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     w    and …  Noah Park      1h ago
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────      cart flo…  Noah Park      1h ago
     │                                                        Files (6)                         Info
     │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                 Mei Chen       6h ago
     │ │                                          Branch
@@ -100,7 +100,7 @@
     │
     █                     e6209dd  feat(api): add a health endpoint                                                             Demo Dev       50m ago
     │
-    █                     3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the README for the new cart flow 🚀 and …  Noah Park      1h ago
+    █                     3447db9   v0.42.0   main   origin/…   +1   stash (1)  docs: rewrite the README for the new cart flo…  Noah Park      1h ago
     │
     │ █                   6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry policy types                Mei Chen       6h ago
     │ │

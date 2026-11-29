@@ -433,7 +433,12 @@ function GraphLine(
   // in its colour (OpenShift: the namespaces running this commit).
   const visibleRefs = createMemo((): RowBadge[] => {
     const allRefs = commit().refs;
-    const refs: RowBadge[] = [...allRefs].sort((a, b) => (REF_SORT_ORDER[a.type] ?? 9) - (REF_SORT_ORDER[b.type] ?? 9));
+    // The stashes' badge only where their tab is, the Git view; it opens them, and is never cut (its count would go).
+    const gitView = state.activeProviderView() === "git";
+    const refs: RowBadge[] = [...allRefs]
+      .filter(ref => gitView || ref.type !== "stash")
+      .sort((a, b) => (REF_SORT_ORDER[a.type] ?? 9) - (REF_SORT_ORDER[b.type] ?? 9))
+      .map(ref => (ref.type === "stash" ? { ...ref, open: STASHES_OPEN, whole: true } : ref));
     const names = providerColumns()?.refs?.(commit().hash, badgeOf(state.graphBadges(), commit().hash)) ?? [];
     return [
       ...refs,
@@ -475,33 +480,40 @@ function GraphLine(
   // and 1 paddingRight after the badge box. Returns 0 when no refs are visible.
   // Ref badge names are capped at 30 characters, and shorter when the row is tight, so the subject keeps half the
   // Description column, at least MIN_SUBJECT_WIDTH (each badge takes name + 2, one gap between badges and one after).
-  // Each kind, the Git refs and the provider's names, shows at most BADGES_SHOWN_MAX; the rest of each go into its own
-  // `+N` (in the lane's color for the refs, the provider's for its names), whose tooltip shows them. When the row is
-  // tight, more go into them, the least important first; when not even one fits, the `+N`s stand for all.
+  // Each kind, the Git refs, the stashes' badge (the Git view's) and the provider's names, shows at most
+  // BADGES_SHOWN_MAX; the rest of each go into its own `+N` (in the lane's color for the refs and the stashes, the
+  // provider's for its names), whose tooltip shows them. When the row is tight, more go into them, the least important
+  // first; when not even one fits, the `+N`s stand for all.
   const refLayout = createMemo(() => {
     const refs = visibleRefs();
     const split = (kept: ReadonlySet<RowBadge>) => ({
       shown: refs.filter(ref => kept.has(ref)),
-      hiddenRefs: refs.filter(ref => !ref.namespace && !kept.has(ref)),
+      hiddenRefs: refs.filter(ref => badgeGroup(ref) === "ref" && !kept.has(ref)),
+      hiddenStashes: refs.filter(ref => badgeGroup(ref) === "stash" && !kept.has(ref)),
       hiddenNames: refs.filter(ref => ref.namespace && !kept.has(ref)),
     });
     if (refs.length === 0) return { ...split(new Set()), maxLength: BADGE_NAME_MAX };
     const description = rowTextRoom(props.terminalWidth(), graphWidth()) - columnWidths().first - columnWidths().second;
     const room = description - subjectKeeps(description);
     // The checked-out branch (or a detached HEAD) keeps its badge first, then the namespaces (what the OpenShift view
-    // is about), then the others in display order. Kept badges still render in display order.
-    const rank = (badge: RowBadge) => (badge.isCurrent ? 0 : badge.namespace ? 1 : 2);
+    // is about), then the other refs in display order, the stashes last. Kept badges still render in display order.
+    const rank = (badge: RowBadge) =>
+      badge.isCurrent ? 0 : badge.namespace ? 1 : badgeGroup(badge) === "stash" ? 3 : 2;
     const byPriority = [...refs].sort((a, b) => rank(a) - rank(b));
-    const capped = new Set([
-      ...byPriority.filter(ref => !ref.namespace).slice(0, BADGES_SHOWN_MAX),
-      ...byPriority.filter(ref => ref.namespace).slice(0, BADGES_SHOWN_MAX),
-    ]);
+    const capped = new Set(
+      (["ref", "stash", "name"] as const).flatMap(group =>
+        byPriority.filter(ref => badgeGroup(ref) === group).slice(0, BADGES_SHOWN_MAX),
+      ),
+    );
     const candidates = byPriority.filter(ref => capped.has(ref));
     // A `+N`: its text + 2, plus one gap.
     const countWidth = (hidden: number) => (hidden > 0 ? `+${hidden}`.length + 3 : 0);
     for (let count = candidates.length; count >= 1; count--) {
       const layout = split(new Set(candidates.slice(0, count)));
-      const overflow = countWidth(layout.hiddenRefs.length) + countWidth(layout.hiddenNames.length);
+      const overflow =
+        countWidth(layout.hiddenRefs.length) +
+        countWidth(layout.hiddenStashes.length) +
+        countWidth(layout.hiddenNames.length);
       // Each shown badge: its name (cut at `cap`) + 2, one gap between badges and one after them. Short names
       // (`dev`) take only their own width, so they are not folded into `+N` for the room a long name would need.
       const needed = (cap: number) =>
@@ -532,8 +544,8 @@ function GraphLine(
       onHover={
         badgeProps.badge.about || badgeProps.badge.preview
           ? target => hoverAbout(badgeProps.badge, target)
-          : isCut(badgeProps.badge)
-            ? tipFor(() => [badgeProps.badge])
+          : isCut(badgeProps.badge) || badgeProps.badge.open
+            ? target => hoverBadge(badgeProps.badge, target)
             : undefined
       }
     />
@@ -563,8 +575,13 @@ function GraphLine(
     if (about?.from) line.push({ name: about.from, color: laneColor() });
     return { line, title: about?.title };
   };
-  /** What a double click opens: the pull request whose badge (or `+N`) is under the mouse. */
+  /** What a double click opens: what the badge (or the provider's `+N`) under the mouse opens. */
   let pointed: RefOpens | undefined;
+  /** Any other badge under the mouse: what it opens, its whole name in a tooltip when it is cut. */
+  const hoverBadge = (ref: RowBadge, target: Renderable | null) => {
+    pointed = target ? ref.open : undefined;
+    if (isCut(ref)) tipFor(() => [ref])(target);
+  };
   /** A pull request's badge under the mouse: what it stands for in the tooltip, its merge previewed in the graph. */
   let previewing = false;
   const hoverAbout = (ref: RowBadge, target: Renderable | null) => {
@@ -572,6 +589,11 @@ function GraphLine(
     hoverTip(target, ref.about ? { titled: [titledOf(ref)] } : null);
     previewing = !!target && !!ref.preview;
     actions.setHoveredMergePreview(target ? (ref.preview ?? null) : null);
+  };
+  /** The stashes' `+N`: their badge in the tooltip; a double click opens them. */
+  const hoverHiddenStashes = (target: Renderable | null) => {
+    pointed = target ? STASHES_OPEN : undefined;
+    tipFor(() => refLayout().hiddenStashes)(target);
   };
   /** The provider's `+N`: its pull requests each as their own badge's tooltip says them (no preview: several), else badges. */
   const hoverHiddenNames = (target: Renderable | null) => {
@@ -627,7 +649,9 @@ function GraphLine(
         <box flexDirection="row" flexGrow={1} flexShrink={1} paddingLeft={1} paddingRight={2}>
           <Show when={visibleRefs().length > 0}>
             <box flexDirection="row" flexShrink={0} gap={1} paddingRight={1}>
-              <For each={refLayout().shown.filter(ref => !ref.namespace)}>{ri => <RefBadge badge={ri} />}</For>
+              <For each={refLayout().shown.filter(ref => badgeGroup(ref) === "ref")}>
+                {ri => <RefBadge badge={ri} />}
+              </For>
               <Show when={refLayout().hiddenRefs.length > 0}>
                 <Badge
                   name={`+${refLayout().hiddenRefs.length}`}
@@ -635,6 +659,18 @@ function GraphLine(
                   dimmed={isDimmed()}
                   noShrink
                   onHover={tipFor(() => refLayout().hiddenRefs)}
+                />
+              </Show>
+              <For each={refLayout().shown.filter(ref => badgeGroup(ref) === "stash")}>
+                {ri => <RefBadge badge={ri} />}
+              </For>
+              <Show when={refLayout().hiddenStashes.length > 0}>
+                <Badge
+                  name={`+${refLayout().hiddenStashes.length}`}
+                  color={laneColor()}
+                  dimmed
+                  noShrink
+                  onHover={hoverHiddenStashes}
                 />
               </Show>
               <For each={refLayout().shown.filter(ref => ref.namespace)}>{ri => <RefBadge badge={ri} />}</For>
@@ -750,6 +786,11 @@ type RowBadge = {
 };
 
 const REF_SORT_ORDER: Record<string, number> = { tag: 0, branch: 1, remote: 2, stash: 3, uncommitted: 4, head: 5 };
+/** A double click on the stashes' badge: the Stashes tab, its first stash. */
+const STASHES_OPEN: RefOpens = { tab: "stashes" };
+/** Which `+N` a badge folds into: the Git refs', the stashes' own, or the provider's names'. */
+const badgeGroup = (badge: RowBadge): "ref" | "stash" | "name" =>
+  badge.namespace ? "name" : badge.type === "stash" ? "stash" : "ref";
 
 /**
  * Returns true when the commit row has merge/branch connectors (horizontals,

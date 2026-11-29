@@ -6,7 +6,7 @@
     │
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······
     │
-    █                           3447db9   v0.42.0   main   +3  docs: rewrite the README for the new cart f  ·······        ·······
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new cart f  ·······        ·······
     │
     │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  ·······        ·······
     │ │
