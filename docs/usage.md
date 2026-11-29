@@ -50,7 +50,8 @@ badge names: a branch's, a tag's or HEAD's (or their `+N`) on the Info tab, the 
 Stashes tab, a pull request's chip on that pull request, an OpenShift namespace on it in the Resources tab. On a
 provider's column it opens the tab that column counts: OpenShift's Resources and Events, Snyk's severities on
 Vulnerabilities, GitHub's runs on its runs tab; on a column of dates, as `enter`. A badge that opens something shows it
-under the mouse, as a clickable one does: bold in its colour, a muted one brighter.
+under the mouse, as a clickable one does: its colour 20% lighter (darker when it is near the text colour, or in a
+light theme), a muted one's text brighter.
 
 The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
 more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the

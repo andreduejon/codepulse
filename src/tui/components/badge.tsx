@@ -2,6 +2,7 @@ import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
 import { createSignal } from "solid-js";
 import { getColorForColumn } from "../graph/render";
 import { useT } from "../hooks/use-t";
+import { hoverFill } from "../utils/hover-fill";
 import { truncateName } from "../utils/truncate";
 
 /**
@@ -12,9 +13,10 @@ import { truncateName } from "../utils/truncate";
  * - `maxLength`: static end-truncation via `truncateName()`, ending in `…`.
  * - `visibleWidth` + `bannerOffset`: a sliding window, for the cursored item that scrolls a long name.
  *
- * With the mouse: a badge that can be clicked (`onClick`) or that opens something (`opens`: a graph row's badge, on a
- * double click the row handles) shows it under the mouse, a muted one brighter, one in a colour bold; a click takes the
- * left button only while the mouse is on (`mouseEnabled`, off behind a dialog). `onHover` hands its renderable over as it comes
+ * With the mouse: a muted badge that can be clicked (`onClick`) brightens under it; one that opens something (`opens`: a
+ * graph row's badge, on a double click the row handles) also when it is in a colour, 20% lighter (`hoverFill`). A
+ * colored one that can be clicked is the selected one (a view, a project): a click on it changes nothing, so it stays.
+ * A click takes the left button only while the mouse is on (`mouseEnabled`, off behind a dialog). `onHover` hands its renderable over as it comes
  * under the mouse (null as it leaves): a tooltip's anchor.
  */
 export default function Badge(
@@ -53,10 +55,10 @@ export default function Badge(
   /** Under the mouse and it does something there. */
   const hot = () => (!!props.onClick || !!props.opens) && hovered() && mouseOn();
 
+  const fill = () => props.color ?? getColorForColumn(props.colorIndex ?? 0, t().graphColors);
   const bgColor = () => {
     if (props.dimmed) return t().backgroundElementActive;
-    if (props.color) return props.color;
-    return getColorForColumn(props.colorIndex ?? 0, t().graphColors);
+    return props.opens && hot() ? hoverFill(fill(), t()) : fill();
   };
 
   const fgColor = () => {
@@ -115,7 +117,7 @@ export default function Badge(
           : undefined
       }
     >
-      {hot() && !props.dimmed ? <strong>{` ${displayName()} `}</strong> : ` ${displayName()} `}
+      {` ${displayName()} `}
     </text>
   );
 }

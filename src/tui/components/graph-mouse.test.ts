@@ -861,11 +861,13 @@ test("a ref badge cut to the row's room shows its whole name under the mouse, in
     const y = lines().findIndex(line => line.includes("Visible"));
     expect(lines()[y]).not.toContain(name);
     expect(lines()[y]).toContain("feature/a-branch");
+    // Its own color: under the mouse the badge is lighter, the tooltip keeps the color.
+    const color = setup.captureSpans().lines[y]?.spans.find(span => span.text.includes("feature/a-branch"))?.bg;
     await setup.mockMouse.moveTo((lines()[y]?.indexOf("feature/a-branch") ?? 0) + 2, y);
     await setup.renderOnce();
     expect(lines()[y + 2]).toContain(`│  ${name}  │`);
     const tip = setup.captureSpans().lines[y + 2]?.spans.find(span => span.text === ` ${name} `)?.bg;
-    expect(tip).toEqual(setup.captureSpans().lines[y]?.spans.find(span => span.text.includes("feature/a-branch"))?.bg);
+    expect(tip).toEqual(color);
   } finally {
     setup.renderer.destroy();
   }

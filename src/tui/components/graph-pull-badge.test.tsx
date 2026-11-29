@@ -267,7 +267,7 @@ test("a double click on a provider's column opens the tab that column is about; 
   }
 });
 
-test("a badge a double click opens something with shows it under the mouse: bold in its colour, brighter when muted", async () => {
+test("a badge a double click opens something with shows it under the mouse: 20% lighter, a muted one brighter", async () => {
   const { setup, moveTo } = await render([], undefined, [ref("main", "branch"), STASH], { view: "git" });
   const theme = createThemeState().theme();
   const span = (text: string) => {
@@ -279,11 +279,12 @@ test("a badge a double click opens something with shows it under the mouse: bold
   };
   const bold = (text: string) => ((span(text)?.attributes ?? 0) & TextAttributes.BOLD) !== 0;
   try {
-    expect(bold("main")).toBe(false);
+    const fill = span("main")?.bg;
     await moveTo("main");
-    expect(bold("main")).toBe(true);
-    await moveTo("stash (2)");
+    expect(span("main")?.bg).not.toEqual(fill);
     expect(bold("main")).toBe(false);
+    await moveTo("stash (2)");
+    expect(span("main")?.bg).toEqual(fill);
     expect(span("stash (2)")?.fg).toEqual(RGBA.fromHex(theme.foreground));
     await moveTo("Base");
     expect(span("stash (2)")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
