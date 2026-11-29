@@ -6,6 +6,7 @@ import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { DetailRefs } from "./detail-refs";
 import { type DetailRowsView, InteractiveCommitEntry } from "./detail-rows";
+import { HoverTipHost } from "./hover-tip";
 
 const LONG = "feature/a-branch-name-longer-than-thirty-columns";
 
@@ -55,23 +56,24 @@ async function render() {
     () => (
       <ThemeContext.Provider value={createThemeState()}>
         <AppStateContext.Provider value={app}>
-          <box width={60} flexDirection="column">
-            <DetailRefs
-              commit={commit}
-              row={rows[0] as NonNullable<(typeof rows)[0]>}
-              panelWidth={56}
-              getTagForHash={() => null}
-              mouseEnabled
-            />
-            <InteractiveCommitEntry
-              view={view}
-              hash={"b".repeat(40)}
-              entryIndex={0}
-              type="child"
-              branchName={LONG}
-              colorIndex={1}
-            />
-          </box>
+          <HoverTipHost>
+            <box width={60} flexDirection="column">
+              <DetailRefs
+                commit={commit}
+                row={rows[0] as NonNullable<(typeof rows)[0]>}
+                panelWidth={56}
+                getTagForHash={() => null}
+              />
+              <InteractiveCommitEntry
+                view={view}
+                hash={"b".repeat(40)}
+                entryIndex={0}
+                type="child"
+                branchName={LONG}
+                colorIndex={1}
+              />
+            </box>
+          </HoverTipHost>
         </AppStateContext.Provider>
       </ThemeContext.Provider>
     ),

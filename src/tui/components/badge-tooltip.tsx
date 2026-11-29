@@ -1,13 +1,12 @@
-import type { Renderable } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
-import { type Accessor, createMemo, createSignal, For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { useT } from "../hooks/use-t";
 import { wrapBadges } from "../utils/badges";
 import { cellWidth } from "../utils/terminal-text";
 import { truncateName } from "../utils/truncate";
 import { wrapWords } from "../utils/wrap-words";
 import Badge from "./badge";
-import { anchorOf, Tooltip, type TooltipAnchor } from "./tooltip";
+import { Tooltip, type TooltipAnchor } from "./tooltip";
 
 /** A badge as a tooltip shows it: its name, and its color as `Badge` takes it. */
 export interface TipBadge {
@@ -19,10 +18,6 @@ export interface TipBadge {
   fg?: string;
 }
 
-/** A badge's name is cut at this many columns, ending in `…`: a longer one shows whole in its tooltip. */
-export const BADGE_NAME_MAX = 30;
-/** At most this many badges of a kind show in a graph row; the others go into a `+N` badge with a tooltip. */
-export const BADGES_SHOWN_MAX = 3;
 /** The widest line of badges in a tooltip. */
 const TOOLTIP_ROOM = 60;
 
@@ -34,36 +29,17 @@ export interface BadgeTip {
 }
 
 /**
- * The badges a hovered badge stands for (a `+N`'s hidden ones, or a cut badge itself, whole), for one tooltip shared
- * by the badges of a row or a section. `hover(badges)` is a badge's `onHover`; `room` overrides the tooltip's.
- */
-export function createBadgeTip(): {
-  tip: Accessor<BadgeTip | null>;
-  hover: (badges: () => readonly TipBadge[], room?: () => number) => (target: Renderable | null) => void;
-} {
-  const [tip, setTip] = createSignal<BadgeTip | null>(null);
-  return {
-    tip,
-    hover: (badges, room) => target =>
-      setTip(target ? { anchor: anchorOf(target), badges: badges(), ...(room ? { room: room() } : {}) } : null),
-  };
-}
-
-/**
  * A tooltip of badges, in their colors and order, whole (up to its room): side by side in lines `room` columns wide,
  * a line between two lines of badges, as between the command bar's rows.
  */
 export function BadgeTooltip(
   props: Readonly<{
+    /** What to show and where; its `room` is the widest line of badges, 60 columns by default. */
     tip: BadgeTip | null;
-    /** Off behind a dialog. */
-    mouseEnabled?: () => boolean | undefined;
-    /** The widest line of badges; 60 columns by default. */
-    room?: number;
   }>,
 ) {
   const renderer = useRenderer();
-  const room = () => props.tip?.room ?? props.room ?? TOOLTIP_ROOM;
+  const room = () => props.tip?.room ?? TOOLTIP_ROOM;
   /**
    * The longest name: what the screen holds inside the frame (its border and padding, 4) and the badge's own padding
    * (2). `room` only decides where badges wrap: one longer than a line has a line of its own, whole. Read from the
@@ -82,7 +58,7 @@ export function BadgeTooltip(
   });
   return (
     <Tooltip
-      anchor={props.mouseEnabled?.() === false ? null : (props.tip?.anchor ?? null)}
+      anchor={props.tip?.anchor ?? null}
       width={layout().width}
       height={Math.max(0, layout().lines.length * 2 - 1)}
     >

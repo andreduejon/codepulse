@@ -12,6 +12,7 @@ import { createThemeState, ThemeContext, themes } from "../context/theme";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { commandBarPlaceholder } from "../utils/command-bar-utils";
 import CommandBar from "./command-bar";
+import { HoverTipHost } from "./hover-tip";
 
 test("provider badges switch directly; panel width switches between two and three spaced rows", async () => {
   let app!: ReturnType<typeof createAppState>;
@@ -28,17 +29,19 @@ test("provider badges switch directly; panel width switches between two and thre
         <ThemeContext.Provider value={createThemeState()}>
           <AppStateContext.Provider value={app}>
             <box width={panelWidth()} height="100%" flexDirection="column">
-              <CommandBar
-                commandBarMode={() => "idle"}
-                commandBarValue={() => ""}
-                searchInputValue={() => ""}
-                searchFocused={() => false}
-                detailFocused={() => false}
-                onInput={() => {}}
-                mouseEnabled={mouseEnabled}
-                knownRepos={[]}
-                currentRepo="/repo/codepulse"
-              />
+              <HoverTipHost>
+                <CommandBar
+                  commandBarMode={() => "idle"}
+                  commandBarValue={() => ""}
+                  searchInputValue={() => ""}
+                  searchFocused={() => false}
+                  detailFocused={() => false}
+                  onInput={() => {}}
+                  mouseEnabled={mouseEnabled}
+                  knownRepos={[]}
+                  currentRepo="/repo/codepulse"
+                />
+              </HoverTipHost>
               <text>after bar</text>
             </box>
           </AppStateContext.Provider>
@@ -145,18 +148,20 @@ test("mode badges reflect applied filters, hover in theme colors and only delega
       return (
         <ThemeContext.Provider value={theme}>
           <AppStateContext.Provider value={app}>
-            <CommandBar
-              commandBarMode={() => "idle"}
-              commandBarValue={() => "draft path"}
-              searchInputValue={() => "draft search"}
-              searchFocused={() => true}
-              detailFocused={() => false}
-              onInput={() => {}}
-              onSelectMode={mode => selected.push(mode)}
-              mouseEnabled={mouseEnabled}
-              knownRepos={[]}
-              currentRepo="/repo/codepulse"
-            />
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={() => "idle"}
+                commandBarValue={() => "draft path"}
+                searchInputValue={() => "draft search"}
+                searchFocused={() => true}
+                detailFocused={() => false}
+                onInput={() => {}}
+                onSelectMode={mode => selected.push(mode)}
+                mouseEnabled={mouseEnabled}
+                knownRepos={[]}
+                currentRepo="/repo/codepulse"
+              />
+            </HoverTipHost>
           </AppStateContext.Provider>
         </ThemeContext.Provider>
       );
@@ -260,21 +265,23 @@ test("hidden project counts slide one project per left click, preserve focus, an
     () => (
       <ThemeContext.Provider value={theme}>
         <AppStateContext.Provider value={app}>
-          <CommandBar
-            commandBarMode={() => "search"}
-            commandBarValue={() => ""}
-            searchInputValue={() => "draft"}
-            searchFocused={() => true}
-            detailFocused={app.state.detailFocused}
-            onInput={() => {}}
-            mouseEnabled={mouseEnabled}
-            knownRepos={knownRepos()}
-            currentRepo={currentRepo()}
-            onSelectProject={path => {
-              selected.push(path);
-              setCurrentRepo(path);
-            }}
-          />
+          <HoverTipHost>
+            <CommandBar
+              commandBarMode={() => "search"}
+              commandBarValue={() => ""}
+              searchInputValue={() => "draft"}
+              searchFocused={() => true}
+              detailFocused={app.state.detailFocused}
+              onInput={() => {}}
+              mouseEnabled={mouseEnabled}
+              knownRepos={knownRepos()}
+              currentRepo={currentRepo()}
+              onSelectProject={path => {
+                selected.push(path);
+                setCurrentRepo(path);
+              }}
+            />
+          </HoverTipHost>
         </AppStateContext.Provider>
       </ThemeContext.Provider>
     ),
@@ -407,24 +414,26 @@ test("all non-idle modes add a focused inline input above the spaced rows; group
       <ThemeContext.Provider value={createThemeState()}>
         <AppStateContext.Provider value={app}>
           <box flexDirection="column">
-            <CommandBar
-              commandBarMode={mode}
-              commandBarValue={value}
-              searchInputValue={searchValue}
-              searchFocused={() => false}
-              detailFocused={() => false}
-              onInput={input => (mode() === "search" ? setSearchValue(input) : setValue(input))}
-              knownRepos={["alpha", "bravo", "charlie", "delta", "echo"].map(name => ({
-                path: `/repo/${name}`,
-                group: "app",
-              }))}
-              currentRepo={currentRepo()}
-              mouseEnabled={mouseEnabled}
-              onSelectProject={path => {
-                selectedProjects.push(path);
-                setCurrentRepo(path);
-              }}
-            />
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={mode}
+                commandBarValue={value}
+                searchInputValue={searchValue}
+                searchFocused={() => false}
+                detailFocused={() => false}
+                onInput={input => (mode() === "search" ? setSearchValue(input) : setValue(input))}
+                knownRepos={["alpha", "bravo", "charlie", "delta", "echo"].map(name => ({
+                  path: `/repo/${name}`,
+                  group: "app",
+                }))}
+                currentRepo={currentRepo()}
+                mouseEnabled={mouseEnabled}
+                onSelectProject={path => {
+                  selectedProjects.push(path);
+                  setCurrentRepo(path);
+                }}
+              />
+            </HoverTipHost>
             <text>after bar</text>
           </box>
         </AppStateContext.Provider>
@@ -585,18 +594,20 @@ test("the highlighted count leaves out the working-tree node, like the total", a
       return (
         <ThemeContext.Provider value={createThemeState()}>
           <AppStateContext.Provider value={app}>
-            <CommandBar
-              commandBarMode={() => "idle"}
-              commandBarValue={() => ""}
-              searchInputValue={() => ""}
-              searchFocused={() => false}
-              detailFocused={() => false}
-              onInput={() => {}}
-              onSelectMode={() => {}}
-              mouseEnabled={() => true}
-              knownRepos={[]}
-              currentRepo="/repo/codepulse"
-            />
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={() => "idle"}
+                commandBarValue={() => ""}
+                searchInputValue={() => ""}
+                searchFocused={() => false}
+                detailFocused={() => false}
+                onInput={() => {}}
+                onSelectMode={() => {}}
+                mouseEnabled={() => true}
+                knownRepos={[]}
+                currentRepo="/repo/codepulse"
+              />
+            </HoverTipHost>
           </AppStateContext.Provider>
         </ThemeContext.Provider>
       );
@@ -633,20 +644,22 @@ async function renderDashboardBar(knownRepos: KnownRepoInfo[]) {
         <ThemeContext.Provider value={createThemeState()}>
           <AppStateContext.Provider value={app}>
             <box width="100%" height="100%" flexDirection="column">
-              <CommandBar
-                commandBarMode={() => "idle"}
-                commandBarValue={() => ""}
-                searchInputValue={() => ""}
-                searchFocused={() => false}
-                detailFocused={() => false}
-                onInput={() => {}}
-                knownRepos={knownRepos}
-                currentRepo="/repo/shop"
-                currentGroup={knownRepos.length > 0 ? "demo" : undefined}
-                mouseEnabled={() => true}
-                onSelectProject={path => selected.push(path)}
-                dashboard={dashboard}
-              />
+              <HoverTipHost>
+                <CommandBar
+                  commandBarMode={() => "idle"}
+                  commandBarValue={() => ""}
+                  searchInputValue={() => ""}
+                  searchFocused={() => false}
+                  detailFocused={() => false}
+                  onInput={() => {}}
+                  knownRepos={knownRepos}
+                  currentRepo="/repo/shop"
+                  currentGroup={knownRepos.length > 0 ? "demo" : undefined}
+                  mouseEnabled={() => true}
+                  onSelectProject={path => selected.push(path)}
+                  dashboard={dashboard}
+                />
+              </HoverTipHost>
             </box>
           </AppStateContext.Provider>
         </ThemeContext.Provider>
@@ -726,17 +739,19 @@ test("projects that do not fit beside the branch and the count show as many as f
       <ThemeContext.Provider value={theme}>
         <AppStateContext.Provider value={app}>
           <box width={width()}>
-            <CommandBar
-              commandBarMode={() => "idle"}
-              commandBarValue={() => ""}
-              searchInputValue={() => ""}
-              searchFocused={() => false}
-              detailFocused={app.state.detailFocused}
-              onInput={() => {}}
-              mouseEnabled={() => true}
-              knownRepos={repos}
-              currentRepo="/repo/e-ant-backend-service"
-            />
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={() => "idle"}
+                commandBarValue={() => ""}
+                searchInputValue={() => ""}
+                searchFocused={() => false}
+                detailFocused={app.state.detailFocused}
+                onInput={() => {}}
+                mouseEnabled={() => true}
+                knownRepos={repos}
+                currentRepo="/repo/e-ant-backend-service"
+              />
+            </HoverTipHost>
           </box>
         </AppStateContext.Provider>
       </ThemeContext.Provider>
@@ -781,17 +796,19 @@ test("a hidden-project count names the projects it hides under the mouse, in a b
       <ThemeContext.Provider value={theme}>
         <AppStateContext.Provider value={app}>
           <box width={90} height={14} flexDirection="column">
-            <CommandBar
-              commandBarMode={() => "idle"}
-              commandBarValue={() => ""}
-              searchInputValue={() => ""}
-              searchFocused={() => false}
-              detailFocused={app.state.detailFocused}
-              onInput={() => {}}
-              mouseEnabled={() => true}
-              knownRepos={repos}
-              currentRepo="/repo/e-ant-backend-service"
-            />
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={() => "idle"}
+                commandBarValue={() => ""}
+                searchInputValue={() => ""}
+                searchFocused={() => false}
+                detailFocused={app.state.detailFocused}
+                onInput={() => {}}
+                mouseEnabled={() => true}
+                knownRepos={repos}
+                currentRepo="/repo/e-ant-backend-service"
+              />
+            </HoverTipHost>
           </box>
         </AppStateContext.Provider>
       </ThemeContext.Provider>
@@ -834,17 +851,19 @@ test("at the screen's bottom, as in the app, the hidden projects open above thei
             <box flexGrow={1}>
               <text>graph</text>
             </box>
-            <CommandBar
-              commandBarMode={() => "idle"}
-              commandBarValue={() => ""}
-              searchInputValue={() => ""}
-              searchFocused={() => false}
-              detailFocused={app.state.detailFocused}
-              onInput={() => {}}
-              mouseEnabled={() => true}
-              knownRepos={repos}
-              currentRepo="/repo/e-ant-backend-service"
-            />
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={() => "idle"}
+                commandBarValue={() => ""}
+                searchInputValue={() => ""}
+                searchFocused={() => false}
+                detailFocused={app.state.detailFocused}
+                onInput={() => {}}
+                mouseEnabled={() => true}
+                knownRepos={repos}
+                currentRepo="/repo/e-ant-backend-service"
+              />
+            </HoverTipHost>
           </box>
         </AppStateContext.Provider>
       </ThemeContext.Provider>
@@ -888,17 +907,19 @@ test("many hidden projects wrap into lines of badges, in their order, a line bet
         <AppStateContext.Provider value={app}>
           <box width={90} height={24} flexDirection="column">
             <box flexGrow={1} />
-            <CommandBar
-              commandBarMode={() => "idle"}
-              commandBarValue={() => ""}
-              searchInputValue={() => ""}
-              searchFocused={() => false}
-              detailFocused={app.state.detailFocused}
-              onInput={() => {}}
-              mouseEnabled={() => true}
-              knownRepos={repos}
-              currentRepo="/repo/e-ant-backend-service"
-            />
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={() => "idle"}
+                commandBarValue={() => ""}
+                searchInputValue={() => ""}
+                searchFocused={() => false}
+                detailFocused={app.state.detailFocused}
+                onInput={() => {}}
+                mouseEnabled={() => true}
+                knownRepos={repos}
+                currentRepo="/repo/e-ant-backend-service"
+              />
+            </HoverTipHost>
           </box>
         </AppStateContext.Provider>
       </ThemeContext.Provider>
@@ -942,17 +963,19 @@ test("a branch badge cut to its room shows its whole name under the mouse, as th
         <AppStateContext.Provider value={app}>
           <box width={90} height={20} flexDirection="column">
             <box flexGrow={1} />
-            <CommandBar
-              commandBarMode={() => "idle"}
-              commandBarValue={() => ""}
-              searchInputValue={() => ""}
-              searchFocused={() => false}
-              detailFocused={app.state.detailFocused}
-              onInput={() => {}}
-              mouseEnabled={() => true}
-              knownRepos={repos}
-              currentRepo="/repo/shop"
-            />
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={() => "idle"}
+                commandBarValue={() => ""}
+                searchInputValue={() => ""}
+                searchFocused={() => false}
+                detailFocused={app.state.detailFocused}
+                onInput={() => {}}
+                mouseEnabled={() => true}
+                knownRepos={repos}
+                currentRepo="/repo/shop"
+              />
+            </HoverTipHost>
           </box>
         </AppStateContext.Provider>
       </ThemeContext.Provider>
@@ -992,17 +1015,19 @@ test("a branch badge whose name is whole opens no tooltip", async () => {
         <AppStateContext.Provider value={app}>
           <box width={90} height={20} flexDirection="column">
             <box flexGrow={1} />
-            <CommandBar
-              commandBarMode={() => "idle"}
-              commandBarValue={() => ""}
-              searchInputValue={() => ""}
-              searchFocused={() => false}
-              detailFocused={app.state.detailFocused}
-              onInput={() => {}}
-              mouseEnabled={() => true}
-              knownRepos={[{ path: "/repo/shop" }]}
-              currentRepo="/repo/shop"
-            />
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={() => "idle"}
+                commandBarValue={() => ""}
+                searchInputValue={() => ""}
+                searchFocused={() => false}
+                detailFocused={app.state.detailFocused}
+                onInput={() => {}}
+                mouseEnabled={() => true}
+                knownRepos={[{ path: "/repo/shop" }]}
+                currentRepo="/repo/shop"
+              />
+            </HoverTipHost>
           </box>
         </AppStateContext.Provider>
       </ThemeContext.Provider>
@@ -1034,17 +1059,19 @@ test("a cut search or path term shows whole under the mouse; one that fits has n
         <AppStateContext.Provider value={app}>
           <box width={140} height={20} flexDirection="column">
             <box flexGrow={1} />
-            <CommandBar
-              commandBarMode={() => "idle"}
-              commandBarValue={() => ""}
-              searchInputValue={() => ""}
-              searchFocused={() => false}
-              detailFocused={app.state.detailFocused}
-              onInput={() => {}}
-              mouseEnabled={() => true}
-              knownRepos={[{ path: "/repo/shop" }]}
-              currentRepo="/repo/shop"
-            />
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={() => "idle"}
+                commandBarValue={() => ""}
+                searchInputValue={() => ""}
+                searchFocused={() => false}
+                detailFocused={app.state.detailFocused}
+                onInput={() => {}}
+                mouseEnabled={() => true}
+                knownRepos={[{ path: "/repo/shop" }]}
+                currentRepo="/repo/shop"
+              />
+            </HoverTipHost>
           </box>
         </AppStateContext.Provider>
       </ThemeContext.Provider>

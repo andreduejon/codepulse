@@ -12,6 +12,7 @@ import { createThemeState, ThemeContext, themes } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
 import { OPENSHIFT_GRAPH_COLUMNS } from "../providers/openshift/graph-columns";
 import GraphView, { ColumnHeader } from "./graph";
+import { HoverTipHost } from "./hover-tip";
 
 test("graph wheel preserves selection; left click selects; modal blocks mouse", async () => {
   let app!: ReturnType<typeof createAppState>;
@@ -410,7 +411,12 @@ async function renderRefRow(
                       ? { ...OPENSHIFT_GRAPH_COLUMNS, refs: () => options.providerRefs ?? [] }
                       : OPENSHIFT_GRAPH_COLUMNS,
                 get children() {
-                  return createComponent(GraphView, {});
+                  // The app's one tooltip, which the badges' tooltips use.
+                  return createComponent(HoverTipHost, {
+                    get children() {
+                      return createComponent(GraphView, {});
+                    },
+                  });
                 },
               });
             },

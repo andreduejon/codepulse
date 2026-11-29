@@ -96,3 +96,16 @@ export function useCutTip(): { over: (target: Renderable | null, text: string) =
     out: () => hoverTip(null),
   };
 }
+
+/**
+ * The badges a hovered badge stands for (a `+N`'s hidden ones, or a cut badge itself, whole), in the app's tooltip:
+ * `hover(badges)` is a badge's `onHover`; `room` sets how wide a line of them may be (60 columns by default).
+ */
+export function useBadgeTip(): (
+  badges: () => readonly TipBadge[],
+  room?: () => number,
+) => (target: Renderable | null) => void {
+  const hoverTip = useHoverTip();
+  return (badges, room) => target =>
+    hoverTip(target, target ? { badges: badges(), ...(room ? { room: room() } : {}) } : null);
+}

@@ -1,11 +1,12 @@
 import { For, Show } from "solid-js";
 import type { Commit, GraphRow } from "../../core/git/types";
+import { BADGE_NAME_MAX } from "../constants";
 import { useAppState } from "../context/state";
 import { useT } from "../hooks/use-t";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
-import { BADGE_NAME_MAX, BadgeTooltip, createBadgeTip } from "./badge-tooltip";
 import { BADGE_PADDING } from "./detail-types";
+import { useBadgeTip } from "./hover-tip";
 
 /**
  * Branch and Tags sections of the Info tab: every ref badge in the commit's lane colour, with upstream tracking. As in
@@ -18,14 +19,12 @@ export function DetailRefs(
     /** Usable panel width; badges clip to it. */
     panelWidth: number;
     getTagForHash: (hash: string) => string | null;
-    /** Off behind a dialog: no tooltips. */
-    mouseEnabled?: boolean;
   }>,
 ) {
   const { state } = useAppState();
   const t = useT();
   /** A cut badge's whole name, in a tooltip. */
-  const refTip = createBadgeTip();
+  const hoverBadges = useBadgeTip();
   /** A badge's longest name: the graph's, or less when the panel is narrower. */
   const nameMax = () => Math.min(BADGE_NAME_MAX, props.panelWidth - BADGE_PADDING);
   /** A ref badge in the commit's lane color, cut at nameMax; a cut one shows its whole name under the mouse. */
@@ -37,7 +36,7 @@ export function DetailRefs(
       maxLength={nameMax()}
       onHover={
         cellWidth(badgeProps.name) > nameMax()
-          ? refTip.hover(() => [{ name: badgeProps.name, colorIndex: nodeColorIndex(), dimmed: badgeProps.dimmed }])
+          ? hoverBadges(() => [{ name: badgeProps.name, colorIndex: nodeColorIndex(), dimmed: badgeProps.dimmed }])
           : undefined
       }
     />
@@ -146,7 +145,6 @@ export function DetailRefs(
         </box>
         <box height={1} />
       </Show>
-      <BadgeTooltip tip={refTip.tip()} mouseEnabled={() => props.mouseEnabled} />
     </>
   );
 }

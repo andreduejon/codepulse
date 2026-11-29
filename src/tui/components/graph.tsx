@@ -10,7 +10,7 @@ import {
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
-import type { GraphRow, RefInfo } from "../../core/git/types";
+import type { GraphRow } from "../../core/git/types";
 import type { GraphBadge } from "../../core/provider-model";
 import {
   AUTHOR_COL_WIDTH,
@@ -20,10 +20,10 @@ import {
   HASH_COL_WIDTH,
   UNCOMMITTED_PLACEHOLDER,
 } from "../constants";
-import { useProviderModules } from "../context/provider-modules";
 import { useAppState } from "../context/state";
+import { layoutBadges, rowBadges } from "../graph/badge-layout";
 import { dimGraphChars } from "../graph/dim";
-import { type GraphLinePart, targetRowIndex, withMergePreview } from "../graph/merge-preview";
+import { type GraphLinePart, withMergePreview } from "../graph/merge-preview";
 import {
   type GraphChar,
   getColorForColumn,
@@ -34,24 +34,14 @@ import {
 import { edgeMarks, sliceGraphToViewport } from "../graph/viewport";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
-import { providerColors } from "../providers/colors";
 import { GIT_WIDTHS, type GraphColumnWidths } from "../providers/graph-column-widths";
 import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
-import type { ProviderGraphColumns, ProviderRef, RefOpens } from "../providers/module";
+import type { ProviderGraphColumns, RefOpens } from "../providers/module";
 import { ScrollingLabel } from "../providers/shared/detail-rows";
 import { formatDate, formatRelativeDate } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
-import { cellWidth } from "../utils/terminal-text";
-import Badge from "./badge";
-import {
-  BADGE_NAME_MAX,
-  BADGES_SHOWN_MAX,
-  BadgeTooltip,
-  createBadgeTip,
-  type TipPart,
-  type TitledBadge,
-} from "./badge-tooltip";
+import { GraphRowBadges } from "./graph-row-badges";
 import { graphCharsToContent } from "./graph-text";
 import { useHoverTip } from "./hover-tip";
 
@@ -262,13 +252,11 @@ function GraphLine(
   }>,
 ) {
   const t = useT();
-  const { state, actions } = useAppState();
+  const { state } = useAppState();
 
   const [hovered, setHovered] = createSignal(false);
   /** The shown provider's two columns, in place of Author and Date; none in Git. */
   const providerColumns = useGraphColumns();
-  /** The shown provider's modules: names it adds after the refs show in its color. */
-  const providerModules = useProviderModules();
   /** Provider columns grow to fit their widest chips (within budget); header, row and subject width share these. */
   const columnWidths = () =>
     budgetedColumnWidths(providerColumns(), state.graphBadges(), props.terminalWidth(), graphWidth());
@@ -430,38 +418,14 @@ function GraphLine(
     if (graphTextRef) graphTextRef.content = commitRowGraphContent();
   });
 
-  // Ref sort order: tag=0, branch=1, remote=2, head=3 (hoisted to module scope). A provider's names follow the refs
-  // in its colour (OpenShift: the namespaces running this commit).
-  const visibleRefs = createMemo((): RowBadge[] => {
-    const allRefs = commit().refs;
-    // The stashes' badge only where their tab is, the Git view; it opens them, and is never cut (its count would go).
-    // A branch's, a tag's or HEAD's opens the Info tab, which names them with their upstreams.
-    const gitView = state.activeProviderView() === "git";
-    const refs: RowBadge[] = [...allRefs]
-      .filter(ref => gitView || ref.type !== "stash")
-      .sort((a, b) => (REF_SORT_ORDER[a.type] ?? 9) - (REF_SORT_ORDER[b.type] ?? 9))
-      .map(ref =>
-        ref.type === "stash"
-          ? { ...ref, open: STASHES_OPEN, whole: true }
-          : ref.type === "uncommitted"
-            ? ref
-            : { ...ref, open: INFO_OPEN },
-      );
-    const names = providerColumns()?.refs?.(commit().hash, badgeOf(state.graphBadges(), commit().hash)) ?? [];
-    return [
-      ...refs,
-      ...names.map(({ name, muted, whole, about, preview, open }) => ({
-        name,
-        isCurrent: false,
-        namespace: true,
-        muted,
-        whole,
-        about,
-        preview,
-        open,
-      })),
-    ];
-  });
+  /** The row's badges: its Git refs, then the provider's names (OpenShift's namespaces, GitHub's pull requests). */
+  const visibleRefs = createMemo(() =>
+    rowBadges(
+      commit().refs,
+      providerColumns()?.refs?.(commit().hash, badgeOf(state.graphBadges(), commit().hash)) ?? [],
+      state.activeProviderView() === "git",
+    ),
+  );
 
   // Effective text color for the commit subject (primary column).
   // Active row uses accent color with bold. Inactive rows use foreground.
@@ -483,157 +447,33 @@ function GraphLine(
 
   // --- Banner scroll for the active commit's subject text ---
 
-  // Width of the ref badges area for this row (variable per row).
-  // Each badge renders as " name " (name + 2 spaces), with a gap of 1 between badges
-  // and 1 paddingRight after the badge box. Returns 0 when no refs are visible.
-  // Ref badge names are capped at 30 characters, and shorter when the row is tight, so the subject keeps half the
-  // Description column, at least MIN_SUBJECT_WIDTH (each badge takes name + 2, one gap between badges and one after).
-  // Each kind, the Git refs, the stashes' badge (the Git view's) and the provider's names, shows at most
-  // BADGES_SHOWN_MAX; the rest of each go into its own `+N` (in the lane's color for the refs and the stashes, the
-  // provider's for its names), whose tooltip shows them. When the row is tight, more go into them, the least important
-  // first; when not even one fits, the `+N`s stand for all.
+  // The badges keep the subject at least half of the Description column (MIN_SUBJECT_WIDTH at least).
   const refLayout = createMemo(() => {
-    const refs = visibleRefs();
-    const split = (kept: ReadonlySet<RowBadge>) => ({
-      shown: refs.filter(ref => kept.has(ref)),
-      hiddenRefs: refs.filter(ref => badgeGroup(ref) === "ref" && !kept.has(ref)),
-      hiddenStashes: refs.filter(ref => badgeGroup(ref) === "stash" && !kept.has(ref)),
-      hiddenNames: refs.filter(ref => ref.namespace && !kept.has(ref)),
-    });
-    if (refs.length === 0) return { ...split(new Set()), maxLength: BADGE_NAME_MAX };
     const description = rowTextRoom(props.terminalWidth(), graphWidth()) - columnWidths().first - columnWidths().second;
-    const room = description - subjectKeeps(description);
-    // The checked-out branch (or a detached HEAD) keeps its badge first, then the namespaces (what the OpenShift view
-    // is about), then the other refs in display order, the stashes last. Kept badges still render in display order.
-    const rank = (badge: RowBadge) =>
-      badge.isCurrent ? 0 : badge.namespace ? 1 : badgeGroup(badge) === "stash" ? 3 : 2;
-    const byPriority = [...refs].sort((a, b) => rank(a) - rank(b));
-    const capped = new Set(
-      (["ref", "stash", "name"] as const).flatMap(group =>
-        byPriority.filter(ref => badgeGroup(ref) === group).slice(0, BADGES_SHOWN_MAX),
-      ),
-    );
-    const candidates = byPriority.filter(ref => capped.has(ref));
-    // A `+N`: its text + 2, plus one gap.
-    const countWidth = (hidden: number) => (hidden > 0 ? `+${hidden}`.length + 3 : 0);
-    for (let count = candidates.length; count >= 1; count--) {
-      const layout = split(new Set(candidates.slice(0, count)));
-      const overflow =
-        countWidth(layout.hiddenRefs.length) +
-        countWidth(layout.hiddenStashes.length) +
-        countWidth(layout.hiddenNames.length);
-      // Each shown badge: its name (cut at `cap`) + 2, one gap between badges and one after them. Short names
-      // (`dev`) take only their own width, so they are not folded into `+N` for the room a long name would need.
-      const needed = (cap: number) =>
-        layout.shown.reduce(
-          (sum, ref) => sum + (ref.whole ? cellWidth(ref.name) : Math.min(cellWidth(ref.name), cap)) + 3,
-          0,
-        ) + overflow;
-      for (let cap = BADGE_NAME_MAX; cap >= 8; cap--) {
-        if (needed(cap) <= room) return { ...layout, maxLength: cap };
-      }
-    }
-    return { ...split(new Set()), maxLength: 8 };
+    return layoutBadges(visibleRefs(), description - subjectKeeps(description));
   });
-  const refMaxLength = () => refLayout().maxLength;
-  /** A ref badge's look: a provider's name in its color, a ref in its lane's; stash, working tree or muted ones dimmed. */
-  const refColor = (ref: RowBadge) =>
-    ref.namespace ? providerColors(t(), state.activeProviderView(), providerModules).bg : laneColor();
-  const refDimmed = (ref: RowBadge) => ref.type === "stash" || ref.type === "uncommitted" || !!ref.muted || isDimmed();
-  const isCut = (ref: RowBadge) => !ref.whole && cellWidth(ref.name) > refMaxLength();
-  /** A shown ref badge: cut to the row's room; a cut one shows its whole name in a tooltip. */
-  const RefBadge = (badgeProps: { badge: RowBadge }) => (
-    <Badge
-      name={badgeProps.badge.name}
-      color={refColor(badgeProps.badge)}
-      dimmed={refDimmed(badgeProps.badge)}
-      maxLength={badgeProps.badge.whole ? cellWidth(badgeProps.badge.name) : refMaxLength()}
-      noShrink
-      opens={!!badgeProps.badge.open}
-      onHover={
-        badgeProps.badge.about || badgeProps.badge.preview
-          ? target => hoverAbout(badgeProps.badge, target)
-          : isCut(badgeProps.badge) || badgeProps.badge.open
-            ? target => hoverBadge(badgeProps.badge, target)
-            : undefined
-      }
-    />
-  );
-  /** The hovered `+N` (its refs) or cut badge (itself): its tooltip shows them whole, in their colors. */
-  const refTip = createBadgeTip();
-  const tipFor = (refs: () => RowBadge[]) =>
-    refTip.hover(() => refs().map(ref => ({ name: ref.name, color: refColor(ref), dimmed: refDimmed(ref) })));
 
   const subjectText = () => (isUncommitted() ? "Staged and unstaged changes in working tree" : commit().subject);
-  /** A cut subject, or a date, under the mouse: the app's one tooltip shows it whole. */
+  /** A cut subject, an author or a date under the mouse: the app's one tooltip shows it whole. */
   const hoverTip = useHoverTip();
   const hoverSubject = (target: Renderable | null) => hoverTip(target, { text: subjectText() });
+
   /**
-   * What a pull request's badge stands for: the badge, `into ◀ from` as branch badges in their lanes' colors (its branch
-   * is this row's; the target's is its commit's, muted when the graph doesn't show it), its title below.
+   * What a click opens, named by what takes it first (a badge, a provider's column) as the click goes from it up to
+   * the row: the row's handler reads it and starts over.
    */
-  const titledOf = (ref: RowBadge): TitledBadge => {
-    const about = ref.about;
-    const line: TipPart[] = [{ name: ref.name, color: refColor(ref), dimmed: !!ref.muted }];
-    if (about?.into) {
-      const rows = state.graphRows();
-      const target = ref.preview ? targetRowIndex(rows, ref.preview) : -1;
-      const color = target >= 0 ? getColorForColumn(rows[target]?.nodeColor ?? 0, t().graphColors) : undefined;
-      line.push({ name: about.into, color, dimmed: color === undefined }, { text: "◀" });
-    }
-    if (about?.from) line.push({ name: about.from, color: laneColor() });
-    return { line, title: about?.title };
-  };
-  /** What a click opens: what the badge (or a `+N`) under the mouse opens. */
   let pointed: RefOpens | undefined;
-  /** Any other badge under the mouse: what it opens, its whole name in a tooltip when it is cut. */
-  const hoverBadge = (ref: RowBadge, target: Renderable | null) => {
-    pointed = target ? ref.open : undefined;
-    if (isCut(ref)) tipFor(() => [ref])(target);
+  const point = (opens: RefOpens) => {
+    pointed = opens;
   };
-  /** A pull request's badge under the mouse: what it stands for in the tooltip, its merge previewed in the graph. */
-  let previewing = false;
-  const hoverAbout = (ref: RowBadge, target: Renderable | null) => {
-    pointed = target ? ref.open : undefined;
-    hoverTip(target, ref.about ? { titled: [titledOf(ref)] } : null);
-    previewing = !!target && !!ref.preview;
-    actions.setHoveredMergePreview(target ? (ref.preview ?? null) : null);
-  };
-  /** The refs' `+N`: them whole, in their colors; a click opens what they open (the Info tab). */
-  const hoverHiddenRefs = (target: Renderable | null) => {
-    pointed = target ? refLayout().hiddenRefs.find(ref => ref.open)?.open : undefined;
-    tipFor(() => refLayout().hiddenRefs)(target);
-  };
-  /**
-   * A click on the provider's columns: the tab that column is about (`opens`), on the commit's own line only.
-   * The columns end the line, so where they start comes from their widths.
-   */
-  let commitLine: BoxRenderable | undefined;
-  const columnOpens = (event: MouseEvent): RefOpens | undefined => {
+  /** A click on the provider's columns: the tab the column under it counts (`opens`). */
+  let cellsBox: BoxRenderable | undefined;
+  const pointColumn = (event: MouseEvent) => {
     const tabs = providerColumns()?.opens;
-    if (!tabs || !commitLine || event.y !== commitLine.y) return undefined;
-    const { first, second } = columnWidths();
-    const end = commitLine.x + commitLine.width;
-    const tab = event.x >= end - second ? tabs[1] : event.x >= end - second - first ? tabs[0] : undefined;
-    return tab ? { tab } : undefined;
+    if (!tabs || !cellsBox) return;
+    const tab = event.x - cellsBox.x < columnWidths().first ? tabs[0] : tabs[1];
+    if (tab) point({ tab });
   };
-  /** The stashes' `+N`: their badge in the tooltip; a click opens them. */
-  const hoverHiddenStashes = (target: Renderable | null) => {
-    pointed = target ? STASHES_OPEN : undefined;
-    tipFor(() => refLayout().hiddenStashes)(target);
-  };
-  /** The provider's `+N`: its pull requests each as their own badge's tooltip says them (no preview: several), else badges. */
-  const hoverHiddenNames = (target: Renderable | null) => {
-    const names = refLayout().hiddenNames;
-    const titled = names.length > 0 && names.every(ref => ref.about);
-    pointed = target ? names[0]?.open : undefined;
-    hoverTip(target, titled ? { titled: names.map(titledOf) } : null);
-    tipFor(() => names)(titled ? null : target);
-  };
-  // A row scrolled away under the mouse takes its preview along.
-  onCleanup(() => {
-    if (previewing) actions.setHoveredMergePreview(null);
-  });
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: TUI block uses existing keyboard graph navigation, not DOM roles.
@@ -644,7 +484,11 @@ function GraphLine(
       backgroundColor={
         props.active || (hovered() && props.mouseEnabled?.() !== false) ? t().backgroundElement : undefined
       }
-      onMouseDown={(event: MouseEvent) => props.onMouseDown(event, pointed ?? columnOpens(event))}
+      onMouseDown={(event: MouseEvent) => {
+        const opens = pointed;
+        pointed = undefined;
+        props.onMouseDown(event, opens);
+      }}
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
     >
@@ -655,7 +499,7 @@ function GraphLine(
       </For>
 
       {/* Commit row */}
-      <box ref={commitLine} flexDirection="row" width="100%">
+      <box flexDirection="row" width="100%">
         {/* Graph part: styled via ref + StyledText to bypass reconciler stringification */}
         <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" truncate paddingLeft={1} />
 
@@ -675,47 +519,13 @@ function GraphLine(
         {/* Description: refs + commit message share one flex area */}
         <box flexDirection="row" flexGrow={1} flexShrink={1} paddingLeft={1} paddingRight={2}>
           <Show when={visibleRefs().length > 0}>
-            <box flexDirection="row" flexShrink={0} gap={1} paddingRight={1}>
-              <For each={refLayout().shown.filter(ref => badgeGroup(ref) === "ref")}>
-                {ri => <RefBadge badge={ri} />}
-              </For>
-              <Show when={refLayout().hiddenRefs.length > 0}>
-                <Badge
-                  name={`+${refLayout().hiddenRefs.length}`}
-                  color={laneColor()}
-                  dimmed={isDimmed()}
-                  noShrink
-                  opens={refLayout().hiddenRefs.some(ref => ref.open)}
-                  onHover={hoverHiddenRefs}
-                />
-              </Show>
-              <For each={refLayout().shown.filter(ref => badgeGroup(ref) === "stash")}>
-                {ri => <RefBadge badge={ri} />}
-              </For>
-              <Show when={refLayout().hiddenStashes.length > 0}>
-                <Badge
-                  name={`+${refLayout().hiddenStashes.length}`}
-                  color={laneColor()}
-                  dimmed
-                  noShrink
-                  opens
-                  onHover={hoverHiddenStashes}
-                />
-              </Show>
-              <For each={refLayout().shown.filter(ref => ref.namespace)}>{ri => <RefBadge badge={ri} />}</For>
-              <Show when={refLayout().hiddenNames.length > 0}>
-                <Badge
-                  name={`+${refLayout().hiddenNames.length}`}
-                  color={providerColors(t(), state.activeProviderView(), providerModules).bg}
-                  dimmed={isDimmed()}
-                  noShrink
-                  opens={!!refLayout().hiddenNames[0]?.open}
-                  onHover={hoverHiddenNames}
-                />
-              </Show>
-            </box>
-            {/* `+N`'s refs, or a cut badge's whole name, in their colors. */}
-            <BadgeTooltip tip={refTip.tip()} mouseEnabled={props.mouseEnabled} />
+            <GraphRowBadges
+              layout={refLayout}
+              laneColor={laneColor}
+              dimmed={isDimmed}
+              mouseEnabled={props.mouseEnabled}
+              onPoint={point}
+            />
           </Show>
           {/* Measured like the detail rows: cut with … in terminal columns, and the active subject scrolls. */}
           <ScrollingLabel
@@ -791,14 +601,17 @@ function GraphLine(
           }
         >
           {columns => (
-            <columns.Cells
-              sha={commit().hash}
-              badge={badgeOf(state.graphBadges(), commit().hash)}
-              uncommitted={isUncommitted()}
-              active={props.active}
-              dimmed={isDimmed()}
-              widths={columnWidths()}
-            />
+            // biome-ignore lint/a11y/noStaticElementInteractions: a click on a column opens its tab; Enter opens the details.
+            <box ref={cellsBox} flexDirection="row" flexShrink={0} onMouseDown={pointColumn}>
+              <columns.Cells
+                sha={commit().hash}
+                badge={badgeOf(state.graphBadges(), commit().hash)}
+                uncommitted={isUncommitted()}
+                active={props.active}
+                dimmed={isDimmed()}
+                widths={columnWidths()}
+              />
+            </box>
           )}
         </Show>
       </box>
@@ -810,32 +623,6 @@ function GraphLine(
     </box>
   );
 }
-
-/** Sort order for ref badges: tags first, then branches, remotes, HEAD last. */
-/** A badge before the subject: a Git ref, or (OpenShift view) a namespace that runs the commit. */
-type RowBadge = {
-  name: string;
-  type?: RefInfo["type"];
-  isCurrent: boolean;
-  namespace?: boolean;
-  muted?: boolean;
-  /** Never shortened (a pull request's number): it goes into `+N` instead. */
-  whole?: boolean;
-  /** A provider's: what it stands for, and the merge the graph previews, under the mouse (a pull request's), and where a
-   *  click on it goes. */
-  about?: ProviderRef["about"];
-  preview?: ProviderRef["preview"];
-  open?: RefOpens;
-};
-
-const REF_SORT_ORDER: Record<string, number> = { tag: 0, branch: 1, remote: 2, stash: 3, uncommitted: 4, head: 5 };
-/** A click on a branch's, a tag's or HEAD's badge: the Info tab. */
-const INFO_OPEN: RefOpens = { tab: "info" };
-/** A click on the stashes' badge: the Stashes tab, its first stash. */
-const STASHES_OPEN: RefOpens = { tab: "stashes" };
-/** Which `+N` a badge folds into: the Git refs', the stashes' own, or the provider's names'. */
-const badgeGroup = (badge: RowBadge): "ref" | "stash" | "name" =>
-  badge.namespace ? "name" : badge.type === "stash" ? "stash" : "ref";
 
 /**
  * Returns true when the commit row has merge/branch connectors (horizontals,

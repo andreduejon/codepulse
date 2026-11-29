@@ -14,7 +14,7 @@ import { commandBarPlaceholder, commitCountText, filterBadgeLabel, realCommitCou
 import { fitProjectWindow, groupMembersForRepo, repoDisplayName } from "../utils/group-repos";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
-import { BadgeTooltip, createBadgeTip } from "./badge-tooltip";
+import { useBadgeTip } from "./hover-tip";
 
 interface CommandBarProps {
   commandBarMode: () => CommandBarMode;
@@ -46,7 +46,8 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const t = useT();
   const dimensions = useTerminalDimensions();
   /** A hidden-project count's projects, or a cut branch badge's whole name, in a tooltip. */
-  const badgeTip = createBadgeTip();
+  /** A `◂N`/`N▸`'s hidden projects, or a cut name or term, whole in the app's tooltip. */
+  const hoverBadges = useBadgeTip();
   const [projectWindow, setProjectWindow] = createSignal<{
     members: KnownRepoInfo[];
     currentRepo: string;
@@ -204,7 +205,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       dimmed
       noShrink
       mouseEnabled={props.mouseEnabled}
-      onHover={badgeTip.hover(() => hiddenProjects(badgeProps.direction))}
+      onHover={hoverBadges(
+        () => hiddenProjects(badgeProps.direction),
+        () => Math.min(dimensions().width - 4, Math.max(projectRoom(), 30)),
+      )}
       onClick={() =>
         setProjectWindow({
           members: projectBadges(),
@@ -245,7 +249,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       maxLength={branchMaxLength()}
       onHover={
         cellWidth(badgeProps.name) > branchMaxLength()
-          ? badgeTip.hover(
+          ? hoverBadges(
               () => [{ name: badgeProps.name, ...branchColor(badgeProps.name), dimmed: !!badgeProps.dimmed }],
               // A whole name, up to the screen less the box's frame and padding.
               () => dimensions().width - 4,
@@ -366,11 +370,6 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
             </Show>
             {/* A count's hidden projects, as the row's badges in lines as wide as the project row (at least 30
                 columns, at most the screen less the box's frame and padding); or a cut branch's whole name. */}
-            <BadgeTooltip
-              tip={badgeTip.tip()}
-              mouseEnabled={props.mouseEnabled}
-              room={Math.min(dimensions().width - 4, Math.max(projectRoom(), 30))}
-            />
           </box>
         </box>
         <box
@@ -411,7 +410,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                     onClick={() => props.onSelectMode?.(mode)}
                     onHover={
                       (term()?.length ?? 0) > 10
-                        ? badgeTip.hover(
+                        ? hoverBadges(
                             () => [
                               { name: `${mode} · ${term()}`, dimmed: true, fg: selected() ? t().accent : undefined },
                             ],

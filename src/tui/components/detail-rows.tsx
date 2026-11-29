@@ -1,12 +1,13 @@
 import type { MouseEvent, Renderable } from "@opentui/core";
 import type { JSXElement } from "solid-js";
 import { createEffect, createSignal, Show } from "solid-js";
+import { BADGE_NAME_MAX } from "../constants";
 import type { CopyableField, InteractiveItem } from "../hooks/use-detail-cursor";
 import { useT } from "../hooks/use-t";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
-import { BADGE_NAME_MAX, BadgeTooltip, createBadgeTip } from "./badge-tooltip";
 import { SHORT_HASH_LEN } from "./detail-types";
+import { useBadgeTip } from "./hover-tip";
 
 /** What the Info tab rows read from the detail view: cursor, highlight, mouse activation and banner scroll. */
 export interface DetailRowsView {
@@ -155,10 +156,10 @@ export function InteractiveCommitEntry(
    */
   const badgeScrollProps = () =>
     cursored() ? (props.view.bannerScroll(badgeName()) ?? {}) : { maxLength: BADGE_NAME_MAX };
-  const badgeTip = createBadgeTip();
+  const hoverBadges = useBadgeTip();
   const tipIfCut = () =>
     !cursored() && cellWidth(badgeName()) > BADGE_NAME_MAX
-      ? badgeTip.hover(() => [{ name: badgeName(), colorIndex: props.colorIndex }])
+      ? hoverBadges(() => [{ name: badgeName(), colorIndex: props.colorIndex }])
       : undefined;
 
   return (
@@ -194,7 +195,6 @@ export function InteractiveCommitEntry(
       >
         <Badge name={props.branchName} colorIndex={props.colorIndex} {...badgeScrollProps()} onHover={tipIfCut()} />
       </Show>
-      <BadgeTooltip tip={badgeTip.tip()} mouseEnabled={props.view.mouseEnabled} />
     </box>
   );
 }

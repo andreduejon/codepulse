@@ -64,3 +64,8 @@ export const MS_TO_LABEL: Record<number, string> = {
  * back shows them at once. An older one reads again.
  */
 export const RECENT_APPS = 10;
+
+/** A badge's name is cut at this many columns, ending in `…`: a longer one shows whole in its tooltip. */
+export const BADGE_NAME_MAX = 30;
+/** At most this many badges of a kind show in a graph row; the others go into a `+N` badge with a tooltip. */
+export const BADGES_SHOWN_MAX = 3;
