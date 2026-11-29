@@ -5,7 +5,9 @@ import type { Commit } from "../../core/git/types";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { graphLaneLimit } from "../graph/viewport";
+import { formatDate, formatGraphDate } from "../utils/date";
 import GraphView from "./graph";
+import { HoverTipHost } from "./hover-tip";
 
 const SUBJECT = "Visible subject words that go on and on for a long while";
 
@@ -37,7 +39,9 @@ async function render(commits: Commit[], width: number, options: { lanes?: numbe
     () => (
       <ThemeContext.Provider value={createThemeState()}>
         <AppStateContext.Provider value={app}>
-          <GraphView />
+          <HoverTipHost>
+            <GraphView />
+          </HoverTipHost>
         </AppStateContext.Provider>
       </ThemeContext.Provider>
     ),
@@ -123,7 +127,9 @@ test("in ancestry mode the selected merge's fan-out lines keep their junctions, 
     () => (
       <ThemeContext.Provider value={createThemeState()}>
         <AppStateContext.Provider value={app}>
-          <GraphView />
+          <HoverTipHost>
+            <GraphView />
+          </HoverTipHost>
         </AppStateContext.Provider>
       </ThemeContext.Provider>
     ),
@@ -137,6 +143,20 @@ test("in ancestry mode the selected merge's fan-out lines keep their junctions, 
     // plain line through it. d's own line keeps its block.
     expect(lines[node - 1]?.trimStart()).toStartWith("├─┼─╯");
     expect(lines[node]?.trimStart()).toStartWith("█");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a commit's date shows its full date and time under the mouse", async () => {
+  const setup = await render([commit("a")], 100);
+  try {
+    const lines = setup.captureCharFrame().split("\n");
+    const row = lines.findIndex(line => line.includes("aaaaaaa"));
+    const shown = formatGraphDate(commit("a").authorDate);
+    await setup.mockMouse.moveTo((lines[row]?.indexOf(shown) ?? 0) + 1, row);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).toContain(`│ ${formatDate(commit("a").authorDate)} │`);
   } finally {
     setup.renderer.destroy();
   }

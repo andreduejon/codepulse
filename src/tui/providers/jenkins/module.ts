@@ -4,12 +4,16 @@ import { jenkinsProvider } from "../../../core/jenkins/definition";
 import { jenkinsEvents } from "../../../core/jenkins/events";
 import type { JenkinsFailedTest, JenkinsJob, JenkinsRun } from "../../../core/jenkins/types";
 import { providerModule } from "../module";
+import { ciGraphColumns } from "../shared/ci-columns";
 import { type JenkinsDetailSource, jenkinsDetail } from "./detail-entry";
 import { JENKINS_HELP } from "./help";
 import { JENKINS_LEGEND } from "./legend";
 import { jenkinsBuildLogTarget, jenkinsTestFailureTarget } from "./log-target";
 import { buildJenkinsProviderItems } from "./menu-items";
 import { useJenkinsCI } from "./use-jenkins-ci";
+
+/** The CI columns, a stopped build named as Jenkins does: aborted. */
+export const JENKINS_GRAPH_COLUMNS = ciGraphColumns("aborted");
 
 export const jenkinsModule = providerModule({
   definition: jenkinsProvider,
@@ -34,6 +38,7 @@ export const jenkinsModule = providerModule({
       refresh: jenkins.refresh,
       heldEvents: app => jenkinsEvents(app, jenkins.heldEntries()),
       detailSource,
+      graphColumns: JENKINS_GRAPH_COLUMNS,
     };
   },
   colors: theme => ({ bg: theme.jenkinsBg, fg: theme.jenkinsFg }),

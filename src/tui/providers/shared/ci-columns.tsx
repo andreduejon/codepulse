@@ -8,17 +8,29 @@
  *   Column 2 (Last run): relative time of the latest run, or `running` in the running colour.
  */
 
+import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
+import { useHoverTip } from "../../components/hover-tip";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import { useT } from "../../hooks/use-t";
-import { formatRelativeDate } from "../../utils/date";
+import { formatDate, formatRelativeDate } from "../../utils/date";
 import { cachedWidths, chipColumnWidths, ciBadgeCounts } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
 import { statusColor } from "./status";
-import { providerTextColor, StatusChips, statusCountChips } from "./status-chips";
+import { type ChipWords, providerTextColor, StatusChips, statusCountChips } from "./status-chips";
+
+/** What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's aborted. */
+const runWords = (cancelled: "cancelled" | "aborted"): ChipWords => ({
+  fail: "failed",
+  running: "running",
+  neutral: `${cancelled} or skipped`,
+  pass: "passed",
+});
 
 interface ActionsColumnProps {
   badge: GraphBadge | undefined;
+  /** What each count means, in words, for the tooltip. */
+  words?: ChipWords;
   active: boolean;
   dimmed: boolean;
   width: number;
@@ -29,7 +41,7 @@ export function ActionsCountsColumn(props: Readonly<ActionsColumnProps>) {
   const t = useT();
   return (
     <StatusChips
-      chips={statusCountChips(t(), ciBadgeCounts(props.badge))}
+      chips={statusCountChips(t(), ciBadgeCounts(props.badge), props.words ?? runWords("cancelled"))}
       width={props.width}
       paddingRight={2}
       active={props.active}
@@ -41,6 +53,7 @@ export function ActionsCountsColumn(props: Readonly<ActionsColumnProps>) {
 /** The latest run's relative time (or `running`) in the date column. */
 export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
   const t = useT();
+  const hoverTip = useHoverTip();
   const running = () => props.badge?.latestStatus === "running";
   const label = () => {
     const b = props.badge;
@@ -51,7 +64,17 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
     running() && !props.dimmed ? statusColor(t(), "running") : providerTextColor(t(), props.active, props.dimmed);
   return (
     <box flexShrink={0} width={props.width} overflow="hidden">
-      <text fg={fg()} wrapMode="none" truncate>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
+      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
+      <text
+        fg={fg()}
+        wrapMode="none"
+        truncate
+        onMouseOver={(event: MouseEvent) =>
+          hoverTip(event.target, props.badge?.latestRunAt ? { text: formatDate(props.badge.latestRunAt) } : null)
+        }
+        onMouseOut={() => hoverTip(null)}
+      >
         {props.active ? <strong>{label()}</strong> : label()}
       </text>
     </box>
@@ -78,14 +101,31 @@ export function ActionsColumnHeaders(props: Readonly<{ first: number; second: nu
   );
 }
 
-/** A CI provider's columns: its runs' counts and its last run. */
-export const CI_GRAPH_COLUMNS: ProviderGraphColumns = {
-  widths: cachedWidths(badges => chipColumnWidths(badges, ciBadgeCounts)),
-  Headers: ActionsColumnHeaders,
-  Cells: props => (
-    <>
-      <ActionsCountsColumn badge={props.badge} active={props.active} dimmed={props.dimmed} width={props.widths.first} />
-      <ActionsDateColumn badge={props.badge} active={props.active} dimmed={props.dimmed} width={props.widths.second} />
-    </>
-  ),
-};
+/** A CI provider's columns: its runs' counts and its last run, a stopped run named as its legend does. */
+export function ciGraphColumns(cancelled: "cancelled" | "aborted"): ProviderGraphColumns {
+  const words = runWords(cancelled);
+  return {
+    widths: cachedWidths(badges => chipColumnWidths(badges, ciBadgeCounts)),
+    Headers: ActionsColumnHeaders,
+    Cells: props => (
+      <>
+        <ActionsCountsColumn
+          badge={props.badge}
+          words={words}
+          active={props.active}
+          dimmed={props.dimmed}
+          width={props.widths.first}
+        />
+        <ActionsDateColumn
+          badge={props.badge}
+          active={props.active}
+          dimmed={props.dimmed}
+          width={props.widths.second}
+        />
+      </>
+    ),
+  };
+}
+
+/** GitHub's columns, and a CI provider's without columns of its own. */
+export const CI_GRAPH_COLUMNS: ProviderGraphColumns = ciGraphColumns("cancelled");

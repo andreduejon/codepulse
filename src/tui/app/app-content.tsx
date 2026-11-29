@@ -3,6 +3,7 @@ import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMo
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import { createDetailMemory } from "../components/detail-memory";
 import type { DetailNavRef } from "../components/detail-types";
+import { HoverTipHost } from "../components/hover-tip";
 import { COMPACT_THRESHOLD_WIDTH, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { resolvePorts } from "../context/ports";
 import { PortsProvider } from "../context/ports-provider";
@@ -357,25 +358,27 @@ export function AppContent(props: Readonly<AppContentProps>) {
           <ThemeContext.Provider value={{ ...themeState, theme: providerTheme }}>
             <AppStateContext.Provider value={{ state, actions }}>
               <TooltipSettingsContext.Provider value={{ enabled: settings.tooltips, delay: settings.tooltipDelay }}>
-                <AppLayout
-                  baseTheme={themeState.theme}
-                  layoutMode={layoutMode}
-                  repoPath={activeRepoPath}
-                  configInfo={props.configInfo}
-                  setup={{ visible: setupVisible, onComplete: handleSetupComplete }}
-                  session={session}
-                  cacheScreenVisible={cacheScreenVisible}
-                  settings={settings}
-                  providers={providers}
-                  dialogs={dialogs}
-                  messages={messages}
-                  commandBar={commandBar}
-                  graph={graph}
-                  dashboard={dashboardController}
-                  keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
-                  run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
-                  detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
-                />
+                <HoverTipHost layer={dialog}>
+                  <AppLayout
+                    baseTheme={themeState.theme}
+                    layoutMode={layoutMode}
+                    repoPath={activeRepoPath}
+                    configInfo={props.configInfo}
+                    setup={{ visible: setupVisible, onComplete: handleSetupComplete }}
+                    session={session}
+                    cacheScreenVisible={cacheScreenVisible}
+                    settings={settings}
+                    providers={providers}
+                    dialogs={dialogs}
+                    messages={messages}
+                    commandBar={commandBar}
+                    graph={graph}
+                    dashboard={dashboardController}
+                    keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
+                    run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
+                    detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
+                  />
+                </HoverTipHost>
               </TooltipSettingsContext.Provider>
             </AppStateContext.Provider>
           </ThemeContext.Provider>

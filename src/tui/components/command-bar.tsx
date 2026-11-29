@@ -397,6 +397,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                   if (mode === "path") return filterBadgeLabel("path", state.pathFilter()).trim();
                   return mode;
                 };
+                /** A search or path term cut in the badge: the badge whole, under the mouse. */
+                const term = () =>
+                  mode === "search" ? state.searchQuery() : mode === "path" ? state.pathFilter() : null;
                 return (
                   // The selected mode is only its text in the accent: the provider above decides the view.
                   <Badge
@@ -406,6 +409,16 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                     fg={selected() ? t().accent : undefined}
                     mouseEnabled={props.mouseEnabled}
                     onClick={() => props.onSelectMode?.(mode)}
+                    onHover={
+                      (term()?.length ?? 0) > 10
+                        ? badgeTip.hover(
+                            () => [
+                              { name: `${mode} · ${term()}`, dimmed: true, fg: selected() ? t().accent : undefined },
+                            ],
+                            () => dimensions().width - 4,
+                          )
+                        : undefined
+                    }
                   />
                 );
               }}

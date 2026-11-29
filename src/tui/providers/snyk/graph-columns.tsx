@@ -1,10 +1,12 @@
+import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
 import type { SnykScanResult, SnykSeverity } from "../../../core/snyk/types";
+import { useHoverTip } from "../../components/hover-tip";
 import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { formatRelativeDate } from "../../utils/date";
+import { formatDate, formatRelativeDate } from "../../utils/date";
 import { severityColor } from "../../utils/severity";
 import { cachedWidths } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
@@ -53,6 +55,7 @@ function severityChips(theme: Theme, scan: SnykScanResult): StatusChip[] {
       text: `${label}${count}`,
       fg: count === 0 ? theme.foregroundMuted : theme.background,
       bg: count === 0 ? theme.backgroundElementActive : severityColor(theme, severity),
+      tip: `${count} ${severity}`,
     };
   });
 }
@@ -83,12 +86,24 @@ export function snykScanLabel(scan: SnykScanResult | null): string {
 export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning: boolean }>) {
   const t = useT();
   const label = () => (props.scanning ? BUSY.scanning : snykScanLabel(props.scan));
+  const hoverTip = useHoverTip();
   const partial = () => !props.scanning && !!props.scan?.partial;
   const fg = () => providerTextColor(t(), props.active, props.dimmed);
 
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
-      <text fg={fg()} wrapMode="none" flexShrink={1} truncate>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
+      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
+      <text
+        fg={fg()}
+        wrapMode="none"
+        flexShrink={1}
+        truncate
+        onMouseOver={(event: MouseEvent) =>
+          hoverTip(event.target, props.scan ? { text: formatDate(props.scan.scannedAt) } : null)
+        }
+        onMouseOut={() => hoverTip(null)}
+      >
         {props.active ? <strong>{label()}</strong> : label()}
       </text>
       {partial() ? (

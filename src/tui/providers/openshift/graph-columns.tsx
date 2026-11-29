@@ -18,13 +18,33 @@ export function lookupOpenShiftBadge(badges: ReadonlyMap<string, GraphBadge>, sh
   return badges.get(sha) ?? badges.get(sha.toLowerCase());
 }
 
+/** What a resource count counts, as the tree's legend names them. */
+const RESOURCE_WORDS = {
+  fail: "failing",
+  running: "in progress",
+  neutral: "cancelled or unknown",
+  pass: "ok",
+} as const;
+
 /** What only the cache has: muted, after the chips of what the cluster has now. */
 const cachedChip = (theme: Theme, count: number | undefined): StatusChip[] =>
-  count ? [{ text: String(count), fg: theme.foregroundMuted, bg: theme.backgroundElementActive }] : [];
+  count
+    ? [
+        {
+          text: String(count),
+          fg: theme.foregroundMuted,
+          bg: theme.backgroundElementActive,
+          tip: `${count} only in the cache`,
+        },
+      ]
+    : [];
 
 /** Resources: the status counts of what the cluster lists now, then how many only the cache has. */
 function resourceChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[] {
-  return [...statusCountChips(theme, badge?.lanes?.live), ...cachedChip(theme, openShiftBadgeCounts(badge).cached)];
+  return [
+    ...statusCountChips(theme, badge?.lanes?.live, RESOURCE_WORDS),
+    ...cachedChip(theme, openShiftBadgeCounts(badge).cached),
+  ];
 }
 
 /**
@@ -33,12 +53,13 @@ function resourceChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[
  */
 function eventChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[] {
   const counts = eventCounts(badge);
-  const chip = (count: number | undefined, bg: string): StatusChip[] =>
-    count ? [{ text: String(count), fg: theme.background, bg }] : [];
+  // As the Events tab names them: a failure is what a failing resource's status says, not an event OpenShift reports.
+  const chip = (count: number | undefined, bg: string, one: string, many: string): StatusChip[] =>
+    count ? [{ text: String(count), fg: theme.background, bg, tip: `${count} ${count === 1 ? one : many}` }] : [];
   return [
-    ...chip(counts.failures, statusColor(theme, "fail")),
-    ...chip(counts.warnings, theme.warning),
-    ...chip(counts.normal, statusColor(theme, "pass")),
+    ...chip(counts.failures, statusColor(theme, "fail"), "failure", "failures"),
+    ...chip(counts.warnings, theme.warning, "warning", "warnings"),
+    ...chip(counts.normal, statusColor(theme, "pass"), "normal", "normal"),
     ...cachedChip(theme, counts.cachedEvents),
   ];
 }

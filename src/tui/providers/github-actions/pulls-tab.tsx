@@ -9,16 +9,18 @@
  * mounts (AGENTS.md rule 5).
  */
 
+import type { MouseEvent } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, Switch, untrack } from "solid-js";
 import type { DiffTarget, FileChange } from "../../../core/git/types";
 import type { GitHubPullRequest } from "../../../core/github/types";
 import type { DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
 import { FileTreeEntry } from "../../components/file-tree-entry";
+import { useHoverTip } from "../../components/hover-tip";
 import type { MergePreview } from "../../graph/merge-preview";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { formatRelativeDate } from "../../utils/date";
+import { formatDate, formatRelativeDate } from "../../utils/date";
 import { buildDiffTarget } from "../../utils/diff-target";
 import { buildFileTree, type FileTreeRow, flattenFileTree } from "../../utils/file-tree";
 import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "../shared/detail-rows";
@@ -99,6 +101,8 @@ const newPullsMemory = (): PullsMemory => ({ sha: null, open: new Set(), collaps
 
 export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
   const t = useT();
+  /** A pull request's age shows its full date and time under the mouse. */
+  const hoverTip = useHoverTip();
   const kept = props.memory?.("pulls", newPullsMemory) ?? newPullsMemory();
   const sameCommit = kept.sha === untrack(() => props.sha);
   const [open, setOpen] = createSignal<ReadonlySet<number>>(sameCommit ? kept.open : new Set());
@@ -301,7 +305,16 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
     const at = pr.state === "open" ? pr.updatedAt : (pr.closedAt ?? "");
     const mark = pullMark(pr.state, pr.draft);
     return (
-      <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+      // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip.
+      // biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details.
+      <text
+        selectable={!props.mouseEnabled}
+        flexShrink={0}
+        wrapMode="none"
+        fg={t().foregroundMuted}
+        onMouseOver={(event: MouseEvent) => hoverTip(event.target, at ? { text: formatDate(at) } : null)}
+        onMouseOut={() => hoverTip(null)}
+      >
         {at ? `  ${formatRelativeDate(at)} ` : "  "}
         <span style={{ fg: mark.color(t()) }}>{mark.icon}</span>
       </text>

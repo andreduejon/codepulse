@@ -1,11 +1,13 @@
+import type { MouseEvent } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
 import type { DebugEventSource } from "../../../core/debug-events";
 import { categorize } from "../../../core/status";
 import { createRememberedSignal, type DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
+import { useHoverTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { formatRelativeDate } from "../../utils/date";
+import { formatDate, formatRelativeDate } from "../../utils/date";
 import { statusIcon } from "../../utils/status-icon";
 import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "./detail-rows";
 import { useDetailTree } from "./detail-tree";
@@ -205,6 +207,8 @@ export interface ProviderRunTreeProps<TRaw, TJobRaw> {
 
 export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreeProps<TRaw, TJobRaw>>) {
   const t = useT();
+  /** A run's or job's age shows its full date and time under the mouse. */
+  const hoverTip = useHoverTip();
   const STATUS_COL_WIDTH = 2;
   // What the user opened and what loaded for it, per commit: kept in the memory when there is one.
   const dataKey = () => props.dataKey;
@@ -704,7 +708,16 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                   fg={runTextColor()}
                 />
                 <box flexShrink={0} width={1} />
-                <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
+                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
+                <text
+                  selectable={!props.mouseEnabled}
+                  flexShrink={0}
+                  wrapMode="none"
+                  fg={t().foregroundMuted}
+                  onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: formatDate(run.updatedAt) })}
+                  onMouseOut={() => hoverTip(null)}
+                >
                   {relTime().padStart(rightInfoWidth())}
                 </text>
                 <text
@@ -937,11 +950,23 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                             active={isAttemptCursored()}
                             fg={isAttemptCursored() ? t().accent : t().foreground}
                           />
+                          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
+                          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
                           <text
                             selectable={!props.mouseEnabled}
                             flexShrink={0}
                             wrapMode="none"
                             fg={t().foregroundMuted}
+                            onMouseOver={(event: MouseEvent) =>
+                              hoverTip(
+                                event.target,
+                                (() => {
+                                  const at = finished();
+                                  return at ? { text: formatDate(at) } : null;
+                                })(),
+                              )
+                            }
+                            onMouseOut={() => hoverTip(null)}
                           >
                             {(finished() ? formatRelativeDate(finished() ?? "") : "").padStart(rightInfoWidth())}
                           </text>

@@ -1,4 +1,5 @@
 import type { Renderable } from "@opentui/core";
+import { useRenderer } from "@opentui/solid";
 import { type Accessor, createMemo, createSignal, For } from "solid-js";
 import { wrapBadges } from "../utils/badges";
 import { cellWidth } from "../utils/terminal-text";
@@ -12,6 +13,8 @@ export interface TipBadge {
   color?: string;
   colorIndex?: number;
   dimmed?: boolean;
+  /** Its text color, when not the badge's own (a status chip's). */
+  fg?: string;
 }
 
 /** A badge's name is cut at this many columns, ending in `…`: a longer one shows whole in its tooltip. */
@@ -57,10 +60,17 @@ export function BadgeTooltip(
     room?: number;
   }>,
 ) {
+  const renderer = useRenderer();
   const room = () => props.tip?.room ?? props.room ?? TOOLTIP_ROOM;
+  /**
+   * The longest name: what the screen holds inside the frame (its border and padding, 4) and the badge's own padding
+   * (2). `room` only decides where badges wrap: one longer than a line has a line of its own, whole. Read from the
+   * renderer when the tooltip changes, not tracked: every row with refs has one, and tracking would listen to resizes.
+   */
+  const longest = () => Math.max(8, renderer.width - 6);
   const layout = createMemo(() => {
     const badges = props.tip?.badges ?? [];
-    const names = badges.map(badge => truncateName(badge.name, room() - 2));
+    const names = badges.map(badge => truncateName(badge.name, longest()));
     const wrapped = wrapBadges(names, room(), cellWidth);
     let next = 0;
     return {
@@ -85,7 +95,8 @@ export function BadgeTooltip(
                     color={badge.color}
                     colorIndex={badge.colorIndex}
                     dimmed={badge.dimmed}
-                    maxLength={room() - 2}
+                    fg={badge.fg}
+                    maxLength={longest()}
                     noShrink
                   />
                 )}

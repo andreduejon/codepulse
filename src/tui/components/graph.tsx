@@ -38,20 +38,14 @@ import { GIT_WIDTHS, type GraphColumnWidths } from "../providers/graph-column-wi
 import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
 import type { ProviderGraphColumns } from "../providers/module";
 import { ScrollingLabel } from "../providers/shared/detail-rows";
-import { formatRelativeDate } from "../utils/date";
+import { formatDate, formatRelativeDate } from "../utils/date";
 import { doubleClicks } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
 import { BADGE_NAME_MAX, BADGES_SHOWN_MAX, BadgeTooltip, createBadgeTip } from "./badge-tooltip";
 import { graphCharsToContent } from "./graph-text";
-import { anchorOf, TextTooltip, type TooltipAnchor } from "./tooltip";
-
-/** A cut subject under the mouse: where it is, and its whole text. */
-interface SubjectTip {
-  anchor: TooltipAnchor;
-  text: string;
-}
+import { useHoverTip } from "./hover-tip";
 
 /** Shared graph dimension computations used by ColumnHeader and GraphLine. */
 function useGraphDimensions(maxGraphColumns: () => number, laneLimit: () => number) {
@@ -228,8 +222,6 @@ function GraphLine(
     isLast: boolean;
     terminalWidth: () => number;
     onMouseDown: (event: MouseEvent) => void;
-    /** The mouse on this row's subject while it is cut (and off it): the graph's tooltip shows it whole. */
-    onSubjectHover?: (tip: SubjectTip | null) => void;
     mouseEnabled?: () => boolean;
     viewportOffset: () => number;
     /** Whether ancestry highlighting is currently active (any commit selected).
@@ -523,15 +515,9 @@ function GraphLine(
     refTip.hover(() => refs().map(ref => ({ name: ref.name, color: refColor(ref), dimmed: refDimmed(ref) })));
 
   const subjectText = () => (isUncommitted() ? "Staged and unstaged changes in working tree" : commit().subject);
-  /** A cut subject under the mouse, for the graph's one tooltip; a row that goes (scrolled away) takes its tip along. */
-  let subjectHovered = false;
-  const hoverSubject = (target: Renderable | null) => {
-    subjectHovered = target !== null;
-    props.onSubjectHover?.(target ? { anchor: anchorOf(target), text: subjectText() } : null);
-  };
-  onCleanup(() => {
-    if (subjectHovered) props.onSubjectHover?.(null);
-  });
+  /** A cut subject, or a date, under the mouse: the app's one tooltip shows it whole. */
+  const hoverTip = useHoverTip();
+  const hoverSubject = (target: Renderable | null) => hoverTip(target, { text: subjectText() });
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: TUI block uses existing keyboard graph navigation, not DOM roles.
@@ -630,9 +616,19 @@ function GraphLine(
                 </text>
               </box>
 
-              {/* Date */}
+              {/* Date, whole in a tooltip */}
               <box flexShrink={0} width={DATE_COL_WIDTH} overflow="hidden">
-                <text fg={secondaryColumnColor()} wrapMode="none" truncate>
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the date's tooltip. */}
+                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details show the date to the keyboard. */}
+                <text
+                  fg={secondaryColumnColor()}
+                  wrapMode="none"
+                  truncate
+                  onMouseOver={(event: MouseEvent) =>
+                    hoverTip(event.target, isUncommitted() ? null : { text: formatDate(commit().authorDate) })
+                  }
+                  onMouseOut={() => hoverTip(null)}
+                >
                   {(() => {
                     const v = isUncommitted() ? UNCOMMITTED_PLACEHOLDER : formatRelativeDate(commit().authorDate);
                     return props.active ? (
@@ -774,8 +770,6 @@ export default function GraphView(
 ) {
   const { state, actions } = useAppState();
   const isDoubleClick = doubleClicks();
-  /** The cut subject under the mouse, whole in one tooltip for all rows. */
-  const [subjectTip, setSubjectTip] = createSignal<SubjectTip | null>(null);
   const t = useT();
   const dimensions = useTerminalDimensions();
 
@@ -959,7 +953,6 @@ export default function GraphView(
                   isLast={index() === state.graphRows().length - 1}
                   terminalWidth={() => dimensions().width}
                   mouseEnabled={props.mouseEnabled}
-                  onSubjectHover={setSubjectTip}
                   onMouseDown={event => {
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
                     event.preventDefault();
@@ -1006,10 +999,6 @@ export default function GraphView(
           </Show>
         </Show>
       </box>
-      <TextTooltip
-        anchor={props.mouseEnabled?.() === false ? null : (subjectTip()?.anchor ?? null)}
-        text={subjectTip()?.text ?? ""}
-      />
     </scrollbox>
   );
 }

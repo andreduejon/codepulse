@@ -1021,3 +1021,52 @@ test("a branch badge whose name is whole opens no tooltip", async () => {
     await setup.dispose();
   }
 });
+
+test("a cut search or path term shows whole under the mouse; one that fits has no tooltip", async () => {
+  const app = createAppState(200, 0, 0);
+  const query = "retry failed payments";
+  const path = "src/payments/gateway-client.ts";
+  app.actions.setSearchQuery(query);
+  app.actions.setPathFilter(path);
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <AppStateContext.Provider value={app}>
+          <box width={140} height={20} flexDirection="column">
+            <box flexGrow={1} />
+            <CommandBar
+              commandBarMode={() => "idle"}
+              commandBarValue={() => ""}
+              searchInputValue={() => ""}
+              searchFocused={() => false}
+              detailFocused={app.state.detailFocused}
+              onInput={() => {}}
+              mouseEnabled={() => true}
+              knownRepos={[{ path: "/repo/shop" }]}
+              currentRepo="/repo/shop"
+            />
+          </box>
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 140, height: 20 },
+  );
+  try {
+    await setup.flush();
+    const lines = () => setup.captureCharFrame().split("\n");
+    const hover = async (text: string) => {
+      const y = lines().findIndex(line => line.includes(text));
+      await setup.mockMouse.moveTo((lines()[y]?.indexOf(text) ?? 0) + 2, y);
+      await setup.flush();
+      return setup.captureCharFrame();
+    };
+    expect(await hover("search · retry fai…")).toContain(` search · ${query} `);
+    expect(await hover("path · src/payme…")).toContain(` path · ${path} `);
+    app.actions.setSearchQuery("retry");
+    await setup.flush();
+    const frame = await hover("search · retry");
+    expect(frame.split("search · retry").length - 1).toBe(1);
+  } finally {
+    await setup.dispose();
+  }
+});
