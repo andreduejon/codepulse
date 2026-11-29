@@ -13,6 +13,17 @@ export function formatGraphDate(dateStr: string): string {
   return `${day}. ${month} ${hours}:${mins}`;
 }
 
+/** A date under the mouse: as the graph's columns read it, with its year, `11. Sep 2026 13:26` (24-hour clock). */
+export function formatDateTime(dateStr: string): string {
+  if (!dateStr) return "";
+  const date = new Date(dateStr);
+  if (!Number.isFinite(date.getTime())) return "";
+  const day = String(date.getDate()).padStart(2, "0");
+  const hours = String(date.getHours()).padStart(2, "0");
+  const mins = String(date.getMinutes()).padStart(2, "0");
+  return `${day}. ${MONTHS[date.getMonth()]} ${date.getFullYear()} ${hours}:${mins}`;
+}
+
 // Cache for formatRelativeDate — avoids repeated Date parsing and arithmetic.
 // Entries are keyed by date string. When the cache exceeds MAX entries,
 // the oldest half is evicted (Map preserves insertion order) to avoid

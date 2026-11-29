@@ -38,7 +38,7 @@ import { GIT_WIDTHS, type GraphColumnWidths } from "../providers/graph-column-wi
 import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
 import type { ProviderGraphColumns, RefOpens } from "../providers/module";
 import { ScrollingLabel } from "../providers/shared/detail-rows";
-import { formatDate, formatRelativeDate } from "../utils/date";
+import { formatDateTime, formatRelativeDate } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { GraphRowBadges } from "./graph-row-badges";
@@ -581,7 +581,7 @@ function GraphLine(
                   wrapMode="none"
                   truncate
                   onMouseOver={(event: MouseEvent) =>
-                    hoverTip(event.target, isUncommitted() ? null : { text: formatDate(commit().authorDate) })
+                    hoverTip(event.target, isUncommitted() ? null : { text: formatDateTime(commit().authorDate) })
                   }
                   onMouseOut={() => hoverTip(null)}
                 >

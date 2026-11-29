@@ -34,7 +34,7 @@ const TITLE = "Retry failed payments with a backoff";
 const pullRef = (number: number, title: string) => ({
   name: `PR #${number}`,
   whole: true,
-  about: { title, from: "feature/payments-retry", into: "main" },
+  about: { state: "open", title, from: "feature/payments-retry", into: "main" },
   preview: { head: hash("a"), base: hash("b"), baseRef: "main" },
   open: { tab: "pulls", entry: String(number) },
 });
@@ -127,7 +127,8 @@ test("a pull request's badge in the graph shows its target ◀ its branch, its t
     const over = await moveTo("PR #118");
     const line = pullLine(over, 118);
     expect(line).toBeGreaterThanOrEqual(0);
-    expect(over[line + 1]).toContain(TITLE);
+    // Its state before its title, as the Pull requests tab's legend names it.
+    expect(over[line + 1]).toContain(`open · ${TITLE}`);
     expect(app.state.mergePreviewSpan()).not.toBeNull();
     const away = await moveTo("Base");
     expect(away.join("\n")).not.toContain(TITLE);

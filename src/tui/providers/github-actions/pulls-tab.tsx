@@ -20,7 +20,7 @@ import { useHoverTip } from "../../components/hover-tip";
 import type { MergePreview } from "../../graph/merge-preview";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { formatDate, formatRelativeDate } from "../../utils/date";
+import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { buildDiffTarget } from "../../utils/diff-target";
 import { buildFileTree, type FileTreeRow, flattenFileTree } from "../../utils/file-tree";
 import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "../shared/detail-rows";
@@ -313,7 +313,7 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
           flexShrink={0}
           wrapMode="none"
           fg={t().foregroundMuted}
-          onMouseOver={(event: MouseEvent) => hoverTip(event.target, at ? { text: formatDate(at) } : null)}
+          onMouseOver={(event: MouseEvent) => hoverTip(event.target, at ? { text: formatDateTime(at) } : null)}
           onMouseOut={() => hoverTip(null)}
         >
           {at ? `  ${formatRelativeDate(at)} ` : "  "}

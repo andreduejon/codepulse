@@ -64,7 +64,7 @@ test("GitHub's run counts say what they count, and the last run its date and tim
   );
   try {
     expect(await hover(" 2 ")).toContain(" 2 failed   1 running   3 cancelled or skipped   4 passed ");
-    expect(await hover("Sep")).toContain("Fri, Sep 11, 2026 at 13:26");
+    expect(await hover("Sep")).toContain("│ 11. Sep 2026 13:26 │");
   } finally {
     setup.renderer.destroy();
   }
@@ -105,7 +105,7 @@ test("Snyk's severity counts name their severity, and the last scan its date and
   const { setup, hover } = await cells(columns, undefined);
   try {
     expect(await hover("C1")).toContain(" 1 critical   3 high   0 medium   0 low ");
-    expect(await hover("Sep")).toContain("Fri, Sep 11, 2026 at 13:26");
+    expect(await hover("Sep")).toContain("│ 11. Sep 2026 13:26 │");
   } finally {
     setup.renderer.destroy();
   }

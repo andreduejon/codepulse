@@ -65,7 +65,9 @@ export function GraphRowBadges(
       line.push({ name: about.into, color, dimmed: color === undefined }, { text: "◀" });
     }
     if (about?.from) line.push({ name: about.from, color: props.laneColor() });
-    return { line, title: about?.title };
+    // Its state before its title, as its tab's legend names it: `merged · Retry failed payments`.
+    const title = about?.title && about.state ? `${about.state} · ${about.title}` : about?.title;
+    return { line, title };
   };
 
   /**

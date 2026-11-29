@@ -7,7 +7,7 @@ import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { formatDate, formatRelativeDate } from "../../utils/date";
+import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { severityColor } from "../../utils/severity";
 import { cachedWidths } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
@@ -102,7 +102,7 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
         flexShrink={1}
         truncate
         onMouseOver={(event: MouseEvent) =>
-          hoverTip(event.target, props.scan ? { text: formatDate(props.scan.scannedAt) } : null)
+          hoverTip(event.target, props.scan ? { text: formatDateTime(props.scan.scannedAt) } : null)
         }
         onMouseOut={() => hoverTip(null)}
       >

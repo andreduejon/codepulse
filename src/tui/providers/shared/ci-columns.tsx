@@ -13,7 +13,7 @@ import type { GraphBadge } from "../../../core/provider-model";
 import { useHoverTip } from "../../components/hover-tip";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import { useT } from "../../hooks/use-t";
-import { formatDate, formatRelativeDate } from "../../utils/date";
+import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { cachedWidths, chipColumnWidths, ciBadgeCounts } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
 import { statusColor } from "./status";
@@ -74,7 +74,7 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
         wrapMode="none"
         truncate
         onMouseOver={(event: MouseEvent) =>
-          hoverTip(event.target, props.badge?.latestRunAt ? { text: formatDate(props.badge.latestRunAt) } : null)
+          hoverTip(event.target, props.badge?.latestRunAt ? { text: formatDateTime(props.badge.latestRunAt) } : null)
         }
         onMouseOut={() => hoverTip(null)}
       >

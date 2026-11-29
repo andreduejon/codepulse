@@ -91,7 +91,8 @@ after its refs, in GitHub's colour: `PR #123`, muted for a draft. One merged or 
 recently gets a muted chip too (`PR #122`), so its row in the tab is found; the tab's
 marks say whether it was merged or closed. Under the mouse a chip shows the pull
 request's target ◀ its branch, each in its lane's colour (`PR #123  main ◀ feature/x`;
-the chip muted as in the row), its title below, and the graph previews its merge
+the chip muted as in the row), below its state as the tab's legend names it and its title
+(`draft · Retry failed payments`), and the graph previews its merge
 as the tab does (below), for as long as the mouse is on it. A `+N` of pull requests
 lists each it holds the same way, without a preview. A click on a chip opens the
 commit's details on the **Pull requests** tab with the cursor on that pull request (on a

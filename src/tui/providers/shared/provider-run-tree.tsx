@@ -7,7 +7,7 @@ import type { DetailNavRef } from "../../components/detail-types";
 import { useHoverTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { formatDate, formatRelativeDate } from "../../utils/date";
+import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { statusIcon } from "../../utils/status-icon";
 import { type CancelledWord, runStatusWord } from "./detail-legend";
 import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "./detail-rows";
@@ -721,7 +721,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                   flexShrink={0}
                   wrapMode="none"
                   fg={t().foregroundMuted}
-                  onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: formatDate(run.updatedAt) })}
+                  onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: formatDateTime(run.updatedAt) })}
                   onMouseOut={() => hoverTip(null)}
                 >
                   {relTime().padStart(rightInfoWidth())}
@@ -987,7 +987,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                                 event.target,
                                 (() => {
                                   const at = finished();
-                                  return at ? { text: formatDate(at) } : null;
+                                  return at ? { text: formatDateTime(at) } : null;
                                 })(),
                               )
                             }

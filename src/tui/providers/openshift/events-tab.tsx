@@ -19,7 +19,7 @@ import type { DetailNavRef } from "../../components/detail-types";
 import { useHoverTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { formatDate, formatRelativeDate } from "../../utils/date";
+import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "../shared/detail-rows";
 import { useDetailTree } from "../shared/detail-tree";
 import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
@@ -281,7 +281,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
             wrapMode="none"
             fg={t().foregroundMuted}
             onMouseOver={(event: MouseEvent) =>
-              hoverTip(event.target, !row.status && row.lastSeen ? { text: formatDate(row.lastSeen) } : null)
+              hoverTip(event.target, !row.status && row.lastSeen ? { text: formatDateTime(row.lastSeen) } : null)
             }
             onMouseOut={() => hoverTip(null)}
           >

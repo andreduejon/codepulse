@@ -188,9 +188,10 @@ row) shows the rest in a tooltip once the mouse rests on it, and so do a commit'
 search or path term in the command bar, a Dashboard event's cut text or branch, and a cut name in the details (a run,
 job or step, a resource, an event, a pull request's title, a file, a finding or a package). A commit's author shows
 their name and email. A mark in the details (a run's, job's or step's `✓ ✗ ● ○ –`, a resource's and OpenShift's `!`,
-a pull request's) says what it means, in the words of the tab's legend. A date (`5m ago`, `11. Sep 13:26`) shows its full date and time, and a
+a pull request's) says what it means, in the words of the tab's legend. A date (`5m ago`, `11. Sep 13:26`) shows its date and time with the year (`11. Sep 2026 13:26`), and a
 provider's counts in the graph say what they count (`2 failed`, `3 high`). A pull request's chip in the graph
-shows its target and branch (`main ◀ feature/x`) and its title; a `+N` of them lists each that way.
+shows its target and branch (`main ◀ feature/x`), then its state and title (`merged · Retry failed payments`); a `+N`
+of them lists each that way.
 **Menu → Repository → Preferences → Tooltips** turns them off (on by default, saved per repository as `tooltips`),
 and **Tooltip delay** sets how long the mouse rests first: 250ms (the default), 500ms, 750ms or 1000ms, saved as
 `tooltipDelayMs`. Both apply at once.

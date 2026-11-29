@@ -5,7 +5,7 @@ import type { Commit } from "../../core/git/types";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { graphLaneLimit } from "../graph/viewport";
-import { formatDate, formatGraphDate } from "../utils/date";
+import { formatDateTime, formatGraphDate } from "../utils/date";
 import GraphView from "./graph";
 import { HoverTipHost } from "./hover-tip";
 
@@ -189,7 +189,7 @@ test("a commit's date shows its full date and time under the mouse", async () =>
     const shown = formatGraphDate(commit("a").authorDate);
     await setup.mockMouse.moveTo((lines[row]?.indexOf(shown) ?? 0) + 1, row);
     await setup.renderOnce();
-    expect(setup.captureCharFrame()).toContain(`│ ${formatDate(commit("a").authorDate)} │`);
+    expect(setup.captureCharFrame()).toContain(`│ ${formatDateTime(commit("a").authorDate)} │`);
   } finally {
     setup.renderer.destroy();
   }

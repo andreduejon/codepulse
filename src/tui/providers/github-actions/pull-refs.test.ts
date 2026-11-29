@@ -30,7 +30,7 @@ test("a pull request's badge carries its title, its branches and its merge to pr
       name: "PR #118",
       muted: false,
       whole: true,
-      about: { title: "Retry failed payments", from: "feature/payments-retry", into: "main" },
+      about: { state: "open", title: "Retry failed payments", from: "feature/payments-retry", into: "main" },
       preview: { head: "a".repeat(40), base: "b".repeat(40), baseRef: "main" },
       open: { tab: GITHUB_PULLS_TAB, entry: "118" },
     },
@@ -50,4 +50,12 @@ test("a pull request's badge carries its title, its branches and its merge to pr
       about: expect.not.objectContaining({ note: expect.anything() }),
     }),
   ]);
+});
+
+test("each says its state as the Pull requests tab's legend does: open, draft, merged or closed", () => {
+  const refs = pullRequestRefs(
+    [pull({}), pull({ number: 119, draft: true })],
+    [pull({ number: 117, state: "merged" }), pull({ number: 116, state: "closed" })],
+  );
+  expect(refs.map(ref => ref.about?.state)).toEqual(["open", "draft", "merged", "closed"]);
 });
