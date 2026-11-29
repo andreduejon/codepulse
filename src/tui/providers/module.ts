@@ -61,8 +61,15 @@ export interface ProviderGraphColumns {
    * a cut number reads as another): when it does not fit, it goes into `+N`.
    */
   refs?: (sha: string, badge: GraphBadge | undefined) => readonly ProviderRef[];
-  /** The tab a click on each of its two columns opens (none: the click only selects the row, as elsewhere on it). */
-  opens?: readonly [first: string | undefined, second: string | undefined];
+  /**
+   * The tab a click on each of its two columns opens for this commit: none where the column is empty (`·······`) or
+   * says when (a date), where the click only selects the row, as elsewhere on it. A column that opens one draws
+   * `clickable` chips.
+   */
+  opens?: (
+    sha: string,
+    badge: GraphBadge | undefined,
+  ) => readonly [first: string | undefined, second: string | undefined];
   /** A line at the end of the graph about what it holds for commits the graph doesn't show. */
   unseen?: (shown: ReadonlySet<string>, badges: ReadonlyMap<string, GraphBadge>) => string | null;
 }

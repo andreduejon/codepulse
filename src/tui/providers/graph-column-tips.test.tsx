@@ -8,7 +8,7 @@ import { createThemeState, ThemeContext } from "../context/theme";
 import { JENKINS_GRAPH_COLUMNS } from "./jenkins/module";
 import type { ProviderGraphColumns } from "./module";
 import { OPENSHIFT_GRAPH_COLUMNS } from "./openshift/graph-columns";
-import { CI_GRAPH_COLUMNS } from "./shared/ci-columns";
+import { CI_GRAPH_COLUMNS, ciGraphColumns } from "./shared/ci-columns";
 import { snykGraphColumns } from "./snyk/graph-columns";
 
 const SHA = "a".repeat(40);
@@ -109,4 +109,25 @@ test("Snyk's severity counts name their severity, and the last scan its date and
   } finally {
     setup.renderer.destroy();
   }
+});
+
+test("a count column a click opens shows it under the mouse, 20% lighter; one that opens nothing stays", async () => {
+  const counts = badge({ failCount: 2, latestStatus: "fail" });
+  const bgUnder = async (columns: ProviderGraphColumns) => {
+    const { setup, hover } = await cells(columns, counts);
+    try {
+      const line = () => setup.captureCharFrame().split("\n")[0] ?? "";
+      const bg = () => setup.captureSpans().lines[0]?.spans.find(span => span.text.includes(" 2 "))?.bg;
+      const before = bg();
+      await hover(" 2 ");
+      expect(line()).toContain(" 2 ");
+      return { before, after: bg() };
+    } finally {
+      setup.renderer.destroy();
+    }
+  };
+  const opening = await bgUnder(ciGraphColumns("cancelled", "github-actions"));
+  expect(opening.after).not.toEqual(opening.before);
+  const plain = await bgUnder(CI_GRAPH_COLUMNS);
+  expect(plain.after).toEqual(plain.before);
 });

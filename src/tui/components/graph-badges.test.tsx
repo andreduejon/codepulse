@@ -71,7 +71,7 @@ async function render(
                 ? {
                     ...CI_GRAPH_COLUMNS,
                     refs: sha => (sha === hash("a") ? (typeof pulls === "function" ? pulls() : pulls) : []),
-                    ...(opens ? { opens } : {}),
+                    ...(opens ? { opens: () => opens } : {}),
                   }
                 : null
             }

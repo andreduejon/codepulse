@@ -2,6 +2,7 @@
 
 import { jenkinsProvider } from "../../../core/jenkins/definition";
 import { jenkinsEvents } from "../../../core/jenkins/events";
+import { JENKINS_ID } from "../../../core/jenkins/id";
 import type { JenkinsFailedTest, JenkinsJob, JenkinsRun } from "../../../core/jenkins/types";
 import { providerModule } from "../module";
 import { ciGraphColumns } from "../shared/ci-columns";
@@ -12,8 +13,8 @@ import { jenkinsBuildLogTarget, jenkinsTestFailureTarget } from "./log-target";
 import { buildJenkinsProviderItems } from "./menu-items";
 import { useJenkinsCI } from "./use-jenkins-ci";
 
-/** The CI columns, a stopped build named as Jenkins does: aborted. */
-export const JENKINS_GRAPH_COLUMNS = ciGraphColumns("aborted");
+/** The CI columns, a stopped build named as Jenkins does: aborted; a click on a commit's counts opens its builds. */
+export const JENKINS_GRAPH_COLUMNS = ciGraphColumns("aborted", JENKINS_ID);
 
 export const jenkinsModule = providerModule({
   definition: jenkinsProvider,

@@ -67,6 +67,7 @@ export function SnykCountsColumn(props: Readonly<SnykGraphColumnProps>) {
   return (
     <StatusChips
       chips={props.scan ? severityChips(t(), props.scan) : []}
+      clickable
       width={props.width}
       paddingRight={2}
       active={props.active}
@@ -143,8 +144,9 @@ export function snykGraphColumns(scans: {
   return {
     widths: cachedWidths(badges => ({ first: severityColumnWidth(badges.values()), second: LAST_SCAN_COL_WIDTH })),
     Headers: SnykColumnHeaders,
-    // Its severities are the Vulnerabilities tab's; when it scanned is the commit's, as Enter.
-    opens: [SNYK_ID, undefined],
+    // A click on a scanned commit's severities opens the Vulnerabilities tab; one not scanned, or its scan time, only
+    // selects the row.
+    opens: sha => [scans.getCommitData(sha) ? SNYK_ID : undefined, undefined],
     Cells: props => (
       <>
         <SnykCountsColumn

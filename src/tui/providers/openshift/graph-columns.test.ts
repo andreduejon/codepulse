@@ -14,6 +14,20 @@ test("a namespace's badge in the graph opens the Resources tab on that namespace
   ]);
 });
 
-test("a click on its Resources column opens the Resources tab, on its Events column the Events tab", () => {
-  expect(OPENSHIFT_GRAPH_COLUMNS.opens).toEqual([OPENSHIFT_ID, OPENSHIFT_EVENTS_TAB]);
+test("a click on its Resources counts opens the Resources tab, on its Events counts the Events tab; an empty one, nothing", () => {
+  const sha = "a".repeat(40);
+  const resources: GraphBadge = {
+    sha,
+    badge: "pass",
+    passCount: 2,
+    failCount: 0,
+    runningCount: 0,
+    lanes: { live: { failCount: 0, passCount: 2, runningCount: 0, unknownCount: 0 } },
+    latestRunAt: "",
+    latestStatus: "pass",
+  };
+  expect(OPENSHIFT_GRAPH_COLUMNS.opens?.(sha, resources)).toEqual([OPENSHIFT_ID, undefined]);
+  expect(OPENSHIFT_GRAPH_COLUMNS.opens?.(sha, undefined)).toEqual([undefined, undefined]);
+  const both: GraphBadge = { ...resources, counts: { warnings: 1 } };
+  expect(OPENSHIFT_GRAPH_COLUMNS.opens?.(sha, both)?.[1]).toBe(OPENSHIFT_EVENTS_TAB);
 });

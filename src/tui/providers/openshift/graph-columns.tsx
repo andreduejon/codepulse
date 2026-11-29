@@ -87,6 +87,7 @@ function OpenShiftChipsColumn(
 ) {
   return (
     <StatusChips
+      clickable
       chips={props.chips}
       width={props.width}
       paddingRight={props.paddingRight}
@@ -156,7 +157,11 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
       </>
     );
   },
-  opens: [OPENSHIFT_ID, OPENSHIFT_EVENTS_TAB],
+  // A click on a commit's resource counts opens Resources, on its event counts Events; on an empty one it only selects.
+  opens: (_sha, badge) => [
+    badge && resourceTexts(badge).length > 0 ? OPENSHIFT_ID : undefined,
+    badge && eventTexts(badge).length > 0 ? OPENSHIFT_EVENTS_TAB : undefined,
+  ],
   // By name only: whether it is ready, rolling out or failing shows in the counts and the details. A click opens the
   // Resources tab on it.
   refs: (_sha, badge) =>

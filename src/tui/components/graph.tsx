@@ -469,7 +469,7 @@ function GraphLine(
   /** A click on the provider's columns: the tab the column under it counts (`opens`). */
   let cellsBox: BoxRenderable | undefined;
   const pointColumn = (event: MouseEvent) => {
-    const tabs = providerColumns()?.opens;
+    const tabs = providerColumns()?.opens?.(commit().hash, badgeOf(state.graphBadges(), commit().hash));
     if (!tabs || !cellsBox) return;
     const tab = event.x - cellsBox.x < columnWidths().first ? tabs[0] : tabs[1];
     if (tab) point({ tab });

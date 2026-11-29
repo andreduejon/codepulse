@@ -17,7 +17,7 @@ import { formatDate, formatRelativeDate } from "../../utils/date";
 import { cachedWidths, chipColumnWidths, ciBadgeCounts } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
 import { statusColor } from "./status";
-import { type ChipWords, providerTextColor, StatusChips, statusCountChips } from "./status-chips";
+import { type ChipWords, hasStatusCounts, providerTextColor, StatusChips, statusCountChips } from "./status-chips";
 
 /** What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's aborted. */
 const runWords = (cancelled: "cancelled" | "aborted"): ChipWords => ({
@@ -31,6 +31,8 @@ interface ActionsColumnProps {
   badge: GraphBadge | undefined;
   /** What each count means, in words, for the tooltip. */
   words?: ChipWords;
+  /** A click on the counts opens the runs tab: they show it under the mouse. */
+  clickable?: boolean;
   active: boolean;
   dimmed: boolean;
   width: number;
@@ -46,6 +48,7 @@ export function ActionsCountsColumn(props: Readonly<ActionsColumnProps>) {
       paddingRight={2}
       active={props.active}
       dimmed={props.dimmed}
+      clickable={props.clickable}
     />
   );
 }
@@ -101,10 +104,19 @@ export function ActionsColumnHeaders(props: Readonly<{ first: number; second: nu
   );
 }
 
-/** A CI provider's columns: its runs' counts and its last run, a stopped run named as its legend does. */
-export function ciGraphColumns(cancelled: "cancelled" | "aborted"): ProviderGraphColumns {
+/**
+ * A CI provider's columns: its runs' counts and its last run, a stopped run named as its legend does. With its runs
+ * tab, a click on a commit's counts opens it (on a commit with no runs it only selects the row).
+ */
+export function ciGraphColumns(cancelled: "cancelled" | "aborted", runsTab?: string): ProviderGraphColumns {
   const words = runWords(cancelled);
   return {
+    ...(runsTab
+      ? {
+          opens: (_sha: string, badge: GraphBadge | undefined) =>
+            [hasStatusCounts(ciBadgeCounts(badge)) ? runsTab : undefined, undefined] as const,
+        }
+      : {}),
     widths: cachedWidths(badges => chipColumnWidths(badges, ciBadgeCounts)),
     Headers: ActionsColumnHeaders,
     Cells: props => (
@@ -112,6 +124,7 @@ export function ciGraphColumns(cancelled: "cancelled" | "aborted"): ProviderGrap
         <ActionsCountsColumn
           badge={props.badge}
           words={words}
+          clickable={!!runsTab}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.first}

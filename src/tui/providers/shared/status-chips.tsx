@@ -1,10 +1,11 @@
 import type { MouseEvent } from "@opentui/core";
-import { createMemo, For } from "solid-js";
+import { createMemo, createSignal, For } from "solid-js";
 import type { GraphStatusCounts } from "../../../core/provider-model";
 import { useHoverTip } from "../../components/hover-tip";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
+import { hoverFill } from "../../utils/hover-fill";
 import { statusColor } from "./status";
 
 /** One coloured count block in a provider graph column, rendered as ` text `. */
@@ -30,6 +31,11 @@ function countEntries(counts: GraphStatusCounts | undefined): { kind: ChipKind; 
     { kind: "neutral" as const, count: counts.unknownCount },
     { kind: "pass" as const, count: counts.passCount },
   ].filter(entry => entry.count > 0);
+}
+
+/** Whether any status is counted: chips to draw, not the placeholder. */
+export function hasStatusCounts(counts: GraphStatusCounts | undefined): boolean {
+  return countEntries(counts).length > 0;
 }
 
 /** Status-count chips for CI runs and runtime resources, in the shared status colours, each saying what it counts. */
@@ -65,10 +71,15 @@ export function StatusChips(
     active: boolean;
     dimmed: boolean;
     placeholder?: string;
+    /** A click on them opens their tab (`opens`): under the mouse they show it, 20% lighter, as a badge does. */
+    clickable?: boolean;
   }>,
 ) {
   const t = useT();
   const hoverTip = useHoverTip();
+  const [hovered, setHovered] = createSignal(false);
+  /** Under the mouse with chips that a click opens. */
+  const hot = () => !!props.clickable && hovered() && props.chips.length > 0;
   /** The chips again, each saying what it counts. */
   const chipsTip = () =>
     props.chips.some(chip => chip.tip)
@@ -103,8 +114,14 @@ export function StatusChips(
       overflow="hidden"
       flexDirection="row"
       gap={1}
-      onMouseOver={(event: MouseEvent) => hoverTip(event.target, chipsTip())}
-      onMouseOut={() => hoverTip(null)}
+      onMouseOver={(event: MouseEvent) => {
+        if (props.clickable) setHovered(true);
+        hoverTip(event.target, chipsTip());
+      }}
+      onMouseOut={() => {
+        setHovered(false);
+        hoverTip(null);
+      }}
     >
       {props.chips.length === 0 ? (
         <text fg={t().foregroundMuted} wrapMode="none">
@@ -115,7 +132,7 @@ export function StatusChips(
           <For each={props.chips.slice(0, layout().count)}>
             {chip => {
               const fg = () => (props.dimmed ? t().foregroundMuted : chip.fg);
-              const bg = () => (props.dimmed ? t().backgroundElementActive : chip.bg);
+              const bg = () => (props.dimmed ? t().backgroundElementActive : hot() ? hoverFill(chip.bg, t()) : chip.bg);
               const label = () => (layout().padded ? ` ${chip.text} ` : chip.text);
               return (
                 <box flexShrink={0} height={1} backgroundColor={bg()}>

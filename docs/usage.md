@@ -49,7 +49,8 @@ does, on the graph's rows and on the Dashboard's events. A single click on a bad
 on what the badge names, beside the graph or in the dialog, like the command bar's badges: a branch's, a tag's or HEAD's (or their `+N`) on the Info tab, the stashes' badge (or its `+N`) on the
 Stashes tab, a pull request's chip on that pull request, an OpenShift namespace on it in the Resources tab. On a
 provider's column a click opens the tab that column counts: OpenShift's Resources and Events, Snyk's severities on
-Vulnerabilities, GitHub's runs on its runs tab; a column of dates only selects the row. A badge that opens something shows it
+Vulnerabilities, GitHub's runs and Jenkins's builds on their tab; under the mouse those counts turn 20% lighter, as a
+badge does. An empty cell (`·······`) or a column of dates only selects the row. A badge that opens something shows it
 under the mouse, as a clickable one does: its colour 20% lighter (darker when it is near the text colour, or in a
 light theme), a muted one's text brighter.
 

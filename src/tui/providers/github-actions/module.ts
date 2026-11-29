@@ -6,7 +6,7 @@ import { GITHUB_ID, GITHUB_PULLS_TAB } from "../../../core/github/id";
 import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
 import { statusIcon } from "../../utils/status-icon";
 import { providerModule } from "../module";
-import { CI_GRAPH_COLUMNS } from "../shared/ci-columns";
+import { ciGraphColumns } from "../shared/ci-columns";
 import { statusColor } from "../shared/status";
 import { type GitHubDetailSource, githubDetail, githubPullsDetail } from "./detail-entry";
 import { GITHUB_HELP } from "./help";
@@ -44,11 +44,10 @@ export const githubModule = providerModule({
       ],
       detailSource,
       // The CI columns, and after a commit's refs a chip per pull request whose branch points at it.
+      // Its runs' counts open the runs tab (beside Pull requests).
       graphColumns: {
-        ...CI_GRAPH_COLUMNS,
+        ...ciGraphColumns("cancelled", GITHUB_ID),
         refs: sha => pullRequestRefs(github.pullRequestsAt(sha), github.closedPullRequestsAt(sha)),
-        // Its runs' counts are the runs tab's (beside Pull requests); the last run's age, as Enter.
-        opens: [GITHUB_ID, undefined],
       },
     };
   },
