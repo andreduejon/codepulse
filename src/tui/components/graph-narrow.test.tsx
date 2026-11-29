@@ -148,6 +148,39 @@ test("in ancestry mode the selected merge's fan-out lines keep their junctions, 
   }
 });
 
+test("in ancestry mode the path coming in from another lane turns down the merge's column in a curve", async () => {
+  const child = (hash: string): Commit => ({ ...commit(hash), parents: ["d".repeat(40)] });
+  const commits = [child("a"), child("b"), child("c"), { ...commit("d"), parents: [] }];
+  const app = createAppState(100, 0, 0);
+  app.actions.setGraphRows(buildGraph(commits));
+  app.actions.setCommits(commits);
+  app.actions.setLoading(false);
+  app.actions.setHasMore(false);
+  // c's lane joins d on the fan-out line above it: the path is c, then d.
+  app.actions.setAncestrySet(new Set(["c".repeat(40), "d".repeat(40)]));
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <AppStateContext.Provider value={app}>
+          <HoverTipHost>
+            <GraphView />
+          </HoverTipHost>
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 14 },
+  );
+  try {
+    await setup.renderOnce();
+    const lines = setup.captureCharFrame().split("\n");
+    const node = lines.findIndex(line => line.includes("ddddddd"));
+    // Only the path's shape: b's lane crossing it is under it, a's lane above is not part of it.
+    expect(lines[node - 1]?.trimStart()).toStartWith("╭───╯");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
 test("a commit's date shows its full date and time under the mouse", async () => {
   const setup = await render([commit("a")], 100);
   try {

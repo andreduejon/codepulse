@@ -22,6 +22,9 @@ export interface DimOptions {
   /** The column index of this row's commit node (█ symbol). Used to keep the
    *  node bright on matching rows in search/path mode. */
   nodeColumn: number;
+  /** The column where the ancestry path, coming in along this fan-out line, turns down (a merge's column): its
+   *  junction draws the path's own curve there, ╭ from the right or ╮ from the left. */
+  pathTurnColumn?: number;
 }
 
 /**
@@ -38,6 +41,10 @@ export interface DimOptions {
  *                               │. The ─ that follows (always a separate
  *                               entry) is dimmed normally by the standard
  *                               bright-check logic.
+ *                               Where the path turns down (pathTurnColumn)
+ *                               the junction is its curve instead: ╭ when
+ *                               it comes from the right, ╮ from the left.
+ *                               The path draws only its own shape.
  *                               Junctions on horizontal-bright (but NOT
  *                               vertical-bright) columns are replaced with
  *                               ─ (the vertical arm is removed).
@@ -95,6 +102,12 @@ export function dimGraphChars(chars: GraphChar[], mutedColor: string, opts: DimO
       const isJunction = ch === "┼" || ch === "├" || ch === "┤" || ch === "┬" || ch === "┴";
       const isJunctionOnVerticalAncestry = isJunction && bright?.has(colIdx);
       const isJunctionOnHorizontalAncestry = isJunction && !isJunctionOnVerticalAncestry && hBright?.has(colIdx);
+
+      if (isJunctionOnVerticalAncestry && colIdx === opts.pathTurnColumn) {
+        // The lines joining the column above are not the path: only its curve, from the side it comes in.
+        const corner = hBright?.has(colIdx + 1) ? "╭" : hBright?.has(colIdx - 1) ? "╮" : "│";
+        return { ...c, char: `${corner}${c.char.slice(1)}`, bold: true };
+      }
 
       if (isJunctionOnVerticalAncestry) {
         // Replace junction glyph with │. All junctions are 1-char entries

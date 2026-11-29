@@ -301,6 +301,7 @@ function GraphLine(
     hBright?: Set<number>,
     extraVertical?: Set<number>,
     nodeColumnDim = false,
+    pathTurnColumn?: number,
   ): GraphChar[] => {
     let vBright = props.brightColumns();
     // A fan-out line the ancestry path doesn't run down: the node's column there is its children's lanes joining.
@@ -329,6 +330,7 @@ function GraphLine(
       highlightActive,
       highlightDimmed,
       nodeColumn: props.row.nodeColumn,
+      pathTurnColumn,
     });
   };
 
@@ -388,11 +390,15 @@ function GraphLine(
     const lastIsCommitRow = canMergeFanOut();
     return foRows.map((foConnectors, idx) => {
       const isCommitRow = lastIsCommitRow && idx === foRows.length - 1;
+      const hBright = foHBrightMap?.get(idx);
+      // The line the path comes in on from another lane: it turns down the node's column there.
+      const turns = !isCommitRow && idx === nodeFrom && [...(hBright ?? [])].some(col => col !== props.row.nodeColumn);
       return dimChars(
         renderFanOutRow(foConnectors, renderOpts(), props.row.nodeColumn, isCommitRow),
-        foHBrightMap?.get(idx),
+        hBright,
         foVBright,
         !isCommitRow && (nodeFrom === undefined || idx < nodeFrom),
+        turns ? props.row.nodeColumn : undefined,
       );
     });
   });
