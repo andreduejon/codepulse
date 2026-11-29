@@ -2,19 +2,11 @@
 import type { GitHubPullRequest } from "../../../core/github/types";
 import type { ProviderRef } from "../module";
 
-/** How it stands when not open and ready. */
-const noteOf = (pr: GitHubPullRequest) => (pr.state !== "open" ? pr.state : pr.draft ? "draft" : null);
-
 const pullRef = (pr: GitHubPullRequest, muted: boolean): ProviderRef => ({
   name: `PR #${pr.number}`,
   muted,
   whole: true,
-  about: {
-    title: pr.title,
-    from: pr.headRef,
-    ...(pr.baseRef ? { into: pr.baseRef } : {}),
-    ...(noteOf(pr) ? { note: noteOf(pr) ?? "" } : {}),
-  },
+  about: { title: pr.title, from: pr.headRef, ...(pr.baseRef ? { into: pr.baseRef } : {}) },
   preview: { head: pr.headSha, base: pr.baseSha, baseRef: pr.baseRef },
 });
 

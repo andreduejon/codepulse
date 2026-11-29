@@ -72,9 +72,9 @@ export interface ProviderRef {
   whole?: boolean;
   /**
    * What it stands for, under the mouse: the badge, then `into ◀ from` as branch badges (a pull request's target and
-   * its branch, in their lanes' colors) and a muted note (`draft`); its title below.
+   * its branch, in their lanes' colors); its title below.
    */
-  about?: { title: string; from?: string; into?: string; note?: string };
+  about?: { title: string; from?: string; into?: string };
   /** The merge the graph previews while the mouse is on it (a pull request's). */
   preview?: MergePreview;
 }

@@ -547,7 +547,7 @@ function GraphLine(
   const hoverSubject = (target: Renderable | null) => hoverTip(target, { text: subjectText() });
   /**
    * What a pull request's badge stands for: the badge, `into ◀ from` as branch badges in their lanes' colors (its branch
-   * is this row's; the target's is its commit's, muted when the graph doesn't show it), a muted note, its title below.
+   * is this row's; the target's is its commit's, muted when the graph doesn't show it), its title below.
    */
   const titledOf = (ref: RowBadge): TitledBadge => {
     const about = ref.about;
@@ -559,7 +559,6 @@ function GraphLine(
       line.push({ name: about.into, color, dimmed: color === undefined }, { text: "◀" });
     }
     if (about?.from) line.push({ name: about.from, color: laneColor() });
-    if (about?.note) line.push({ text: about.note });
     return { line, title: about?.title };
   };
   /** A pull request's badge under the mouse: what it stands for in the tooltip, its merge previewed in the graph. */

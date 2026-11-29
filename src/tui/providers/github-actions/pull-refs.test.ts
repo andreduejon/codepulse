@@ -19,7 +19,7 @@ const pull = (fields: Partial<GitHubPullRequest>): GitHubPullRequest => ({
   ...fields,
 });
 
-test("a pull request's badge carries its title, its branches and its merge to preview; a draft or ended one says so", () => {
+test("a pull request's badge carries its title, its branches and its merge to preview; a draft or ended one is muted", () => {
   const refs = pullRequestRefs(
     [pull({}), pull({ number: 119, draft: true, title: "Draft one" })],
     [pull({ number: 117, state: "merged", title: "Merged one" }), pull({ number: 116, state: "closed" })],
@@ -35,17 +35,17 @@ test("a pull request's badge carries its title, its branches and its merge to pr
     expect.objectContaining({
       name: "PR #119",
       muted: true,
-      about: expect.objectContaining({ note: "draft" }),
+      about: expect.not.objectContaining({ note: expect.anything() }),
     }),
     expect.objectContaining({
       name: "PR #117",
       muted: true,
-      about: expect.objectContaining({ note: "merged" }),
+      about: expect.not.objectContaining({ note: expect.anything() }),
     }),
     expect.objectContaining({
       name: "PR #116",
       muted: true,
-      about: expect.objectContaining({ note: "closed" }),
+      about: expect.not.objectContaining({ note: expect.anything() }),
     }),
   ]);
 });
