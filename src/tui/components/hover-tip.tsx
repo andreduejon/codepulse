@@ -22,6 +22,10 @@ export type HoverTipContent =
 interface HoverTip {
   anchor: TooltipAnchor;
   content: HoverTipContent;
+  /** What it explains: when that goes (its row scrolled away, a chip folded into `+N`), the tooltip goes too. */
+  target: Renderable;
+  /** Undoes what came with it (the merge preview of a pull request's chip) as it closes, however it closes. */
+  onClose?: () => void;
 }
 
 const HoverTipContext = createContext<(tip: HoverTip | null) => void>();
@@ -29,10 +33,26 @@ const HoverTipContext = createContext<(tip: HoverTip | null) => void>();
 /**
  * One tooltip for everything below it that explains itself under the mouse (a date, a count, a cut name): a row
  * carries no tooltip of its own, only a handler, so a graph of thousands of rows costs none. A dialog opening or
- * closing (`layer` changing) closes it: what was under the mouse is covered, or back. A dialog's own rows use it too.
+ * closing (`layer` changing) closes it: what was under the mouse is covered, or back. So does what it explains going:
+ * OpenTUI tells nothing that is gone the mouse left it. A dialog's own rows use it too.
  */
 export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; children: JSX.Element }>) {
-  const [tip, setTip] = createSignal<HoverTip | null>(null);
+  const [tip, setShown] = createSignal<HoverTip | null>(null);
+  /** The open one, outside the signal: closing it must not wait for, or be undone by, a reactive flush. */
+  let open: HoverTip | null = null;
+  const closeOnDestroy = () => setTip(null);
+  const setTip = (next: HoverTip | null) => {
+    const previous = open;
+    if (previous && previous !== next) {
+      previous.target.off("destroyed", closeOnDestroy);
+      open = null;
+      previous.onClose?.();
+    }
+    if (next && next !== previous) next.target.on("destroyed", closeOnDestroy);
+    open = next;
+    setShown(next);
+  };
+  onCleanup(() => setTip(null));
   createEffect(
     on(
       () => props.layer?.(),
@@ -69,19 +89,19 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
 
 /**
  * A hover handler for the nearest `HoverTipHost`: `hover(event.target, content)` in `onMouseOver` (content null:
- * nothing to explain there now), `hover(null)` in `onMouseOut`. Plain handlers, not a spread of them: a spread on an
- * element is a computation of its own, and every graph row would carry it. A component that goes while hovered (a row
- * scrolled away) takes its tooltip along. Without a host it does nothing.
+ * nothing to explain there now), `hover(null)` in `onMouseOut`. `onClose` undoes what came with the tooltip (a merge
+ * preview) when it closes, whatever closes it. Plain handlers, not a spread of them: a spread on an element is a
+ * computation of its own, and every graph row would carry it. What it explains going (a row scrolled away) takes the
+ * tooltip along. Without a host it does nothing.
  */
-export function useHoverTip(): (target: Renderable | null, content?: HoverTipContent | null) => void {
+export function useHoverTip(): (
+  target: Renderable | null,
+  content?: HoverTipContent | null,
+  onClose?: () => void,
+) => void {
   const setTip = useContext(HoverTipContext);
-  let hovered = false;
-  onCleanup(() => {
-    if (hovered) setTip?.(null);
-  });
-  return (target, content) => {
-    hovered = target !== null && !!content;
-    setTip?.(target && content ? { anchor: anchorOf(target), content } : null);
+  return (target, content, onClose) => {
+    setTip?.(target && content ? { anchor: anchorOf(target), content, target, onClose } : null);
   };
 }
 

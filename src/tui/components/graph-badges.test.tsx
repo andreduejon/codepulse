@@ -1,6 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { RGBA, TextAttributes } from "@opentui/core";
 import { testRender } from "@opentui/solid";
+import { createSignal } from "solid-js";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit, RefInfo } from "../../core/git/types";
 import { GITHUB_ID } from "../../core/github/id";
@@ -40,7 +41,7 @@ const pullRef = (number: number, title: string) => ({
 
 /** GitHub's view with pull requests whose branch points at `a`, into the branch at `b`. */
 async function render(
-  pulls: readonly ProviderRef[] = [pullRef(118, TITLE)],
+  pulls: readonly ProviderRef[] | (() => readonly ProviderRef[]) = [pullRef(118, TITLE)],
   onOpenRow?: (index: number, opens?: unknown) => void,
   refs: RefInfo[] = [],
   {
@@ -67,7 +68,11 @@ async function render(
           <GraphColumnsContext.Provider
             value={view =>
               view === GITHUB_ID
-                ? { ...CI_GRAPH_COLUMNS, refs: sha => (sha === hash("a") ? pulls : []), ...(opens ? { opens } : {}) }
+                ? {
+                    ...CI_GRAPH_COLUMNS,
+                    refs: sha => (sha === hash("a") ? (typeof pulls === "function" ? pulls() : pulls) : []),
+                    ...(opens ? { opens } : {}),
+                  }
                 : null
             }
           >
@@ -338,6 +343,24 @@ test("a single click on a badge that opens something opens it; on a row's text i
     await doubleClick("Head of the branch");
     expect(opened).toHaveBeenCalledTimes(1);
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a hovered pull request's chip that goes (closed, folded into +N) takes its tooltip and its merge preview along", async () => {
+  const [pulls, setPulls] = createSignal<readonly ProviderRef[]>([pullRef(118, TITLE)]);
+  const { setup, app, moveTo } = await render(pulls, undefined, [ref("main", "branch")]);
+  try {
+    const over = await moveTo("PR #118");
+    expect(over.join("\n")).toContain(TITLE);
+    expect(app.state.mergePreviewSpan()).not.toBeNull();
+    // The row stays, with its branch's badge: only the chip goes.
+    setPulls([]);
+    await Bun.sleep(300);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain(TITLE);
+    expect(app.state.mergePreviewSpan()).toBeNull();
   } finally {
     setup.renderer.destroy();
   }

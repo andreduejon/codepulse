@@ -1,5 +1,5 @@
 import type { Renderable } from "@opentui/core";
-import { For, onCleanup, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { useProviderModules } from "../context/provider-modules";
 import { useAppState } from "../context/state";
 import { type BadgeGroup, type BadgeLayout, badgeGroup, type RowBadge } from "../graph/badge-layout";
@@ -68,17 +68,21 @@ export function GraphRowBadges(
     return { line, title: about?.title };
   };
 
-  /** A pull request's badge under the mouse: what it stands for in the tooltip, its merge previewed in the graph. */
-  let previewing = false;
+  /**
+   * A pull request's badge under the mouse: what it stands for in the tooltip, its merge previewed in the graph. The
+   * preview closes with the tooltip, however that closes: the mouse leaving, a dialog opening, the badge going (its
+   * pull request closed, or folded into `+N`).
+   */
   const hoverAbout = (badge: RowBadge, target: Renderable | null) => {
-    hoverTip(target, badge.about ? { titled: [titledOf(badge)] } : null);
-    previewing = !!target && !!badge.preview;
-    actions.setHoveredMergePreview(target ? (badge.preview ?? null) : null);
+    const preview = badge.preview;
+    if (!target) {
+      hoverTip(null);
+      if (preview) actions.setHoveredMergePreview(null);
+      return;
+    }
+    hoverTip(target, { titled: [titledOf(badge)] }, preview ? () => actions.setHoveredMergePreview(null) : undefined);
+    if (preview) actions.setHoveredMergePreview(preview);
   };
-  // A row scrolled away under the mouse takes its preview along.
-  onCleanup(() => {
-    if (previewing) actions.setHoveredMergePreview(null);
-  });
 
   /** A group's `+N` under the mouse: the badges it holds; a provider's pull requests each as their own badge says them. */
   const hoverHidden = (group: BadgeGroup) => (target: Renderable | null) => {
