@@ -5,6 +5,7 @@ import { createSignal } from "solid-js";
 import type { DiffTarget } from "../../../core/git/types";
 import type { GitHubPullRequest } from "../../../core/github/types";
 import type { DetailNavRef } from "../../components/detail-types";
+import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { type GitHubDetailSource, githubPullsDetail } from "./detail-entry";
 import { type PullFiles, PullRequestsTab } from "./pulls-tab";
@@ -435,6 +436,54 @@ test("a change while files are read is not lost: a late 'not there' is read once
     });
     await settle();
     expect(setup.captureCharFrame()).toContain("README.md");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a pull request's mark says its state under the mouse, in the legend's words", async () => {
+  const [cursor, setCursor] = createSignal(0);
+  const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+  const navRef: DetailNavRef = {
+    itemCount: 0,
+    itemRefs: [],
+    activateCurrentItem: () => false,
+    lastJumpFrom: null,
+    pendingJumpDirection: null,
+    scrollToFile: () => {},
+  };
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <box width={90} flexDirection="column">
+            <PullRequestsTab
+              sha={SHA}
+              pullRequestsAt={() => [pull({ draft: true })]}
+              closedPullRequestsAt={() => [pull({ number: 118, state: "merged", closedAt: ago(120) })]}
+              navRef={navRef}
+              detailCursorIndex={cursor}
+              detailFocused={() => true}
+              setDetailCursorAction={mock(() => {})}
+              setDetailCursorIndex={setCursor}
+            />
+          </box>
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 94, height: 12, useMouse: true, enableMouseMovement: true },
+  );
+  const hover = async (mark: string) => {
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.trimEnd().endsWith(mark));
+    await setup.mockMouse.moveTo(lines[y]?.lastIndexOf(mark) ?? 0, y);
+    await setup.renderOnce();
+    return setup.captureCharFrame();
+  };
+  try {
+    await setup.renderOnce();
+    expect(await hover("✓")).toContain("│ merged │");
+    expect(await hover("◀")).toContain("│ draft │");
   } finally {
     setup.renderer.destroy();
   }

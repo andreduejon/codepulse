@@ -26,7 +26,7 @@ import { buildFileTree, type FileTreeRow, flattenFileTree } from "../../utils/fi
 import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "../shared/detail-rows";
 import { useDetailTree } from "../shared/detail-tree";
 import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
-import { pullMark } from "./legend";
+import { pullMark, pullWord } from "./legend";
 
 /** A pull request's files: where its branch left the target's, and what it changed since. */
 export interface PullFiles {
@@ -305,19 +305,32 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
     const at = pr.state === "open" ? pr.updatedAt : (pr.closedAt ?? "");
     const mark = pullMark(pr.state, pr.draft);
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip.
-      // biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details.
-      <text
-        selectable={!props.mouseEnabled}
-        flexShrink={0}
-        wrapMode="none"
-        fg={t().foregroundMuted}
-        onMouseOver={(event: MouseEvent) => hoverTip(event.target, at ? { text: formatDate(at) } : null)}
-        onMouseOut={() => hoverTip(null)}
-      >
-        {at ? `  ${formatRelativeDate(at)} ` : "  "}
-        <span style={{ fg: mark.color(t()) }}>{mark.icon}</span>
-      </text>
+      <>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
+        <text
+          selectable={!props.mouseEnabled}
+          flexShrink={0}
+          wrapMode="none"
+          fg={t().foregroundMuted}
+          onMouseOver={(event: MouseEvent) => hoverTip(event.target, at ? { text: formatDate(at) } : null)}
+          onMouseOut={() => hoverTip(null)}
+        >
+          {at ? `  ${formatRelativeDate(at)} ` : "  "}
+        </text>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only says what the mark means. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
+        <text
+          selectable={!props.mouseEnabled}
+          flexShrink={0}
+          wrapMode="none"
+          fg={mark.color(t())}
+          onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: pullWord(pr.state, pr.draft) })}
+          onMouseOut={() => hoverTip(null)}
+        >
+          {mark.icon}
+        </text>
+      </>
     );
   };
   /** The Dashboard's pull request: its row in the Dashboard's colour. */

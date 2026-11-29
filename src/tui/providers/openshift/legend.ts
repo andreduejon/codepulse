@@ -1,4 +1,5 @@
 /** OpenShift's marks, explained below its detail tab and beside its events on the Dashboard. */
+import type { StatusCategory } from "../../../core/status";
 import type { Theme } from "../../context/theme";
 import { statusIcon } from "../../utils/status-icon";
 import type { LegendItem } from "../shared/detail-legend";
@@ -7,6 +8,12 @@ import type { EventsRow } from "./events-tree";
 
 /** The row marks, explained below the tree (the namespace badges in the graph carry none). */
 const LABELS = { pass: "ok", running: "in progress", fail: "failing", cancelled: "cancelled" } as const;
+
+/** A resource's status in words, as the legend and its mark's tooltip say it. */
+export const openShiftStatusWord = (category: StatusCategory): string =>
+  category in LABELS ? LABELS[category as keyof typeof LABELS] : "unknown";
+/** The `!` under the mouse: what it means, and where its events are. */
+export const OPENSHIFT_WARNING_WORDS = "warning: its events are in the Events tab";
 
 export const OPENSHIFT_LEGEND: LegendItem[] = (["pass", "running", "fail", "cancelled"] as const).map(category => [
   [[statusIcon(category), theme => statusColor(theme, category)]],

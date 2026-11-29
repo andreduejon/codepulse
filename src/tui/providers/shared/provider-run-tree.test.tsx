@@ -5,6 +5,7 @@ import { createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
+import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import {
   ProviderRunTree,
@@ -46,7 +47,16 @@ const job = (status: string, conclusion: string | null, stepStatus: string): Pro
   raw: null,
 });
 
-async function renderTree(options: { onOpenNote?: (note: ProviderTreeNote) => void; memory?: DetailMemory } = {}) {
+async function renderTree(
+  options: {
+    onOpenNote?: (note: ProviderTreeNote) => void;
+    memory?: DetailMemory;
+    /** Jenkins's word for a cancelled run. */
+    cancelled?: "cancelled" | "aborted";
+    /** Mouse movement on, for tooltips. */
+    mouse?: boolean;
+  } = {},
+) {
   const [runs, setRuns] = createSignal([run("in_progress", null, "2026-01-01T00:01:00Z")]);
   const [cursor, setCursor] = createSignal(0);
   /** Off and on again: what a tab switch or a switch between the two layouts does to the tree. */
@@ -67,30 +77,33 @@ async function renderTree(options: { onOpenNote?: (note: ProviderTreeNote) => vo
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
-        <box width={70} flexDirection="column">
-          <Show when={mounted()}>
-            <ProviderRunTree
-              runs={runs()}
-              navRef={navRef}
-              detailCursorIndex={cursor}
-              detailFocused={() => true}
-              setDetailCursorAction={() => {}}
-              setDetailCursorIndex={setCursor}
-              setDetailCursorShortcut={shortcut}
-              fetchJobsForRun={fetchJobs}
-              debugSource="GitHub"
-              dataKey={dataKey()}
-              memory={options.memory}
-              summaryLabel="total workflow runs"
-              onReloadCommit={reload}
-              onOpenNote={options.onOpenNote}
-              noteAction="view in log"
-            />
-          </Show>
-        </box>
+        <HoverTipHost>
+          <box width={70} flexDirection="column">
+            <Show when={mounted()}>
+              <ProviderRunTree
+                runs={runs()}
+                navRef={navRef}
+                detailCursorIndex={cursor}
+                detailFocused={() => true}
+                setDetailCursorAction={() => {}}
+                setDetailCursorIndex={setCursor}
+                setDetailCursorShortcut={shortcut}
+                fetchJobsForRun={fetchJobs}
+                debugSource="GitHub"
+                dataKey={dataKey()}
+                memory={options.memory}
+                summaryLabel="total workflow runs"
+                onReloadCommit={reload}
+                onOpenNote={options.onOpenNote}
+                noteAction="view in log"
+                cancelled={options.cancelled}
+              />
+            </Show>
+          </box>
+        </HoverTipHost>
       </ThemeContext.Provider>
     ),
-    { width: 80, height: 20 },
+    { width: 80, height: 20, ...(options.mouse ? { useMouse: true, enableMouseMovement: true } : {}) },
   );
   const settle = async () => {
     for (let i = 0; i < 5; i++) {
@@ -804,5 +817,32 @@ test("a tree that is gone leaves no Enter action behind for what shows next (the
     expect(t.reload).not.toHaveBeenCalled();
   } finally {
     t.renderer.destroy();
+  }
+});
+
+test("a run's, job's or step's mark says its status under the mouse, in the tab legend's words", async () => {
+  const hoverMark = async (tree: Awaited<ReturnType<typeof renderTree>>, mark: string) => {
+    const lines = tree.captureCharFrame().split("\n");
+    const row = lines.findIndex(line => line.trimEnd().endsWith(mark));
+    await tree.mockMouse.moveTo(lines[row]?.lastIndexOf(mark) ?? 0, row);
+    await tree.renderOnce();
+    return tree.captureCharFrame();
+  };
+  const t = await renderTree({ mouse: true });
+  try {
+    expect(await hoverMark(t, "●")).toContain("│ running │");
+    t.setRuns([run("completed", "failure", "2026-01-01T00:02:00Z")]);
+    await t.settle();
+    expect(await hoverMark(t, "✗")).toContain("│ failed │");
+  } finally {
+    t.renderer.destroy();
+  }
+  const jenkins = await renderTree({ mouse: true, cancelled: "aborted" });
+  try {
+    jenkins.setRuns([run("completed", "cancelled", "2026-01-01T00:02:00Z")]);
+    await jenkins.settle();
+    expect(await hoverMark(jenkins, "○")).toContain("│ aborted │");
+  } finally {
+    jenkins.renderer.destroy();
   }
 });

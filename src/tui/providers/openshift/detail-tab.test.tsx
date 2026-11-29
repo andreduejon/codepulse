@@ -9,6 +9,7 @@ import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/opens
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
+import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { OpenShiftDetailTab } from "./detail-tab";
 
@@ -76,27 +77,29 @@ export async function renderOpenShiftTab(
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={theme}>
-        <box width={width} flexDirection="column">
-          <Show when={mounted()}>
-            <OpenShiftDetailTab
-              sha={SHA}
-              getCommitData={() => data}
-              consoleUrl={consoleUrl}
-              navRef={navRef}
-              memory={opts.memory}
-              detailCursorIndex={cursor}
-              detailFocused={() => true}
-              setDetailCursorAction={() => {}}
-              setDetailCursorIndex={setCursor}
-              setDetailCursorShortcut={shortcut}
-              targetResourceId={opts.targetResourceId}
-              targetColor={opts.targetColor}
-            />
-          </Show>
-        </box>
+        <HoverTipHost>
+          <box width={width} flexDirection="column">
+            <Show when={mounted()}>
+              <OpenShiftDetailTab
+                sha={SHA}
+                getCommitData={() => data}
+                consoleUrl={consoleUrl}
+                navRef={navRef}
+                memory={opts.memory}
+                detailCursorIndex={cursor}
+                detailFocused={() => true}
+                setDetailCursorAction={() => {}}
+                setDetailCursorIndex={setCursor}
+                setDetailCursorShortcut={shortcut}
+                targetResourceId={opts.targetResourceId}
+                targetColor={opts.targetColor}
+              />
+            </Show>
+          </box>
+        </HoverTipHost>
       </ThemeContext.Provider>
     ),
-    { width: width + 4, height: 24 },
+    { width: width + 4, height: 24, useMouse: true, enableMouseMovement: true },
   );
   const settle = async () => {
     for (let i = 0; i < 4; i++) {
@@ -423,6 +426,34 @@ test("a build only the cache has is muted, its (cached) too; its status keeps it
     expect(color("payments-api-40")).toEqual(RGBA.fromHex(t.theme.foregroundMuted));
     expect(color("payments-api-41")).toEqual(RGBA.fromHex(t.theme.foreground));
     expect(color("✓")).toEqual(RGBA.fromHex(t.theme.success));
+  } finally {
+    t.renderer.destroy();
+  }
+});
+
+test("a resource's mark and its ! say what they mean under the mouse, in the legend's words", async () => {
+  const warning: OpenShiftWarning = {
+    id: "event-1",
+    namespace: "payments-dev",
+    kind: "Pod",
+    name: "payments-api-6d2b-m9w3",
+    reason: "Unhealthy",
+    message: "Readiness probe failed",
+    count: 4,
+    firstSeen: "2026-03-02T09:16:00Z",
+    lastSeen: "2026-03-02T09:20:00Z",
+  };
+  const t = await renderOpenShiftTab({ pods: [resource("Pod", "payments-api-6d2b-m9w3")], warnings: [warning] });
+  const hover = async (mark: string) => {
+    const lines = t.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes("m9w3"));
+    await t.mockMouse.moveTo(lines[y]?.lastIndexOf(mark) ?? 0, y);
+    await t.settle();
+    return t.captureCharFrame();
+  };
+  try {
+    expect(await hover("✓")).toContain("│ ok │");
+    expect(await hover("!")).toContain("│ warning: its events are in the Events tab │");
   } finally {
     t.renderer.destroy();
   }
