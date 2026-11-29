@@ -1,0 +1,51 @@
+import { expect, test } from "bun:test";
+import type { GitHubPullRequest } from "../../../core/github/types";
+import { pullRequestRefs } from "./pull-refs";
+
+const pull = (fields: Partial<GitHubPullRequest>): GitHubPullRequest => ({
+  number: 118,
+  state: "open",
+  title: "Retry failed payments",
+  url: "https://github.example.com/shop/pull/118",
+  draft: false,
+  author: "demo",
+  headSha: "a".repeat(40),
+  headRef: "feature/payments-retry",
+  baseRef: "main",
+  baseSha: "b".repeat(40),
+  createdAt: "2026-01-01T00:00:00Z",
+  updatedAt: "2026-01-01T00:00:00Z",
+  closedAt: null,
+  ...fields,
+});
+
+test("a pull request's badge carries its title, its branches and its merge to preview; a draft or ended one says so", () => {
+  const refs = pullRequestRefs(
+    [pull({}), pull({ number: 119, draft: true, title: "Draft one" })],
+    [pull({ number: 117, state: "merged", title: "Merged one" }), pull({ number: 116, state: "closed" })],
+  );
+  expect(refs).toEqual([
+    {
+      name: "PR #118",
+      muted: false,
+      whole: true,
+      about: { title: "Retry failed payments", detail: "feature/payments-retry → main" },
+      preview: { head: "a".repeat(40), base: "b".repeat(40), baseRef: "main" },
+    },
+    expect.objectContaining({
+      name: "PR #119",
+      muted: true,
+      about: expect.objectContaining({ detail: "feature/payments-retry → main · draft" }),
+    }),
+    expect.objectContaining({
+      name: "PR #117",
+      muted: true,
+      about: expect.objectContaining({ detail: "feature/payments-retry → main · merged" }),
+    }),
+    expect.objectContaining({
+      name: "PR #116",
+      muted: true,
+      about: expect.objectContaining({ detail: "feature/payments-retry → main · closed" }),
+    }),
+  ]);
+});

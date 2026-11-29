@@ -36,7 +36,7 @@ import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import { GIT_WIDTHS, type GraphColumnWidths } from "../providers/graph-column-widths";
 import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
-import type { ProviderGraphColumns } from "../providers/module";
+import type { ProviderGraphColumns, ProviderRef } from "../providers/module";
 import { ScrollingLabel } from "../providers/shared/detail-rows";
 import { formatDate, formatRelativeDate } from "../utils/date";
 import { doubleClicks } from "../utils/double-click";
@@ -253,7 +253,7 @@ function GraphLine(
   }>,
 ) {
   const t = useT();
-  const { state } = useAppState();
+  const { state, actions } = useAppState();
 
   const [hovered, setHovered] = createSignal(false);
   /** The shown provider's two columns, in place of Author and Date; none in Git. */
@@ -429,7 +429,15 @@ function GraphLine(
     const names = providerColumns()?.refs?.(commit().hash, badgeOf(state.graphBadges(), commit().hash)) ?? [];
     return [
       ...refs,
-      ...names.map(({ name, muted, whole }) => ({ name, isCurrent: false, namespace: true, muted, whole })),
+      ...names.map(({ name, muted, whole, about, preview }) => ({
+        name,
+        isCurrent: false,
+        namespace: true,
+        muted,
+        whole,
+        about,
+        preview,
+      })),
     ];
   });
 
@@ -512,7 +520,13 @@ function GraphLine(
       dimmed={refDimmed(badgeProps.badge)}
       maxLength={badgeProps.badge.whole ? cellWidth(badgeProps.badge.name) : refMaxLength()}
       noShrink
-      onHover={isCut(badgeProps.badge) ? tipFor(() => [badgeProps.badge]) : undefined}
+      onHover={
+        badgeProps.badge.about || badgeProps.badge.preview
+          ? target => hoverAbout(badgeProps.badge, target)
+          : isCut(badgeProps.badge)
+            ? tipFor(() => [badgeProps.badge])
+            : undefined
+      }
     />
   );
   /** The hovered `+N` (its refs) or cut badge (itself): its tooltip shows them whole, in their colors. */
@@ -524,6 +538,29 @@ function GraphLine(
   /** A cut subject, or a date, under the mouse: the app's one tooltip shows it whole. */
   const hoverTip = useHoverTip();
   const hoverSubject = (target: Renderable | null) => hoverTip(target, { text: subjectText() });
+  /** A pull request's badge under the mouse: its title and branches in the tooltip, its merge previewed in the graph. */
+  let previewing = false;
+  const hoverAbout = (ref: RowBadge, target: Renderable | null) => {
+    const about = ref.about;
+    hoverTip(
+      target,
+      about
+        ? {
+            titled: {
+              badge: { name: ref.name, color: refColor(ref), dimmed: !!ref.muted },
+              title: about.title,
+              detail: about.detail,
+            },
+          }
+        : null,
+    );
+    previewing = !!target && !!ref.preview;
+    actions.setHoveredMergePreview(target ? (ref.preview ?? null) : null);
+  };
+  // A row scrolled away under the mouse takes its preview along.
+  onCleanup(() => {
+    if (previewing) actions.setHoveredMergePreview(null);
+  });
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: TUI block uses existing keyboard graph navigation, not DOM roles.
@@ -681,6 +718,9 @@ type RowBadge = {
   muted?: boolean;
   /** Never shortened (a pull request's number): it goes into `+N` instead. */
   whole?: boolean;
+  /** A provider's: what it stands for, and the merge the graph previews, under the mouse (a pull request's). */
+  about?: ProviderRef["about"];
+  preview?: ProviderRef["preview"];
 };
 
 const REF_SORT_ORDER: Record<string, number> = { tag: 0, branch: 1, remote: 2, stash: 3, uncommitted: 4, head: 5 };

@@ -14,6 +14,7 @@ import type { TabNotice } from "../app/app-tab-notice";
 import type { RepoSettings } from "../app/repo-settings";
 import type { AppActions, AppState } from "../context/state";
 import type { Theme } from "../context/theme";
+import type { MergePreview } from "../graph/merge-preview";
 import type { SettingItem } from "../hooks/menu-items-types";
 import type { HelpRow } from "../keybinds";
 import type { GraphColumnWidths } from "./graph-column-widths";
@@ -59,9 +60,20 @@ export interface ProviderGraphColumns {
    * requests whose branch points at it), muted ones dimmed (a draft). A `whole` one is never shortened (`PR #12345`:
    * a cut number reads as another): when it does not fit, it goes into `+N`.
    */
-  refs?: (sha: string, badge: GraphBadge | undefined) => readonly { name: string; muted?: boolean; whole?: boolean }[];
+  refs?: (sha: string, badge: GraphBadge | undefined) => readonly ProviderRef[];
   /** A line at the end of the graph about what it holds for commits the graph doesn't show. */
   unseen?: (shown: ReadonlySet<string>, badges: ReadonlyMap<string, GraphBadge>) => string | null;
+}
+
+/** A name a provider adds after a commit's refs in the graph (`refs`). */
+export interface ProviderRef {
+  name: string;
+  muted?: boolean;
+  whole?: boolean;
+  /** What it stands for, under the mouse: its title beside the badge, a muted line below (a pull request's branches). */
+  about?: { title: string; detail?: string };
+  /** The merge the graph previews while the mouse is on it (a pull request's). */
+  preview?: MergePreview;
 }
 
 /** What one of its messages says: a failure in the background, or a notice on its tab. */

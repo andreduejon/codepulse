@@ -9,11 +9,14 @@ import {
   onCleanup,
   useContext,
 } from "solid-js";
-import { BadgeTooltip, type TipBadge } from "./badge-tooltip";
+import { BadgeTooltip, type TipBadge, type TitledBadge, TitledBadgeTooltip } from "./badge-tooltip";
 import { anchorOf, TextTooltip, type TooltipAnchor } from "./tooltip";
 
-/** What a hovered thing explains: a line of text (wrapped), or badges in their colors. */
-export type HoverTipContent = { text: string } | { badges: readonly TipBadge[]; room?: number };
+/** What a hovered thing explains: a line of text (wrapped), badges in their colors, or a badge and what it stands for. */
+export type HoverTipContent =
+  | { text: string }
+  | { badges: readonly TipBadge[]; room?: number }
+  | { titled: TitledBadge };
 
 interface HoverTip {
   anchor: TooltipAnchor;
@@ -47,13 +50,18 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
       ? { anchor: current.anchor, badges: current.content.badges, room: current.content.room }
       : null;
   };
-  // Both stay mounted, each with an anchor only when it's its turn: moving from one thing to the next opens the next
+  const titled = () => {
+    const content = shown()?.content;
+    return content && "titled" in content ? content.titled : null;
+  };
+  // All stay mounted, each with an anchor only when it's its turn: moving from one thing to the next opens the next
   // one's at once, as along a row of badges.
   return (
     <HoverTipContext.Provider value={setTip}>
       {props.children}
       <TextTooltip anchor={text() === null ? null : (shown()?.anchor ?? null)} text={text() ?? ""} />
       <BadgeTooltip tip={badges()} />
+      <TitledBadgeTooltip anchor={titled() === null ? null : (shown()?.anchor ?? null)} tip={titled()} />
     </HoverTipContext.Provider>
   );
 }

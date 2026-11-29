@@ -13,6 +13,7 @@ import { GITHUB_HELP } from "./help";
 import { GITHUB_LEGEND, PULLS_LEGEND, pullMark } from "./legend";
 import { githubJobLogTarget } from "./log-target";
 import { buildGitHubProviderItems } from "./menu-items";
+import { pullRequestRefs } from "./pull-refs";
 import { useGitHubCI } from "./use-github-ci";
 
 export const githubModule = providerModule({
@@ -42,15 +43,10 @@ export const githubModule = providerModule({
         ...githubPullEvents(app, github.heldPullRequests()),
       ],
       detailSource,
-      // The CI columns, and after a commit's refs a chip per pull request whose branch points at it: its number only, the
-      // rest is in the Pull requests tab; a draft's and a merged or closed one's muted.
+      // The CI columns, and after a commit's refs a chip per pull request whose branch points at it.
       graphColumns: {
         ...CI_GRAPH_COLUMNS,
-        refs: sha => [
-          ...github.pullRequestsAt(sha).map(pr => ({ name: `PR #${pr.number}`, muted: pr.draft, whole: true })),
-          // Merged or closed recently: muted, so the Pull requests tab's other rows are found too (the tab says which).
-          ...github.closedPullRequestsAt(sha).map(pr => ({ name: `PR #${pr.number}`, muted: true, whole: true })),
-        ],
+        refs: sha => pullRequestRefs(github.pullRequestsAt(sha), github.closedPullRequestsAt(sha)),
       },
     };
   },
