@@ -4,7 +4,8 @@ import { scopedMemory } from "../../components/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { OpenShiftDetailTab } from "./detail-tab";
 import { OpenShiftEventsTab } from "./events-tab";
-import { OPENSHIFT_LEGEND, OPENSHIFT_WARNING_LEGEND } from "./legend";
+import { eventsTreeRows } from "./events-tree";
+import { eventsLegend, OPENSHIFT_LEGEND, OPENSHIFT_WARNING_LEGEND } from "./legend";
 
 /** What OpenShift hands the detail view. */
 export interface OpenShiftDetailSource extends ProviderDetailSource<OpenShiftCommitData> {
@@ -93,4 +94,17 @@ export const openshiftEventsDetail = detailEntry<OpenShiftDetailSource>({
       {...props.context.cursor}
     />
   ),
+  legend: (source, sha) => {
+    const data = source.getCommitData(sha);
+    if (!data) return null;
+    return eventsLegend(
+      eventsTreeRows(data.warnings ?? [], {
+        isPresent: warning => source.warningIsPresent?.(sha, warning) ?? true,
+        isCached: warning => source.warningIsCached?.(warning) ?? false,
+        collapsed: new Set(),
+        normal: data.normalEvents ?? [],
+        failures: data.failures ?? [],
+      }),
+    );
+  },
 });

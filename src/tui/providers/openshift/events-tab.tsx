@@ -302,8 +302,8 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
             selectable={!props.mouseEnabled}
             text={row.kind === "namespace" ? row.namespace : row.reason}
             active={cursored(row.key)}
-            // A failure in red (why the resource is ✗), a warning in the warning color, as the graph's counts; muted
-            // once only the cache has its events: it is over.
+            // A failure in red (why the resource is ✗), a warning in the warning color, a Normal event green, as the
+            // graph's counts (the legend below names them); muted once only the cache has its events: it is over.
             fg={
               cursored(row.key)
                 ? t().accent
@@ -313,7 +313,9 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
                     ? t().error
                     : row.kind === "reason" && row.level === "warning"
                       ? t().warning
-                      : t().foreground
+                      : row.kind === "reason"
+                        ? t().success
+                        : t().foreground
             }
           />
           <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>

@@ -234,7 +234,8 @@ resource that is gone says `(cached)` until the cluster's list drops it).
   not on the Dashboard.
 - The **Events** tab starts with **Reload commit** and the count (`total events`), then a
   tree: namespace, each reason (failures in red, then the warnings' in the warning colour,
-  then the Normal events', each newest first), then the resources it happened to, newest
+  then the Normal events' in green, each newest first; a legend below names the colours
+  shown), then the resources it happened to, newest
   first, each with when (a failure with which part of the status says it). An event is
   always about one object, so ten pods crash-looping are ten BackOff events under one
   BackOff row. A resource with two

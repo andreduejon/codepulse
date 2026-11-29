@@ -177,13 +177,13 @@
     │ │ │ │ │                                                                                                                                    ├─ ▾ OOMKilling                                     1
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······               │  └─ shop-api-7d9f8-oom7k                    18m ago
                                                                                                                                                  ├─ ▾ FailedCreate                                   1
-  │                                                                                                                                              │  └─ shop-api-7d9f8                          30m ago
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry          ├─ ▾ ProgressDeadlineExceeded                       1
   │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                             tab Snyk · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                             tab Snyk · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                              ■ failure  ■ warning  ■ normal
 
 
 === shot 5: snyk (200x45) ===

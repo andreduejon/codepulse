@@ -36,13 +36,13 @@
     │ │ │ │ │                                                                                                                                    │  └─ shop-api-7d9f8                          30m ago
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                         ·······          ·······               ├─ ▾ ProgressDeadlineExceeded                       1
                                                                                                                                                  │  └─ shop-api                                40m ago
-  │                                                                                                                                              ├─ ▾ Pulled                                         1
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry          │  └─ shop-api-7d9f8-x2k4q                     2m ago
   │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                                        tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                                        tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate         ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
 === shot 2: dialog (200x45) ===
@@ -83,13 +83,13 @@
     │ │ │ │ │                                                                                                                                                                                  30m ago
     │ │ │ █ │                                                                                                                                                                                        1
                                                                                                                                                                                                40m ago
-  │                                                                                                                                                                                                  1
-  │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open                 2m ago
   │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
-  │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                                        tab Snyk · enter events · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open
+  │                                                                                                                                                                                 shop-prod   ✕
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                                        tab Snyk · enter events · esc back · ←/→ switch tab · ↑/↓ navigate         ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
 === shot 3: no-saved-log (200x45) ===
@@ -130,13 +130,13 @@
     │ │ │ │ │                                                                                                                                                                                  30m ago
     │ │ │ █ │                                                                                                                                                                                        1
                                                                                                                                                                                                40m ago
-  │                                                                                                                                                                                                  1
-  │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open                 2m ago
   │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
-  │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                                        tab Snyk · enter events · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open
+  │                                                                                                                                                                                 shop-prod   ✕
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                                        tab Snyk · enter events · esc back · ←/→ switch tab · ↑/↓ navigate         ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
 === shot 4: replicaset (200x45) ===
@@ -177,13 +177,13 @@
     │ │ │ │ │                                                                                                                                                                                  30m ago
     │ │ │ █ │                                                                                                                                                                                        1
                                                                                                                                                                                                40m ago
-  │                                                                                                                                                                                                  1
-  │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open                 2m ago
   │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
-  │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open
+  │                                                                                                                                                                                 shop-prod   ✕
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate         ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
 === shot 5: recreated (200x45) ===
@@ -224,12 +224,12 @@
     │ │ │ │ │                                                                                                                                    ├─ ▾ FailedCreate                                   1
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                         ·······          ·······               │  └─ shop-api-7d9f8                          30m ago
                                                                                                                                                  ├─ ▾ ProgressDeadlineExceeded                       1
-  │                                                                                                                                              │  └─ shop-api                                40m ago
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry          ├─ ▾ Pulled                                         1
   │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                                        tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                                        tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate         ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
