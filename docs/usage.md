@@ -57,7 +57,9 @@ light theme), a muted one's text brighter.
 The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
 more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the
 Description column, folding the rest into `+N`: one for the branches and tags, one for the stashes' badge (`stash (2)`,
-shown only in the Git view, where the Stashes tab is) and one for a provider's chips.
+shown only in the Git view, where the Stashes tab is) and one for a provider's chips. On a narrow screen the most
+important badge still shows, cut to 8 columns: the checked-out branch, else the provider's first chip, else the first
+ref.
 
 Search (`/`) and path filtering (`p`) apply on Enter. Esc cancels without
 changing the current filter. Badge clicks offer the same filtering controls.

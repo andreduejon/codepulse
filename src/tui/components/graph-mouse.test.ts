@@ -538,7 +538,7 @@ test("the checked-out branch stays visible when refs collapse into +N, even behi
   }
 });
 
-test("when not even one shortened ref fits, the refs collapse into +N alone and the subject stays", async () => {
+test("when not even one shortened ref fits, the checked-out branch stays, cut to 8, the rest in +N, and the subject still shows", async () => {
   const commit = (hash: string, parents: string[], subject: string, refs: Commit["refs"] = []): Commit => ({
     hash,
     shortHash: hash.slice(0, 7),
@@ -595,8 +595,8 @@ test("when not even one shortened ref fits, the refs collapse into +N alone and 
   try {
     await setup.renderOnce();
     const frame = setup.captureCharFrame();
-    expect(frame).toMatch(/\+4/);
-    expect(frame).toMatch(/VISIB/);
+    // The checked-out branch keeps its badge, cut to 8 columns; the others fold into +3; the subject still shows.
+    expect(frame).toMatch(/feature… +\+3 +VISIB/);
   } finally {
     setup.renderer.destroy();
   }

@@ -92,7 +92,7 @@ export interface BadgeLayout {
  * A row's badges in `room` columns. Each group shows at most BADGES_SHOWN_MAX; the rest of each go into its own `+N`.
  * When the row is tight, names are cut shorter (down to 8 columns), then more go into the `+N`s, the least important
  * first: the checked-out branch (or a detached HEAD) stays longest, then the provider's names (what its view is
- * about), then the other refs, the stashes last. When not even one fits, the `+N`s stand for all.
+ * about), then the other refs, the stashes last. When not even one fits, the most important still shows, cut to 8.
  */
 export function layoutBadges(badges: readonly RowBadge[], room: number): BadgeLayout {
   const split = (kept: ReadonlySet<RowBadge>, maxLength: number): BadgeLayout => ({
@@ -128,5 +128,7 @@ export function layoutBadges(badges: readonly RowBadge[], room: number): BadgeLa
       if (needed(cap) <= room) return { ...layout, maxLength: cap };
     }
   }
-  return split(new Set(), 8);
+  // Not even one fits: the most important stays anyway, cut to 8 columns, and the subject gives way. A row of `+N`s
+  // alone would name nothing.
+  return split(new Set(candidates.slice(0, 1)), 8);
 }

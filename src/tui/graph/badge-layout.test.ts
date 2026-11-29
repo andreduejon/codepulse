@@ -56,7 +56,20 @@ test("a tight row cuts names first, then folds the least important: the stashes 
   const folded = layoutBadges(badges, 25);
   expect(names(folded.hidden.stash)).toEqual(["stash (2)"]);
   expect(names(folded.shown)).toContain("main");
-  const none = layoutBadges(badges, 3);
-  expect(none.shown).toEqual([]);
-  expect(none.maxLength).toBe(8);
+  // Even with no room the most important stays, cut to 8 columns: a row never shows only `+N`s.
+  const tight = layoutBadges(badges, 3);
+  expect(names(tight.shown)).toEqual(["main"]);
+  expect(tight.maxLength).toBe(8);
+  expect(names(tight.hidden.ref)).toEqual(["origin/a-long-remote-branch-name"]);
+});
+
+test("a row with no checked-out branch keeps its first badge by rank: the provider's name, then a ref", () => {
+  const withProvider = rowBadges(
+    [ref("dev", "branch"), ref("origin/dev", "remote")],
+    [{ name: "PR #12", whole: true }],
+    true,
+  );
+  expect(names(layoutBadges(withProvider, 3).shown)).toEqual(["PR #12"]);
+  const refsOnly = rowBadges([ref("dev", "branch"), ref("origin/dev", "remote")], [], true);
+  expect(names(layoutBadges(refsOnly, 3).shown)).toEqual(["dev"]);
 });
