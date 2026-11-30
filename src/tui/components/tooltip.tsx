@@ -42,6 +42,13 @@ export const anchorOf = (renderable: Renderable): TooltipAnchor => ({
 export const tooltipRows = (anchor: TooltipAnchor, screenHeight: number, notes = 0): number =>
   Math.max(1, Math.max(screenHeight - anchor.y - 1, anchor.y) - 2 - notes);
 
+/**
+ * What a click opens, as a tooltip's last lines: set apart by an empty line from what else it says, alone without
+ * (a badge shown whole has only that to say).
+ */
+export const hintNotes = (hint: string | undefined, alone = false): string[] =>
+  hint ? (alone ? [hint] : ["", hint]) : [];
+
 /** What a cut tooltip says it left out, muted under what it shows. */
 export const moreNote = (count: number, unit = ""): string => `and ${count} more${unit ? ` ${unit}` : ""}`;
 
@@ -117,7 +124,8 @@ export function Tooltip(
           <For each={props.notes}>
             {note => (
               <text fg={t().foregroundMuted} wrapMode="none">
-                {truncateCells(note, renderer.width - 4)}
+                {/* An empty note is the line between what a tooltip says and what a click opens. */}
+                {truncateCells(note, renderer.width - 4) || " "}
               </text>
             )}
           </For>
@@ -149,7 +157,7 @@ export function TextTooltip(
   const layout = createMemo(() => {
     // No text: the hint alone (a badge that fits says only what a click on it opens).
     const all = props.text ? wrapWords(props.text, Math.min(props.room ?? 60, renderer.width - 4)) : [];
-    const hint = props.hint ? [props.hint] : [];
+    const hint = hintNotes(props.hint, all.length === 0);
     const rows = props.anchor ? tooltipRows(props.anchor, renderer.height, hint.length) : all.length;
     if (all.length <= rows) return { lines: all, notes: hint };
     const lines = all.slice(0, Math.max(1, rows - 1));

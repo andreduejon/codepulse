@@ -23,8 +23,6 @@ theme. Every provider but Git stays off by default.
     v0.21.0 release) is checked again.
   - A flake hunt run by hand: the suite five times on `windows-11-arm`, listing every test that failed once. Empty
     before a release.
-- **Tooltips:** an empty line between a tooltip's content and its muted `click to open …` line. A tooltip with the hint
-  alone (a badge shown whole) has none.
 
 ## v0.23.0 — GitHub pull requests, completed (read-only)
 

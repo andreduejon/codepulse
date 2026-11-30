@@ -63,7 +63,9 @@ test("more badges than the screen holds: as many lines as fit, then `and N more`
     const lines = inside(frame);
     // Below its anchor: 11 rows, 9 inside the frame. Badge lines with a line between: 4 of them, then the two notes.
     const shown = lines.flatMap(line => line.match(/feature\/branch-\d+/g) ?? []);
-    expect(lines.at(-2)).toBe(`and ${40 - shown.length} more`);
+    expect(lines.at(-3)).toBe(`and ${40 - shown.length} more`);
+    // What a click opens, set apart from what the tooltip says by an empty line.
+    expect(lines.at(-2)).toBe("");
     expect(lines.at(-1)).toBe("click to open the Info tab");
     expect(shown.length).toBeGreaterThan(0);
     expect(frame.split("\n").filter(line => line.includes("┘"))).toHaveLength(1);
@@ -111,8 +113,9 @@ test("a text longer than the screen holds: the lines that fit, then `and N more 
     await setup.renderOnce();
     const lines = inside(setup.captureCharFrame());
     expect(lines).toHaveLength(9);
-    expect(lines.slice(0, 7)).toEqual(Array.from({ length: 7 }, (_, n) => `line ${n}`));
-    expect(lines.at(-2)).toBe("and 23 more lines");
+    expect(lines.slice(0, 6)).toEqual(Array.from({ length: 6 }, (_, n) => `line ${n}`));
+    expect(lines.at(-3)).toBe("and 24 more lines");
+    expect(lines.at(-2)).toBe("");
     expect(lines.at(-1)).toBe("click to open the Events tab");
   } finally {
     setup.renderer.destroy();
@@ -193,6 +196,23 @@ test("a hint wider than the screen is cut with …, inside the frame", async () 
   try {
     await setup.renderOnce();
     expect(inside(setup.captureCharFrame()).at(-1)).toBe("click to open it in the P…");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a hint alone (a badge shown whole) has no empty line before it: there is nothing to set it apart from", async () => {
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <TextTooltip anchor={{ x: 2, y: 0, width: 4 }} text="" hint="click to open the Info tab" />
+      </ThemeContext.Provider>
+    ),
+    { width: 60, height: 12 },
+  );
+  try {
+    await setup.renderOnce();
+    expect(inside(setup.captureCharFrame())).toEqual(["click to open the Info tab"]);
   } finally {
     setup.renderer.destroy();
   }

@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- A tooltip's muted `click to open …` line sits after an empty line, apart from
+  what the tooltip says; a tooltip with only that line has none.
+
 ## [0.21.0] - 2026-11-30
 
 ### Added

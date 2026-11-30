@@ -129,7 +129,8 @@ test("a pull request's badge in the graph shows its target ◀ its branch, its t
     expect(line).toBeGreaterThanOrEqual(0);
     // Its state before its title, as the Pull requests tab's legend names it.
     expect(over[line + 1]).toContain(`open · ${TITLE}`);
-    expect(over[line + 2]).toMatch(/│ click to open it in the .+ tab +│/);
+    expect(over[line + 2]).toMatch(/│ {20,}│/);
+    expect(over[line + 3]).toMatch(/│ click to open it in the .+ tab +│/);
     expect(app.state.mergePreviewSpan()).not.toBeNull();
     const away = await moveTo("Base");
     expect(away.join("\n")).not.toContain(TITLE);
@@ -147,7 +148,7 @@ test("the +N of pull requests lists each it holds the same way, with no preview:
     expect(over[pullLine(over, 4) + 1]).toContain("Title of 4");
     expect(over[pullLine(over, 5) + 1]).toContain("Title of 5");
     // Several: their tab, none of them picked.
-    expect(over[pullLine(over, 5) + 2]).toMatch(/│ click to open the .+ tab +│/);
+    expect(over[pullLine(over, 5) + 3]).toMatch(/│ click to open the .+ tab +│/);
     expect(pullLine(over, 3)).toBe(-1);
     expect(app.state.mergePreviewSpan()).toBeNull();
   } finally {

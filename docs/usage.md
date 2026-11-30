@@ -198,7 +198,7 @@ a pull request's) says what it means, in the words of the tab's legend, and so d
 provider's counts in the graph say what they count (`2 failed`, `3 high`). A pull request's chip in the graph
 shows its target and branch (`main ◀ feature/x`), then its state and title (`merged · Retry failed payments`); a `+N`
 of them lists each that way. Where a click opens something (a badge, a `+N`, a provider's counts), the tooltip's last
-line, muted, names it: `click to open the Info tab`, `click to open it in the Pull requests tab`; a badge shown
+line, muted and after an empty line, names it: `click to open the Info tab`, `click to open it in the Pull requests tab`; a badge shown
 whole says only that. A tooltip holds what the screen has room for above or below what it explains; the rest it counts
 (`and 12 more`). A key, or a click that opens something, closes it; the next thing the mouse moves onto opens one
 again.
