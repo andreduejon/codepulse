@@ -238,6 +238,11 @@ test("a scan's counts each take their severity's color, and a severity without f
     expect(setup.captureSpans().lines[partialRow]?.spans.find(span => span.text.trim() === "?")?.fg).toEqual(
       RGBA.fromHex(theme.warning),
     );
+    // The cursor moves on: the bold goes with it, the event's text too, not only its columns.
+    dashboard.move(1);
+    await setup.flush();
+    expect(bold("1 vulnerability", partialRow)).toBe(true);
+    expect(bold("6 vulnerabilities", row)).toBe(false);
   } finally {
     setup.renderer.destroy();
   }

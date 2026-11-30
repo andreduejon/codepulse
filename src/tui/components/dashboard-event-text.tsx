@@ -169,9 +169,12 @@ export function DashboardEventText(
             }}
             onMouseOut={() => hoverTip(null)}
           >
-            <For each={shown()}>
-              {piece => strong(piece.fg ? <span style={{ fg: piece.fg }}>{piece.text}</span> : piece.text)}
-            </For>
+            {/* Bold around the pieces, not in each: a piece is drawn once, and the cursor moves on. */}
+            {strong(
+              <For each={shown()}>
+                {piece => (piece.fg ? <span style={{ fg: piece.fg }}>{piece.text}</span> : piece.text)}
+              </For>,
+            )}
           </text>
         </box>
       </box>
