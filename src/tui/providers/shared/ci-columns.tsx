@@ -31,8 +31,8 @@ interface ActionsColumnProps {
   badge: GraphBadge | undefined;
   /** What each count means, in words, for the tooltip. */
   words?: ChipWords;
-  /** A click on the counts opens the runs tab: they show it under the mouse. */
-  clickable?: boolean;
+  /** The runs tab a click on the counts opens: they show it under the mouse, and their tooltip names it. */
+  opens?: string;
   active: boolean;
   dimmed: boolean;
   width: number;
@@ -48,7 +48,7 @@ export function ActionsCountsColumn(props: Readonly<ActionsColumnProps>) {
       paddingRight={2}
       active={props.active}
       dimmed={props.dimmed}
-      clickable={props.clickable}
+      opens={props.opens}
     />
   );
 }
@@ -124,7 +124,7 @@ export function ciGraphColumns(cancelled: "cancelled" | "aborted", runsTab?: str
         <ActionsCountsColumn
           badge={props.badge}
           words={words}
-          clickable={!!runsTab}
+          opens={runsTab}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.first}

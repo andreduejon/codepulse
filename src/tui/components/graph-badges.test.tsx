@@ -120,7 +120,7 @@ async function render(
 const pullLine = (frame: string[], number: number) =>
   frame.findIndex(line => new RegExp(`│ +PR #${number} +main +◀ +feature/payments-retry +│`).test(line));
 
-test("a pull request's badge in the graph shows its target ◀ its branch, its title below, and previews its merge", async () => {
+test("a pull request's badge in the graph shows its target ◀ its branch, its title below, what a click opens, and previews its merge", async () => {
   const { setup, app, moveTo } = await render();
   try {
     expect(setup.captureCharFrame()).not.toContain("◀");
@@ -129,6 +129,7 @@ test("a pull request's badge in the graph shows its target ◀ its branch, its t
     expect(line).toBeGreaterThanOrEqual(0);
     // Its state before its title, as the Pull requests tab's legend names it.
     expect(over[line + 1]).toContain(`open · ${TITLE}`);
+    expect(over[line + 2]).toMatch(/│ click to open it in the .+ tab +│/);
     expect(app.state.mergePreviewSpan()).not.toBeNull();
     const away = await moveTo("Base");
     expect(away.join("\n")).not.toContain(TITLE);
@@ -145,6 +146,8 @@ test("the +N of pull requests lists each it holds the same way, with no preview:
     const over = await moveTo("+2");
     expect(over[pullLine(over, 4) + 1]).toContain("Title of 4");
     expect(over[pullLine(over, 5) + 1]).toContain("Title of 5");
+    // Several: their tab, none of them picked.
+    expect(over[pullLine(over, 5) + 2]).toMatch(/│ click to open the .+ tab +│/);
     expect(pullLine(over, 3)).toBe(-1);
     expect(app.state.mergePreviewSpan()).toBeNull();
   } finally {

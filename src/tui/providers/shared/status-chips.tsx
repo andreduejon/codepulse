@@ -4,6 +4,7 @@ import type { GraphStatusCounts } from "../../../core/provider-model";
 import { useHoverTip } from "../../components/hover-tip";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
+import { useOpensHint } from "../../hooks/use-opens-hint";
 import { useT } from "../../hooks/use-t";
 import { hoverFill } from "../../utils/hover-fill";
 import { statusColor } from "./status";
@@ -71,19 +72,26 @@ export function StatusChips(
     active: boolean;
     dimmed: boolean;
     placeholder?: string;
-    /** A click on them opens their tab (`opens`): under the mouse they show it, 20% lighter, as a badge does. */
-    clickable?: boolean;
+    /**
+     * The tab a click on them opens (the columns' `opens`): under the mouse they show it, 20% lighter, as a badge does,
+     * and their tooltip names it.
+     */
+    opens?: string;
   }>,
 ) {
   const t = useT();
   const hoverTip = useHoverTip();
   const [hovered, setHovered] = createSignal(false);
   /** Under the mouse with chips that a click opens. */
-  const hot = () => !!props.clickable && hovered() && props.chips.length > 0;
-  /** The chips again, each saying what it counts. */
+  const hot = () => !!props.opens && hovered() && props.chips.length > 0;
+  const hintOf = useOpensHint();
+  /** The chips again, each saying what it counts, and what a click opens. */
   const chipsTip = () =>
     props.chips.some(chip => chip.tip)
-      ? { badges: props.chips.map(chip => ({ name: chip.tip ?? chip.text, color: chip.bg, fg: chip.fg })) }
+      ? {
+          badges: props.chips.map(chip => ({ name: chip.tip ?? chip.text, color: chip.bg, fg: chip.fg })),
+          hint: hintOf(props.opens ? { tab: props.opens } : undefined),
+        }
       : null;
   // Full chips (` 12 `) when they fit; otherwise compact (`12`); otherwise as many as fit and a muted `…`, so a
   // tight column never drops a count without saying so.
@@ -115,7 +123,7 @@ export function StatusChips(
       flexDirection="row"
       gap={1}
       onMouseOver={(event: MouseEvent) => {
-        if (props.clickable) setHovered(true);
+        if (props.opens) setHovered(true);
         hoverTip(event.target, chipsTip());
       }}
       onMouseOut={() => {

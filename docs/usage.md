@@ -196,7 +196,9 @@ their name and email. A mark in the details (a run's, job's or step's `✓ ✗ �
 a pull request's) says what it means, in the words of the tab's legend. A date (`5m ago`, `11. Sep 13:26`) shows its date and time with the year (`11. Sep 2026 13:26`), and a
 provider's counts in the graph say what they count (`2 failed`, `3 high`). A pull request's chip in the graph
 shows its target and branch (`main ◀ feature/x`), then its state and title (`merged · Retry failed payments`); a `+N`
-of them lists each that way.
+of them lists each that way. Where a click opens something (a badge, a `+N`, a provider's counts), the tooltip's last
+line, muted, names it: `click to open the Info tab`, `click to open it in the Pull requests tab`. A tooltip holds what
+the screen has room for above or below what it explains; the rest it counts (`and 12 more`).
 **Menu → Repository → Preferences → Tooltips** turns them off (on by default, saved per repository as `tooltips`),
 and **Tooltip delay** sets how long the mouse rests first: 250ms (the default), 500ms, 750ms or 1000ms, saved as
 `tooltipDelayMs`. Both apply at once.
@@ -204,7 +206,9 @@ and **Tooltip delay** sets how long the mouse rests first: 250ms (the default), 
 A copy (Enter on a copyable value) uses the platform's tool: `pbcopy` on macOS, `clip.exe` on Windows, `wl-copy` or
 `xclip` on Linux. Over SSH it goes through the terminal instead (OSC 52), so it lands in the clipboard of the machine
 in front of you, not the remote one's; the same happens locally when the tool is missing. The terminal has to allow
-it: most do, iTerm2 asks under Settings → General → Selection, and tmux needs `set -g set-clipboard on`.
+it: most do, iTerm2 asks under Settings → General → Selection, and tmux needs `set -g set-clipboard on`. The app
+can't tell whether the terminal let it through, so it says `copied` either way: when nothing arrives over SSH, that
+setting is the place to look.
 
 Use `:cache` to inspect storage across repositories. See the [cache guide](cache.md)
 for inactivity cleanup, timer resets, and confirmed repository eviction.

@@ -64,7 +64,7 @@ export interface ProviderGraphColumns {
   /**
    * The tab a click on each of its two columns opens for this commit: none where the column is empty (`·······`) or
    * says when (a date), where the click only selects the row, as elsewhere on it. A column that opens one draws
-   * `clickable` chips.
+   * chips that show it (`StatusChips`' `opens`).
    */
   opens?: (
     sha: string,

@@ -5,6 +5,7 @@ import { useAppState } from "../context/state";
 import { type BadgeGroup, type BadgeLayout, badgeGroup, type RowBadge } from "../graph/badge-layout";
 import { targetRowIndex } from "../graph/merge-preview";
 import { getColorForColumn } from "../graph/render";
+import { useOpensHint } from "../hooks/use-opens-hint";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import type { RefOpens } from "../providers/module";
@@ -35,6 +36,7 @@ export function GraphRowBadges(
   const t = useT();
   const hoverTip = useHoverTip();
   const modules = useProviderModules();
+  const hintOf = useOpensHint();
   /** The provider's colour: its names'. */
   const providerColor = () => providerColors(t(), state.activeProviderView(), modules).bg;
 
@@ -43,11 +45,15 @@ export function GraphRowBadges(
   const dimmedOf = (badge: RowBadge) =>
     badge.type === "stash" || badge.type === "uncommitted" || !!badge.muted || props.dimmed();
   const isCut = (badge: RowBadge) => !badge.whole && cellWidth(badge.name) > props.layout().maxLength;
-  const tipOf = (badges: () => readonly RowBadge[]) => (target: Renderable | null) =>
+  /** Badges in the tooltip, and what a click opens (`opens`) muted below them. */
+  const tipOf = (badges: () => readonly RowBadge[], opens: () => RefOpens | undefined) => (target: Renderable | null) =>
     hoverTip(
       target,
       target
-        ? { badges: badges().map(badge => ({ name: badge.name, color: colorOf(badge), dimmed: dimmedOf(badge) })) }
+        ? {
+            badges: badges().map(badge => ({ name: badge.name, color: colorOf(badge), dimmed: dimmedOf(badge) })),
+            hint: hintOf(opens()),
+          }
         : null,
     );
 
@@ -82,7 +88,11 @@ export function GraphRowBadges(
       if (preview) actions.setHoveredMergePreview(null);
       return;
     }
-    hoverTip(target, { titled: [titledOf(badge)] }, preview ? () => actions.setHoveredMergePreview(null) : undefined);
+    hoverTip(
+      target,
+      { titled: [titledOf(badge)], hint: hintOf(badge.open) },
+      preview ? () => actions.setHoveredMergePreview(null) : undefined,
+    );
     if (preview) actions.setHoveredMergePreview(preview);
   };
 
@@ -93,8 +103,12 @@ export function GraphRowBadges(
     const only = hidden.length === 1 ? hidden[0] : undefined;
     if (only && (only.about || only.preview)) hoverAbout(only, target);
     else if (hidden.length > 0 && hidden.every(badge => badge.about))
-      hoverTip(target, { titled: hidden.map(titledOf) });
-    else tipOf(() => hidden)(target);
+      hoverTip(target, { titled: hidden.map(titledOf), hint: hintOf(hiddenOpens(group)) });
+    else
+      tipOf(
+        () => hidden,
+        () => hiddenOpens(group),
+      )(target);
   };
   /**
    * What a click on a group's `+N` opens: what its one badge opens; for several, their tab with none of them picked
@@ -123,7 +137,10 @@ export function GraphRowBadges(
           badge().about || badge().preview
             ? target => hoverAbout(badge(), target)
             : isCut(badge())
-              ? tipOf(() => [badge()])
+              ? tipOf(
+                  () => [badge()],
+                  () => badge().open,
+                )
               : undefined
         }
       />

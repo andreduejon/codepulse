@@ -83,11 +83,19 @@ const eventTexts = (badge: GraphBadge) =>
     .map(String);
 
 function OpenShiftChipsColumn(
-  props: Readonly<{ chips: StatusChip[]; active: boolean; dimmed: boolean; width: number; paddingRight: number }>,
+  props: Readonly<{
+    chips: StatusChip[];
+    /** The tab a click on them opens. */
+    opens: string;
+    active: boolean;
+    dimmed: boolean;
+    width: number;
+    paddingRight: number;
+  }>,
 ) {
   return (
     <StatusChips
-      clickable
+      opens={props.opens}
       chips={props.chips}
       width={props.width}
       paddingRight={props.paddingRight}
@@ -142,6 +150,7 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
       <>
         <OpenShiftChipsColumn
           chips={resourceChips(t(), props.badge)}
+          opens={OPENSHIFT_ID}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.first}
@@ -149,6 +158,7 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
         />
         <OpenShiftChipsColumn
           chips={eventChips(t(), props.badge)}
+          opens={OPENSHIFT_EVENTS_TAB}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.second}

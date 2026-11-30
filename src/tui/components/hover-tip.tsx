@@ -14,11 +14,15 @@ import { cellWidth } from "../utils/terminal-text";
 import { BadgeTooltip, type TipBadge, type TitledBadge, TitledBadgeTooltip } from "./badge-tooltip";
 import { anchorOf, newTooltipClock, TextTooltip, type TooltipAnchor } from "./tooltip";
 
-/** What a hovered thing explains: a line of text (wrapped), badges in their colors, or badges and what they stand for. */
-export type HoverTipContent =
+/**
+ * What a hovered thing explains: a line of text (wrapped), badges in their colors, or badges and what they stand for;
+ * `hint`, muted below, what a click on it opens (`click to open the Info tab`).
+ */
+export type HoverTipContent = (
   | { text: string }
   | { badges: readonly TipBadge[]; room?: number }
-  | { titled: readonly TitledBadge[] };
+  | { titled: readonly TitledBadge[] }
+) & { hint?: string };
 
 interface HoverTip {
   anchor: TooltipAnchor;
@@ -74,9 +78,15 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
   const badges = () => {
     const current = shown();
     return current && "badges" in current.content
-      ? { anchor: current.anchor, badges: current.content.badges, room: current.content.room }
+      ? {
+          anchor: current.anchor,
+          badges: current.content.badges,
+          room: current.content.room,
+          hint: current.content.hint,
+        }
       : null;
   };
+  const hint = () => shown()?.content.hint;
   const titled = () => {
     const content = shown()?.content;
     return content && "titled" in content ? content.titled : null;
@@ -86,9 +96,19 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
   return (
     <HoverTipContext.Provider value={setTip}>
       {props.children}
-      <TextTooltip anchor={text() === null ? null : (shown()?.anchor ?? null)} text={text() ?? ""} clock={clock} />
+      <TextTooltip
+        anchor={text() === null ? null : (shown()?.anchor ?? null)}
+        text={text() ?? ""}
+        hint={hint()}
+        clock={clock}
+      />
       <BadgeTooltip tip={badges()} clock={clock} />
-      <TitledBadgeTooltip anchor={titled() === null ? null : (shown()?.anchor ?? null)} tips={titled()} clock={clock} />
+      <TitledBadgeTooltip
+        anchor={titled() === null ? null : (shown()?.anchor ?? null)}
+        tips={titled()}
+        hint={hint()}
+        clock={clock}
+      />
     </HoverTipContext.Provider>
   );
 }

@@ -36,6 +36,16 @@ export const anchorOf = (renderable: Renderable): TooltipAnchor => ({
 });
 
 /**
+ * The lines a tooltip's content may take at this anchor: the room below it or above it, whichever is larger, inside the
+ * frame, less its notes (`notes`: what a click opens). At least one: a tooltip always says something.
+ */
+export const tooltipRows = (anchor: TooltipAnchor, screenHeight: number, notes = 0): number =>
+  Math.max(1, Math.max(screenHeight - anchor.y - 1, anchor.y) - 2 - notes);
+
+/** What a cut tooltip says it left out, muted under what it shows. */
+export const moreNote = (count: number, unit = ""): string => `and ${count} more${unit ? ` ${unit}` : ""}`;
+
+/**
  * A small framed box under what it explains, drawn on the root (a Portal), so no row or scroll box around the anchor
  * cuts it off. It starts in the anchor's column, moves left to stay on the screen, and opens above the anchor when
  * there is no room below. Its content is the caller's, `width` × `height` cells, with a column of padding on each side.
@@ -49,10 +59,13 @@ export function Tooltip(
     height: number;
     /** Shared with the tooltips it hands over to; its own otherwise. */
     clock?: TooltipClock;
+    /** Muted lines under the content, each its own: what it left out (`and 4 more`), what a click opens. */
+    notes?: readonly string[];
     children: JSX.Element;
   }>,
 ) {
   const settings = useTooltipSettings();
+  const t = useT();
   const [open, setOpen] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const clock = props.clock ?? newTooltipClock();
@@ -89,8 +102,19 @@ export function Tooltip(
     // refs has a tooltip.
     <Show when={open() && settings.enabled() && props.anchor}>
       {anchor => (
-        <TooltipBox anchor={anchor()} width={props.width} height={props.height}>
+        <TooltipBox
+          anchor={anchor()}
+          width={Math.max(props.width, ...(props.notes ?? []).map(cellWidth))}
+          height={props.height + (props.notes?.length ?? 0)}
+        >
           {props.children}
+          <For each={props.notes}>
+            {note => (
+              <text fg={t().foregroundMuted} wrapMode="none">
+                {note}
+              </text>
+            )}
+          </For>
         </TooltipBox>
       )}
     </Show>
@@ -99,23 +123,32 @@ export function Tooltip(
 
 /**
  * A tooltip of plain text, whole: wrapped at spaces into lines at most `room` columns wide (60 by default), or what the
- * screen holds inside the frame and its padding.
+ * screen holds inside the frame and its padding. More lines than the screen holds at its anchor: those that fit, then
+ * `and N more lines`. `hint` says, muted below, what a click opens.
  */
 export function TextTooltip(
-  props: Readonly<{ anchor: TooltipAnchor | null; text: string; room?: number; clock?: TooltipClock }>,
+  props: Readonly<{ anchor: TooltipAnchor | null; text: string; room?: number; hint?: string; clock?: TooltipClock }>,
 ) {
   const t = useT();
   const dimensions = useTerminalDimensions();
-  const lines = createMemo(() => wrapWords(props.text, Math.min(props.room ?? 60, dimensions().width - 4)));
+  const layout = createMemo(() => {
+    const all = wrapWords(props.text, Math.min(props.room ?? 60, dimensions().width - 4));
+    const hint = props.hint ? [props.hint] : [];
+    const rows = props.anchor ? tooltipRows(props.anchor, dimensions().height, hint.length) : all.length;
+    if (all.length <= rows) return { lines: all, notes: hint };
+    const lines = all.slice(0, Math.max(1, rows - 1));
+    return { lines, notes: [moreNote(all.length - lines.length, "lines"), ...hint] };
+  });
   return (
     <Tooltip
       clock={props.clock}
       anchor={props.anchor}
-      width={lines().reduce((width, line) => Math.max(width, cellWidth(line)), 0)}
-      height={lines().length}
+      width={layout().lines.reduce((width, line) => Math.max(width, cellWidth(line)), 0)}
+      height={layout().lines.length}
+      notes={layout().notes}
     >
       <box flexDirection="column">
-        <For each={lines()}>
+        <For each={layout().lines}>
           {line => (
             <text fg={t().foreground} wrapMode="none">
               {line}

@@ -1,3 +1,4 @@
+import { INFO_TAB, STASHES_TAB } from "../../core/app-state";
 import type { Commit, CommitDetail, UncommittedDetail } from "../../core/git/types";
 import { isUncommittedHash } from "../../core/git/types";
 import type { ProviderView } from "../../core/provider-model";
@@ -79,4 +80,21 @@ export function getAvailableTabs(input: TabAvailabilityInput): DetailTab[] {
   tabs.push("info");
 
   return tabs;
+}
+
+/** A detail tab's name as its tab bar shows it, without a count: `Info`, `Pull requests`. */
+export function detailTabName(providers: ProviderSet, tab: string): string {
+  if (tab === INFO_TAB) return "Info";
+  if (tab === STASHES_TAB) return "Stashes";
+  const provider = providers.providerOfTab(tab);
+  return (provider && providers.tabsOf(provider.id).find(each => each.id === tab)?.label) || tab;
+}
+
+/**
+ * What a click on a badge or a column's counts opens, for its tooltip: `click to open the Info tab`; with an entry
+ * picked, `click to open it in the Pull requests tab`.
+ */
+export function opensHint(providers: ProviderSet, opens: Readonly<{ tab: string; entry?: string }>): string {
+  const name = detailTabName(providers, opens.tab);
+  return opens.entry ? `click to open it in the ${name} tab` : `click to open the ${name} tab`;
 }

@@ -67,7 +67,7 @@ export function SnykCountsColumn(props: Readonly<SnykGraphColumnProps>) {
   return (
     <StatusChips
       chips={props.scan ? severityChips(t(), props.scan) : []}
-      clickable
+      opens={SNYK_ID}
       width={props.width}
       paddingRight={2}
       active={props.active}

@@ -6,7 +6,7 @@ import { cellWidth } from "../utils/terminal-text";
 import { truncateName } from "../utils/truncate";
 import { wrapWords } from "../utils/wrap-words";
 import Badge from "./badge";
-import { Tooltip, type TooltipAnchor, type TooltipClock } from "./tooltip";
+import { moreNote, Tooltip, type TooltipAnchor, type TooltipClock, tooltipRows } from "./tooltip";
 
 /** A badge as a tooltip shows it: its name, and its color as `Badge` takes it. */
 export interface TipBadge {
@@ -26,11 +26,14 @@ export interface BadgeTip {
   anchor: TooltipAnchor;
   badges: readonly TipBadge[];
   room?: number;
+  /** What a click opens, muted below. */
+  hint?: string;
 }
 
 /**
  * A tooltip of badges, in their colors and order, whole (up to its room): side by side in lines `room` columns wide,
- * a line between two lines of badges, as between the command bar's rows.
+ * a line between two lines of badges, as between the command bar's rows. More lines than the screen holds at its
+ * anchor: those that fit, then `and N more`.
  */
 export function BadgeTooltip(
   props: Readonly<{
@@ -44,18 +47,23 @@ export function BadgeTooltip(
   /**
    * The longest name: what the screen holds inside the frame (its border and padding, 4) and the badge's own padding
    * (2). `room` only decides where badges wrap: one longer than a line has a line of its own, whole. Read from the
-   * renderer when the tooltip changes, not tracked: every row with refs has one, and tracking would listen to resizes.
+   * renderer when the tooltip changes, not tracked: the screen's size matters only as it opens.
    */
   const longest = () => Math.max(8, renderer.width - 6);
   const layout = createMemo(() => {
-    const badges = props.tip?.badges ?? [];
+    const tip = props.tip;
+    const badges = tip?.badges ?? [];
     const names = badges.map(badge => truncateName(badge.name, longest()));
     const wrapped = wrapBadges(names, room(), cellWidth);
     let next = 0;
-    return {
-      width: wrapped.width,
-      lines: wrapped.lines.map(line => line.map(() => badges[next++] as TipBadge)),
-    };
+    const all = wrapped.lines.map(line => line.map(() => badges[next++] as TipBadge));
+    const hint = tip?.hint ? [tip.hint] : [];
+    // Each line of badges and the line after it, but the last's; with a note for what is left out.
+    const rows = tip ? tooltipRows(tip.anchor, renderer.height, hint.length) : 0;
+    if (all.length * 2 - 1 <= rows) return { width: wrapped.width, lines: all, notes: hint };
+    const lines = all.slice(0, Math.max(1, Math.floor(rows / 2)));
+    const shown = lines.reduce((sum, line) => sum + line.length, 0);
+    return { width: wrapped.width, lines, notes: [moreNote(badges.length - shown), ...hint] };
   });
   return (
     <Tooltip
@@ -63,6 +71,7 @@ export function BadgeTooltip(
       anchor={props.tip?.anchor ?? null}
       width={layout().width}
       height={Math.max(0, layout().lines.length * 2 - 1)}
+      notes={layout().notes}
     >
       <box flexDirection="column" gap={1}>
         <For each={layout().lines}>
@@ -100,13 +109,16 @@ export interface TitledBadge {
 
 /**
  * A tooltip of badges that say what they stand for (a pull request's, or a `+N`'s pull requests): each its line, then
- * its title wrapped within `room` columns (60 by default) or the widest line's, a blank line between two.
+ * its title wrapped within `room` columns (60 by default) or the widest line's, a blank line between two. More than
+ * the screen holds at its anchor: those that fit (the first at least, its title cut), then `and N more`.
  */
 export function TitledBadgeTooltip(
   props: Readonly<{
     anchor: TooltipAnchor | null;
     tips: readonly TitledBadge[] | null;
     room?: number;
+    /** What a click opens, muted below. */
+    hint?: string;
     clock?: TooltipClock;
   }>,
 ) {
@@ -124,19 +136,32 @@ export function TitledBadgeTooltip(
     // A title takes the width of the widest line of badges, when that is wider than `room`, up to what the screen
     // holds inside the frame and its padding.
     const titleRoom = Math.min(Math.max(room(), ...tips.map(tip => lineWidth(tip.line))), renderer.width - 4);
-    const entries = tips.map(tip => ({ line: tip.line, title: tip.title ? wrapWords(tip.title, titleRoom) : [] }));
+    const all = tips.map(tip => ({ line: tip.line, title: tip.title ? wrapWords(tip.title, titleRoom) : [] }));
+    const heightOf = (entries: typeof all) =>
+      entries.reduce((sum, entry) => sum + 1 + entry.title.length, Math.max(0, entries.length - 1));
+    const hint = props.hint ? [props.hint] : [];
+    const rows = props.anchor ? tooltipRows(props.anchor, renderer.height, hint.length) : heightOf(all);
+    let entries = all;
+    let notes = hint;
+    if (heightOf(all) > rows) {
+      // With the note for what is left out: as many whole as fit, the first anyway, its title cut to the room.
+      const room = all.length > 1 ? rows - 1 : rows;
+      let count = 1;
+      while (count < all.length && heightOf(all.slice(0, count + 1)) <= room) count++;
+      entries = all.slice(0, count);
+      const [first] = entries;
+      if (count === 1 && first) entries = [{ ...first, title: first.title.slice(0, Math.max(0, room - 1)) }];
+      notes = all.length > count ? [moreNote(all.length - count), ...hint] : hint;
+    }
     const widths = entries.flatMap(entry => [lineWidth(entry.line), ...entry.title.map(cellWidth)]);
-    return {
-      entries,
-      width: Math.max(0, ...widths),
-      height: entries.reduce((sum, entry) => sum + 1 + entry.title.length, Math.max(0, entries.length - 1)),
-    };
+    return { entries, notes, width: Math.max(0, ...widths), height: heightOf(entries) };
   });
   return (
     <Tooltip
       anchor={props.tips?.length ? props.anchor : null}
       width={layout().width}
       height={layout().height}
+      notes={layout().notes}
       clock={props.clock}
     >
       <box flexDirection="column" gap={1}>

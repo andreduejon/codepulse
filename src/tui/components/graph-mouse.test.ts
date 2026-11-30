@@ -840,7 +840,9 @@ test("refs and the provider's names each show at most three badges, then a +N in
       await setup.renderOnce();
     };
     await hover(0);
-    expect(lines()[y + 2]).toContain("│  v1.2.0   origin/main  │");
+    expect(lines()[y + 2]).toMatch(/│ {2}v1\.2\.0 {3}origin\/main +│/);
+    // What a click opens, muted below: they all open the Info tab.
+    expect(lines()[y + 3]).toContain("│ click to open the Info tab │");
     // The row stays hovered under its badge.
     expect(spans().find(span => span.text.includes("Visible"))?.bg).toEqual(
       RGBA.fromHex(themes["catppuccin-mocha"].backgroundElement),
@@ -849,7 +851,7 @@ test("refs and the provider's names each show at most three badges, then a +N in
     await setup.renderOnce();
     expect(setup.captureCharFrame()).not.toContain("origin/main");
     await hover(1);
-    expect(lines()[y + 2]).toContain("│  qa   uat  │");
+    expect(lines()[y + 2]).toMatch(/│ {2}qa {3}uat +│/);
   } finally {
     setup.renderer.destroy();
   }
