@@ -2,14 +2,20 @@
 
 import { jenkinsProvider } from "../../../core/jenkins/definition";
 import { jenkinsEvents } from "../../../core/jenkins/events";
+import { JENKINS_ID } from "../../../core/jenkins/id";
 import type { JenkinsFailedTest, JenkinsJob, JenkinsRun } from "../../../core/jenkins/types";
 import { providerModule } from "../module";
+import { ciGraphColumns } from "../shared/ci-columns";
+import { runMark } from "../shared/detail-legend";
 import { type JenkinsDetailSource, jenkinsDetail } from "./detail-entry";
 import { JENKINS_HELP } from "./help";
 import { JENKINS_LEGEND } from "./legend";
 import { jenkinsBuildLogTarget, jenkinsTestFailureTarget } from "./log-target";
 import { buildJenkinsProviderItems } from "./menu-items";
 import { useJenkinsCI } from "./use-jenkins-ci";
+
+/** The CI columns, a stopped build named as Jenkins does: aborted; a click on a commit's counts opens its builds. */
+export const JENKINS_GRAPH_COLUMNS = ciGraphColumns("aborted", JENKINS_ID);
 
 export const jenkinsModule = providerModule({
   definition: jenkinsProvider,
@@ -34,6 +40,7 @@ export const jenkinsModule = providerModule({
       refresh: jenkins.refresh,
       heldEvents: app => jenkinsEvents(app, jenkins.heldEntries()),
       detailSource,
+      graphColumns: JENKINS_GRAPH_COLUMNS,
     };
   },
   colors: theme => ({ bg: theme.jenkinsBg, fg: theme.jenkinsFg }),
@@ -42,4 +49,6 @@ export const jenkinsModule = providerModule({
   detailEntries: { [jenkinsProvider.id]: jenkinsDetail },
   help: JENKINS_HELP,
   legend: JENKINS_LEGEND,
+  // How a build ended; a cancelled one is `aborted` in Jenkins.
+  eventMark: event => event.status && runMark(event.status, "aborted"),
 });

@@ -1,12 +1,15 @@
+import type { MouseEvent, Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
 import type { DebugEventSource } from "../../../core/debug-events";
 import { categorize } from "../../../core/status";
 import { createRememberedSignal, type DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
+import { useHoverTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { formatRelativeDate } from "../../utils/date";
+import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { statusIcon } from "../../utils/status-icon";
+import { type CancelledWord, runStatusWord } from "./detail-legend";
 import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "./detail-rows";
 import { useDetailTree } from "./detail-tree";
 import { type RowShortcut, useOpenRowShortcut } from "./open-row";
@@ -201,10 +204,14 @@ export interface ProviderRunTreeProps<TRaw, TJobRaw> {
    */
   targetRunId?: string;
   targetColor?: string;
+  /** How a stopped run's mark reads under the mouse, as the tab's legend says it (`cancelled` by default). */
+  cancelled?: CancelledWord;
 }
 
 export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreeProps<TRaw, TJobRaw>>) {
   const t = useT();
+  /** A run's or job's age shows its full date and time under the mouse. */
+  const hoverTip = useHoverTip();
   const STATUS_COL_WIDTH = 2;
   // What the user opened and what loaded for it, per commit: kept in the memory when there is one.
   const dataKey = () => props.dataKey;
@@ -262,6 +269,9 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     });
 
   const statusMark = (status: string, conclusion: string | null) => statusIcon(categorize(status, conclusion));
+  /** A mark under the mouse: its status in words, as the tab's legend says it. */
+  const hoverMark = (target: Renderable | null, status: string, conclusion: string | null) =>
+    hoverTip(target, { text: runStatusWord(categorize(status, conclusion), props.cancelled ?? "cancelled") });
   /** When the last of these jobs ended: an earlier attempt's age. */
   const lastFinished = (jobs: readonly ProviderTreeJob<TJobRaw>[]) =>
     jobs.reduce<string | null>(
@@ -433,8 +443,10 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     );
   };
 
-  // Auto refresh replaces the runs: an expanded run whose status moved reloads its jobs and steps. If its jobs are
-  // still loading, they load again once that request settles (its answer may predate the change).
+  // Auto refresh replaces the runs: an expanded run whose status moved reloads its jobs and steps, and so does one still
+  // running on every refresh (a Jenkins build's status line stays the same while it runs: its end is its start until
+  // it ends, so its next stage would never show). If its jobs are still loading, they load again once that request
+  // settles (its answer may predate the change).
   const runSignatures = opened.runSignatures;
   createEffect(() => {
     const runs = props.runs;
@@ -443,7 +455,8 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
         const signature = `${run.status}:${run.conclusion}:${run.updatedAt}`;
         const previous = runSignatures.get(run.id);
         runSignatures.set(run.id, signature);
-        if (previous === undefined || previous === signature || !expandedRuns().has(run.id)) continue;
+        if (previous === undefined || !expandedRuns().has(run.id)) continue;
+        if (previous === signature && run.status === "completed") continue;
         if (loadingRuns().has(run.id)) reloadAfterLoad.add(run.id);
         else if (loadedRuns().has(run.id)) void loadJobsForRun(run);
       }
@@ -701,15 +714,28 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                   fg={runTextColor()}
                 />
                 <box flexShrink={0} width={1} />
-                <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
+                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
+                <text
+                  selectable={!props.mouseEnabled}
+                  flexShrink={0}
+                  wrapMode="none"
+                  fg={t().foregroundMuted}
+                  onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: formatDateTime(run.updatedAt) })}
+                  onMouseOut={() => hoverTip(null)}
+                >
                   {relTime().padStart(rightInfoWidth())}
                 </text>
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only names the mark's status. */}
+                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
                 <text
                   selectable={!props.mouseEnabled}
                   flexShrink={0}
                   width={STATUS_COL_WIDTH}
                   wrapMode="none"
                   fg={color()}
+                  onMouseOver={(event: MouseEvent) => hoverMark(event.target, run.status, run.conclusion)}
+                  onMouseOut={() => hoverTip(null)}
                 >
                   {statusMark(run.status, run.conclusion).padStart(STATUS_COL_WIDTH)}
                 </text>
@@ -787,12 +813,16 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                             active={isJobCursored()}
                             fg={jobTextColor()}
                           />
+                          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only names the mark's status. */}
+                          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
                           <text
                             selectable={!props.mouseEnabled}
                             flexShrink={0}
                             width={STATUS_COL_WIDTH}
                             wrapMode="none"
                             fg={jobColor()}
+                            onMouseOver={(event: MouseEvent) => hoverMark(event.target, job.status, job.conclusion)}
+                            onMouseOut={() => hoverTip(null)}
                           >
                             {statusMark(job.status, job.conclusion).padStart(STATUS_COL_WIDTH)}
                           </text>
@@ -814,7 +844,18 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                                     {stepConnector()}
                                   </text>
                                   <ScrollingLabel text={step.name} active={false} fg={t().foregroundMuted} />
-                                  <text flexShrink={0} width={STATUS_COL_WIDTH} wrapMode="none" fg={stepColor()}>
+                                  {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only names the mark's status. */}
+                                  {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
+                                  <text
+                                    flexShrink={0}
+                                    width={STATUS_COL_WIDTH}
+                                    wrapMode="none"
+                                    fg={stepColor()}
+                                    onMouseOver={(event: MouseEvent) =>
+                                      hoverMark(event.target, step.status, step.conclusion)
+                                    }
+                                    onMouseOut={() => hoverTip(null)}
+                                  >
                                     {statusMark(step.status, step.conclusion).padStart(STATUS_COL_WIDTH)}
                                   </text>
                                 </box>
@@ -934,20 +975,38 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                             active={isAttemptCursored()}
                             fg={isAttemptCursored() ? t().accent : t().foreground}
                           />
+                          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
+                          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
                           <text
                             selectable={!props.mouseEnabled}
                             flexShrink={0}
                             wrapMode="none"
                             fg={t().foregroundMuted}
+                            onMouseOver={(event: MouseEvent) =>
+                              hoverTip(
+                                event.target,
+                                (() => {
+                                  const at = finished();
+                                  return at ? { text: formatDateTime(at) } : null;
+                                })(),
+                              )
+                            }
+                            onMouseOut={() => hoverTip(null)}
                           >
                             {(finished() ? formatRelativeDate(finished() ?? "") : "").padStart(rightInfoWidth())}
                           </text>
+                          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only names the mark's status. */}
+                          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
                           <text
                             selectable={!props.mouseEnabled}
                             flexShrink={0}
                             width={STATUS_COL_WIDTH}
                             wrapMode="none"
                             fg={statusColor(t(), categorize(status().status, status().conclusion))}
+                            onMouseOver={(event: MouseEvent) =>
+                              hoverMark(event.target, status().status, status().conclusion)
+                            }
+                            onMouseOut={() => hoverTip(null)}
                           >
                             {statusMark(status().status, status().conclusion).padStart(STATUS_COL_WIDTH)}
                           </text>
@@ -980,12 +1039,18 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                                     active={isJobCursored()}
                                     fg={isJobCursored() ? t().accent : t().foreground}
                                   />
+                                  {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only names the mark's status. */}
+                                  {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
                                   <text
                                     selectable={!props.mouseEnabled}
                                     flexShrink={0}
                                     width={STATUS_COL_WIDTH}
                                     wrapMode="none"
                                     fg={statusColor(t(), categorize(job.status, job.conclusion))}
+                                    onMouseOver={(event: MouseEvent) =>
+                                      hoverMark(event.target, job.status, job.conclusion)
+                                    }
+                                    onMouseOut={() => hoverTip(null)}
                                   >
                                     {statusMark(job.status, job.conclusion).padStart(STATUS_COL_WIDTH)}
                                   </text>

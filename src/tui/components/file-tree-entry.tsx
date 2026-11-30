@@ -1,7 +1,8 @@
-import { MouseButton, type Renderable } from "@opentui/core";
+import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import { useT } from "../hooks/use-t";
 import type { FileTreeRow } from "../utils/file-tree";
+import { useCutTip } from "./hover-tip";
 
 interface FileTreeEntryProps {
   /** The row data from flattenFileTree. */
@@ -41,6 +42,7 @@ interface FileTreeEntryProps {
  */
 export function FileTreeEntry(props: FileTreeEntryProps) {
   const t = useT();
+  const cutTip = useCutTip();
   const [hovered, setHovered] = createSignal(false);
 
   return (
@@ -82,6 +84,8 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
 
       {/* File/directory name (with banner scroll when cursored + overflow) */}
       <box flexGrow={1}>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!props.mouseEnabled}
           fg={
@@ -95,6 +99,8 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
           }
           wrapMode="none"
           truncate={props.scrolledName == null}
+          onMouseOver={(event: MouseEvent) => cutTip.over(event.target, props.row.name)}
+          onMouseOut={() => cutTip.out()}
         >
           {props.scrolledName ?? props.row.name}
         </text>

@@ -5,9 +5,8 @@ import { isOpenShiftWarningEvent, openShiftEvents } from "../../../core/openshif
 import { OPENSHIFT_EVENTS_TAB } from "../../../core/openshift/id";
 import type { OpenShiftResource } from "../../../core/openshift/types";
 import type { TabNotice } from "../../app/app-tab-notice";
-import { statusIcon } from "../../utils/status-icon";
 import { providerModule } from "../module";
-import { statusColor } from "../shared/status";
+import { runMark } from "../shared/detail-legend";
 import { type OpenShiftDetailSource, openshiftDetail, openshiftEventsDetail } from "./detail-entry";
 import { OPENSHIFT_GRAPH_COLUMNS } from "./graph-columns";
 import { OPENSHIFT_HELP } from "./help";
@@ -97,8 +96,7 @@ export const openShiftModule = providerModule({
   legend: [...OPENSHIFT_LEGEND, OPENSHIFT_WARNING_LEGEND],
   // A saved warning: the `!` its resource shows in the Resources tab. A build: how it ended.
   eventMark: event => {
-    if (isOpenShiftWarningEvent(event)) return { icon: "!", color: theme => theme.warning };
-    const status = event.status;
-    return status && { icon: statusIcon(status), color: theme => statusColor(theme, status) };
+    if (isOpenShiftWarningEvent(event)) return { icon: "!", color: theme => theme.warning, word: "warning" };
+    return event.status && runMark(event.status, "cancelled");
   },
 });

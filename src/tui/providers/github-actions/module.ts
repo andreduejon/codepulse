@@ -2,17 +2,17 @@
 
 import { githubProvider } from "../../../core/github/definition";
 import { githubEvents, githubPullEventKind, githubPullEvents } from "../../../core/github/events";
-import { GITHUB_PULLS_TAB } from "../../../core/github/id";
+import { GITHUB_ID, GITHUB_PULLS_TAB } from "../../../core/github/id";
 import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
-import { statusIcon } from "../../utils/status-icon";
 import { providerModule } from "../module";
-import { CI_GRAPH_COLUMNS } from "../shared/ci-columns";
-import { statusColor } from "../shared/status";
+import { ciGraphColumns } from "../shared/ci-columns";
+import { runMark } from "../shared/detail-legend";
 import { type GitHubDetailSource, githubDetail, githubPullsDetail } from "./detail-entry";
 import { GITHUB_HELP } from "./help";
-import { GITHUB_LEGEND, PULLS_LEGEND, pullMark } from "./legend";
+import { GITHUB_LEGEND, PULLS_LEGEND, pullMark, pullWord } from "./legend";
 import { githubJobLogTarget } from "./log-target";
 import { buildGitHubProviderItems } from "./menu-items";
+import { pullRequestRefs } from "./pull-refs";
 import { useGitHubCI } from "./use-github-ci";
 
 export const githubModule = providerModule({
@@ -42,15 +42,11 @@ export const githubModule = providerModule({
         ...githubPullEvents(app, github.heldPullRequests()),
       ],
       detailSource,
-      // The CI columns, and after a commit's refs a chip per pull request whose branch points at it: its number only, the
-      // rest is in the Pull requests tab; a draft's and a merged or closed one's muted.
+      // The CI columns, and after a commit's refs a chip per pull request whose branch points at it.
+      // Its runs' counts open the runs tab (beside Pull requests).
       graphColumns: {
-        ...CI_GRAPH_COLUMNS,
-        refs: sha => [
-          ...github.pullRequestsAt(sha).map(pr => ({ name: `PR #${pr.number}`, muted: pr.draft, whole: true })),
-          // Merged or closed recently: muted, so the Pull requests tab's other rows are found too (the tab says which).
-          ...github.closedPullRequestsAt(sha).map(pr => ({ name: `PR #${pr.number}`, muted: true, whole: true })),
-        ],
+        ...ciGraphColumns("cancelled", GITHUB_ID),
+        refs: sha => pullRequestRefs(github.pullRequestsAt(sha), github.closedPullRequestsAt(sha)),
       },
     };
   },
@@ -70,7 +66,12 @@ export const githubModule = providerModule({
   // A pull request opened: ◀, muted for a draft (its status `skipped`). Merged and closed, and every run: how it ended.
   eventMark: event => {
     const status = event.status;
-    if (githubPullEventKind(event) === "opened") return pullMark("open", status === "skipped");
-    return status && { icon: statusIcon(status), color: theme => statusColor(theme, status) };
+    const kind = githubPullEventKind(event);
+    if (kind === "opened") {
+      const draft = status === "skipped";
+      return { ...pullMark("open", draft), word: pullWord("open", draft) };
+    }
+    if (kind) return { ...pullMark(kind), word: pullWord(kind) };
+    return status && runMark(status, "cancelled");
   },
 });

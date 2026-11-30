@@ -89,6 +89,8 @@ export function JenkinsDetailTab(props: Readonly<JenkinsDetailTabProps>) {
 
   return (
     <ProviderRunTree
+      // Its legend says aborted, as Jenkins does.
+      cancelled="aborted"
       mouseEnabled={props.mouseEnabled}
       onMouseFocus={props.onMouseFocus}
       runs={runs()}

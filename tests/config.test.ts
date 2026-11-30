@@ -43,7 +43,7 @@ function makeRepoConfig(name: string, repoPath: string, repoConfig: Record<strin
 }
 
 afterEach(() => {
-  rmSync(TEST_ROOT, { recursive: true, force: true });
+  rmSync(TEST_ROOT, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe("provider defaults", () => {
@@ -1143,6 +1143,28 @@ describe("auto fast-forward", () => {
     const { config, warnings } = loadConfig(repoPath, invalid, PROVIDERS);
     expect(config.autoFastForward).toBeUndefined();
     expect(warnings).toEqual([expect.stringContaining('"autoFastForward" must be a boolean')]);
+  });
+});
+
+describe("tooltips", () => {
+  test("are on with a 250 ms delay by default, round-trip per repository, and a wrong value is ignored with a warning", () => {
+    expect(defaultConfig(PROVIDERS).tooltips).toBe(true);
+    expect(defaultConfig(PROVIDERS).tooltipDelayMs).toBe(250);
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("tooltips", repoPath, {});
+    expect(writeConfig({ tooltips: false, tooltipDelayMs: 0 }, repoPath, configPath)).toBe(true);
+    expect(loadConfig(repoPath, configPath, PROVIDERS)).toEqual({
+      config: { tooltips: false, tooltipDelayMs: 0 },
+      warnings: [],
+    });
+    const invalid = makeRepoConfig("tooltips-invalid", repoPath, { tooltips: "no", tooltipDelayMs: -5 });
+    const { config, warnings } = loadConfig(repoPath, invalid, PROVIDERS);
+    expect(config.tooltips).toBeUndefined();
+    expect(config.tooltipDelayMs).toBeUndefined();
+    expect(warnings).toEqual([
+      expect.stringContaining('"tooltips" must be a boolean'),
+      expect.stringContaining('"tooltipDelayMs" must be a non-negative number'),
+    ]);
   });
 });
 

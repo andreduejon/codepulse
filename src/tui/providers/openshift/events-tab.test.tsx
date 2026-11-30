@@ -8,6 +8,8 @@ import { type OpenShiftWarning, warningTarget } from "../../../core/openshift/wa
 import { createDetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import type { OpenShiftDetailSource } from "./detail-entry";
+import { openshiftEventsDetail } from "./detail-entry";
 import { OpenShiftEventsTab } from "./events-tab";
 import { namespaceKey, reasonKey } from "./events-tree";
 
@@ -306,7 +308,7 @@ test("a build OpenShift pruned says (cached), muted, and opens in full from the 
   }
 });
 
-test("Normal events the cluster lists now follow the warnings, in the text color, and count in the total", async () => {
+test("Normal events the cluster lists now follow the warnings, in the pass color, and count in the total", async () => {
   const t = await renderEventsTab([warning({ id: "event-1" })], {
     normal: [
       warning({ id: "pulled", reason: "Pulled", message: "Container image already present", lastSeen: minutesAgo(1) }),
@@ -323,7 +325,7 @@ test("Normal events the cluster lists now follow the warnings, in the text color
       "└─ shop-api-7d9f8-x2k4q 1m ago",
     ]);
     expect(t.fgOf("BackOff")).toEqual(RGBA.fromHex(t.theme.warning));
-    expect(t.fgOf("Pulled")).toEqual(RGBA.fromHex(t.theme.foreground));
+    expect(t.fgOf("Pulled")).toEqual(RGBA.fromHex(t.theme.success));
     // Never (cached) while listed, though no warning list holds its uid.
     expect(t.frame()).not.toContain("(cached)");
   } finally {
@@ -425,4 +427,35 @@ test("the Dashboard's warning under a closed reason or namespace opens them to s
   } finally {
     t.renderer.destroy();
   }
+});
+
+test("the legend names the colors of the reasons the tab shows: failure, warning, normal, and over (only in the cache)", () => {
+  const crash: OpenShiftFailure = {
+    ...warning({ id: "status:crash", reason: "CrashLoopBackOff", lastSeen: null }),
+    status: "waiting",
+  };
+  const legend = (data: Partial<OpenShiftCommitData> | null, cached: readonly string[] = []) =>
+    openshiftEventsDetail
+      .legend(
+        {
+          getCommitData: () => (data ? { sha: SHA, namespaces: [], warnings: [], ...data } : null),
+          warningIsCached: entry => cached.includes(entry.id),
+        } as OpenShiftDetailSource,
+        SHA,
+      )
+      ?.map(([markers, label]) => `${markers.map(([marker]) => marker).join("")} ${label}`) ?? null;
+  expect(
+    legend(
+      {
+        failures: [crash],
+        warnings: [warning({ id: "event-1" }), warning({ id: "old", reason: "Unhealthy" })],
+        normalEvents: [warning({ id: "pulled", reason: "Pulled" })],
+      },
+      ["old"],
+    ),
+  ).toEqual(["■ failure", "■ warning", "■ normal", "■ only in the cache"]);
+  // Only what a row shows: a commit with warnings alone explains the warning color.
+  expect(legend({ warnings: [warning({ id: "event-1" })] })).toEqual(["■ warning"]);
+  expect(legend({ warnings: [] })).toBeNull();
+  expect(legend(null)).toBeNull();
 });

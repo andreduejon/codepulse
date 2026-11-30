@@ -2,13 +2,13 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                      Actions                       Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev   PR #124   PR #125  feat(api): export request…   2             running            Reload commit
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    2             running            Reload commit
     │                                                                                                                                         total workflow runs                                    1
     █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            └─ ▾ CI #812  attempt 2                        51m ago ✗
     │                                                                                                                                            ├─ build                                            ✓
-    █                           3447db9   v0.42.0   main   origin/ma…   PR #122   +2  docs: rewrite the R…   2             28m ago               ├─ test                                             ✗
+    █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   2             28m ago               ├─ test                                             ✗
     │                                                                                                                                            │  ├─ Set up job                                    ✓
-    │ █                         6adc455   feature/payme…   origin/featur…   PR #123  wip(payments): retry…   1             4h ago                │  ├─ Checkout                                      ✓
+    │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   1             4h ago                │  ├─ Checkout                                      ✓
     │ │                                                                                                                                          │  ├─ Install dependencies                          ✓
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a   1             51m ago               │  ├─ Run tests                                     ✗
     │                                                                                                                                            │  ├─ Upload coverage                               –
@@ -53,9 +53,9 @@
     │                                                                                                                                         total builds                                           1
     █                           e6209dd  feat(api): add a health endpoint                                    1             46m ago            └─ ▾ main #41                                   2h ago ✗
     │                                                                                                                                            ├─ Checkout                                         ✓
-    █                           3447db9   v0.42.0   main   origin/…   origin/…   +1  docs: rewrite the RE…   1             29m ago               ├─ Build                                            ✓
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new cart …   1             29m ago               ├─ Build                                            ✓
     │                                                                                                                                            ├─ Unit tests                                       ✗
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…   1             5h ago                ├─ Publish image to the internal registry           –
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types   1             5h ago                ├─ Publish image to the internal registry           –
     │ │                                                                                                                                          └─ Tests                                            ✗
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a   1             2h ago                   ├─ PaymentServiceTest › refundsTwice
     │                                                                                                                                               ├─ RetryPolicyTest › givesUpAfterThreeRetriesWh…
@@ -100,9 +100,9 @@
     │                                                                                                                                         total resources                                        4
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······            └─ ▾ shop-dev                                          4
     │                                                                                                                                            ├─ Deployments
-    █                           3447db9   v0.42.0   main   origin/…   shop-pr…   +2  docs: rewrite the RE…   5             ·······               │  └─ shop-api                                      ●
+    █                           3447db9   main   +3   shop-prod  docs: rewrite the README for the new car…   5             ·······               │  └─ shop-api                                      ●
     │                                                                                                                                            ├─ Pods
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  ·······        ·······               │  ├─ shop-api-7d9f8-r2m4p                          ✓
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  ·······        ·······               │  ├─ shop-api-7d9f8-r2m4p                          ✓
     │ │                                                                                                                                          │  └─ shop-api-7d9f8-pull9                          ●
     █─╯                         64ddc8a   shop-test  feat(payments): retry failed payments with exponenti…   5   1   3      8   8   5            └─ Builds
     │                                                                                                                                               └─ shop-api-44                                   ✓
@@ -147,9 +147,9 @@
     │                                                                                                                                         total events                                          21
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······            ├─ ▾ shop-dev                                          5
     │                                                                                                                                         │  ├─ ▾ DockerBuildFailed                              1
-    █                           3447db9   v0.42.0   main   origin/…   shop-pr…   +2  docs: rewrite the RE…   5             ·······            │  │  └─ shop-api-41                              Failed
+    █                           3447db9   main   +3   shop-prod  docs: rewrite the README for the new car…   5             ·······            │  │  └─ shop-api-41                              Failed
     │                                                                                                                                         │  ├─ ▾ Error                                          1
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  ·······        ·······            │  │  └─ shop-api-41-build            ended docker-build
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  ·······        ·······            │  │  └─ shop-api-41-build            ended docker-build
     │ │                                                                                                                                       │  ├─ ▾ BuildFailed                                    1
     █─╯                         64ddc8a   shop-test  feat(payments): retry failed payments with exponentia   5   1   3      8   8   5         │  │  └─ shop-api-41                              2h ago
     │                                                                                                                                         │  ├─ ▾ FailedMount                                    1
@@ -177,13 +177,13 @@
     │ │ │ │ │                                                                                                                                    ├─ ▾ OOMKilling                                     1
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······               │  └─ shop-api-7d9f8-oom7k                    18m ago
                                                                                                                                                  ├─ ▾ FailedCreate                                   1
-  │                                                                                                                                              │  └─ shop-api-7d9f8                          30m ago
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry          ├─ ▾ ProgressDeadlineExceeded                       1
   │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                             tab Snyk · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                             tab Snyk · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                              ■ failure  ■ warning  ■ normal
 
 
 === shot 5: snyk (200x45) ===
@@ -194,9 +194,9 @@
     │
     █                           e6209dd  feat(api): add a health endpoint                             ·······              ·······
     │
-    █                           3447db9   v0.42.0   main   origin/main   +2  docs: rewrite the READ…   C1   H3   M0   L0   just now
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new…   C1   H3   M0   L0   just now
     │
-    │ █                         6adc455   feature/payment…   origin/feature/…  wip(payments): retry…  ·······              ·······
+    │ █                         6adc455   feature/pa…   origin/fea…  wip(payments): retry policy ty…  ·······              ·······
     │ │
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential back  ·······              ·······
     │

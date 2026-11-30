@@ -1,9 +1,11 @@
+import type { MouseEvent } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, on, Show, untrack } from "solid-js";
 import type { OpenShiftCommitData, OpenShiftResource, OpenShiftStatus } from "../../../core/openshift/types";
 import { isWarnedNow, type OpenShiftWarning } from "../../../core/openshift/warnings";
 import type { StatusCategory } from "../../../core/status";
 import type { DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
+import { useHoverTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { statusIcon } from "../../utils/status-icon";
@@ -12,6 +14,7 @@ import { useDetailTree } from "../shared/detail-tree";
 import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
 import { openShiftConsoleUrl } from "./console";
 import { openShiftStatusColor } from "./graph-columns";
+import { OPENSHIFT_WARNING_WORDS, openShiftStatusWord } from "./legend";
 
 export interface OpenShiftDetailTabProps {
   mouseEnabled?: boolean;
@@ -124,6 +127,8 @@ const newTargetFocus = (): { key: string | null } => ({ key: null });
 
 export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
   const t = useT();
+  /** A mark or `!` under the mouse: what it means, in the legend's words. */
+  const hoverTip = useHoverTip();
   const data = () => props.getCommitData(props.sha);
   const commitLoading = () => props.isLoading?.(props.sha) ?? false;
   const reloadBusy = () => commitLoading() || !!props.loading;
@@ -287,7 +292,12 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
     const key = `${props.sha}\u0000${id}`;
     if (targetFocus.key === key) return;
     // Tracked: a build that arrives later (its commit's data loads after the focus) still gets the cursor, once.
-    const index = flatItems().findIndex(item => item.kind === "resource" && item.resource.id === id);
+    // A resource's id (a Dashboard event), or `namespace:` and its name (its badge in the graph).
+    const index = flatItems().findIndex(
+      item =>
+        (item.kind === "resource" && item.resource.id === id) ||
+        (item.kind === "namespace" && `namespace:${item.namespace}` === id),
+    );
     if (index < 0) return;
     targetFocus.key = key;
     props.setDetailCursorIndex(index);
@@ -331,12 +341,36 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
         <box flexGrow={1} />
         <Show when={warned()}>
           {set => (
-            <text selectable={!props.mouseEnabled} flexShrink={0} width={2} wrapMode="none" fg={t().warning}>
+            // biome-ignore lint/a11y/noStaticElementInteractions: hover only says what the mark means.
+            // biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard.
+            <text
+              selectable={!props.mouseEnabled}
+              flexShrink={0}
+              width={2}
+              wrapMode="none"
+              fg={t().warning}
+              onMouseOver={(event: MouseEvent) =>
+                hoverTip(event.target, set().has(resource.id) ? { text: OPENSHIFT_WARNING_WORDS } : null)
+              }
+              onMouseOut={() => hoverTip(null)}
+            >
               {set().has(resource.id) ? " !" : "  "}
             </text>
           )}
         </Show>
-        <text selectable={!props.mouseEnabled} flexShrink={0} width={2} wrapMode="none" fg={color()}>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only says what the mark means. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
+        <text
+          selectable={!props.mouseEnabled}
+          flexShrink={0}
+          width={2}
+          wrapMode="none"
+          fg={color()}
+          onMouseOver={(event: MouseEvent) =>
+            hoverTip(event.target, { text: openShiftStatusWord(statusCategory(resource.status)) })
+          }
+          onMouseOut={() => hoverTip(null)}
+        >
           {statusMark(resource.status).padStart(2)}
         </text>
       </box>

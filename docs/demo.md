@@ -70,6 +70,7 @@ Steps are separated by spaces or new lines. Quote text with spaces: `wait:"full 
 | `size:WxH` | Resizes, for minimum widths and compact layouts. |
 | `advance` | Moves the world to its next phase. |
 | `click:TEXT` / `click:TEXT#2` / `click:X,Y` | Clicks the middle of the first (or second, up to the 1000th) place the text shows, or a cell (from `0,0`). A `#` inside quotes is part of the text: `click:"CI #812"`. |
+| `dblclick:TEXT` | Double-clicks it: two clicks at once, as `click:` points at it. Two `click:` steps are never one, as each step waits for the screen to settle. |
 | `hover:TEXT` | Moves the mouse over the text. |
 | `scroll:down*5@TEXT` | Scrolls the wheel over the text, or over the middle of the screen without `@`. |
 | `sleep:MS` | Waits a fixed time, for things on a timer (up to 600000), and moves the clock on by that time. |

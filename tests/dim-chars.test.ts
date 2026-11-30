@@ -357,6 +357,37 @@ describe("dimGraphChars", () => {
     expect(result[1].color).toBe(BRIGHT_B); // uses adjacent ─ color (horizontal), not ┴ color (vertical)
   });
 
+  // ── The path turning down ─────────────────────────────────────────
+  // Where the path comes in along a fan-out line and turns down a column, it draws only its own shape, as everywhere:
+  // a curve, not the junction of the lines that join that column there.
+
+  test("the path coming in from the right and turning down draws ╭ in its color, not the junction there", () => {
+    // col 0: ├ ─, col 1: ┼ ─, col 2: ╯ — the path runs from col 2 to col 0, then down col 0.
+    const chars = [gc("├", BRIGHT_A), gc("─", BRIGHT_B), gc("┼", BRIGHT_A), gc("─", BRIGHT_B), gc("╯ ", BRIGHT_B)];
+    const result = dim(chars, {
+      isUncommitted: false,
+      ancestryActive: true,
+      brightColumns: new Set([0]),
+      brightHorizontal: new Set([0, 1, 2]),
+      pathTurnColumn: 0,
+    });
+    expect(result.map(c => c.char).join("")).toBe("╭───╯ ");
+    expect(result[0].color).toBe(BRIGHT_A); // the column's color, as the path below it
+    expect(result[0].bold).toBe(true);
+  });
+
+  test("the path coming in from the left and turning down draws ╮", () => {
+    const chars = [gc("╰", BRIGHT_B), gc("─", BRIGHT_B), gc("┤ ", BRIGHT_A)];
+    const result = dim(chars, {
+      isUncommitted: false,
+      ancestryActive: true,
+      brightColumns: new Set([1]),
+      brightHorizontal: new Set([0, 1]),
+      pathTurnColumn: 1,
+    });
+    expect(result.map(c => c.char).join("")).toBe("╰─╮ ");
+  });
+
   // ── │ at horizontal-bright col stays dimmed ────────────────────────
 
   test("│ at horizontal-bright column stays dimmed (no vertical bright)", () => {

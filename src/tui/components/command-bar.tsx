@@ -1,4 +1,5 @@
-import { type BoxRenderable, MouseButton } from "@opentui/core";
+import type { BoxRenderable } from "@opentui/core";
+import { useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { isUncommittedHash } from "../../core/git/types";
 import type { EventSource, ProviderView } from "../../core/provider-model";
@@ -10,8 +11,10 @@ import type { DashboardState } from "../dashboard/use-dashboard";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import { commandBarPlaceholder, commitCountText, filterBadgeLabel, realCommitCount } from "../utils/command-bar-utils";
-import { groupMembersForRepo, repoDisplayName } from "../utils/group-repos";
+import { fitProjectWindow, groupMembersForRepo, repoDisplayName } from "../utils/group-repos";
+import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
+import { useBadgeTip } from "./hover-tip";
 
 interface CommandBarProps {
   commandBarMode: () => CommandBarMode;
@@ -41,11 +44,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const modules = useProviderModules();
   const providerDisplayName = (view: ProviderView) => state.providers.set.displayName(view);
   const t = useT();
-  const [hoveredProvider, setHoveredProvider] = createSignal<ProviderView | null>(null);
-  const [hoveredMode, setHoveredMode] = createSignal<string | null>(null);
-  const [hoveredSource, setHoveredSource] = createSignal<EventSource | null>(null);
-  const [hoveredProject, setHoveredProject] = createSignal<string | null>(null);
-  const [hoveredCount, setHoveredCount] = createSignal<-1 | 1 | null>(null);
+  const dimensions = useTerminalDimensions();
+  /** A hidden-project count's projects, or a cut branch badge's whole name, in a tooltip. */
+  /** A `◂N`/`N▸`'s hidden projects, or a cut name or term, whole in the app's tooltip. */
+  const hoverBadges = useBadgeTip();
   const [projectWindow, setProjectWindow] = createSignal<{
     members: KnownRepoInfo[];
     currentRepo: string;
@@ -92,25 +94,6 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     if (members.length > 0) return members;
     return [{ path: props.currentRepo, group: props.currentGroup, appName: props.currentAppName }];
   });
-  const visibleProjects = createMemo(() => {
-    const members = projectBadges();
-    if (members.length <= 3) return { leftHidden: 0, repos: members, rightHidden: 0 };
-
-    const currentIdx = Math.max(
-      0,
-      members.findIndex(repo => repo.path === props.currentRepo),
-    );
-    const manual = projectWindow();
-    const start =
-      manual?.members === members && manual.currentRepo === props.currentRepo
-        ? manual.start
-        : Math.min(Math.max(currentIdx - 1, 0), members.length - 3);
-    return {
-      leftHidden: start,
-      repos: members.slice(start, start + 3),
-      rightHidden: members.length - start - 3,
-    };
-  });
   /** The dashboard's providers: each a badge in its knot color, which hides or shows its events. */
   const eventSources = createMemo(() => enabledProviders().filter((view): view is EventSource => view !== "dashboard"));
   /** "23 events", or "20 / 23 events" while a provider is hidden, like the graph's highlighted count. */
@@ -134,41 +117,146 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   });
   /** What the project row's right side takes: the branch badges and the commit count, or the event count. */
   const rightWidth = () => {
-    if (dashboardShown()) return eventCountText().length + 2;
+    // The count, unless it went up beside the modes; each branch badge its name + 2, a column after it.
+    const count = countBesideModes() ? 0 : countWidth();
+    if (dashboardShown()) return count;
     const branches = viewingOtherBranch()
       ? [viewingBranch() ?? "", checkedOutBranch()]
       : checkedOutBranch() || viewingBranch()
         ? [checkedOutBranch() || viewingBranch() || ""]
         : [];
-    return branches.reduce((width, name) => width + name.length + 3, countText().length + 2);
+    return Math.max(
+      0,
+      branches.reduce((width, name) => width + name.length + 3, count === 0 ? -1 : count),
+    );
+  };
+  /** The modes' badges (or the dashboard's providers), one column between them. */
+  const modesWidth = () => {
+    const labels = dashboardShown()
+      ? eventSources().map(source => ` ${providerDisplayName(source)} `)
+      : [
+          " normal ",
+          filterBadgeLabel("search", state.searchQuery()),
+          filterBadgeLabel("path", state.pathFilter()),
+          " ancestry ",
+        ];
+    return labels.reduce((width, label) => width + cellWidth(label), Math.max(0, labels.length - 1));
+  };
+  /** The room right of the modes, in the narrow layout where they have a row of their own. */
+  const besideModes = () => contentWidth() - modesWidth() - 2;
+  /** The count's badge: the commits, or the dashboard's events. */
+  const countWidth = () => (dashboardShown() ? eventCountText().length : countText().length) + 2;
+  /**
+   * In the narrow layout, the count goes up beside the modes (the Dashboard's providers), right-aligned, when it fits
+   * there: it counts what those filters show, and stays in one place between Git and the Dashboard. Its row is left to
+   * where you are, the projects and the branch badges.
+   */
+  const countBesideModes = () => !wide() && besideModes() >= countWidth();
+  /** What the branch badges and the count may take of the row: what they need, at most 45%. */
+  const rightBudget = () => Math.floor(contentWidth() * 0.45);
+  /**
+   * A branch badge's longest name: a long one shortens so the count beside it stays whole (each badge its name + 2,
+   * one column between them).
+   */
+  const branchMaxLength = () => {
+    const badges = viewingOtherBranch() ? 2 : 1;
+    const room = rightBudget() - (countBesideModes() ? 0 : countText().length + 2) - badges * 3;
+    return Math.max(8, Math.floor(room / badges));
+  };
+  /** The project row's room: the row less what the branch badges (and the count, when it is there) take, at most 45%. */
+  const projectRoom = () => contentWidth() - Math.min(rightWidth(), rightBudget()) - 2;
+  /**
+   * The projects shown: as many as fit beside the branch and the count, each whole, around the current one or where
+   * the arrows moved the window; the others counted on each side (`◂2`, `3▸`).
+   */
+  const visibleProjects = createMemo(() => {
+    const members = projectBadges();
+    const currentIdx = Math.max(
+      0,
+      members.findIndex(repo => repo.path === props.currentRepo),
+    );
+    const manual = projectWindow();
+    const manualStart = manual?.members === members && manual.currentRepo === props.currentRepo ? manual.start : null;
+    const { start, size } = fitProjectWindow(
+      members.map(repoDisplayName),
+      currentIdx,
+      projectRoom(),
+      manualStart,
+      cellWidth,
+    );
+    return {
+      leftHidden: start,
+      repos: members.slice(start, start + size),
+      rightHidden: members.length - start - size,
+    };
+  });
+  /** The projects a count hides, in the row's order. */
+  const hiddenProjects = (direction: -1 | 1) => {
+    const shown = visibleProjects();
+    const hidden =
+      direction === -1
+        ? projectBadges().slice(0, shown.leftHidden)
+        : projectBadges().slice(shown.leftHidden + shown.repos.length);
+    return hidden.map(repo => ({ name: repoDisplayName(repo), dimmed: true }));
   };
   const HiddenProjectCount = (badgeProps: { direction: -1 | 1 }) => (
-    // biome-ignore lint/a11y/noStaticElementInteractions: TUI projects also support Shift+Left/Right.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: Hover only changes the badge text color.
-    <text
-      selectable={false}
-      flexShrink={0}
-      wrapMode="none"
-      fg={
-        hoveredCount() === badgeProps.direction && props.mouseEnabled?.() !== false
-          ? t().foreground
-          : t().foregroundMuted
-      }
-      bg={t().backgroundElementActive}
-      onMouseOver={() => setHoveredCount(badgeProps.direction)}
-      onMouseOut={() => setHoveredCount(null)}
-      onMouseDown={event => {
-        if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-        event.preventDefault();
+    <Badge
+      name={badgeProps.direction === -1 ? `◂${visibleProjects().leftHidden}` : `${visibleProjects().rightHidden}▸`}
+      dimmed
+      noShrink
+      mouseEnabled={props.mouseEnabled}
+      onHover={hoverBadges(
+        () => hiddenProjects(badgeProps.direction),
+        () => Math.min(dimensions().width - 4, Math.max(projectRoom(), 30)),
+      )}
+      onClick={() =>
         setProjectWindow({
           members: projectBadges(),
           currentRepo: props.currentRepo,
-          start: Math.max(0, Math.min(visibleProjects().leftHidden + badgeProps.direction, projectBadges().length - 3)),
-        });
-      }}
-    >
-      {badgeProps.direction === -1 ? ` ◂${visibleProjects().leftHidden} ` : ` ${visibleProjects().rightHidden}▸ `}
-    </text>
+          start: Math.max(
+            0,
+            Math.min(
+              visibleProjects().leftHidden + badgeProps.direction,
+              projectBadges().length - visibleProjects().repos.length,
+            ),
+          ),
+        })
+      }
+    />
+  );
+
+  /** The count: the graph's commits, or the dashboard's events where the graph's commit count is. */
+  const CountBadge = () => (
+    <Badge
+      name={dashboardShown() ? eventCountText() : countText()}
+      dimmed
+      noShrink
+      fg={dashboardShown() ? undefined : countColor()}
+    />
+  );
+  /** A branch badge's color: the graph's lane for it, or the accent when the graph has none. */
+  const branchColor = (name: string) => {
+    const index = branchColorIndex(name);
+    return index === null ? { color: t().accent } : { colorIndex: index };
+  };
+  /** A branch badge in the bar, cut to its room; under the mouse, a cut one shows its whole name in a tooltip. */
+  const BarBranchBadge = (badgeProps: { name: string; dimmed?: boolean }) => (
+    <Badge
+      name={badgeProps.name}
+      {...branchColor(badgeProps.name)}
+      dimmed={badgeProps.dimmed}
+      noShrink
+      maxLength={branchMaxLength()}
+      onHover={
+        cellWidth(badgeProps.name) > branchMaxLength()
+          ? hoverBadges(
+              () => [{ name: badgeProps.name, ...branchColor(badgeProps.name), dimmed: !!badgeProps.dimmed }],
+              // A whole name, up to the screen less the box's frame and padding.
+              () => dimensions().width - 4,
+            )
+          : undefined
+      }
+    />
   );
 
   return (
@@ -220,32 +308,18 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         <box position="absolute" top={0} left={0} flexDirection="row" flexShrink={0}>
           <box flexDirection="row" gap={1} flexShrink={0}>
             <For each={enabledProviders()}>
-              {view => {
-                const selected = () => state.activeProviderView() === view;
-                const hovered = () => hoveredProvider() === view && props.mouseEnabled?.() !== false;
-                const colors = () => providerColors(t(), view, modules);
-                return (
-                  // biome-ignore lint/a11y/noStaticElementInteractions: TUI provider selection also supports Tab keyboard cycling.
-                  // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard-selected provider already uses normal badge colors.
-                  <text
-                    flexShrink={0}
-                    wrapMode="none"
-                    // The selected provider decides the whole view: filled in its color, like the selected
-                    // project. The modes are second to it: their selected one is only its text in the accent.
-                    fg={selected() ? colors().fg : hovered() ? t().foreground : t().foregroundMuted}
-                    bg={selected() ? colors().bg : t().backgroundElementActive}
-                    onMouseOver={() => setHoveredProvider(view)}
-                    onMouseOut={() => setHoveredProvider(null)}
-                    onMouseDown={event => {
-                      if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-                      event.preventDefault();
-                      actions.setActiveProviderView(view);
-                    }}
-                  >
-                    {` ${providerDisplayName(view)} `}
-                  </text>
-                );
-              }}
+              {view => (
+                // The selected provider decides the whole view: filled in its color, like the selected project.
+                <Badge
+                  name={providerDisplayName(view)}
+                  dimmed={state.activeProviderView() !== view}
+                  color={providerColors(t(), view, modules).bg}
+                  fg={state.activeProviderView() === view ? providerColors(t(), view, modules).fg : undefined}
+                  noShrink
+                  mouseEnabled={props.mouseEnabled}
+                  onClick={() => actions.setActiveProviderView(view)}
+                />
+              )}
             </For>
           </box>
         </box>
@@ -254,7 +328,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           top={wide() ? 2 : 4}
           left={0}
           flexDirection="row"
-          width={wide() ? "45%" : Math.max(0, contentWidth() - rightWidth() - 1)}
+          width={Math.max(0, projectRoom())}
           minWidth={0}
           flexShrink={0}
         >
@@ -274,38 +348,16 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                         {" "}
                       </text>
                     </Show>
-                    {/* biome-ignore lint/a11y/noStaticElementInteractions: TUI projects also support Shift+Left/Right. */}
-                    {/* biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard-selected project already uses accent badge colors. */}
-                    <box
-                      flexShrink={0}
-                      onMouseOver={() => setHoveredProject(repo.path)}
-                      onMouseOut={() => setHoveredProject(null)}
-                      onMouseDown={event => {
-                        if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-                        event.preventDefault();
+                    <Badge
+                      name={repoDisplayName(repo)}
+                      dimmed={repo.path !== props.currentRepo}
+                      color={t().accent}
+                      noShrink
+                      mouseEnabled={props.mouseEnabled}
+                      onClick={() => {
                         if (repo.path !== props.currentRepo) props.onSelectProject?.(repo.path);
                       }}
-                    >
-                      <Show
-                        when={repo.path === props.currentRepo}
-                        fallback={
-                          <text
-                            flexShrink={0}
-                            wrapMode="none"
-                            fg={
-                              hoveredProject() === repo.path && props.mouseEnabled?.() !== false
-                                ? t().foreground
-                                : t().foregroundMuted
-                            }
-                            bg={t().backgroundElementActive}
-                          >
-                            {` ${repoDisplayName(repo)} `}
-                          </text>
-                        }
-                      >
-                        <Badge name={repoDisplayName(repo)} color={t().accent} noShrink />
-                      </Show>
-                    </box>
+                    />
                   </>
                 )}
               </For>
@@ -316,6 +368,8 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                 <HiddenProjectCount direction={1} />
               </Show>
             </Show>
+            {/* A count's hidden projects, as the row's badges in lines as wide as the project row (at least 30
+                columns, at most the screen less the box's frame and padding); or a cut branch's whole name. */}
           </box>
         </box>
         <box
@@ -337,30 +391,34 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                     inputMode === "search" || inputMode === "path" ? inputMode : (state.highlightMode() ?? "normal");
                   return activeMode === mode;
                 };
-                const hovered = () => hoveredMode() === mode && props.mouseEnabled?.() !== false;
                 const label = () => {
-                  if (mode === "search") return filterBadgeLabel("search", state.searchQuery());
-                  if (mode === "path") return filterBadgeLabel("path", state.pathFilter());
-                  return mode === "normal" ? " normal " : " ancestry ";
+                  if (mode === "search") return filterBadgeLabel("search", state.searchQuery()).trim();
+                  if (mode === "path") return filterBadgeLabel("path", state.pathFilter()).trim();
+                  return mode;
                 };
+                /** A search or path term cut in the badge: the badge whole, under the mouse. */
+                const term = () =>
+                  mode === "search" ? state.searchQuery() : mode === "path" ? state.pathFilter() : null;
                 return (
-                  // biome-ignore lint/a11y/noStaticElementInteractions: TUI modes also have keyboard shortcuts.
-                  // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard-selected modes use the same highlight colors.
-                  <text
-                    flexShrink={0}
-                    wrapMode="none"
-                    fg={selected() ? t().accent : hovered() ? t().foreground : t().foregroundMuted}
-                    bg={t().backgroundElementActive}
-                    onMouseOver={() => setHoveredMode(mode)}
-                    onMouseOut={() => setHoveredMode(null)}
-                    onMouseDown={event => {
-                      if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-                      event.preventDefault();
-                      props.onSelectMode?.(mode);
-                    }}
-                  >
-                    {label()}
-                  </text>
+                  // The selected mode is only its text in the accent: the provider above decides the view.
+                  <Badge
+                    name={label()}
+                    dimmed
+                    noShrink
+                    fg={selected() ? t().accent : undefined}
+                    mouseEnabled={props.mouseEnabled}
+                    onClick={() => props.onSelectMode?.(mode)}
+                    onHover={
+                      (term()?.length ?? 0) > 10
+                        ? hoverBadges(
+                            () => [
+                              { name: `${mode} · ${term()}`, dimmed: true, fg: selected() ? t().accent : undefined },
+                            ],
+                            () => dimensions().width - 4,
+                          )
+                        : undefined
+                    }
+                  />
                 );
               }}
             </For>
@@ -370,30 +428,17 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
             {dashboard => (
               <box flexDirection="row" gap={1} flexShrink={0}>
                 <For each={eventSources()}>
-                  {source => {
-                    const shown = () => !dashboard().hidden().has(source);
-                    const hovered = () => hoveredSource() === source && props.mouseEnabled?.() !== false;
-                    const colors = () => providerColors(t(), source, modules);
-                    return (
-                      // biome-ignore lint/a11y/noStaticElementInteractions: TUI badge, a mouse-only filter.
-                      // biome-ignore lint/a11y/useKeyWithMouseEvents: Hover only changes the badge text color.
-                      <text
-                        flexShrink={0}
-                        wrapMode="none"
-                        fg={shown() ? colors().fg : hovered() ? t().foreground : t().foregroundMuted}
-                        bg={shown() ? colors().bg : t().backgroundElementActive}
-                        onMouseOver={() => setHoveredSource(source)}
-                        onMouseOut={() => setHoveredSource(null)}
-                        onMouseDown={event => {
-                          if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-                          event.preventDefault();
-                          dashboard().toggleSource(source);
-                        }}
-                      >
-                        {` ${providerDisplayName(source)} `}
-                      </text>
-                    );
-                  }}
+                  {source => (
+                    <Badge
+                      name={providerDisplayName(source)}
+                      dimmed={dashboard().hidden().has(source)}
+                      color={providerColors(t(), source, modules).bg}
+                      fg={dashboard().hidden().has(source) ? undefined : providerColors(t(), source, modules).fg}
+                      noShrink
+                      mouseEnabled={props.mouseEnabled}
+                      onClick={() => dashboard().toggleSource(source)}
+                    />
+                  )}
                 </For>
               </box>
             )}
@@ -410,44 +455,30 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           overflow="hidden"
           maxWidth="45%"
         >
-          {/* The dashboard's event count, where the graph's commit count is. */}
-          <Show when={dashboardShown()}>
-            <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted} bg={t().backgroundElementActive}>
-              {` ${eventCountText()} `}
-            </text>
+          <Show when={dashboardShown() && !countBesideModes()}>
+            <CountBadge />
           </Show>
           <Show when={!dashboardShown() && (checkedOutBranch() || viewingBranch())}>
-            <Show
-              when={viewingOtherBranch()}
-              fallback={
-                <Badge
-                  name={checkedOutBranch()}
-                  colorIndex={branchColorIndex(checkedOutBranch()) ?? undefined}
-                  color={branchColorIndex(checkedOutBranch()) === null ? t().accent : undefined}
-                  noShrink
-                />
-              }
-            >
+            <Show when={viewingOtherBranch()} fallback={<BarBranchBadge name={checkedOutBranch()} />}>
               <box flexDirection="row">
-                <Badge
-                  name={viewingBranch() ?? ""}
-                  colorIndex={branchColorIndex(viewingBranch()) ?? undefined}
-                  color={branchColorIndex(viewingBranch()) === null ? t().accent : undefined}
-                  noShrink
-                />
+                <BarBranchBadge name={viewingBranch() ?? ""} />
                 <text flexShrink={0} wrapMode="none">
                   {" "}
                 </text>
-                <Badge name={checkedOutBranch()} dimmed noShrink />
+                <BarBranchBadge name={checkedOutBranch()} dimmed />
               </box>
             </Show>
           </Show>
-          <Show when={!dashboardShown()}>
-            <text flexShrink={0} wrapMode="none" fg={countColor()} bg={t().backgroundElementActive}>
-              {` ${countText()} `}
-            </text>
+          <Show when={!dashboardShown() && !countBesideModes()}>
+            <CountBadge />
           </Show>
         </box>
+        {/* The narrow layout's count: up beside the modes, right-aligned, when it fits there. */}
+        <Show when={countBesideModes()}>
+          <box position="absolute" top={2} right={0} flexDirection="row" flexShrink={0}>
+            <CountBadge />
+          </box>
+        </Show>
       </box>
     </box>
   );

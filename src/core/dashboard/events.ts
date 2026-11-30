@@ -23,7 +23,7 @@ export interface DashboardEvent {
   time: number;
   /** How it ended; null for a commit. */
   status: StatusCategory | null;
-  /** A scan's worst finding; null for a clean scan. */
+  /** A scan's highest severity; null for a clean scan. */
   severity?: Severity | null;
   /** A scan's findings per severity: the dashboard colors each count. */
   counts?: SeverityCounts;

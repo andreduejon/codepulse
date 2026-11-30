@@ -448,6 +448,8 @@ export function useDashboardController(opts: {
     dashboardShown,
     dashboardAppName,
     showSelectedInGraph,
+    /** Enter on the event list (and a double click on an event). */
+    activateDashboard,
     dashboardTabProps,
     dismissDashboardNotice,
     refreshDashboard,

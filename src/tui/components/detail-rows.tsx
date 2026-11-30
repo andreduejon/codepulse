@@ -1,10 +1,13 @@
 import type { MouseEvent, Renderable } from "@opentui/core";
 import type { JSXElement } from "solid-js";
 import { createEffect, createSignal, Show } from "solid-js";
+import { BADGE_NAME_MAX } from "../constants";
 import type { CopyableField, InteractiveItem } from "../hooks/use-detail-cursor";
 import { useT } from "../hooks/use-t";
+import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
 import { SHORT_HASH_LEN } from "./detail-types";
+import { useBadgeTip } from "./hover-tip";
 
 /** What the Info tab rows read from the detail view: cursor, highlight, mouse activation and banner scroll. */
 export interface DetailRowsView {
@@ -147,8 +150,17 @@ export function InteractiveCommitEntry(
     for (const child of entry?.getChildren() ?? []) child.selectable = !props.view.mouseEnabled();
   });
 
-  /** Banner scroll props: only applied to the badge of the cursored entry */
-  const badgeScrollProps = () => (cursored() ? (props.view.bannerScroll(badgeName()) ?? {}) : {});
+  /**
+   * The cursored entry's badge scrolls a long name like a banner; the others cut it at BADGE_NAME_MAX, as the graph
+   * does, and show it whole in a tooltip.
+   */
+  const badgeScrollProps = () =>
+    cursored() ? (props.view.bannerScroll(badgeName()) ?? {}) : { maxLength: BADGE_NAME_MAX };
+  const hoverBadges = useBadgeTip();
+  const tipIfCut = () =>
+    !cursored() && cellWidth(badgeName()) > BADGE_NAME_MAX
+      ? hoverBadges(() => [{ name: badgeName(), colorIndex: props.colorIndex }])
+      : undefined;
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: TUI entries also support cursor navigation and Enter.
@@ -177,11 +189,11 @@ export function InteractiveCommitEntry(
         when={props.branchName !== ""}
         fallback={
           <Show when={tag()} fallback={<Badge name="deleted" colorIndex={0} dimmed />}>
-            <Badge name={tag() as string} colorIndex={props.colorIndex} {...badgeScrollProps()} />
+            <Badge name={tag() as string} colorIndex={props.colorIndex} {...badgeScrollProps()} onHover={tipIfCut()} />
           </Show>
         }
       >
-        <Badge name={props.branchName} colorIndex={props.colorIndex} {...badgeScrollProps()} />
+        <Badge name={props.branchName} colorIndex={props.colorIndex} {...badgeScrollProps()} onHover={tipIfCut()} />
       </Show>
     </box>
   );

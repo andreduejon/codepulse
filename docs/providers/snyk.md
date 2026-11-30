@@ -75,6 +75,7 @@ C0 H2 M0 L4
 ```
 
 Zero counts remain visible in muted color. Unscanned commits show placeholders.
+A click on a commit's counts opens its **Vulnerabilities** tab.
 A partial scan adds a `?` in the warning colour after its scan time (zero findings
 there is not a clean result), and a commit being scanned says `scanning...`. The **Vulnerabilities** tab lists findings by severity, dependency, installed version, and fixed version when available. Stashes appear only in the Git view.
 
@@ -197,7 +198,7 @@ bar.
   `pin` (`override` or `managed`) and `removable` when set, `via`, plus `severity` and `vulnerabilities`: the package's own worst severity and
   CVE or Snyk IDs, `null`/`[]` when it has none), respecting the active Scope and
   filter. Graphs stay out (they are large); finding details live in **Copy scan as JSON**.
-- Vulnerable packages show a `▲` in their worst finding's severity colour, on
+- Vulnerable packages show a `▲` in their highest severity's colour, on
   every occurrence in both Group by views; only the package itself is marked, and
   nothing opens for findings. Press **v** on a marked row to open Vulnerabilities
   filtered to its `name@version` (the footer shows the hint): that package's own

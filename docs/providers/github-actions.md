@@ -89,7 +89,15 @@ opens the job page.
 GitHub's view marks each commit an open pull request's branch points at with a chip
 after its refs, in GitHub's colour: `PR #123`, muted for a draft. One merged or closed
 recently gets a muted chip too (`PR #122`), so its row in the tab is found; the tab's
-marks say whether it was merged or closed. Only the branch's
+marks say whether it was merged or closed. Under the mouse a chip shows the pull
+request's target ◀ its branch, each in its lane's colour (`PR #123  main ◀ feature/x`;
+the chip muted as in the row), below its state as the tab's legend names it and its title
+(`draft · Retry failed payments`), and the graph previews an open one's merge
+as the tab does (below), for as long as the mouse is on it. A `+N` of pull requests
+lists each it holds the same way, without a preview (a `+1` is as its one chip). A click on a chip opens the
+commit's details on the **Pull requests** tab with the cursor on that pull request (on a
+`+N` of several, the tab with none picked), as its Dashboard event does; a click on its runs' counts opens
+the runs tab. Only the branch's
 tip gets one; a commit with two open pull requests (one branch into `main` and into
 `release/1.x`) gets two. On a tight row the chips come right after the checked-out
 branch; a chip is never shortened (a cut number would read as another), so one that
@@ -118,7 +126,8 @@ target branch into the remote's (`origin/staging`). No local branch moves. When 
 (`3447db9..bf08113` in its title), and `←`/`→` move between the pull request's files.
 Files open from the graph's details and from the Dashboard's; closing the diff comes back to them.
 
-While the tab is open, the graph previews the merge of the pull request the mouse is over,
+While the tab is open, the graph previews the merge of the pull request the mouse is over
+(its chip in the graph first),
 else the one the details' cursor is on (it or its files); none on Reload commit or while
 the keyboard is in the graph: a muted line from its branch's commit
 to the one its target branch points at, with `◀` at the target, as the merge would join

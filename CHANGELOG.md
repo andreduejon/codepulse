@@ -4,6 +4,70 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-30
+
+### Added
+
+- Tooltips. Under the mouse, a badge cut short or a `+N` shows the names it
+  stands for; a provider's counts say what they count (`2 failed`, `3 high`); a
+  date shows its date and time with the year; a cut text shows whole (a commit's
+  subject, a filter term, a Dashboard event, a name in the details); a commit's
+  author shows their email; a status mark in the details or on the Dashboard
+  says what it means, in its legend's words; a Dashboard event's knot names its
+  provider. A tooltip taller than the screen has room for counts the rest (`and
+  12 more`). A key, a click that opens something, a dialog or a resize closes
+  it. **Menu → Repository → Preferences → Tooltips** turns them off, and
+  **Tooltip delay** sets how long the mouse rests first (250 ms by default).
+- A pull request's chip in the graph shows its target and branch in their
+  lanes' colours (`main ◀ feature/x`), then its state and title (`open · …`);
+  an open one previews its merge in the graph.
+- A single click on a graph badge opens what it names: a branch's, a tag's or
+  HEAD's the Info tab, a pull request's its row in Pull requests, a namespace's
+  its Resources, the stashes' the Stashes tab. A click on a provider's counts
+  opens the tab they count (GitHub runs, Jenkins builds, OpenShift Resources and
+  Events, Snyk Vulnerabilities). What a click opens turns lighter under the
+  mouse, and its tooltip ends with it, muted (`click to open the Info tab`).
+- A double click on a graph row or a Dashboard event does what Enter does, and
+  selects no word in it.
+- A graph row shows at most three ref badges and three provider names, each
+  group with its own `+N`; the stashes have a badge of their own, in the Git
+  view only. A narrow row keeps its most important badge rather than only
+  counts.
+- The OpenShift Events tab shows Normal events in green, as the graph's count
+  does, with a legend for its colours.
+- A Git command that hangs says `still running` in Debug after 10 seconds and
+  stops at a time limit: 5 minutes for a fetch and for reading history (`log`,
+  `rev-list`, `blame`), 1 minute for the rest. What it started (an `ssh`, a
+  credential helper) stops with it.
+
+### Changed
+
+- A full date reads `02. Mar 2026 09:25` everywhere: in the Info tab, the
+  Dashboard's details and tooltips, on a 24-hour clock.
+- The graph's lanes take room by the layout's size (6, 9 or 12 lanes), and a
+  commit's subject keeps at least half of its column.
+- The command bar fits the group's projects beside the branch and the count,
+  whole, and counts the others; a long branch name shortens first. In a narrow
+  bar the count sits beside the modes.
+- A Dashboard event's text is cut at its end with `…`, as the graph's subject
+  is, not in its middle.
+- Over SSH a copy goes through the terminal (OSC 52), so it lands in the
+  clipboard of the machine in front of you.
+- The graph's header lights up under the mouse, and a click on it focuses the
+  graph, as the details' tabs do.
+
+### Fixed
+
+- A GitHub run or Jenkins build still running reads its jobs and stages again on
+  every refresh, instead of showing the ones it had when first opened.
+- A long hunk in the diff dialog fills the dialog to its bottom without a scroll
+  first.
+- In ancestry mode, a merge's fan-out lines keep their junctions, the path
+  coming in from another lane turns down a merge's column in a curve, and no
+  line runs over commits outside the path.
+- A stopped Git command that had started a helper (an `ssh` under a fetch)
+  returns at once instead of when the helper ends.
+
 ## [0.20.0] - 2026-11-21
 
 ### Added

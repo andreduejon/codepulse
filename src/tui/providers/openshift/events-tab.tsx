@@ -4,6 +4,8 @@
  * events the cluster lists now, as a tree (events-tree.ts): namespace, reason, then the resources it happened to.
  * Enter on a resource opens its events in the resource dialog, where the whole message is.
  */
+
+import type { MouseEvent } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, on, Show, untrack } from "solid-js";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
 import {
@@ -14,9 +16,10 @@ import {
 } from "../../../core/openshift/warnings";
 import type { DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
+import { useHoverTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { formatRelativeDate } from "../../utils/date";
+import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "../shared/detail-rows";
 import { useDetailTree } from "../shared/detail-tree";
 import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
@@ -76,6 +79,8 @@ const isTarget = (row: EventsRow, target: string | undefined) =>
 
 export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
   const t = useT();
+  /** An event's age shows its full date and time under the mouse. */
+  const hoverTip = useHoverTip();
   const kept = props.memory?.("events", newEventsMemory) ?? newEventsMemory();
   const [collapsed, setCollapsed] = createSignal<Set<string>>(
     kept.sha === untrack(() => props.sha) ? kept.collapsed : new Set(),
@@ -268,7 +273,18 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
             grow={false}
           />
           <box flexGrow={1} />
-          <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
+          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
+          <text
+            selectable={!props.mouseEnabled}
+            flexShrink={0}
+            wrapMode="none"
+            fg={t().foregroundMuted}
+            onMouseOver={(event: MouseEvent) =>
+              hoverTip(event.target, !row.status && row.lastSeen ? { text: formatDateTime(row.lastSeen) } : null)
+            }
+            onMouseOut={() => hoverTip(null)}
+          >
             {row.status ? `  ${row.status}` : row.lastSeen ? `  ${formatRelativeDate(row.lastSeen)}` : ""}
           </text>
         </>
@@ -286,8 +302,8 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
             selectable={!props.mouseEnabled}
             text={row.kind === "namespace" ? row.namespace : row.reason}
             active={cursored(row.key)}
-            // A failure in red (why the resource is ✗), a warning in the warning color, as the graph's counts; muted
-            // once only the cache has its events: it is over.
+            // A failure in red (why the resource is ✗), a warning in the warning color, a Normal event green, as the
+            // graph's counts (the legend below names them); muted once only the cache has its events: it is over.
             fg={
               cursored(row.key)
                 ? t().accent
@@ -297,7 +313,9 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
                     ? t().error
                     : row.kind === "reason" && row.level === "warning"
                       ? t().warning
-                      : t().foreground
+                      : row.kind === "reason"
+                        ? t().success
+                        : t().foreground
             }
           />
           <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>

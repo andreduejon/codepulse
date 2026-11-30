@@ -19,12 +19,14 @@ export function pullMark(state: GitHubPullRequest["state"], draft = false): Mark
   return { icon: "◀", color: theme => (draft ? theme.foregroundMuted : theme.githubActionsBg) };
 }
 
-const item = (mark: Mark, label: string): LegendItem => [[[mark.icon, mark.color]], label];
+/** A pull request's state in words, as the legend and its mark's tooltip say it. */
+export const pullWord = (state: GitHubPullRequest["state"], draft = false): string =>
+  state === "open" && draft ? "draft" : state;
+
+const item = (state: GitHubPullRequest["state"], draft = false): LegendItem => {
+  const mark = pullMark(state, draft);
+  return [[[mark.icon, mark.color]], pullWord(state, draft)];
+};
 
 /** The Pull requests tab's marks, below it. */
-export const PULLS_LEGEND: LegendItem[] = [
-  item(pullMark("open"), "open"),
-  item(pullMark("open", true), "draft"),
-  item(pullMark("merged"), "merged"),
-  item(pullMark("closed"), "closed"),
-];
+export const PULLS_LEGEND: LegendItem[] = [item("open"), item("open", true), item("merged"), item("closed")];

@@ -9,6 +9,7 @@ import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/opens
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
+import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { OpenShiftDetailTab } from "./detail-tab";
 
@@ -41,21 +42,21 @@ export async function renderOpenShiftTab(
     targetResourceId?: string;
     targetColor?: string;
     warnings?: OpenShiftWarning[];
+    /** Each with the same resources; payments-dev alone by default. */
+    namespaces?: string[];
   }> = {},
 ) {
   const data: OpenShiftCommitData = {
     sha: SHA,
     liveFetched: true,
-    namespaces: [
-      {
-        namespace: "payments-dev",
-        builds: opts.builds ?? [],
-        imageStreamTags: [],
-        deployments: opts.deployments ?? [],
-        deploymentConfigs: [],
-        pods: opts.pods ?? [resource("Pod", "payments-api-7f9c-x2k4")],
-      },
-    ],
+    namespaces: (opts.namespaces ?? ["payments-dev"]).map(namespace => ({
+      namespace,
+      builds: opts.builds ?? [],
+      imageStreamTags: [],
+      deployments: opts.deployments ?? [],
+      deploymentConfigs: [],
+      pods: opts.pods ?? [resource("Pod", "payments-api-7f9c-x2k4")],
+    })),
     ...(opts.warnings ? { warnings: opts.warnings } : {}),
   };
   const [cursor, setCursor] = createSignal(0);
@@ -76,27 +77,29 @@ export async function renderOpenShiftTab(
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={theme}>
-        <box width={width} flexDirection="column">
-          <Show when={mounted()}>
-            <OpenShiftDetailTab
-              sha={SHA}
-              getCommitData={() => data}
-              consoleUrl={consoleUrl}
-              navRef={navRef}
-              memory={opts.memory}
-              detailCursorIndex={cursor}
-              detailFocused={() => true}
-              setDetailCursorAction={() => {}}
-              setDetailCursorIndex={setCursor}
-              setDetailCursorShortcut={shortcut}
-              targetResourceId={opts.targetResourceId}
-              targetColor={opts.targetColor}
-            />
-          </Show>
-        </box>
+        <HoverTipHost>
+          <box width={width} flexDirection="column">
+            <Show when={mounted()}>
+              <OpenShiftDetailTab
+                sha={SHA}
+                getCommitData={() => data}
+                consoleUrl={consoleUrl}
+                navRef={navRef}
+                memory={opts.memory}
+                detailCursorIndex={cursor}
+                detailFocused={() => true}
+                setDetailCursorAction={() => {}}
+                setDetailCursorIndex={setCursor}
+                setDetailCursorShortcut={shortcut}
+                targetResourceId={opts.targetResourceId}
+                targetColor={opts.targetColor}
+              />
+            </Show>
+          </box>
+        </HoverTipHost>
       </ThemeContext.Provider>
     ),
-    { width: width + 4, height: 24 },
+    { width: width + 4, height: 24, useMouse: true, enableMouseMovement: true },
   );
   const settle = async () => {
     for (let i = 0; i < 4; i++) {
@@ -281,6 +284,19 @@ test("the dashboard's event: its build is marked in the given color, and the tab
   }
 });
 
+test("a namespace's badge in the graph: the tab's focus starts on that namespace", async () => {
+  const tab = await renderOpenShiftTab({
+    namespaces: ["payments-dev", "payments-test"],
+    targetResourceId: "namespace:payments-test",
+  });
+  try {
+    // The reload row, payments-dev, its pod, then payments-test.
+    expect(tab.cursor()).toBe(3);
+  } finally {
+    tab.renderer.destroy();
+  }
+});
+
 test("the dashboard's build that arrives after the tab got the keyboard still gets the cursor", async () => {
   const [data, setData] = createSignal<OpenShiftCommitData | null>(null);
   const [cursor, setCursor] = createSignal(0);
@@ -410,6 +426,34 @@ test("a build only the cache has is muted, its (cached) too; its status keeps it
     expect(color("payments-api-40")).toEqual(RGBA.fromHex(t.theme.foregroundMuted));
     expect(color("payments-api-41")).toEqual(RGBA.fromHex(t.theme.foreground));
     expect(color("✓")).toEqual(RGBA.fromHex(t.theme.success));
+  } finally {
+    t.renderer.destroy();
+  }
+});
+
+test("a resource's mark and its ! say what they mean under the mouse, in the legend's words", async () => {
+  const warning: OpenShiftWarning = {
+    id: "event-1",
+    namespace: "payments-dev",
+    kind: "Pod",
+    name: "payments-api-6d2b-m9w3",
+    reason: "Unhealthy",
+    message: "Readiness probe failed",
+    count: 4,
+    firstSeen: "2026-03-02T09:16:00Z",
+    lastSeen: "2026-03-02T09:20:00Z",
+  };
+  const t = await renderOpenShiftTab({ pods: [resource("Pod", "payments-api-6d2b-m9w3")], warnings: [warning] });
+  const hover = async (mark: string) => {
+    const lines = t.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes("m9w3"));
+    await t.mockMouse.moveTo(lines[y]?.lastIndexOf(mark) ?? 0, y);
+    await t.settle();
+    return t.captureCharFrame();
+  };
+  try {
+    expect(await hover("✓")).toContain("│ ok │");
+    expect(await hover("!")).toContain("│ warning: its events are in the Events tab │");
   } finally {
     t.renderer.destroy();
   }

@@ -1,6 +1,7 @@
-import type { Renderable } from "@opentui/core";
+import type { MouseEvent, Renderable } from "@opentui/core";
 import { For, Show } from "solid-js";
 import { isMatureExploit, type SnykVulnerabilityEntry } from "../../../core/snyk/parser";
+import { useCutTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { severityColor } from "../../utils/severity";
 import { wrapWords } from "../../utils/wrap-words";
@@ -48,6 +49,7 @@ function Field(fieldProps: {
   branch: string;
 }) {
   const t = useT();
+  const cutTip = useCutTip();
   const v = fieldProps.view;
   const line = fieldProps.line;
   const item: FlatItem = { kind: "field", owner: fieldProps.owner, line };
@@ -62,6 +64,8 @@ function Field(fieldProps: {
           {fieldProps.branch}
           {textIndex === 0 ? (fieldProps.last ? "└─ " : "├─ ") : fieldProps.last ? "   " : "│  "}
         </text>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!v.mouseEnabled()}
           flexGrow={1}
@@ -69,6 +73,8 @@ function Field(fieldProps: {
           wrapMode="none"
           truncate={v.bannerOverflow() === 0 || !cursored()}
           fg={cursored() ? t().accent : toneColor(t(), line.tone)}
+          onMouseOver={(event: MouseEvent) => cutTip.over(event.target, line.full ?? text)}
+          onMouseOut={() => cutTip.out()}
         >
           {line.wrap
             ? highlightMatch(text, v.query(), t().snykBg)
@@ -111,6 +117,7 @@ function Entry(entryProps: {
   markNew?: boolean;
 }) {
   const t = useT();
+  const cutTip = useCutTip();
   const v = entryProps.view;
   const indent = entryProps.indent ?? "";
   const entry = entryProps.entry;
@@ -141,6 +148,8 @@ function Entry(entryProps: {
         >
           {expanded() ? "▾ " : "▸ "}
         </text>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!v.mouseEnabled()}
           flexGrow={1}
@@ -148,6 +157,8 @@ function Entry(entryProps: {
           wrapMode="none"
           truncate={v.bannerOverflow() === 0 || !cursored()}
           fg={cursored() ? t().accent : t().foreground}
+          onMouseOver={(event: MouseEvent) => cutTip.over(event.target, entry.label)}
+          onMouseOut={() => cutTip.out()}
         >
           {cursored()
             ? v.scrolled(entry.label, true, v.findingLabelWidth())
@@ -206,6 +217,7 @@ function Count(countProps: { view: VulnerabilityRowsView; current: number; origi
 
 function PackageView(packageProps: { view: VulnerabilityRowsView; pkg: PackageRow; last: boolean }) {
   const t = useT();
+  const cutTip = useCutTip();
   const v = packageProps.view;
   const pkg = packageProps.pkg;
   const item: FlatItem = { kind: "package", pkg };
@@ -236,6 +248,8 @@ function PackageView(packageProps: { view: VulnerabilityRowsView; pkg: PackageRo
         >
           {isEmpty() ? "· " : expanded() ? "▾ " : "▸ "}
         </text>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!v.mouseEnabled() || isEmpty()}
           flexGrow={1}
@@ -243,6 +257,8 @@ function PackageView(packageProps: { view: VulnerabilityRowsView; pkg: PackageRo
           wrapMode="none"
           truncate={v.bannerOverflow() === 0 || !cursored()}
           fg={cursored() ? t().accent : pkg.self || isEmpty() ? t().foregroundMuted : t().foreground}
+          onMouseOver={(event: MouseEvent) => cutTip.over(event.target, pkg.self ? "self" : pkg.name)}
+          onMouseOut={() => cutTip.out()}
         >
           {pkg.self
             ? "self"

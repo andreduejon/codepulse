@@ -36,12 +36,12 @@
     │ │ │ │ │                                                                                                                                                                                        1
     │ │ │ █ │                                                                                                                                                                                  18m ago
                                                                                                                                                                                                      1
-  │                                                                                                                                                                                            30m ago
-  │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open                      1
   │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
-  │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open
+  │                                                                                                                                                                                 shop-prod   ✕
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate                              ■ failure  ■ warning  ■ normal
 
 
