@@ -11,6 +11,16 @@ import { DashboardView } from "./dashboard-view";
 import { HoverTipHost } from "./hover-tip";
 
 const NOW = new Date(2026, 2, 2, 11, 0).getTime();
+
+/**
+ * The Dashboard's events loaded and drawn as the app draws them: the frame they arrive in measures the text's room,
+ * the next draws the text cut to it. A slow machine (Windows ARM64) loads them after the first frame.
+ */
+async function loaded(setup: { renderOnce: () => Promise<void> }) {
+  await new Promise(resolve => setTimeout(resolve, 0));
+  await setup.renderOnce();
+  await setup.renderOnce();
+}
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
 
 test("the open app's rope, each event a knot on it, with Commit, Branch, Time and Event; a click selects, like the graph's", async () => {
@@ -65,8 +75,7 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     { width: 100, height: 16, useMouse: true },
   );
   try {
-    await new Promise(resolve => setTimeout(resolve, 0));
-    await setup.renderOnce();
+    await loaded(setup);
     const lines = setup.captureCharFrame().split("\n");
     expect(lines.some(line => /Graph\s+Commit\s+Branch\s+Time\s+Event/.test(line))).toBe(true);
     expect(lines.some(line => /\bApp\b/.test(line))).toBe(false);
@@ -278,8 +287,7 @@ test("moving the cursor redraws the two rows it leaves and reaches, not every ro
     { width: 100, height: 30 },
   );
   try {
-    await new Promise(resolve => setTimeout(resolve, 0));
-    await setup.renderOnce();
+    await loaded(setup);
     // Each event row that redraws writes its time again.
     const redrawn = spyOn(dates, "formatClock");
     dashboard.select(5);
@@ -323,8 +331,7 @@ async function longDashboard(height: number) {
     ),
     { width: 100, height },
   );
-  await new Promise(resolve => setTimeout(resolve, 0));
-  await setup.renderOnce();
+  await loaded(setup);
   return {
     dashboard,
     setup,
@@ -443,8 +450,7 @@ test("an event's cut branch and text show whole under the mouse; what fits has n
     return setup.captureCharFrame();
   };
   try {
-    await new Promise(resolve => setTimeout(resolve, 0));
-    await setup.renderOnce();
+    await loaded(setup);
     expect(setup.captureCharFrame()).not.toContain(TEXT);
     // Cut at its end with `…`, as the graph's subject is, not in its middle.
     const row =
@@ -504,8 +510,7 @@ test("an event's mark says what it means, its time the date and year, its knot t
     return setup.captureCharFrame();
   };
   try {
-    await new Promise(resolve => setTimeout(resolve, 0));
-    await setup.renderOnce();
+    await loaded(setup);
     expect(await hover("CI #812", "✗")).toContain("│ failed │");
     // Jenkins names a cancelled build as its legend does.
     expect(await hover("dev #6", "○")).toContain("│ aborted │");
