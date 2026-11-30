@@ -40,6 +40,7 @@ export function BadgeTooltip(
     /** What to show and where; its `room` is the widest line of badges, 60 columns by default. */
     tip: BadgeTip | null;
     clock?: TooltipClock;
+    onResize?: () => void;
   }>,
 ) {
   const renderer = useRenderer();
@@ -72,6 +73,7 @@ export function BadgeTooltip(
       width={layout().width}
       height={Math.max(0, layout().lines.length * 2 - 1)}
       notes={layout().notes}
+      onResize={props.onResize}
     >
       <box flexDirection="column" gap={1}>
         <For each={layout().lines}>
@@ -144,6 +146,7 @@ export function TitledBadgeTooltip(
     /** What a click opens, muted below. */
     hint?: string;
     clock?: TooltipClock;
+    onResize?: () => void;
   }>,
 ) {
   const t = useT();
@@ -195,6 +198,7 @@ export function TitledBadgeTooltip(
       height={layout().height}
       notes={layout().notes}
       clock={props.clock}
+      onResize={props.onResize}
     >
       <box flexDirection="column" gap={1}>
         <For each={layout().entries}>

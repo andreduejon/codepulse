@@ -60,6 +60,8 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
     setShown(next);
   };
   onCleanup(() => setTip(null));
+  /** A resize moves what the tooltip points at: it closes, as on a key. */
+  const close = () => setTip(null);
   // A key moves what was under the mouse (the cursor, the rows), or opens something over it: the tooltip ends. The
   // next thing the mouse comes onto opens one again.
   useKeyWatch(() => setTip(null));
@@ -101,13 +103,15 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
         text={text() ?? ""}
         hint={hint()}
         clock={clock}
+        onResize={close}
       />
-      <BadgeTooltip tip={badges()} clock={clock} />
+      <BadgeTooltip tip={badges()} clock={clock} onResize={close} />
       <TitledBadgeTooltip
         anchor={titled() === null ? null : (shown()?.anchor ?? null)}
         tips={titled()}
         hint={hint()}
         clock={clock}
+        onResize={close}
       />
     </HoverTipContext.Provider>
   );

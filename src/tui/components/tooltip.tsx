@@ -61,6 +61,8 @@ export function Tooltip(
     clock?: TooltipClock;
     /** Muted lines under the content, each its own: what it left out (`and 4 more`), what a click opens. */
     notes?: readonly string[];
+    /** The screen resized while it is open: what it pointed at has moved, so its owner closes it. */
+    onResize?: () => void;
     children: JSX.Element;
   }>,
 ) {
@@ -106,6 +108,7 @@ export function Tooltip(
       {anchor => (
         <TooltipBox
           anchor={anchor()}
+          onResize={props.onResize}
           width={Math.max(props.width, ...(props.notes ?? []).map(cellWidth))}
           height={props.height + (props.notes?.length ?? 0)}
         >
@@ -130,7 +133,14 @@ export function Tooltip(
  * `and N more lines`. `hint` says, muted below, what a click opens.
  */
 export function TextTooltip(
-  props: Readonly<{ anchor: TooltipAnchor | null; text: string; room?: number; hint?: string; clock?: TooltipClock }>,
+  props: Readonly<{
+    anchor: TooltipAnchor | null;
+    text: string;
+    room?: number;
+    hint?: string;
+    clock?: TooltipClock;
+    onResize?: () => void;
+  }>,
 ) {
   const t = useT();
   // The screen's size read as the tooltip changes, not tracked: the app's one stays mounted, and tracking would listen
@@ -152,6 +162,7 @@ export function TextTooltip(
       width={layout().lines.reduce((width, line) => Math.max(width, cellWidth(line)), 0)}
       height={layout().lines.length}
       notes={layout().notes}
+      onResize={props.onResize}
     >
       <box flexDirection="column">
         <For each={layout().lines}>
@@ -167,9 +178,19 @@ export function TextTooltip(
 }
 
 /** The open tooltip's framed box on the root, placed by its anchor and the screen. */
-function TooltipBox(props: Readonly<{ anchor: TooltipAnchor; width: number; height: number; children: JSX.Element }>) {
+function TooltipBox(
+  props: Readonly<{
+    anchor: TooltipAnchor;
+    width: number;
+    height: number;
+    onResize?: () => void;
+    children: JSX.Element;
+  }>,
+) {
   const t = useT();
   const dimensions = useTerminalDimensions();
+  // Only an open one listens: a resize moves what it points at.
+  createEffect(on(dimensions, () => props.onResize?.(), { defer: true }));
   /** The content, a column of padding on both sides, inside a frame; never wider than the screen. */
   const width = () => Math.min(props.width + 4, dimensions().width);
   const height = () => props.height + 2;

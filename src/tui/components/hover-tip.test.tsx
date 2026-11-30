@@ -100,6 +100,20 @@ test("a key press closes the tooltip and undoes what it set up: the keyboard mov
   }
 });
 
+test("a resize closes the tooltip and undoes what it set up: what it pointed at has moved", async () => {
+  const { setup, closed, hover } = await render();
+  try {
+    await hover();
+    expect(setup.captureCharFrame()).toContain("what it means");
+    setup.resize(36, 10);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("what it means");
+    expect(closed).toHaveBeenCalledTimes(1);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
 test("with a delay, moving from one kind of tooltip to another (a date, then badges) opens the next at once", async () => {
   const settings = { enabled: () => true, delay: () => 400 };
   function Targets() {
