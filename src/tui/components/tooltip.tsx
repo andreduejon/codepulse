@@ -10,6 +10,17 @@ import { wrapWords } from "../utils/wrap-words";
 /** With a delay: back on something within this long after a tooltip closed (the next badge in a row), it opens at once. */
 const REOPEN_MS = 300;
 
+/**
+ * Tooltips that hand over to each other (the app's one host has one of each kind): whether one is open, and when the
+ * last closed. Moving on from one, whatever its kind, opens the next at once.
+ */
+export interface TooltipClock {
+  open: number;
+  closedAt: number;
+}
+
+export const newTooltipClock = (): TooltipClock => ({ open: 0, closedAt: Number.NEGATIVE_INFINITY });
+
 /** Where a tooltip points: the screen cell and width of what it explains. */
 export interface TooltipAnchor {
   x: number;
@@ -36,31 +47,43 @@ export function Tooltip(
     anchor: TooltipAnchor | null;
     width: number;
     height: number;
+    /** Shared with the tooltips it hands over to; its own otherwise. */
+    clock?: TooltipClock;
     children: JSX.Element;
   }>,
 ) {
   const settings = useTooltipSettings();
   const [open, setOpen] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  /** When the last one closed: moving on to the next anchor soon after opens its tooltip at once. */
-  let closedAt = Number.NEGATIVE_INFINITY;
+  const clock = props.clock ?? newTooltipClock();
+  const show = () => {
+    if (untrack(open)) return;
+    clock.open++;
+    setOpen(true);
+  };
+  const hide = () => {
+    if (!untrack(open)) return;
+    clock.open--;
+    clock.closedAt = monotonicNow();
+    setOpen(false);
+  };
   createEffect(
     on(
       () => settings.enabled() && props.anchor !== null && props.height > 0,
       wanted => {
         clearTimeout(timer);
-        if (!wanted) {
-          if (open()) closedAt = monotonicNow();
-          setOpen(false);
-          return;
-        }
+        if (!wanted) return hide();
+        // At once while another is open (it is handing over) or one closed just before (the next badge in a row).
         const delay = untrack(settings.delay);
-        if (delay <= 0 || monotonicNow() - closedAt < REOPEN_MS) setOpen(true);
-        else timer = setTimeout(() => setOpen(true), delay);
+        if (delay <= 0 || clock.open > 0 || monotonicNow() - clock.closedAt < REOPEN_MS) show();
+        else timer = setTimeout(show, delay);
       },
     ),
   );
-  onCleanup(() => clearTimeout(timer));
+  onCleanup(() => {
+    clearTimeout(timer);
+    if (untrack(open)) clock.open--;
+  });
   return (
     // Only an open one measures the screen: each measurer listens to the renderer's resizes, and every graph row with
     // refs has a tooltip.
@@ -78,12 +101,15 @@ export function Tooltip(
  * A tooltip of plain text, whole: wrapped at spaces into lines at most `room` columns wide (60 by default), or what the
  * screen holds inside the frame and its padding.
  */
-export function TextTooltip(props: Readonly<{ anchor: TooltipAnchor | null; text: string; room?: number }>) {
+export function TextTooltip(
+  props: Readonly<{ anchor: TooltipAnchor | null; text: string; room?: number; clock?: TooltipClock }>,
+) {
   const t = useT();
   const dimensions = useTerminalDimensions();
   const lines = createMemo(() => wrapWords(props.text, Math.min(props.room ?? 60, dimensions().width - 4)));
   return (
     <Tooltip
+      clock={props.clock}
       anchor={props.anchor}
       width={lines().reduce((width, line) => Math.max(width, cellWidth(line)), 0)}
       height={lines().length}

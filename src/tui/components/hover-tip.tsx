@@ -12,7 +12,7 @@ import {
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { cellWidth } from "../utils/terminal-text";
 import { BadgeTooltip, type TipBadge, type TitledBadge, TitledBadgeTooltip } from "./badge-tooltip";
-import { anchorOf, TextTooltip, type TooltipAnchor } from "./tooltip";
+import { anchorOf, newTooltipClock, TextTooltip, type TooltipAnchor } from "./tooltip";
 
 /** What a hovered thing explains: a line of text (wrapped), badges in their colors, or badges and what they stand for. */
 export type HoverTipContent =
@@ -39,6 +39,8 @@ const HoverTipContext = createContext<(tip: HoverTip | null) => void>();
  */
 export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; children: JSX.Element }>) {
   const [tip, setShown] = createSignal<HoverTip | null>(null);
+  /** One for its three tooltips: moving from one kind to another (a date, then badges) opens the next at once. */
+  const clock = newTooltipClock();
   /** The open one, outside the signal: closing it must not wait for, or be undone by, a reactive flush. */
   let open: HoverTip | null = null;
   const closeOnDestroy = () => setTip(null);
@@ -84,9 +86,9 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
   return (
     <HoverTipContext.Provider value={setTip}>
       {props.children}
-      <TextTooltip anchor={text() === null ? null : (shown()?.anchor ?? null)} text={text() ?? ""} />
-      <BadgeTooltip tip={badges()} />
-      <TitledBadgeTooltip anchor={titled() === null ? null : (shown()?.anchor ?? null)} tips={titled()} />
+      <TextTooltip anchor={text() === null ? null : (shown()?.anchor ?? null)} text={text() ?? ""} clock={clock} />
+      <BadgeTooltip tip={badges()} clock={clock} />
+      <TitledBadgeTooltip anchor={titled() === null ? null : (shown()?.anchor ?? null)} tips={titled()} clock={clock} />
     </HoverTipContext.Provider>
   );
 }

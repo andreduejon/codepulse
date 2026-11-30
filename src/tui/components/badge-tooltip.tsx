@@ -6,7 +6,7 @@ import { cellWidth } from "../utils/terminal-text";
 import { truncateName } from "../utils/truncate";
 import { wrapWords } from "../utils/wrap-words";
 import Badge from "./badge";
-import { Tooltip, type TooltipAnchor } from "./tooltip";
+import { Tooltip, type TooltipAnchor, type TooltipClock } from "./tooltip";
 
 /** A badge as a tooltip shows it: its name, and its color as `Badge` takes it. */
 export interface TipBadge {
@@ -36,6 +36,7 @@ export function BadgeTooltip(
   props: Readonly<{
     /** What to show and where; its `room` is the widest line of badges, 60 columns by default. */
     tip: BadgeTip | null;
+    clock?: TooltipClock;
   }>,
 ) {
   const renderer = useRenderer();
@@ -58,6 +59,7 @@ export function BadgeTooltip(
   });
   return (
     <Tooltip
+      clock={props.clock}
       anchor={props.tip?.anchor ?? null}
       width={layout().width}
       height={Math.max(0, layout().lines.length * 2 - 1)}
@@ -101,7 +103,12 @@ export interface TitledBadge {
  * its title wrapped within `room` columns (60 by default) or the widest line's, a blank line between two.
  */
 export function TitledBadgeTooltip(
-  props: Readonly<{ anchor: TooltipAnchor | null; tips: readonly TitledBadge[] | null; room?: number }>,
+  props: Readonly<{
+    anchor: TooltipAnchor | null;
+    tips: readonly TitledBadge[] | null;
+    room?: number;
+    clock?: TooltipClock;
+  }>,
 ) {
   const t = useT();
   const renderer = useRenderer();
@@ -126,7 +133,12 @@ export function TitledBadgeTooltip(
     };
   });
   return (
-    <Tooltip anchor={props.tips?.length ? props.anchor : null} width={layout().width} height={layout().height}>
+    <Tooltip
+      anchor={props.tips?.length ? props.anchor : null}
+      width={layout().width}
+      height={layout().height}
+      clock={props.clock}
+    >
       <box flexDirection="column" gap={1}>
         <For each={layout().entries}>
           {entry => (

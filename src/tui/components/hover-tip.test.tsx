@@ -3,6 +3,7 @@ import type { MouseEvent } from "@opentui/core";
 import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import { createThemeState, ThemeContext } from "../context/theme";
+import { TooltipSettingsContext } from "../context/tooltips";
 import { HoverTipHost, useHoverTip } from "./hover-tip";
 
 /**
@@ -94,6 +95,64 @@ test("a key press closes the tooltip and undoes what it set up: the keyboard mov
     await setup.renderOnce();
     expect(setup.captureCharFrame()).not.toContain("what it means");
     expect(closed).toHaveBeenCalledTimes(1);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("with a delay, moving from one kind of tooltip to another (a date, then badges) opens the next at once", async () => {
+  const settings = { enabled: () => true, delay: () => 400 };
+  function Targets() {
+    const hoverTip = useHoverTip();
+    return (
+      <box flexDirection="column">
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: a test's hover target. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: a test's hover target. */}
+        <text
+          onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: "a date" })}
+          onMouseOut={() => hoverTip(null)}
+        >
+          date
+        </text>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: a test's hover target. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: a test's hover target. */}
+        <text
+          onMouseOver={(event: MouseEvent) =>
+            hoverTip(event.target, { badges: [{ name: "hidden-branch", colorIndex: 1 }] })
+          }
+          onMouseOut={() => hoverTip(null)}
+        >
+          +1
+        </text>
+      </box>
+    );
+  }
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <TooltipSettingsContext.Provider value={settings}>
+          <HoverTipHost>
+            <Targets />
+          </HoverTipHost>
+        </TooltipSettingsContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 40, height: 12, useMouse: true, enableMouseMovement: true },
+  );
+  try {
+    await setup.mockMouse.moveTo(1, 0);
+    await Bun.sleep(500);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).toContain("a date");
+    await setup.mockMouse.moveTo(1, 1);
+    await Bun.sleep(50);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).toContain("hidden-branch");
+    // And back: the date's opens at once as well.
+    await setup.mockMouse.moveTo(1, 0);
+    await Bun.sleep(50);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).toContain("a date");
   } finally {
     setup.renderer.destroy();
   }
