@@ -68,8 +68,9 @@ query Jenkins. Details include **Reload commit** (Enter hint: `reload`) to query
 the selected SHA; a failed reload shows its error in the banner.
 
 Aborted builds show as cancelled (`○`, a grey chip in the graph) like aborted
-stages, and not-built builds as skipped. Entering a commit's **Builds** tab opens
-its first failed build. In the console log, `r` reloads it (a finished build's cached log does not change).
+stages, and not-built builds as skipped. Under the mouse a commit's counts in the
+graph say what they count (`1 aborted or skipped`), and a click on them opens its
+**Builds** tab. Entering a commit's **Builds** tab opens its first failed build. In the console log, `r` reloads it (a finished build's cached log does not change).
 
 A build lists its stages straight under it, each with its mark and nothing else,
 like the OpenShift tree. A legend below the tree explains the marks:
