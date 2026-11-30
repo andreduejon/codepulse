@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { getRepoRoot } from "./repo";
-import { runGit } from "./repo-git";
+import { gitTimeLimitMs, runGit } from "./repo-git";
 
 const missing = join(import.meta.dir, "no-such-folder-for-codepulse");
 
@@ -30,3 +30,40 @@ test("a Git that hangs says so in the debug log while it runs, and stops at its 
   // Newest first, as the debug log lists them.
   expect(events.map(event => event.status)).toEqual(["timed out", "still running"]);
 }, 10_000);
+
+test("history reads and network commands get the long time limit, other local commands the short one", () => {
+  expect(gitTimeLimitMs(["fetch", "--prune"])).toBe(300_000);
+  expect(gitTimeLimitMs(["log", "--format=%H"])).toBe(300_000);
+  expect(gitTimeLimitMs(["rev-list", "--count", "HEAD"])).toBe(300_000);
+  expect(gitTimeLimitMs(["-c", "core.pager=cat", "log"])).toBe(300_000);
+  expect(gitTimeLimitMs(["rev-parse", "HEAD"])).toBe(60_000);
+  // An argument named like one (a file called `log`) is not the command.
+  expect(gitTimeLimitMs(["show", "HEAD:log"])).toBe(60_000);
+});
+
+test("a Git stopped at its time limit takes what it started along (an ssh, a helper), and returns at the limit", async () => {
+  if (process.platform === "win32") return;
+  const marker = "7.3141592";
+  const running = () =>
+    Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`])
+      .stdout.toString()
+      .trim();
+  try {
+    // The alias's shell starts a sleep and waits on it: Git's grandchild, as an ssh under a fetch. Left running, it
+    // holds Git's output open, and the call would wait for it past the limit.
+    const started = performance.now();
+    const result = await runGit(
+      process.cwd(),
+      ["-c", `alias.slow=!sh -c 'sleep ${marker}; true'`, "slow"],
+      undefined,
+      undefined,
+      { slowMs: 10_000, timeoutMs: 400 },
+    );
+    expect(result.stderr).toContain("timed out");
+    expect(performance.now() - started).toBeLessThan(3_000);
+    await Bun.sleep(300);
+    expect(running()).toBe("");
+  } finally {
+    Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
+  }
+}, 15_000);
