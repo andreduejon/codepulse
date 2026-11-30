@@ -88,14 +88,20 @@ export async function runGit(
   // cursor move that leaves a commit's details behind), and the tree is listed before Git goes, as its helpers are
   // found under it.
   let stopping = false;
+  /** The SIGKILL for helpers that outlast SIGTERM: off once the call returns, their output closed, so they are gone. */
+  let lateKill: ReturnType<typeof setTimeout> | undefined;
   const stop = () => {
     if (stopping) return;
     stopping = true;
     if (process.platform === "win32") {
-      treeCleanup = Bun.spawn(["taskkill.exe", "/PID", String(proc.pid), "/T", "/F"], {
-        stdout: "ignore",
-        stderr: "ignore",
-      }).exited.catch(() => {});
+      try {
+        treeCleanup = Bun.spawn(["taskkill.exe", "/PID", String(proc.pid), "/T", "/F"], {
+          stdout: "ignore",
+          stderr: "ignore",
+        }).exited.catch(() => {});
+      } catch {
+        proc.kill();
+      }
       return;
     }
     treeCleanup = descendantsOf(proc.pid)
@@ -105,10 +111,10 @@ export async function runGit(
         proc.kill();
         // One that ignores SIGTERM (an ssh waiting on a prompt) would hold Git's output open: it goes for good.
         if (helpers.length > 0) {
-          const late = setTimeout(() => {
+          lateKill = setTimeout(() => {
             for (const pid of helpers) signalProcess(pid, "SIGKILL");
           }, HELPER_KILL_GRACE_MS);
-          late.unref?.();
+          lateKill.unref?.();
         }
       })
       .catch(() => proc.kill());
@@ -159,6 +165,7 @@ export async function runGit(
   } finally {
     clearTimers();
     await treeCleanup;
+    clearTimeout(lateKill);
   }
 }
 

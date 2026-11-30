@@ -100,3 +100,45 @@ test("a stopped Git is stopped without blocking: its helpers are looked up while
     expect(left).toBe("");
   }
 }, 15_000);
+
+test("a helper that ignores SIGTERM (an ssh waiting on a prompt) gets SIGKILL, and the call still returns", async () => {
+  if (process.platform === "win32") return;
+  const marker = "7.1414213";
+  try {
+    const started = performance.now();
+    const result = await runGit(
+      process.cwd(),
+      ["-c", `alias.stubborn=!sh -c 'trap "" TERM; sleep ${marker}; true'`, "stubborn"],
+      undefined,
+      undefined,
+      { slowMs: 10_000, timeoutMs: 400 },
+    );
+    expect(result.stderr).toContain("timed out");
+    expect(performance.now() - started).toBeLessThan(4_000);
+    await Bun.sleep(300);
+    expect(
+      Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`])
+        .stdout.toString()
+        .trim(),
+    ).toBe("");
+  } finally {
+    Bun.spawnSync(["pkill", "-9", "-f", `sleep ${marker}`]);
+  }
+}, 15_000);
+
+test("helpers that went on SIGTERM get no SIGKILL later: their process ids may be another's by then", async () => {
+  if (process.platform === "win32") return;
+  const marker = "7.1732050";
+  const kills = spyOn(process, "kill");
+  try {
+    await runGit(process.cwd(), ["-c", `alias.slow=!sh -c 'sleep ${marker}; true'`, "slow"], undefined, undefined, {
+      slowMs: 10_000,
+      timeoutMs: 400,
+    });
+    await Bun.sleep(2_500);
+    expect(kills.mock.calls.filter(call => call[1] === "SIGKILL")).toEqual([]);
+  } finally {
+    kills.mockRestore();
+    Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
+  }
+}, 15_000);

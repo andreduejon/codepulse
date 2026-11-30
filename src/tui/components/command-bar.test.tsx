@@ -826,7 +826,6 @@ test("a hidden-project count names the projects it hides under the mouse, in a b
     await setup.mockMouse.moveTo(x, y);
     await setup.flush();
     const shown = lines();
-    if (process.env.SHOW_FRAME) console.log(shown.join("\n"));
     // The hidden ones as the row's badges, in its order, side by side.
     expect(shown[y + 2]).toContain(`│  ${hidden.join("   ")}  │`);
     await setup.mockMouse.moveTo(1, 1);
@@ -878,7 +877,6 @@ test("at the screen's bottom, as in the app, the hidden projects open above thei
     expect(hidden.length).toBeGreaterThan(0);
     await setup.mockMouse.moveTo(lines()[y]?.search(/\d▸/) ?? -1, y);
     await setup.flush();
-    if (process.env.SHOW_FRAME) console.log(lines().join("\n"));
     expect(lines()[y - 2]).toContain(`│  ${hidden.join("   ")}  │`);
     expect(lines()[y]).toContain("e-ant-backend-service");
   } finally {
@@ -932,7 +930,6 @@ test("many hidden projects wrap into lines of badges, in their order, a line bet
     const y = lines().findIndex(line => line.includes("e-ant-backend-service"));
     await setup.mockMouse.moveTo(lines()[y]?.search(/\d▸/) ?? -1, y);
     await setup.flush();
-    if (process.env.SHOW_FRAME) console.log(lines().join("\n"));
     // The box's lines inside its frame, from its top corner's column.
     const top = lines().findIndex(line => line.includes("┌"));
     const left = lines()[top]?.indexOf("┌") ?? -1;
@@ -992,7 +989,6 @@ test("a branch badge cut to its room shows its whole name under the mouse, as th
     const badgeColor = () => setup.captureSpans().lines[y]?.spans.find(span => span.text.includes("feature/"))?.bg;
     await setup.mockMouse.moveTo(x + 2, y);
     await setup.flush();
-    if (process.env.SHOW_FRAME) console.log(lines().join("\n"));
     const at = lines().findIndex(line => line.includes(branch));
     expect(at).toBe(y - 2);
     const tipColor = setup.captureSpans().lines[at]?.spans.find(span => span.text.includes(branch))?.bg;
