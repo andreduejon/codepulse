@@ -1,5 +1,5 @@
 import type { BoxRenderable, Renderable } from "@opentui/core";
-import { Portal, useTerminalDimensions } from "@opentui/solid";
+import { Portal, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, Show, untrack } from "solid-js";
 import { monotonicNow } from "../../core/monotonic";
 import { useTooltipSettings } from "../context/tooltips";
@@ -130,11 +130,13 @@ export function TextTooltip(
   props: Readonly<{ anchor: TooltipAnchor | null; text: string; room?: number; hint?: string; clock?: TooltipClock }>,
 ) {
   const t = useT();
-  const dimensions = useTerminalDimensions();
+  // The screen's size read as the tooltip changes, not tracked: the app's one stays mounted, and tracking would listen
+  // to every resize. The open box itself follows the screen.
+  const renderer = useRenderer();
   const layout = createMemo(() => {
-    const all = wrapWords(props.text, Math.min(props.room ?? 60, dimensions().width - 4));
+    const all = wrapWords(props.text, Math.min(props.room ?? 60, renderer.width - 4));
     const hint = props.hint ? [props.hint] : [];
-    const rows = props.anchor ? tooltipRows(props.anchor, dimensions().height, hint.length) : all.length;
+    const rows = props.anchor ? tooltipRows(props.anchor, renderer.height, hint.length) : all.length;
     if (all.length <= rows) return { lines: all, notes: hint };
     const lines = all.slice(0, Math.max(1, rows - 1));
     return { lines, notes: [moreNote(all.length - lines.length, "lines"), ...hint] };

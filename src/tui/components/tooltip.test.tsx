@@ -158,3 +158,25 @@ test("a text tooltip wraps to the screen when the screen is narrower than its li
     setup.renderer.destroy();
   }
 });
+
+test("a closed text tooltip does not listen to the screen either: the app's one stays mounted", async () => {
+  const count = 20;
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <box width={40} height={8} flexDirection="column">
+          {Array.from({ length: count }, () => (
+            <TextTooltip anchor={null} text="tip!" />
+          ))}
+        </box>
+      </ThemeContext.Provider>
+    ),
+    { width: 40, height: 8 },
+  );
+  try {
+    await setup.flush();
+    expect(setup.renderer.listenerCount("resize")).toBeLessThan(count);
+  } finally {
+    await setup.dispose();
+  }
+});
