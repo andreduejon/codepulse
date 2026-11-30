@@ -155,3 +155,28 @@ test("a pull request's line on a narrow screen: the longer branch is cut first, 
     setup.renderer.destroy();
   }
 });
+
+test("one pull request whose title is longer than the screen holds: the lines that fit, then `and N more lines`", async () => {
+  const title = Array.from({ length: 20 }, (_, n) => `title line ${n}`).join("\n");
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <TitledBadgeTooltip
+          anchor={{ x: 2, y: 0, width: 4 }}
+          tips={[{ line: [{ name: "PR #7", colorIndex: 2 }], title }]}
+        />
+      </ThemeContext.Provider>
+    ),
+    { width: 80, height: 12 },
+  );
+  try {
+    await setup.renderOnce();
+    const lines = inside(setup.captureCharFrame());
+    // 9 inside the frame: its line, 7 of the title's, the note.
+    expect(lines).toHaveLength(9);
+    expect(lines.at(-2)).toBe("title line 6");
+    expect(lines.at(-1)).toBe("and 13 more lines");
+  } finally {
+    setup.renderer.destroy();
+  }
+});

@@ -171,14 +171,19 @@ export function TitledBadgeTooltip(
     let entries = all;
     let notes = hint;
     if (heightOf(all) > rows) {
-      // With the note for what is left out: as many whole as fit, the first anyway, its title cut to the room.
-      const room = all.length > 1 ? rows - 1 : rows;
+      // A line for the note on what is left out: as many whole as fit, the first anyway, its title cut to the space
+      // left, with a note of its own.
+      const space = rows - 1;
       let count = 1;
-      while (count < all.length && heightOf(all.slice(0, count + 1)) <= room) count++;
+      while (count < all.length && heightOf(all.slice(0, count + 1)) <= space) count++;
       entries = all.slice(0, count);
+      const more = all.length > count ? [moreNote(all.length - count)] : [];
       const [first] = entries;
-      if (count === 1 && first) entries = [{ ...first, title: first.title.slice(0, Math.max(0, room - 1)) }];
-      notes = all.length > count ? [moreNote(all.length - count), ...hint] : hint;
+      if (count === 1 && first && heightOf(entries) > space) {
+        const kept = Math.max(0, space - 1 - more.length);
+        entries = [{ ...first, title: first.title.slice(0, kept) }];
+        notes = [moreNote(first.title.length - kept, "lines"), ...more, ...hint];
+      } else notes = [...more, ...hint];
     }
     const widths = entries.flatMap(entry => [lineWidth(entry.line), ...entry.title.map(cellWidth)]);
     return { entries, notes, width: Math.max(0, ...widths), height: heightOf(entries) };
