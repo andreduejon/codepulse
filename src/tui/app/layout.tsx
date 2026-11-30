@@ -22,6 +22,7 @@ import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import { openGraphDetails } from "../hooks/handle-graph-keys";
+import type { RefOpens } from "../providers/module";
 import type { useCommandBar } from "./command-bar";
 import type { useDashboardController } from "./dashboard-controller";
 import { DialogLayer } from "./dialog-layer";
@@ -65,6 +66,28 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
   const dimensions = useTerminalDimensions();
   /** The mouse works on the graph, the dashboard and their panels while no dialog covers them. */
   const mouseEnabled = () => props.dialogs.dialog() == null;
+  /** The selected commit's details, as Enter: focused beside the graph, or the dialog in the compact layout. */
+  const openDetails = () =>
+    openGraphDetails({
+      state,
+      actions,
+      layoutMode: props.layoutMode,
+      setDialog: props.dialogs.setDialog,
+      detailNavRef: props.detail.navRef,
+    });
+  /**
+   * A double click on a graph row: its details; a click on a badge or column that opens something (a pull request, a
+   * namespace, the stashes, a provider's counts), on its tab with the cursor on its entry, as a Dashboard event's jump opens it (a new target each time: it
+   * lands on it again after the cursor moved), else on the tab's first row.
+   */
+  const openRow = (_index: number, opens?: RefOpens) => {
+    const sha = state.selectedCommit()?.hash;
+    if (opens && sha) {
+      if (opens.entry) actions.setGraphDetailTarget({ sha, entry: opens.entry });
+      actions.detailFor("graph").setDetailActiveTab(opens.tab);
+    }
+    openDetails();
+  };
   const dashboard = () => props.dashboard.dashboard;
   const display = () => props.settings.display();
 
@@ -126,17 +149,25 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                       dashboard={dashboard()}
                       mouseEnabled={mouseEnabled}
                       onRowClick={() => actions.setDetailFocused(false)}
+                      onRowOpen={props.dashboard.activateDashboard}
                     />
                   </box>
                 </Show>
                 {/* Graph area: kept behind the dashboard, so it comes back where it was */}
                 <box flexDirection="column" flexGrow={1} paddingBottom={1} visible={!props.dashboard.dashboardShown()}>
                   {/* Sticky column headers - above scrollbox */}
-                  <ColumnHeader />
+                  <ColumnHeader
+                    mouseEnabled={mouseEnabled}
+                    onFocus={() => {
+                      props.commandBar.leave();
+                      actions.setDetailFocused(false);
+                    }}
+                  />
 
                   <GraphView
                     mouseEnabled={mouseEnabled}
                     onSelectRow={props.graph.selectRow}
+                    onOpenRow={openRow}
                     onLoadMore={props.graph.loadMoreData}
                     scrollboxRef={props.graph.setGraphScrollbox}
                     suppressAutoScroll={() => props.session.pendingGraphScrollTop() != null}
@@ -186,14 +217,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                     onClose={props.keys.onEscape}
                     mouseEnabled={mouseEnabled()}
                     onOpenDetails={() => {
-                      if (!mouseEnabled()) return;
-                      openGraphDetails({
-                        state,
-                        actions,
-                        layoutMode: props.layoutMode,
-                        setDialog: props.dialogs.setDialog,
-                        detailNavRef: props.detail.navRef,
-                      });
+                      if (mouseEnabled()) openDetails();
                     }}
                     commandBarMode={props.commandBar.commandBarMode}
                     filterActive={!!state.highlightSet() || !!state.viewingBranch()}

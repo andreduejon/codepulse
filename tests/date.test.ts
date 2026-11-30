@@ -5,7 +5,13 @@
  * days, same-year absolute, different-year absolute), and empty string guard.
  */
 import { describe, expect, spyOn, test } from "bun:test";
-import { formatClock, formatDayLabel, formatGraphDate, formatRelativeDate } from "../src/tui/utils/date";
+import {
+  formatClock,
+  formatDateTime,
+  formatDayLabel,
+  formatGraphDate,
+  formatRelativeDate,
+} from "../src/tui/utils/date";
 
 /** Create an ISO date string offset from now by the given milliseconds. */
 const ago = (ms: number): string => new Date(Date.now() - ms).toISOString();
@@ -197,4 +203,11 @@ describe("formatDayLabel and formatClock", () => {
     expect(formatDayLabel(new Date(2025, 11, 31, 9, 0).getTime(), now)).toBe("Wed, Dec 31, 2025");
     expect(formatClock(new Date(2026, 2, 2, 9, 5).getTime())).toBe("09:05");
   });
+});
+
+test("a full date (a tooltip's, the details') reads as the graph's columns do, with its year, on a 24-hour clock", () => {
+  expect(formatDateTime(new Date(2026, 8, 11, 13, 26).toISOString())).toBe("11. Sep 2026 13:26");
+  expect(formatDateTime(new Date(2023, 0, 2, 0, 5).toISOString())).toBe("02. Jan 2023 00:05");
+  expect(formatDateTime(new Date(2026, 8, 11, 0, 5).getTime())).toBe("11. Sep 2026 00:05");
+  expect(formatDateTime("")).toBe("");
 });

@@ -94,41 +94,41 @@
 
 === shot 3: shown-in-provider (160x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                                            Status         Last run
+  Graph                   Commit   Description                                                                                  Status         Last run
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev   PR #124   PR #125  feat(api): export request metrics                2             running
+    █                     bf08113   dev   origin/dev   PR #124   PR #125  feat(api): export request metrics                      2             running
     │
-    █                           e6209dd  fea     Details                                              esc close                  1             45m ago
+    █                     e6209dd  feat(api)     Details                                              esc close                  1             45m ago
     │
-    █                           3447db9   v0     ──────────────────────────────────────────────────────────────     ite the R…   2             28m ago
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────      cart flo…   2             28m ago
     │                                                  Actions             Pull requests            Info
-    │ █                         6adc455   fe     ──────────────────────────────────────────────────────────────     s): retry…   1             4h ago
+    │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                  1             4h ago
     │ │                                          Reload commit
-    █─╯                         64ddc8a  fea     total workflow runs                                          2     ct long e…   1             51m ago
+    █─╯                   64ddc8a  feat(paym     total workflow runs                                          2     g enough …   1             51m ago
     │                                            ├─ ▸ Deploy preview #78                             just now ●
-    █                           917f7b3  per     └─ ▾ CI #814                                        just now ●                 ·······        ·······
+    █                     917f7b3  perf(cart     └─ ▾ CI #814                                        just now ●                 ·······        ·······
     │                                               └─ test                                                   ●
-    █─╮                         1bb16fb  Mer           ├─ Set up job                                          ✓                 ·······        ·······
+    █─╮                   1bb16fb  Merge pul           ├─ Set up job                                          ✓                 ·······        ·······
     │ │                                                ├─ Checkout                                            ✓
-    │ █                         0166f71   PR           ├─ Install dependencies                                ●                 ·······        ·······
+    │ █                   0166f71   PR #23             ├─ Install dependencies                                ●                 ·······        ·······
     │ │                                                └─ Run tests                                           ●
-    │ █─╮                       5245790  Mer                                                                                    ·······        ·······
+    │ █─╮                 5245790  Merge bra                                                                                    ·······        ·······
     │ │ │
-    │ █ │                       484821c  fea                                                                                    ·······        ·······
+    │ █ │                 484821c  feat(i18n                                                                                    ·······        ·······
     │ │ │
-    │ █ │                       3ad11a2  fea                                                                                    ·······        ·······
+    │ █ │                 3ad11a2  feat(i18n                                                                                    ·······        ·······
     │ │ │
-    █─┼─┼─╮                     fe7db4d  Mer                                                                                    ·······        ·······
+    █─┼─┼─╮               fe7db4d  Merge pul                                                                                    ·······        ·······
     │ │ │ │
-    │ │ │ █                     9d1b361   PR                                                                                    ·······        ·······
+    │ │ │ █               9d1b361   PR #9  f                                                                                    ·······        ·······
     │ │ │ │
-    │ │ │ █                     cce93f9  fea                                                                                    ·······        ·······
+    │ │ │ █               cce93f9  feat(sear                                                                                    ·······        ·······
     │ │ │ │
-    │ │ │ █─╮                   ae57e03  Mer                                                                                    ·······        ·······
+    │ │ │ █─╮             ae57e03  Merge bra                                                                                    ·······        ·······
     │ │ │ │ │
-    │ │ │ █ │                   a89a18f  fea                                                                                    ·······        ·······
+    │ │ │ █ │             a89a18f  feat(sear                                                                                    ·······        ·······
     │ │ │ │ │
-    │ │ │ █ │                   52defc5  fea                                                                                    ·······        ·······
+    │ │ │ █ │             52defc5  feat(sear                                                                                    ·······        ·······
 
   │                                                       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry

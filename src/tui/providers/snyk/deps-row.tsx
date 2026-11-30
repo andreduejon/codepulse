@@ -1,5 +1,6 @@
-import type { Renderable } from "@opentui/core";
+import type { MouseEvent, Renderable, TextRenderable } from "@opentui/core";
 import { type JSX, Show } from "solid-js";
+import { useCutTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { severityColor } from "../../utils/severity";
 import type { DependencyTreeRow } from "./deps-model";
@@ -68,6 +69,7 @@ export function DependencyRow(props: {
   rowRef: (element: Renderable) => void;
 }) {
   const t = useT();
+  const cutTip = useCutTip();
   const row = props.row;
   const header = row.kind !== "dependency";
   const empty = isEmptyHeader(row);
@@ -105,6 +107,8 @@ export function DependencyRow(props: {
             {row.expandable ? (row.expanded ? "▾ " : "▸ ") : "· "}
           </text>
         </Show>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!props.mouseEnabled}
           flexGrow={1}
@@ -112,6 +116,10 @@ export function DependencyRow(props: {
           fg={cursored() ? t().accent : empty ? t().foregroundMuted : t().foreground}
           wrapMode="none"
           truncate
+          onMouseOver={(event: MouseEvent) =>
+            cutTip.over(event.target, (event.target as TextRenderable | null)?.plainText ?? "")
+          }
+          onMouseOut={() => cutTip.out()}
         >
           {props.label}
         </text>

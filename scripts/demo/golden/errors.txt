@@ -6,9 +6,9 @@
     │
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······
     │
-    █                           3447db9   v0.42.0   main   origin/…   origin/…   +1  docs: rewrite the REA  ·······        ·······
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new cart f  ·······        ·······
     │
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  ·······        ·······
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  ·······        ·······
     │ │
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …  ·······        ·······
     │
@@ -70,7 +70,7 @@
    │
    █      64ddc8a  main    02:54  ✗ build shop-api-41 failed in shop-dev
    █      64ddc8a  main    02:49  ○ build shop-api-39 cancelled in shop-dev
-   █      64ddc8a  main    02:30  feat(payments): retry failed payments with expone...backoff, and a subject long enough to need cutting
+   █      64ddc8a  main    02:30  feat(payments): retry failed payments with exponential backoff, and a subject long enough to need cut…
    │
    │      ──────────────── Yesterday · Sun, Mar 1 ────────────────────────────────────────────────────────────────────────────────────────
    █      917f7b3  main    13:30  perf(cart): cache price lookups

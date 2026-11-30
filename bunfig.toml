@@ -1,4 +1,4 @@
 preload = ["@opentui/solid/preload"]
 
 [test]
-preload = ["@opentui/solid/preload", "./tests/isolate-home.ts"]
+preload = ["@opentui/solid/preload", "./tests/isolate-home.ts", "./tests/fetch-guard.ts"]

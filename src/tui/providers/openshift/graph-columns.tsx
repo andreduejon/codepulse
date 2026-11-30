@@ -1,8 +1,8 @@
+import { OPENSHIFT_EVENTS_TAB, OPENSHIFT_ID } from "../../../core/openshift/id";
 import { openShiftBadgeCounts } from "../../../core/openshift/resources";
 import type { OpenShiftStatus } from "../../../core/openshift/types";
 import type { GraphBadge } from "../../../core/provider-model";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH } from "../../constants";
-import { useAppState } from "../../context/state";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { cachedWidths, FIRST_COLUMN_PADDING } from "../graph-column-widths";
@@ -19,13 +19,33 @@ export function lookupOpenShiftBadge(badges: ReadonlyMap<string, GraphBadge>, sh
   return badges.get(sha) ?? badges.get(sha.toLowerCase());
 }
 
+/** What a resource count counts, as the tree's legend names them. */
+const RESOURCE_WORDS = {
+  fail: "failing",
+  running: "in progress",
+  neutral: "cancelled or unknown",
+  pass: "ok",
+} as const;
+
 /** What only the cache has: muted, after the chips of what the cluster has now. */
 const cachedChip = (theme: Theme, count: number | undefined): StatusChip[] =>
-  count ? [{ text: String(count), fg: theme.foregroundMuted, bg: theme.backgroundElementActive }] : [];
+  count
+    ? [
+        {
+          text: String(count),
+          fg: theme.foregroundMuted,
+          bg: theme.backgroundElementActive,
+          tip: `${count} only in the cache`,
+        },
+      ]
+    : [];
 
 /** Resources: the status counts of what the cluster lists now, then how many only the cache has. */
 function resourceChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[] {
-  return [...statusCountChips(theme, badge?.lanes?.live), ...cachedChip(theme, openShiftBadgeCounts(badge).cached)];
+  return [
+    ...statusCountChips(theme, badge?.lanes?.live, RESOURCE_WORDS),
+    ...cachedChip(theme, openShiftBadgeCounts(badge).cached),
+  ];
 }
 
 /**
@@ -34,12 +54,13 @@ function resourceChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[
  */
 function eventChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[] {
   const counts = eventCounts(badge);
-  const chip = (count: number | undefined, bg: string): StatusChip[] =>
-    count ? [{ text: String(count), fg: theme.background, bg }] : [];
+  // As the Events tab names them: a failure is what a failing resource's status says, not an event OpenShift reports.
+  const chip = (count: number | undefined, bg: string, one: string, many: string): StatusChip[] =>
+    count ? [{ text: String(count), fg: theme.background, bg, tip: `${count} ${count === 1 ? one : many}` }] : [];
   return [
-    ...chip(counts.failures, statusColor(theme, "fail")),
-    ...chip(counts.warnings, theme.warning),
-    ...chip(counts.normal, statusColor(theme, "pass")),
+    ...chip(counts.failures, statusColor(theme, "fail"), "failure", "failures"),
+    ...chip(counts.warnings, theme.warning, "warning", "warnings"),
+    ...chip(counts.normal, statusColor(theme, "pass"), "normal", "normal"),
     ...cachedChip(theme, counts.cachedEvents),
   ];
 }
@@ -62,10 +83,19 @@ const eventTexts = (badge: GraphBadge) =>
     .map(String);
 
 function OpenShiftChipsColumn(
-  props: Readonly<{ chips: StatusChip[]; active: boolean; dimmed: boolean; width: number; paddingRight: number }>,
+  props: Readonly<{
+    chips: StatusChip[];
+    /** The tab a click on them opens. */
+    opens: () => string | undefined;
+    active: boolean;
+    dimmed: boolean;
+    width: number;
+    paddingRight: number;
+  }>,
 ) {
   return (
     <StatusChips
+      opens={props.opens}
       chips={props.chips}
       width={props.width}
       paddingRight={props.paddingRight}
@@ -75,10 +105,8 @@ function OpenShiftChipsColumn(
   );
 }
 
-export function OpenShiftColumnHeaders(props: Readonly<{ first: number; second: number }>) {
-  const { state } = useAppState();
-  const t = useT();
-  const color = () => (!state.detailFocused() ? t().accent : t().foregroundMuted);
+export function OpenShiftColumnHeaders(props: Readonly<{ first: number; second: number; color: string }>) {
+  const color = () => props.color;
 
   return (
     <>
@@ -122,6 +150,7 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
       <>
         <OpenShiftChipsColumn
           chips={resourceChips(t(), props.badge)}
+          opens={() => props.opens()[0]}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.first}
@@ -129,6 +158,7 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
         />
         <OpenShiftChipsColumn
           chips={eventChips(t(), props.badge)}
+          opens={() => props.opens()[1]}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.second}
@@ -137,8 +167,18 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
       </>
     );
   },
-  // By name only: whether it is ready, rolling out or failing shows in the counts and the details.
-  refs: (_sha, badge) => badge?.namespaces?.map(marker => ({ name: marker.namespace })) ?? [],
+  // A click on a commit's resource counts opens Resources, on its event counts Events; on an empty one it only selects.
+  opens: (_sha, badge) => [
+    badge && resourceTexts(badge).length > 0 ? OPENSHIFT_ID : undefined,
+    badge && eventTexts(badge).length > 0 ? OPENSHIFT_EVENTS_TAB : undefined,
+  ],
+  // By name only: whether it is ready, rolling out or failing shows in the counts and the details. A click opens the
+  // Resources tab on it.
+  refs: (_sha, badge) =>
+    badge?.namespaces?.map(marker => ({
+      name: marker.namespace,
+      open: { tab: OPENSHIFT_ID, entry: `namespace:${marker.namespace}` },
+    })) ?? [],
   // Namespaces that run a commit the graph does not show (older than the loaded history, or filtered out), named at
   // the end of the graph since they have no row to carry the badge.
   unseen: (shown, badges) => {

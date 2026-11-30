@@ -1,9 +1,12 @@
-import { For, type JSX, Show } from "solid-js";
+import type { BoxRenderable, MouseEvent } from "@opentui/core";
+import { createSignal, For, type JSX, Show } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import { useProviderModules } from "../context/provider-modules";
 import { eventMark } from "../dashboard/legend";
 import { useT } from "../hooks/use-t";
 import { severityColor } from "../utils/severity";
+import { cellWidth, truncatePieces } from "../utils/terminal-text";
+import { useHoverTip } from "./hover-tip";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 
@@ -17,6 +20,7 @@ export function DashboardEventText(
 ) {
   const t = useT();
   const modules = useProviderModules();
+  const hoverTip = useHoverTip();
   const event = () => props.event;
   const counts = () => {
     const found = event().counts;
@@ -45,6 +49,20 @@ export function DashboardEventText(
     </Show>
   );
   const mark = () => eventMark(event(), modules);
+  /** A row's text in pieces, each in its own color (a scan's counts in their severity's), to cut together. */
+  const rowPieces = (): { text: string; fg?: string }[] => {
+    const found = counts();
+    if (!found) return [{ text: event().text }];
+    return [
+      { text: event().text.split(" · ").slice(0, 2).join(" · ") },
+      ...found.flatMap(([severity, count]) => [
+        { text: " · " },
+        { text: `${count} ${severity}`, fg: count > 0 ? severityColor(t(), severity) : t().foregroundMuted },
+      ]),
+      ...(event().partial ? [{ text: " ?", fg: t().warning }] : []),
+    ];
+  };
+
   const strong = (content: JSX.Element) => (props.bold ? <strong>{content}</strong> : content);
   /**
    * A scan's headline wraps between its parts, never inside one (`0 medium` stays whole): each part is its own text
@@ -87,18 +105,79 @@ export function DashboardEventText(
   );
 
   function line() {
+    if (!props.wrap) return row();
     return (
-      <text
-        wrapMode={props.wrap ? "word" : "none"}
-        truncate={!props.wrap}
-        fg={props.color ?? t().foreground}
-        flexShrink={props.wrap ? 0 : undefined}
-      >
-        <Show when={eventMark(event(), modules)}>
-          {mark => <span style={{ fg: mark().color(t()) }}>{`${mark().icon} `}</span>}
-        </Show>
+      <text wrapMode="word" fg={props.color ?? t().foreground} flexShrink={0}>
+        <Show when={mark()}>{found => <span style={{ fg: found().color(t()) }}>{`${found().icon} `}</span>}</Show>
         {strong(body())}
       </text>
+    );
+  }
+
+  /**
+   * A Dashboard row's: its mark a text of its own, which says what it means under the mouse, then the text, measured
+   * and cut at its end with `…` as the graph's subject is (OpenTUI's own cut takes out the middle), whole under the
+   * mouse.
+   */
+  function row() {
+    const [width, setWidth] = createSignal(0);
+    const full = () =>
+      rowPieces()
+        .map(piece => piece.text)
+        .join("");
+    const shown = () => (width() > 0 ? truncatePieces(rowPieces(), width()) : rowPieces());
+    return (
+      <box flexDirection="row" width="100%" minWidth={0}>
+        <Show when={mark()}>
+          {found => (
+            // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the mark's tooltip.
+            // biome-ignore lint/a11y/useKeyWithMouseEvents: the side panel's legend explains the marks to the keyboard.
+            <text
+              flexShrink={0}
+              wrapMode="none"
+              fg={found().color(t())}
+              onMouseOver={(over: MouseEvent) => hoverTip(over.target, { text: found().word })}
+              onMouseOut={() => hoverTip(null)}
+            >
+              {`${found().icon} `}
+            </text>
+          )}
+        </Show>
+        {/* Positioned absolutely, as ScrollingLabel's, so only the flex layout sizes the box it measures. */}
+        <box
+          flexGrow={1}
+          flexShrink={1}
+          flexBasis={0}
+          minWidth={0}
+          height={1}
+          overflow="hidden"
+          onSizeChange={function (this: BoxRenderable) {
+            setWidth(this.width);
+          }}
+        >
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
+          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details show the whole text to the keyboard. */}
+          <text
+            position="absolute"
+            left={0}
+            top={0}
+            width={Math.max(1, width())}
+            wrapMode="none"
+            fg={props.color ?? t().foreground}
+            onMouseOver={(over: MouseEvent) => {
+              if (width() > 0 && cellWidth(full()) > width()) hoverTip(over.target, { text: full() });
+            }}
+            onMouseOut={() => hoverTip(null)}
+          >
+            {/* Bold around the pieces, not in each: a piece is drawn once, and the cursor moves on. */}
+            {strong(
+              <For each={shown()}>
+                {piece => (piece.fg ? <span style={{ fg: piece.fg }}>{piece.text}</span> : piece.text)}
+              </For>,
+            )}
+          </text>
+        </box>
+      </box>
     );
   }
 }

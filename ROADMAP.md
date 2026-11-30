@@ -3,13 +3,6 @@
 What the next releases are for. A plan, not a promise: real use decides the details, and each release takes one
 theme. Every provider but Git stays off by default.
 
-## v0.21.0 — Stabilization
-
-- Daily use on real repositories with real tokens: fix what that turns up, add nothing new.
-- GitHub pull requests checked against a real repository and GitHub Enterprise (v0.20.0 was checked on the demo's
-  data only).
-- The one test run that failed once and could not be repeated: find it, or make it fail every time.
-
 ## v0.22.0 — Stabilization, refactoring, a calmer Dashboard
 
 - **Fewer colours:** only what needs attention (failed, warning, running) in colour; passed, opened and merged muted.

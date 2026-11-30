@@ -1,5 +1,6 @@
 import { type BoxRenderable, MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
+import { useHoverTip } from "../../components/hover-tip";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useT } from "../../hooks/use-t";
 import { cellWidth, sliceCells, truncateCells } from "../../utils/terminal-text";
@@ -127,9 +128,19 @@ export function ScrollingLabel(
      */
     tail?: string;
     tailFg?: string;
+    /**
+     * The mouse on the label while its text is cut (and off it): for a tooltip with the whole text. Without it, the
+     * app's tooltip shows the whole text.
+     */
+    onHover?: (target: Renderable | null) => void;
   }>,
 ) {
   const [width, setWidth] = createSignal(0);
+  // Its own tooltip only when the caller brings none (every graph row's subject brings one): a hook it would not use is
+  // a cost on every row.
+  const ownTip = props.onHover ? undefined : useHoverTip();
+  const hover = (target: Renderable | null) =>
+    props.onHover ? props.onHover(target) : ownTip?.(target, target ? { text: full() } : null);
   const tail = () => props.tail ?? "";
   const full = () => props.text + tail();
   // Measured in terminal columns, so wide (CJK) characters and emoji scroll and cut correctly.
@@ -166,6 +177,8 @@ export function ScrollingLabel(
         setWidth(this.width);
       }}
     >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
+      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
       <text
         position="absolute"
         left={0}
@@ -174,6 +187,10 @@ export function ScrollingLabel(
         selectable={props.selectable}
         wrapMode="none"
         fg={props.fg}
+        onMouseOver={(event: MouseEvent) => {
+          if (width() > 0 && cellWidth(full()) > width()) hover(event.target);
+        }}
+        onMouseOut={() => hover(null)}
       >
         <Show when={props.bold} fallback={parts()[0]}>
           <strong>

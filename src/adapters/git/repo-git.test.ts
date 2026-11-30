@@ -1,7 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 import { getRepoRoot } from "./repo";
-import { runGit } from "./repo-git";
+import { gitTimeLimitMs, runGit } from "./repo-git";
 
 const missing = join(import.meta.dir, "no-such-folder-for-codepulse");
 
@@ -15,3 +15,130 @@ test("Git in a folder that does not exist fails like a Git error instead of thro
 test("`codepulse xyz` with no folder xyz: no repository root, so startup can say the folder does not exist", async () => {
   expect(await getRepoRoot(missing)).toBeNull();
 });
+
+test("a Git that hangs says so in the debug log while it runs, and stops at its time limit as a failure", async () => {
+  const { clearDebugEvents, getDebugEvents } = await import("../../core/debug-events");
+  clearDebugEvents();
+  // An alias that sleeps stands for a Git that hangs (a lock, a slow disk).
+  const result = await runGit(process.cwd(), ["-c", "alias.sleepy=!sleep 5", "sleepy"], undefined, undefined, {
+    slowMs: 50,
+    timeoutMs: 400,
+  });
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr).toContain("timed out");
+  const events = getDebugEvents().filter(event => event.message.includes("sleepy"));
+  // Newest first, as the debug log lists them.
+  expect(events.map(event => event.status)).toEqual(["timed out", "still running"]);
+}, 10_000);
+
+test("history reads and network commands get the long time limit, other local commands the short one", () => {
+  expect(gitTimeLimitMs(["fetch", "--prune"])).toBe(300_000);
+  expect(gitTimeLimitMs(["log", "--format=%H"])).toBe(300_000);
+  expect(gitTimeLimitMs(["rev-list", "--count", "HEAD"])).toBe(300_000);
+  expect(gitTimeLimitMs(["-c", "core.pager=cat", "log"])).toBe(300_000);
+  // A blame of an old, large file reads its whole history.
+  expect(gitTimeLimitMs(["blame", "--porcelain", "README.md"])).toBe(300_000);
+  expect(gitTimeLimitMs(["rev-parse", "HEAD"])).toBe(60_000);
+  // An argument named like one (a file called `log`) is not the command.
+  expect(gitTimeLimitMs(["show", "HEAD:log"])).toBe(60_000);
+});
+
+test("a Git stopped at its time limit takes what it started along (an ssh, a helper), and returns at the limit", async () => {
+  if (process.platform === "win32") return;
+  const marker = "7.3141592";
+  const running = () =>
+    Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`])
+      .stdout.toString()
+      .trim();
+  try {
+    // The alias's shell starts a sleep and waits on it: Git's grandchild, as an ssh under a fetch. Left running, it
+    // holds Git's output open, and the call would wait for it past the limit.
+    const started = performance.now();
+    const result = await runGit(
+      process.cwd(),
+      ["-c", `alias.slow=!sh -c 'sleep ${marker}; true'`, "slow"],
+      undefined,
+      undefined,
+      { slowMs: 10_000, timeoutMs: 400 },
+    );
+    expect(result.stderr).toContain("timed out");
+    expect(performance.now() - started).toBeLessThan(3_000);
+    await Bun.sleep(300);
+    expect(running()).toBe("");
+  } finally {
+    Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
+  }
+}, 15_000);
+
+test("a stopped Git is stopped without blocking: its helpers are looked up while the app goes on drawing", async () => {
+  if (process.platform === "win32") return;
+  const marker = "7.2718281";
+  const controller = new AbortController();
+  const blocking = spyOn(Bun, "spawnSync");
+  try {
+    const call = runGit(
+      process.cwd(),
+      ["-c", `alias.slow=!sh -c 'sleep ${marker}; true'`, "slow"],
+      controller.signal,
+      undefined,
+      { slowMs: 10_000, timeoutMs: 60_000 },
+    );
+    await Bun.sleep(300);
+    // As the cursor moving on aborts the details' Git: nothing waits for a process list on the way.
+    controller.abort();
+    expect(blocking).not.toHaveBeenCalled();
+    const started = performance.now();
+    await call;
+    expect(performance.now() - started).toBeLessThan(3_000);
+  } finally {
+    blocking.mockRestore();
+    await Bun.sleep(300);
+    const left = Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`])
+      .stdout.toString()
+      .trim();
+    Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
+    expect(left).toBe("");
+  }
+}, 15_000);
+
+test("a helper that ignores SIGTERM (an ssh waiting on a prompt) gets SIGKILL, and the call still returns", async () => {
+  if (process.platform === "win32") return;
+  const marker = "7.1414213";
+  try {
+    const started = performance.now();
+    const result = await runGit(
+      process.cwd(),
+      ["-c", `alias.stubborn=!sh -c 'trap "" TERM; sleep ${marker}; true'`, "stubborn"],
+      undefined,
+      undefined,
+      { slowMs: 10_000, timeoutMs: 400 },
+    );
+    expect(result.stderr).toContain("timed out");
+    expect(performance.now() - started).toBeLessThan(4_000);
+    await Bun.sleep(300);
+    expect(
+      Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`])
+        .stdout.toString()
+        .trim(),
+    ).toBe("");
+  } finally {
+    Bun.spawnSync(["pkill", "-9", "-f", `sleep ${marker}`]);
+  }
+}, 15_000);
+
+test("helpers that went on SIGTERM get no SIGKILL later: their process ids may be another's by then", async () => {
+  if (process.platform === "win32") return;
+  const marker = "7.1732050";
+  const kills = spyOn(process, "kill");
+  try {
+    await runGit(process.cwd(), ["-c", `alias.slow=!sh -c 'sleep ${marker}; true'`, "slow"], undefined, undefined, {
+      slowMs: 10_000,
+      timeoutMs: 400,
+    });
+    await Bun.sleep(2_500);
+    expect(kills.mock.calls.filter(call => call[1] === "SIGKILL")).toEqual([]);
+  } finally {
+    kills.mockRestore();
+    Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
+  }
+}, 15_000);

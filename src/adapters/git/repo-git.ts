@@ -30,16 +30,34 @@ async function readCapped(
   return { text: new TextDecoder().decode(Buffer.concat(chunks)), truncated: false };
 }
 
+/** A Git command still running after this says so in the debug log. */
+const GIT_SLOW_MS = 10_000;
+/** A local Git command stops after this; one that can take long (`GIT_LONG_COMMANDS`) after `GIT_LONG_TIMEOUT_MS`. */
+const GIT_TIMEOUT_MS = 60_000;
+const GIT_LONG_TIMEOUT_MS = 300_000;
+/** Over the network (`fetch`, `ls-remote`), or through the whole history of a big repository (`log`, `rev-list`). */
+const GIT_LONG_COMMANDS = new Set(["fetch", "ls-remote", "log", "rev-list", "blame"]);
+
+/** The time limit for these arguments: Git's command is the first after its own `-c name=value` options. */
+export function gitTimeLimitMs(args: readonly string[]): number {
+  let index = 0;
+  while (args[index] === "-c" || args[index] === "-C") index += 2;
+  return GIT_LONG_COMMANDS.has(args[index] ?? "") ? GIT_LONG_TIMEOUT_MS : GIT_TIMEOUT_MS;
+}
+
 /**
  * Shared helper to run a git command and capture its output.
  * With `maxStdoutBytes`, git is stopped once stdout exceeds the cap and `truncated` is set
  * (exitCode then reflects the kill, so callers must check `truncated` first).
+ * A command that hangs (a lock, a slow disk, a hook) says so in the debug log after `slowMs`, and is stopped after
+ * `timeoutMs` as a failure (exit 124, stderr `timed out`), so the app reports it instead of waiting forever.
  */
 export async function runGit(
   repoPath: string,
   args: string[],
   signal?: AbortSignal,
   maxStdoutBytes?: number,
+  limits: { slowMs?: number; timeoutMs?: number } = {},
 ): Promise<{ stdout: string; stderr: string; exitCode: number; truncated?: boolean }> {
   const started = monotonicNow();
   const command = redactDebugValue(`git ${args.join(" ")}`);
@@ -64,29 +82,72 @@ export async function runGit(
   }
 
   let treeCleanup: Promise<unknown> | undefined;
-  // Git can spawn credential/network helpers; stop descendants on Windows too.
-  if (signal) {
-    const onAbort = () => {
+  // Git starts helpers (an ssh under a fetch, a credential helper, an alias's shell): they go with it. Left running,
+  // one holds Git's output open, and reading it would wait for that helper well past the time limit.
+  // Stopped without blocking: the helpers are looked up while the app goes on drawing (an abort comes with every
+  // cursor move that leaves a commit's details behind), and the tree is listed before Git goes, as its helpers are
+  // found under it.
+  let stopping = false;
+  /** The SIGKILL for helpers that outlast SIGTERM: off once the call returns, their output closed, so they are gone. */
+  let lateKill: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    if (process.platform === "win32") {
       try {
-        if (process.platform === "win32") {
-          treeCleanup = Bun.spawn(["taskkill.exe", "/PID", String(proc.pid), "/T", "/F"], {
-            stdout: "ignore",
-            stderr: "ignore",
-          }).exited;
-        } else proc.kill();
-      } catch {}
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-    if (signal.aborted) onAbort();
-    proc.exited.then(() => signal.removeEventListener("abort", onAbort)).catch(() => {});
+        treeCleanup = Bun.spawn(["taskkill.exe", "/PID", String(proc.pid), "/T", "/F"], {
+          stdout: "ignore",
+          stderr: "ignore",
+        }).exited.catch(() => {});
+      } catch {
+        proc.kill();
+      }
+      return;
+    }
+    treeCleanup = descendantsOf(proc.pid)
+      .then(tree => {
+        const helpers = [...tree].reverse();
+        for (const pid of helpers) signalProcess(pid, "SIGTERM");
+        proc.kill();
+        // One that ignores SIGTERM (an ssh waiting on a prompt) would hold Git's output open: it goes for good.
+        if (helpers.length > 0) {
+          lateKill = setTimeout(() => {
+            for (const pid of helpers) signalProcess(pid, "SIGKILL");
+          }, HELPER_KILL_GRACE_MS);
+          lateKill.unref?.();
+        }
+      })
+      .catch(() => proc.kill());
+  };
+  if (signal) {
+    signal.addEventListener("abort", stop, { once: true });
+    if (signal.aborted) stop();
+    proc.exited.then(() => signal.removeEventListener("abort", stop)).catch(() => {});
   }
+  const timeoutMs = limits.timeoutMs ?? gitTimeLimitMs(args);
+  let timedOut = false;
+  const slow = setTimeout(
+    () =>
+      addDebugEvent({ source: "Git", message: command, status: "still running", durationMs: monotonicNow() - started }),
+    limits.slowMs ?? GIT_SLOW_MS,
+  );
+  const limit = setTimeout(() => {
+    timedOut = true;
+    stop();
+  }, timeoutMs);
+  const clearTimers = () => {
+    clearTimeout(slow);
+    clearTimeout(limit);
+  };
 
   try {
     const [out, stderr] = await Promise.all([
-      readCapped(proc.stdout, maxStdoutBytes, () => proc.kill()),
+      readCapped(proc.stdout, maxStdoutBytes, stop),
       new Response(proc.stderr).text(),
     ]);
     await proc.exited;
+    clearTimers();
+    if (timedOut) return timedOutResult(command, started, timeoutMs);
     const exitCode = proc.exitCode ?? 1;
     addDebugEvent({
       source: "Git",
@@ -96,10 +157,47 @@ export async function runGit(
     });
     return { stdout: out.text, stderr, exitCode, truncated: out.truncated };
   } catch {
+    clearTimers();
+    if (timedOut) return timedOutResult(command, started, timeoutMs);
     // Process was killed — pipes may throw
     addDebugEvent({ source: "Git", message: command, status: "aborted", durationMs: monotonicNow() - started });
     return { stdout: "", stderr: "aborted", exitCode: 1 };
   } finally {
+    clearTimers();
     await treeCleanup;
+    clearTimeout(lateKill);
   }
+}
+
+/** How long a stopped Git's helper has after SIGTERM before it gets SIGKILL. */
+const HELPER_KILL_GRACE_MS = 2_000;
+
+/** A signal to a process that may be gone already. */
+function signalProcess(pid: number, signal: NodeJS.Signals): void {
+  try {
+    process.kill(pid, signal);
+  } catch {}
+}
+
+/**
+ * The processes `pid` started, and theirs, parents before their children. Asked only when a running Git is stopped,
+ * without waiting on the app; without `pgrep` (a minimal container) none, and only Git itself stops.
+ */
+async function descendantsOf(pid: number): Promise<number[]> {
+  let children: number[] = [];
+  try {
+    const listed = Bun.spawn(["pgrep", "-P", String(pid)], { stdout: "pipe", stderr: "ignore" });
+    children = (await new Response(listed.stdout).text())
+      .split("\n")
+      .map(Number)
+      .filter(child => Number.isInteger(child) && child > 0);
+  } catch {}
+  const deeper = await Promise.all(children.map(descendantsOf));
+  return children.flatMap((child, index) => [child, ...(deeper[index] ?? [])]);
+}
+
+/** A command stopped at its time limit: a failure with its own debug entry. */
+function timedOutResult(command: string, started: number, timeoutMs: number) {
+  addDebugEvent({ source: "Git", message: command, status: "timed out", durationMs: monotonicNow() - started });
+  return { stdout: "", stderr: `${command} timed out after ${Math.round(timeoutMs / 1000)} s`, exitCode: 124 };
 }

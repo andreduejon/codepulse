@@ -12,9 +12,13 @@ export const NAV_REPEAT_MIN_MS = 16;
 /** Detail panel width as a fraction of terminal width. */
 export const DETAIL_PANEL_WIDTH_FRACTION = 0.25;
 
-/** Terminal size breakpoints for adaptive layout. */
+/**
+ * Terminal size breakpoints for adaptive layout: narrower than 90 columns (or lower than 30 rows) is too small; from
+ * 90 the layout is narrow, from 135 medium, and from 180 wide, with the details panel beside the graph.
+ */
 export const MIN_TERMINAL_WIDTH = 90;
 export const MIN_TERMINAL_HEIGHT = 30;
+export const MEDIUM_THRESHOLD_WIDTH = 135;
 export const COMPACT_THRESHOLD_WIDTH = 180;
 
 /** Placeholder text shown in columns where the uncommitted node has no real value. */
@@ -26,6 +30,18 @@ export const MAX_COUNT_OPTIONS = [10, 20, 50, 100, 200, 500];
 
 /** Available auto-refresh interval labels. */
 export const INTERVAL_OPTIONS = ["off", "10s", "30s", "60s"];
+
+/** Menu → Preferences → Tooltip delay: how long the mouse rests on a badge before its tooltip opens. */
+export const TOOLTIP_DELAY_MS: Record<string, number> = {
+  "250ms": 250,
+  "500ms": 500,
+  "750ms": 750,
+  "1000ms": 1000,
+};
+
+/** A tooltip delay's label: one of the Menu's, else its milliseconds (a value set in the config file). */
+export const tooltipDelayLabel = (ms: number): string =>
+  Object.entries(TOOLTIP_DELAY_MS).find(([, value]) => value === ms)?.[0] ?? `${ms}ms`;
 
 /** Maps an auto-refresh label to its millisecond value. */
 export const AUTO_REFRESH_MS: Record<string, number> = {
@@ -48,3 +64,8 @@ export const MS_TO_LABEL: Record<number, string> = {
  * back shows them at once. An older one reads again.
  */
 export const RECENT_APPS = 10;
+
+/** A badge's name is cut at this many columns, ending in `…`: a longer one shows whole in its tooltip. */
+export const BADGE_NAME_MAX = 30;
+/** At most this many badges of a kind show in a graph row; the others go into a `+N` badge with a tooltip. */
+export const BADGES_SHOWN_MAX = 3;

@@ -11,7 +11,8 @@ import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext, themes } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
 import { OPENSHIFT_GRAPH_COLUMNS } from "../providers/openshift/graph-columns";
-import GraphView from "./graph";
+import GraphView, { ColumnHeader } from "./graph";
+import { HoverTipHost } from "./hover-tip";
 
 test("graph wheel preserves selection; left click selects; modal blocks mouse", async () => {
   let app!: ReturnType<typeof createAppState>;
@@ -328,6 +329,9 @@ async function renderRefRow(
     unseen?: { sha: string; namespaces: NonNullable<GraphBadge["namespaces"]> };
     /** The provider's own names after the refs, instead of OpenShift's namespaces (GitHub's pull requests). */
     providerRefs?: { name: string; whole?: boolean }[];
+    /** Mouse movement on, for hover and tooltips. */
+    mouse?: boolean;
+    height?: number;
   } = {},
 ) {
   const sha = "f".repeat(40);
@@ -407,7 +411,12 @@ async function renderRefRow(
                       ? { ...OPENSHIFT_GRAPH_COLUMNS, refs: () => options.providerRefs ?? [] }
                       : OPENSHIFT_GRAPH_COLUMNS,
                 get children() {
-                  return createComponent(GraphView, {});
+                  // The app's one tooltip, which the badges' tooltips use.
+                  return createComponent(HoverTipHost, {
+                    get children() {
+                      return createComponent(GraphView, {});
+                    },
+                  });
                 },
               });
             },
@@ -416,7 +425,11 @@ async function renderRefRow(
       });
     },
     // Compact layout (no sidebar): the graph has the full 90 columns.
-    { width: options.width ?? 90, height: 10 },
+    {
+      width: options.width ?? 90,
+      height: options.height ?? 10,
+      ...(options.mouse ? { useMouse: true, enableMouseMovement: true } : {}),
+    },
   );
   await setup.renderOnce();
   return setup;
@@ -480,7 +493,7 @@ test("a pull request's chip is never shortened: a cut number reads as another, s
     { name: "PR #12346", whole: true },
   ];
   const shown: string[] = [];
-  for (const width of [64, 90, 120]) {
+  for (const width of [64, 90, 150]) {
     const setup = await renderRefRow(refs, { providerRefs: pulls, width });
     try {
       const frame = setup.captureCharFrame();
@@ -525,7 +538,7 @@ test("the checked-out branch stays visible when refs collapse into +N, even behi
   }
 });
 
-test("when not even one shortened ref fits, the refs collapse into +N alone and the subject stays", async () => {
+test("when not even one shortened ref fits, the checked-out branch stays, cut to 8, the rest in +N, and the subject still shows", async () => {
   const commit = (hash: string, parents: string[], subject: string, refs: Commit["refs"] = []): Commit => ({
     hash,
     shortHash: hash.slice(0, 7),
@@ -582,8 +595,8 @@ test("when not even one shortened ref fits, the refs collapse into +N alone and 
   try {
     await setup.renderOnce();
     const frame = setup.captureCharFrame();
-    expect(frame).toMatch(/\+4/);
-    expect(frame).toMatch(/VISIB/);
+    // The checked-out branch keeps its badge, cut to 8 columns; the others fold into +3; the subject still shows.
+    expect(frame).toMatch(/feature… +\+3 +VISIB/);
   } finally {
     setup.renderer.destroy();
   }
@@ -700,6 +713,236 @@ test("a terminal made smaller keeps the selected commit on screen", async () => 
       await setup.flush();
     }
     expect(setup.captureCharFrame()).toContain("Commit 39");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a left click on the graph's header focuses the graph, as a click on a row does; not while the mouse is off", async () => {
+  let app!: ReturnType<typeof createAppState>;
+  let mouseEnabled = true;
+  let focused = 0;
+  const setup = await testRender(
+    () => {
+      app = createAppState(100, 0, 0);
+      app.actions.setDetailFocused(true);
+      return createComponent(ThemeContext.Provider, {
+        value: createThemeState(),
+        get children() {
+          return createComponent(AppStateContext.Provider, {
+            value: app,
+            get children() {
+              return createComponent(ColumnHeader, {
+                mouseEnabled: () => mouseEnabled,
+                onFocus: () => {
+                  focused++;
+                },
+              });
+            },
+          });
+        },
+      });
+    },
+    { width: 100, height: 6, useMouse: true },
+  );
+  try {
+    await setup.flush();
+    const rows = setup.captureCharFrame().split("\n");
+    const y = rows.findIndex(row => row.includes("Commit"));
+    const x = rows[y]?.indexOf("Commit") ?? 0;
+    await setup.mockMouse.click(x + 1, y, MouseButtons.RIGHT);
+    expect(focused).toBe(0);
+    await setup.mockMouse.click(x + 1, y);
+    expect(focused).toBe(1);
+    mouseEnabled = false;
+    await setup.mockMouse.click(x + 1, y);
+    expect(focused).toBe(1);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("the graph's header lights up under the mouse while the details have the focus, as their tabs do", async () => {
+  let app!: ReturnType<typeof createAppState>;
+  const theme = createThemeState();
+  const setup = await testRender(
+    () => {
+      app = createAppState(100, 0, 0);
+      app.actions.setDetailFocused(true);
+      return createComponent(ThemeContext.Provider, {
+        value: theme,
+        get children() {
+          return createComponent(AppStateContext.Provider, {
+            value: app,
+            get children() {
+              return createComponent(ColumnHeader, { mouseEnabled: () => true });
+            },
+          });
+        },
+      });
+    },
+    { width: 100, height: 6, useMouse: true, enableMouseMovement: true },
+  );
+  const fg = (label: string) => {
+    const rows = setup.captureCharFrame().split("\n");
+    const y = rows.findIndex(row => row.includes(label));
+    return setup.captureSpans().lines[y]?.spans.find(span => span.text.includes(label))?.fg;
+  };
+  try {
+    await setup.flush();
+    const t = theme.theme();
+    expect(fg("Commit")).toEqual(RGBA.fromHex(t.foregroundMuted));
+    const rows = setup.captureCharFrame().split("\n");
+    const y = rows.findIndex(row => row.includes("Commit"));
+    await setup.mockMouse.moveTo((rows[y]?.indexOf("Commit") ?? 0) + 1, y);
+    await setup.flush();
+    expect(fg("Commit")).toEqual(RGBA.fromHex(t.foreground));
+    expect(fg("Description")).toEqual(RGBA.fromHex(t.foreground));
+    await setup.mockMouse.moveTo(0, 5);
+    await setup.flush();
+    expect(fg("Commit")).toEqual(RGBA.fromHex(t.foregroundMuted));
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("refs and the provider's names each show at most three badges, then a +N in their color with the rest in a tooltip", async () => {
+  const setup = await renderRefRow(
+    [
+      { name: "v1.0.0", type: "tag", isCurrent: false },
+      { name: "v1.1.0", type: "tag", isCurrent: false },
+      { name: "v1.2.0", type: "tag", isCurrent: false },
+      { name: "main", type: "branch", isCurrent: true },
+      { name: "origin/main", type: "remote", isCurrent: false },
+    ],
+    {
+      providerRefs: ["dev", "test", "prod", "qa", "uat"].map(name => ({ name })),
+      width: 260,
+      height: 14,
+      mouse: true,
+    },
+  );
+  try {
+    const lines = () => setup.captureCharFrame().split("\n");
+    const y = lines().findIndex(line => line.includes("Visible"));
+    // The checked-out branch first, then the others in display order; the rest of each kind in its own count.
+    expect(lines()[y]).toMatch(/ v1\.0\.0 {3}v1\.1\.0 {3}main {3}\+2 {3}dev {3}test {3}prod {3}\+2 {2}Visible/);
+    const spans = () => setup.captureSpans().lines[y]?.spans ?? [];
+    const bgOf = (text: string, nth = 0) => spans().filter(span => span.text === text)[nth]?.bg;
+    // The refs' count in the lane's color, as the branch badges; the names' in the provider's.
+    expect(bgOf(" +2 ", 0)).toEqual(bgOf(" main "));
+    expect(bgOf(" +2 ", 1)).toEqual(bgOf(" dev "));
+    expect(bgOf(" +2 ", 0)).not.toEqual(bgOf(" +2 ", 1));
+
+    const hover = async (nth: number) => {
+      const x = [...(lines()[y] ?? "").matchAll(/\+2/g)][nth]?.index ?? -1;
+      await setup.mockMouse.moveTo(x, y);
+      await setup.renderOnce();
+    };
+    await hover(0);
+    expect(lines()[y + 2]).toMatch(/│ {2}v1\.2\.0 {3}origin\/main +│/);
+    // What a click opens, muted below: they all open the Info tab.
+    expect(lines()[y + 3]).toContain("│ click to open the Info tab │");
+    // The row stays hovered under its badge.
+    expect(spans().find(span => span.text.includes("Visible"))?.bg).toEqual(
+      RGBA.fromHex(themes["catppuccin-mocha"].backgroundElement),
+    );
+    await setup.mockMouse.moveTo(0, 0);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("origin/main");
+    await hover(1);
+    expect(lines()[y + 2]).toMatch(/│ {2}qa {3}uat +│/);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a ref badge cut to the row's room shows its whole name under the mouse, in its color", async () => {
+  const name = "feature/a-branch-name-longer-than-thirty-columns";
+  const setup = await renderRefRow([{ name, type: "branch", isCurrent: true }], {
+    width: 200,
+    height: 14,
+    mouse: true,
+  });
+  try {
+    const lines = () => setup.captureCharFrame().split("\n");
+    const y = lines().findIndex(line => line.includes("Visible"));
+    expect(lines()[y]).not.toContain(name);
+    expect(lines()[y]).toContain("feature/a-branch");
+    // Its own color: under the mouse the badge is lighter, the tooltip keeps the color.
+    const color = setup.captureSpans().lines[y]?.spans.find(span => span.text.includes("feature/a-branch"))?.bg;
+    await setup.mockMouse.moveTo((lines()[y]?.indexOf("feature/a-branch") ?? 0) + 2, y);
+    await setup.renderOnce();
+    expect(lines()[y + 2]).toContain(`│  ${name}  │`);
+    const tip = setup.captureSpans().lines[y + 2]?.spans.find(span => span.text === ` ${name} `)?.bg;
+    expect(tip).toEqual(color);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a double click on a row selects it and opens its details, as Enter; single clicks, or on two rows, only select", async () => {
+  let app!: ReturnType<typeof createAppState>;
+  const opened: number[] = [];
+  const setup = await testRender(
+    () => {
+      app = createAppState(100, 0, 0);
+      const commits: Commit[] = Array.from({ length: 5 }, (_, index) => ({
+        hash: `${index}`,
+        shortHash: `${index}`,
+        parents: index < 4 ? [`${index + 1}`] : [],
+        subject: `Commit ${index}`,
+        body: "",
+        author: "Author",
+        authorEmail: "author@example.com",
+        authorDate: "2026-01-01T00:00:00Z",
+        committer: "Author",
+        committerEmail: "author@example.com",
+        commitDate: "2026-01-01T00:00:00Z",
+        refs: [],
+      }));
+      app.actions.setGraphRows(buildGraph(commits));
+      app.actions.setCommits(commits);
+      app.actions.setLoading(false);
+      app.actions.setHasMore(false);
+      return createComponent(ThemeContext.Provider, {
+        value: createThemeState(),
+        get children() {
+          return createComponent(AppStateContext.Provider, {
+            value: app,
+            get children() {
+              return createComponent(GraphView, {
+                onSelectRow: index => app.actions.setCursorIndex(index),
+                onOpenRow: index => opened.push(index),
+              });
+            },
+          });
+        },
+      });
+    },
+    { width: 200, height: 14, useMouse: true },
+  );
+  try {
+    await setup.renderOnce();
+    const rowOf = (subject: string) =>
+      setup
+        .captureCharFrame()
+        .split("\n")
+        .findIndex(line => line.includes(subject));
+    const click = async (subject: string) => {
+      await setup.mockMouse.click(40, rowOf(subject));
+      await setup.renderOnce();
+    };
+    await click("Commit 2");
+    expect(app.state.cursorIndex()).toBe(2);
+    expect(opened).toEqual([]);
+    await click("Commit 3"); // Another row: a first click there.
+    expect(opened).toEqual([]);
+    await click("Commit 3");
+    expect(app.state.cursorIndex()).toBe(3);
+    expect(opened).toEqual([3]);
+    await click("Commit 3"); // A third click starts over.
+    expect(opened).toEqual([3]);
   } finally {
     setup.renderer.destroy();
   }

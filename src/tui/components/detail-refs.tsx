@@ -1,11 +1,17 @@
 import { For, Show } from "solid-js";
 import type { Commit, GraphRow } from "../../core/git/types";
+import { BADGE_NAME_MAX } from "../constants";
 import { useAppState } from "../context/state";
 import { useT } from "../hooks/use-t";
+import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
 import { BADGE_PADDING } from "./detail-types";
+import { useBadgeTip } from "./hover-tip";
 
-/** Branch and Tags sections of the Info tab: ref badges in the commit's lane colour, with upstream tracking. */
+/**
+ * Branch and Tags sections of the Info tab: every ref badge in the commit's lane colour, with upstream tracking. As in
+ * the graph, a long name is cut, whole in a tooltip.
+ */
 export function DetailRefs(
   props: Readonly<{
     commit: Commit;
@@ -17,6 +23,30 @@ export function DetailRefs(
 ) {
   const { state } = useAppState();
   const t = useT();
+  /** A cut badge's whole name, in a tooltip. */
+  const hoverBadges = useBadgeTip();
+  /** A badge's longest name: the graph's, or less when the panel is narrower. */
+  const nameMax = () => Math.min(BADGE_NAME_MAX, props.panelWidth - BADGE_PADDING);
+  /** A ref badge in the commit's lane color, cut at nameMax; a cut one shows its whole name under the mouse. */
+  const RefBadge = (badgeProps: { name: string; dimmed?: boolean }) => (
+    <Badge
+      name={badgeProps.name}
+      colorIndex={nodeColorIndex()}
+      dimmed={badgeProps.dimmed}
+      maxLength={nameMax()}
+      onHover={
+        cellWidth(badgeProps.name) > nameMax()
+          ? hoverBadges(() => [{ name: badgeProps.name, colorIndex: nodeColorIndex(), dimmed: badgeProps.dimmed }])
+          : undefined
+      }
+    />
+  );
+  /** Locals first, remotes after. */
+  const sortedBranchRefs = () => [
+    ...branchRefs().filter(r => r.type !== "remote"),
+    ...branchRefs().filter(r => r.type === "remote"),
+  ];
+  const isMuted = (ref: { type: string }) => ref.type === "stash" || ref.type === "uncommitted";
 
   // Split refs into branches (branch/remote/head) and tags
   const branchRefs = () => props.commit.refs.filter(r => r.type !== "tag");
@@ -57,28 +87,18 @@ export function DetailRefs(
               when={props.row.branchName !== ""}
               fallback={(() => {
                 const tag = props.getTagForHash(props.commit.hash);
-                return tag ? (
-                  <Badge name={tag} colorIndex={nodeColorIndex()} visibleWidth={props.panelWidth - BADGE_PADDING} />
-                ) : (
-                  <Badge name="deleted" colorIndex={0} dimmed />
-                );
+                return tag ? <RefBadge name={tag} /> : <Badge name="deleted" colorIndex={0} dimmed />;
               })()}
             >
               {/* Graph-inferred branch: local badge, optional remote badge, right-aligned tracking */}
               <box flexDirection="row" width="100%">
-                <Badge
-                  name={props.row.branchName}
-                  colorIndex={nodeColorIndex()}
-                  visibleWidth={props.panelWidth - BADGE_PADDING}
-                />
+                <RefBadge name={props.row.branchName} />
                 {(() => {
                   const tr = branchTracking(props.row.branchName);
                   if (!tr) {
                     // No tracking — show remote badge if present
                     const rn = remoteName();
-                    return rn ? (
-                      <Badge name={rn} colorIndex={nodeColorIndex()} visibleWidth={props.panelWidth - BADGE_PADDING} />
-                    ) : null;
+                    return rn ? <RefBadge name={rn} /> : null;
                   }
                   return (
                     <>
@@ -93,20 +113,12 @@ export function DetailRefs(
             </Show>
           }
         >
-          {/* Sort: locals first, remotes after */}
-          <For
-            each={[...branchRefs().filter(r => r.type !== "remote"), ...branchRefs().filter(r => r.type === "remote")]}
-          >
+          <For each={sortedBranchRefs()}>
             {ref => {
               const tr = ref.type === "branch" ? branchTracking(ref.name) : null;
               return (
                 <box flexDirection="row" width="100%">
-                  <Badge
-                    name={ref.name}
-                    colorIndex={nodeColorIndex()}
-                    dimmed={ref.type === "stash" || ref.type === "uncommitted"}
-                    visibleWidth={props.panelWidth - BADGE_PADDING}
-                  />
+                  <RefBadge name={ref.name} dimmed={isMuted(ref)} />
                   {tr ? (
                     <>
                       <box flexGrow={1} />
@@ -129,11 +141,7 @@ export function DetailRefs(
           <strong>Tags</strong>
         </text>
         <box flexDirection="row" flexWrap="wrap" gap={1}>
-          <For each={tagRefs()}>
-            {ref => (
-              <Badge name={ref.name} colorIndex={nodeColorIndex()} visibleWidth={props.panelWidth - BADGE_PADDING} />
-            )}
-          </For>
+          <For each={tagRefs()}>{ref => <RefBadge name={ref.name} />}</For>
         </box>
         <box height={1} />
       </Show>

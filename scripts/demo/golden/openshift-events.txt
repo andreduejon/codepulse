@@ -6,9 +6,9 @@
     │                                                                                                                                         total events                                          21
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······            ├─ ▾ shop-dev                                          5
     │                                                                                                                                         │  ├─ ▾ DockerBuildFailed                              1
-    █                           3447db9   v0.42.0   main   origin/…   shop-pr…   +2  docs: rewrite the RE…   5             ·······            │  │  └─ shop-api-41                              Failed
+    █                           3447db9   main   +3   shop-prod  docs: rewrite the README for the new car…   5             ·······            │  │  └─ shop-api-41                              Failed
     │                                                                                                                                         │  ├─ ▾ Error                                          1
-    │ █                         6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry…  ·······        ·······            │  │  └─ shop-api-41-build            ended docker-build
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  ·······        ·······            │  │  └─ shop-api-41-build            ended docker-build
     │ │                                                                                                                                       │  ├─ ▾ BuildFailed                                    1
     █─╯                         64ddc8a   shop-test  feat(payments): retry failed payments with exponentia   5   1   3      8   8   5         │  │  └─ shop-api-41                              2h ago
     │                                                                                                                                         │  ├─ ▾ FailedMount                                    1
@@ -52,12 +52,12 @@
     █─┼─┼─┼─┼─┼─╮               bd35bdd  Merge pull request #21 from demo/bugfix/cart-badge                 ·······        ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
-  │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                                        tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                                        tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                              ■ failure  ■ warning  ■ normal
 
 
 === shot 2: failing-pod (200x60) ===
@@ -114,12 +114,12 @@
     █─┼─┼─┼─┼─┼─╮
                                                                                                                                 / search · c view · w wrap · r refresh · o open
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
-  │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate                              ■ failure  ■ warning  ■ normal
 
 
 === shot 3: build-pod (200x60) ===
@@ -176,11 +176,11 @@
     █─┼─┼─┼─┼─┼─╮
                                                                                                                                 / search · c view · w wrap · r refresh · o open
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
-  │
-  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
-                                                                                                                                              │     The token needs list on events.
-                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate    │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
+  │                                                                                                                                           │
+
+                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate                              ■ failure  ■ warning  ■ normal
 
 

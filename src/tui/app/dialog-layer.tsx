@@ -92,6 +92,10 @@ export function DialogLayer(
           onStartViewChange={settings.setStartView}
           autoFastForward={settings.autoFastForward()}
           onAutoFastForwardChange={settings.setAutoFastForward}
+          tooltips={settings.tooltips()}
+          onTooltipsChange={settings.setTooltips}
+          tooltipDelay={settings.tooltipDelay()}
+          onTooltipDelayChange={settings.setTooltipDelay}
           onRepoDisplayConfigChange={settings.setDisplay}
         />
       </Show>

@@ -15,6 +15,10 @@ export type Accessor<T> = () => T;
 
 /** A detail tab: Git's own, or a provider's (its id, or a tab it adds). */
 export type DetailTab = "files" | "info" | "stashes" | "staged" | "unstaged" | "untracked" | (string & {});
+/** Git's Info tab: a commit's subject, body, author, refs. */
+export const INFO_TAB = "info";
+/** Git's Stashes tab: the stashes made on a commit. */
+export const STASHES_TAB = "stashes";
 
 export type HighlightMode = "ancestry" | "path" | "search" | null;
 

@@ -14,11 +14,12 @@ import type { TabNotice } from "../app/app-tab-notice";
 import type { RepoSettings } from "../app/repo-settings";
 import type { AppActions, AppState } from "../context/state";
 import type { Theme } from "../context/theme";
+import type { MergePreview } from "../graph/merge-preview";
 import type { SettingItem } from "../hooks/menu-items-types";
 import type { HelpRow } from "../keybinds";
 import type { GraphColumnWidths } from "./graph-column-widths";
 import type { DetailEntry } from "./shared/detail-entry";
-import type { LegendItem } from "./shared/detail-legend";
+import type { EventMark, LegendItem } from "./shared/detail-legend";
 import type { JobLogTarget } from "./shared/job-log-dialog";
 
 /** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */
@@ -43,8 +44,12 @@ export interface ProviderContext<Adapters, Settings extends SettingsSection> {
 export interface ProviderGraphColumns {
   /** How wide the two columns are for these badges: wide enough for the widest. */
   widths: (badges: ReadonlyMap<string, GraphBadge>) => GraphColumnWidths;
-  Headers: Component<GraphColumnWidths>;
-  /** A commit's two cells. */
+  /** Its column headers, in the color the graph's header has now (focused, hovered or not). */
+  Headers: Component<GraphColumnWidths & { color: string }>;
+  /**
+   * A commit's two cells. `opens` is what a click on each opens, from `opens` below: the one source for what the click
+   * does and for the cell showing it (lighter under the mouse, its tooltip naming the tab). Read it only on hover.
+   */
   Cells: Component<{
     sha: string;
     badge: GraphBadge | undefined;
@@ -52,15 +57,50 @@ export interface ProviderGraphColumns {
     active: boolean;
     dimmed: boolean;
     widths: GraphColumnWidths;
+    opens: () => ColumnOpens;
   }>;
   /**
    * Names it adds after a commit's refs, in its colour (OpenShift: the namespaces that run it; GitHub: the pull
    * requests whose branch points at it), muted ones dimmed (a draft). A `whole` one is never shortened (`PR #12345`:
    * a cut number reads as another): when it does not fit, it goes into `+N`.
    */
-  refs?: (sha: string, badge: GraphBadge | undefined) => readonly { name: string; muted?: boolean; whole?: boolean }[];
+  refs?: (sha: string, badge: GraphBadge | undefined) => readonly ProviderRef[];
+  /**
+   * The tab a click on each of its two columns opens for this commit: none where the column is empty (`·······`) or
+   * says when (a date), where the click only selects the row, as elsewhere on it. A column that opens one draws
+   * chips that show it (`StatusChips`' `opens`).
+   */
+  opens?: (sha: string, badge: GraphBadge | undefined) => ColumnOpens;
   /** A line at the end of the graph about what it holds for commits the graph doesn't show. */
   unseen?: (shown: ReadonlySet<string>, badges: ReadonlyMap<string, GraphBadge>) => string | null;
+}
+
+/** The tab a click on each of a provider's two graph columns opens for a commit, or none. */
+export type ColumnOpens = readonly [first: string | undefined, second: string | undefined];
+
+/** A name a provider adds after a commit's refs in the graph (`refs`). */
+export interface ProviderRef {
+  name: string;
+  muted?: boolean;
+  whole?: boolean;
+  /**
+   * What it stands for, under the mouse: the badge, then `into ◀ from` as branch badges (a pull request's target and
+   * its branch, in their lanes' colors); below, its state in its tab legend's word and its title (`merged · Retry…`).
+   */
+  about?: { title: string; from?: string; into?: string; state?: string };
+  /** The merge the graph previews while the mouse is on it (a pull request's). */
+  preview?: MergePreview;
+  /** Where a click on it goes: the commit's details on this tab, the cursor on this entry (a pull request's). */
+  open?: RefOpens;
+}
+
+/**
+ * A tab of a commit's details and the entry in it the cursor starts on, as a Dashboard event's jump names them; with no
+ * entry, the cursor starts on the tab's first row.
+ */
+export interface RefOpens {
+  tab: string;
+  entry?: string;
 }
 
 /** What one of its messages says: a failure in the background, or a notice on its tab. */
@@ -119,7 +159,7 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   /** The marks its events show on the Dashboard, explained in the side panel. */
   legend: readonly LegendItem[];
   /** The mark before one of its events on the Dashboard; how its run or build ended by default. */
-  eventMark?: (event: DashboardEvent) => { icon: string; color: (theme: Theme) => string } | null;
+  eventMark?: (event: DashboardEvent) => EventMark | null;
 }
 
 /** A module with its types left out, so one list holds every provider's. */

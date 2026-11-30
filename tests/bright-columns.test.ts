@@ -574,39 +574,23 @@ describe("computeBrightColumns", () => {
     expect(result.vertical.get("c")).toBeDefined();
   });
 
-  test("leading rows — ancestry continues above loaded window", () => {
-    // Graph:
-    //   █   c  ()                col 0  ← NOT ancestry, but passthrough
-    //   │                               should stay bright (lane continues up)
-    //   █   d  ()                col 0  ← NOT ancestry, same
-    //   │
-    //   █   a  (main)            col 0  ← ancestry (first ancestry node)
-    //   │
-    //   █   b  ()                col 0  ← ancestry
-    //
-    // The forward walk (descendants) couldn't find a's child because it's
-    // not loaded. Rows above a (c, d) should still have col 0 brightened
-    // because the lane is active above a — the ancestry continues past
-    // the loaded data boundary upward.
-    const commits = [
-      makeCommit("c", ["d"]),
-      makeCommit("d", ["a"]),
-      makeCommit("a", ["b"], [{ name: "main", type: "branch", isCurrent: true }]),
-      makeCommit("b", []),
-    ];
-    const rows = buildGraph(commits);
-    printGraph(rows);
+  test("a lane above the first ancestry commit is not its ancestry: commits merging it stay dim", () => {
+    // b1 and c1 merge d1 (their second parent), so d1's lane runs up to them, but neither descends from d1 by first
+    // parents: the ancestry of d1 starts at d1, and their rows keep d1's column dim.
+    const rows = buildGraph([
+      makeCommit("b1", ["z", "d1"]),
+      makeCommit("c1", ["z", "d1"]),
+      makeCommit("d1", ["d0"], [{ name: "main", type: "branch", isCurrent: true }]),
+      makeCommit("z", ["d0"]),
+      makeCommit("d0", []),
+    ]);
+    const d1Col = findRow(rows, "d1").nodeColumn;
+    expect(rows[1]?.columns[d1Col]?.active).toBe(true);
 
-    // Ancestry: only a and b (the forward walk found no descendants)
-    const ancestrySet = new Set(["a", "b"]);
-    const result = computeBrightColumns(ancestrySet, rows);
+    const result = computeBrightColumns(new Set(["d1", "d0"]), rows);
 
-    const aRow = findRow(rows, "a");
-    const aCol = aRow.nodeColumn;
-
-    // c and d should have aCol in their vertical bright set
-    expect(result.vertical.get("c")?.has(aCol)).toBe(true);
-    expect(result.vertical.get("d")?.has(aCol)).toBe(true);
+    expect(result.vertical.get("b1")?.has(d1Col) ?? false).toBe(false);
+    expect(result.vertical.get("c1")?.has(d1Col) ?? false).toBe(false);
   });
 
   test("leading rows — no extension when first ancestry node is at row 0", () => {
@@ -650,5 +634,29 @@ describe("computeBrightColumns", () => {
 
     // s1 should NOT have aCol brightened — the lane isn't active above a
     expect(result.vertical.get("s1")?.has(aCol)).toBeFalsy();
+  });
+
+  describe("a commit's fan-out lines (its children's lanes joining it, above its own line)", () => {
+    // d1 has three children: a1 straight above it in its column 0, c1 joining on fan-out line 0, b1 on line 1.
+    const rows = buildGraph([
+      makeCommit("a1", ["d1"]),
+      makeCommit("b1", ["d1"]),
+      makeCommit("c1", ["d1"]),
+      makeCommit("d1", ["d0"], [{ name: "main", type: "branch", isCurrent: true }]),
+      makeCommit("d0", []),
+    ]);
+
+    test("the selected commit's node column stays dim on them: its children's lanes are not its ancestry", () => {
+      expect(computeBrightColumns(new Set(["d1", "d0"]), rows).fanOutNodeFrom.has("d1")).toBe(false);
+    });
+
+    test("an ancestry child straight above lights the node column on all of them", () => {
+      expect(computeBrightColumns(new Set(["a1", "d1", "d0"]), rows).fanOutNodeFrom.get("d1")).toBe(0);
+    });
+
+    test("an ancestry child joining from the side lights it from the line it joins on", () => {
+      expect(computeBrightColumns(new Set(["c1", "d1", "d0"]), rows).fanOutNodeFrom.get("d1")).toBe(0);
+      expect(computeBrightColumns(new Set(["b1", "d1", "d0"]), rows).fanOutNodeFrom.get("d1")).toBe(1);
+    });
   });
 });

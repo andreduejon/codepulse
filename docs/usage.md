@@ -44,7 +44,22 @@ when started or when an auto-scan branch moves.
 
 In the compact layout (narrower than 180 columns) details open as a dialog: use
 `enter` to open it and `esc` to close it; `→` / `l` do not open it and `←` / `h`
-on the first tab does not close it.
+on the first tab does not close it. With the mouse, a click selects a row and a double click does what `enter`
+does, on the graph's rows and on the Dashboard's events. A single click on a badge in the graph opens the details
+on what the badge names, beside the graph or in the dialog, like the command bar's badges: a branch's, a tag's or HEAD's (or their `+N`) on the Info tab, the stashes' badge (or its `+N`) on the
+Stashes tab, a pull request's chip on that pull request, an OpenShift namespace on it in the Resources tab. On a
+provider's column a click opens the tab that column counts: OpenShift's Resources and Events, Snyk's severities on
+Vulnerabilities, GitHub's runs and Jenkins's builds on their tab; under the mouse those counts turn 20% lighter, as a
+badge does. An empty cell (`·······`) or a column of dates only selects the row. A badge that opens something shows it
+under the mouse, as a clickable one does: its colour 20% lighter (darker when it is near the text colour, or in a
+light theme), a muted one's text brighter.
+
+The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
+more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the
+Description column, folding the rest into `+N`: one for the branches and tags, one for the stashes' badge (`stash (2)`,
+shown only in the Git view, where the Stashes tab is) and one for a provider's chips. On a narrow screen the most
+important badge still shows, cut to 8 columns: the checked-out branch, else the provider's first chip, else the first
+ref.
 
 Search (`/`) and path filtering (`p`) apply on Enter. Esc cancels without
 changing the current filter. Badge clicks offer the same filtering controls.
@@ -156,6 +171,11 @@ Local auto-refresh reloads repository state from disk. Remote fetching stays
 manual by default (`f` / `:fetch`). Enable auto-fetch separately in repository
 configuration.
 
+A Git command that hangs says `still running` in Debug after 10 seconds and stops
+at a time limit, as a failure: 5 minutes for a fetch and for reading the history
+(`log`, `rev-list`, `blame`), 1 minute for the rest. What it started (an `ssh`, a credential
+helper) stops with it.
+
 By default a fetch moves only the remote branches (`origin/main`), not your local
 ones (Auto fast-forward, below, changes that).
 `ctrl+f` / `:pull` fetches and then fast-forwards each local branch that is only
@@ -167,6 +187,31 @@ Auto fast-forward** (off by default, saved per repository as
 `autoFastForward`) makes `f` and Auto fetch fast-forward too. They only
 report a branch that stayed behind. Provider request, cache, and diagnostic behavior is described in
 the [provider guide](providers/README.md).
+
+A badge that is cut (a long branch name) or that counts hidden ones (`◂2`, `3▸` beside the projects, `+N` in a graph
+row) shows the rest in a tooltip once the mouse rests on it, and so do a commit's cut subject in the graph, a cut
+search or path term in the command bar, a Dashboard event's cut text or branch, and a cut name in the details (a run,
+job or step, a resource, an event, a pull request's title, a file, a finding or a package). A commit's author shows
+their name and email. A mark in the details (a run's, job's or step's `✓ ✗ ● ○ –`, a resource's and OpenShift's `!`,
+a pull request's) says what it means, in the words of the tab's legend, and so does an event's mark on the Dashboard
+(`failed`, `aborted`, `highest severity: critical`); an event's knot names the provider it is from. A date (`5m ago`, `11. Sep 13:26`) shows its date and time with the year (`11. Sep 2026 13:26`), as the details write it, and a
+provider's counts in the graph say what they count (`2 failed`, `3 high`). A pull request's chip in the graph
+shows its target and branch (`main ◀ feature/x`), then its state and title (`merged · Retry failed payments`); a `+N`
+of them lists each that way. Where a click opens something (a badge, a `+N`, a provider's counts), the tooltip's last
+line, muted, names it: `click to open the Info tab`, `click to open it in the Pull requests tab`; a badge shown
+whole says only that. A tooltip holds what the screen has room for above or below what it explains; the rest it counts
+(`and 12 more`). A key, or a click that opens something, closes it; the next thing the mouse moves onto opens one
+again.
+**Menu → Repository → Preferences → Tooltips** turns them off (on by default, saved per repository as `tooltips`),
+and **Tooltip delay** sets how long the mouse rests first: 250ms (the default), 500ms, 750ms or 1000ms, saved as
+`tooltipDelayMs`. Both apply at once.
+
+A copy (Enter on a copyable value) uses the platform's tool: `pbcopy` on macOS, `clip.exe` on Windows, `wl-copy` or
+`xclip` on Linux. Over SSH it goes through the terminal instead (OSC 52), so it lands in the clipboard of the machine
+in front of you, not the remote one's; the same happens locally when the tool is missing. The terminal has to allow
+it: most do, iTerm2 asks under Settings → General → Selection, and tmux needs `set -g set-clipboard on`. The app
+can't tell whether the terminal let it through, so it says `copied` either way: when nothing arrives over SSH, that
+setting is the place to look.
 
 Use `:cache` to inspect storage across repositories. See the [cache guide](cache.md)
 for inactivity cleanup, timer resets, and confirmed repository eviction.

@@ -11,7 +11,7 @@ import type { DetailTab } from "../context/state";
 import { markLegend } from "../dashboard/legend";
 import { useT } from "../hooks/use-t";
 import { DetailLegend, type LegendItem } from "../providers/shared/detail-legend";
-import { formatDate } from "../utils/date";
+import { formatDateTime } from "../utils/date";
 import { DashboardEventText } from "./dashboard-event-text";
 import MessageBox from "./message-box";
 
@@ -237,7 +237,7 @@ export function DashboardDetail(
                 fallback={
                   <>
                     <text fg={t().foregroundMuted} wrapMode="word">
-                      {[event().branch, props.appName(event().app), formatDate(new Date(event().time).toISOString())]
+                      {[event().branch, props.appName(event().app), formatDateTime(event().time)]
                         .filter(Boolean)
                         .join(" · ")}
                     </text>
@@ -325,7 +325,7 @@ export function DashboardCommitFields(
         {info => (
           <>
             <Field label="Author">{`${info().author} <${info().email}>`}</Field>
-            <Field label="Date">{formatDate(info().date)}</Field>
+            <Field label="Date">{formatDateTime(info().date)}</Field>
             <Field label="Subject" wrap>
               {info().subject}
             </Field>

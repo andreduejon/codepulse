@@ -1,14 +1,17 @@
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
-import { createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import { createDetailMemory } from "../components/detail-memory";
 import type { DetailNavRef } from "../components/detail-types";
+import { HoverTipHost } from "../components/hover-tip";
 import { COMPACT_THRESHOLD_WIDTH, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { resolvePorts } from "../context/ports";
 import { PortsProvider } from "../context/ports-provider";
 import { defaultProviderModules, ProviderModulesContext } from "../context/provider-modules";
 import { AppStateContext, createAppState } from "../context/state";
 import { ThemeContext } from "../context/theme";
+import { TooltipSettingsContext } from "../context/tooltips";
+import { graphLaneLimit } from "../graph/viewport";
 import { useAncestry } from "../hooks/use-ancestry";
 import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
 import { providerAccent } from "../providers/colors";
@@ -121,6 +124,9 @@ export function AppContent(props: Readonly<AppContentProps>) {
     if (width < COMPACT_THRESHOLD_WIDTH) return "compact";
     return "normal";
   });
+
+  // Before the first frame (a computation runs at once), so the graph never draws with the wrong number of lanes.
+  createComputed(() => actions.setGraphLaneLimit(graphLaneLimit(dimensions().width)));
 
   const dialogs = useDialogHost({ state, layoutMode });
   const { dialog, setDialog, openJobLog, openProviderDialog } = dialogs;
@@ -351,25 +357,29 @@ export function AppContent(props: Readonly<AppContentProps>) {
         <GraphColumnsContext.Provider value={providers.graphColumns}>
           <ThemeContext.Provider value={{ ...themeState, theme: providerTheme }}>
             <AppStateContext.Provider value={{ state, actions }}>
-              <AppLayout
-                baseTheme={themeState.theme}
-                layoutMode={layoutMode}
-                repoPath={activeRepoPath}
-                configInfo={props.configInfo}
-                setup={{ visible: setupVisible, onComplete: handleSetupComplete }}
-                session={session}
-                cacheScreenVisible={cacheScreenVisible}
-                settings={settings}
-                providers={providers}
-                dialogs={dialogs}
-                messages={messages}
-                commandBar={commandBar}
-                graph={graph}
-                dashboard={dashboardController}
-                keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
-                run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
-                detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
-              />
+              <TooltipSettingsContext.Provider value={{ enabled: settings.tooltips, delay: settings.tooltipDelay }}>
+                <HoverTipHost layer={dialog}>
+                  <AppLayout
+                    baseTheme={themeState.theme}
+                    layoutMode={layoutMode}
+                    repoPath={activeRepoPath}
+                    configInfo={props.configInfo}
+                    setup={{ visible: setupVisible, onComplete: handleSetupComplete }}
+                    session={session}
+                    cacheScreenVisible={cacheScreenVisible}
+                    settings={settings}
+                    providers={providers}
+                    dialogs={dialogs}
+                    messages={messages}
+                    commandBar={commandBar}
+                    graph={graph}
+                    dashboard={dashboardController}
+                    keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
+                    run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
+                    detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
+                  />
+                </HoverTipHost>
+              </TooltipSettingsContext.Provider>
             </AppStateContext.Provider>
           </ThemeContext.Provider>
         </GraphColumnsContext.Provider>

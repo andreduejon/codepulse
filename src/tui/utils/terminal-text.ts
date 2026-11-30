@@ -37,3 +37,43 @@ export function truncateCells(text: string, width: number): string {
   if (cellWidth(text) <= width) return text;
   return `${sliceCells(text, 0, width - 1)}…`;
 }
+
+/**
+ * Pieces of one line, each in its own color, cut together to `width` columns at the end, as `truncateCells` cuts one
+ * text: the last piece kept ends in `…`, in its own color.
+ */
+export function truncatePieces<Piece extends { text: string }>(pieces: readonly Piece[], width: number): Piece[] {
+  if (width <= 0) return [];
+  if (pieces.reduce((sum, piece) => sum + cellWidth(piece.text), 0) <= width) return [...pieces];
+  const kept: Piece[] = [];
+  let room = width - 1;
+  for (const piece of pieces) {
+    const pieceWidth = cellWidth(piece.text);
+    if (pieceWidth > room) {
+      kept.push({ ...piece, text: `${sliceCells(piece.text, 0, room)}…` });
+      break;
+    }
+    kept.push(piece);
+    room -= pieceWidth;
+  }
+  return kept;
+}
+
+/** `text` in pieces of at most `width` columns, split between whole characters (an emoji, a wide one, never halved). */
+export function splitCells(text: string, width: number): string[] {
+  const pieces: string[] = [];
+  let piece = "";
+  let used = 0;
+  for (const { segment } of graphemes.segment(text)) {
+    const w = Bun.stringWidth(segment);
+    if (piece && used + w > width) {
+      pieces.push(piece);
+      piece = "";
+      used = 0;
+    }
+    piece += segment;
+    used += w;
+  }
+  if (piece) pieces.push(piece);
+  return pieces;
+}

@@ -3,10 +3,21 @@ import { createEffect, createMemo, createSignal } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
-import { DEFAULT_AUTO_FETCH_INTERVAL, DEFAULT_AUTO_REFRESH_INTERVAL } from "../../core/settings/config";
+import {
+  DEFAULT_AUTO_FETCH_INTERVAL,
+  DEFAULT_AUTO_REFRESH_INTERVAL,
+  DEFAULT_TOOLTIP_DELAY_MS,
+} from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
 import type { RepoSettings } from "../app/repo-settings";
-import { AUTO_REFRESH_MS, INTERVAL_OPTIONS, MAX_COUNT_OPTIONS, MS_TO_LABEL } from "../constants";
+import {
+  AUTO_REFRESH_MS,
+  INTERVAL_OPTIONS,
+  MAX_COUNT_OPTIONS,
+  MS_TO_LABEL,
+  TOOLTIP_DELAY_MS,
+  tooltipDelayLabel,
+} from "../constants";
 import { useProviderModules } from "../context/provider-modules";
 import { useSettings } from "../context/settings";
 import { useAppState } from "../context/state";
@@ -69,6 +80,11 @@ export interface MenuItemsOptions {
   onStartViewChange?: (view: ProviderView) => void;
   autoFastForward?: Accessor<boolean | undefined>;
   onAutoFastForwardChange?: (enabled: boolean) => void;
+  tooltips?: Accessor<boolean | undefined>;
+  onTooltipsChange?: (enabled: boolean) => void;
+  /** How long (ms) the mouse rests before a tooltip opens. */
+  tooltipDelay?: Accessor<number | undefined>;
+  onTooltipDelayChange?: (ms: number) => void;
   onRepoDisplayConfigChange?: (cfg: { group?: string; appName?: string }) => void;
 }
 
@@ -277,6 +293,26 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         set: v => {
           opts.onAutoFastForwardChange?.(v);
           persistFullConfig({ autoFastForward: v });
+        },
+      },
+      {
+        kind: "toggle",
+        label: "Tooltips",
+        get: () => opts.tooltips?.() ?? true,
+        set: v => {
+          opts.onTooltipsChange?.(v);
+          persistFullConfig({ tooltips: v });
+        },
+      },
+      {
+        kind: "cycle",
+        label: "Tooltip delay",
+        options: Object.keys(TOOLTIP_DELAY_MS),
+        get: () => tooltipDelayLabel(opts.tooltipDelay?.() ?? DEFAULT_TOOLTIP_DELAY_MS),
+        set: v => {
+          const ms = TOOLTIP_DELAY_MS[v] ?? DEFAULT_TOOLTIP_DELAY_MS;
+          opts.onTooltipDelayChange?.(ms);
+          persistFullConfig({ tooltipDelayMs: ms });
         },
       },
     ];

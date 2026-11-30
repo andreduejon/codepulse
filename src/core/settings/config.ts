@@ -49,6 +49,10 @@ export interface CodepulseConfig {
   startView?: ProviderView;
   /** `f` and Auto fetch also fast-forward the branches that are only behind their remote branch. Off by default. */
   autoFastForward?: boolean;
+  /** A badge whose text is cut or that counts hidden ones shows the rest under the mouse. On by default. */
+  tooltips?: boolean;
+  /** How long (ms) the mouse rests on a badge before its tooltip opens; 0 opens it at once. 250 by default. */
+  tooltipDelayMs?: number;
   /** The dashboard: whether it shows (on by default), how many days back it reads, how many minutes one knot holds. */
   dashboard?: {
     enabled?: boolean;
@@ -62,6 +66,9 @@ export interface CodepulseConfig {
   providers?: Partial<Record<string, ProviderSection>>;
 }
 
+/** How long (ms) the mouse rests on a badge before its tooltip opens, unless the config says otherwise. */
+export const DEFAULT_TOOLTIP_DELAY_MS = 250;
+
 /** Return the built-in default config (all fields populated): each provider's section from its definition. */
 export function defaultConfig(
   providers: Providers = [],
@@ -74,6 +81,8 @@ export function defaultConfig(
     autoFetchSeconds: DEFAULT_AUTO_FETCH_INTERVAL / 1000,
     startView: "git",
     autoFastForward: false,
+    tooltips: true,
+    tooltipDelayMs: DEFAULT_TOOLTIP_DELAY_MS,
     dashboard: { ...DEFAULT_DASHBOARD_SETTINGS },
     providers: Object.fromEntries(
       providers.map(provider => [provider.key, { ...provider.settings.defaults } as ProviderSection]),
@@ -213,6 +222,17 @@ export function validateConfig(
     else warnings.push(`${path}: "autoFastForward" must be a boolean, ignoring`);
   }
 
+  if (raw.tooltips !== undefined) {
+    if (typeof raw.tooltips === "boolean") config.tooltips = raw.tooltips;
+    else warnings.push(`${path}: "tooltips" must be a boolean, ignoring`);
+  }
+
+  if (raw.tooltipDelayMs !== undefined) {
+    if (typeof raw.tooltipDelayMs === "number" && Number.isFinite(raw.tooltipDelayMs) && raw.tooltipDelayMs >= 0)
+      config.tooltipDelayMs = raw.tooltipDelayMs;
+    else warnings.push(`${path}: "tooltipDelayMs" must be a non-negative number, ignoring`);
+  }
+
   if (raw.startView !== undefined) {
     const views = ["dashboard", "git", ...providers.map(provider => provider.id)];
     if (typeof raw.startView === "string" && views.includes(raw.startView)) config.startView = raw.startView;
@@ -294,6 +314,8 @@ export function applyConfigFields(target: Record<string, unknown>, config: Codep
   if (config.autoFetchSeconds !== undefined) target.autoFetchSeconds = config.autoFetchSeconds;
   if (config.startView !== undefined) target.startView = config.startView;
   if (config.autoFastForward !== undefined) target.autoFastForward = config.autoFastForward;
+  if (config.tooltips !== undefined) target.tooltips = config.tooltips;
+  if (config.tooltipDelayMs !== undefined) target.tooltipDelayMs = config.tooltipDelayMs;
   if (config.dashboard !== undefined) {
     const existing =
       typeof target.dashboard === "object" && target.dashboard !== null && !Array.isArray(target.dashboard)

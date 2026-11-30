@@ -8,6 +8,7 @@ import { createThemeState, ThemeContext } from "../context/theme";
 import { useDashboard } from "../dashboard/use-dashboard";
 import * as dates from "../utils/date";
 import { DashboardView } from "./dashboard-view";
+import { HoverTipHost } from "./hover-tip";
 
 const NOW = new Date(2026, 2, 2, 11, 0).getTime();
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
@@ -46,6 +47,7 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     },
   ];
   const [active] = createSignal(true);
+  const opened: number[] = [];
   const dashboard = createRoot(() =>
     useDashboard({
       app: () => ({ path: "/shop", name: "shop" }),
@@ -57,7 +59,7 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
-        <DashboardView dashboard={dashboard} now={() => NOW} />
+        <DashboardView dashboard={dashboard} now={() => NOW} onRowOpen={() => opened.push(dashboard.cursor())} />
       </ThemeContext.Provider>
     ),
     { width: 100, height: 16, useMouse: true },
@@ -85,15 +87,25 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     // A commit no branch holds leaves the column empty; the times still line up.
     const scan = lines.find(line => line.includes("scan ·")) ?? "";
     expect(scan).toMatch(
-      /^\s*█\s+e6209dd\s+10:05\s+scan · 0 vulnerabilities.*0 low\s*$/, // cut in the middle at this width
+      /^\s*█\s+e6209dd\s+10:05\s+scan · 0 vulnerabilities · 0 critical.*…\s*$/, // cut at its end at this width, as the graph cuts
     );
     expect(scan.indexOf("10:05")).toBe(event.indexOf("10:52"));
     const y = lines.findIndex(line => line.includes("round totals"));
+    await setup.mockMouse.click(
+      30,
+      lines.findIndex(line => line.includes("CI #812")),
+      MouseButtons.LEFT,
+    );
     await setup.mockMouse.click(30, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
-    // A second click opens nothing: the details' first row shows the event in the graph.
+    // A click on another event than the one before only selects: the details' first row shows the event in the graph.
+    expect(opened).toEqual([]);
+    // A double click opens it, as Enter: its details in the compact layout, the event in the graph beside the panel.
     await setup.mockMouse.click(30, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
+    expect(opened).toEqual([dashboard.cursor()]);
+    // It selects no word in the event's text, as OpenTUI does under a repeated click on text.
+    expect(setup.renderer.getSelection()).toBeNull();
   } finally {
     setup.renderer.destroy();
   }
@@ -226,6 +238,11 @@ test("a scan's counts each take their severity's color, and a severity without f
     expect(setup.captureSpans().lines[partialRow]?.spans.find(span => span.text.trim() === "?")?.fg).toEqual(
       RGBA.fromHex(theme.warning),
     );
+    // The cursor moves on: the bold goes with it, the event's text too, not only its columns.
+    dashboard.move(1);
+    await setup.flush();
+    expect(bold("1 vulnerability", partialRow)).toBe(true);
+    expect(bold("6 vulnerabilities", row)).toBe(false);
   } finally {
     setup.renderer.destroy();
   }
@@ -370,5 +387,141 @@ test("a reload after midnight names the days again: yesterday's events are no lo
     expect(d.setup.captureCharFrame()).not.toContain("Today");
   } finally {
     d.finish();
+  }
+});
+
+test("an event's cut branch and text show whole under the mouse; what fits has no tooltip", async () => {
+  const BRANCH = "feature/payments-retry-with-a-really-long-branch-name";
+  const TEXT = "deploy of payments-api to the staging cluster finished after a rollout";
+  const events: DashboardEvent[] = [
+    {
+      id: "a",
+      app: "/shop",
+      source: "github-actions",
+      time: NOW - 60_000,
+      status: "pass",
+      text: TEXT,
+      sha: SHA,
+      branch: BRANCH,
+    },
+    {
+      id: "b",
+      app: "/shop",
+      source: "git",
+      time: NOW - 120_000,
+      status: null,
+      text: "short",
+      sha: SHA,
+      branch: "main",
+    },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <DashboardView dashboard={dashboard} now={() => NOW} />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 16, useMouse: true, enableMouseMovement: true },
+  );
+  const hover = async (text: string) => {
+    const lines = setup.captureCharFrame().split("\n");
+    const row = lines.findIndex(line => line.includes(text));
+    await setup.mockMouse.moveTo((lines[row]?.indexOf(text) ?? 0) + 1, row);
+    await Bun.sleep(50);
+    await setup.renderOnce();
+    return setup.captureCharFrame();
+  };
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain(TEXT);
+    // Cut at its end with `…`, as the graph's subject is, not in its middle.
+    const row =
+      setup
+        .captureCharFrame()
+        .split("\n")
+        .find(line => line.includes("deploy of")) ?? "";
+    expect(row).toMatch(/✓ deploy of payments-api to the[^.]*…/);
+    expect(row).not.toContain("...");
+    expect(await hover("feature/")).toContain(`│ ${BRANCH} │`);
+    // Whole, wrapped at the tooltip's width.
+    const shown = await hover("deploy of");
+    // Its mark is its own, with its own tooltip: the text's starts with the text.
+    expect(shown).toMatch(/│ deploy of payments-api to the staging cluster finished after +│/);
+    expect(shown).toMatch(/│ a rollout +│/);
+    expect(await hover("short")).not.toContain("│ deploy");
+    expect(await hover("short")).not.toContain("│ short │");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("an event's mark says what it means, its time the date and year, its knot the provider it is from", async () => {
+  const events: DashboardEvent[] = [
+    { id: "a", app: "/shop", source: "github-actions", time: NOW - 60_000, status: "fail", text: "CI #812", sha: SHA },
+    { id: "b", app: "/shop", source: "jenkins", time: NOW - 120_000, status: "cancelled", text: "dev #6", sha: SHA },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <DashboardView dashboard={dashboard} now={() => NOW} />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 16, useMouse: true, enableMouseMovement: true },
+  );
+  /** The screen with the mouse on the cell `dx` into `text`, on the row that shows `row`. */
+  const hover = async (row: string, text: string, dx = 0) => {
+    // Off the last one first: its tooltip may cover the next.
+    await setup.mockMouse.moveTo(0, 15);
+    await setup.renderOnce();
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes(row));
+    await setup.mockMouse.moveTo((lines[y]?.indexOf(text) ?? 0) + dx, y);
+    await Bun.sleep(50);
+    await setup.renderOnce();
+    return setup.captureCharFrame();
+  };
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await setup.renderOnce();
+    expect(await hover("CI #812", "✗")).toContain("│ failed │");
+    // Jenkins names a cancelled build as its legend does.
+    expect(await hover("dev #6", "○")).toContain("│ aborted │");
+    expect(await hover("CI #812", "10:59", 1)).toContain("│ 02. Mar 2026 10:59 │");
+    expect(await hover("CI #812", "█")).toMatch(/│ GitHub[^│]*│/);
+    expect(await hover("dev #6", "█")).toContain("│ Jenkins │");
+    // A double click opens the event: the tooltip over it goes.
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes("CI #812"));
+    await hover("CI #812", "10:59", 1);
+    expect(setup.captureCharFrame()).toContain("02. Mar 2026 10:59");
+    await setup.mockMouse.click((lines[y]?.indexOf("10:59") ?? 0) + 1, y);
+    await setup.mockMouse.click((lines[y]?.indexOf("10:59") ?? 0) + 1, y);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("02. Mar 2026 10:59");
+  } finally {
+    setup.renderer.destroy();
   }
 });

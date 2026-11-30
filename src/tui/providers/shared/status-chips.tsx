@@ -1,8 +1,12 @@
-import { createMemo, For } from "solid-js";
+import type { MouseEvent } from "@opentui/core";
+import { createMemo, createSignal, For } from "solid-js";
 import type { GraphStatusCounts } from "../../../core/provider-model";
+import { useHoverTip } from "../../components/hover-tip";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
+import { useOpensHint } from "../../hooks/use-opens-hint";
 import { useT } from "../../hooks/use-t";
+import { hoverFill } from "../../utils/hover-fill";
 import { statusColor } from "./status";
 
 /** One coloured count block in a provider graph column, rendered as ` text `. */
@@ -10,9 +14,14 @@ export interface StatusChip {
   text: string;
   fg: string;
   bg: string;
+  /** What it counts, in words, for its column's tooltip (`2 failed`). */
+  tip?: string;
 }
 
-type ChipKind = "fail" | "running" | "neutral" | "pass";
+export type ChipKind = "fail" | "running" | "neutral" | "pass";
+
+/** What each status count means, in words, as the provider's legend names it (`failed`, or `failing` for resources). */
+export type ChipWords = Readonly<Record<ChipKind, string>>;
 
 /** Non-zero counts in display order: fail, running, neutral (cancelled, skipped, unknown), pass. */
 function countEntries(counts: GraphStatusCounts | undefined): { kind: ChipKind; count: number }[] {
@@ -25,14 +34,26 @@ function countEntries(counts: GraphStatusCounts | undefined): { kind: ChipKind; 
   ].filter(entry => entry.count > 0);
 }
 
-/** Status-count chips for CI runs and runtime resources, in the shared status colours. */
-export function statusCountChips(theme: Theme, counts: GraphStatusCounts | undefined): StatusChip[] {
+/** Whether any status is counted: chips to draw, not the placeholder. */
+export function hasStatusCounts(counts: GraphStatusCounts | undefined): boolean {
+  return countEntries(counts).length > 0;
+}
+
+/** Status-count chips for CI runs and runtime resources, in the shared status colours, each saying what it counts. */
+export function statusCountChips(theme: Theme, counts: GraphStatusCounts | undefined, words: ChipWords): StatusChip[] {
   return countEntries(counts).map(({ kind, count }) => ({
     text: String(count),
     fg: kind === "neutral" ? theme.foreground : theme.background,
     bg: kind === "neutral" ? theme.backgroundElementActive : statusColor(theme, kind),
+    tip: `${count} ${words[kind]}`,
   }));
 }
+
+/** A tab to open, as a hint takes it. */
+const tabOf = (opens: (() => string | undefined) | undefined) => {
+  const tab = opens?.();
+  return tab ? { tab } : undefined;
+};
 
 /** Columns the chips take: ` text ` each, one column between chips. */
 export function chipsWidth(texts: readonly string[]): number {
@@ -46,7 +67,8 @@ export function statusCountChipsWidth(counts: GraphStatusCounts | undefined): nu
 
 /**
  * A provider graph column of count chips. Dimmed rows (search, path, ancestry, uncommitted) mute the chips like the
- * Git columns; the selected row draws them bold. No chips shows the placeholder.
+ * Git columns; the selected row draws them bold. No chips shows the placeholder. Under the mouse a tooltip says what
+ * each counts, in words, as chips in their colors.
  */
 export function StatusChips(
   props: Readonly<{
@@ -56,9 +78,27 @@ export function StatusChips(
     active: boolean;
     dimmed: boolean;
     placeholder?: string;
+    /**
+     * The tab a click on them opens (the columns' `opens`): under the mouse they show it, 20% lighter, as a badge does,
+     * and their tooltip names it.
+     */
+    opens?: () => string | undefined;
   }>,
 ) {
   const t = useT();
+  const hoverTip = useHoverTip();
+  const [hovered, setHovered] = createSignal(false);
+  /** Under the mouse with chips that a click opens. */
+  const hot = () => hovered() && props.chips.length > 0 && !!props.opens?.();
+  const hintOf = useOpensHint();
+  /** The chips again, each saying what it counts, and what a click opens. */
+  const chipsTip = () =>
+    props.chips.some(chip => chip.tip)
+      ? {
+          badges: props.chips.map(chip => ({ name: chip.tip ?? chip.text, color: chip.bg, fg: chip.fg })),
+          hint: hintOf(tabOf(props.opens)),
+        }
+      : null;
   // Full chips (` 12 `) when they fit; otherwise compact (`12`); otherwise as many as fit and a muted `…`, so a
   // tight column never drops a count without saying so.
   const layout = createMemo(() => {
@@ -79,6 +119,8 @@ export function StatusChips(
     return { padded: false, count };
   });
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip.
+    // biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details.
     <box
       flexShrink={0}
       width={props.width}
@@ -86,6 +128,14 @@ export function StatusChips(
       overflow="hidden"
       flexDirection="row"
       gap={1}
+      onMouseOver={(event: MouseEvent) => {
+        setHovered(true);
+        hoverTip(event.target, chipsTip());
+      }}
+      onMouseOut={() => {
+        setHovered(false);
+        hoverTip(null);
+      }}
     >
       {props.chips.length === 0 ? (
         <text fg={t().foregroundMuted} wrapMode="none">
@@ -96,7 +146,7 @@ export function StatusChips(
           <For each={props.chips.slice(0, layout().count)}>
             {chip => {
               const fg = () => (props.dimmed ? t().foregroundMuted : chip.fg);
-              const bg = () => (props.dimmed ? t().backgroundElementActive : chip.bg);
+              const bg = () => (props.dimmed ? t().backgroundElementActive : hot() ? hoverFill(chip.bg, t()) : chip.bg);
               const label = () => (layout().padded ? ` ${chip.text} ` : chip.text);
               return (
                 <box flexShrink={0} height={1} backgroundColor={bg()}>
