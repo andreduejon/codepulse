@@ -718,6 +718,12 @@ export default function GraphView(
 ) {
   const { state, actions } = useAppState();
   const isDoubleClick = doubleClicks();
+  /** What a click opens is on screen: the tooltip that said so goes, and what came with it (a merge preview). */
+  const hoverTip = useHoverTip();
+  const openRow = (index: number, opens: RefOpens | undefined) => {
+    hoverTip(null);
+    props.onOpenRow?.(index, opens);
+  };
   const renderer = useRenderer();
   const t = useT();
   const dimensions = useTerminalDimensions();
@@ -908,8 +914,8 @@ export default function GraphView(
                     props.onSelectRow?.(index());
                     // A badge or column that opens something opens it on a single click, like the command bar's badges;
                     // elsewhere a click selects the row, and a double click opens it, as Enter.
-                    if (opens) props.onOpenRow?.(index(), opens);
-                    else if (isDoubleClick(row.commit.hash)) props.onOpenRow?.(index(), opens);
+                    if (opens) openRow(index(), opens);
+                    else if (isDoubleClick(row.commit.hash)) openRow(index(), opens);
                     dropRepeatSelection(renderer);
                   }}
                   viewportOffset={viewportOffset}

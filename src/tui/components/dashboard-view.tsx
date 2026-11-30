@@ -180,7 +180,11 @@ export function DashboardView(
                     // double click opens it, as Enter.
                     d.select(index());
                     props.onRowClick?.();
-                    if (isDoubleClick(row.kind === "event" ? row.event.id : row)) props.onRowOpen?.();
+                    if (isDoubleClick(row.kind === "event" ? row.event.id : row)) {
+                      // What it opens is on screen: the tooltip over it goes.
+                      hoverTip(null);
+                      props.onRowOpen?.();
+                    }
                     dropRepeatSelection(renderer);
                   }}
                 >

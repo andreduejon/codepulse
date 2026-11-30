@@ -161,6 +161,10 @@ test("a click on a pull request's badge opens its details on that pull request; 
   try {
     await clickOn("PR #118");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "118" });
+    // What it opened is on screen now: the tooltip that said so goes, and its merge preview with it.
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("click to open");
+    expect(setup.captureCharFrame()).not.toContain(TITLE);
     await doubleClick("Head of the branch");
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
   } finally {

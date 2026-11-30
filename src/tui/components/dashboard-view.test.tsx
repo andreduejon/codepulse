@@ -512,6 +512,15 @@ test("an event's mark says what it means, its time the date and year, its knot t
     expect(await hover("CI #812", "10:59", 1)).toContain("│ 02. Mar 2026 10:59 │");
     expect(await hover("CI #812", "█")).toMatch(/│ GitHub[^│]*│/);
     expect(await hover("dev #6", "█")).toContain("│ Jenkins │");
+    // A double click opens the event: the tooltip over it goes.
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes("CI #812"));
+    await hover("CI #812", "10:59", 1);
+    expect(setup.captureCharFrame()).toContain("02. Mar 2026 10:59");
+    await setup.mockMouse.click((lines[y]?.indexOf("10:59") ?? 0) + 1, y);
+    await setup.mockMouse.click((lines[y]?.indexOf("10:59") ?? 0) + 1, y);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("02. Mar 2026 10:59");
   } finally {
     setup.renderer.destroy();
   }
