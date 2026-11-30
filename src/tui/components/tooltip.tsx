@@ -4,7 +4,7 @@ import { createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, S
 import { monotonicNow } from "../../core/monotonic";
 import { useTooltipSettings } from "../context/tooltips";
 import { useT } from "../hooks/use-t";
-import { cellWidth } from "../utils/terminal-text";
+import { cellWidth, truncateCells } from "../utils/terminal-text";
 import { wrapWords } from "../utils/wrap-words";
 
 /** With a delay: back on something within this long after a tooltip closed (the next badge in a row), it opens at once. */
@@ -66,6 +66,8 @@ export function Tooltip(
 ) {
   const settings = useTooltipSettings();
   const t = useT();
+  // Read as a note is drawn, not tracked: a closed tooltip does not listen to the screen.
+  const renderer = useRenderer();
   const [open, setOpen] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const clock = props.clock ?? newTooltipClock();
@@ -108,10 +110,11 @@ export function Tooltip(
           height={props.height + (props.notes?.length ?? 0)}
         >
           {props.children}
+          {/* Cut with … to what the screen holds inside the frame and its padding. */}
           <For each={props.notes}>
             {note => (
               <text fg={t().foregroundMuted} wrapMode="none">
-                {note}
+                {truncateCells(note, renderer.width - 4)}
               </text>
             )}
           </For>

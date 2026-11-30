@@ -199,8 +199,9 @@ provider's counts in the graph say what they count (`2 failed`, `3 high`). A pul
 shows its target and branch (`main ◀ feature/x`), then its state and title (`merged · Retry failed payments`); a `+N`
 of them lists each that way. Where a click opens something (a badge, a `+N`, a provider's counts), the tooltip's last
 line, muted, names it: `click to open the Info tab`, `click to open it in the Pull requests tab`; a badge shown
-whole says only that. A tooltip holds what
-the screen has room for above or below what it explains; the rest it counts (`and 12 more`).
+whole says only that. A tooltip holds what the screen has room for above or below what it explains; the rest it counts
+(`and 12 more`). A key, or a click that opens something, closes it; the next thing the mouse moves onto opens one
+again.
 **Menu → Repository → Preferences → Tooltips** turns them off (on by default, saved per repository as `tooltips`),
 and **Tooltip delay** sets how long the mouse rests first: 250ms (the default), 500ms, 750ms or 1000ms, saved as
 `tooltipDelayMs`. Both apply at once.

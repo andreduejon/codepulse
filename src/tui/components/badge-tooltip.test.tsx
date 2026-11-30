@@ -180,3 +180,20 @@ test("one pull request whose title is longer than the screen holds: the lines th
     setup.renderer.destroy();
   }
 });
+
+test("a hint wider than the screen is cut with …, inside the frame", async () => {
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <TextTooltip anchor={{ x: 2, y: 0, width: 4 }} text="PR #12" hint="click to open it in the Pull requests tab" />
+      </ThemeContext.Provider>
+    ),
+    { width: 30, height: 12 },
+  );
+  try {
+    await setup.renderOnce();
+    expect(inside(setup.captureCharFrame()).at(-1)).toBe("click to open it in the P…");
+  } finally {
+    setup.renderer.destroy();
+  }
+});

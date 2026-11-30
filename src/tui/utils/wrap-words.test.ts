@@ -26,3 +26,8 @@ test("a long word is split between whole characters: an emoji is never cut in ha
 test("the text's own line breaks stay", () => {
   expect(wrapWords("first line\nsecond", 60)).toEqual(["first line", "second"]);
 });
+
+test("a tab takes spaces, and an indented line keeps its indent when it wraps, as a short one does", () => {
+  expect(wrapWords("\tindented", 60)).toEqual(["    indented"]);
+  expect(wrapWords("  one two three four", 11)).toEqual(["  one two", "  three", "  four"]);
+});
