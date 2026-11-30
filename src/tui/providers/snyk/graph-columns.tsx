@@ -19,6 +19,8 @@ export interface SnykGraphColumnProps {
   active: boolean;
   dimmed: boolean;
   width: number;
+  /** The tab a click on the counts opens (the columns' `opens`). */
+  opens?: () => string | undefined;
 }
 
 const SEVERITIES: { severity: SnykSeverity; label: string }[] = [
@@ -67,7 +69,7 @@ export function SnykCountsColumn(props: Readonly<SnykGraphColumnProps>) {
   return (
     <StatusChips
       chips={props.scan ? severityChips(t(), props.scan) : []}
-      opens={SNYK_ID}
+      opens={props.opens}
       width={props.width}
       paddingRight={2}
       active={props.active}
@@ -151,6 +153,7 @@ export function snykGraphColumns(scans: {
       <>
         <SnykCountsColumn
           scan={scans.getCommitData(props.sha)}
+          opens={() => props.opens()[0]}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.first}

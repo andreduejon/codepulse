@@ -46,7 +46,10 @@ export interface ProviderGraphColumns {
   widths: (badges: ReadonlyMap<string, GraphBadge>) => GraphColumnWidths;
   /** Its column headers, in the color the graph's header has now (focused, hovered or not). */
   Headers: Component<GraphColumnWidths & { color: string }>;
-  /** A commit's two cells. */
+  /**
+   * A commit's two cells. `opens` is what a click on each opens, from `opens` below: the one source for what the click
+   * does and for the cell showing it (lighter under the mouse, its tooltip naming the tab). Read it only on hover.
+   */
   Cells: Component<{
     sha: string;
     badge: GraphBadge | undefined;
@@ -54,6 +57,7 @@ export interface ProviderGraphColumns {
     active: boolean;
     dimmed: boolean;
     widths: GraphColumnWidths;
+    opens: () => ColumnOpens;
   }>;
   /**
    * Names it adds after a commit's refs, in its colour (OpenShift: the namespaces that run it; GitHub: the pull
@@ -66,13 +70,13 @@ export interface ProviderGraphColumns {
    * says when (a date), where the click only selects the row, as elsewhere on it. A column that opens one draws
    * chips that show it (`StatusChips`' `opens`).
    */
-  opens?: (
-    sha: string,
-    badge: GraphBadge | undefined,
-  ) => readonly [first: string | undefined, second: string | undefined];
+  opens?: (sha: string, badge: GraphBadge | undefined) => ColumnOpens;
   /** A line at the end of the graph about what it holds for commits the graph doesn't show. */
   unseen?: (shown: ReadonlySet<string>, badges: ReadonlyMap<string, GraphBadge>) => string | null;
 }
+
+/** The tab a click on each of a provider's two graph columns opens for a commit, or none. */
+export type ColumnOpens = readonly [first: string | undefined, second: string | undefined];
 
 /** A name a provider adds after a commit's refs in the graph (`refs`). */
 export interface ProviderRef {

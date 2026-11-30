@@ -36,7 +36,7 @@ import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { GIT_WIDTHS, type GraphColumnWidths } from "../providers/graph-column-widths";
 import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
-import type { ProviderGraphColumns, RefOpens } from "../providers/module";
+import type { ColumnOpens, ProviderGraphColumns, RefOpens } from "../providers/module";
 import { ScrollingLabel } from "../providers/shared/detail-rows";
 import { formatDateTime, formatRelativeDate } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
@@ -53,6 +53,8 @@ function useGraphDimensions(maxGraphColumns: () => number, laneLimit: () => numb
   const graphWidth = () => Math.max(effectiveGraphColumns() * 2 + 1 + (viewportActive() ? 4 : 0), 6);
   return { effectiveGraphColumns, viewportActive, graphWidth };
 }
+
+const NO_COLUMN_OPENS: ColumnOpens = [undefined, undefined];
 
 /** The subject keeps at least this many columns before provider columns or ref badges take more. */
 const MIN_SUBJECT_WIDTH = 20;
@@ -468,9 +470,12 @@ function GraphLine(
   };
   /** A click on the provider's columns: the tab the column under it counts (`opens`). */
   let cellsBox: BoxRenderable | undefined;
+  /** What a click on each provider column opens: read on hover and click only. */
+  const columnOpens = (): ColumnOpens =>
+    providerColumns()?.opens?.(commit().hash, badgeOf(state.graphBadges(), commit().hash)) ?? NO_COLUMN_OPENS;
   const pointColumn = (event: MouseEvent) => {
-    const tabs = providerColumns()?.opens?.(commit().hash, badgeOf(state.graphBadges(), commit().hash));
-    if (!tabs || !cellsBox) return;
+    const tabs = columnOpens();
+    if (!cellsBox) return;
     const tab = event.x - cellsBox.x < columnWidths().first ? tabs[0] : tabs[1];
     if (tab) point({ tab });
   };
@@ -610,6 +615,7 @@ function GraphLine(
                 active={props.active}
                 dimmed={isDimmed()}
                 widths={columnWidths()}
+                opens={columnOpens}
               />
             </box>
           )}

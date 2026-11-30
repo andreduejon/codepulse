@@ -49,6 +49,12 @@ export function statusCountChips(theme: Theme, counts: GraphStatusCounts | undef
   }));
 }
 
+/** A tab to open, as a hint takes it. */
+const tabOf = (opens: (() => string | undefined) | undefined) => {
+  const tab = opens?.();
+  return tab ? { tab } : undefined;
+};
+
 /** Columns the chips take: ` text ` each, one column between chips. */
 export function chipsWidth(texts: readonly string[]): number {
   return texts.reduce((sum, text) => sum + text.length + 2, 0) + Math.max(0, texts.length - 1);
@@ -76,21 +82,21 @@ export function StatusChips(
      * The tab a click on them opens (the columns' `opens`): under the mouse they show it, 20% lighter, as a badge does,
      * and their tooltip names it.
      */
-    opens?: string;
+    opens?: () => string | undefined;
   }>,
 ) {
   const t = useT();
   const hoverTip = useHoverTip();
   const [hovered, setHovered] = createSignal(false);
   /** Under the mouse with chips that a click opens. */
-  const hot = () => !!props.opens && hovered() && props.chips.length > 0;
+  const hot = () => hovered() && props.chips.length > 0 && !!props.opens?.();
   const hintOf = useOpensHint();
   /** The chips again, each saying what it counts, and what a click opens. */
   const chipsTip = () =>
     props.chips.some(chip => chip.tip)
       ? {
           badges: props.chips.map(chip => ({ name: chip.tip ?? chip.text, color: chip.bg, fg: chip.fg })),
-          hint: hintOf(props.opens ? { tab: props.opens } : undefined),
+          hint: hintOf(tabOf(props.opens)),
         }
       : null;
   // Full chips (` 12 `) when they fit; otherwise compact (`12`); otherwise as many as fit and a muted `…`, so a
@@ -123,7 +129,7 @@ export function StatusChips(
       flexDirection="row"
       gap={1}
       onMouseOver={(event: MouseEvent) => {
-        if (props.opens) setHovered(true);
+        setHovered(true);
         hoverTip(event.target, chipsTip());
       }}
       onMouseOut={() => {

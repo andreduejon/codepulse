@@ -35,6 +35,7 @@ async function cells(columns: ProviderGraphColumns, graphBadge: GraphBadge | und
       active={false}
       dimmed={false}
       widths={{ first: 40, second: 20 }}
+      opens={() => columns.opens?.(SHA, graphBadge) ?? [undefined, undefined]}
     />
   );
   const setup = await testRender(

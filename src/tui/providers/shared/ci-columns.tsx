@@ -32,7 +32,7 @@ interface ActionsColumnProps {
   /** What each count means, in words, for the tooltip. */
   words?: ChipWords;
   /** The runs tab a click on the counts opens: they show it under the mouse, and their tooltip names it. */
-  opens?: string;
+  opens?: () => string | undefined;
   active: boolean;
   dimmed: boolean;
   width: number;
@@ -124,7 +124,7 @@ export function ciGraphColumns(cancelled: "cancelled" | "aborted", runsTab?: str
         <ActionsCountsColumn
           badge={props.badge}
           words={words}
-          opens={runsTab}
+          opens={() => props.opens()[0]}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.first}
