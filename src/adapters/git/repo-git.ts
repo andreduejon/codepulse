@@ -36,7 +36,7 @@ const GIT_SLOW_MS = 10_000;
 const GIT_TIMEOUT_MS = 60_000;
 const GIT_LONG_TIMEOUT_MS = 300_000;
 /** Over the network (`fetch`, `ls-remote`), or through the whole history of a big repository (`log`, `rev-list`). */
-const GIT_LONG_COMMANDS = new Set(["fetch", "ls-remote", "log", "rev-list"]);
+const GIT_LONG_COMMANDS = new Set(["fetch", "ls-remote", "log", "rev-list", "blame"]);
 
 /** The time limit for these arguments: Git's command is the first after its own `-c name=value` options. */
 export function gitTimeLimitMs(args: readonly string[]): number {
@@ -84,22 +84,34 @@ export async function runGit(
   let treeCleanup: Promise<unknown> | undefined;
   // Git starts helpers (an ssh under a fetch, a credential helper, an alias's shell): they go with it. Left running,
   // one holds Git's output open, and reading it would wait for that helper well past the time limit.
+  // Stopped without blocking: the helpers are looked up while the app goes on drawing (an abort comes with every
+  // cursor move that leaves a commit's details behind), and the tree is listed before Git goes, as its helpers are
+  // found under it.
+  let stopping = false;
   const stop = () => {
-    try {
-      if (process.platform === "win32") {
-        treeCleanup = Bun.spawn(["taskkill.exe", "/PID", String(proc.pid), "/T", "/F"], {
-          stdout: "ignore",
-          stderr: "ignore",
-        }).exited;
-        return;
-      }
-      for (const pid of descendantsOf(proc.pid).reverse()) {
-        try {
-          process.kill(pid, "SIGTERM");
-        } catch {}
-      }
-      proc.kill();
-    } catch {}
+    if (stopping) return;
+    stopping = true;
+    if (process.platform === "win32") {
+      treeCleanup = Bun.spawn(["taskkill.exe", "/PID", String(proc.pid), "/T", "/F"], {
+        stdout: "ignore",
+        stderr: "ignore",
+      }).exited.catch(() => {});
+      return;
+    }
+    treeCleanup = descendantsOf(proc.pid)
+      .then(tree => {
+        const helpers = [...tree].reverse();
+        for (const pid of helpers) signalProcess(pid, "SIGTERM");
+        proc.kill();
+        // One that ignores SIGTERM (an ssh waiting on a prompt) would hold Git's output open: it goes for good.
+        if (helpers.length > 0) {
+          const late = setTimeout(() => {
+            for (const pid of helpers) signalProcess(pid, "SIGKILL");
+          }, HELPER_KILL_GRACE_MS);
+          late.unref?.();
+        }
+      })
+      .catch(() => proc.kill());
   };
   if (signal) {
     signal.addEventListener("abort", stop, { once: true });
@@ -150,21 +162,31 @@ export async function runGit(
   }
 }
 
+/** How long a stopped Git's helper has after SIGTERM before it gets SIGKILL. */
+const HELPER_KILL_GRACE_MS = 2_000;
+
+/** A signal to a process that may be gone already. */
+function signalProcess(pid: number, signal: NodeJS.Signals): void {
+  try {
+    process.kill(pid, signal);
+  } catch {}
+}
+
 /**
- * The processes `pid` started, and theirs, parents before their children. Asked only when a running Git is stopped;
- * without `pgrep` (a minimal container) none, and only Git itself stops.
+ * The processes `pid` started, and theirs, parents before their children. Asked only when a running Git is stopped,
+ * without waiting on the app; without `pgrep` (a minimal container) none, and only Git itself stops.
  */
-function descendantsOf(pid: number): number[] {
+async function descendantsOf(pid: number): Promise<number[]> {
   let children: number[] = [];
   try {
-    const listed = Bun.spawnSync(["pgrep", "-P", String(pid)], { stdout: "pipe", stderr: "ignore" });
-    children = listed.stdout
-      .toString()
+    const listed = Bun.spawn(["pgrep", "-P", String(pid)], { stdout: "pipe", stderr: "ignore" });
+    children = (await new Response(listed.stdout).text())
       .split("\n")
       .map(Number)
       .filter(child => Number.isInteger(child) && child > 0);
   } catch {}
-  return children.flatMap(child => [child, ...descendantsOf(child)]);
+  const deeper = await Promise.all(children.map(descendantsOf));
+  return children.flatMap((child, index) => [child, ...(deeper[index] ?? [])]);
 }
 
 /** A command stopped at its time limit: a failure with its own debug entry. */

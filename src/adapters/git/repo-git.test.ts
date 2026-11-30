@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 import { getRepoRoot } from "./repo";
 import { gitTimeLimitMs, runGit } from "./repo-git";
@@ -36,6 +36,8 @@ test("history reads and network commands get the long time limit, other local co
   expect(gitTimeLimitMs(["log", "--format=%H"])).toBe(300_000);
   expect(gitTimeLimitMs(["rev-list", "--count", "HEAD"])).toBe(300_000);
   expect(gitTimeLimitMs(["-c", "core.pager=cat", "log"])).toBe(300_000);
+  // A blame of an old, large file reads its whole history.
+  expect(gitTimeLimitMs(["blame", "--porcelain", "README.md"])).toBe(300_000);
   expect(gitTimeLimitMs(["rev-parse", "HEAD"])).toBe(60_000);
   // An argument named like one (a file called `log`) is not the command.
   expect(gitTimeLimitMs(["show", "HEAD:log"])).toBe(60_000);
@@ -65,5 +67,36 @@ test("a Git stopped at its time limit takes what it started along (an ssh, a hel
     expect(running()).toBe("");
   } finally {
     Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
+  }
+}, 15_000);
+
+test("a stopped Git is stopped without blocking: its helpers are looked up while the app goes on drawing", async () => {
+  if (process.platform === "win32") return;
+  const marker = "7.2718281";
+  const controller = new AbortController();
+  const blocking = spyOn(Bun, "spawnSync");
+  try {
+    const call = runGit(
+      process.cwd(),
+      ["-c", `alias.slow=!sh -c 'sleep ${marker}; true'`, "slow"],
+      controller.signal,
+      undefined,
+      { slowMs: 10_000, timeoutMs: 60_000 },
+    );
+    await Bun.sleep(300);
+    // As the cursor moving on aborts the details' Git: nothing waits for a process list on the way.
+    controller.abort();
+    expect(blocking).not.toHaveBeenCalled();
+    const started = performance.now();
+    await call;
+    expect(performance.now() - started).toBeLessThan(3_000);
+  } finally {
+    blocking.mockRestore();
+    await Bun.sleep(300);
+    const left = Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`])
+      .stdout.toString()
+      .trim();
+    Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
+    expect(left).toBe("");
   }
 }, 15_000);

@@ -173,7 +173,7 @@ configuration.
 
 A Git command that hangs says `still running` in Debug after 10 seconds and stops
 at a time limit, as a failure: 5 minutes for a fetch and for reading the history
-(`log`, `rev-list`), 1 minute for the rest. What it started (an `ssh`, a credential
+(`log`, `rev-list`, `blame`), 1 minute for the rest. What it started (an `ssh`, a credential
 helper) stops with it.
 
 By default a fetch moves only the remote branches (`origin/main`), not your local
