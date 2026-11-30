@@ -57,6 +57,10 @@ export function GraphRowBadges(
         : null,
     );
 
+  /** A badge shown whole that opens something: only what a click opens, muted. */
+  const hintTip = (opens: RefOpens | undefined) => (target: Renderable | null) =>
+    hoverTip(target, target ? { text: "", hint: hintOf(opens) } : null);
+
   /**
    * What a pull request's badge stands for: the badge, `into ◀ from` as branch badges in their lanes' colors (its branch
    * is this row's; the target's is its commit's, muted when the graph doesn't show it), its title below.
@@ -142,7 +146,9 @@ export function GraphRowBadges(
                   () => [badge()],
                   () => badge().open,
                 )
-              : undefined
+              : badge().open
+                ? hintTip(badge().open)
+                : undefined
         }
       />
     );

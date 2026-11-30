@@ -82,7 +82,7 @@ export function Tooltip(
   };
   createEffect(
     on(
-      () => settings.enabled() && props.anchor !== null && props.height > 0,
+      () => settings.enabled() && props.anchor !== null && props.height + (props.notes?.length ?? 0) > 0,
       wanted => {
         clearTimeout(timer);
         if (!wanted) return hide();
@@ -134,7 +134,8 @@ export function TextTooltip(
   // to every resize. The open box itself follows the screen.
   const renderer = useRenderer();
   const layout = createMemo(() => {
-    const all = wrapWords(props.text, Math.min(props.room ?? 60, renderer.width - 4));
+    // No text: the hint alone (a badge that fits says only what a click on it opens).
+    const all = props.text ? wrapWords(props.text, Math.min(props.room ?? 60, renderer.width - 4)) : [];
     const hint = props.hint ? [props.hint] : [];
     const rows = props.anchor ? tooltipRows(props.anchor, renderer.height, hint.length) : all.length;
     if (all.length <= rows) return { lines: all, notes: hint };

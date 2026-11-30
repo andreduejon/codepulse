@@ -412,3 +412,13 @@ test("a hovered pull request's chip that goes (closed, folded into +N) takes its
     setup.renderer.destroy();
   }
 });
+
+test("a badge that fits and opens something says so under the mouse, the hint alone; the working tree's says nothing", async () => {
+  const { setup, moveTo } = await render([], undefined, [ref("main", "branch"), STASH], { view: "git" });
+  try {
+    expect((await moveTo("main")).join("\n")).toMatch(/│ click to open the Info tab │/);
+    expect((await moveTo("stash (2)")).join("\n")).toMatch(/│ click to open the Stashes tab │/);
+  } finally {
+    setup.renderer.destroy();
+  }
+});
