@@ -118,3 +118,40 @@ test("a text longer than the screen holds: the lines that fit, then `and N more 
     setup.renderer.destroy();
   }
 });
+
+test("a pull request's line on a narrow screen: the longer branch is cut first, so the line fits inside the frame", async () => {
+  const into = "release/payments-retry-with-exponential-backoff";
+  const from = "feature/payments-retry-with-exponential-backoff-and-jitter";
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <TitledBadgeTooltip
+          anchor={{ x: 2, y: 0, width: 4 }}
+          tips={[
+            {
+              line: [
+                { name: "PR #12", colorIndex: 2 },
+                { name: into, colorIndex: 1 },
+                { text: "◀" },
+                { name: from, colorIndex: 3 },
+              ],
+              title: "open · Retry",
+            },
+          ]}
+        />
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 12 },
+  );
+  try {
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    const line = frame.split("\n").find(each => each.includes("PR #12")) ?? "";
+    // Inside its frame: the line ends with the frame, not cut off by the screen's edge.
+    expect(line.trimEnd().endsWith("│")).toBe(true);
+    expect(line).toContain("◀");
+    expect(line).toMatch(/feature\/payments-retry.*…/);
+  } finally {
+    setup.renderer.destroy();
+  }
+});

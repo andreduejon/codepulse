@@ -98,6 +98,30 @@ export function BadgeTooltip(
   );
 }
 
+/**
+ * A line of badges and words that fits `room` columns: the longest name is cut first (down to 8 columns), then the
+ * next, so `main ◀ feature/a-long-branch` keeps both ends readable on a narrow screen.
+ */
+function fitLine(line: readonly TipPart[], room: number): readonly TipPart[] {
+  const parts = line.map(part => ("text" in part ? part : { ...part }));
+  const width = () =>
+    parts.reduce(
+      (sum, part) => sum + ("text" in part ? cellWidth(part.text) : cellWidth(part.name) + 2),
+      Math.max(0, parts.length - 1),
+    );
+  const badges = parts.filter((part): part is TipBadge => !("text" in part));
+  for (let excess = width() - room; excess > 0; excess = width() - room) {
+    const [longest, next] = [...badges].sort((a, b) => cellWidth(b.name) - cellWidth(a.name));
+    const longestWidth = longest ? cellWidth(longest.name) : 0;
+    if (!longest || longestWidth <= 8) break;
+    // Down to the next longest at most, so two long names end up about as long as each other.
+    const nextWidth = next ? cellWidth(next.name) : 0;
+    const target = Math.max(8, longestWidth - excess, nextWidth < longestWidth ? nextWidth : longestWidth - 1);
+    longest.name = truncateName(longest.name, target);
+  }
+  return parts;
+}
+
 /** A part of a titled badge's line: a badge, or muted text (`◀`, `draft`). */
 export type TipPart = TipBadge | { text: string };
 
@@ -136,7 +160,10 @@ export function TitledBadgeTooltip(
     // A title takes the width of the widest line of badges, when that is wider than `room`, up to what the screen
     // holds inside the frame and its padding.
     const titleRoom = Math.min(Math.max(room(), ...tips.map(tip => lineWidth(tip.line))), renderer.width - 4);
-    const all = tips.map(tip => ({ line: tip.line, title: tip.title ? wrapWords(tip.title, titleRoom) : [] }));
+    const all = tips.map(tip => ({
+      line: fitLine(tip.line, renderer.width - 4),
+      title: tip.title ? wrapWords(tip.title, titleRoom) : [],
+    }));
     const heightOf = (entries: typeof all) =>
       entries.reduce((sum, entry) => sum + 1 + entry.title.length, Math.max(0, entries.length - 1));
     const hint = props.hint ? [props.hint] : [];
