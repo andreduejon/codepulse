@@ -198,7 +198,7 @@ bar.
   `pin` (`override` or `managed`) and `removable` when set, `via`, plus `severity` and `vulnerabilities`: the package's own worst severity and
   CVE or Snyk IDs, `null`/`[]` when it has none), respecting the active Scope and
   filter. Graphs stay out (they are large); finding details live in **Copy scan as JSON**.
-- Vulnerable packages show a `▲` in their worst finding's severity colour, on
+- Vulnerable packages show a `▲` in their highest severity's colour, on
   every occurrence in both Group by views; only the package itself is marked, and
   nothing opens for findings. Press **v** on a marked row to open Vulnerabilities
   filtered to its `name@version` (the footer shows the hint): that package's own

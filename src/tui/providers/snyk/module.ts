@@ -67,11 +67,11 @@ export const snykModule = providerModule({
   detailEntries: { [snykProvider.id]: snykVulnerabilitiesDetail, [DEPENDENCIES_TAB]: snykDependenciesDetail },
   help: SNYK_HELP,
   legend: SNYK_SEVERITY_LEGEND,
-  // A scan's mark is its worst finding's severity; a clean scan has none.
+  // A scan's mark is its highest severity; a clean scan has none.
   eventMark: event => {
     const severity = event.severity;
     return severity
-      ? { icon: "▲", color: theme => severityColor(theme, severity), word: `worst finding: ${severity}` }
+      ? { icon: "▲", color: theme => severityColor(theme, severity), word: `highest severity: ${severity}` }
       : null;
   },
 });

@@ -73,7 +73,7 @@ describe("dashboard marks", () => {
     ]);
   });
 
-  test("a scan's mark is the Snyk triangle in its worst finding's color, and a clean scan has none", () => {
+  test("a scan's mark is the Snyk triangle in its highest severity's color, and says so; a clean scan has none", () => {
     const theme = themes["catppuccin-mocha"];
     for (const [severity, color] of [
       ["critical", theme.severityCritical],
@@ -84,6 +84,7 @@ describe("dashboard marks", () => {
       const mark = eventMark(scan(severity), modules);
       expect(mark?.icon).toBe("▲");
       expect(mark?.color(theme)).toBe(color);
+      expect(mark?.word).toBe(`highest severity: ${severity}`);
     }
     expect(eventMark(scan(null), modules)).toBeNull();
   });

@@ -9,7 +9,7 @@ export const KNOT = "█";
 
 /**
  * An event's mark before its text, as its provider's tab shows it: how a run or build ended, or what its provider
- * marks instead (a scan: its worst finding's severity), with what it means. A commit has none.
+ * marks instead (a scan: its highest severity), with what it means. A commit has none.
  */
 export function eventMark(event: DashboardEvent, modules: readonly AnyProviderModule[]): EventMark | null {
   const status = event.status;
