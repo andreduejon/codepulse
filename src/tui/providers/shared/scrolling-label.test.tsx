@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
+import { createSignal } from "solid-js";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { ScrollingLabel } from "./detail-rows";
@@ -39,6 +40,31 @@ test("a label that fits has no tooltip", async () => {
   const setup = await render("deploy", 20);
   try {
     expect(setup.captureCharFrame()).not.toContain("│");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("a label whose room shrinks after it was drawn (the row's badges laid out again) still ends in …", async () => {
+  const text = "docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded";
+  const [room, setRoom] = createSignal(40);
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <box flexDirection="row" width={room()}>
+          <ScrollingLabel text={text} active={false} fg="#ffffff" />
+        </box>
+      </ThemeContext.Provider>
+    ),
+    { width: 40, height: 4 },
+  );
+  try {
+    await setup.renderOnce();
+    setRoom(20);
+    // As the app draws: one frame for the change, then whatever that frame asked for.
+    await setup.renderOnce();
+    await setup.flush();
+    expect(setup.captureCharFrame().split("\n")[0]?.trimEnd()).toBe("docs: rewrite the R…");
   } finally {
     setup.renderer.destroy();
   }
