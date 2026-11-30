@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseLogLines } from "../providers/shared/job-log-dialog";
-import { cellWidth, sliceCells, stripTerminalControls, truncateCells } from "./terminal-text";
+import { cellWidth, sliceCells, stripTerminalControls, truncateCells, truncatePieces } from "./terminal-text";
 
 test.each([
   ["SGR colors", "\x1b[36;1mnpm test\x1b[0m", "npm test"],
@@ -29,4 +29,12 @@ describe("terminal cell helpers", () => {
     expect(truncateCells("界界界END", 5)).toBe("界界…");
     expect(truncateCells("short", 10)).toBe("short");
   });
+});
+
+test("pieces in their own colors are cut together at the end, the last kept piece ending in …", () => {
+  const pieces = [{ text: "scan · 4" }, { text: " · " }, { text: "1 critical", fg: "red" }];
+  expect(truncatePieces(pieces, 40)).toEqual(pieces);
+  expect(truncatePieces(pieces, 16)).toEqual([{ text: "scan · 4" }, { text: " · " }, { text: "1 cr…", fg: "red" }]);
+  expect(truncatePieces(pieces, 9)).toEqual([{ text: "scan · 4" }, { text: "…" }]);
+  expect(truncatePieces(pieces, 0)).toEqual([]);
 });

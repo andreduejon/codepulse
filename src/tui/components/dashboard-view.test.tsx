@@ -87,7 +87,7 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     // A commit no branch holds leaves the column empty; the times still line up.
     const scan = lines.find(line => line.includes("scan ·")) ?? "";
     expect(scan).toMatch(
-      /^\s*█\s+e6209dd\s+10:05\s+scan · 0 vulnerabilities.*0 low\s*$/, // cut in the middle at this width
+      /^\s*█\s+e6209dd\s+10:05\s+scan · 0 vulnerabilities · 0 critical.*…\s*$/, // cut at its end at this width, as the graph cuts
     );
     expect(scan.indexOf("10:05")).toBe(event.indexOf("10:52"));
     const y = lines.findIndex(line => line.includes("round totals"));
@@ -441,6 +441,14 @@ test("an event's cut branch and text show whole under the mouse; what fits has n
     await new Promise(resolve => setTimeout(resolve, 0));
     await setup.renderOnce();
     expect(setup.captureCharFrame()).not.toContain(TEXT);
+    // Cut at its end with `…`, as the graph's subject is, not in its middle.
+    const row =
+      setup
+        .captureCharFrame()
+        .split("\n")
+        .find(line => line.includes("deploy of")) ?? "";
+    expect(row).toMatch(/✓ deploy of payments-api to the[^.]*…/);
+    expect(row).not.toContain("...");
     expect(await hover("feature/")).toContain(`│ ${BRANCH} │`);
     // Whole, wrapped at the tooltip's width.
     const shown = await hover("deploy of");
