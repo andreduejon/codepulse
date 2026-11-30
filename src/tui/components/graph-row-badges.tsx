@@ -111,14 +111,15 @@ export function GraphRowBadges(
       )(target);
   };
   /**
-   * What a click on a group's `+N` opens: what its one badge opens; for several, their tab with none of them picked
-   * (they would each pick another), or what they all open alike (the Info tab).
+   * What a click on a group's `+N` opens: what its one badge opens; for several, what they all open alike (the Info
+   * tab), else the tab with none of them picked: one picked among several the tooltip lists would not say which.
    */
   const hiddenOpens = (group: BadgeGroup): RefOpens | undefined => {
-    const opens = props.layout().hidden[group].flatMap(badge => (badge.open ? [badge.open] : []));
-    const [first] = opens;
+    const hidden = props.layout().hidden[group];
+    const [first] = hidden.flatMap(badge => (badge.open ? [badge.open] : []));
     if (!first) return undefined;
-    return opens.every(open => open.tab === first.tab && open.entry === first.entry) ? first : { tab: first.tab };
+    const alike = hidden.every(badge => badge.open?.tab === first.tab && badge.open?.entry === first.entry);
+    return alike ? first : { tab: first.tab };
   };
 
   const ShownBadge = (badgeProps: { badge: RowBadge }) => {

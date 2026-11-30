@@ -196,6 +196,24 @@ test("a click on a +N of several pull requests opens their tab with none picked;
   }
 });
 
+test("a +N holding one that opens something among others that don't: their tab with none picked, as the hint says", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const plain = (name: string) => ({ name });
+  const { setup, clickOn, moveTo } = await render(
+    [plain("a"), plain("b"), plain("c"), pullRef(4, "Title of 4"), plain("e")],
+    opened,
+  );
+  try {
+    const over = (await moveTo("+2")).join("\n");
+    expect(over).toMatch(/click to open the .+ tab/);
+    expect(over).not.toContain("click to open it");
+    await clickOn("+2");
+    expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls" });
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
 test("a +1 holding one pull request previews its merge, as its own chip would", async () => {
   const { setup, app, moveTo } = await render([1, 2, 3, 4].map(number => pullRef(number, `Title of ${number}`)));
   try {
