@@ -16,11 +16,13 @@ jobs:
   check:
     name: Check ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-latest, windows-latest]
+        # The release builds on these six and doesn't test again (scripts/ci-gate.ts): every pull request meets the
+        # slowest runner (Windows ARM64), not the tag.
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest, windows-11-arm]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -33,6 +35,10 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Verify native ARM64
+        if: ${{ endsWith(matrix.runner, '-arm') }}
+        run: bun -e 'if (process.arch !== "arm64") process.exit(1)'
+
       - name: Check (lint + format)
         run: bun run check
 
@@ -40,7 +46,7 @@ jobs:
         run: bun run check:types
 
       - name: Run tests
-        timeout-minutes: 6
+        timeout-minutes: 12
         run: bun run test
 
       - name: Installer regression checks

@@ -4,8 +4,12 @@ Releases are created from tags on `main`. Do not create or publish the GitHub
 Release manually in the GitHub UI: the Release workflow creates it only after
 every binary passes validation.
 
-CI runs tests/types/lint on Linux, macOS, and Windows without binary builds.
-The Release workflow owns the six-platform build/sign/smoke/archive matrix.
+CI runs tests/types/lint and the installer checks on every push and pull request, on the six runners the release
+builds on: Linux, macOS and Windows, x64 and ARM64 (`ubuntu-latest`, `ubuntu-24.04-arm`, `macos-15`,
+`macos-15-intel`, `windows-latest`, `windows-11-arm`), so a test that fails on the slowest runner (Windows ARM64)
+fails a pull request, not a release. The Release workflow doesn't run the tests again: its first job waits until CI
+passed for the commit on all six (`scripts/ci-gate.ts`, by each check's latest attempt), then it owns the six-platform
+build/sign/smoke/archive matrix.
 Manual `workflow_dispatch` runs validate and upload test binaries without
 creating or modifying a GitHub Release; publication requires a pushed version tag.
 
@@ -30,15 +34,17 @@ creating or modifying a GitHub Release; publication requires a pushed version ta
    using `bun scripts/smoke-binary.ts <binary> <repository>` on every platform.
    This checks selector startup, resize fallback/recovery, repository re-exec,
    and quit using Bun's native PTY support; Expect is not required.
-   Windows validation uses native x64/ARM64 runners for tests, CLI, embedded-asset,
-   and interactive executable smoke checks. Manually test
+   Windows validation uses native x64/ARM64 runners for the CLI, embedded-asset
+   and interactive executable smoke checks (CI runs the tests there). Manually test
    both Windows architectures in Windows Terminal: graph/details/diffs, keyboard,
    mouse, resize, clipboard/browser actions, repo switching, and terminal restoration.
    Manually check wide/compact resizing, mouse and keyboard navigation, dialog
    return paths, and repository switching before tagging.
 3. Merge the release changes through `develop` and then `main`.
-4. Confirm CI passes for the exact `main` commit being released. Verify the
-   commit shown by the workflow run, not only the branch name:
+4. Confirm CI passes for the exact `main` commit being released, on all six
+   runners. Verify the commit shown by the workflow run, not only the branch name.
+   A check that failed by a flake is re-run there (`gh run rerun <id> --failed`):
+   the Release counts each check's latest attempt.
 
 ```sh
 git switch main
@@ -63,9 +69,10 @@ run_id="$(gh run list --workflow Release --limit 1 --json databaseId --jq '.[0].
 gh run watch "$run_id" --exit-status
 ```
 
-The workflow validates the tagged source, builds and tests all supported
-platform artifacts, creates checksums, and publishes the GitHub Release only
-after every matrix job succeeds.
+The workflow checks the tag matches `package.json`, waits until CI passed for
+the tagged commit on all six runners (up to 45 minutes), builds and smoke-tests
+all supported platform artifacts, creates checksums, and publishes the GitHub
+Release only after every matrix job succeeds.
 
 Release assets include four macOS/Linux tarballs, Windows x64/ARM64 ZIPs,
 `SHA256SUMS`, `install.sh`, and `install.ps1`. Interactive-test ZIPs are CI

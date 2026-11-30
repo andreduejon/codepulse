@@ -11,8 +11,10 @@ env:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     permissions:
       contents: read
+      checks: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -29,14 +31,12 @@ jobs:
         if: ${{ github.event_name == 'push' }}
         run: test "v$(bun -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
 
-      - name: Check types
-        run: bun run check:types
-
-      - name: Check (lint + format)
-        run: bun run check
-
-      - name: Run tests
-        run: bun run test
+      # The tests ran in CI on this commit, on every runner the release builds on: wait for them to pass there instead
+      # of running them again here, where one flake would hold back a commit already checked.
+      - name: CI passed for this commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun scripts/ci-gate.ts "${GITHUB_SHA}"
 
   build:
     needs: verify
@@ -88,13 +88,6 @@ jobs:
       - name: Verify native Windows architecture
         if: ${{ matrix.os == 'win32' }}
         run: bun -e 'if (process.arch !== "${{ matrix.arch }}") process.exit(1)'
-
-      - name: Native tests
-        timeout-minutes: 6
-        run: bun run test
-
-      - name: Installer regression checks
-        run: bun scripts/test-install.ts
 
       - name: Build standalone executable
         env:
