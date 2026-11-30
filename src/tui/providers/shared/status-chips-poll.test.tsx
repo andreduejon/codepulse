@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
+import { waitForFrame } from "../../../testing/wait";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { type StatusChip, StatusChips } from "./status-chips";
@@ -27,15 +28,9 @@ test("counts that change under a resting mouse (a run polled) keep their tooltip
   try {
     await setup.renderOnce();
     await setup.mockMouse.moveTo(1, 0);
-    await Bun.sleep(50);
-    await setup.renderOnce();
-    expect(setup.captureCharFrame()).toContain("2 running");
+    await waitForFrame(setup, "2 running");
     setChips([chip(1, "passed"), chip(1, "failed")]);
-    for (let i = 0; i < 3; i++) {
-      await Bun.sleep(20);
-      await setup.renderOnce();
-    }
-    expect(setup.captureCharFrame()).toContain("1 passed");
+    await waitForFrame(setup, "1 passed");
     expect(setup.captureCharFrame()).not.toContain("2 running");
   } finally {
     setup.renderer.destroy();

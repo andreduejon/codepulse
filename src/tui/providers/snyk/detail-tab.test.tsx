@@ -3,6 +3,7 @@ import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import type { SnykFinding, SnykScanResult } from "../../../core/snyk/types";
+import { settle } from "../../../testing/wait";
 import type { DetailNavRef } from "../../components/detail-types";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import * as clipboard from "../../hooks/use-clipboard";
@@ -61,13 +62,7 @@ async function renderSnyk(
     ),
     { width: 80, height: 30 },
   );
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
-      await setup.flush();
-    }
-  };
-  await settle();
+  await settle(setup);
   const rows = () => setup.captureCharFrame().split("\n");
   const row = (text: string) => rows().find(line => line.includes(text)) ?? "";
   const indexOf = (text: string) => rows().findIndex(line => line.includes(text));
@@ -84,7 +79,20 @@ async function renderSnyk(
     setup.captureSpans().lines[indexOf(rowText)]?.spans.find(span => span.text.includes(text));
   const fgIn = (rowText: string, text: string) => spanIn(rowText, text)?.fg.toString();
   const bgIn = (rowText: string, text: string) => spanIn(rowText, text)?.bg.toString();
-  return { ...setup, navRef, setCursor, settle, actions, row, rows, indexOf, fgOf, color, fgIn, bgIn };
+  return {
+    ...setup,
+    navRef,
+    setCursor,
+    settle: () => settle(setup),
+    actions,
+    row,
+    rows,
+    indexOf,
+    fgOf,
+    color,
+    fgIn,
+    bgIn,
+  };
 }
 
 test("NEW and FIXED: folded trees after a blank line, compared with the parent; new findings keep their mark", async () => {
@@ -289,29 +297,23 @@ test("a selected package row shows its full coordinate, scrolling when it does n
     ),
     { width: 54, height: 16 },
   );
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
-      await setup.flush();
-    }
-  };
   const row = () =>
     setup
       .captureCharFrame()
       .split("\n")
       .find(line => line.includes("└─ ▾")) ?? "";
   try {
-    await settle();
+    await settle(setup);
     // Group by dependency (Rescan, Copy, Group by).
     setCursor(2);
-    await settle();
+    await settle(setup);
     navRef.activateCurrentItem();
-    await settle();
+    await settle(setup);
     expect(row()).toContain("vulnerable-artifact-with-a-long-name");
     expect(row()).not.toContain("org.example");
     // Rescan, Copy, Group by, filter, the group, then its package.
     setCursor(5);
-    await settle();
+    await settle(setup);
     expect(row()).toContain("org.example.very.long.groupname:");
   } finally {
     setup.renderer.destroy();

@@ -3,6 +3,7 @@ import { type Renderable, RGBA, ScrollBoxRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
+import { waitFor } from "../../../testing/wait";
 import { type CustomTheme, createThemeState, ThemeContext, themeNames, themes } from "../../context/theme";
 import { getStandardDialogFrame } from "./dialog-chrome";
 import ThemeDialog from "./theme-dialog";
@@ -126,7 +127,7 @@ test.each(["escape", "click"])(
       expect(theme.themeName()).toBe(standaloneTheme.id);
       if (close === "escape") {
         setup.mockInput.pressEscape();
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await waitFor(() => !open());
       } else {
         const lines = setup.captureCharFrame().split("\n");
         const y = lines.findIndex(line => line.includes("esc close"));
@@ -403,7 +404,7 @@ test("theme footer select hover is text-only and only left-click saves without c
     setup.mockInput.pressKey("ARROW_DOWN");
     await setup.flush();
     setup.mockInput.pressEscape();
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await waitFor(() => !open());
     await setup.flush();
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(open()).toBe(false);
@@ -550,7 +551,7 @@ test("hover only highlights, click and Enter save without closing, close discard
     expect(theme.themeName()).toBe(savedTheme);
     expect(onSelect).toHaveBeenCalledTimes(4);
     setup.mockInput.pressEscape();
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await waitFor(() => !open());
     await setup.flush();
     expect(open()).toBe(false);
     expect(theme.themeName()).toBe(savedTheme);
@@ -581,7 +582,7 @@ test.each(["escape", "click"])("%s close restores the original theme when no pre
     expect(theme.themeName()).not.toBe(originalTheme);
     if (close === "escape") {
       setup.mockInput.pressEscape();
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await waitFor(() => !open());
     } else {
       const lines = setup.captureCharFrame().split("\n");
       const y = lines.findIndex(line => line.includes("esc close"));
@@ -842,7 +843,7 @@ test("details replace theme list without resizing, pin predefined metadata, and 
     expect(frame()).toContain("active element");
     expect(theme.themeName()).toBe("nord");
     setup.mockInput.pressEscape();
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await waitFor(() => !open());
     await setup.flush();
     expect(open()).toBe(false);
     expect(theme.themeName()).toBe("nord");

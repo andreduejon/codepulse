@@ -7,6 +7,7 @@ import { closeProviderCaches, onProviderCacheWrite } from "../../adapters/cache/
 import { GitHubCache } from "../../adapters/github/cache";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { DashboardSettings } from "../../core/dashboard-settings";
+import { pause, settle, waitFor } from "../../testing/wait";
 import { RECENT_APPS } from "../constants";
 import { type DashboardApp, useDashboard } from "./use-dashboard";
 
@@ -20,9 +21,8 @@ const event = (app: string, minutesAgo: number): DashboardEvent => ({
   text: `${app} ${minutesAgo}`,
   sha: "a".repeat(40),
 });
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-/** Past the dashboard's wait after a cache write or a graph change. */
-const afterReloadDelay = () => new Promise(resolve => setTimeout(resolve, 400));
+/** Past the dashboard's wait after a cache write or a graph change (300 ms), when nothing should load. */
+const afterReloadDelay = () => pause(400);
 
 const SHOP: DashboardApp = { path: "/shop", name: "shop" };
 const WEB: DashboardApp = { path: "/web", name: "web" };
@@ -140,10 +140,12 @@ test("while shown, a provider's cache write or a new graph reads the events agai
   const shown = d.loads.length;
   await write("1".repeat(40));
   await write("2".repeat(40));
-  await afterReloadDelay();
+  await waitFor(() => d.loads.length > shown);
+  await settle();
   expect(d.loads.length).toBe(shown + 1);
   d.setGraph(1);
-  await afterReloadDelay();
+  await waitFor(() => d.loads.length > shown + 1);
+  await settle();
   expect(d.loads.length).toBe(shown + 2);
 
   d.setActive(false);

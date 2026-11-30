@@ -2,6 +2,7 @@
  * The GitHub service with its lifecycle, without Solid: the app is a plain object, GitHub and the cache are fakes.
  */
 import { expect, mock, test } from "bun:test";
+import { settle } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import type { ProviderFailure } from "../provider-failure";
@@ -246,7 +247,7 @@ test("each fetch also reads the pull requests merged or closed most recently: a 
   h.api.fetchOpenPullRequests.mockImplementation(async () => ({ data: [pull()], error: null }));
   h.api.fetchClosedPullRequests.mockImplementation(async () => ({ data: [merged, closed], error: null }));
   await h.lifecycle.fetchInitial(undefined, undefined, true);
-  await Bun.sleep(0);
+  await settle();
   // The chip and the merge preview: open ones only.
   expect(h.service.pullRequestsAt(SHA).map(pr => pr.number)).toEqual([123]);
   // Last ended first.
@@ -256,7 +257,7 @@ test("each fetch also reads the pull requests merged or closed most recently: a 
   h.api.fetchOpenPullRequests.mockImplementation(async () => ({ data: [], error: null }));
   h.api.fetchClosedPullRequests.mockImplementation(async () => ({ data: [], error: GITHUB_BANNER.fetchFailed }));
   await h.lifecycle.fetchRefresh(undefined, true, true);
-  await Bun.sleep(0);
+  await settle();
   expect(h.service.pullRequestsAt(SHA)).toEqual([]);
   expect(h.service.closedPullRequestsAt(SHA).map(pr => pr.number)).toEqual([117, 118]);
 });
@@ -269,9 +270,9 @@ test("an older pull request list that answers after a newer one changes nothing"
   // The refresh's list answers first: no open pull request any more.
   h.api.fetchOpenPullRequests.mockImplementation(async () => ({ data: [], error: null }));
   await h.lifecycle.fetchRefresh(undefined, true, true);
-  await Bun.sleep(0);
+  await settle();
   answerFirst({ data: [pull()], error: null });
-  await Bun.sleep(0);
+  await settle();
   expect(h.service.pullRequestsAt(SHA)).toEqual([]);
 });
 
@@ -289,7 +290,7 @@ test("a reset drops the pull request lists still on their way", async () => {
   await h.lifecycle.fetchInitial(undefined, undefined, true);
   h.lifecycle.resetCaches();
   answer({ data: [pull()], error: null });
-  await Bun.sleep(0);
+  await settle();
   expect(aborted).toBe(true);
   expect(h.service.pullRequestsAt(SHA)).toEqual([]);
 });

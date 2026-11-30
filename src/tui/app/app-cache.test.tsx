@@ -11,6 +11,7 @@ import * as config from "../../adapters/settings/config";
 import * as configWrite from "../../adapters/settings/config-write";
 import { CACHE_INACTIVITY_MS } from "../../core/cache-store";
 import { buildGraph } from "../../core/git/graph";
+import { pause, waitFor } from "../../testing/wait";
 import type { AppActions, AppState } from "../context/state";
 import { createThemeState } from "../context/theme";
 import * as dataLoader from "../hooks/use-data-loader";
@@ -70,7 +71,7 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
   // Eviction first resolves the open repository's path on disk, which can take a while on a busy runner.
   const realIdentity = sqliteCache.repositoryIdentity;
   const identity = spyOn(sqliteCache, "repositoryIdentity").mockImplementation(async path => {
-    await Bun.sleep(20);
+    await pause(20);
     return realIdentity(path);
   });
   let app: { state: AppState; actions: AppActions } | undefined;
@@ -184,18 +185,17 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
     ).toBe(true);
     expect(realSummary(root).groups).toHaveLength(3);
     /** An eviction first awaits the repository's path on disk: render until it has run, not just once. */
-    const settle = async (done: () => boolean) => {
-      for (let i = 0; i < 200 && !done(); i++) {
-        await Bun.sleep(5);
+    const until = (done: () => boolean) =>
+      waitFor(async () => {
         await setup?.flush();
-      }
-    };
+        return done();
+      });
     evict.mockImplementationOnce(() => {
       throw new Error("database is locked");
     });
     setup.mockInput.pressKey("e");
     setup.mockInput.pressKey("RETURN");
-    await settle(() => /Eviction failed/.test(setup?.captureCharFrame() ?? ""));
+    await until(() => /Eviction failed/.test(setup?.captureCharFrame() ?? ""));
     expect(setup.captureCharFrame()).toMatch(/Eviction failed\s*\n.*database is locked/);
     expect(invalidate).not.toHaveBeenCalled();
     expect(realSummary(root).groups).toHaveLength(3);
@@ -207,7 +207,7 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
     expect(evict).not.toHaveBeenCalled();
     setup.mockInput.pressKey("e");
     setup.mockInput.pressKey("RETURN");
-    await settle(() => invalidate.mock.calls.length > 0);
+    await until(() => invalidate.mock.calls.length > 0);
     expect(invalidate).toHaveBeenCalledTimes(1);
     expect(evict).toHaveBeenCalledTimes(1);
     expect(realSummary(root).groups.map(group => group.repoPath)).toEqual([other]);

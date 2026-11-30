@@ -2,6 +2,7 @@ import { expect, mock, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import type { JenkinsFailedTest, JenkinsJob, JenkinsRun, JenkinsStage } from "../../../core/jenkins/types";
+import { settle } from "../../../testing/wait";
 import type { DetailNavRef } from "../../components/detail-types";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { JenkinsDetailTab } from "./detail-tab";
@@ -92,13 +93,7 @@ async function renderJenkinsTab(jobs: JenkinsJob[] | (() => JenkinsJob[]), gate?
     ),
     { width: 70, height: 20 },
   );
-  const settle = async () => {
-    for (let i = 0; i < 5; i++) {
-      await Bun.sleep(0);
-      await setup.flush();
-    }
-  };
-  await settle();
+  await settle(setup);
   const row = (label: string) =>
     setup
       .captureCharFrame()
@@ -111,11 +106,11 @@ async function renderJenkinsTab(jobs: JenkinsJob[] | (() => JenkinsJob[]), gate?
     const index = navRef.itemRefs.findIndex(ref => ref?.screenY === y);
     expect(index).toBeGreaterThanOrEqual(0);
     setCursor(index);
-    await settle();
+    await settle(setup);
     navRef.activateCurrentItem();
-    await settle();
+    await settle(setup);
   };
-  return { ...setup, row, activate, settle, openBuild, openTest, navRef };
+  return { ...setup, row, activate, settle: () => settle(setup), openBuild, openTest, navRef };
 }
 
 test("a Jenkins build lists its stages straight under it, with names and marks only", async () => {

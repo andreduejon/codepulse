@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { runGit } from "../src/adapters/git/repo-git";
+import { settle } from "../src/testing/wait";
 
 test("Windows Git abort kills and awaits helper process tree without shell interpolation", async () => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform");
@@ -35,7 +36,7 @@ test("Windows Git abort kills and awaits helper process tree without shell inter
       stderr: "ignore",
     });
     finishGit(1);
-    await Bun.sleep(0);
+    await settle();
     expect(settled).toBe(false);
     finishCleanup(0);
     expect((await result).exitCode).toBe(1);

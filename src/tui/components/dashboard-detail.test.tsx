@@ -5,6 +5,7 @@ import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import { DETAIL_DEBOUNCE_MS } from "../../core/git/commit-detail";
+import { pause, settle, waitFor, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { DashboardDetail } from "./dashboard-detail";
 
@@ -55,9 +56,7 @@ test("the side panel shows the event, its facts, its commit and its provider's m
   );
   try {
     // The commit is read once the cursor rests.
-    await new Promise(resolve => setTimeout(resolve, DETAIL_DEBOUNCE_MS + 50));
-    await setup.renderOnce();
-    let frame = setup.captureCharFrame();
+    let frame = await waitForFrame(setup, "feat(api): health");
     expect(frame).toContain("GitHub");
     expect(frame).toContain("✗ CI #812 failed");
     for (const text of [
@@ -76,7 +75,7 @@ test("the side panel shows the event, its facts, its commit and its provider's m
     expect(frame.indexOf("feature/payments")).toBeLessThan(frame.indexOf("Workflow"));
     expect(frame.replace(/\s+/g, "")).toContain("feature/payments-retry-with-a-really-long-branch-name·shop·");
     setEvent(commit);
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await settle();
     await setup.renderOnce();
     frame = setup.captureCharFrame();
     expect(frame).toContain("Git");
@@ -356,7 +355,6 @@ test("the commit is read once the cursor rests, for the Info view only; leaving 
     ),
     { width: 70, height: 20 },
   );
-  const rest = () => new Promise(resolve => setTimeout(resolve, DETAIL_DEBOUNCE_MS + 50));
   try {
     await setup.renderOnce();
     // Moving through events fast: only the one the cursor rests on is read.
@@ -364,15 +362,16 @@ test("the commit is read once the cursor rests, for the Info view only; leaving 
       setSelected(event(id, id.repeat(40)));
       await setup.renderOnce();
     }
-    await rest();
+    await waitFor(() => reads.length > 0);
+    await settle();
     expect(reads.map(read => read.sha)).toEqual(["d".repeat(40)]);
     // On a provider's tab the commit is not read; the Info view reads it.
     setActive("github-actions");
     setSelected(event("e", "e".repeat(40)));
-    await rest();
+    await pause(DETAIL_DEBOUNCE_MS + 50); // Past the rest after which it would read.
     expect(reads).toHaveLength(1);
     setActive("info");
-    await rest();
+    await waitFor(() => reads.length > 1);
     expect(reads.map(read => read.sha)).toEqual(["d".repeat(40), "e".repeat(40)]);
     // A read still running when the cursor moves on is stopped.
     loadCommit.mockImplementation((_app, sha, signal) => {
@@ -380,7 +379,7 @@ test("the commit is read once the cursor rests, for the Info view only; leaving 
       return new Promise(() => {});
     });
     setSelected(event("f", "f".repeat(40)));
-    await rest();
+    await waitFor(() => reads.length > 2);
     setSelected(event("g", "g".repeat(40)));
     await setup.renderOnce();
     expect(reads[2]?.signal?.aborted).toBe(true);

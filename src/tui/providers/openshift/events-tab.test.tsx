@@ -5,6 +5,7 @@ import { createSignal } from "solid-js";
 import type { OpenShiftFailure } from "../../../core/openshift/failures";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
 import { type OpenShiftWarning, warningTarget } from "../../../core/openshift/warnings";
+import { settle } from "../../../testing/wait";
 import { createDetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
 import { createThemeState, ThemeContext } from "../../context/theme";
@@ -119,13 +120,7 @@ async function renderEventsTab(
     ),
     { width: 64, height: 24 },
   );
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
-      await setup.flush();
-    }
-  };
-  await settle();
+  await settle(setup);
   const frame = () => setup.captureCharFrame();
   const lines = () =>
     frame()
@@ -136,9 +131,9 @@ async function renderEventsTab(
   const enterOn = async (text: string) => {
     const line = lines().findIndex(entry => entry.includes(text));
     setCursor(line === 0 ? 0 : line - 1);
-    await settle();
+    await settle(setup);
     navRef.activateCurrentItem();
-    await settle();
+    await settle(setup);
   };
   const fgOf = (text: string) => {
     const y = frame()
@@ -149,7 +144,7 @@ async function renderEventsTab(
   return {
     ...setup,
     setCursor,
-    settle,
+    settle: () => settle(setup),
     frame,
     lines,
     enterOn,

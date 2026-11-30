@@ -7,6 +7,7 @@ import * as browser from "../../../adapters/system/open-url";
 import { resourceFromWatchObject } from "../../../core/openshift/resources";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
+import { settle } from "../../../testing/wait";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
 import { HoverTipHost } from "../../components/hover-tip";
@@ -101,13 +102,7 @@ export async function renderOpenShiftTab(
     ),
     { width: width + 4, height: 24, useMouse: true, enableMouseMovement: true },
   );
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
-      await setup.flush();
-    }
-  };
-  await settle();
+  await settle(setup);
   const press = (name: string) => navRef.handleKey?.({ name, ctrl: false, meta: false } as KeyEvent) ?? false;
   const row = (text: string) =>
     setup
@@ -122,7 +117,7 @@ export async function renderOpenShiftTab(
     setCursor,
     setMounted,
     setConsoleUrl,
-    settle,
+    settle: () => settle(setup),
     press,
     row,
     theme: theme.theme(),
@@ -336,7 +331,7 @@ test("the dashboard's build that arrives after the tab got the keyboard still ge
       ],
     });
     for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.flush();
     }
     const lines = setup.captureCharFrame().split("\n");

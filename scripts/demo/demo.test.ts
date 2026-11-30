@@ -6,6 +6,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { waitFor } from "../../src/testing/wait";
 import { parseDemoOptions } from "./options";
 import { buildWorld, installFakeCli } from "./world";
 
@@ -127,7 +128,7 @@ describe("bun run demo --play", () => {
       const user = userEnv("signal-build");
       const child = spawnDemo(["--play", "shot"], user.env);
       // Stop it as soon as its folder exists: in the middle of building the repositories.
-      for (let i = 0; i < 500 && contents(user.temp).length === 0; i++) await Bun.sleep(10);
+      await waitFor(() => contents(user.temp).length > 0);
       expect(contents(user.temp).length).toBeGreaterThan(0);
       child.kill("SIGTERM");
       expect(await child.exited).toBe(143);

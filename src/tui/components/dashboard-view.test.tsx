@@ -4,6 +4,7 @@ import { MouseButtons } from "@opentui/core/testing";
 import { testRender } from "@opentui/solid";
 import { createRoot, createSignal } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
+import { settle } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { useDashboard } from "../dashboard/use-dashboard";
 import * as dates from "../utils/date";
@@ -12,15 +13,6 @@ import { HoverTipHost } from "./hover-tip";
 
 const NOW = new Date(2026, 2, 2, 11, 0).getTime();
 
-/**
- * The Dashboard's events loaded and drawn as the app draws them: the frame they arrive in measures the text's room,
- * the next draws the text cut to it. A slow machine (Windows ARM64) loads them after the first frame.
- */
-async function loaded(setup: { renderOnce: () => Promise<void> }) {
-  await new Promise(resolve => setTimeout(resolve, 0));
-  await setup.renderOnce();
-  await setup.renderOnce();
-}
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
 
 test("the open app's rope, each event a knot on it, with Commit, Branch, Time and Event; a click selects, like the graph's", async () => {
@@ -75,7 +67,7 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     { width: 100, height: 16, useMouse: true },
   );
   try {
-    await loaded(setup);
+    await settle(setup);
     const lines = setup.captureCharFrame().split("\n");
     expect(lines.some(line => /Graph\s+Commit\s+Branch\s+Time\s+Event/.test(line))).toBe(true);
     expect(lines.some(line => /\bApp\b/.test(line))).toBe(false);
@@ -150,7 +142,7 @@ test("with every provider that has events hidden, it says how to show them again
     { width: 100, height: 12 },
   );
   try {
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await settle();
     dashboard.toggleSource("jenkins");
     await setup.renderOnce();
     const frame = setup.captureCharFrame();
@@ -205,7 +197,7 @@ test("a scan's counts each take their severity's color, and a severity without f
     { width: 120, height: 10 },
   );
   try {
-    await Bun.sleep(0);
+    await settle();
     await setup.flush();
     const lines = setup.captureCharFrame().split("\n");
     const row = lines.findIndex(line => line.includes("6 vulnerabilities"));
@@ -287,7 +279,7 @@ test("moving the cursor redraws the two rows it leaves and reaches, not every ro
     { width: 100, height: 30 },
   );
   try {
-    await loaded(setup);
+    await settle(setup);
     // Each event row that redraws writes its time again.
     const redrawn = spyOn(dates, "formatClock");
     dashboard.select(5);
@@ -331,7 +323,7 @@ async function longDashboard(height: number) {
     ),
     { width: 100, height },
   );
-  await loaded(setup);
+  await settle(setup);
   return {
     dashboard,
     setup,
@@ -445,12 +437,11 @@ test("an event's cut branch and text show whole under the mouse; what fits has n
     const lines = setup.captureCharFrame().split("\n");
     const row = lines.findIndex(line => line.includes(text));
     await setup.mockMouse.moveTo((lines[row]?.indexOf(text) ?? 0) + 1, row);
-    await Bun.sleep(50);
-    await setup.renderOnce();
+    await settle(setup);
     return setup.captureCharFrame();
   };
   try {
-    await loaded(setup);
+    await settle(setup);
     expect(setup.captureCharFrame()).not.toContain(TEXT);
     // Cut at its end with `…`, as the graph's subject is, not in its middle.
     const row =
@@ -505,12 +496,11 @@ test("an event's mark says what it means, its time the date and year, its knot t
     const lines = setup.captureCharFrame().split("\n");
     const y = lines.findIndex(line => line.includes(row));
     await setup.mockMouse.moveTo((lines[y]?.indexOf(text) ?? 0) + dx, y);
-    await Bun.sleep(50);
-    await setup.renderOnce();
+    await settle(setup);
     return setup.captureCharFrame();
   };
   try {
-    await loaded(setup);
+    await settle(setup);
     expect(await hover("CI #812", "✗")).toContain("│ failed │");
     // Jenkins names a cancelled build as its legend does.
     expect(await hover("dev #6", "○")).toContain("│ aborted │");

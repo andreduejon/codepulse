@@ -6,6 +6,7 @@ import { ProviderError } from "../../../core/provider-failure";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
 import type { SnykAdapters } from "../../../core/snyk/service";
 import type { SnykScanOptions, SnykScanResult } from "../../../core/snyk/types";
+import { eventually, pause, settle, waitFor } from "../../../testing/wait";
 import type { AppActions, AppState } from "../../context/state";
 import { createAppState } from "../../context/state";
 import {
@@ -280,13 +281,14 @@ describe("useSnyk", () => {
     expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
     setSuspended(true);
     actions.setGraphRows(graphRows([...shas, SHA_A]));
-    await Bun.sleep(10);
+    await pause(10);
     expect(reads).toHaveLength(20);
     expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
     setSuspended(false);
-    await Bun.sleep(30);
-    expect(snyk.getCommitData(shas[79])).toEqual(result(shas[79]));
-    expect(snyk.getCommitData(SHA_A)).toEqual(result(SHA_A));
+    await eventually(() => {
+      expect(snyk.getCommitData(shas[79])).toEqual(result(shas[79]));
+      expect(snyk.getCommitData(SHA_A)).toEqual(result(SHA_A));
+    });
   });
 
   test("ignores hydration completions from before suspension even after resume", async () => {
@@ -300,7 +302,7 @@ describe("useSnyk", () => {
     setSuspended(true);
     setSuspended(false);
     pending.resolve(result(SHA_A));
-    await Bun.sleep(0);
+    await settle();
     expect(reads).toBe(2);
     expect(snyk.getCommitData(SHA_A)).toBeNull();
   });
@@ -325,25 +327,25 @@ describe("useSnyk", () => {
         return result(options.sha);
       },
     });
-    await Bun.sleep(0);
+    await settle();
     expect(reads).toBe(0);
     expect(calls).toHaveLength(0);
     setSuspended(false);
-    await Bun.sleep(0);
+    await settle();
     expect(calls).toHaveLength(1);
     setSuspended(true);
     setSuspended(false);
-    await Bun.sleep(0);
+    await settle();
     expect(calls).toHaveLength(1);
     setSuspended(true);
     const before = reads;
     snyk.invalidate();
     expect(snyk.getCommitData(SHA_A)).toBeNull();
-    await Bun.sleep(0);
+    await settle();
     expect(reads).toBe(before);
     expect(calls).toHaveLength(1);
     setSuspended(false);
-    await Bun.sleep(0);
+    await settle();
     expect(calls).toHaveLength(2);
   });
 
@@ -365,9 +367,9 @@ describe("useSnyk", () => {
     });
     setSuspended(true);
     setSuspended(false);
-    await Bun.sleep(0);
+    await settle();
     pending.resolve(null);
-    await Bun.sleep(0);
+    await settle();
     expect(scans).toBe(1);
   });
 
@@ -466,11 +468,11 @@ describe("useSnyk", () => {
         return result(options.sha);
       },
     });
-    const countAtYield = await new Promise<number>(resolve => setTimeout(() => resolve(reads.length), 0));
+    await pause(0);
+    const countAtYield = reads.length;
     expect(countAtYield).toBeGreaterThan(0);
     expect(countAtYield).toBeLessThan(500);
-    const deadline = Date.now() + 5_000;
-    while (!snyk.getCommitData(shas[499]) && Date.now() < deadline) await Bun.sleep(1);
+    await waitFor(() => snyk.getCommitData(shas[499]));
     expect(reads).toHaveLength(500);
     expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
     expect(snyk.getCommitData(shas[499])).toEqual(result(shas[499]));
@@ -487,8 +489,7 @@ describe("useSnyk", () => {
       },
       scan: async options => result(options.sha),
     });
-    const deadline = Date.now() + 2_000;
-    while (!snyk.getCommitData(SHA_A) && Date.now() < deadline) await Bun.sleep(1);
+    await waitFor(() => snyk.getCommitData(SHA_A));
     expect(snyk.getCommitData(SHA_A)).toEqual(result(SHA_A));
     expect(touches).toEqual([false]);
   });
@@ -507,7 +508,7 @@ describe("useSnyk", () => {
     await Promise.resolve();
     await Promise.resolve();
     dispose();
-    await Bun.sleep(10);
+    await pause(10);
     expect(reads).toHaveLength(20);
   });
 
@@ -542,7 +543,7 @@ describe("useSnyk", () => {
         next.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]);
       },
     });
-    await Bun.sleep(0);
+    await settle();
     expect(calls.map(call => call.sha)).toEqual([SHA_A]);
   });
 

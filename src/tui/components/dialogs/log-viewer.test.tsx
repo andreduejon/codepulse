@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Renderable } from "@opentui/core";
 import { testRender } from "@opentui/solid";
+import { settle } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { LogViewer, wrappedRows } from "./log-viewer";
 
@@ -73,23 +74,17 @@ test("wrapped wide lines: G reaches the last line and a search shows its hit", a
     ),
     { width: 100, height: 30 },
   );
-  const settle = async () => {
-    for (let i = 0; i < 6; i++) {
-      await Bun.sleep(0);
-      await setup.renderOnce();
-    }
-  };
   try {
-    await settle();
+    await settle(setup);
     setup.mockInput.pressKey("w");
-    await settle();
+    await settle(setup);
     setup.mockInput.pressKey("G");
-    await settle();
+    await settle(setup);
     expect(setup.captureCharFrame()).toContain("000499X");
     setup.mockInput.pressKey("/");
-    await settle();
+    await settle(setup);
     await setup.mockInput.typeText("000400");
-    await settle();
+    await settle(setup);
     expect(setup.captureCharFrame()).toContain("000400X");
   } finally {
     setup.renderer.destroy();

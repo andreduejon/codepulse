@@ -7,6 +7,7 @@ import { buildGraph } from "../../core/git/graph";
 import { getMaxGraphColumns } from "../../core/git/graph-viewport";
 import type { Commit } from "../../core/git/types";
 import type { GraphBadge, GraphStatusCounts } from "../../core/provider-model";
+import { eventually, pause, settle, waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext, themes } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
@@ -96,11 +97,12 @@ test("graph wheel preserves selection; left click selects; modal blocks mouse", 
     await setup.mockMouse.moveTo(30, 8);
     await setup.renderOnce();
     expect(subjectSpan(2)?.bg).toEqual(beforeHover?.bg);
-    await new Promise(resolve => setTimeout(resolve, 25));
+    await pause(25); // Mouse events apart in time, as a hand makes them.
     await setup.mockMouse.scroll(30, 3, "down");
-    await new Promise(resolve => setTimeout(resolve, 25));
-    await setup.renderOnce();
-    expect(scrollbox.scrollTop).toBeGreaterThan(0);
+    await eventually(async () => {
+      await setup.renderOnce();
+      expect(scrollbox.scrollTop).toBeGreaterThan(0);
+    });
     expect(app.state.selectedCommit()).toBe(selected);
     expect(app.state.commitDetail()).toBe(detail);
     const visibleIndex = Number(
@@ -116,7 +118,7 @@ test("graph wheel preserves selection; left click selects; modal blocks mouse", 
     await setup.mockMouse.click(30, 3);
     expect(app.state.cursorIndex()).toBe(visibleIndex);
     expect(app.state.detailFocused()).toBe(false);
-    await new Promise(resolve => setTimeout(resolve, 25));
+    await pause(25);
     await setup.renderOnce();
     mouseEnabled = false;
     const top = scrollbox.scrollTop;
@@ -128,7 +130,7 @@ test("graph wheel preserves selection; left click selects; modal blocks mouse", 
     expect(app.state.cursorIndex()).toBe(visibleIndex + 1);
 
     // Wheel pagination is viewport-driven, not selection-driven.
-    await new Promise(resolve => setTimeout(resolve, 25));
+    await pause(25);
     mouseEnabled = true;
     app.actions.setHasMore(true);
     const pointer = app.state.selectedCommit();
@@ -229,14 +231,14 @@ test("a failed history page waits for the cursor to move before trying again", a
   );
   try {
     for (let i = 0; i < 5; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.renderOnce();
     }
     expect(loads).toBe(1);
     expect(setup.captureCharFrame()).toContain("Could not load more history");
     app.actions.setCursorIndex(11);
     for (let i = 0; i < 5; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.renderOnce();
     }
     expect(loads).toBe(2);
@@ -702,17 +704,10 @@ test("a terminal made smaller keeps the selected commit on screen", async () => 
     await setup.flush();
     app.actions.setCursorIndex(39);
     app.actions.setScrollTargetIndex(39);
-    for (let i = 0; i < 5; i++) {
-      await Bun.sleep(20);
-      await setup.flush();
-    }
-    expect(setup.captureCharFrame()).toContain("Commit 39");
+    await waitForFrame(setup, "Commit 39");
     setup.resize(120, 20);
-    for (let i = 0; i < 5; i++) {
-      await Bun.sleep(20);
-      await setup.flush();
-    }
-    expect(setup.captureCharFrame()).toContain("Commit 39");
+    await settle(setup);
+    await waitForFrame(setup, "Commit 39");
   } finally {
     setup.renderer.destroy();
   }

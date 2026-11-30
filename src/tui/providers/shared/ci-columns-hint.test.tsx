@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import type { GraphBadge } from "../../../core/provider-model";
+import { settle, waitForFrame } from "../../../testing/wait";
 import { HoverTipHost } from "../../components/hover-tip";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
@@ -36,8 +37,8 @@ async function hoverCounts(opens: readonly [string | undefined, string | undefin
   );
   await setup.renderOnce();
   await setup.mockMouse.moveTo(1, 0);
-  await Bun.sleep(50);
-  await setup.renderOnce();
+  await waitForFrame(setup, "2 failed");
+  await settle(setup);
   return setup;
 }
 

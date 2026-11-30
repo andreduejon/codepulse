@@ -9,6 +9,14 @@ All notable changes to this project will be documented in this file.
 - A tooltip's muted `click to open …` line sits after an empty line, apart from
   what the tooltip says; a tooltip with only that line has none.
 
+### Refactored
+
+- CI runs the tests on all six runners the release builds on, Windows and Linux
+  ARM64 included; the Release waits for that CI to pass on the tagged commit
+  instead of testing again.
+- Tests wait for what they expect instead of sleeping a fixed time
+  (`src/testing/wait.ts`), and a check refuses new fixed sleeps.
+
 ## [0.21.0] - 2026-11-30
 
 ### Added

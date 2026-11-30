@@ -5,11 +5,13 @@ import { createSignal } from "solid-js";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit, RefInfo } from "../../core/git/types";
 import { GITHUB_ID } from "../../core/github/id";
+import { pause, settle, waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
 import type { ProviderRef } from "../providers/module";
 import { CI_GRAPH_COLUMNS } from "../providers/shared/ci-columns";
+import { DOUBLE_CLICK_MS } from "../utils/double-click";
 import GraphView from "./graph";
 import { HoverTipHost } from "./hover-tip";
 
@@ -90,8 +92,7 @@ async function render(
   const moveTo = async (text: string) => {
     const row = lines().findIndex(line => line.includes(text));
     await setup.mockMouse.moveTo((lines()[row]?.indexOf(text) ?? 0) + 1, row);
-    await Bun.sleep(300);
-    await setup.renderOnce();
+    await settle(setup);
     return setup.captureCharFrame().split("\n");
   };
   const doubleClickAt = async (x: number, row: number) => {
@@ -115,6 +116,9 @@ async function render(
   };
   return { setup, app, moveTo, clickOn, doubleClick, doubleClickAt };
 }
+
+/** Past the time in which a second click makes a double click: the next click is a click of its own. */
+const DOUBLE_CLICK_PAST_MS = DOUBLE_CLICK_MS + 200;
 
 /** The tooltip line with the pull request's badge, its target ◀ its branch; the next one has its title. */
 const pullLine = (frame: string[], number: number) =>
@@ -364,7 +368,7 @@ test("a double click on a row's text opens it without selecting a word in it; a 
     expect(setup.renderer.getSelection()).toBeNull();
     const line = setup.captureCharFrame().split("\n")[2] ?? "";
     const x = line.indexOf("Target moved on");
-    await Bun.sleep(600);
+    await pause(DOUBLE_CLICK_PAST_MS);
     await setup.mockMouse.drag(x, 2, x + 5, 2);
     await setup.renderOnce();
     expect(setup.renderer.getSelection()?.getSelectedText()).toBe("Target");
@@ -380,14 +384,14 @@ test("a single click on a badge that opens something opens it; on a row's text i
     await clickOn("PR #118");
     expect(opened).toHaveBeenCalledTimes(1);
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "118" });
-    await Bun.sleep(500);
+    await pause(DOUBLE_CLICK_PAST_MS);
     await clickOn("main");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "info" });
-    await Bun.sleep(500);
+    await pause(DOUBLE_CLICK_PAST_MS);
     opened.mockClear();
     await clickOn("Head of the branch");
     expect(opened).not.toHaveBeenCalled();
-    await Bun.sleep(500);
+    await pause(DOUBLE_CLICK_PAST_MS);
     await doubleClick("Head of the branch");
     expect(opened).toHaveBeenCalledTimes(1);
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
@@ -405,9 +409,7 @@ test("a hovered pull request's chip that goes (closed, folded into +N) takes its
     expect(app.state.mergePreviewSpan()).not.toBeNull();
     // The row stays, with its branch's badge: only the chip goes.
     setPulls([]);
-    await Bun.sleep(300);
-    await setup.renderOnce();
-    expect(setup.captureCharFrame()).not.toContain(TITLE);
+    await waitForFrame(setup, frame => !frame.includes(TITLE));
     expect(app.state.mergePreviewSpan()).toBeNull();
   } finally {
     setup.renderer.destroy();

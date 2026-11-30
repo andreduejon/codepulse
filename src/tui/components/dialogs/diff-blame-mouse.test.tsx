@@ -5,6 +5,7 @@ import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import * as repo from "../../../adapters/git/repo";
 import type { BlameLine, DiffLine, DiffTarget } from "../../../core/git/types";
+import { settle } from "../../../testing/wait";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import DiffBlameDialog from "./diff-blame-dialog";
@@ -362,18 +363,12 @@ test("native wheel updates the rendered diff window; keyboard scrolling and togg
 
 test("a long hunk fills the dialog to its bottom, also when the dialog grows after it opened, without a scroll", async () => {
   const d = await renderDiff(true, 30);
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
-      await d.flush();
-    }
-  };
   try {
-    await settle();
+    await settle(d);
     expect(d.frame()).toContain("row-001");
     // The terminal grows: the dialog shows more lines at once, drawn without waiting for a scroll.
     d.resize(80, 80);
-    await settle();
+    await settle(d);
     expect(d.frame()).toContain("row-058");
   } finally {
     await d.dispose();

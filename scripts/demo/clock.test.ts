@@ -32,7 +32,7 @@ test("the headless clock stands still while the play runs, so a slow run prints 
   const seen = await withDemoClock(`
     const first = Date.now();
     const started = performance.now();
-    await Bun.sleep(120);
+    await Bun.sleep(120); // not a wait: the play's own slow step, in the script under test
     console.log(JSON.stringify({ first, later: Date.now(), made: new Date().getTime(), elapsed: performance.now() - started }));
   `);
   expect(seen).toMatchObject({ first: FIXED_NOW, later: FIXED_NOW, made: FIXED_NOW });

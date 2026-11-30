@@ -80,6 +80,26 @@ keys included, sees a key while it is open, so it handles Esc itself. Other hand
 from those below with `stopPropagation()`. A handler removed while a key is handled never sees that key. What a key
 should only end, without handling it (the tooltip), uses `useKeyWatch`: it sees every key first and keeps none.
 
+## Tests that wait
+
+A test never sleeps a fixed time and hopes the app is done: on a slow runner (Windows ARM64) it isn't, and the test
+fails now and then, often only at the release. It waits for what it expects, with `src/testing/wait.ts`:
+
+| Helper | Waits |
+|--------|-------|
+| `await settle()` | until what resolves now (a mock's promise, a timer of 0 ms) has run |
+| `await settle(setup)` | ... and the screen is drawn until it stops changing (a layout measured, then cut) |
+| `await waitFor(() => watches.length > 0)` | until a check returns something truthy, up to 5 s |
+| `await eventually(() => expect(status()).toBe("idle"))` | until an `expect` passes, up to 5 s |
+| `await waitForFrame(setup, "CI #812")` | until the screen shows it, drawing as it waits; returns the screen |
+| `await pause(50)` | a fixed time: only a fake's own delay, time the app must see pass, or before checking that something did *not* happen |
+
+- After a change that loads something, read the screen with `settle(setup)` or `waitForFrame`, not after one
+  `renderOnce`: the frame the data arrives in may not show it yet.
+- "Opens at once" is checked with a time limit well under the delay it skips (`waitForFrame(…, { timeoutMs })`), so
+  it can't pass by waiting the delay out.
+- `src/testing/no-fixed-sleeps.test.ts` refuses `Bun.sleep` and `setTimeout(resolve, …)` in tests.
+
 ## Checking UI changes
 
 Check a UI change in the demo before calling it done: `bun run demo` runs codepulse on made-up data, and `--play`

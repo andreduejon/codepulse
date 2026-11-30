@@ -5,6 +5,7 @@ import { testRender, useKeyboard } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit } from "../../core/git/types";
+import { eventually, pause } from "../../testing/wait";
 import type { CommandBarMode, DialogId } from "../app/ui-state";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
@@ -756,18 +757,19 @@ test("short work never shows: the spinner and label appear once something has be
     await setup.renderOnce();
     // A fetch done in 50 ms: nothing blinks.
     app.actions.setFetching(true);
-    await Bun.sleep(50);
+    await pause(50);
     await setup.renderOnce();
     expect(footer()).not.toContain("fetching");
     app.actions.setFetching(false);
-    await Bun.sleep(250);
+    await pause(250);
     await setup.renderOnce();
     expect(footer()).not.toContain("fetching");
     // One that takes longer: shown after the delay, gone as soon as it ends.
     app.actions.setFetching(true);
-    await Bun.sleep(250);
-    await setup.renderOnce();
-    expect(footer()).toContain("Git fetching");
+    await eventually(async () => {
+      await setup.renderOnce();
+      expect(footer()).toContain("Git fetching");
+    });
     app.actions.setFetching(false);
     await setup.renderOnce();
     expect(footer()).not.toContain("fetching");

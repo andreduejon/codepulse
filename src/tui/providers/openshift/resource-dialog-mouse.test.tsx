@@ -7,6 +7,7 @@ import * as browser from "../../../adapters/system/open-url";
 import { OPENSHIFT_BANNER } from "../../../core/openshift/banner";
 import type { OpenShiftEvent, OpenShiftResource } from "../../../core/openshift/types";
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
+import { settle } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import OpenShiftResourceDialog, { OPENSHIFT_NO_SAVED_LOG } from "./resource-dialog";
 
@@ -518,7 +519,7 @@ test("opened from the Events tab, the dialog starts on the events; c still cycle
   );
   const d = await renderResource("Pod", false, true, undefined, loadEvents, undefined, "events");
   try {
-    await Bun.sleep(0);
+    await settle();
     await d.flush();
     expect(d.frame()).toMatch(/test-resource · events/);
     expect(d.frame()).toContain("BackOff");
@@ -526,7 +527,7 @@ test("opened from the Events tab, the dialog starts on the events; c still cycle
     // Asked once: opening on the events view does not ask again.
     expect(loadEvents).toHaveBeenCalledTimes(1);
     await d.key("c");
-    await Bun.sleep(0);
+    await settle();
     await d.flush();
     expect(d.frame()).toMatch(/test-resource · log/);
   } finally {
@@ -558,7 +559,7 @@ test("the events view ends with the warnings only the cache has, newest first, n
   ];
   const d = await renderResource("Pod", false, true, undefined, live, undefined, "events", warnings);
   try {
-    await Bun.sleep(0);
+    await settle();
     await d.flush();
     const rows = d.frame().split("\n");
     // The title counts the warnings the view shows: the one the cluster lists and the two only the cache has.
@@ -577,7 +578,7 @@ test("the events view ends with the warnings only the cache has, newest first, n
   const none = mock(async (): Promise<OpenShiftEvent[]> => []);
   const gone = await renderResource("Pod", false, true, undefined, none, undefined, "events", warnings.slice(1));
   try {
-    await Bun.sleep(0);
+    await settle();
     await gone.flush();
     expect(gone.frame()).toContain("No recent events.");
     expect(gone.frame()).toContain("Cached (no longer in the cluster)");
@@ -604,7 +605,7 @@ test("when the events cannot load, the saved warnings show without saying the cl
   };
   const d = await renderResource("Pod", false, true, undefined, failing, undefined, "events", [saved]);
   try {
-    await Bun.sleep(0);
+    await settle();
     await d.flush();
     expect(d.frame()).toContain("OpenShift events failed: 500");
     expect(d.frame()).toContain("Saved warnings");
@@ -633,7 +634,7 @@ test("a resource that is gone shows only its events: no log or object to switch 
     true,
   );
   try {
-    await Bun.sleep(0);
+    await settle();
     await d.flush();
     expect(d.frame()).toMatch(/test-resource · events/);
     await d.key("c");
@@ -790,7 +791,7 @@ test("a read that answers after the dialog closed shows nothing and raises nothi
     setOpen(false);
     await setup.flush();
     answer({ kind: "Deployment" });
-    await Bun.sleep(0);
+    await settle();
     await setup.flush();
     expect(errors).not.toHaveBeenCalled();
   } finally {
@@ -819,7 +820,7 @@ test("a pruned build without a saved log says so, muted, not as a failure", asyn
     { width: 110, height: 20 },
   );
   try {
-    await Bun.sleep(0);
+    await settle();
     await setup.flush();
     expect(setup.captureCharFrame()).toContain(OPENSHIFT_NO_SAVED_LOG);
     expect(setup.captureCharFrame()).not.toContain("Failed to load log");

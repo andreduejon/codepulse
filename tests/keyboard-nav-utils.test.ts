@@ -1,6 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import type { GraphRow } from "../src/core/git/types";
 import { computeDisplacedIndex, countHighlightedBelow, findHighlightedIndex } from "../src/core/navigation";
+import { pause } from "../src/testing/wait";
 import { NAV_REPEAT_MIN_MS } from "../src/tui/constants";
 import { type CascadeState, type CascadeTarget, computeCascadeTarget } from "../src/tui/keyboard/cascade";
 import { allowRepeatNav, resetRepeatNav } from "../src/tui/keyboard/repeat";
@@ -226,7 +227,7 @@ describe("allowRepeatNav", () => {
       resetRepeatNav();
       expect(allowRepeatNav()).toBe(true);
       expect(allowRepeatNav()).toBe(false);
-      await Bun.sleep(NAV_REPEAT_MIN_MS + 10);
+      await pause(NAV_REPEAT_MIN_MS + 10);
       expect(allowRepeatNav()).toBe(true);
     } finally {
       clock.mockRestore();

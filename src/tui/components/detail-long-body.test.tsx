@@ -3,10 +3,11 @@ import type { ScrollBoxRenderable } from "@opentui/core";
 import { testRender, useKeyboard } from "@opentui/solid";
 import { buildGraph } from "../../core/git/graph";
 import type { CommitDetail } from "../../core/git/types";
+import { waitFor } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { handleDetailKey } from "../hooks/handle-detail-keys";
-import { SCROLL_RETRY_MS } from "../utils/scroll";
+import { resetRepeatNav } from "../keyboard/repeat";
 import DetailPanel from "./detail-panel";
 import type { DetailNavRef } from "./detail-types";
 
@@ -71,10 +72,10 @@ test("a commit body taller than the panel scrolls with ↓ before the cursor mov
     },
     { width: 80, height: 24, kittyKeyboard: true },
   );
-  // Past the scroll's retry, with room for a loaded machine: a key pressed before it fires cancels it.
+  // Until the scroll's retry has run: a key pressed before it fires cancels it.
   const flush = async () => {
     await setup.flush({ maxPasses: 20 });
-    await Bun.sleep(SCROLL_RETRY_MS * 3);
+    await waitFor(() => !navRef.scrollTimer);
     await setup.flush({ maxPasses: 20 });
   };
   try {
@@ -86,6 +87,7 @@ test("a commit body taller than the panel scrolls with ↓ before the cursor mov
         const match = /body line (\d+)/.exec(line);
         if (match) seen.add(match[1]);
       }
+      resetRepeatNav(); // A press of its own: presses closer than a held key's repeat would be thinned out.
       setup.mockInput.pressKey("ARROW_DOWN");
       await flush();
     }

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
+import { pause, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
 import { cellWidth } from "../utils/terminal-text";
@@ -55,13 +56,11 @@ test("with a delay it opens once the mouse has rested that long, and not when it
     await setup.flush();
     expect(setup.captureCharFrame()).not.toContain("tip!");
     setAnchor(null); // Passing over: left before the delay.
-    await Bun.sleep(80);
+    await pause(80);
     await setup.flush();
     expect(setup.captureCharFrame()).not.toContain("tip!");
     setAnchor({ x: 3, y: 1, width: 4 });
-    await Bun.sleep(80);
-    await setup.flush();
-    expect(setup.captureCharFrame()).toContain("tip!");
+    await waitForFrame(setup, "tip!");
   } finally {
     await setup.dispose();
   }
@@ -71,9 +70,7 @@ test("back on an anchor just after one closed (the next badge in a row), it open
   const { setup, setAnchor } = await render({ delay: 60 });
   try {
     setAnchor({ x: 3, y: 1, width: 4 });
-    await Bun.sleep(80);
-    await setup.flush();
-    expect(setup.captureCharFrame()).toContain("tip!");
+    await waitForFrame(setup, "tip!");
     setAnchor(null);
     await setup.flush();
     setAnchor({ x: 10, y: 1, width: 4 });
@@ -97,15 +94,13 @@ test("turned off, none opens and an open one closes; turned on again, it opens; 
     await setup.flush();
     expect(setup.captureCharFrame()).not.toContain("tip!");
     setAnchor(null);
-    await Bun.sleep(400); // Past the moment in which one reopens at once.
+    await pause(400); // Past the moment in which one reopens at once.
     setEnabled(true);
     setDelay(60);
     setAnchor({ x: 3, y: 1, width: 4 });
     await setup.flush();
     expect(setup.captureCharFrame()).not.toContain("tip!");
-    await Bun.sleep(80);
-    await setup.flush();
-    expect(setup.captureCharFrame()).toContain("tip!");
+    await waitForFrame(setup, "tip!");
   } finally {
     await setup.dispose();
   }

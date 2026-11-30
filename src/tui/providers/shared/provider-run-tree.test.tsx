@@ -3,6 +3,7 @@ import { type KeyEvent, RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
+import { eventually, pause, settle, waitForFrame } from "../../../testing/wait";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
 import { HoverTipHost } from "../../components/hover-tip";
@@ -105,13 +106,7 @@ async function renderTree(
     ),
     { width: 80, height: 20, ...(options.mouse ? { useMouse: true, enableMouseMovement: true } : {}) },
   );
-  const settle = async () => {
-    for (let i = 0; i < 5; i++) {
-      await Bun.sleep(0);
-      await setup.flush();
-    }
-  };
-  await settle();
+  await settle(setup);
   return {
     ...setup,
     navRef,
@@ -122,7 +117,7 @@ async function renderTree(
     setCursor,
     setMounted,
     setDataKey,
-    settle,
+    settle: () => settle(setup),
     setJobs: (next: ProviderTreeJob<null>[]) => {
       jobs = next;
     },
@@ -419,7 +414,7 @@ test("failure first: focusing the tab opens the first failed run with the cursor
     expect(fetchJobs).not.toHaveBeenCalled();
     setFocused(true);
     for (let i = 0; i < 5; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.flush();
     }
     expect(fetchJobs).toHaveBeenCalledTimes(1);
@@ -469,7 +464,7 @@ test("a cursored run whose name does not fit banner-scrolls instead of truncatin
     // Without detail focus nothing is cursored: the name is cut with …
     // (the label measures its box after the first layout, so let a second pass draw it).
     await setup.flush();
-    await Bun.sleep(0);
+    await settle();
     await setup.flush();
     const row = () =>
       setup
@@ -479,11 +474,11 @@ test("a cursored run whose name does not fit banner-scrolls instead of truncatin
     expect(row()).toContain("…");
     const width = row().length;
     setFocused(true);
-    await setup.flush();
-    await Bun.sleep(700);
-    await setup.flush();
     // Cursored: the label scrolls within the same width; the row never grows past the panel.
-    expect(row()).not.toContain("…");
+    await eventually(async () => {
+      await setup.flush();
+      expect(row()).not.toContain("…");
+    });
     expect(row()).not.toContain("Workflow-with-a-name-far");
     expect(row().trimEnd().length).toBeLessThanOrEqual(width);
   } finally {
@@ -526,7 +521,7 @@ test("jobs that fail to load show the reason under the run", async () => {
     await setup.flush();
     navRef.activateCurrentItem();
     for (let i = 0; i < 5; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.flush();
     }
     expect(setup.captureCharFrame()).toContain("└─ GitHub jobs failed.");
@@ -620,7 +615,7 @@ test("wide-character run names are cut by terminal columns, keeping the ellipsis
   );
   try {
     for (let i = 0; i < 3; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.flush();
     }
     const row =
@@ -741,9 +736,7 @@ test("the dashboard's event: its run opens at once and is marked, and the tab's 
   );
   try {
     // Once the event stays selected (browsing past it would load nothing).
-    await Bun.sleep(500);
-    await setup.renderOnce();
-    const frame = setup.captureCharFrame();
+    const frame = await waitForFrame(setup, "▾ Deploy #8");
     // Open before any focus, the other run (even a failed one) stays closed.
     expect(frame).toContain("▾ Deploy #8");
     expect(frame).toContain("▸ Lint #9");
@@ -791,16 +784,14 @@ test("browsing past an event loads nothing: its run opens once the selection sta
   );
   try {
     // Shown briefly (the next event selected right away): nothing loads.
-    await Bun.sleep(100);
+    await pause(100);
     setShown(false);
-    await Bun.sleep(500);
+    await pause(500);
     expect(fetchJobs).not.toHaveBeenCalled();
     // Shown long enough: it opens and loads once.
     setShown(true);
-    await Bun.sleep(600);
-    await setup.renderOnce();
+    await waitForFrame(setup, "▾ Deploy");
     expect(fetchJobs).toHaveBeenCalledTimes(1);
-    expect(setup.captureCharFrame()).toContain("▾ Deploy");
   } finally {
     setup.renderer.destroy();
   }
