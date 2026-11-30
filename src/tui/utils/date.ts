@@ -14,7 +14,7 @@ export function formatGraphDate(dateStr: string): string {
 }
 
 /** A date under the mouse: as the graph's columns read it, with its year, `11. Sep 2026 13:26` (24-hour clock). */
-export function formatDateTime(dateStr: string): string {
+export function formatDateTime(dateStr: string | number): string {
   if (!dateStr) return "";
   const date = new Date(dateStr);
   if (!Number.isFinite(date.getTime())) return "";

@@ -5,16 +5,16 @@ import type { DashboardRow } from "../../core/dashboard/events";
 import { HASH_COL_WIDTH } from "../constants";
 import { useProviderModules } from "../context/provider-modules";
 import { branchColumnWidth, cutBranch } from "../dashboard/layout";
-import { KNOT } from "../dashboard/legend";
+import { eventSourceName, KNOT } from "../dashboard/legend";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
-import { formatClock, formatDayLabel } from "../utils/date";
+import { formatClock, formatDateTime, formatDayLabel } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { DashboardEventText } from "./dashboard-event-text";
-import { useCutTip } from "./hover-tip";
+import { useCutTip, useHoverTip } from "./hover-tip";
 
 /** Width of the Time column: `09:05` and its padding. */
 const TIME_COL_WIDTH = 7;
@@ -37,6 +37,8 @@ export function DashboardView(
   const renderer = useRenderer();
   /** A cut branch or event text, whole under the mouse. */
   const cutTip = useCutTip();
+  /** A knot's provider, a time's date and year. */
+  const hoverTip = useHoverTip();
   const t = useT();
   const modules = useProviderModules();
   const d = props.dashboard;
@@ -50,7 +52,7 @@ export function DashboardView(
   /** Once per set of rows, not once per row: every row's Branch column has this width. */
   const branchWidth = createMemo(() => branchColumnWidth(d.rows()));
 
-  /** The rope of one row: a knot in the provider's color for an event, plain rope elsewhere. */
+  /** The rope of one row: a knot in the provider's color for an event (its name under the mouse), plain rope elsewhere. */
   const Rope = (ropeProps: { row: DashboardRow }) => {
     const knot = () => {
       const row = ropeProps.row;
@@ -58,7 +60,18 @@ export function DashboardView(
     };
     return (
       <box flexDirection="row" flexShrink={0} width={graphWidth} paddingLeft={1}>
-        <text flexShrink={0} wrapMode="none" fg={knot() ?? t().border}>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the knot's tooltip. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the provider to the keyboard. */}
+        <text
+          flexShrink={0}
+          wrapMode="none"
+          fg={knot() ?? t().border}
+          onMouseOver={(event: MouseEvent) => {
+            const row = ropeProps.row;
+            hoverTip(event.target, row.kind === "event" ? { text: eventSourceName(row.event, modules) } : null);
+          }}
+          onMouseOut={() => hoverTip(null)}
+        >
           {knot() ? KNOT : "│"}
         </text>
       </box>
@@ -208,7 +221,16 @@ export function DashboardView(
                             </text>
                           </box>
                           <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
-                            <text wrapMode="none" fg={muted()}>
+                            {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the time's tooltip. */}
+                            {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details give the date to the keyboard. */}
+                            <text
+                              wrapMode="none"
+                              fg={muted()}
+                              onMouseOver={(event: MouseEvent) =>
+                                hoverTip(event.target, { text: formatDateTime(eventRow().event.time) })
+                              }
+                              onMouseOut={() => hoverTip(null)}
+                            >
                               {strong(formatClock(eventRow().event.time))}
                             </text>
                           </box>

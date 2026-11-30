@@ -70,6 +70,8 @@ export const snykModule = providerModule({
   // A scan's mark is its worst finding's severity; a clean scan has none.
   eventMark: event => {
     const severity = event.severity;
-    return severity ? { icon: "▲", color: theme => severityColor(theme, severity) } : null;
+    return severity
+      ? { icon: "▲", color: theme => severityColor(theme, severity), word: `worst finding: ${severity}` }
+      : null;
   },
 });

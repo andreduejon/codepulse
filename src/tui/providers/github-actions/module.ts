@@ -4,13 +4,12 @@ import { githubProvider } from "../../../core/github/definition";
 import { githubEvents, githubPullEventKind, githubPullEvents } from "../../../core/github/events";
 import { GITHUB_ID, GITHUB_PULLS_TAB } from "../../../core/github/id";
 import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
-import { statusIcon } from "../../utils/status-icon";
 import { providerModule } from "../module";
 import { ciGraphColumns } from "../shared/ci-columns";
-import { statusColor } from "../shared/status";
+import { runMark } from "../shared/detail-legend";
 import { type GitHubDetailSource, githubDetail, githubPullsDetail } from "./detail-entry";
 import { GITHUB_HELP } from "./help";
-import { GITHUB_LEGEND, PULLS_LEGEND, pullMark } from "./legend";
+import { GITHUB_LEGEND, PULLS_LEGEND, pullMark, pullWord } from "./legend";
 import { githubJobLogTarget } from "./log-target";
 import { buildGitHubProviderItems } from "./menu-items";
 import { pullRequestRefs } from "./pull-refs";
@@ -67,7 +66,12 @@ export const githubModule = providerModule({
   // A pull request opened: ◀, muted for a draft (its status `skipped`). Merged and closed, and every run: how it ended.
   eventMark: event => {
     const status = event.status;
-    if (githubPullEventKind(event) === "opened") return pullMark("open", status === "skipped");
-    return status && { icon: statusIcon(status), color: theme => statusColor(theme, status) };
+    const kind = githubPullEventKind(event);
+    if (kind === "opened") {
+      const draft = status === "skipped";
+      return { ...pullMark("open", draft), word: pullWord("open", draft) };
+    }
+    if (kind) return { ...pullMark(kind), word: pullWord(kind) };
+    return status && runMark(status, "cancelled");
   },
 });

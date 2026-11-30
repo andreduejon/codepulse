@@ -5,7 +5,7 @@ import { useProviderModules } from "../context/provider-modules";
 import { eventMark } from "../dashboard/legend";
 import { useT } from "../hooks/use-t";
 import { severityColor } from "../utils/severity";
-import { useCutTip } from "./hover-tip";
+import { useCutTip, useHoverTip } from "./hover-tip";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 
@@ -20,6 +20,7 @@ export function DashboardEventText(
   const t = useT();
   const modules = useProviderModules();
   const cutTip = useCutTip();
+  const hoverTip = useHoverTip();
   const event = () => props.event;
   const counts = () => {
     const found = event().counts;
@@ -90,25 +91,53 @@ export function DashboardEventText(
   );
 
   function line() {
+    if (!props.wrap) return row();
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip.
-      // biome-ignore lint/a11y/useKeyWithMouseEvents: the details show the whole text to the keyboard.
-      <text
-        wrapMode={props.wrap ? "word" : "none"}
-        truncate={!props.wrap}
-        fg={props.color ?? t().foreground}
-        flexShrink={props.wrap ? 0 : undefined}
-        // In a row the text is cut at its room: whole under the mouse. The details' headline wraps instead.
-        onMouseOver={(event: MouseEvent) => {
-          if (!props.wrap) cutTip.over(event.target, (event.target as TextRenderable | null)?.plainText ?? "");
-        }}
-        onMouseOut={() => cutTip.out()}
-      >
-        <Show when={eventMark(event(), modules)}>
-          {mark => <span style={{ fg: mark().color(t()) }}>{`${mark().icon} `}</span>}
-        </Show>
+      <text wrapMode="word" fg={props.color ?? t().foreground} flexShrink={0}>
+        <Show when={mark()}>{found => <span style={{ fg: found().color(t()) }}>{`${found().icon} `}</span>}</Show>
         {strong(body())}
       </text>
+    );
+  }
+
+  /**
+   * A Dashboard row's: its mark a text of its own, which says what it means under the mouse, then the text, cut at its
+   * room and whole under the mouse.
+   */
+  function row() {
+    return (
+      <box flexDirection="row" width="100%" minWidth={0}>
+        <Show when={mark()}>
+          {found => (
+            // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the mark's tooltip.
+            // biome-ignore lint/a11y/useKeyWithMouseEvents: the side panel's legend explains the marks to the keyboard.
+            <text
+              flexShrink={0}
+              wrapMode="none"
+              fg={found().color(t())}
+              onMouseOver={(over: MouseEvent) => hoverTip(over.target, { text: found().word })}
+              onMouseOut={() => hoverTip(null)}
+            >
+              {`${found().icon} `}
+            </text>
+          )}
+        </Show>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
+        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details show the whole text to the keyboard. */}
+        <text
+          wrapMode="none"
+          truncate
+          flexShrink={1}
+          minWidth={0}
+          fg={props.color ?? t().foreground}
+          onMouseOver={(over: MouseEvent) =>
+            cutTip.over(over.target, (over.target as TextRenderable | null)?.plainText ?? "")
+          }
+          onMouseOut={() => cutTip.out()}
+        >
+          {strong(body())}
+        </text>
+      </box>
     );
   }
 }

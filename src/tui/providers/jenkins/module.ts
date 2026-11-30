@@ -6,6 +6,7 @@ import { JENKINS_ID } from "../../../core/jenkins/id";
 import type { JenkinsFailedTest, JenkinsJob, JenkinsRun } from "../../../core/jenkins/types";
 import { providerModule } from "../module";
 import { ciGraphColumns } from "../shared/ci-columns";
+import { runMark } from "../shared/detail-legend";
 import { type JenkinsDetailSource, jenkinsDetail } from "./detail-entry";
 import { JENKINS_HELP } from "./help";
 import { JENKINS_LEGEND } from "./legend";
@@ -48,4 +49,6 @@ export const jenkinsModule = providerModule({
   detailEntries: { [jenkinsProvider.id]: jenkinsDetail },
   help: JENKINS_HELP,
   legend: JENKINS_LEGEND,
+  // How a build ended; a cancelled one is `aborted` in Jenkins.
+  eventMark: event => event.status && runMark(event.status, "aborted"),
 });

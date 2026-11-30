@@ -444,10 +444,61 @@ test("an event's cut branch and text show whole under the mouse; what fits has n
     expect(await hover("feature/")).toContain(`│ ${BRANCH} │`);
     // Whole, wrapped at the tooltip's width.
     const shown = await hover("deploy of");
-    expect(shown).toMatch(/│ ✓ deploy of payments-api to the staging cluster finished +│/);
-    expect(shown).toMatch(/│ after a rollout +│/);
-    expect(await hover("short")).not.toContain("│ ✓");
+    // Its mark is its own, with its own tooltip: the text's starts with the text.
+    expect(shown).toMatch(/│ deploy of payments-api to the staging cluster finished after +│/);
+    expect(shown).toMatch(/│ a rollout +│/);
+    expect(await hover("short")).not.toContain("│ deploy");
     expect(await hover("short")).not.toContain("│ short │");
+  } finally {
+    setup.renderer.destroy();
+  }
+});
+
+test("an event's mark says what it means, its time the date and year, its knot the provider it is from", async () => {
+  const events: DashboardEvent[] = [
+    { id: "a", app: "/shop", source: "github-actions", time: NOW - 60_000, status: "fail", text: "CI #812", sha: SHA },
+    { id: "b", app: "/shop", source: "jenkins", time: NOW - 120_000, status: "cancelled", text: "dev #6", sha: SHA },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <DashboardView dashboard={dashboard} now={() => NOW} />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 16, useMouse: true, enableMouseMovement: true },
+  );
+  /** The screen with the mouse on the cell `dx` into `text`, on the row that shows `row`. */
+  const hover = async (row: string, text: string, dx = 0) => {
+    // Off the last one first: its tooltip may cover the next.
+    await setup.mockMouse.moveTo(0, 15);
+    await setup.renderOnce();
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes(row));
+    await setup.mockMouse.moveTo((lines[y]?.indexOf(text) ?? 0) + dx, y);
+    await Bun.sleep(50);
+    await setup.renderOnce();
+    return setup.captureCharFrame();
+  };
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await setup.renderOnce();
+    expect(await hover("CI #812", "✗")).toContain("│ failed │");
+    // Jenkins names a cancelled build as its legend does.
+    expect(await hover("dev #6", "○")).toContain("│ aborted │");
+    expect(await hover("CI #812", "10:59", 1)).toContain("│ 02. Mar 2026 10:59 │");
+    expect(await hover("CI #812", "█")).toMatch(/│ GitHub[^│]*│/);
+    expect(await hover("dev #6", "█")).toContain("│ Jenkins │");
   } finally {
     setup.renderer.destroy();
   }

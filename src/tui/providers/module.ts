@@ -19,7 +19,7 @@ import type { SettingItem } from "../hooks/menu-items-types";
 import type { HelpRow } from "../keybinds";
 import type { GraphColumnWidths } from "./graph-column-widths";
 import type { DetailEntry } from "./shared/detail-entry";
-import type { LegendItem } from "./shared/detail-legend";
+import type { EventMark, LegendItem } from "./shared/detail-legend";
 import type { JobLogTarget } from "./shared/job-log-dialog";
 
 /** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */
@@ -155,7 +155,7 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   /** The marks its events show on the Dashboard, explained in the side panel. */
   legend: readonly LegendItem[];
   /** The mark before one of its events on the Dashboard; how its run or build ended by default. */
-  eventMark?: (event: DashboardEvent) => { icon: string; color: (theme: Theme) => string } | null;
+  eventMark?: (event: DashboardEvent) => EventMark | null;
 }
 
 /** A module with its types left out, so one list holds every provider's. */

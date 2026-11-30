@@ -27,6 +27,20 @@ export function runStatusWord(category: StatusCategory, cancelled: CancelledWord
   }
 }
 
+/** A mark before an event on the Dashboard: its icon and colour, and what it means in its legend's words. */
+export interface EventMark {
+  icon: string;
+  color: (theme: Theme) => string;
+  word: string;
+}
+
+/** How a run or build ended, as its mark: `✗`, failed. */
+export const runMark = (status: StatusCategory, cancelled: CancelledWord): EventMark => ({
+  icon: statusIcon(status),
+  color: theme => statusColor(theme, status),
+  word: runStatusWord(status, cancelled),
+});
+
 /** The marks of a CI tree (GitHub runs, Jenkins builds). Each names a cancelled run its own way. */
 export function runLegend(cancelled: CancelledWord): LegendItem[] {
   return (["pass", "running", "fail", "skipped", "cancelled"] as const).map(category => [
