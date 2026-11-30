@@ -13,7 +13,7 @@ export function formatGraphDate(dateStr: string): string {
   return `${day}. ${month} ${hours}:${mins}`;
 }
 
-/** A date under the mouse: as the graph's columns read it, with its year, `11. Sep 2026 13:26` (24-hour clock). */
+/** A date in full: in a tooltip and the details, as the graph's columns read it with its year, `11. Sep 2026 13:26` (24-hour clock). */
 export function formatDateTime(dateStr: string | number): string {
   if (!dateStr) return "";
   const date = new Date(dateStr);
@@ -98,25 +98,6 @@ export function formatRelativeDate(dateStr: string): string {
   }
   dateFormatCache.set(dateStr, { result, cachedAt: now, isStable, year });
   return result;
-}
-
-/**
- * Format a date string as a full locale-formatted date-time string.
- * Used in the commit detail panel for the author/committer date fields.
- *
- * Example: "Mon, Apr 6, 2026 at 09:30", on a 24-hour clock like the graph's dates.
- */
-export function formatDate(dateStr: string): string {
-  const date = new Date(dateStr);
-  return date.toLocaleString("en-US", {
-    weekday: "short",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
 }
 
 const sameDay = (a: Date, b: Date) =>

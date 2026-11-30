@@ -66,7 +66,7 @@
     │ █                   0166f71  feat(i18n     Demo Dev <demo.dev@demo.invalid>                                               Sam O'Brien    2d ago
     │ │
     │ █─╮                 5245790  Merge bra     Date                                                                           Sam O'Brien    2d ago
-    │ │ │                                        Mon, Mar 2, 2026 at 02:30
+    │ │ │                                        02. Mar 2026 02:30
     │ █ │                 484821c  feat(i18n                                                                                    Sam O'Brien    3d ago
     │ │ │                                        Subject
     │ █ │                 3ad11a2  feat(i18n     feat(payments): retry failed ...ct long enough to need cutting                 Sam O'Brien    3d ago

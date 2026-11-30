@@ -10,7 +10,7 @@ import { useClipboard } from "../hooks/use-clipboard";
 import { type CopyableField, useDetailCursor } from "../hooks/use-detail-cursor";
 import { useStashState } from "../hooks/use-stash-state";
 import { useT } from "../hooks/use-t";
-import { formatDate } from "../utils/date";
+import { formatDateTime } from "../utils/date";
 import { isCursored as _isCursored, itemHighlightBg as _itemHighlightBg } from "../utils/detail-cursor";
 import { createDetailMemory, createRememberedSignal } from "./detail-memory";
 import { ProviderDetailTabs } from "./detail-provider-tabs";
@@ -109,11 +109,11 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
       case "author":
         return `${c.author} <${c.authorEmail}>`;
       case "date":
-        return formatDate(c.authorDate);
+        return formatDateTime(c.authorDate);
       case "committer":
         return `${c.committer} <${c.committerEmail}>`;
       case "commitDate":
-        return formatDate(c.commitDate);
+        return formatDateTime(c.commitDate);
       case "subject":
         return c.subject;
       case "body":
@@ -332,7 +332,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
                     itemRefs[findItemIndex("copyable", "date")] = el;
                   }}
                 >
-                  {formatDate(c().authorDate)}
+                  {formatDateTime(c().authorDate)}
                 </CopyableRow>
               </Show>
 
@@ -364,7 +364,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
                     itemRefs[findItemIndex("copyable", "commitDate")] = el;
                   }}
                 >
-                  {formatDate(c().commitDate)}
+                  {formatDateTime(c().commitDate)}
                 </CopyableRow>
               </Show>
 

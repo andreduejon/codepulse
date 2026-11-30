@@ -247,7 +247,7 @@
     │ │                                                                                                                                       Demo Dev <demo.dev@demo.invalid>
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a  Demo Dev       7h ago
     │                                                                                                                                         Date
-    █                           917f7b3  perf(cart): cache price lookups                                    Noah Park      20h ago            Mon, Mar 2, 2026 at 02:30
+    █                           917f7b3  perf(cart): cache price lookups                                    Noah Park      20h ago            02. Mar 2026 02:30
     │
     █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                      Sam O'Brien    2d ago             Subject
     │ │                                                                                                                                       feat(payments): retry fail...long enough to need cutting
