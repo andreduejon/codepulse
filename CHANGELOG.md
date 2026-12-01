@@ -37,6 +37,8 @@ All notable changes to this project will be documented in this file.
 
 ### Refactored
 
+- Biome 2.6: its config migrated, and two `x >= 0 ? x : 0` became
+  `Math.max(x, 0)` as its new rule asks.
 - CI runs the tests on all six runners the release builds on, Windows and Linux
   ARM64 included; the Release waits for that CI to pass on the tagged commit
   instead of testing again.
