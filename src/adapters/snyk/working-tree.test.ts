@@ -109,7 +109,8 @@ test("a working tree scan sees the files as they are now, is the uncommitted nod
   const result = await scanSnykWorkingTree({ repoPath: repo }, { runCommand, cacheRoot });
 
   expect(result.sha).toBe(UNCOMMITTED_HASH);
-  expect(seen[0]).toBe("not committed yet\n");
+  // Git on Windows may check it out with CRLF (core.autocrlf): the content is what counts.
+  expect(seen[0]?.replace(/\r\n/g, "\n")).toBe("not committed yet\n");
   expect(await getCachedSnykScan(repo, git(repo, "rev-parse", "HEAD"), { cacheRoot })).toBeNull();
   expect(await getCachedSnykScan(repo, UNCOMMITTED_HASH, { cacheRoot })).toBeNull();
   expect(git(repo, "worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(1);
