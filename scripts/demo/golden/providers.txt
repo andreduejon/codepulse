@@ -47,7 +47,7 @@
 
 === shot 2: jenkins (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Status         Last run                      Builds                       Info
+  Graph                         Commit   Description                                                        Status         Last run                       Builds                       Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics                1             running            Reload commit
     │                                                                                                                                         total builds                                           1
@@ -94,7 +94,7 @@
 
 === shot 3: openshift (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics     2   2          2                 Reload commit                                       live
     │                                                                                                                                         total resources                                        4
@@ -141,7 +141,7 @@
 
 === shot 4: openshift-events (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics     2   2          2                 Reload commit                                       live
     │                                                                                                                                         total events                                          21
@@ -188,7 +188,7 @@
 
 === shot 5: snyk (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                  Severity             Last scan              Vulnerabilities        Dependencies         Info
+  Graph                         Commit   Description                                                  Severity             Last scan              Vulnerabilities         Dependencies        Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics          C1   H3   M0   L0   just now           Scan commit
     │

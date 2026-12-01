@@ -1,6 +1,6 @@
 === shot 1: tab (200x60) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics     2   2          2                 Reload commit                                       live
     │                                                                                                                                         total events                                          21
@@ -62,7 +62,7 @@
 
 === shot 2: failing-pod (200x60) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
   ──────────────────                                                                                                                                                                ──────────────────
     █                    OpenShift · Pod · shop-test · shop-api-7d9f8-x2k4q · events · 2 warnings                                                                     esc close                   live
     │                                                                                                                                                                                               21
@@ -124,7 +124,7 @@
 
 === shot 3: build-pod (200x60) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
   ──────────────────                                                                                                                                                                ──────────────────
     █                    OpenShift · Pod · shop-dev · shop-api-41-build · events · 1 warning                                                                          esc close                   live
     │                                                                                                                                                                                               21

@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- OpenTUI 0.9.12 (from 0.6.1) and Solid 1.9.20: about 10 to 18% less process
+  memory. Centred labels (side panel tabs, the menu's and help's tabs) can sit
+  one column to the other side, as OpenTUI's layout now rounds the other way.
+  Solid 2 waits for OpenTUI's Solid bindings, which still need Solid 1.
+
 - The flake hunt runs on the release's feature branch before its pull
   requests, so a flaky test is fixed there instead of in extra pull requests
   into `develop` and `main`.

@@ -1,6 +1,6 @@
 === shot 1: menu (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -10,7 +10,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f          Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Origin
     │                                                                git@github.com:demo/shop.git
@@ -47,7 +47,7 @@
 
 === shot 2: branches (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -57,7 +57,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f          Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Checked out
     │                                                                 main
@@ -94,7 +94,7 @@
 
 === shot 3: providers (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -104,7 +104,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f          Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Dashboard
     │                                                                Enabled                                          [on]
@@ -141,7 +141,7 @@
 
 === shot 4: help (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -151,7 +151,7 @@
     │                                                            Help                                                         esc close
     │ █                         6adc455   feature/paym…   or
     │ │                                                          ──────────────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): ret             General                Commands               Providers
+    █─╯                         64ddc8a  feat(payments): ret              General                Commands              Providers
     │                                                            ──────────────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache p     /                           Open search mode
     │                                                            :                           Open command mode
@@ -188,7 +188,7 @@
 
 === shot 5: theme (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -235,7 +235,7 @@
 
 === shot 6: closed (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2

@@ -32,9 +32,9 @@
 		"check:fix": "biome check --write src/ tests/ scripts/"
 	},
 	"dependencies": {
-		"@opentui/core": "0.6.1",
-		"@opentui/solid": "0.6.1",
-		"solid-js": "1.9.12"
+		"@opentui/core": "0.9.12",
+		"@opentui/solid": "0.9.12",
+		"solid-js": "1.9.20"
 	},
 	"overrides": {
 		"seroval": "1.6.11"

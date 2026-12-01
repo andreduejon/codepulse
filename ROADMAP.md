@@ -3,16 +3,17 @@
 What the next releases are for. A plan, not a promise: real use decides the details, and each release takes one
 theme. Every provider but Git stays off by default.
 
-## After v0.22.0 — OpenTUI 0.9 and Solid 2
+## v0.23.0 — OpenTUI 0.9; Solid 2 when OpenTUI supports it
 
-A step of its own before v0.23.0's features: the whole terminal front end runs on them (`@opentui/core` and
-`@opentui/solid` 0.6.1 → 0.9, `solid-js` 1.9 → 2.0).
+The whole terminal front end runs on them.
 
-- Read both changelogs first: what OpenTUI's three minor versions break, whether `@opentui/solid` 0.9 needs Solid 2,
-  and how Solid 2 changes what `AGENTS.md`'s Solid rules rely on (eager memos, deferred effects, `batch`).
-- Upgrade on a branch of its own: `bun run demo:golden` shows every screen that changed, `bun run bench --compare`
-  the speed and memory, the flake hunt the tests on Windows ARM64.
-- Recheck the workarounds the newer OpenTUI may make unneeded: the `WrongContext` closing and the frame timing.
+- Done: `@opentui/core` and `@opentui/solid` 0.6.1 → 0.9.12, `solid-js` 1.9.12 → 1.9.20 (OpenTUI's Solid bindings need
+  1.9.16 or later). What broke: a text's padding now paints (the graph had a `paddingLeft` that did nothing), and a
+  scrollbox's viewport is no longer an element of its own, so a handler stopping the wheel sits on the content's box.
+- Solid 2 waits: `@opentui/solid` 0.9.12 still needs Solid 1. When it moves, read how Solid 2 changes what
+  `AGENTS.md`'s Solid rules rely on (eager memos, deferred effects, `batch`).
+- Before the release: the flake hunt on the branch, then recheck the workarounds the newer OpenTUI may make unneeded
+  (the `WrongContext` closing, the frame timing).
 - `@types/bun` moves with Bun itself (`BUN_VERSION` in the workflows), not on its own.
 
 ## Later — a calmer Dashboard, continued

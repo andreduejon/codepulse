@@ -147,7 +147,7 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
     >
       <box flexDirection="row" width="100%" border={["top"]} borderStyle="single" borderColor={color()}>
         {/* Graph header */}
-        <text flexShrink={0} width={graphWidth()} wrapMode="none" paddingLeft={1} fg={color()}>
+        <text flexShrink={0} width={graphWidth()} wrapMode="none" fg={color()}>
           <strong>{"Graph "}</strong>
         </text>
 
@@ -209,7 +209,7 @@ function ConnectorRow(props: Readonly<{ content: () => StyledText; width?: numbe
 
   return (
     <box flexDirection="row" width="100%">
-      <text ref={textRef} flexShrink={0} wrapMode="none" truncate paddingLeft={1} width={props.width} />
+      <text ref={textRef} flexShrink={0} wrapMode="none" truncate width={props.width} />
     </box>
   );
 }
@@ -506,7 +506,7 @@ function GraphLine(
       {/* Commit row */}
       <box flexDirection="row" width="100%">
         {/* Graph part: styled via ref + StyledText to bypass reconciler stringification */}
-        <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" truncate paddingLeft={1} />
+        <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" truncate />
 
         {/* Short hash */}
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
@@ -891,16 +891,19 @@ export default function GraphView(
           }
         });
       }}
-      viewportOptions={{
-        onMouse: event => {
+    >
+      {/* A row's mouse event passes this box on its way to the scrollbox, which takes the wheel: while the mouse is
+          off (a dialog open) it stops here. */}
+      <box
+        flexDirection="column"
+        flexGrow={1}
+        onMouse={event => {
           if (props.mouseEnabled?.() === false) {
             event.preventDefault();
             event.stopPropagation();
           }
-        },
-      }}
-    >
-      <box flexDirection="column" flexGrow={1}>
+        }}
+      >
         <Show when={!state.loading()}>
           <box height={rowWindow.before()} flexShrink={0} />
           <For each={shownRows()}>

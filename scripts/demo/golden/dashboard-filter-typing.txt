@@ -7,7 +7,7 @@
     Snyk         dev                    ▲ sc     Details                                              esc close                                bf08113  09:30
     GitHub       dev                    ● De                                                                                                   bf08113  09:30
     GitHub       dev                    ● CI     ──────────────────────────────────────────────────────────────                                bf08113  09:30
-    Jenkins      dev                    ● de          Vulnerabilities          Dependencies           Info                                     bf08113  09:28
+    Jenkins      dev                    ● de          Vulnerabilities           Dependencies          Info                                     bf08113  09:28
     OpenShift    dev                    ✓ bu     ──────────────────────────────────────────────────────────────                                bf08113  09:27
     GitHub       main                   ✓ De     Show in Snyk                                                                                  3447db9  09:01
     Jenkins      main                   ✓ ma     Rescan commit                                                                                 3447db9  09:00
@@ -47,7 +47,7 @@
 
 === shot 2: wide (230x50) ===
   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-   Provider     Branch                  Event                                                                                                            Commit   Time          Vulnerabilities        Dependencies         Info
+   Provider     Branch                  Event                                                                                                            Commit   Time          Vulnerabilities         Dependencies        Info
   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
    ──────────────────────────────────── Today · Mon, Mar 2 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────    Show in Snyk
     Snyk         main                   ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                              3447db9  09:30     Rescan commit

@@ -7,7 +7,7 @@
     Snyk         dev                    ▲ sc     Details                                              esc close                                bf08113  09:30
     GitHub       dev                    ● De                                                                                                   bf08113  09:30
     GitHub       dev                    ● CI     ──────────────────────────────────────────────────────────────                                bf08113  09:30
-    Jenkins      dev                    ● de           Actions             Pull requests            Info                                       bf08113  09:28
+    Jenkins      dev                    ● de           Actions             Pull requests             Info                                      bf08113  09:28
     OpenShift    dev                    ✓ bu     ──────────────────────────────────────────────────────────────                                bf08113  09:27
     GitHub       main                   ✓ De     Show in GitHub                                                                                3447db9  09:01
     Jenkins      main                   ✓ ma     Reload commit                                                                                 3447db9  09:00
@@ -101,7 +101,7 @@
     Snyk         dev                    ▲ sc     Details                                              esc close                                bf08113  09:30
     GitHub       dev                    ● De                                                                                                   bf08113  09:30
     GitHub       dev                    ● CI     ──────────────────────────────────────────────────────────────                                bf08113  09:30
-    Jenkins      dev                    ● de           Actions             Pull requests            Info                                       bf08113  09:28
+    Jenkins      dev                    ● de           Actions             Pull requests             Info                                      bf08113  09:28
     OpenShift    dev                    ✓ bu     ──────────────────────────────────────────────────────────────                                bf08113  09:27
     GitHub       main                   ✓ De     Show in GitHub                                                                                3447db9  09:01
     Jenkins      main                   ✓ ma     Reload commit                                                                                 3447db9  09:00
