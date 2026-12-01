@@ -103,8 +103,10 @@ fails now and then, often only at the release. It waits for what it expects, wit
   `WrongContext`). After each test `tests/renderer-guard.ts` closes what is left open and fails the test that left it.
 - Every key press a test makes counts: the app drops a j/k press closer than a frame to the last (a held key), and
   `tests/key-presses.ts` turns that off for tests, which press faster than any hand. A test of it turns it on itself.
-- `src/testing/test-rules.test.ts` refuses `Bun.sleep`, `setTimeout(resolve, …)`, OpenTUI's own `testRender` and
-  `renderer.destroy()` in tests.
+- A test removing its folder gives Windows up to 5 s to let go of it (`maxRetries: 50, retryDelay: 100`): a file stays
+  locked a moment after the process or database that used it is done.
+- `src/testing/test-rules.test.ts` refuses `Bun.sleep`, `setTimeout(resolve, …)`, OpenTUI's own `testRender`,
+  `renderer.destroy()` and shorter folder retries in tests and their helpers.
 - Before a release the flake hunt runs the suite five times on Windows ARM64 (`.github/workflows/flake-hunt.yml`,
   [docs/RELEASING.md](docs/RELEASING.md)); a test it lists is fixed, not re-run.
 

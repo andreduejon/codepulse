@@ -63,3 +63,30 @@ test("the report lists each test that failed, how often, most often first; no fa
     markdown: "## Flake hunt: 1 run on windows-11-arm\n\nNo test failed.",
   });
 });
+
+test("on GitHub Actions: files come in ::group:: lines, and the summary repeats each failure without its file", () => {
+  const output = [
+    "bun test v1.4.3",
+    "::group::scripts\\demo\\demo.test.ts:",
+    "(fail) on the dashboard, a running build shows as running [50930.27ms]",
+    "::endgroup::",
+    "::group::src\\tui\\providers\\github-actions\\use-github-ci.test.ts:",
+    "(fail) a failed job gets its annotations once [66.14ms]",
+    "::endgroup::",
+    "::group::src\\tui\\providers\\snyk\\use-snyk.test.ts:",
+    "(pass) scans [1.00ms]",
+    "::endgroup::",
+    "",
+    "2 tests failed:",
+    "(fail) on the dashboard, a running build shows as running [50930.27ms]",
+    "(fail) a failed job gets its annotations once [66.14ms]",
+    "",
+    " 2398 pass",
+    " 2 fail",
+    "Ran 2400 tests across 238 files. [600.00s]",
+  ].join("\n");
+  expect(failuresOf(output)).toEqual([
+    "scripts\\demo\\demo.test.ts > on the dashboard, a running build shows as running",
+    "src\\tui\\providers\\github-actions\\use-github-ci.test.ts > a failed job gets its annotations once",
+  ]);
+});

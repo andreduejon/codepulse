@@ -32,7 +32,7 @@ const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots) closeProviderCaches(join(root, "cache"));
   await Promise.all(
-    roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })),
+    roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
   );
 });
 

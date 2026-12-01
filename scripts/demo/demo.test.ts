@@ -192,10 +192,9 @@ test(
     );
     expect(result.stderr).not.toContain("error");
     expect(result.code).toBe(0);
-    // The run's row is selected: its provider is GitHub's badge in its colors, its mark the passed one.
-    expect(result.stdout).toMatch(
-      /«[^:»]*githubActionsFg[^:»]*\/[^:»]*githubActionsBg[^:»]*: GitHub ».*«success[^:»]*:✓ »(«[^:»]*:)?CI #814 passed/,
-    );
+    // The run's row: its provider GitHub, its mark the passed one. Its badge is coloured only while it is the selected
+    // row, which depends on when the shot is taken, so the provider is matched either way.
+    expect(result.stdout).toMatch(/«[^:»]*: GitHub ».*«success[^:»]*:✓ »(«[^:»]*:)?CI #814 passed/);
   },
   { timeout: 120_000 },
 );

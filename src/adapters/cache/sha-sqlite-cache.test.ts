@@ -23,7 +23,7 @@ afterEach(async () => {
   mock.restore();
   for (const root of roots.splice(0)) {
     closeProviderCaches(root);
-    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
   }
 });
 
