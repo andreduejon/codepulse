@@ -1,5 +1,5 @@
 import { expect, mock, test } from "bun:test";
-import { testRender } from "@opentui/solid";
+import { testRender } from "../../testing/render";
 import { defaultPorts } from "../context/ports";
 import { SystemContext } from "../context/system";
 import { useClipboard } from "./use-clipboard";
@@ -37,7 +37,7 @@ test("over SSH, a copy goes through the terminal (OSC 52) to the local clipboard
     expect(osc52).toHaveBeenCalledWith("abc123");
     expect(host).not.toHaveBeenCalled();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -48,14 +48,14 @@ test("locally, a copy uses the platform's tool, and the terminal only when the t
     expect(local.host).toHaveBeenCalledWith("abc123");
     expect(local.osc52).not.toHaveBeenCalled();
   } finally {
-    local.setup.renderer.destroy();
+    await local.setup.dispose();
   }
   const noTool = await render({ remote: false, host: false });
   try {
     expect(await noTool.copy("abc123")).toBe(true);
     expect(noTool.osc52).toHaveBeenCalledWith("abc123");
   } finally {
-    noTool.setup.renderer.destroy();
+    await noTool.setup.dispose();
   }
 });
 
@@ -64,6 +64,6 @@ test("a copy that neither way could make shows no copied mark", async () => {
   try {
     expect(await copy("abc123")).toBe(false);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

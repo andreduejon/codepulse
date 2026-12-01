@@ -1,7 +1,6 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { InputRenderable, type KeyEvent, type Renderable, RGBA, type ScrollBoxRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import * as repo from "../../adapters/git/repo";
 import { buildGraph } from "../../core/git/graph";
@@ -12,6 +11,7 @@ import type { JenkinsJob, JenkinsRun } from "../../core/jenkins/types";
 import type { OpenShiftResource } from "../../core/openshift/types";
 import type { ProviderDetailView } from "../../core/provider-model";
 import type { SnykScanResult } from "../../core/snyk/types";
+import { testRender } from "../../testing/render";
 import { defaultProviderModules } from "../context/provider-modules";
 import { AppStateContext, createAppState, type ProviderStatus } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";

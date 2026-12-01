@@ -1,8 +1,9 @@
 /** The Snyk service without Solid: the app is a plain object, the scanner and the cache are fakes. */
 import { expect, mock, test } from "bun:test";
-import type { GraphRow } from "../git/types";
+import { type GraphRow, UNCOMMITTED_HASH } from "../git/types";
 import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
+import { SNYK_BANNER } from "./banner";
 import { createSnykService, type SnykServicePorts } from "./service";
 import type { SnykScanResult } from "./types";
 
@@ -23,6 +24,16 @@ function harness(view = "snyk") {
         fail = reject;
       }),
   );
+  let finishTree!: (result: SnykScanResult) => void;
+  const scanWorkingTree = mock(
+    () =>
+      new Promise<SnykScanResult>(resolve => {
+        finishTree = resolve;
+      }),
+  );
+  const readCache = mock(async () => null);
+  /** The working tree's dependencies as the fake fingerprint reads them now. */
+  const tree = { dependencies: "a" };
   const backgroundErrors: ({ sha: string; message: string } | null)[] = [];
   const service = createSnykService({
     app: {
@@ -43,7 +54,9 @@ function harness(view = "snyk") {
     config: () => ({ enabled: true, tokenEnvVar: "SNYK_TOKEN", autoScanBranches: [], maxCachedScans: 50 }),
     hasToken: () => true,
     scan: scan as unknown as SnykServicePorts["scan"],
-    readCache: async () => null,
+    scanWorkingTree: scanWorkingTree as unknown as SnykServicePorts["scanWorkingTree"],
+    workingTreeFingerprint: async () => tree.dependencies,
+    readCache: readCache as unknown as SnykServicePorts["readCache"],
     onResultsChange: () => {},
     onScanningChange: () => {},
     onWorkChange: () => {},
@@ -52,12 +65,21 @@ function harness(view = "snyk") {
   return {
     app,
     scan,
+    scanWorkingTree,
+    readCache,
+    tree,
     service,
     backgroundErrors,
     finish: (r: SnykScanResult) => finish(r),
+    finishTree: (r: SnykScanResult) => finishTree(r),
     fail: (e: Error) => fail(e),
   };
 }
+
+/** Lets the queue's awaits (the fingerprint, then the scan) run. */
+const settleSoon = async () => {
+  for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+};
 
 const result = (): SnykScanResult => ({
   sha: SHA,
@@ -103,4 +125,74 @@ test("a commit that isn't a full hash is refused without scanning", async () => 
   expect(await h.service.scanCommit("abc123")).toBeNull();
   expect(h.scan).not.toHaveBeenCalled();
   expect(h.app.status.kind).toBe("error");
+});
+
+test("the uncommitted node scans the working tree: its own scan, never the cache, and its result is the node's", async () => {
+  const h = harness();
+  const scanned = h.service.scanCommit(UNCOMMITTED_HASH);
+  expect(h.service.isScanning(UNCOMMITTED_HASH)).toBe(true);
+  await settleSoon();
+  expect(h.scan).not.toHaveBeenCalled();
+  expect(h.scanWorkingTree).toHaveBeenCalledTimes(1);
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  expect((await scanned)?.sha).toBe(UNCOMMITTED_HASH);
+  expect(h.service.getCommitData(UNCOMMITTED_HASH)?.counts.critical).toBe(1);
+  expect(h.app.badges.has(UNCOMMITTED_HASH)).toBe(true);
+  // A rescan replaces it whatever it found; the graph never reads a cached one for it.
+  const again = h.service.scanCommit(UNCOMMITTED_HASH, true);
+  await settleSoon();
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH, counts: { critical: 0, high: 0, medium: 0, low: 0 } });
+  await again;
+  expect(h.service.getCommitData(UNCOMMITTED_HASH)?.counts.critical).toBe(0);
+  h.service.readGraphScans("/repo", [UNCOMMITTED_HASH]);
+  await h.service.readCachedScan(UNCOMMITTED_HASH);
+  await settleSoon();
+  expect(h.readCache).not.toHaveBeenCalled();
+});
+
+test("a working tree scan whose dependencies changed while it ran is dropped with the one before, and says so", async () => {
+  const h = harness();
+  const first = h.service.scanCommit(UNCOMMITTED_HASH);
+  await settleSoon();
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  await first;
+  // A rescan while a manifest changes: neither scan is of the files as they are now.
+  const running = h.service.scanCommit(UNCOMMITTED_HASH, true);
+  await settleSoon();
+  h.tree.dependencies = "b";
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  expect(await running).toBeNull();
+  expect(h.service.getCommitData(UNCOMMITTED_HASH)).toBeNull();
+  expect(h.app.badges.has(UNCOMMITTED_HASH)).toBe(false);
+  expect(h.service.isScanning(UNCOMMITTED_HASH)).toBe(false);
+  expect(h.app.status).toEqual({ kind: "warning", message: SNYK_BANNER.workingTreeChanged });
+});
+
+test("a working tree scan queued behind another is of the dependencies when it starts, not when it was queued", async () => {
+  const h = harness();
+  const commit = h.service.scanCommit(SHA);
+  const queued = h.service.scanCommit(UNCOMMITTED_HASH);
+  // Changed while it waits: it snapshots the new files, so its result stands.
+  h.tree.dependencies = "b";
+  await settleSoon();
+  h.finish(result());
+  await commit;
+  await settleSoon();
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  expect((await queued)?.sha).toBe(UNCOMMITTED_HASH);
+  expect(h.service.getCommitData(UNCOMMITTED_HASH)).not.toBeNull();
+});
+
+test("the shown working tree scan goes when its dependencies read otherwise, and stays while they read the same", async () => {
+  const h = harness();
+  const scanned = h.service.scanCommit(UNCOMMITTED_HASH);
+  await settleSoon();
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  await scanned;
+  await h.service.checkWorkingTree();
+  expect(h.service.getCommitData(UNCOMMITTED_HASH)).not.toBeNull();
+  h.tree.dependencies = "b";
+  await h.service.checkWorkingTree();
+  expect(h.service.getCommitData(UNCOMMITTED_HASH)).toBeNull();
+  expect(h.app.badges.has(UNCOMMITTED_HASH)).toBe(false);
 });

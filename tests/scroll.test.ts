@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Renderable, ScrollBoxRenderable } from "@opentui/core";
+import { pause } from "../src/testing/wait";
 import { scrollElementIntoView } from "../src/tui/utils/scroll";
 
 function element(top: number, height: number): Renderable {
@@ -60,7 +61,7 @@ describe("scheduled scrolls", () => {
     });
     expect(calls).toBe(1);
     dispose();
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await pause(50);
     expect(calls).toBe(1);
   });
 });

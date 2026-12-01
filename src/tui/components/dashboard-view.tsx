@@ -1,12 +1,12 @@
 import { MouseButton, type MouseEvent } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Match, Show, Switch } from "solid-js";
-import type { DashboardRow } from "../../core/dashboard/events";
 import { HASH_COL_WIDTH } from "../constants";
 import { useProviderModules } from "../context/provider-modules";
 import { branchColumnWidth, cutBranch } from "../dashboard/layout";
-import { eventSourceName, KNOT } from "../dashboard/legend";
+import { eventSourceName } from "../dashboard/legend";
 import type { DashboardState } from "../dashboard/use-dashboard";
+import { getColorForColumn } from "../graph/render";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
@@ -19,8 +19,10 @@ import { useCutTip, useHoverTip } from "./hover-tip";
 /** Width of the Time column: `09:05` and its padding. */
 const TIME_COL_WIDTH = 7;
 /**
- * The dashboard: the open app's rope, with each event a knot in its provider's color, newest first. Laid out like the
- * graph view: the rope, then Commit, Branch, Time and Event.
+ * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
+ * the provider, the branch, what happened, then its commit and time. On the selected row the provider is its tab's badge
+ * and the branch its badge in the graph (its lane's colour); on the others both are muted words, so the marks are the
+ * list's only other colour.
  */
 export function DashboardView(
   props: Readonly<{
@@ -31,52 +33,41 @@ export function DashboardView(
     onRowClick?: () => void;
     /** A double click on an event, after it selected it: as Enter. */
     onRowOpen?: () => void;
+    /** A branch's lane in the open repository's graph, for its badge's color; null without one (the accent). */
+    branchLane?: (name: string) => number | null;
   }>,
 ) {
   const isDoubleClick = doubleClicks();
   const renderer = useRenderer();
   /** A cut branch or event text, whole under the mouse. */
   const cutTip = useCutTip();
-  /** A knot's provider, a time's date and year. */
+  /** A time's date and year. */
   const hoverTip = useHoverTip();
   const t = useT();
   const modules = useProviderModules();
   const d = props.dashboard;
-  // The column's header is wider than the rope.
-  const graphWidth = "Graph".length + 2;
   const [hovered, setHovered] = createSignal<number | null>(null);
   // A cursor move or a hover redraws only the row it leaves and the row it reaches, as in the graph.
   const isSelected = createSelector(d.cursor);
   const isHovered = createSelector(hovered);
   const days = () => d.settings().windowDays;
-  /** Once per set of rows, not once per row: every row's Branch column has this width. */
-  const branchWidth = createMemo(() => branchColumnWidth(d.rows()));
-
-  /** The rope of one row: a knot in the provider's color for an event (its name under the mouse), plain rope elsewhere. */
-  const Rope = (ropeProps: { row: DashboardRow }) => {
-    const knot = () => {
-      const row = ropeProps.row;
-      return row.kind === "event" ? providerColors(t(), row.event.source, modules).bg : null;
-    };
-    return (
-      <box flexDirection="row" flexShrink={0} width={graphWidth} paddingLeft={1}>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the knot's tooltip. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the provider to the keyboard. */}
-        <text
-          flexShrink={0}
-          wrapMode="none"
-          fg={knot() ?? t().border}
-          onMouseOver={(event: MouseEvent) => {
-            const row = ropeProps.row;
-            hoverTip(event.target, row.kind === "event" ? { text: eventSourceName(row.event, modules) } : null);
-          }}
-          onMouseOut={() => hoverTip(null)}
-        >
-          {knot() ? KNOT : "│"}
-        </text>
-      </box>
-    );
+  /** A branch badge's fill: its lane's color in the graph, else the accent. */
+  const laneFill = (name: string) => {
+    const lane = props.branchLane?.(name) ?? null;
+    return lane === null ? t().accent : getColorForColumn(lane, t().graphColors);
   };
+  /** Once per set of rows, not once per row: every row's Branch column (its name as a badge) has this width. */
+  const branchWidth = createMemo(() => branchColumnWidth(d.rows()));
+  /**
+   * The Provider column: its longest name as a badge (a column each side) or its header, with the padding before it and
+   * one more column after, so two columns part it from the event as they part the other columns.
+   */
+  const providerWidth = createMemo(() => {
+    let longest = "Provider".length;
+    for (const row of d.rows())
+      if (row.kind === "event") longest = Math.max(longest, eventSourceName(row.event, modules).length + 2);
+    return longest + 2;
+  });
 
   // Only the rows near the screen are mounted, each one line: the others take their height as empty space.
   const dimensions = useTerminalDimensions();
@@ -111,20 +102,20 @@ export function DashboardView(
         borderStyle="single"
         borderColor={t().accent}
       >
-        <box flexShrink={0} width={graphWidth} paddingLeft={1}>
-          {header("Graph")}
+        <box flexShrink={0} width={providerWidth()} paddingLeft={1}>
+          {header("Provider")}
+        </box>
+        <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1}>
+          {header("Branch")}
+        </box>
+        <box flexGrow={1} paddingLeft={1}>
+          {header("Event")}
         </box>
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1}>
           {header("Commit")}
         </box>
-        <box flexShrink={0} width={branchWidth() + 1} paddingLeft={1}>
-          {header("Branch")}
-        </box>
         <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
           {header("Time")}
-        </box>
-        <box flexGrow={1} paddingLeft={1}>
-          {header("Event")}
         </box>
       </box>
       <box border={["top"]} borderStyle="single" borderColor={t().accent} height={1} flexShrink={0} />
@@ -143,7 +134,10 @@ export function DashboardView(
                 {d.loading()
                   ? "reading events..."
                   : d.totalCount() > 0
-                    ? "Every event is hidden. Click a provider's badge to show its events."
+                    ? // Only the mode leaves them out: a badge would hide one more, `p` goes on to most recent.
+                      d.hidden().size === 0 && d.mode() === "problems only"
+                      ? `No problems in the last ${days() === 1 ? "day" : `${days()} days`}. p shows every event.`
+                      : "Every event is hidden. Click a provider's badge to show its events."
                     : days() === 1
                       ? "Nothing happened in the last day."
                       : `Nothing happened in the last ${days()} days.`}
@@ -188,14 +182,15 @@ export function DashboardView(
                     dropRepeatSelection(renderer);
                   }}
                 >
-                  <Rope row={row} />
                   <Switch>
                     <Match when={row.kind === "date" && row}>
                       {date => (
-                        // The divider runs from the Commit column to the end; the day starts where the times do.
+                        // The divider runs under Provider and Branch and on to the end; the day starts where the events do.
                         <box flexDirection="row" flexGrow={1} minWidth={0} paddingLeft={1}>
                           <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
-                            <span style={{ fg: t().border }}>{`${"─".repeat(HASH_COL_WIDTH + branchWidth())} `}</span>
+                            <span
+                              style={{ fg: t().border }}
+                            >{`${"─".repeat(providerWidth() + branchWidth() + 2)} `}</span>
                             {`${formatDayLabel(date().time, props.now?.())} `}
                           </text>
                           <box flexGrow={1} height={1} border={["top"]} borderStyle="single" borderColor={t().border} />
@@ -203,50 +198,71 @@ export function DashboardView(
                       )}
                     </Match>
                     <Match when={row.kind === "event" && row}>
-                      {eventRow => (
-                        <>
-                          <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
-                            <text wrapMode="none" truncate fg={muted()}>
-                              {strong(eventRow().event.sha.slice(0, 7))}
-                            </text>
-                          </box>
-                          <box flexShrink={0} width={branchWidth() + 1} paddingLeft={1} overflow="hidden">
-                            {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut branch's tooltip. */}
-                            {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the branch to the keyboard. */}
-                            <text
-                              wrapMode="none"
-                              fg={muted()}
-                              onMouseOver={(event: MouseEvent) =>
-                                cutTip.over(event.target, eventRow().event.branch ?? "")
-                              }
-                              onMouseOut={() => cutTip.out()}
-                            >
-                              {strong(cutBranch(eventRow().event.branch ?? ""))}
-                            </text>
-                          </box>
-                          <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
-                            {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the time's tooltip. */}
-                            {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details give the date to the keyboard. */}
-                            <text
-                              wrapMode="none"
-                              fg={muted()}
-                              onMouseOver={(event: MouseEvent) =>
-                                hoverTip(event.target, { text: formatDateTime(eventRow().event.time) })
-                              }
-                              onMouseOut={() => hoverTip(null)}
-                            >
-                              {strong(formatClock(eventRow().event.time))}
-                            </text>
-                          </box>
-                          <box flexGrow={1} flexShrink={1} minWidth={0} paddingLeft={1} paddingRight={2}>
-                            <DashboardEventText
-                              event={eventRow().event}
-                              color={active() ? providerColors(t(), "dashboard", modules).bg : undefined}
-                              bold={active()}
-                            />
-                          </box>
-                        </>
-                      )}
+                      {eventRow => {
+                        const colors = () => providerColors(t(), eventRow().event.source, modules);
+                        const name = () => ` ${eventSourceName(eventRow().event, modules)} `;
+                        return (
+                          <>
+                            {/* Its tab's badge: in its colour while selected, else a muted word (its text where the badge's is). */}
+                            <box flexShrink={0} width={providerWidth()} paddingLeft={1} overflow="hidden">
+                              <text
+                                wrapMode="none"
+                                fg={active() ? colors().fg : t().foregroundMuted}
+                                bg={active() ? colors().bg : undefined}
+                              >
+                                {name()}
+                              </text>
+                            </box>
+                            <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1} overflow="hidden">
+                              {/* Its badge in the graph while selected (its lane's color, the accent when the graph has none),
+                                  else a muted word where the badge's text is. One text either way: 1000 rows stay light. */}
+                              {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut branch's tooltip. */}
+                              {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the branch to the keyboard. */}
+                              <text
+                                wrapMode="none"
+                                fg={active() ? t().background : t().foregroundMuted}
+                                bg={
+                                  active() && eventRow().event.branch
+                                    ? laneFill(eventRow().event.branch ?? "")
+                                    : undefined
+                                }
+                                onMouseOver={(event: MouseEvent) =>
+                                  cutTip.over(event.target, eventRow().event.branch ?? "")
+                                }
+                                onMouseOut={() => cutTip.out()}
+                              >
+                                {eventRow().event.branch ? ` ${cutBranch(eventRow().event.branch ?? "")} ` : ""}
+                              </text>
+                            </box>
+                            <box flexGrow={1} flexShrink={1} minWidth={0} paddingLeft={1} paddingRight={2}>
+                              <DashboardEventText
+                                event={eventRow().event}
+                                color={active() ? providerColors(t(), "dashboard", modules).bg : undefined}
+                                bold={active()}
+                              />
+                            </box>
+                            <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
+                              <text wrapMode="none" truncate fg={muted()}>
+                                {strong(eventRow().event.sha.slice(0, 7))}
+                              </text>
+                            </box>
+                            <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
+                              {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the time's tooltip. */}
+                              {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details give the date to the keyboard. */}
+                              <text
+                                wrapMode="none"
+                                fg={muted()}
+                                onMouseOver={(event: MouseEvent) =>
+                                  hoverTip(event.target, { text: formatDateTime(eventRow().event.time) })
+                                }
+                                onMouseOut={() => hoverTip(null)}
+                              >
+                                {strong(formatClock(eventRow().event.time))}
+                              </text>
+                            </box>
+                          </>
+                        );
+                      }}
                     </Match>
                   </Switch>
                 </box>

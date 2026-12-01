@@ -7,6 +7,7 @@ import { closeProviderCaches, onProviderCacheWrite } from "../../adapters/cache/
 import { GitHubCache } from "../../adapters/github/cache";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { DashboardSettings } from "../../core/dashboard-settings";
+import { pause, settle, waitFor } from "../../testing/wait";
 import { RECENT_APPS } from "../constants";
 import { type DashboardApp, useDashboard } from "./use-dashboard";
 
@@ -20,9 +21,8 @@ const event = (app: string, minutesAgo: number): DashboardEvent => ({
   text: `${app} ${minutesAgo}`,
   sha: "a".repeat(40),
 });
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-/** Past the dashboard's wait after a cache write or a graph change. */
-const afterReloadDelay = () => new Promise(resolve => setTimeout(resolve, 400));
+/** Past the dashboard's wait after a cache write or a graph change (300 ms), when nothing should load. */
+const afterReloadDelay = () => pause(400);
 
 const SHOP: DashboardApp = { path: "/shop", name: "shop" };
 const WEB: DashboardApp = { path: "/web", name: "web" };
@@ -34,7 +34,7 @@ afterEach(async () => {
 
 function dashboard(
   events: DashboardEvent[],
-  settings: DashboardSettings = { enabled: true, windowDays: 7, knotMinutes: 60 },
+  settings: DashboardSettings = { enabled: true, windowDays: 7, mode: "most recent" },
 ) {
   const [active, setActive] = createSignal(false);
   const [app, setApp] = createSignal(SHOP);
@@ -48,6 +48,7 @@ function dashboard(
       app,
       active,
       settings: config,
+      onSettingsChange: setConfig,
       changes: graph,
       now: () => NOW,
       load: async (path, options) => {
@@ -59,14 +60,14 @@ function dashboard(
   return { state, setActive, setApp, setConfig, setGraph, loads };
 }
 
-test("reads only once shown; the cursor starts on the newest event and skips date and rope rows", async () => {
-  const d = dashboard([event("/shop", 5), event("/shop", 10), event("/shop", 70)]);
+test("reads only once shown; the cursor starts on the newest event and skips date rows", async () => {
+  const d = dashboard([event("/shop", 5), event("/shop", 10), event("/shop", 25 * 60)]);
   await settle();
   expect(d.loads).toEqual([]);
   d.setActive(true);
   await settle();
   expect(d.loads.map(load => load.app)).toEqual(["/shop"]);
-  expect(d.state.rows().map(row => row.kind)).toEqual(["date", "event", "event", "gap", "event"]);
+  expect(d.state.rows().map(row => row.kind)).toEqual(["date", "event", "event", "date", "event"]);
   expect(d.state.cursor()).toBe(1);
   d.state.move(2);
   expect(d.state.cursor()).toBe(4);
@@ -89,7 +90,7 @@ test("only the open app shows; switching the repository shows the other app from
   expect(d.state.rows()[d.state.cursor()]).toMatchObject({ kind: "event", event: { id: "/web:70" } });
 });
 
-test("a busy knot shows every event, and Enter hands the selected one over", async () => {
+test("a busy hour shows every event, and Enter hands the selected one over", async () => {
   const d = dashboard(Array.from({ length: 7 }, (_, index) => event("/shop", index + 1)));
   d.setActive(true);
   await settle();
@@ -103,27 +104,59 @@ test("the time window decides how far back it reads, and a new window reads agai
   const d = dashboard([event("/shop", 5), event("/shop", 3 * 24 * 60)], {
     enabled: true,
     windowDays: 1,
-    knotMinutes: 60,
+    mode: "most recent",
   });
   d.setActive(true);
   await settle();
   expect(d.loads.at(-1)?.since).toBe(NOW - 24 * 3_600_000);
   expect(d.state.eventCount()).toBe(1);
-  d.setConfig({ enabled: true, windowDays: 7, knotMinutes: 60 });
+  d.setConfig({ enabled: true, windowDays: 7, mode: "most recent" });
   await settle();
   expect(d.state.eventCount()).toBe(2);
 });
 
-test("the knot size decides which events share a knot, without reading again", async () => {
-  const d = dashboard([event("/shop", 5), event("/shop", 25)], { enabled: true, windowDays: 7, knotMinutes: 15 });
+test("p goes through the modes and saves each; the events are laid out again, not read again", async () => {
+  const failed = { ...event("/shop", 30), id: "failed", status: "fail" as const };
+  const passed = { ...event("/shop", 5), id: "passed", status: "pass" as const };
+  const commit = event("/shop", 10);
+  const d = dashboard([passed, commit, failed]);
   d.setActive(true);
   await settle();
-  expect(d.state.rows().map(row => row.kind)).toEqual(["date", "event", "gap", "event"]);
+  const ids = () => d.state.rows().flatMap(row => (row.kind === "event" ? [row.event.id] : []));
+  expect(d.state.mode()).toBe("most recent");
+  expect(ids()).toEqual(["passed", "/shop:10", "failed"]);
   const reads = d.loads.length;
-  d.setConfig({ enabled: true, windowDays: 7, knotMinutes: 60 });
+
+  d.state.nextMode();
+  expect(d.state.mode()).toBe("problems first");
+  expect(ids()).toEqual(["failed", "passed", "/shop:10"]);
+  expect([d.state.eventCount(), d.state.totalCount()]).toEqual([3, 3]);
+
+  d.state.nextMode();
+  expect(d.state.mode()).toBe("problems only");
+  expect(ids()).toEqual(["failed"]);
+  // The footer's count: "1 / 3 events".
+  expect([d.state.eventCount(), d.state.totalCount()]).toEqual([1, 3]);
+
+  d.state.nextMode();
+  expect(d.state.mode()).toBe("most recent");
+  d.state.setMode("problems only");
+  expect(d.state.mode()).toBe("problems only");
   await settle();
-  expect(d.state.rows().map(row => row.kind)).toEqual(["date", "event", "event"]);
   expect(d.loads.length).toBe(reads);
+});
+
+test("the cursor stays on its event when the mode lays it elsewhere; one the mode hides gives way to the first", async () => {
+  const failed = { ...event("/shop", 30), id: "failed", status: "fail" as const };
+  const d = dashboard([event("/shop", 5), event("/shop", 10), failed]);
+  d.setActive(true);
+  await settle();
+  d.state.move(1);
+  expect(d.state.selected()?.id).toBe("/shop:10");
+  d.state.setMode("problems first");
+  expect(d.state.selected()?.id).toBe("/shop:10");
+  d.state.setMode("problems only");
+  expect(d.state.selected()?.id).toBe("failed");
 });
 
 test("while shown, a provider's cache write or a new graph reads the events again, once for many; hidden, neither does", async () => {
@@ -140,10 +173,12 @@ test("while shown, a provider's cache write or a new graph reads the events agai
   const shown = d.loads.length;
   await write("1".repeat(40));
   await write("2".repeat(40));
-  await afterReloadDelay();
+  await waitFor(() => d.loads.length > shown);
+  await settle();
   expect(d.loads.length).toBe(shown + 1);
   d.setGraph(1);
-  await afterReloadDelay();
+  await waitFor(() => d.loads.length > shown + 1);
+  await settle();
   expect(d.loads.length).toBe(shown + 2);
 
   d.setActive(false);
@@ -154,7 +189,7 @@ test("while shown, a provider's cache write or a new graph reads the events agai
   expect(d.loads.length).toBe(shown + 2);
 });
 
-test("a provider hidden from its badge leaves the rope with its events; the count says how many of all show", async () => {
+test("a provider hidden from its badge leaves the list with its events; the count says how many of all show", async () => {
   const run: DashboardEvent = { ...event("/shop", 20), id: "run", source: "jenkins", status: "pass" };
   const d = dashboard([event("/shop", 5), run, event("/shop", 40)]);
   d.setActive(true);

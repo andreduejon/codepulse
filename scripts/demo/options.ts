@@ -26,6 +26,8 @@ export interface DemoOptions {
   providers: Record<ProviderName, ProviderMode>;
   /** Start on a repository the config does not know yet. */
   setup: boolean;
+  /** shop has uncommitted changes: axios pinned back to a version with an advisory, an edited file and a new one. */
+  dirty: boolean;
   /** Seconds between the world's phases (interactive only); null when the world stays still. */
   live: number | null;
   /** Fake server delay in milliseconds. */
@@ -56,6 +58,7 @@ Options
   --openshift MODE        default, empty, off, or error:401|offline|timeout|partial|watch-denied|events|no-token
   --snyk MODE             default, empty, off, or error:no-token|partial|no-cli
   --setup                 start on a repository the config does not know yet
+  --dirty                 shop has uncommitted changes: axios pinned back in package.json, an edited and a new file
   --live [SECONDS]        interactive: the world moves on every SECONDS (default ${DEFAULT_LIVE_SECONDS}, up to 86400)
   --latency MS            fake server delay in milliseconds (default ${DEFAULT_LATENCY_MS}, up to 60000)
   --theme NAME            start with this theme
@@ -126,6 +129,7 @@ export function parseDemoOptions(args: readonly string[]): DemoOptions {
     size: DEFAULT_SIZE,
     providers: { github: "default", jenkins: "default", openshift: "default", snyk: "default" },
     setup: false,
+    dirty: false,
     live: null,
     latency: DEFAULT_LATENCY_MS,
     theme: null,
@@ -164,6 +168,9 @@ export function parseDemoOptions(args: readonly string[]): DemoOptions {
       }
       case "--setup":
         options.setup = true;
+        break;
+      case "--dirty":
+        options.dirty = true;
         break;
       case "--live": {
         const next = args[index + 1];

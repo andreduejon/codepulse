@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createRoot, createSignal } from "solid-js";
 import { buildGraph } from "../src/core/git/graph";
+import { pause, settle, waitFor } from "../src/testing/wait";
 import { createAppState } from "../src/tui/context/state";
 import { useProviderFetchLifecycle } from "../src/tui/providers/shared/use-provider-fetch-lifecycle";
 
@@ -78,11 +79,11 @@ describe("useProviderFetchLifecycle", () => {
     setSuspended(false);
     expect(requests).toHaveLength(2);
     requests[0].resolve();
-    await Bun.sleep(0);
+    await settle();
     expect(memory).toBe("cached");
     expect(requests).toHaveLength(2);
     requests[1].resolve();
-    await Bun.sleep(0);
+    await settle();
     expect(memory).toBe("fresh");
   });
 
@@ -127,17 +128,17 @@ describe("useProviderFetchLifecycle", () => {
     setInterval(3);
     await lifecycle.fetchInitial();
     await lifecycle.fetchRefresh();
-    await Bun.sleep(15);
+    await pause(15);
     expect(probes).toBe(0);
     expect(fetches).toBe(0);
     expect(refreshes).toBe(0);
     setSuspended(false);
-    await Bun.sleep(15);
+    await waitFor(() => fetches > 0 && refreshes > 0);
     expect(fetches).toBe(1);
     expect(refreshes).toBeGreaterThan(0);
     setSuspended(true);
     const before = refreshes;
-    await Bun.sleep(15);
+    await pause(15);
     expect(refreshes).toBe(before);
   });
 
@@ -173,7 +174,7 @@ describe("useProviderFetchLifecycle", () => {
     });
     expect(initialCalls).toBe(1);
     resolveFirst();
-    await new Promise(r => setTimeout(r, 10));
+    await waitFor(() => initialCalls > 1);
     expect(initialCalls).toBe(2);
   });
 
@@ -415,24 +416,24 @@ describe("useProviderFetchLifecycle", () => {
         onResetCaches: () => {},
       });
     });
-    await Bun.sleep(0);
+    await settle();
     // No loading status or banner on the dashboard: its fetches are the provider's own, quietly.
     expect(fetches.map(fetch => fetch.showStatus)).toEqual([false]);
 
     // Opening the provider's tab keeps the fetch: nothing starts over, nothing is cancelled.
     setView("jenkins");
-    await Bun.sleep(0);
+    await settle();
     expect(fetches).toHaveLength(1);
     expect(fetches[0]?.signal?.aborted).toBe(false);
     setView("dashboard");
     fetches[0]?.resolve();
-    await Bun.sleep(70);
+    await waitFor(() => refreshes > 0);
     expect(refreshes).toBeGreaterThan(0);
 
     // Another view stops it.
     setView("git");
     const stopped = refreshes;
-    await Bun.sleep(70);
+    await pause(70);
     expect(refreshes).toBe(stopped);
   });
 
@@ -465,16 +466,16 @@ describe("useProviderFetchLifecycle", () => {
         onResetCaches: () => {},
       });
     });
-    await Bun.sleep(0);
+    await settle();
     expect(fetches).toEqual([]);
     actions.setGraphRows(rows(["a"]));
-    await Bun.sleep(0);
+    await settle();
     expect(fetches).toEqual([false]);
     actions.setGraphRows(rows(["b", "a"]));
-    await Bun.sleep(0);
+    await settle();
     expect(fetches).toEqual([false]);
     setIdentity("second");
-    await Bun.sleep(0);
+    await settle();
     expect(fetches).toEqual([false, false]);
   });
 
@@ -504,7 +505,7 @@ describe("useProviderFetchLifecycle", () => {
         onResetCaches: () => {},
       });
     });
-    await Bun.sleep(0);
+    await settle();
     expect(signals).toHaveLength(1);
     setView("git");
     expect(signals[0]?.aborted).toBe(true);

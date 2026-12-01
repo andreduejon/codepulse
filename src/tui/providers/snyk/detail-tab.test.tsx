@@ -1,8 +1,9 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { RGBA } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import type { SnykFinding, SnykScanResult } from "../../../core/snyk/types";
+import { testRender } from "../../../testing/render";
+import { settle } from "../../../testing/wait";
 import type { DetailNavRef } from "../../components/detail-types";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import * as clipboard from "../../hooks/use-clipboard";
@@ -61,13 +62,7 @@ async function renderSnyk(
     ),
     { width: 80, height: 30 },
   );
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
-      await setup.flush();
-    }
-  };
-  await settle();
+  await settle(setup);
   const rows = () => setup.captureCharFrame().split("\n");
   const row = (text: string) => rows().find(line => line.includes(text)) ?? "";
   const indexOf = (text: string) => rows().findIndex(line => line.includes(text));
@@ -84,7 +79,20 @@ async function renderSnyk(
     setup.captureSpans().lines[indexOf(rowText)]?.spans.find(span => span.text.includes(text));
   const fgIn = (rowText: string, text: string) => spanIn(rowText, text)?.fg.toString();
   const bgIn = (rowText: string, text: string) => spanIn(rowText, text)?.bg.toString();
-  return { ...setup, navRef, setCursor, settle, actions, row, rows, indexOf, fgOf, color, fgIn, bgIn };
+  return {
+    ...setup,
+    navRef,
+    setCursor,
+    settle: () => settle(setup),
+    actions,
+    row,
+    rows,
+    indexOf,
+    fgOf,
+    color,
+    fgIn,
+    bgIn,
+  };
 }
 
 test("NEW and FIXED: folded trees after a blank line, compared with the parent; new findings keep their mark", async () => {
@@ -113,7 +121,7 @@ test("NEW and FIXED: folded trees after a blank line, compared with the parent; 
     await t.settle();
     expect(t.indexOf("AXIOS")).toBeGreaterThan(t.indexOf("FIXED"));
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -127,7 +135,7 @@ test("NEW and FIXED stay muted, also under the cursor, so the severities keep th
     await t.settle();
     expect(t.fgOf("FIXED")).toBe(t.color("foregroundMuted"));
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -145,7 +153,7 @@ test("under the cursor a severity, NEW or FIXED arrow takes its heading's colour
     expect(t.fgIn("FIXED", "▸")).toBe(t.color("foregroundMuted"));
     expect(t.bgIn("FIXED", "FIXED")).toBe(t.color("backgroundElementActive"));
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -155,7 +163,7 @@ test("FIXED is muted when the filter leaves none of its fixes", async () => {
     expect(t.row("FIXED")).toMatch(/· FIXED/);
     expect(t.fgOf("FIXED")).toBe(t.color("foregroundMuted"));
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -167,14 +175,14 @@ test("the filter words new and fixed show only that tree", async () => {
     expect(onlyNew.indexOf("MINIMIST")).toBe(-1);
     expect(onlyNew.indexOf("AXIOS")).toBe(-1);
   } finally {
-    onlyNew.renderer.destroy();
+    await onlyNew.dispose();
   }
   const onlyFixed = await renderSnyk(scanOf(PARENT, [kept, gone]), "fixed");
   try {
     expect(onlyFixed.indexOf("LODASH")).toBe(-1);
     expect(onlyFixed.indexOf("AXIOS")).toBeGreaterThan(onlyFixed.indexOf("FIXED"));
   } finally {
-    onlyFixed.renderer.destroy();
+    await onlyFixed.dispose();
   }
 });
 
@@ -183,13 +191,13 @@ test("with new or fixed, the filter counts that tree's findings, like its headin
   try {
     expect(onlyNew.row("new ")).toMatch(/new\s+1\/1\s*$/);
   } finally {
-    onlyNew.renderer.destroy();
+    await onlyNew.dispose();
   }
   const onlyFixed = await renderSnyk(scanOf(PARENT, [kept, gone]), "fixed");
   try {
     expect(onlyFixed.row("fixed ")).toMatch(/fixed\s+1\/1\s*$/);
   } finally {
-    onlyFixed.renderer.destroy();
+    await onlyFixed.dispose();
   }
 });
 
@@ -199,7 +207,7 @@ test("a commit that fixed everything keeps the filter, so fixed can still be typ
     expect(t.indexOf("AXIOS")).toBeGreaterThan(t.indexOf("FIXED"));
     expect(t.row("fixed ")).toMatch(/fixed\s+1\/1\s*$/);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -210,7 +218,7 @@ test("no NEW and no FIXED against a partial scan that does not say which project
     expect(t.indexOf("FIXED")).toBe(-1);
     expect(t.row("LODASH")).not.toMatch(/\bnew\b/);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -220,7 +228,7 @@ test("an older scanned commit stands in for an unscanned parent, and the heading
     expect(t.row("NEW")).toMatch(/▸ NEW\s+vs bbbbbbb, 3 commits back\s+1\s*$/);
     expect(t.row("FIXED")).toMatch(/▸ FIXED\s+vs bbbbbbb, 3 commits back\s+1\s*$/);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -231,7 +239,7 @@ test("nothing changed still names the compared scan, with NEW and FIXED at 0", a
     expect(t.row("FIXED")).toMatch(/· FIXED\s+vs parent bbbbbbb\s+0\s*$/);
     expect(t.rows()[t.indexOf("NEW") - 1]?.trim()).toBe("");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -243,7 +251,7 @@ test("without a scanned commit to compare with there is no NEW, no FIXED and no 
     expect(t.indexOf("parent")).toBe(-1);
     expect(t.row("LODASH")).not.toMatch(/\bnew\b/);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -289,32 +297,26 @@ test("a selected package row shows its full coordinate, scrolling when it does n
     ),
     { width: 54, height: 16 },
   );
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
-      await setup.flush();
-    }
-  };
   const row = () =>
     setup
       .captureCharFrame()
       .split("\n")
       .find(line => line.includes("└─ ▾")) ?? "";
   try {
-    await settle();
+    await settle(setup);
     // Group by dependency (Rescan, Copy, Group by).
     setCursor(2);
-    await settle();
+    await settle(setup);
     navRef.activateCurrentItem();
-    await settle();
+    await settle(setup);
     expect(row()).toContain("vulnerable-artifact-with-a-long-name");
     expect(row()).not.toContain("org.example");
     // Rescan, Copy, Group by, filter, the group, then its package.
     setCursor(5);
-    await settle();
+    await settle(setup);
     expect(row()).toContain("org.example.very.long.groupname:");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -333,7 +335,7 @@ test("Copy JSON gives what the trees show: with fixed, the fixed findings and th
     expect(json.findings).toEqual([]);
     expect(json.comparison).toEqual({ baseline: PARENT, new: [], fixed: [gone] });
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
     clipboardSpy.mockRestore();
   }
 });

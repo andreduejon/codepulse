@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import { RGBA, type ScrollBoxRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createComponent } from "solid-js";
 import { buildGraph } from "../../core/git/graph";
 import { getMaxGraphColumns } from "../../core/git/graph-viewport";
 import type { Commit } from "../../core/git/types";
 import type { GraphBadge, GraphStatusCounts } from "../../core/provider-model";
+import { testRender } from "../../testing/render";
+import { eventually, pause, settle, waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext, themes } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
@@ -96,11 +97,12 @@ test("graph wheel preserves selection; left click selects; modal blocks mouse", 
     await setup.mockMouse.moveTo(30, 8);
     await setup.renderOnce();
     expect(subjectSpan(2)?.bg).toEqual(beforeHover?.bg);
-    await new Promise(resolve => setTimeout(resolve, 25));
+    await pause(25); // Mouse events apart in time, as a hand makes them.
     await setup.mockMouse.scroll(30, 3, "down");
-    await new Promise(resolve => setTimeout(resolve, 25));
-    await setup.renderOnce();
-    expect(scrollbox.scrollTop).toBeGreaterThan(0);
+    await eventually(async () => {
+      await setup.renderOnce();
+      expect(scrollbox.scrollTop).toBeGreaterThan(0);
+    });
     expect(app.state.selectedCommit()).toBe(selected);
     expect(app.state.commitDetail()).toBe(detail);
     const visibleIndex = Number(
@@ -116,7 +118,7 @@ test("graph wheel preserves selection; left click selects; modal blocks mouse", 
     await setup.mockMouse.click(30, 3);
     expect(app.state.cursorIndex()).toBe(visibleIndex);
     expect(app.state.detailFocused()).toBe(false);
-    await new Promise(resolve => setTimeout(resolve, 25));
+    await pause(25);
     await setup.renderOnce();
     mouseEnabled = false;
     const top = scrollbox.scrollTop;
@@ -128,7 +130,7 @@ test("graph wheel preserves selection; left click selects; modal blocks mouse", 
     expect(app.state.cursorIndex()).toBe(visibleIndex + 1);
 
     // Wheel pagination is viewport-driven, not selection-driven.
-    await new Promise(resolve => setTimeout(resolve, 25));
+    await pause(25);
     mouseEnabled = true;
     app.actions.setHasMore(true);
     const pointer = app.state.selectedCommit();
@@ -229,19 +231,19 @@ test("a failed history page waits for the cursor to move before trying again", a
   );
   try {
     for (let i = 0; i < 5; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.renderOnce();
     }
     expect(loads).toBe(1);
     expect(setup.captureCharFrame()).toContain("Could not load more history");
     app.actions.setCursorIndex(11);
     for (let i = 0; i < 5; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.renderOnce();
     }
     expect(loads).toBe(2);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -316,7 +318,7 @@ test("wide provider chips never squeeze the commit subject out at narrow widths"
     await setup.renderOnce();
     expect(setup.captureCharFrame()).toMatch(/Visible/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 /** One commit with these refs in a tight OpenShift row (wide provider counts, compact layout of 90 columns). */
@@ -443,7 +445,7 @@ test("a namespace that runs a commit the graph does not show is named at the end
   try {
     expect(setup.captureCharFrame()).toContain("Not in the graph: prod runs aaaaaaa");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -460,7 +462,7 @@ test("namespaces show next to the refs of the commit they run, in the OpenShift 
   try {
     expect(narrow.captureCharFrame()).toMatch(/ main {3}dev {3}\+\d {2}Visible/);
   } finally {
-    narrow.renderer.destroy();
+    await narrow.dispose();
   }
   const setup = await renderRefRow([{ name: "main", type: "branch", isCurrent: true }], {
     lane: { failCount: 0, runningCount: 0, unknownCount: 0, passCount: 1 },
@@ -479,7 +481,7 @@ test("namespaces show next to the refs of the commit they run, in the OpenShift 
     const dev = setup.captureSpans().lines[y]?.spans.find(span => span.text === " dev ");
     expect(dev?.bg).toEqual(RGBA.fromHex(createThemeState().theme().openShiftBg));
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -500,7 +502,7 @@ test("a pull request's chip is never shortened: a cut number reads as another, s
       expect(frame).not.toMatch(/PR #\d*…/);
       shown.push(frame.includes("PR #12345") ? "whole" : "folded");
     } finally {
-      setup.renderer.destroy();
+      await setup.dispose();
     }
   }
   // Tight, it folds (the checked-out branch keeps its shortened badge first); with room, it shows whole.
@@ -518,7 +520,7 @@ test("many long refs collapse into +N instead of squeezing the commit subject ou
     expect(setup.captureCharFrame()).toMatch(/Visible/);
     expect(setup.captureCharFrame()).toMatch(/\+\d/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -534,7 +536,7 @@ test("the checked-out branch stays visible when refs collapse into +N, even behi
     expect(frame).toMatch(/\+\d/);
     expect(frame).toMatch(/(?<![/\w])zz-curr/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -598,7 +600,7 @@ test("when not even one shortened ref fits, the checked-out branch stays, cut to
     // The checked-out branch keeps its badge, cut to 8 columns; the others fold into +3; the subject still shows.
     expect(frame).toMatch(/feature… +\+3 +VISIB/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -657,7 +659,7 @@ test("a subject that does not fit ends in …, measured in terminal columns (wid
     expect(row).not.toContain("END");
     expect(row).toMatch(/…\s+Author/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -702,19 +704,12 @@ test("a terminal made smaller keeps the selected commit on screen", async () => 
     await setup.flush();
     app.actions.setCursorIndex(39);
     app.actions.setScrollTargetIndex(39);
-    for (let i = 0; i < 5; i++) {
-      await Bun.sleep(20);
-      await setup.flush();
-    }
-    expect(setup.captureCharFrame()).toContain("Commit 39");
+    await waitForFrame(setup, "Commit 39");
     setup.resize(120, 20);
-    for (let i = 0; i < 5; i++) {
-      await Bun.sleep(20);
-      await setup.flush();
-    }
-    expect(setup.captureCharFrame()).toContain("Commit 39");
+    await settle(setup);
+    await waitForFrame(setup, "Commit 39");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -758,7 +753,7 @@ test("a left click on the graph's header focuses the graph, as a click on a row 
     await setup.mockMouse.click(x + 1, y);
     expect(focused).toBe(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -802,7 +797,7 @@ test("the graph's header lights up under the mouse while the details have the fo
     await setup.flush();
     expect(fg("Commit")).toEqual(RGBA.fromHex(t.foregroundMuted));
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -842,7 +837,8 @@ test("refs and the provider's names each show at most three badges, then a +N in
     await hover(0);
     expect(lines()[y + 2]).toMatch(/│ {2}v1\.2\.0 {3}origin\/main +│/);
     // What a click opens, muted below: they all open the Info tab.
-    expect(lines()[y + 3]).toContain("│ click to open the Info tab │");
+    expect(lines()[y + 3]).toMatch(/│ {20,}│/);
+    expect(lines()[y + 4]).toContain("│ click to open the Info tab │");
     // The row stays hovered under its badge.
     expect(spans().find(span => span.text.includes("Visible"))?.bg).toEqual(
       RGBA.fromHex(themes["catppuccin-mocha"].backgroundElement),
@@ -853,7 +849,7 @@ test("refs and the provider's names each show at most three badges, then a +N in
     await hover(1);
     expect(lines()[y + 2]).toMatch(/│ {2}qa {3}uat +│/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -877,7 +873,7 @@ test("a ref badge cut to the row's room shows its whole name under the mouse, in
     const tip = setup.captureSpans().lines[y + 2]?.spans.find(span => span.text === ` ${name} `)?.bg;
     expect(tip).toEqual(color);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -944,6 +940,6 @@ test("a double click on a row selects it and opens its details, as Enter; single
     await click("Commit 3"); // A third click starts over.
     expect(opened).toEqual([3]);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

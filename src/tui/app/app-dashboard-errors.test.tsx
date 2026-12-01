@@ -1,12 +1,12 @@
 import { expect, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
 import { CliRenderer } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import * as dashboardLoad from "../../adapters/dashboard/load";
 import * as config from "../../adapters/settings/config";
 import * as configWrite from "../../adapters/settings/config-write";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import type { CodepulseConfig } from "../../core/settings/config";
+import { testRender } from "../../testing/render";
 import { type AppActions, providerError, providerIdle } from "../context/state";
 import { createThemeState } from "../context/theme";
 import * as dataLoader from "../hooks/use-data-loader";
@@ -126,7 +126,7 @@ test("turning the dashboard off in the menu while it is shown goes back to Git",
   const { setup, dispose } = await launch({ startView: "dashboard" });
   try {
     await setup.flush();
-    expect(setup.captureCharFrame()).toMatch(/Graph\s+Commit\s+Branch\s+Time\s+Event/);
+    expect(setup.captureCharFrame()).toMatch(/Provider\s+Branch\s+Event\s+Commit\s+Time/);
     setup.mockInput.pressKey("m");
     await setup.flush();
     for (let step = 0; step < 6 && !setup.captureCharFrame().includes("Time window"); step++) {
@@ -147,6 +147,30 @@ test("turning the dashboard off in the menu while it is shown goes back to Git",
       expect.objectContaining({ dashboard: expect.objectContaining({ enabled: false }) }),
       repo,
     );
+  } finally {
+    await dispose();
+  }
+});
+
+test("p lists the next mode on the Dashboard and saves it for the repository; m still opens the menu", async () => {
+  const { setup, dispose } = await launch({ startView: "dashboard" });
+  try {
+    await setup.flush();
+    setup.mockInput.pressKey("p");
+    await setup.flush();
+    expect(configWrite.writeConfig).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dashboard: expect.objectContaining({ mode: "problems first" }) }),
+      repo,
+    );
+    setup.mockInput.pressKey("p");
+    await setup.flush();
+    expect(configWrite.writeConfig).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dashboard: expect.objectContaining({ mode: "problems only" }) }),
+      repo,
+    );
+    setup.mockInput.pressKey("m");
+    await setup.flush();
+    expect(setup.captureCharFrame()).toMatch(/Menu\s+esc close/);
   } finally {
     await dispose();
   }

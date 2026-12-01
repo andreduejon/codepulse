@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
 import type { JSX } from "solid-js";
 import type { GraphBadge } from "../../core/provider-model";
 import type { SnykScanResult } from "../../core/snyk/types";
+import { testRender } from "../../testing/render";
 import { HoverTipHost } from "../components/hover-tip";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { JENKINS_GRAPH_COLUMNS } from "./jenkins/module";
@@ -67,7 +67,7 @@ test("GitHub's run counts say what they count, and the last run its date and tim
     expect(await hover(" 2 ")).toContain(" 2 failed   1 running   3 cancelled or skipped   4 passed ");
     expect(await hover("Sep")).toContain("│ 11. Sep 2026 13:26 │");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -76,7 +76,7 @@ test("Jenkins names its grey count as its legend does: aborted or skipped (not b
   try {
     expect(await hover(" 1 ")).toContain(" 1 failed   2 aborted or skipped ");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -92,7 +92,7 @@ test("OpenShift's resource and event counts say what they count", async () => {
     expect(await hover(" 1 ")).toContain(" 1 failing   2 in progress   3 ok   4 only in the cache ");
     expect(await hover(" 5 ")).toContain(" 5 failures   6 warnings   7 normal   8 only in the cache ");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -108,7 +108,7 @@ test("Snyk's severity counts name their severity, and the last scan its date and
     expect(await hover("C1")).toContain(" 1 critical   3 high   0 medium   0 low ");
     expect(await hover("Sep")).toContain("│ 11. Sep 2026 13:26 │");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -124,7 +124,7 @@ test("a count column a click opens shows it under the mouse, 20% lighter; one th
       expect(line()).toContain(" 2 ");
       return { before, after: bg() };
     } finally {
-      setup.renderer.destroy();
+      await setup.dispose();
     }
   };
   const opening = await bgUnder(ciGraphColumns("cancelled", "github-actions"));

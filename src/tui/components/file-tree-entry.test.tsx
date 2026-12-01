@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
+import { testRender } from "../../testing/render";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { FileTreeEntry } from "./file-tree-entry";
 import { HoverTipHost } from "./hover-tip";
@@ -41,12 +41,12 @@ test("a file's cut name in the Files tab shows whole under the mouse; one that f
   try {
     expect(cut.captureCharFrame()).toContain(`│ ${NAME} │`);
   } finally {
-    cut.renderer.destroy();
+    await cut.dispose();
   }
   const fits = await render("cart.ts", 24);
   try {
     expect(fits.captureCharFrame()).not.toContain("│ cart.ts │");
   } finally {
-    fits.renderer.destroy();
+    await fits.dispose();
   }
 });

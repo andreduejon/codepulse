@@ -4,6 +4,56 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-01
+
+### Added
+
+- Snyk scans the working tree before you commit: in the Snyk view the
+  uncommitted node has **Scan working tree**. It scans the files as they are now,
+  new ones too, in a snapshot that leaves your index, files and branch alone, and
+  marks what your change adds as `new` against HEAD. Only when asked; never
+  cached, and dropped once a dependency file's contents or HEAD change.
+
+### Fixed
+
+- Jenkins: a finished build of a branch whose branch was merged and deleted no
+  longer disappears. Jenkins stops listing the deleted branch's job, and every
+  fetch removed its builds, so they showed from the cache and vanished when the
+  fetch ended. Only a build still running there, and the builds of a job taken
+  out of the settings, go.
+
+### Changed
+
+- The Dashboard reads by importance: the provider, the branch, what happened,
+  then its commit and time. No graph column and no knots: on the selected row the
+  provider is its tab's badge and the branch its badge in the graph, muted words
+  on the others, and only a day starts a new group. Menu → Providers → Dashboard → Knot size is
+  gone; a saved one is ignored, and the next save takes it out.
+- The Dashboard has modes where the graph's are: `most recent`, `problems first`
+  (each day's failures, warnings, running builds and Snyk scans that found
+  something or were incomplete first) and `problems only`.
+  A click on one, or `p` for the next; saved per repository. The provider
+  badges moved beside the event count.
+- A tooltip's muted `click to open …` line sits after an empty line, apart from
+  what the tooltip says; a tooltip with only that line has none.
+
+### Refactored
+
+- Biome 2.6: its config migrated, and two `x >= 0 ? x : 0` became
+  `Math.max(x, 0)` as its new rule asks.
+- CI runs the tests on all six runners the release builds on, Windows and Linux
+  ARM64 included; the Release waits for that CI to pass on the tagged commit
+  instead of testing again.
+- Tests wait for what they expect instead of sleeping a fixed time
+  (`src/testing/wait.ts`), and a check refuses new fixed sleeps.
+- Every UI test waits until its screen is closed before the next one opens
+  (`await setup.dispose()`); a test that leaves one open fails.
+- CI runs lint and types once and the tests on the six runners side by side; the
+  installer checks only when a change touches the installers (and at every
+  release), and a newer push to a branch cancels the older run.
+- A flake hunt run by hand before a release: the suite five times on Windows
+  ARM64, listing every test that failed at least once.
+
 ## [0.21.0] - 2026-11-30
 
 ### Added

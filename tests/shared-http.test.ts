@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, mock, test } from "bun:test";
 import { fetchWithRetry, runLimited } from "../src/adapters/http";
 import { isAbortError } from "../src/core/abort";
 import { clearDebugEvents, getDebugEvents } from "../src/core/debug-events";
+import { pause, waitFor } from "../src/testing/wait";
 
 const originalFetch = globalThis.fetch;
 
@@ -59,7 +60,7 @@ describe("shared HTTP", () => {
       { signal: ctrl.signal },
       { timeoutMs: 1000, attempts: 3, retryDelayMs: 50, timeoutMessage: "timed out" },
     );
-    await new Promise(resolve => setTimeout(resolve, 5));
+    await pause(5);
     ctrl.abort();
     await expect(pending).rejects.toThrow();
     expect(calls).toBe(1);
@@ -112,7 +113,7 @@ describe("the response body", () => {
         return new Response(
           new ReadableStream({
             async pull(controller) {
-              await Bun.sleep(80);
+              await pause(80);
               controller.enqueue(new TextEncoder().encode(`chunk ${sent} `));
               if (++sent === 6) controller.close();
             },
@@ -164,7 +165,7 @@ describe("the response body", () => {
     cancelled = 0;
     const res = await fetchWithRetry(url("/retry"), {}, { ...options, attempts: 2, timeoutMs: 60_000 });
     expect(await res.text()).toBe("ok");
-    for (let i = 0; i < 50 && cancelled === 0; i++) await Bun.sleep(10);
+    await waitFor(() => cancelled > 0);
     expect(cancelled).toBe(1);
   });
 

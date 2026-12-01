@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { SNYK_BANNER } from "../../core/snyk/banner";
 import type { SnykDependencyGraph, SnykScanResult } from "../../core/snyk/types";
+import { pause, waitFor } from "../../testing/wait";
 import { closeProviderCaches } from "../cache/sha-sqlite-cache";
 import { SnykCache } from "./cache";
 import {
@@ -25,8 +26,9 @@ afterEach(async () => {
     closeProviderCaches(path);
     closeProviderCaches(join(path, "cache"));
   }
+  // Windows keeps a file locked a moment after the fake Snyk that used it exits (ARM64 longer): up to 5 s.
   await Promise.all(
-    roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })),
+    roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
   );
 });
 
@@ -77,16 +79,8 @@ async function fakeSnyk(binPath: string, script: string, local = false): Promise
 }
 
 async function waitForFile(path: string): Promise<string> {
-  const deadline = Date.now() + 5000;
-  while (Date.now() < deadline) {
-    try {
-      return await readFile(path, "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      await Bun.sleep(20);
-    }
-  }
-  throw new Error(`Timed out waiting for ${path}`);
+  const read = await waitFor(async () => ({ text: await readFile(path, "utf8") }), { what: path });
+  return read.text;
 }
 
 function dependencyGraph(packageManager = "yarn", target = "yarn.lock"): string {
@@ -1261,7 +1255,7 @@ setInterval(() => {}, 1000);
       }
       // The runner must finish tree cleanup before scanSnykCommit reaches here.
       const before = await readFile(heartbeat, "utf8");
-      await Bun.sleep(100);
+      await pause(100);
       cleanupHeartbeat = { before, after: await readFile(heartbeat, "utf8") };
       return { stdout: "", exitCode: 0 };
     };

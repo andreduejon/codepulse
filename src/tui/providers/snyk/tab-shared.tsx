@@ -16,6 +16,8 @@ export interface SnykDetailTabProps {
   loading?: boolean;
   /** Snyk cannot scan (disabled token, setup missing): Scan is muted and left out of the cursor order. */
   unavailable?: boolean;
+  /** The uncommitted node's: it scans the working tree as it is now, not a commit. */
+  workingTree?: boolean;
   navRef?: DetailNavRef;
   detailCursorIndex: () => number;
   detailFocused: () => boolean;
@@ -32,6 +34,10 @@ export interface SnykDetailTabProps {
   /** False once another tab is selected, so its cursor reset is not recorded. */
   active?: () => boolean;
 }
+
+/** The scan row's label: `Scan commit`, `Rescan working tree`. */
+export const scanLabel = (props: Pick<SnykDetailTabProps, "scan" | "workingTree">) =>
+  `${props.scan ? "Rescan" : "Scan"} ${props.workingTree ? "working tree" : "commit"}`;
 
 /** `sha:scannedAt`: a rescan of the same commit is another scan. */
 export const snykScanIdentity = (scan: SnykScanResult | null) => (scan ? `${scan.sha}:${scan.scannedAt}` : "");

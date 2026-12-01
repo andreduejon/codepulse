@@ -11,6 +11,7 @@ import type {
   OpenShiftResource,
   OpenShiftWatchResult,
 } from "../../../core/openshift/types";
+import { eventually, pause, settle, waitFor } from "../../../testing/wait";
 import { createAppState } from "../../context/state";
 import {
   commitDataFromCacheEntry,
@@ -198,10 +199,25 @@ function mountOpenShift(
   };
 }
 
+type Mounted = ReturnType<typeof mountOpenShift>;
+
+/** Until OpenShift fetches nothing (no activity: the build inventory and the live list read), and that has run. */
+async function idle(mounted: Mounted) {
+  await settle();
+  await waitFor(() => !mounted.state.providers.get("openshift")?.activity?.());
+  await settle();
+}
+
+/** Until the mount's first fetch is done: `watches` live watches started, the lists read. */
+async function started(mounted: Mounted, watches = 1) {
+  await waitFor(() => mounted.watches.length >= watches);
+  await idle(mounted);
+}
+
 describe("OpenShift suspension", () => {
   test("preserves memory and badges, stops watches/cache probes, and rejects old watch events after resume", async () => {
     const mounted = mountOpenShift();
-    await Bun.sleep(0);
+    await settle();
     const { openShift, state, setSuspended, watches } = mounted;
     expect(watches).toHaveLength(1);
     await openShift.fetchCommitDataForSHA(SHA);
@@ -226,11 +242,11 @@ describe("OpenShift suspension", () => {
     expect(mounted.live).toHaveBeenCalledTimes(1);
 
     setSuspended(false);
-    await Bun.sleep(0);
+    await settle();
     expect(watches).toHaveLength(2);
     watches[0].onEvent({ type: "DELETED", object: { kind: "Pod", metadata: { name: "app", namespace: "ns" } } });
     watches[0].resolve("end");
-    await Bun.sleep(0);
+    await settle();
     expect(openShift.getCommitData(SHA)?.namespaces[0].pods).toHaveLength(1);
     expect(openShift.liveAge()).toBe("live");
   });
@@ -241,7 +257,7 @@ describe("OpenShift suspension", () => {
     openShift.invalidate();
     await openShift.refresh();
     await openShift.fetchCommitDataForSHA(SHA, true);
-    await Bun.sleep(0);
+    await settle();
     expect(mounted.cachePeek).not.toHaveBeenCalled();
     expect(mounted.cacheRead).not.toHaveBeenCalled();
     expect(mounted.cacheWrite).not.toHaveBeenCalled();
@@ -249,8 +265,9 @@ describe("OpenShift suspension", () => {
     expect(mounted.inventory).not.toHaveBeenCalled();
     expect(mounted.live).not.toHaveBeenCalled();
     setSuspended(false);
-    // Long enough for a second fetch queued behind the first (the view's and the load's) to run too.
-    await Bun.sleep(50);
+    // Also a second fetch queued behind the first (the view's and the load's), if there were one.
+    await waitFor(() => mounted.openShift.getCommitData(SHA));
+    await idle(mounted);
     expect(mounted.cachePeek).toHaveBeenCalledTimes(1);
     expect(mounted.inventory).toHaveBeenCalledTimes(1);
     expect(openShift.getCommitData(SHA)).not.toBeNull();
@@ -258,7 +275,7 @@ describe("OpenShift suspension", () => {
 
   test("a pre-suspension log completion cannot write cache after resume", async () => {
     const mounted = mountOpenShift();
-    await Bun.sleep(0);
+    await settle();
     let resolve!: (value: string) => void;
     let signal: AbortSignal | undefined;
     const log = spyOn(api, "fetchOpenShiftBuildLog").mockImplementation(
@@ -281,7 +298,7 @@ describe("OpenShift suspension", () => {
 
   test("a late inventory response cannot publish or persist after resume", async () => {
     const mounted = mountOpenShift();
-    await Bun.sleep(0);
+    await settle();
     let resolve!: (value: Awaited<ReturnType<typeof api.fetchOpenShiftInventory>>) => void;
     mounted.inventory.mockImplementationOnce(
       () =>
@@ -290,10 +307,10 @@ describe("OpenShift suspension", () => {
         }),
     );
     const pending = mounted.openShift.refresh();
-    await Bun.sleep(0);
+    await settle();
     mounted.setSuspended(true);
     mounted.setSuspended(false);
-    await Bun.sleep(0);
+    await settle();
     const writes = mounted.cacheSave.mock.calls.length;
     const watches = mounted.live.mock.calls.length;
     resolve({
@@ -322,23 +339,19 @@ describe("OpenShift cache below the fetch depth", () => {
       older: [...newer, older],
       cached: [{ sha: older, builds: [olderBuild] }],
     });
-    const settle = async () => {
-      for (let i = 0; i < 100 && !mounted.state.graphBadges().has(older); i++) await Bun.sleep(5);
-    };
-    await settle();
+    await waitFor(() => mounted.state.graphBadges().has(older));
     expect(mounted.state.graphBadges().has(older)).toBe(true);
     expect(mounted.openShift.getCommitData(older)?.namespaces[0].builds.map(b => b.name)).toEqual(["app-0"]);
     // The cluster did not list it (the inventory asks for the window only): shown as `(cached)`.
     expect(mounted.openShift.getCommitData(older)?.namespaces[0].builds[0].cacheOnly).toBe(true);
     // A cached Build the cluster lists again is fresh, not `(cached)`.
-    for (let i = 0; i < 100 && mounted.openShift.getCommitData(SHA)?.namespaces[0].builds[0].cacheOnly; i++)
-      await Bun.sleep(5);
+    await waitFor(() => mounted.openShift.getCommitData(SHA)?.namespaces[0].builds[0].cacheOnly === undefined);
     expect(mounted.openShift.getCommitData(SHA)?.namespaces[0].builds[0].cacheOnly).toBeUndefined();
     // Shown, not read: showing an older commit does not count as a use for eviction.
     expect(mounted.cacheRead.mock.calls.some(call => call[1] === older)).toBe(false);
     // The build inventory covers only the window; a refresh keeps the older commit.
     await mounted.openShift.refresh();
-    await Bun.sleep(5);
+    await idle(mounted);
     expect(mounted.state.graphBadges().has(older)).toBe(true);
     expect(mounted.openShift.getCommitData(older)?.namespaces[0].builds.map(b => b.name)).toEqual(["app-0"]);
   });
@@ -362,7 +375,7 @@ describe("OpenShift live in namespace", () => {
       older: [...newer, older],
       listedResources: [deployment("api", older, "pass"), deployment("api-next", SHA, "running")],
     });
-    for (let i = 0; i < 100 && !mounted.state.graphBadges().get(older)?.namespaces; i++) await Bun.sleep(5);
+    await waitFor(() => mounted.state.graphBadges().get(older)?.namespaces);
     expect(mounted.state.graphBadges().get(older)?.namespaces).toEqual([{ namespace: "ns", state: "live" }]);
     expect(mounted.state.graphBadges().get(SHA)?.namespaces).toEqual([{ namespace: "ns", state: "rolling" }]);
   });
@@ -384,10 +397,10 @@ describe("OpenShift live list before the build list", () => {
       inventoryGate,
     });
     // The live list lands first: its watches start while the build list is still on its way.
-    for (let i = 0; i < 100 && mounted.watches.length === 0; i++) await Bun.sleep(5);
+    await waitFor(() => mounted.watches.length > 0);
     expect(mounted.watches.length).toBeGreaterThan(0);
     releaseInventory();
-    for (let i = 0; i < 100 && !mounted.state.graphBadges().get(other); i++) await Bun.sleep(5);
+    await waitFor(() => mounted.state.graphBadges().get(other));
     // The Build from the build list and the Pod from the live list, without selecting the commit first.
     expect(mounted.state.graphBadges().get(other)?.resourceCount).toBe(2);
   });
@@ -413,15 +426,15 @@ describe("OpenShift cache below the fetch depth, saving", () => {
       failures: [],
       successfulRequests: 1,
     });
-    for (let i = 0; i < 100 && !mounted.state.graphBadges().has(older); i++) await Bun.sleep(5);
+    await waitFor(() => mounted.state.graphBadges().has(older));
     const savedOlder = () => mounted.cacheSave.mock.calls.some(call => call[1].some(item => item.sha === older));
     await mounted.openShift.refresh();
-    await Bun.sleep(5);
+    await idle(mounted);
     // Only shown: saving it again on every refresh would mark it as used.
     expect(savedOlder()).toBe(false);
     await mounted.openShift.fetchCommitDataForSHA(older);
     await mounted.openShift.refresh();
-    await Bun.sleep(5);
+    await idle(mounted);
     expect(savedOlder()).toBe(true);
   });
 });
@@ -440,12 +453,12 @@ describe("OpenShift live list failures", () => {
 
   test("a live list where every request failed keeps the visible workloads and reports the error", async () => {
     const mounted = mountOpenShift();
-    await Bun.sleep(0);
+    await settle();
     await mounted.openShift.fetchCommitDataForSHA(SHA);
     expect(pods(mounted)).toHaveLength(1);
     mounted.live.mockResolvedValueOnce(failedList(0, OPENSHIFT_BANNER.inventoryFailed));
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    for (let i = 0; i < 20 && mounted.state.providerStatusFor("openshift").kind !== "error"; i++) await Bun.sleep(5);
+    await waitFor(() => mounted.state.providerStatusFor("openshift").kind === "error");
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "error",
       message: OPENSHIFT_BANNER.inventoryFailed,
@@ -455,12 +468,12 @@ describe("OpenShift live list failures", () => {
 
   test("a partially failed live list keeps the failed kind's workloads and shows a warning", async () => {
     const mounted = mountOpenShift();
-    await Bun.sleep(0);
+    await settle();
     await mounted.openShift.fetchCommitDataForSHA(SHA);
     expect(pods(mounted)).toHaveLength(1);
     mounted.live.mockResolvedValueOnce(failedList(2, OPENSHIFT_BANNER.inventoryPartial));
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    for (let i = 0; i < 20 && mounted.state.providerStatusFor("openshift").kind !== "warning"; i++) await Bun.sleep(5);
+    await waitFor(() => mounted.state.providerStatusFor("openshift").kind === "warning");
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "warning",
       message: OPENSHIFT_BANNER.inventoryPartial,
@@ -473,7 +486,7 @@ describe("OpenShift live list recovery", () => {
   test("a later successful live list clears the warning its own partial failure set", async () => {
     const mounted = mountOpenShift();
     // Let the mount's build inventory settle first, so only live lists change the status below.
-    await Bun.sleep(30);
+    await started(mounted);
     await mounted.openShift.fetchCommitDataForSHA(SHA);
     mounted.live.mockResolvedValueOnce({
       resources: [],
@@ -484,16 +497,16 @@ describe("OpenShift live list recovery", () => {
       resourceVersions: new Map(),
     });
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    for (let i = 0; i < 20 && mounted.state.providerStatusFor("openshift").kind !== "warning"; i++) await Bun.sleep(5);
+    await waitFor(() => mounted.state.providerStatusFor("openshift").kind === "warning");
     expect(mounted.state.providerStatusFor("openshift").kind).toBe("warning");
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    await Bun.sleep(30);
+    await eventually(() => expect(mounted.state.providerStatusFor("openshift").kind).toBe("idle"));
     expect(mounted.state.providerStatusFor("openshift").kind).toBe("idle");
   });
 
   test("a successful live list does not clear an error from the build inventory", async () => {
     const mounted = mountOpenShift();
-    await Bun.sleep(30);
+    await started(mounted);
     // Reload: the inventory fails, then the live list (restarted by the same reload) succeeds.
     mounted.inventory.mockResolvedValueOnce({
       data: new Map(),
@@ -502,7 +515,8 @@ describe("OpenShift live list recovery", () => {
       successfulRequests: 0,
     });
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    await Bun.sleep(40);
+    await waitFor(() => mounted.live.mock.calls.length > 1);
+    await idle(mounted);
     expect(mounted.live.mock.calls.length).toBeGreaterThan(1);
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "error",
@@ -514,7 +528,7 @@ describe("OpenShift live list recovery", () => {
 describe("OpenShift expired token", () => {
   test("a 401 stops automatic live requests until Reload commit retries", async () => {
     const mounted = mountOpenShift();
-    await Bun.sleep(0);
+    await settle();
     const expired: OpenShiftListedInventory = {
       resources: [],
       controllers: [],
@@ -526,16 +540,16 @@ describe("OpenShift expired token", () => {
     };
     mounted.live.mockResolvedValueOnce(expired);
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    for (let i = 0; i < 20 && mounted.state.providerStatusFor("openshift").kind !== "error"; i++) await Bun.sleep(5);
+    await waitFor(() => mounted.state.providerStatusFor("openshift").kind === "error");
     expect(mounted.state.providerStatusFor("openshift").kind).toBe("error");
     const calls = mounted.live.mock.calls.length;
     // Leaving and re-entering the view is automatic: no new live list while frozen.
     mounted.actions.setActiveProviderView("git");
     mounted.actions.setActiveProviderView("openshift");
-    await Bun.sleep(10);
+    await pause(10);
     expect(mounted.live.mock.calls.length).toBe(calls);
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    for (let i = 0; i < 20 && mounted.live.mock.calls.length === calls; i++) await Bun.sleep(5);
+    await waitFor(() => mounted.live.mock.calls.length !== calls);
     expect(mounted.live.mock.calls.length).toBe(calls + 1);
   });
 });
@@ -543,9 +557,9 @@ describe("OpenShift expired token", () => {
 describe("OpenShift without setup", () => {
   test("a forced Reload without a token does not look busy forever", async () => {
     const mounted = mountOpenShift(false, false);
-    await Bun.sleep(0);
+    await settle();
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    await Bun.sleep(10);
+    await idle(mounted);
     expect(mounted.openShift.isLoading(SHA)).toBe(false);
     expect(mounted.state.providers.get("openshift")?.activity?.() ?? null).toBeNull();
   });
@@ -564,14 +578,15 @@ describe("OpenShift auth recovery", () => {
 
   test("Reload commit after a live 401 also reloads the build inventory and clears the expired banner", async () => {
     const mounted = mountOpenShift();
-    await Bun.sleep(30);
+    await started(mounted);
     mounted.live.mockResolvedValueOnce(expiredList);
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    for (let i = 0; i < 20 && mounted.state.providerStatusFor("openshift").kind !== "error"; i++) await Bun.sleep(5);
+    await waitFor(() => mounted.state.providerStatusFor("openshift").kind === "error");
     expect(mounted.state.providerStatusFor("openshift").kind).toBe("error");
     const inventoryCalls = mounted.inventory.mock.calls.length;
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    await Bun.sleep(40);
+    await waitFor(() => mounted.inventory.mock.calls.length > inventoryCalls);
+    await idle(mounted);
     expect(mounted.inventory.mock.calls.length).toBeGreaterThan(inventoryCalls);
     expect(mounted.state.providerStatusFor("openshift").kind).toBe("idle");
   });
@@ -586,7 +601,8 @@ describe("OpenShift auth recovery", () => {
       failures: [],
       successfulRequests: 0,
     });
-    await Bun.sleep(40);
+    await waitFor(() => mounted.watches.length > 0);
+    await idle(mounted);
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "error",
       message: OPENSHIFT_BANNER.tokenExpired,
@@ -597,11 +613,11 @@ describe("OpenShift auth recovery", () => {
 
   test("a recovered live list does not clear an inventory error that happens to use the same words", async () => {
     const mounted = mountOpenShift();
-    await Bun.sleep(30);
+    await started(mounted);
     // 1. The live list fails with inventoryFailed: that status is the live list's own.
     mounted.live.mockResolvedValueOnce({ ...expiredList, error: OPENSHIFT_BANNER.inventoryFailed });
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    await Bun.sleep(40);
+    await idle(mounted);
     // 2. Reload: the inventory fails with the same words, then the live list recovers.
     mounted.inventory.mockResolvedValueOnce({
       data: new Map(),
@@ -610,7 +626,7 @@ describe("OpenShift auth recovery", () => {
       successfulRequests: 0,
     });
     await mounted.openShift.fetchCommitDataForSHA(SHA, true);
-    await Bun.sleep(40);
+    await idle(mounted);
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "error",
       message: OPENSHIFT_BANNER.inventoryFailed,
@@ -638,17 +654,17 @@ describe("OpenShift auth recovery across inventory and live list", () => {
       await gate;
       return fine;
     });
-    await Bun.sleep(30);
+    await waitFor(() => mounted.watches.length > 0);
     expect(mounted.watches.length).toBeGreaterThan(0);
     // The live watches hit a 401 while the first inventory is still out.
     for (const watch of mounted.watches) watch.resolve("auth");
-    await Bun.sleep(10);
+    await waitFor(() => mounted.state.providerStatusFor("openshift").kind === "error");
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "error",
       message: OPENSHIFT_BANNER.tokenExpired,
     });
     release();
-    await Bun.sleep(30);
+    await idle(mounted);
     // Live requests stay frozen, so the banner must stay until a retry.
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "error",
@@ -658,24 +674,25 @@ describe("OpenShift auth recovery across inventory and live list", () => {
 
   test("one of three watches ending ends the others, and the list is read again before they start over", async () => {
     const mounted = mountOpenShift(false, true, { watchKinds: ["Pod", "Deployment", "DeploymentConfig"] });
-    await Bun.sleep(30);
+    await started(mounted, 3);
     expect(mounted.watches).toHaveLength(3);
     const lists = mounted.live.mock.calls.length;
     mounted.watches[0].resolve("end");
-    await Bun.sleep(10);
+    await waitFor(() => mounted.watches.slice(1).every(watch => watch.signal.aborted));
     expect(mounted.watches.slice(1).every(watch => watch.signal.aborted)).toBe(true);
     for (const watch of mounted.watches.slice(1)) watch.resolve("end");
-    await Bun.sleep(1100);
+    await waitFor(() => mounted.watches.length >= 6);
+    await idle(mounted);
     expect(mounted.live.mock.calls.length).toBe(lists + 1);
     expect(mounted.watches).toHaveLength(6);
   });
 
   test("one of three watches failing (a reset connection) stops the others too, and their late events change nothing", async () => {
     const mounted = mountOpenShift(false, true, { watchKinds: ["Pod", "Deployment", "DeploymentConfig"] });
-    await Bun.sleep(30);
+    await started(mounted, 3);
     expect(mounted.watches).toHaveLength(3);
     mounted.watches[0].reject(new Error("socket hang up"));
-    await Bun.sleep(10);
+    await waitFor(() => mounted.watches.slice(1).every(watch => watch.signal.aborted));
     expect(mounted.watches.slice(1).every(watch => watch.signal.aborted)).toBe(true);
     // A late event from a stopped watch: the Pod stays.
     mounted.watches[1].onEvent({
@@ -684,17 +701,18 @@ describe("OpenShift auth recovery across inventory and live list", () => {
     });
     expect(mounted.openShift.getCommitData(SHA)?.namespaces[0].pods).toHaveLength(1);
     for (const watch of mounted.watches.slice(1)) watch.resolve("end");
-    await Bun.sleep(1100);
+    await waitFor(() => mounted.watches.length >= 6);
+    await idle(mounted);
     // One new session: three watches more, not six.
     expect(mounted.watches).toHaveLength(6);
   });
 
   test("one of three watches refused is said at once; the others go on, and it is not asked again", async () => {
     const mounted = mountOpenShift(false, true, { watchKinds: ["Pod", "Deployment", "DeploymentConfig"] });
-    await Bun.sleep(30);
+    await started(mounted, 3);
     expect(mounted.watches).toHaveLength(3);
     mounted.watches[1].resolve("forbidden");
-    await Bun.sleep(10);
+    await waitFor(() => mounted.state.providerStatusFor("openshift").kind === "warning");
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "warning",
       message: OPENSHIFT_BANNER.watchDenied,
@@ -703,7 +721,8 @@ describe("OpenShift auth recovery across inventory and live list", () => {
     // Another one ends: the list is read again, the refused watch stays out and its warning stays.
     mounted.watches[0].resolve("end");
     mounted.watches[2].resolve("end");
-    await Bun.sleep(1100);
+    await waitFor(() => mounted.watches.length >= 5);
+    await idle(mounted);
     expect(mounted.watches).toHaveLength(5);
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "warning",
@@ -719,17 +738,17 @@ describe("OpenShift auth recovery across inventory and live list", () => {
       await gate;
       return fine;
     });
-    await Bun.sleep(30);
+    await waitFor(() => mounted.watches.length > 0);
     expect(mounted.watches.length).toBeGreaterThan(0);
     // The cluster lists but does not watch, while the first inventory is still out.
     for (const watch of mounted.watches) watch.resolve("forbidden");
-    await Bun.sleep(10);
+    await waitFor(() => mounted.state.providerStatusFor("openshift").kind === "warning");
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "warning",
       message: OPENSHIFT_BANNER.watchDenied,
     });
     release();
-    await Bun.sleep(30);
+    await idle(mounted);
     // The watches stay stopped, so the data can go stale: the warning must stay until a reload.
     expect(mounted.state.providerStatusFor("openshift")).toEqual({
       kind: "warning",
@@ -745,19 +764,19 @@ describe("OpenShift auth recovery across inventory and live list", () => {
       await gate;
       return fine;
     });
-    await Bun.sleep(30);
+    await waitFor(() => mounted.watches.length > 0);
     // Leave and come back while the first inventory is out: the view entry queues another first fetch, and the
     // live list it restarts answers 401.
     mounted.live.mockResolvedValueOnce(expiredList);
     mounted.actions.setActiveProviderView("git");
     mounted.actions.setActiveProviderView("openshift");
-    await Bun.sleep(20);
+    await waitFor(() => mounted.state.providerStatusFor("openshift").kind === "error");
     expect(mounted.state.providerStatusFor("openshift").kind).toBe("error");
     const liveCalls = mounted.live.mock.calls.length;
     const reload = mounted.openShift.fetchCommitDataForSHA(SHA, true);
     release();
     await reload;
-    await Bun.sleep(40);
+    await idle(mounted);
     expect(mounted.live.mock.calls.length).toBeGreaterThan(liveCalls);
     expect(mounted.openShift.liveAge()).toBe("live");
   });
@@ -766,7 +785,7 @@ describe("OpenShift auth recovery across inventory and live list", () => {
 describe("OpenShift object refresh", () => {
   test("a forced object load asks the API instead of returning the embedded snapshot", async () => {
     const mounted = mountOpenShift();
-    await Bun.sleep(30);
+    await started(mounted);
     const fetchObject = spyOn(api, "fetchOpenShiftObject").mockResolvedValue({ fresh: true });
     cleanup.push(() => fetchObject.mockRestore());
     const resource = { ...pod, object: { old: true } };
@@ -1052,20 +1071,19 @@ describe("OpenShift live list on the dashboard", () => {
     const mounted = mountOpenShift();
     mounted.actions.setActiveProviderView("git");
     mounted.actions.setActiveProviderView("dashboard");
-    for (let i = 0; i < 100 && mounted.live.mock.calls.length === 0; i++) await Bun.sleep(5);
+    await waitFor(() => mounted.live.mock.calls.length > 0);
     expect(mounted.live).toHaveBeenCalled();
-    for (let i = 0; i < 100 && !mounted.openShift.getCommitData(SHA)?.namespaces[0]?.pods.length; i++)
-      await Bun.sleep(5);
+    await waitFor(() => mounted.openShift.getCommitData(SHA)?.namespaces[0]?.pods.length);
     expect(mounted.openShift.getCommitData(SHA)?.namespaces[0]?.pods.map(resource => resource.name)).toEqual(["app"]);
 
     // To the OpenShift view: the same session goes on (no second list).
     const lists = mounted.live.mock.calls.length;
     mounted.actions.setActiveProviderView("openshift");
-    await Bun.sleep(20);
+    await pause(20);
     expect(mounted.live.mock.calls.length).toBe(lists);
     // Another view: the watches stop.
     mounted.actions.setActiveProviderView("git");
-    await Bun.sleep(20);
+    await waitFor(() => mounted.watches.every(watch => watch.signal.aborted));
     expect(mounted.watches.every(watch => watch.signal.aborted)).toBe(true);
   });
 });
@@ -1079,11 +1097,11 @@ describe("OpenShift build list once the repository loads", () => {
     const mounted = mountOpenShift(true, true, { inventoryGate });
     mounted.actions.setActiveProviderView("git");
     mounted.setSuspended(false);
-    for (let i = 0; i < 100 && mounted.inventory.mock.calls.length === 0; i++) await Bun.sleep(5);
+    await waitFor(() => mounted.inventory.mock.calls.length > 0);
     expect(mounted.inventory).toHaveBeenCalledTimes(1);
     mounted.actions.setActiveProviderView("dashboard");
     release();
-    await Bun.sleep(50);
+    await idle(mounted);
     expect(mounted.inventory).toHaveBeenCalledTimes(1);
     expect(mounted.cachePeek).toHaveBeenCalledTimes(1);
   });

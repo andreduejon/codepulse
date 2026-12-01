@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { RGBA } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
+import { testRender } from "../../testing/render";
 import type { TabNotice } from "../app/app-tab-notice";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
@@ -70,6 +70,6 @@ test("the tab notice is pinned under the tab content and closes with its cross",
     expect(dismiss).toHaveBeenCalledTimes(1);
     expect(setup.captureCharFrame()).not.toContain("1 project failed");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

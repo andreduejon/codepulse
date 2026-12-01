@@ -1,7 +1,6 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { InputRenderable, type Renderable, RGBA, ScrollBoxRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import * as config from "../../../adapters/settings/config";
 import * as configWrite from "../../../adapters/settings/config-write";
@@ -10,6 +9,7 @@ import type { JenkinsSettings as JenkinsMenuConfig } from "../../../core/jenkins
 import type { OpenShiftSettings as OpenShiftMenuConfig } from "../../../core/openshift/definition";
 import type { ConfigInfo } from "../../../core/settings/config";
 import type { SnykSettings as SnykMenuConfig } from "../../../core/snyk/service";
+import { testRender } from "../../../testing/render";
 import type { RepoSettings } from "../../app/repo-settings";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";

@@ -6,6 +6,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { waitFor } from "../../src/testing/wait";
 import { parseDemoOptions } from "./options";
 import { buildWorld, installFakeCli } from "./world";
 
@@ -46,6 +47,13 @@ function spawnDemo(args: string[], env: Record<string, string>) {
   });
 }
 
+/** A play that failed says which step and why, with its screen: the test shows that, not only the exit code. */
+function played(result: { stdout: string; stderr: string; code: number }): void {
+  if (result.code === 0) return;
+  const failed = result.stdout.indexOf("=== failed");
+  throw new Error(`The play failed:\n${failed >= 0 ? result.stdout.slice(failed) : result.stdout}\n${result.stderr}`);
+}
+
 async function demo(args: string[], env: Record<string, string>) {
   const child = spawnDemo(args, env);
   const [stdout, stderr, code] = await Promise.all([
@@ -63,10 +71,11 @@ function contents(root: string): string[] {
   );
 }
 
+// Each detail is waited for, not expected at once: its row can show a frame before it does (Linux ARM64 did).
 const PLAY = [
   "j j enter",
-  'tab wait:"CI #812" expect:"attempt 2" shot:actions',
-  "tab wait:Unit expect:aborted shot:jenkins",
+  'tab wait:"CI #812" wait:"attempt 2" shot:actions',
+  "tab wait:Unit wait:aborted shot:jenkins",
   "esc g tab enter wait:pull9 advance sleep:400 shot:openshift",
   // A followed log: its lines are dated by their number, so they come out the same every run too.
   "click:shop-api-7d9f8-r2m4p shot:log",
@@ -78,8 +87,8 @@ describe("bun run demo --play", () => {
     async () => {
       const user = userEnv("same");
       const first = await demo(["--play", PLAY], user.env);
+      played(first);
       expect(first.stderr).not.toContain("error");
-      expect(first.code).toBe(0);
       const shots = first.stdout.match(/^=== shot \d+: \w+ \(160x45\) ===$/gm);
       expect(shots).toEqual([
         "=== shot 1: actions (160x45) ===",
@@ -93,7 +102,7 @@ describe("bun run demo --play", () => {
       expect(first.stdout.slice(first.stdout.indexOf("=== shot 4"))).toMatch(/RequestLog/);
 
       const second = await demo(["--play", PLAY], user.env);
-      expect(second.code).toBe(0);
+      played(second);
       expect(second.stdout).toBe(first.stdout);
 
       expect(contents(user.home)).toEqual([]);
@@ -127,7 +136,7 @@ describe("bun run demo --play", () => {
       const user = userEnv("signal-build");
       const child = spawnDemo(["--play", "shot"], user.env);
       // Stop it as soon as its folder exists: in the middle of building the repositories.
-      for (let i = 0; i < 500 && contents(user.temp).length === 0; i++) await Bun.sleep(10);
+      await waitFor(() => contents(user.temp).length > 0);
       expect(contents(user.temp).length).toBeGreaterThan(0);
       child.kill("SIGTERM");
       expect(await child.exited).toBe(143);
@@ -183,8 +192,10 @@ test(
     );
     expect(result.stderr).not.toContain("error");
     expect(result.code).toBe(0);
-    // The run's knot is GitHub's color, its mark the passed one (the new row is selected: its text has a background).
-    expect(result.stdout).toMatch(/«[^:»]*githubActionsBg[^:»]*:█».*«success[^:»]*:✓ »(«[^:»]*:)?CI #814 passed/);
+    // The run's row is selected: its provider is GitHub's badge in its colors, its mark the passed one.
+    expect(result.stdout).toMatch(
+      /«[^:»]*githubActionsFg[^:»]*\/[^:»]*githubActionsBg[^:»]*: GitHub ».*«success[^:»]*:✓ »(«[^:»]*:)?CI #814 passed/,
+    );
   },
   { timeout: 120_000 },
 );

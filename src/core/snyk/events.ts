@@ -35,6 +35,8 @@ export function snykEvents(
         text: ["scan", counted, ...bySeverity.map(([severity, count]) => `${count} ${severity}`)].join(" · "),
         counts: scan.counts,
         partial: scan.partial === true,
+        // Findings below high, or projects it could not scan: not a failure, but a problem all the same.
+        ...(status === "unknown" ? { warning: true } : {}),
         sha: scan.sha,
         facts: [
           ...fact("Vulnerabilities", `${total} (${critical} critical, ${high} high, ${medium} medium, ${low} low)`),

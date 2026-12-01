@@ -1,5 +1,6 @@
 /** The selected commit's details without Solid: Git is a fake, the timer runs when the test says. */
 import { expect, test } from "bun:test";
+import { settle } from "../../testing/wait";
 import { createCommitDetailService } from "./commit-detail";
 import type { GitPort } from "./port";
 import type { Commit, CommitDetail, UncommittedDetail } from "./types";
@@ -60,7 +61,7 @@ test("the details are read once the cursor rests, and a newer selection drops th
   h.rest();
   h.answer("a");
   h.answer("b");
-  await Bun.sleep(0);
+  await settle();
   expect(h.shown.detail?.hash).toBe("b");
   expect(h.shown.loading).toBe(false);
 });
@@ -69,11 +70,11 @@ test("the Uncommitted row shows the working tree's files, and a refresh reads th
   const h = harness();
   h.select(UNCOMMITTED_HASH);
   h.rest();
-  await Bun.sleep(0);
+  await settle();
   expect(h.shown.detail?.files.map(file => file.path)).toEqual(["a.ts", "b.ts"]);
   h.shown.detail = null;
   h.service.reloadWorkingTree(commit(UNCOMMITTED_HASH));
-  await Bun.sleep(0);
+  await settle();
   expect((h.shown.detail as CommitDetail | null)?.files).toHaveLength(2);
   expect(h.shown.loading).toBe(false);
 });

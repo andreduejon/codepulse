@@ -1,16 +1,16 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
 import { CliRenderer } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import * as dashboardLoad from "../../adapters/dashboard/load";
 import * as repoDashboard from "../../adapters/git/repo-dashboard";
 import * as config from "../../adapters/settings/config";
 import * as configWrite from "../../adapters/settings/config-write";
 import * as openUrlModule from "../../adapters/system/open-url";
 import type { DashboardEvent } from "../../core/dashboard/events";
-import { DETAIL_DEBOUNCE_MS } from "../../core/git/commit-detail";
 import { buildGraph } from "../../core/git/graph";
 import type { CodepulseConfig } from "../../core/settings/config";
+import { testRender } from "../../testing/render";
+import { waitForFrame } from "../../testing/wait";
 import type { AppActions, AppState } from "../context/state";
 import { createThemeState } from "../context/theme";
 import * as dataLoader from "../hooks/use-data-loader";
@@ -366,8 +366,7 @@ test("Info for a commit the graph doesn't hold shows what Git reads: hash, autho
     await d.press("ARROW_RIGHT");
     await d.press("ARROW_RIGHT");
     // The commit is read once the cursor rests.
-    await new Promise(resolve => setTimeout(resolve, DETAIL_DEBOUNCE_MS + 50));
-    for (let tries = 0; tries < 5; tries++) await d.setup.flush();
+    await waitForFrame(d.setup, "Its body.");
     expect(d.state.detailActiveTab()).toBe("info");
     for (const text of [OUTSIDE, "Old Author <old@example.com>", "an old commit", "Its body."])
       expect(d.frame()).toContain(text);

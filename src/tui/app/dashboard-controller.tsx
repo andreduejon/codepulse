@@ -95,6 +95,7 @@ export function useDashboardController(opts: {
     live: heldDashboardEvents,
     shownSources: dashboardSources,
     settings: opts.settings.dashboard,
+    onSettingsChange: opts.settings.saveDashboard,
     // The graph read again (a refresh, a fetch, a new commit): its main branch may have moved.
     changes: () => state.graphRows(),
     load: opts.loadEvents,
@@ -432,6 +433,10 @@ export function useDashboardController(opts: {
         break;
       case "r":
         refreshDashboard();
+        break;
+      // The next mode: most recent, problems first, problems only (`m` is the menu's everywhere).
+      case "p":
+        dashboard.nextMode();
         break;
       case "o":
         if (!dashboard.selected()?.url) return;

@@ -101,9 +101,9 @@
     █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            ├─ ▸ Deploy preview #78                       just now ●
     │                                                                                                                                         └─ ▾ CI #814                                  just now ●
     █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   2             28m ago               └─ test                                             ●
-    │                                                                                                                                               ├─ Set up job                                    ✓
-    │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   1             4h ago                   ├─ Checkout                                      ✓
-    │ │                                                                                                                                             ├─ Install dependencies                          ●
+    │                                    ┌────────────────────────────┐                                                                             ├─ Set up job                                    ✓
+    │ █                         6adc455  │ click to open the Info tab │  wip(payments): retry policy types   1             4h ago                   ├─ Checkout                                      ✓
+    │ │                                  └────────────────────────────┘                                                                             ├─ Install dependencies                          ●
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …   1             51m ago                  └─ Run tests                                     ●
     │
     █                           917f7b3  perf(cart): cache price lookups                                    ·······        ·······

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Renderable } from "@opentui/core";
-import { testRender } from "@opentui/solid";
+import { testRender } from "../../../testing/render";
+import { settle } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { LogViewer, wrappedRows } from "./log-viewer";
 
@@ -37,7 +38,7 @@ test("a wrapped log mounts only the lines near the screen, each as tall as its w
     expect(frame).toContain("1  line 0: a typical build output message");
     expect(frame).not.toContain("  6  line 5:");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -73,25 +74,19 @@ test("wrapped wide lines: G reaches the last line and a search shows its hit", a
     ),
     { width: 100, height: 30 },
   );
-  const settle = async () => {
-    for (let i = 0; i < 6; i++) {
-      await Bun.sleep(0);
-      await setup.renderOnce();
-    }
-  };
   try {
-    await settle();
+    await settle(setup);
     setup.mockInput.pressKey("w");
-    await settle();
+    await settle(setup);
     setup.mockInput.pressKey("G");
-    await settle();
+    await settle(setup);
     expect(setup.captureCharFrame()).toContain("000499X");
     setup.mockInput.pressKey("/");
-    await settle();
+    await settle(setup);
     await setup.mockInput.typeText("000400");
-    await settle();
+    await settle(setup);
     expect(setup.captureCharFrame()).toContain("000400X");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

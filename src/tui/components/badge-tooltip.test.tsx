@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
+import { testRender } from "../../testing/render";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { BadgeTooltip, TitledBadgeTooltip } from "./badge-tooltip";
 import { TextTooltip } from "./tooltip";
@@ -24,7 +24,7 @@ test("a name longer than a tooltip's line of badges shows whole while the screen
   try {
     expect(setup.captureCharFrame()).toContain(`│  ${LONG}  │`);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -36,7 +36,7 @@ test("on a screen narrower than the name, it is cut to the screen", async () => 
     expect(frame.split("\n").every(line => line.trimEnd().length <= 50)).toBe(true);
     expect(frame).toMatch(/│ {2}origin\/feature\/.*… {2}│/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -63,12 +63,14 @@ test("more badges than the screen holds: as many lines as fit, then `and N more`
     const lines = inside(frame);
     // Below its anchor: 11 rows, 9 inside the frame. Badge lines with a line between: 4 of them, then the two notes.
     const shown = lines.flatMap(line => line.match(/feature\/branch-\d+/g) ?? []);
-    expect(lines.at(-2)).toBe(`and ${40 - shown.length} more`);
+    expect(lines.at(-3)).toBe(`and ${40 - shown.length} more`);
+    // What a click opens, set apart from what the tooltip says by an empty line.
+    expect(lines.at(-2)).toBe("");
     expect(lines.at(-1)).toBe("click to open the Info tab");
     expect(shown.length).toBeGreaterThan(0);
     expect(frame.split("\n").filter(line => line.includes("┘"))).toHaveLength(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -93,7 +95,7 @@ test("more pull requests than the screen holds: the ones that fit, then `and N m
     expect(lines.at(-1)).toBe(`and ${12 - shown} more`);
     expect(lines.length).toBeLessThanOrEqual(9);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -111,11 +113,12 @@ test("a text longer than the screen holds: the lines that fit, then `and N more 
     await setup.renderOnce();
     const lines = inside(setup.captureCharFrame());
     expect(lines).toHaveLength(9);
-    expect(lines.slice(0, 7)).toEqual(Array.from({ length: 7 }, (_, n) => `line ${n}`));
-    expect(lines.at(-2)).toBe("and 23 more lines");
+    expect(lines.slice(0, 6)).toEqual(Array.from({ length: 6 }, (_, n) => `line ${n}`));
+    expect(lines.at(-3)).toBe("and 24 more lines");
+    expect(lines.at(-2)).toBe("");
     expect(lines.at(-1)).toBe("click to open the Events tab");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -152,7 +155,7 @@ test("a pull request's line on a narrow screen: the longer branch is cut first, 
     expect(line).toContain("◀");
     expect(line).toMatch(/feature\/payments-retry.*…/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -177,7 +180,7 @@ test("one pull request whose title is longer than the screen holds: the lines th
     expect(lines.at(-2)).toBe("title line 6");
     expect(lines.at(-1)).toBe("and 13 more lines");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -194,6 +197,23 @@ test("a hint wider than the screen is cut with …, inside the frame", async () 
     await setup.renderOnce();
     expect(inside(setup.captureCharFrame()).at(-1)).toBe("click to open it in the P…");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
+  }
+});
+
+test("a hint alone (a badge shown whole) has no empty line before it: there is nothing to set it apart from", async () => {
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <TextTooltip anchor={{ x: 2, y: 0, width: 4 }} text="" hint="click to open the Info tab" />
+      </ThemeContext.Provider>
+    ),
+    { width: 60, height: 12 },
+  );
+  try {
+    await setup.renderOnce();
+    expect(inside(setup.captureCharFrame())).toEqual(["click to open the Info tab"]);
+  } finally {
+    await setup.dispose();
   }
 });

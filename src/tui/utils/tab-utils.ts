@@ -34,13 +34,14 @@ export function getDefaultDetailTab(
   activeProviderView: ProviderView,
   providers: ProviderSet,
 ): DetailTab {
-  if (isUncommittedHash(commit.hash)) return "unstaged";
+  if (isUncommittedHash(commit.hash))
+    return providers.hasWorkingTree(activeProviderView) ? activeProviderView : "unstaged";
   if (providers.isProvider(activeProviderView)) return activeProviderView;
   return "files";
 }
 
 export function getUncommittedProviderNotice(activeProviderView: ProviderView, providers: ProviderSet): string | null {
-  if (!providers.isProvider(activeProviderView)) return null;
+  if (!providers.isProvider(activeProviderView) || providers.hasWorkingTree(activeProviderView)) return null;
   return `No ${providers.displayName(activeProviderView)} data for uncommitted changes.`;
 }
 
@@ -55,6 +56,13 @@ export function getAvailableTabs(input: TabAvailabilityInput): DetailTab[] {
 
   if (commit && isUncommittedHash(commit.hash)) {
     const ud = uncommittedDetail;
+    // A provider that has something for the working tree (Snyk's scan of it): its tabs instead of the files, as on a
+    // commit in a provider's view.
+    if (activeProviderView && providers.hasWorkingTree(activeProviderView))
+      return providers
+        .tabsOf(activeProviderView)
+        .filter((tab, index) => index === 0 || input.tabLabel?.(tab.id, commit.hash) !== null)
+        .map(tab => tab.id);
     return [
       ...(ud?.unstaged.length ? ["unstaged" as const] : []),
       ...(ud?.staged.length ? ["staged" as const] : []),

@@ -66,8 +66,9 @@ export function openShiftEvents(app: string, entries: readonly OpenShiftCacheEnt
       entry: warningTarget(warning),
       source: OPENSHIFT_ID,
       time,
-      // Not how something ended: neutral. Its mark is OpenShift's own `!`.
+      // Not how something ended: neutral. Its mark is OpenShift's own `!`; a problem all the same.
       status: "unknown",
+      warning: true,
       text: [
         warning.reason,
         `${kind} ${warning.name} in ${warning.namespace}`,

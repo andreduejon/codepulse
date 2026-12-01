@@ -6,7 +6,7 @@ import type { JenkinsRun } from "../jenkins/types";
 import { isOpenShiftWarningEvent, openShiftEvents } from "../openshift/events";
 import { warningTarget } from "../openshift/warnings";
 import { snykEvents } from "../snyk/events";
-import { type DashboardEvent, dashboardRows, gitEvents, keepUnchangedRows } from "./events";
+import { type DashboardEvent, dashboardRows, gitEvents, isDashboardProblem, keepUnchangedRows } from "./events";
 
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
 const HOUR = 3_600_000;
@@ -209,6 +209,21 @@ describe("events", () => {
   });
 });
 
+describe("Snyk scans as problems", () => {
+  const scan = (counts: { critical: number; high: number; medium: number; low: number }, partial = false) =>
+    snykEvents("/repo/shop", [{ sha: SHA, scannedAt: "2026-03-02T10:30:00Z", counts, partial }])[0] as DashboardEvent;
+
+  test("a scan that found anything, or could not scan everything, is a problem; a clean complete one is not", () => {
+    expect(isDashboardProblem(scan({ critical: 1, high: 0, medium: 0, low: 0 }))).toBe(true);
+    // Medium and low findings are not a failure, but they want a look: problems first and problems only list them.
+    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 1, low: 0 }))).toBe(true);
+    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 2 }))).toBe(true);
+    // Incomplete, its `?`: zero findings is not a clean result.
+    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 0 }, true))).toBe(true);
+    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 0 }))).toBe(false);
+  });
+});
+
 describe("OpenShift warnings", () => {
   const warning = {
     id: "event-backoff",
@@ -233,6 +248,9 @@ describe("OpenShift warnings", () => {
     ]);
     // A warning, not how something ended: neutral, never a failure. Its mark is OpenShift's own `!`.
     expect(events[0]?.status).toBe("unknown");
+    // Not how something ended, but a problem: the mode `problems first` lists it with the failures.
+    expect(events[0]?.warning).toBe(true);
+    expect(isDashboardProblem(events[0] as DashboardEvent)).toBe(true);
     expect(isOpenShiftWarningEvent(events[0] as DashboardEvent)).toBe(true);
     expect(events[0]?.facts).toEqual([
       { label: "Namespace", value: "shop-test" },
@@ -295,6 +313,7 @@ describe("OpenShift warnings", () => {
       },
     ]);
     expect(isOpenShiftWarningEvent(build as DashboardEvent)).toBe(false);
+    expect(build?.warning).toBeUndefined();
   });
 });
 
@@ -367,42 +386,67 @@ describe("dashboardRows", () => {
     sha: SHA,
   });
 
-  test("when daylight saving ends and the clock repeats an hour, the newer knot still comes first", () => {
-    // 01:45 summer time, then half an hour later 01:15 winter time: the newer one has the earlier local clock.
-    const older = { ...event("shop", 0), id: "older", time: at("2026-10-25T00:45:00Z") };
-    const newer = { ...event("shop", 0), id: "newer", time: at("2026-10-25T01:15:00Z") };
-    // 02:45 local again, an hour after "older": the same clock time, its own knot.
-    const newest = { ...event("shop", 0), id: "newest", time: at("2026-10-25T01:45:00Z") };
-    const summerUntil = at("2026-10-25T01:00:00Z");
-    const ordered = dashboardRows([older, newer, newest], {
-      knotMs: 30 * 60_000,
-      utcOffset: time => (time < summerUntil ? 2 : 1) * HOUR,
-    }).flatMap(row => (row.kind === "event" ? [row.event.id] : []));
-    expect(ordered).toEqual(["newest", "newer", "older"]);
-  });
+  const ids = (rows: ReturnType<typeof dashboardRows>) =>
+    rows.map(row => (row.kind === "event" ? row.event.id : `date ${new Date(row.time).toISOString().slice(0, 10)}`));
 
-  test("a knot holds one app's events within one knot, newest first, with a rope row between knots", () => {
-    const rows = dashboardRows(
-      [event("shop", 52), event("web", 48), event("shop", 41), event("shop", -40), event("web", 12)],
-      { knotMs: HOUR, utcOffset: () => 0 },
-    );
-    expect(rows.map(row => (row.kind === "event" ? `${row.event.app}@${row.event.time}` : row.kind))).toEqual([
-      "date",
-      `shop@${event("shop", 52).time}`,
-      `shop@${event("shop", 41).time}`,
-      "gap",
-      `web@${event("web", 48).time}`,
-      `web@${event("web", 12).time}`,
-      "gap",
-      `shop@${event("shop", -40).time}`,
+  test("newest first, a date row where a day starts, and nothing else between the events of a day", () => {
+    const yesterday = { ...event("shop", 0), id: "yesterday", time: at("2026-03-01T15:00:00Z") };
+    const rows = dashboardRows([event("shop", -40), yesterday, event("shop", 52), event("shop", 12)], {
+      utcOffset: () => 0,
+    });
+    expect(ids(rows)).toEqual([
+      "date 2026-03-02",
+      "shop:git:52",
+      "shop:git:12",
+      "shop:git:-40",
+      "date 2026-03-01",
+      "yesterday",
     ]);
   });
 
-  test("a new day starts with a date row, and a busy knot shows every event", () => {
-    const busy = Array.from({ length: 7 }, (_, index) => event("shop", 50 - index));
-    const yesterday = { ...event("shop", 0), id: "old", time: at("2026-03-01T15:00:00Z") };
-    const rows = dashboardRows([...busy, yesterday], { knotMs: HOUR, utcOffset: () => 0 });
-    expect(rows.map(row => row.kind)).toEqual(["date", ...Array(7).fill("event"), "gap", "date", "event"]);
+  test("a day follows the local clock: 23:30 UTC is the next day two hours east", () => {
+    const late = { ...event("shop", 0), id: "late", time: at("2026-03-01T23:30:00Z") };
+    const early = { ...event("shop", 0), id: "early", time: at("2026-03-01T21:00:00Z") };
+    expect(ids(dashboardRows([late, early], { utcOffset: () => 2 * HOUR }))).toEqual([
+      "date 2026-03-01",
+      "late",
+      "date 2026-03-01",
+      "early",
+    ]);
+  });
+
+  test("problems first: in each day the failed, warning and running events come first, newest first, then the rest", () => {
+    const failed = { ...event("shop", 10, "jenkins"), id: "failed", status: "fail" as const };
+    const running = { ...event("shop", 30, "github"), id: "running", status: "running" as const };
+    const warning = { ...event("shop", 5, "openshift"), id: "warning", status: "unknown" as const, warning: true };
+    const passed = { ...event("shop", 40, "github"), id: "passed", status: "pass" as const };
+    const yesterdayFailed = { ...failed, id: "yesterday failed", time: at("2026-03-01T15:00:00Z") };
+    const yesterdayCommit = { ...event("shop", 0), id: "yesterday commit", time: at("2026-03-01T16:00:00Z") };
+    const events = [passed, failed, running, warning, event("shop", 50), yesterdayFailed, yesterdayCommit];
+    expect(ids(dashboardRows(events, { utcOffset: () => 0, problemsFirst: true }))).toEqual([
+      "date 2026-03-02",
+      "running",
+      "failed",
+      "warning",
+      "shop:git:50",
+      "passed",
+      "date 2026-03-01",
+      "yesterday failed",
+      "yesterday commit",
+    ]);
+  });
+
+  test("a problem is a failure, a warning or something still running; what passed, was cancelled or is a commit is not", () => {
+    const of = (status: DashboardEvent["status"], warning?: boolean) => ({
+      ...event("shop", 0),
+      status,
+      ...(warning ? { warning } : {}),
+    });
+    expect(isDashboardProblem(of("fail"))).toBe(true);
+    expect(isDashboardProblem(of("running"))).toBe(true);
+    expect(isDashboardProblem(of("unknown", true))).toBe(true);
+    for (const status of ["pass", "cancelled", "skipped", "unknown", null] as const)
+      expect(isDashboardProblem(of(status))).toBe(false);
   });
 });
 
@@ -416,7 +460,7 @@ describe("keepUnchangedRows", () => {
     text,
     sha: SHA,
   });
-  const rows = (events: DashboardEvent[]) => dashboardRows(events, { knotMs: HOUR, utcOffset: () => 0 });
+  const rows = (events: DashboardEvent[]) => dashboardRows(events, { utcOffset: () => 0 });
 
   test("a row read again unchanged is the same row, so a list keyed by row keeps it mounted", () => {
     const before = rows([event("a", 50), event("b", 40), event("c", -30)]);
@@ -425,23 +469,21 @@ describe("keepUnchangedRows", () => {
       before,
       rows([event("a", 50), event("b", 40, "commit b, amended"), event("c", -30)]),
     );
-    expect(after.map(row => row.kind)).toEqual(["date", "event", "event", "gap", "event"]);
+    expect(after.map(row => row.kind)).toEqual(["date", "event", "event", "event"]);
     // A date row is drawn again: its label depends on the clock.
     expect(after[0]).not.toBe(before[0]);
     expect(after[1]).toBe(before[1]);
     expect(after[2]).not.toBe(before[2]);
     expect(after[2]?.kind === "event" && after[2].event.text).toBe("commit b, amended");
     expect(after[3]).toBe(before[3]);
-    expect(after[4]).toBe(before[4]);
   });
 
-  test("a new event is a new row, and a row that moved to another knot is too", () => {
+  test("a new event is a new row; one that only moved keeps its row", () => {
     const before = rows([event("a", 50), event("b", -30)]);
-    const after = keepUnchangedRows(before, rows([event("new", 55), event("a", 50), event("b", 30)]));
+    const after = keepUnchangedRows(before, rows([event("new", 55), event("a", 50), event("b", -30)]));
     expect(after.map(row => (row.kind === "event" ? row.event.id : row.kind))).toEqual(["date", "new", "a", "b"]);
     expect(after[2]).toBe(before[1]);
-    // b is in the first knot now, not after a gap.
-    expect(after[3]).not.toBe(before[3]);
+    expect(after[3]).toBe(before[2]);
   });
 });
 

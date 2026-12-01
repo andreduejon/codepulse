@@ -2,6 +2,7 @@
  * The fetch lifecycle on its own, without Solid: plain values for the app's state, a clock and timers moved by hand.
  */
 import { expect, test } from "bun:test";
+import { settle } from "../testing/wait";
 import { FetchLifecycle, type LifecycleProvider, type ProviderFetchArgs } from "./fetch-lifecycle";
 
 function harness(options: { view?: string; interval?: number; fail?: boolean; hold?: Promise<void> } = {}) {
@@ -71,7 +72,7 @@ function harness(options: { view?: string; interval?: number; fail?: boolean; ho
       time += ms;
       for (const timer of [...timers.values()]) if (timer.ms <= ms) timer.run();
     },
-    settle: () => new Promise(resolve => setTimeout(resolve, 0)),
+    settle,
   };
 }
 

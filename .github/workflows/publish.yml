@@ -11,8 +11,10 @@ env:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     permissions:
       contents: read
+      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -21,6 +23,8 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ env.BUN_VERSION }}
+          # Its cache broke Windows ARM64: a cache hit, then no bun.exe where it looked. A download takes seconds.
+          no-cache: true
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -29,14 +33,12 @@ jobs:
         if: ${{ github.event_name == 'push' }}
         run: test "v$(bun -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
 
-      - name: Check types
-        run: bun run check:types
-
-      - name: Check (lint + format)
-        run: bun run check
-
-      - name: Run tests
-        run: bun run test
+      # The tests ran in CI on this commit, on every runner the release builds on: wait for them to pass there instead
+      # of running them again here, where one flake would hold back a commit already checked.
+      - name: CI passed for this commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun scripts/ci-gate.ts "${GITHUB_SHA}"
 
   build:
     needs: verify
@@ -81,6 +83,8 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ env.BUN_VERSION }}
+          # Its cache broke Windows ARM64: a cache hit, then no bun.exe where it looked. A download takes seconds.
+          no-cache: true
 
       - name: Install dependencies
         run: bun install --frozen-lockfile --os=${{ matrix.os }} --cpu=${{ matrix.arch }}
@@ -88,13 +92,6 @@ jobs:
       - name: Verify native Windows architecture
         if: ${{ matrix.os == 'win32' }}
         run: bun -e 'if (process.arch !== "${{ matrix.arch }}") process.exit(1)'
-
-      - name: Native tests
-        timeout-minutes: 6
-        run: bun run test
-
-      - name: Installer regression checks
-        run: bun scripts/test-install.ts
 
       - name: Build standalone executable
         env:
@@ -166,9 +163,35 @@ jobs:
           path: codepulse-${{ matrix.target }}.*
           if-no-files-found: error
 
+  # CI checks the installers only when a commit changes them: every release checks them on all six, beside the build.
+  installer:
+    needs: verify
+    name: Installer ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest, windows-11-arm]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+          # Its cache broke Windows ARM64: a cache hit, then no bun.exe where it looked. A download takes seconds.
+          no-cache: true
+
+      - name: Installer regression checks
+        run: bun scripts/test-install.ts
+
   publish:
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
-    needs: build
+    needs: [build, installer]
     runs-on: ubuntu-latest
     permissions:
       contents: write

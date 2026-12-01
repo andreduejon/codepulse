@@ -1,15 +1,15 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { InputRenderable, type Renderable, RGBA, TextAttributes, TextRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender, useKeyboard } from "@opentui/solid";
+import { useKeyboard } from "@opentui/solid";
 import { batch, createSignal, Show } from "solid-js";
 import type { SnykDependencyGraph, SnykDependencyProjectResult, SnykScanResult } from "../../../core/snyk/types";
+import { testRender } from "../../../testing/render";
 import type { DetailNavRef } from "../../components/detail-types";
 import { createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { handleDetailKey } from "../../hooks/handle-detail-keys";
 import * as clipboard from "../../hooks/use-clipboard";
-import { resetRepeatNav } from "../../keyboard/repeat";
 import { SnykDependenciesTab } from "./deps-tab";
 
 function graphFixture(): SnykDependencyGraph {
@@ -157,7 +157,6 @@ async function renderDependencies(initial: SnykScanResult | null = scanFixture()
     await flush();
   };
   const key = async (name: string) => {
-    resetRepeatNav();
     setup.mockInput.pressKey(name);
     await flush();
   };

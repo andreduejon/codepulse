@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
 import { BANNER } from "../../core/banner";
 import type { GitPort } from "../../core/git/port";
 import type { Commit } from "../../core/git/types";
+import { testRender } from "../../testing/render";
 import { GitContext } from "../context/git";
 import { AppStateContext, createAppState } from "../context/state";
 import { type StashState, useStashState } from "./use-stash-state";
@@ -36,6 +36,6 @@ test("a stash whose files can't be read says so and closes again, so opening it 
     await stash.toggleStash("s1");
     expect(reads).toBe(2);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

@@ -150,6 +150,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                       mouseEnabled={mouseEnabled}
                       onRowClick={() => actions.setDetailFocused(false)}
                       onRowOpen={props.dashboard.activateDashboard}
+                      branchLane={name => state.graphRows().find(row => row.branchName === name)?.nodeColor ?? null}
                     />
                   </box>
                 </Show>

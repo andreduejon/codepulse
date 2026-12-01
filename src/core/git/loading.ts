@@ -139,5 +139,5 @@ export function computeTargetIndex(rows: GraphRow[], stickyHash?: string): numbe
     // stickyHash not found (e.g. rebased away) — fall through to current branch
   }
   const cbIdx = rows.findIndex(r => r.isOnCurrentBranch);
-  return cbIdx >= 0 ? cbIdx : 0;
+  return Math.max(cbIdx, 0);
 }

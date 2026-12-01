@@ -17,7 +17,7 @@ import { useDetailTree } from "../shared/detail-tree";
 import { useOpenRowShortcut } from "../shared/open-row";
 import { filterSnykFindings, SnykFilterRow, useSnykFilter } from "./filter";
 import { compareSnykScans, diffKey, snykBaselineNote } from "./scan-diff";
-import { SnykControlRow, type SnykDetailTabProps, snykScanIdentity, useSnykRows } from "./tab-shared";
+import { SnykControlRow, type SnykDetailTabProps, scanLabel, snykScanIdentity, useSnykRows } from "./tab-shared";
 import { useSnykTabMemory } from "./view-memory";
 import {
   detailLines,
@@ -448,7 +448,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
         rows={rowsUi}
         id="scan"
         index={props.unavailable ? -1 : 0}
-        label={props.scan ? "Rescan commit" : "Scan commit"}
+        label={scanLabel(props)}
         status={props.loading ? BUSY.scanning : undefined}
         disabled={props.unavailable}
         mouseEnabled={props.mouseEnabled}

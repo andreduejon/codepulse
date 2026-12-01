@@ -1,5 +1,6 @@
 /** The OpenShift service with its lifecycle, without Solid: the app is a plain object, the cluster and cache are fakes. */
 import { expect, mock, test } from "bun:test";
+import { eventually, settle, waitFor } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import type { GraphBadge } from "../provider-model";
@@ -271,7 +272,7 @@ test("a warning about a resource the live list no longer has is not present; the
   const liveOnce = async () => {
     const stop = new AbortController();
     const session = h.service.runWatchSession(stop.signal, h.lifecycle.getEpoch());
-    await Bun.sleep(5);
+    await settle();
     stop.abort();
     await session;
   };
@@ -402,7 +403,7 @@ test("a warning whose first save failed is saved with the next change: only a sa
     busy ? 0 : mergeMany(repo, items, merge, isCurrent, options);
   h.cluster.warnings = { warnings: [buildWarning()], denied: [], failed: [] };
   await h.lifecycle.fetchInitial(undefined, undefined, true);
-  await Bun.sleep(0);
+  await settle();
   expect(h.saved.has(SHA)).toBe(false);
   busy = false;
   h.cluster.warnings = {
@@ -411,7 +412,7 @@ test("a warning whose first save failed is saved with the next change: only a sa
     failed: [],
   };
   await h.service.refresh();
-  await Bun.sleep(0);
+  await settle();
   expect(h.saved.get(SHA)?.warnings?.map(w => w.count)).toEqual([2]);
 });
 
@@ -440,8 +441,7 @@ test("a warning save that lands after its commit left never writes it back witho
   await h.service.refresh();
   expect(h.service.getCommitData(SHA)).toBeNull();
   release();
-  await Bun.sleep(5);
-  expect(h.saved.get(SHA)?.builds.map(b => b.name) ?? ["dropped"]).not.toEqual([]);
+  await eventually(() => expect(h.saved.get(SHA)?.builds.map(b => b.name) ?? ["dropped"]).not.toEqual([]));
 });
 
 test("a warning whose save failed is saved by a later refresh, also when it did not change", async () => {
@@ -452,11 +452,11 @@ test("a warning whose save failed is saved by a later refresh, also when it did 
     busy ? 0 : mergeMany(repo, items, merge, isCurrent, options);
   h.cluster.warnings = { warnings: [buildWarning()], denied: [], failed: [] };
   await h.lifecycle.fetchInitial(undefined, undefined, true);
-  await Bun.sleep(0);
+  await settle();
   expect(h.saved.has(SHA)).toBe(false);
   busy = false;
   await h.service.refresh();
-  await Bun.sleep(0);
+  await settle();
   expect(h.saved.get(SHA)?.warnings?.map(w => w.id)).toEqual(["event-1"]);
 });
 
@@ -508,20 +508,19 @@ test("a warning save held while its build finished writes the finished build too
   expect(h.saved.get(SHA)?.builds.map(b => b.name)).toEqual(["app-1"]);
   h.saved.delete(SHA);
   release();
-  await Bun.sleep(5);
-  expect(h.saved.get(SHA)?.builds.map(b => b.name)).toEqual(["app-1"]);
+  await eventually(() => expect(h.saved.get(SHA)?.builds.map(b => b.name)).toEqual(["app-1"]));
 });
 
 test("a build list that writes back a dropped commit keeps the finished builds codepulse holds", async () => {
   const h = harness();
   h.cluster.warnings = { warnings: [buildWarning()], denied: [], failed: [] };
   await h.lifecycle.fetchInitial(undefined, undefined, true);
-  await Bun.sleep(0);
+  await settle();
   h.saved.delete(SHA);
   // OpenShift pruned the build; the commit is still listed (its image).
   answer(h, { [SHA]: [] });
   await h.service.refresh();
-  await Bun.sleep(0);
+  await settle();
   expect(h.saved.get(SHA)?.builds.map(b => b.name)).toEqual(["app-1"]);
 });
 
@@ -539,7 +538,7 @@ test("an older commit only shown from the cache is never written back by a build
   h.saved.delete(OLD);
   answer(h, { [OLD]: [] });
   await h.service.refresh();
-  await Bun.sleep(0);
+  await settle();
   expect(h.saved.has(OLD)).toBe(false);
 });
 
@@ -552,11 +551,11 @@ test("a kept warning whose save failed is saved by a later build list, also once
     busy ? 0 : mergeMany(repo, items, merge, isCurrent, options);
   h.cluster.warnings = { warnings: [buildWarning()], denied: [], failed: [] };
   await h.lifecycle.fetchInitial(undefined, undefined, true);
-  await Bun.sleep(0);
+  await settle();
   busy = false;
   answer(h, {});
   await h.service.refresh();
-  await Bun.sleep(0);
+  await settle();
   expect(h.saved.get(SHA)?.warnings?.map(w => w.id)).toEqual(["event-1"]);
 });
 
@@ -567,7 +566,7 @@ test("an answer to the warnings that lands after a reset changes nothing", async
     fetchOpenShiftWarnings: mock(() => new Promise<OpenShiftWarningList>(resolve => (answer = resolve))),
   });
   const run = h.lifecycle.fetchInitial(undefined, undefined, true);
-  await Bun.sleep(5);
+  await waitFor(() => answer);
   h.lifecycle.resetCaches();
   answer({ warnings: [buildWarning()], denied: ["ns"], failed: [] });
   await run;
@@ -648,7 +647,7 @@ function liveCluster(h: ReturnType<typeof harness>) {
   const liveOnce = async () => {
     const stop = new AbortController();
     const session = h.service.runWatchSession(stop.signal, h.lifecycle.getEpoch());
-    await Bun.sleep(5);
+    await settle();
     stop.abort();
     await session;
   };

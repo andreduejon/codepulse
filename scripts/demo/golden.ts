@@ -56,6 +56,18 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "snyk-working-tree",
+    covers:
+      "Snyk's scan of the working tree on the uncommitted node: its tabs instead of the files, Scan working tree, the " +
+      "finding the uncommitted change adds marked new against HEAD, and the uncommitted row's counts",
+    args: [
+      ...WIDE,
+      "--dirty",
+      "--play",
+      'click:Snyk sleep:1500 g wait:"Scan working tree" shot:before l enter wait:"Rescan working tree" shot:scanned',
+    ],
+  },
+  {
     name: "github-pulls",
     covers:
       "GitHub's PR chips on the commits open pull requests' branches point at, a commit's Pull requests tab, a pull " +

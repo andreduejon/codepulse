@@ -1,13 +1,10 @@
-import {
-  DASHBOARD_KNOT_MINUTES,
-  DASHBOARD_WINDOW_DAYS,
-  type DashboardSettings,
-  knotMinutesLabel,
-  windowDaysLabel,
-} from "../../core/dashboard-settings";
+import { DASHBOARD_WINDOW_DAYS, type DashboardSettings, windowDaysLabel } from "../../core/dashboard-settings";
 import type { SettingItem } from "./menu-items-types";
 
-/** The dashboard's own section: whether it shows, how far back it reads and how long one knot is. Each saves at once. */
+/**
+ * The dashboard's own section: whether it shows and how far back it reads. Each saves at once. Its mode is the footer's
+ * (a click, or `p`), as the Git view's are.
+ */
 export function buildDashboardItems(cfg: DashboardSettings, save: (next: DashboardSettings) => void): SettingItem[] {
   const next = <T>(options: readonly T[], label: (value: T) => string, chosen: string, fallback: T): T =>
     options.find(option => label(option) === chosen) ?? fallback;
@@ -24,14 +21,6 @@ export function buildDashboardItems(cfg: DashboardSettings, save: (next: Dashboa
       options: DASHBOARD_WINDOW_DAYS.map(windowDaysLabel),
       get: () => windowDaysLabel(cfg.windowDays),
       set: value => save({ ...cfg, windowDays: next(DASHBOARD_WINDOW_DAYS, windowDaysLabel, value, cfg.windowDays) }),
-    },
-    {
-      kind: "cycle",
-      label: "Knot size",
-      options: DASHBOARD_KNOT_MINUTES.map(knotMinutesLabel),
-      get: () => knotMinutesLabel(cfg.knotMinutes),
-      set: value =>
-        save({ ...cfg, knotMinutes: next(DASHBOARD_KNOT_MINUTES, knotMinutesLabel, value, cfg.knotMinutes) }),
     },
   ];
 }
