@@ -66,7 +66,7 @@ Steps are separated by spaces or new lines. Quote text with spaces: `wait:"full 
 | `down*3` | A key three times (up to 1000). |
 | `type:TEXT` | Types text, for search, filters and settings fields. |
 | `wait:TEXT` / `gone:TEXT` | Waits until the text shows, or is gone. Fails after 30 seconds (two minutes with an `error:timeout` provider). |
-| `expect:TEXT` / `absent:TEXT` | Fails unless the text is on screen, or unless it is not. |
+| `expect:TEXT` / `absent:TEXT` | Fails unless the text is on screen, or unless it is not, now. After a `wait:` for one text, `wait:` for the next too: a detail can show a frame after its row (on a slow runner). |
 | `shot` / `shot:NAME` | Prints the screen. Without any shot, the play prints the last screen. |
 | `size:WxH` | Resizes, for minimum widths and compact layouts. |
 | `advance` | Moves the world to its next phase. |

@@ -47,6 +47,13 @@ function spawnDemo(args: string[], env: Record<string, string>) {
   });
 }
 
+/** A play that failed says which step and why, with its screen: the test shows that, not only the exit code. */
+function played(result: { stdout: string; stderr: string; code: number }): void {
+  if (result.code === 0) return;
+  const failed = result.stdout.indexOf("=== failed");
+  throw new Error(`The play failed:\n${failed >= 0 ? result.stdout.slice(failed) : result.stdout}\n${result.stderr}`);
+}
+
 async function demo(args: string[], env: Record<string, string>) {
   const child = spawnDemo(args, env);
   const [stdout, stderr, code] = await Promise.all([
@@ -64,10 +71,11 @@ function contents(root: string): string[] {
   );
 }
 
+// Each detail is waited for, not expected at once: its row can show a frame before it does (Linux ARM64 did).
 const PLAY = [
   "j j enter",
-  'tab wait:"CI #812" expect:"attempt 2" shot:actions',
-  "tab wait:Unit expect:aborted shot:jenkins",
+  'tab wait:"CI #812" wait:"attempt 2" shot:actions',
+  "tab wait:Unit wait:aborted shot:jenkins",
   "esc g tab enter wait:pull9 advance sleep:400 shot:openshift",
   // A followed log: its lines are dated by their number, so they come out the same every run too.
   "click:shop-api-7d9f8-r2m4p shot:log",
@@ -79,8 +87,8 @@ describe("bun run demo --play", () => {
     async () => {
       const user = userEnv("same");
       const first = await demo(["--play", PLAY], user.env);
+      played(first);
       expect(first.stderr).not.toContain("error");
-      expect(first.code).toBe(0);
       const shots = first.stdout.match(/^=== shot \d+: \w+ \(160x45\) ===$/gm);
       expect(shots).toEqual([
         "=== shot 1: actions (160x45) ===",
@@ -94,7 +102,7 @@ describe("bun run demo --play", () => {
       expect(first.stdout.slice(first.stdout.indexOf("=== shot 4"))).toMatch(/RequestLog/);
 
       const second = await demo(["--play", PLAY], user.env);
-      expect(second.code).toBe(0);
+      played(second);
       expect(second.stdout).toBe(first.stdout);
 
       expect(contents(user.home)).toEqual([]);
