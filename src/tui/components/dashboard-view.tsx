@@ -6,13 +6,13 @@ import { useProviderModules } from "../context/provider-modules";
 import { branchColumnWidth, cutBranch } from "../dashboard/layout";
 import { eventSourceName } from "../dashboard/legend";
 import type { DashboardState } from "../dashboard/use-dashboard";
+import { getColorForColumn } from "../graph/render";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import { formatClock, formatDateTime, formatDayLabel } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
-import Badge from "./badge";
 import { DashboardEventText } from "./dashboard-event-text";
 import { useCutTip, useHoverTip } from "./hover-tip";
 
@@ -51,10 +51,10 @@ export function DashboardView(
   const isSelected = createSelector(d.cursor);
   const isHovered = createSelector(hovered);
   const days = () => d.settings().windowDays;
-  /** A branch badge's color: its lane in the graph, else the accent. */
-  const laneColor = (name: string) => {
+  /** A branch badge's fill: its lane's color in the graph, else the accent. */
+  const laneFill = (name: string) => {
     const lane = props.branchLane?.(name) ?? null;
-    return lane === null ? { color: t().accent } : { colorIndex: lane };
+    return lane === null ? t().accent : getColorForColumn(lane, t().graphColors);
   };
   /** Once per set of rows, not once per row: every row's Branch column (its name as a badge) has this width. */
   const branchWidth = createMemo(() => branchColumnWidth(d.rows()));
@@ -200,18 +200,13 @@ export function DashboardView(
                           <>
                             {/* Its tab's badge: in its colour while selected, else a muted word (its text where the badge's is). */}
                             <box flexShrink={0} width={providerWidth()} paddingLeft={1} overflow="hidden">
-                              <Show
-                                when={active()}
-                                fallback={
-                                  <text wrapMode="none" fg={t().foregroundMuted}>
-                                    {name()}
-                                  </text>
-                                }
+                              <text
+                                wrapMode="none"
+                                fg={active() ? colors().fg : t().foregroundMuted}
+                                bg={active() ? colors().bg : undefined}
                               >
-                                <text wrapMode="none" fg={colors().fg} bg={colors().bg}>
-                                  {name()}
-                                </text>
-                              </Show>
+                                {name()}
+                              </text>
                             </box>
                             <box flexGrow={1} flexShrink={1} minWidth={0} paddingLeft={1} paddingRight={2}>
                               <DashboardEventText
@@ -226,34 +221,25 @@ export function DashboardView(
                               </text>
                             </box>
                             <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1} overflow="hidden">
-                              <Show when={eventRow().event.branch}>
-                                {branch => (
-                                  <Show
-                                    when={active()}
-                                    fallback={
-                                      // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut branch's tooltip.
-                                      // biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the branch to the keyboard.
-                                      <text
-                                        wrapMode="none"
-                                        fg={t().foregroundMuted}
-                                        onMouseOver={(event: MouseEvent) => cutTip.over(event.target, branch())}
-                                        onMouseOut={() => cutTip.out()}
-                                      >
-                                        {` ${cutBranch(branch())} `}
-                                      </text>
-                                    }
-                                  >
-                                    {/* Its badge in the graph: its lane's color, the accent when the graph has none. */}
-                                    <Badge
-                                      name={cutBranch(branch())}
-                                      {...laneColor(branch())}
-                                      noShrink
-                                      mouseEnabled={props.mouseEnabled}
-                                      onHover={target => (target ? cutTip.over(target, branch()) : cutTip.out())}
-                                    />
-                                  </Show>
-                                )}
-                              </Show>
+                              {/* Its badge in the graph while selected (its lane's color, the accent when the graph has none),
+                                  else a muted word where the badge's text is. One text either way: 1000 rows stay light. */}
+                              {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut branch's tooltip. */}
+                              {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the branch to the keyboard. */}
+                              <text
+                                wrapMode="none"
+                                fg={active() ? t().background : t().foregroundMuted}
+                                bg={
+                                  active() && eventRow().event.branch
+                                    ? laneFill(eventRow().event.branch ?? "")
+                                    : undefined
+                                }
+                                onMouseOver={(event: MouseEvent) =>
+                                  cutTip.over(event.target, eventRow().event.branch ?? "")
+                                }
+                                onMouseOut={() => cutTip.out()}
+                              >
+                                {eventRow().event.branch ? ` ${cutBranch(eventRow().event.branch ?? "")} ` : ""}
+                              </text>
                             </box>
                             <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
                               {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the time's tooltip. */}
