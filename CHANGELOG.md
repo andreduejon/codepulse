@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- The flake hunt runs on the release's feature branch before its pull
+  requests, so a flaky test is fixed there instead of in extra pull requests
+  into `develop` and `main`.
+
 ## [0.22.0] - 2026-12-01
 
 ### Added

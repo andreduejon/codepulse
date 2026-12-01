@@ -107,8 +107,11 @@ fails now and then, often only at the release. It waits for what it expects, wit
   locked a moment after the process or database that used it is done.
 - `src/testing/test-rules.test.ts` refuses `Bun.sleep`, `setTimeout(resolve, …)`, OpenTUI's own `testRender`,
   `renderer.destroy()` and shorter folder retries in tests and their helpers.
-- Before a release the flake hunt runs the suite five times on Windows ARM64 (`.github/workflows/flake-hunt.yml`,
-  [docs/RELEASING.md](docs/RELEASING.md)); a test it lists is fixed, not re-run.
+- Before a release's pull requests the flake hunt runs the suite five times on Windows ARM64 on its feature branch
+  (`.github/workflows/flake-hunt.yml`, [docs/RELEASING.md](docs/RELEASING.md)); a test it lists is fixed there, not
+  re-run.
+- A fix for a failure on one runner (a locked folder on Windows, a line ending, a slow frame) goes to every test that
+  does the same, not only the one that failed: CI shows one failure at a time, and each push costs a full run.
 
 ## Checking UI changes
 
