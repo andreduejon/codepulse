@@ -14,6 +14,15 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The Dashboard reads by importance: the provider, what happened, then its
+  commit, branch and time. No graph column and no knots: the provider is its
+  tab's badge, in its color on the selected row and a muted word on the others,
+  and only a day starts a new group. Menu → Providers → Dashboard → Knot size is
+  gone; a saved one is ignored, and the next save takes it out.
+- The Dashboard has modes where the graph's are: `most recent`, `problems first`
+  (each day's failures, warnings and running builds first) and `problems only`.
+  A click on one, or `p` for the next; saved per repository. The provider
+  badges moved beside the event count.
 - A tooltip's muted `click to open …` line sits after an empty line, apart from
   what the tooltip says; a tooltip with only that line has none.
 

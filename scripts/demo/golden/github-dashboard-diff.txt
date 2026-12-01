@@ -1,45 +1,45 @@
 === shot 1: details (160x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-   Graph  Commit   Branch                Time   Event
+   Provider     Event                                                                                                    Commit   Branch                Time
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-   │      ────────────────────────────── Today · Mon, Mar 2 ──────────────────────────────────────────────────────────────────────────────────────────────────
-   █      3447db9  main                  09:
-   █      bf08113  dev                   09:     Details                                              esc close
-   █      bf08113  dev                   09:
-   █      bf08113  dev                   09:     ──────────────────────────────────────────────────────────────
-   █      bf08113  dev                   09:           Actions             Pull requests            Info
-   █      bf08113  dev                   09:     ──────────────────────────────────────────────────────────────
-   █      3447db9  main                  09:     Show in GitHub
-   █      3447db9  main                  09:     Reload commit
-   █      64ddc8a  main                  09:     total pull requests                                          2
-   █      3447db9  docs/readme           09:     ├─ ▸ PR #124 release: dev into main                   5m ago ◀
-   │                                             └─ ▸ PR #125 release: dev into release/1.x            5m ago ◀
-   █      64ddc8a  main                  08:
-   █      3447db9  main                  08:
-   █      e6209dd  dev                   08:
-   █      e6209dd  dev                   08:
-   █      64ddc8a  main                  08:
-   █      3447db9  main                  08:
-   █      bf08113  dev                   08:
-   █      bf08113  dev                   08:
-   █      64ddc8a  main                  08:
-   █      64ddc8a  main                  08:
-   █      3447db9  main                  08:                                                                        scounts are rounded
-   █      64ddc8a  main                  08:
-   █      64ddc8a  main                  08:
-   │
-   █      3447db9  docs/readme           07:
-   │
-   █      64ddc8a  main                  06:
-   █      69ddc1f  feature/dark-mode     06:
-   █      64ddc8a  main                  06:
-   █      64ddc8a  main                  06:
-   │
+   ──────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    Snyk        ▲ scan · 4 vulnerabilities ·                                                                             3447db9  main                  09:30
+    Snyk        ▲ scan · 4 vulnerabilities ·     Details                                              esc close          bf08113  dev                   09:30
+    GitHub      ● Deploy preview #78 running                                                                             bf08113  dev                   09:30
+    GitHub      ● CI #814 running                ──────────────────────────────────────────────────────────────          bf08113  dev                   09:30
+    Jenkins     ● dev #7 running                       Actions             Pull requests            Info                 bf08113  dev                   09:28
+    OpenShift   ✓ build shop-api-44 complete     ──────────────────────────────────────────────────────────────          bf08113  dev                   09:27
+    GitHub      ✓ Deploy to shop-prod with a     Show in GitHub                                                          3447db9  main                  09:01
+    Jenkins     ✓ main #42 passed                Reload commit                                                           3447db9  main                  09:00
+    OpenShift   ! BackOff · pod shop-api-7d9     total pull requests                                          2          64ddc8a  main                  09:00
+    GitHub      ✓ PR #122 merged · docs: rew     ├─ ▸ PR #124 release: dev into main                   5m ago ◀          3447db9  docs/readme           09:00
+    OpenShift   ! Unhealthy · pod shop-api-7     └─ ▸ PR #125 release: dev into release/1.x            5m ago ◀          64ddc8a  main                  08:59
+    GitHub      ✓ CI #813 passed                                                                                         3447db9  main                  08:55
+    GitHub      ○ CI #811 cancelled                                                                                      e6209dd  dev                   08:44
+    Jenkins     ○ dev #6 aborted                                                                                         e6209dd  dev                   08:43
+    OpenShift   ! OOMKilling · pod shop-api-                                                                             64ddc8a  main                  08:42
+    OpenShift   ✓ build shop-api-43 complete                                                                             3447db9  main                  08:40
+    GitHub      ◀ PR #124 opened · release:                                                                              bf08113  dev                   08:40
+    GitHub      ◀ PR #125 opened · release:                                                                              bf08113  dev                   08:40
+    GitHub      ✗ CI #812 failed                                                                                         64ddc8a  main                  08:38
+    OpenShift   ! BackOff · pod shop-cache-0                                                                             64ddc8a  main                  08:35
+    Git         docs: rewrite the README for                                                                             3447db9  main                  08:30
+    OpenShift   ! FailedCreate · replica set                                                                             64ddc8a  main                  08:30
+    OpenShift   ! ProgressDeadlineExceeded ·                                                                             64ddc8a  main                  08:20
+    GitHub      ◀ PR #122 opened · docs: rew                                                                             3447db9  docs/readme           07:30
+    Jenkins     ✗ main #41 failed                                                                                        64ddc8a  main                  06:45
+    GitHub      ◀ PR #119 opened · feat(them                                                                             69ddc1f  feature/dark-mode     06:30
+    OpenShift   ! BuildFailed · build shop-a                                                                             64ddc8a  main                  06:15
+    OpenShift   ! FailedMount · pod shop-api                                                                             64ddc8a  main                  06:12
+    GitHub      ○ PR #116 closed · experimen                                                                             1b1b130  experiment/graph-la…  05:30
+    GitHub      ✗ CI #815 failed                                                                                         6adc455  feature/payments-re…  04:31
+    GitHub      ◀ PR #123 opened · feat(paym                                                                             6adc455  feature/payments-re…  04:30
+    Jenkins     ✗ feature/payments-retry-wit                                                                             6adc455  feature/payments-re…  03:54
 
   │                                                                         ◀ open  ◀ draft  ✓ merged  ○ closed
-  │   Dashboard   Git   GitHub   Jenkins   O                                                                        t   GitHub   Jenkins   OpenShift   Snyk
+  │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                    s show in GitHub · o open · ↑/↓ navigate
-  │   customer-notification-service   shop                                                                                                        52 events
+  │   customer-notification-service   shop                                                                           Jenkins   OpenShift   Snyk   52 events
   │
 
                                                                                      tab Git · enter files · o open · esc back · ←/→ switch tab · ↑/↓ navigate
@@ -47,46 +47,46 @@
 
 === shot 2: diff (160x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-   Graph  Commit   Branch                Time   Event
+   Provider     Event                                                                                                    Commit   Branch                Time
   ──────                                                                                                                                                ──────
-   │         Diff · [2/3] · 3447db9..bf08113 · src/api/metrics.ts · unified                                                               esc close     ──────
-   █
-   █         A · +19
-   █
-   █         ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-   █         Lines (none) → 1–19
-   █            1  + /** Prometheus metrics: request counts and durations by route. */
-   █            2  + const EXPORTER_VERSION = "^15.1.0";
-   █            3  +
-   █            4  + const requests = new Map<string, { count: number; seconds: number }>();
-   █            5  +
-   │            6  + export function record(route: string, seconds: number): void {
-   █            7  +   const entry = requests.get(route) ?? { count: 0, seconds: 0 };
-   █            8  +   entry.count += 1;
-   █            9  +   entry.seconds += seconds;
-   █           10  +   requests.set(route, entry);
-   █           11  + }
-   █           12  +
-   █           13  + export function metrics(): Response {
-   █           14  +   const lines = ["# TYPE http_requests_total counter"];
-   █           15  +   for (const [route, { count }] of requests) lines.push(`http_requests_total{route="${route}"} ${count}`);
-   █           16  +   lines.push("# TYPE http_request_seconds_sum counter");
-   █           17  +   for (const [route, { seconds }] of requests) lines.push(`http_request_seconds_sum{route="${route}"} ${seconds}`);
-   █           18  +   return new Response(`${lines.join("\n")}\n`, { headers: { "x-exporter": EXPORTER_VERSION } });
-   █           19  + }
-   │         ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-   █
-   │
-   █
-   █
-   █
-   █
-   │
+   ─────     Diff · [2/3] · 3447db9..bf08113 · src/api/metrics.ts · unified                                                               esc close     ──────
+    Snyk                                                                                                                                                09:30
+    Snyk     A · +19                                                                                                                                    09:30
+    GitH                                                                                                                                                09:30
+    GitH     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────     09:30
+    Jenk     Lines (none) → 1–19                                                                                                                        09:28
+    Open        1  + /** Prometheus metrics: request counts and durations by route. */                                                                  09:27
+    GitH        2  + const EXPORTER_VERSION = "^15.1.0";                                                                                                09:01
+    Jenk        3  +                                                                                                                                    09:00
+    Open        4  + const requests = new Map<string, { count: number; seconds: number }>();                                                            09:00
+    GitH        5  +                                                                                                                                    09:00
+    Open        6  + export function record(route: string, seconds: number): void {                                                                     08:59
+    GitH        7  +   const entry = requests.get(route) ?? { count: 0, seconds: 0 };                                                                   08:55
+    GitH        8  +   entry.count += 1;                                                                                                                08:44
+    Jenk        9  +   entry.seconds += seconds;                                                                                                        08:43
+    Open       10  +   requests.set(route, entry);                                                                                                      08:42
+    Open       11  + }                                                                                                                                  08:40
+    GitH       12  +                                                                                                                                    08:40
+    GitH       13  + export function metrics(): Response {                                                                                              08:40
+    GitH       14  +   const lines = ["# TYPE http_requests_total counter"];                                                                            08:38
+    Open       15  +   for (const [route, { count }] of requests) lines.push(`http_requests_total{route="${route}"} ${count}`);                         08:35
+    Git        16  +   lines.push("# TYPE http_request_seconds_sum counter");                                                                           08:30
+    Open       17  +   for (const [route, { seconds }] of requests) lines.push(`http_request_seconds_sum{route="${route}"} ${seconds}`);                08:30
+    Open       18  +   return new Response(`${lines.join("\n")}\n`, { headers: { "x-exporter": EXPORTER_VERSION } });                                   08:20
+    GitH       19  + }                                                                                                                                  07:30
+    Jenk     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────     06:45
+    GitH                                                                                                                                                06:30
+    Open                                                                                                                                                06:15
+    Open                                                                                                                                                06:12
+    GitH                                                                                                                                                05:30
+    GitH                                                                                                                                                04:31
+    GitH                                                                                                                                                04:30
+    Jenk                                                                                                                                                03:54
 
   │
-  │   Da                                                                       ← previous file · → next file · b blame · v file · c view · w nowrap     nyk
+  │   Da                                                                       ← previous file · → next file · b blame · v file · c view · w nowrap     nly
   │
-  │   customer-notification-service   shop   shop-web                                                                                             52 events
+  │   customer-notification-service   shop   shop-web                                                 Git   GitHub   Jenkins   OpenShift   Snyk   52 events
   │
 
                                                                                           tab Git · enter view diff · esc back · ←/→ switch tab · ↑/↓ navigate
@@ -94,46 +94,46 @@
 
 === shot 3: back (160x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-   Graph  Commit   Branch                Time   Event
+   Provider     Event                                                                                                    Commit   Branch                Time
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-   │      ────────────────────────────── Today · Mon, Mar 2 ──────────────────────────────────────────────────────────────────────────────────────────────────
-   █      3447db9  main                  09:
-   █      bf08113  dev                   09:     Details                                              esc close
-   █      bf08113  dev                   09:
-   █      bf08113  dev                   09:     ──────────────────────────────────────────────────────────────
-   █      bf08113  dev                   09:           Actions             Pull requests            Info
-   █      bf08113  dev                   09:     ──────────────────────────────────────────────────────────────
-   █      3447db9  main                  09:     Show in GitHub
-   █      3447db9  main                  09:     Reload commit
-   █      64ddc8a  main                  09:     total pull requests                                          2
-   █      3447db9  docs/readme           09:     ├─ ▾ PR #124 release: dev into main                   5m ago ◀
-   │                                             │  ├─ dev → main
-   █      64ddc8a  main                  08:     │  ├─ @ana-lima
-   █      3447db9  main                  08:     │  └─ ▾ src/
-   █      e6209dd  dev                   08:     │     ├─ ▾ api/
-   █      e6209dd  dev                   08:     │     │  ├─ health.ts                                 A +14 -0
-   █      64ddc8a  main                  08:     │     │  └─ metrics.ts                                A +19 -0
-   █      3447db9  main                  08:     │     └─ index.ts                                     M  +5 -0
-   █      bf08113  dev                   08:     └─ ▸ PR #125 release: dev into release/1.x            5m ago ◀
-   █      bf08113  dev                   08:
-   █      64ddc8a  main                  08:
-   █      64ddc8a  main                  08:
-   █      3447db9  main                  08:                                                                        scounts are rounded
-   █      64ddc8a  main                  08:
-   █      64ddc8a  main                  08:
-   │
-   █      3447db9  docs/readme           07:
-   │
-   █      64ddc8a  main                  06:
-   █      69ddc1f  feature/dark-mode     06:
-   █      64ddc8a  main                  06:
-   █      64ddc8a  main                  06:
-   │
+   ──────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    Snyk        ▲ scan · 4 vulnerabilities ·                                                                             3447db9  main                  09:30
+    Snyk        ▲ scan · 4 vulnerabilities ·     Details                                              esc close          bf08113  dev                   09:30
+    GitHub      ● Deploy preview #78 running                                                                             bf08113  dev                   09:30
+    GitHub      ● CI #814 running                ──────────────────────────────────────────────────────────────          bf08113  dev                   09:30
+    Jenkins     ● dev #7 running                       Actions             Pull requests            Info                 bf08113  dev                   09:28
+    OpenShift   ✓ build shop-api-44 complete     ──────────────────────────────────────────────────────────────          bf08113  dev                   09:27
+    GitHub      ✓ Deploy to shop-prod with a     Show in GitHub                                                          3447db9  main                  09:01
+    Jenkins     ✓ main #42 passed                Reload commit                                                           3447db9  main                  09:00
+    OpenShift   ! BackOff · pod shop-api-7d9     total pull requests                                          2          64ddc8a  main                  09:00
+    GitHub      ✓ PR #122 merged · docs: rew     ├─ ▾ PR #124 release: dev into main                   5m ago ◀          3447db9  docs/readme           09:00
+    OpenShift   ! Unhealthy · pod shop-api-7     │  ├─ dev → main                                                        64ddc8a  main                  08:59
+    GitHub      ✓ CI #813 passed                 │  ├─ @ana-lima                                                         3447db9  main                  08:55
+    GitHub      ○ CI #811 cancelled              │  └─ ▾ src/                                                            e6209dd  dev                   08:44
+    Jenkins     ○ dev #6 aborted                 │     ├─ ▾ api/                                                         e6209dd  dev                   08:43
+    OpenShift   ! OOMKilling · pod shop-api-     │     │  ├─ health.ts                                 A +14 -0          64ddc8a  main                  08:42
+    OpenShift   ✓ build shop-api-43 complete     │     │  └─ metrics.ts                                A +19 -0          3447db9  main                  08:40
+    GitHub      ◀ PR #124 opened · release:      │     └─ index.ts                                     M  +5 -0          bf08113  dev                   08:40
+    GitHub      ◀ PR #125 opened · release:      └─ ▸ PR #125 release: dev into release/1.x            5m ago ◀          bf08113  dev                   08:40
+    GitHub      ✗ CI #812 failed                                                                                         64ddc8a  main                  08:38
+    OpenShift   ! BackOff · pod shop-cache-0                                                                             64ddc8a  main                  08:35
+    Git         docs: rewrite the README for                                                                             3447db9  main                  08:30
+    OpenShift   ! FailedCreate · replica set                                                                             64ddc8a  main                  08:30
+    OpenShift   ! ProgressDeadlineExceeded ·                                                                             64ddc8a  main                  08:20
+    GitHub      ◀ PR #122 opened · docs: rew                                                                             3447db9  docs/readme           07:30
+    Jenkins     ✗ main #41 failed                                                                                        64ddc8a  main                  06:45
+    GitHub      ◀ PR #119 opened · feat(them                                                                             69ddc1f  feature/dark-mode     06:30
+    OpenShift   ! BuildFailed · build shop-a                                                                             64ddc8a  main                  06:15
+    OpenShift   ! FailedMount · pod shop-api                                                                             64ddc8a  main                  06:12
+    GitHub      ○ PR #116 closed · experimen                                                                             1b1b130  experiment/graph-la…  05:30
+    GitHub      ✗ CI #815 failed                                                                                         6adc455  feature/payments-re…  04:31
+    GitHub      ◀ PR #123 opened · feat(paym                                                                             6adc455  feature/payments-re…  04:30
+    Jenkins     ✗ feature/payments-retry-wit                                                                             6adc455  feature/payments-re…  03:54
 
   │                                                                         ◀ open  ◀ draft  ✓ merged  ○ closed
-  │   Dashboard   Git   GitHub   Jenkins   O                                                                        t   GitHub   Jenkins   OpenShift   Snyk
+  │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                    s show in GitHub · o open · ↑/↓ navigate
-  │   customer-notification-service   shop                                                                                                        52 events
+  │   customer-notification-service   shop                                                                           Jenkins   OpenShift   Snyk   52 events
   │
 
                                                                                   tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate

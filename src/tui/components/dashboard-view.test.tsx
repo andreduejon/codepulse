@@ -15,7 +15,7 @@ const NOW = new Date(2026, 2, 2, 11, 0).getTime();
 
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
 
-test("the open app's rope, each event a knot on it, with Commit, Branch, Time and Event; a click selects, like the graph's", async () => {
+test("a row reads Provider, Event, Commit, Branch and Time; a day starts with its date; a click selects, like the graph's", async () => {
   const events: DashboardEvent[] = [
     {
       id: "a",
@@ -69,28 +69,32 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
   try {
     await settle(setup);
     const lines = setup.captureCharFrame().split("\n");
-    expect(lines.some(line => /Graph\s+Commit\s+Branch\s+Time\s+Event/.test(line))).toBe(true);
-    expect(lines.some(line => /\bApp\b/.test(line))).toBe(false);
-    // A new day: the rope goes on, and a line runs from the Commit column to the end, the day where the times start.
+    expect(lines.some(line => /Provider\s+Event\s+Commit\s+Branch\s+Time/.test(line))).toBe(true);
+    expect(lines.some(line => /\bGraph\b|█/.test(line))).toBe(false);
+    // A new day: a line under the Provider column and on to the end, the day where the events start.
     const day = lines.find(line => line.includes("Today")) ?? "";
     const event = lines.find(line => line.includes("CI #812")) ?? "";
-    expect(day).toMatch(/^\s*│\s+─+ Today · Mon, Mar 2 ─{20,}$/);
-    expect(day.indexOf("│")).toBe(event.indexOf("█"));
-    expect(day.indexOf("─")).toBe(event.indexOf("e6209dd"));
-    expect(day.indexOf("Today")).toBe(event.indexOf("10:52"));
-    // The commit and its branch have their own columns: the event's text is only what happened. A long branch is cut.
-    expect(lines.find(line => line.includes("CI #812"))).toMatch(
-      /^\s*█\s+e6209dd\s+feature\/payments-re…\s+10:52\s+✗ CI #812 failed\s*$/,
-    );
+    expect(day).toMatch(/^\s*─+ Today · Mon, Mar 2 ─{20,}$/);
+    expect(day.indexOf("Today")).toBe(event.indexOf("✗"));
+    // What happened comes right after the provider; its commit, branch and time follow. A long branch is cut.
+    expect(event).toMatch(/^\s*GitHub\s+✗ CI #812 failed\s+e6209dd\s+feature\/payments-re…\s+10:52\s*$/);
     const commit = lines.find(line => line.includes("round totals")) ?? "";
-    expect(commit).toMatch(/^\s*█\s+e6209dd\s+main\s+10:12\s+fix\(cart\): round totals\s*$/);
+    expect(commit).toMatch(/^\s*Git\s+fix\(cart\): round totals\s+e6209dd\s+main\s+10:12\s*$/);
     expect(commit.indexOf("main")).toBe(event.indexOf("feature/"));
-    // A commit no branch holds leaves the column empty; the times still line up.
+    // A commit has no mark: its text starts where the marks do.
+    expect(commit.indexOf("fix(cart)")).toBe(event.indexOf("✗"));
+    // A commit no branch holds leaves the column empty; the times still line up. A long event is cut at its end.
     const scan = lines.find(line => line.includes("scan ·")) ?? "";
-    expect(scan).toMatch(
-      /^\s*█\s+e6209dd\s+10:05\s+scan · 0 vulnerabilities · 0 critical.*…\s*$/, // cut at its end at this width, as the graph cuts
-    );
+    expect(scan).toMatch(/^\s*Snyk\s+scan · 0 vulnerabilities · 0 critical.*…\s+e6209dd\s+10:05\s*$/);
     expect(scan.indexOf("10:05")).toBe(event.indexOf("10:52"));
+    // The selected row's provider is its tab's badge, in its color; the others a muted word.
+    const theme = createThemeState().theme();
+    const span = (line: string, text: string) =>
+      setup.captureSpans().lines[lines.indexOf(line)]?.spans.find(each => each.text.includes(text));
+    expect(span(event, "GitHub")?.bg).toEqual(RGBA.fromHex(theme.githubActionsBg));
+    expect(span(event, "GitHub")?.fg).toEqual(RGBA.fromHex(theme.githubActionsFg));
+    expect(span(commit, "Git ")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(span(commit, "Git ")?.bg).not.toEqual(RGBA.fromHex(theme.gitBg));
     const y = lines.findIndex(line => line.includes("round totals"));
     await setup.mockMouse.click(
       30,
@@ -227,7 +231,7 @@ test("a scan's counts each take their severity's color, and a severity without f
         .captureCharFrame()
         .split("\n")
         .find(line => line.includes("1 vulnerability")) ?? "";
-    expect(partial).toMatch(/scan · 1 vulnerability · 0 critical · 0 high · 1 medium · 0 low \?\s*$/);
+    expect(partial).toMatch(/scan · 1 vulnerability · 0 critical · 0 high · 1 medium · 0 low \?\s+e6209dd\b/);
     const partialRow = setup.captureCharFrame().split("\n").indexOf(partial);
     // Another row keeps its muted columns and plain text.
     const partialFg = (label: string) =>
@@ -464,7 +468,7 @@ test("an event's cut branch and text show whole under the mouse; what fits has n
   }
 });
 
-test("an event's mark says what it means, its time the date and year, its knot the provider it is from", async () => {
+test("an event's mark says what it means, its time the date and year", async () => {
   const events: DashboardEvent[] = [
     { id: "a", app: "/shop", source: "github-actions", time: NOW - 60_000, status: "fail", text: "CI #812", sha: SHA },
     { id: "b", app: "/shop", source: "jenkins", time: NOW - 120_000, status: "cancelled", text: "dev #6", sha: SHA },
@@ -505,8 +509,6 @@ test("an event's mark says what it means, its time the date and year, its knot t
     // Jenkins names a cancelled build as its legend does.
     expect(await hover("dev #6", "○")).toContain("│ aborted │");
     expect(await hover("CI #812", "10:59", 1)).toContain("│ 02. Mar 2026 10:59 │");
-    expect(await hover("CI #812", "█")).toMatch(/│ GitHub[^│]*│/);
-    expect(await hover("dev #6", "█")).toContain("│ Jenkins │");
     // A double click opens the event: the tooltip over it goes.
     const lines = setup.captureCharFrame().split("\n");
     const y = lines.findIndex(line => line.includes("CI #812"));

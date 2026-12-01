@@ -1,9 +1,9 @@
 /** The settings of a repository: their shape, defaults, how the settings file is read and checked, and what the app opens with. */
 
 import {
-  DASHBOARD_KNOT_MINUTES,
+  DASHBOARD_MODES,
   DASHBOARD_WINDOW_DAYS,
-  type DashboardKnotMinutes,
+  type DashboardMode,
   type DashboardWindowDays,
   DEFAULT_DASHBOARD_SETTINGS,
 } from "../dashboard-settings";
@@ -53,11 +53,11 @@ export interface CodepulseConfig {
   tooltips?: boolean;
   /** How long (ms) the mouse rests on a badge before its tooltip opens; 0 opens it at once. 250 by default. */
   tooltipDelayMs?: number;
-  /** The dashboard: whether it shows (on by default), how many days back it reads, how many minutes one knot holds. */
+  /** The dashboard: whether it shows (on by default), how many days back it reads, and its mode. */
   dashboard?: {
     enabled?: boolean;
     windowDays?: DashboardWindowDays;
-    knotMinutes?: DashboardKnotMinutes;
+    mode?: DashboardMode;
   };
   /**
    * Each provider's section by its key (`github`, `jenkins`): what a section holds is its provider's definition's
@@ -253,13 +253,11 @@ export function validateConfig(
         else
           warnings.push(`${path}: "dashboard.windowDays" must be one of ${DASHBOARD_WINDOW_DAYS.join(", ")}, ignoring`);
       }
-      if (dashboard.knotMinutes !== undefined) {
-        if ((DASHBOARD_KNOT_MINUTES as readonly unknown[]).includes(dashboard.knotMinutes))
-          config.dashboard.knotMinutes = dashboard.knotMinutes as DashboardKnotMinutes;
-        else
-          warnings.push(
-            `${path}: "dashboard.knotMinutes" must be one of ${DASHBOARD_KNOT_MINUTES.join(", ")}, ignoring`,
-          );
+      // An older version's knot size: the Dashboard has no knots any more, so it is left alone, without a warning.
+      if (dashboard.mode !== undefined) {
+        if ((DASHBOARD_MODES as readonly unknown[]).includes(dashboard.mode))
+          config.dashboard.mode = dashboard.mode as DashboardMode;
+        else warnings.push(`${path}: "dashboard.mode" must be one of ${DASHBOARD_MODES.join(", ")}, ignoring`);
       }
     } else {
       warnings.push(`${path}: "dashboard" must be an object, ignoring`);
@@ -317,7 +315,8 @@ export function applyConfigFields(target: Record<string, unknown>, config: Codep
   if (config.tooltips !== undefined) target.tooltips = config.tooltips;
   if (config.tooltipDelayMs !== undefined) target.tooltipDelayMs = config.tooltipDelayMs;
   if (config.dashboard !== undefined) {
-    const existing =
+    // An older version's knot size goes with the next write: the Dashboard has no knots any more.
+    const { knotMinutes: _retired, ...existing } =
       typeof target.dashboard === "object" && target.dashboard !== null && !Array.isArray(target.dashboard)
         ? (target.dashboard as Record<string, unknown>)
         : {};
@@ -325,7 +324,7 @@ export function applyConfigFields(target: Record<string, unknown>, config: Codep
       ...existing,
       ...(config.dashboard.enabled !== undefined ? { enabled: config.dashboard.enabled } : {}),
       ...(config.dashboard.windowDays !== undefined ? { windowDays: config.dashboard.windowDays } : {}),
-      ...(config.dashboard.knotMinutes !== undefined ? { knotMinutes: config.dashboard.knotMinutes } : {}),
+      ...(config.dashboard.mode !== undefined ? { mode: config.dashboard.mode } : {}),
     };
   }
   if (config.providers !== undefined) {

@@ -94,10 +94,11 @@ Normal clears highlighting without changing branch perspective.
 
 ### Dashboard
 
-The Dashboard is the first tab: everything that happened to the open app, newest first. Each event is a knot on the
-app's rope in its provider's color: commits on the main branch, GitHub runs and pull requests (opened, merged,
-closed), Jenkins builds, OpenShift builds and warnings, and Snyk scans, with their commit, branch and time. A build that is still running shows as running and turns
-into how it ended. The branch is the one the provider names (a GitHub run's, a Jenkins multibranch job's, an OpenShift
+The Dashboard is the first tab: everything that happened to the open app, by day, newest first: commits on the main
+branch, GitHub runs and pull requests (opened, merged, closed), Jenkins builds, OpenShift builds and warnings, and Snyk
+scans. A row reads by importance: the provider, what happened, then its commit, branch and time. The provider is its
+tab's badge, in its color on the selected row and a muted word on the others, so the marks (`✗` `!` `●` `▲`) are the
+list's only other color. A build that is still running shows as running and turns into how it ended. The branch is the one the provider names (a GitHub run's, a Jenkins multibranch job's, an OpenShift
 build's Git ref), else the branch the commit was made on.
 
 | Key | Action |
@@ -108,13 +109,18 @@ build's Git ref), else the branch the commit was made on.
 | `enter` | Show the event's commit in its provider's view with its details on the event's own tab and row (wide layout) / open its details (compact layout) |
 | `→` / `l` | Give the event's provider tab the keyboard (wide layout); `←` on its first tab gives it back |
 | `o` | Open the run's or build's page in the browser |
+| `p` | Next mode: `most recent`, `problems first`, `problems only` |
 | `r` | Fetch every provider again and read the events |
 
 - While the Dashboard is shown, each provider fetches and auto refreshes as on its own tab. `f` and `:reload` fetch
   every provider. A failed fetch or scan shows in the message box: several share one box, with a line each. A provider
   that is turned off has no events there, also none it cached before.
-- Each provider has a badge in its color where the graph's modes are. A click on it, or `:hide <provider>` and
-  `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`), hides or shows that provider's events, and the count reads `26 / 30 events`. `:show` shows them all.
+- The Dashboard's modes are where the graph's are, and decide what it lists: `most recent` (by time, the default),
+  `problems first` (each day's failures, warnings and builds still running first, then the rest) and `problems only`
+  (nothing else). A click on one, or `p` for the next, switches; the mode is saved per repository.
+- Each provider has a badge in its color beside the event count. A click on it, or `:hide <provider>` and
+  `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`), hides or shows that provider's events: they
+  leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.
   The names are `git`, `github`, `jenkins`, `openshift` and `snyk`.
 - A scan shows its total and every severity in order (`1 critical · 3 high · 0 medium · 0 low`), each count in its
   severity's color. A partial scan ends in Snyk's `?`.
@@ -125,7 +131,7 @@ build's Git ref), else the branch the commit was made on.
   as there: `↑`/`↓`, `enter` (a run, a log), `←`/`→` between the tabs. Below 180
   columns, `enter` opens the same as a dialog, where `s` shows the event in its provider's view.
 - **Menu → Providers → Dashboard** turns it off (Enabled), and sets how far back it reads (Time window, 7 days by
-  default) and how long a knot is (Knot size, 1 hour by default). Saved per repository.
+  default). Saved per repository.
 
 Theme controls and custom configuration are in the [theme guide](themes.md).
 
@@ -194,7 +200,7 @@ search or path term in the command bar, a Dashboard event's cut text or branch, 
 job or step, a resource, an event, a pull request's title, a file, a finding or a package). A commit's author shows
 their name and email. A mark in the details (a run's, job's or step's `✓ ✗ ● ○ –`, a resource's and OpenShift's `!`,
 a pull request's) says what it means, in the words of the tab's legend, and so does an event's mark on the Dashboard
-(`failed`, `aborted`, `highest severity: critical`); an event's knot names the provider it is from. A date (`5m ago`, `11. Sep 13:26`) shows its date and time with the year (`11. Sep 2026 13:26`), as the details write it, and a
+(`failed`, `aborted`, `highest severity: critical`). A date (`5m ago`, `11. Sep 13:26`) shows its date and time with the year (`11. Sep 2026 13:26`), as the details write it, and a
 provider's counts in the graph say what they count (`2 failed`, `3 high`). A pull request's chip in the graph
 shows its target and branch (`main ◀ feature/x`), then its state and title (`merged · Retry failed payments`); a `+N`
 of them lists each that way. Where a click opens something (a badge, a `+N`, a provider's counts), the tooltip's last

@@ -1,6 +1,6 @@
 /**
  * The dashboard's events: what each provider did for an app, one event per commit, run, build or scan, at the time it
- * happened. `dashboardRows` lays them out as knots on the app's rope.
+ * happened. `dashboardRows` lays them out by day, newest first.
  */
 
 import type { EventSource } from "../provider-model";
@@ -29,6 +29,8 @@ export interface DashboardEvent {
   counts?: SeverityCounts;
   /** A scan that left projects out: its counts end in the warning `?`. */
   partial?: boolean;
+  /** A warning (OpenShift's): not how something ended, but a problem all the same. */
+  warning?: boolean;
   /** What happened, without the commit (shown beside it). */
   text: string;
   /** The branch it happened on: the provider's own (GitHub), else the one Git finds holding the commit. */
@@ -109,72 +111,52 @@ export function runEvents<T extends { id: string | number; updatedAt: string; he
 }
 
 export type DashboardRow =
-  /** The first knot of a day: the date, so the times beside the knots stay short. */
-  | { kind: "date"; time: number }
-  /** Only the ropes, between two knots. */
-  | { kind: "gap" }
-  | { kind: "event"; event: DashboardEvent; knot: string };
+  /** The first row of a day: the date, so the times beside the events stay short. */
+  { kind: "date"; time: number } | { kind: "event"; event: DashboardEvent };
 
 export interface DashboardRowOptions {
-  /** How long one knot is. */
-  knotMs: number;
-  /** Milliseconds to add to a UTC time to get local time, so knots and days follow the local clock. */
+  /** Each day's problems first, newest first, then the rest (the mode `problems first`). */
+  problemsFirst?: boolean;
+  /** Milliseconds to add to a UTC time to get local time, so days follow the local clock. */
   utcOffset?: (time: number) => number;
 }
 
 const DAY = 86_400_000;
 const localOffset = (time: number) => -new Date(time).getTimezoneOffset() * 60_000;
 
-/**
- * The rows of the dashboard, newest first. A knot is one app's events within one knot length, every one of them on
- * its own row; knots are separated by a rope row, and each day starts with a date row.
- */
-export function dashboardRows(events: readonly DashboardEvent[], options: DashboardRowOptions): DashboardRow[] {
+/** What needs someone: a failure, a warning, or something still running. */
+export const isDashboardProblem = (event: DashboardEvent): boolean =>
+  event.status === "fail" || event.status === "running" || event.warning === true;
+
+/** The rows of the dashboard: each day's events newest first (its problems first, when asked), under its date. */
+export function dashboardRows(events: readonly DashboardEvent[], options: DashboardRowOptions = {}): DashboardRow[] {
   const offset = options.utcOffset ?? localOffset;
-  const knots = new Map<string, { key: string; app: string; bucket: number; events: DashboardEvent[] }>();
+  const dayOf = (time: number) => Math.floor((time + offset(time)) / DAY);
+  const days: DashboardEvent[][] = [];
+  let current: number | null = null;
   for (const event of [...events].sort((a, b) => b.time - a.time)) {
-    const utcOffset = offset(event.time);
-    const bucket = Math.floor((event.time + utcOffset) / options.knotMs);
-    // The offset too: the hour the clock repeats when daylight saving ends holds two knots, not one around another.
-    const key = `${event.app}\u0000${bucket}\u0000${utcOffset}`;
-    let knot = knots.get(key);
-    if (!knot) {
-      knot = { key, app: event.app, bucket, events: [] };
-      knots.set(key, knot);
+    const day = dayOf(event.time);
+    if (day !== current) {
+      days.push([]);
+      current = day;
     }
-    knot.events.push(event);
+    days.at(-1)?.push(event);
   }
-  // By the newest event's time, not the bucket: the local clock repeats an hour when daylight saving ends.
-  const ordered = [...knots.values()].sort((a, b) => (b.events[0]?.time ?? 0) - (a.events[0]?.time ?? 0));
   const rows: DashboardRow[] = [];
-  let day: number | null = null;
-  for (const knot of ordered) {
-    const newest = knot.events[0]?.time ?? 0;
-    const knotDay = Math.floor((newest + offset(newest)) / DAY);
-    if (rows.length > 0) rows.push({ kind: "gap" });
-    if (knotDay !== day) {
-      rows.push({ kind: "date", time: newest });
-      day = knotDay;
-    }
-    for (const event of knot.events) rows.push({ kind: "event", event, knot: knot.key });
+  for (const day of days) {
+    const newest = day[0]?.time ?? 0;
+    rows.push({ kind: "date", time: newest });
+    // A stable sort: each part stays newest first.
+    const ordered = options.problemsFirst
+      ? [...day].sort((a, b) => Number(isDashboardProblem(b)) - Number(isDashboardProblem(a)))
+      : day;
+    for (const event of ordered) rows.push({ kind: "event", event });
   }
   return rows;
 }
 
-/** Each row's identity: an event by its id, a date by its time, a rope by the row after it. */
-function rowKeys(rows: readonly DashboardRow[]): string[] {
-  const keys: string[] = new Array(rows.length);
-  for (let index = rows.length - 1; index >= 0; index--) {
-    const row = rows[index] as DashboardRow;
-    keys[index] =
-      row.kind === "event"
-        ? `event:${row.event.id}:${row.knot}`
-        : row.kind === "date"
-          ? `date:${row.time}`
-          : `gap:${keys[index + 1] ?? ""}`;
-  }
-  return keys;
-}
+/** Each row's identity: an event by its id, a date by its time. */
+const rowKey = (row: DashboardRow): string => (row.kind === "event" ? `event:${row.event.id}` : `date:${row.time}`);
 
 /** Each row's content, once per row: a row kept stays kept, so it is serialized only when it is new. */
 const contents = new WeakMap<DashboardRow, string>();
@@ -195,12 +177,10 @@ const contentOf = (row: DashboardRow): string => {
 export function keepUnchangedRows(previous: readonly DashboardRow[], next: DashboardRow[]): DashboardRow[] {
   if (previous.length === 0) return next;
   const before = new Map<string, DashboardRow>();
-  const previousKeys = rowKeys(previous);
-  for (const [index, row] of previous.entries()) before.set(previousKeys[index] as string, row);
-  const nextKeys = rowKeys(next);
-  return next.map((row, index) => {
+  for (const row of previous) before.set(rowKey(row), row);
+  return next.map(row => {
     if (row.kind === "date") return row;
-    const kept = before.get(nextKeys[index] as string);
+    const kept = before.get(rowKey(row));
     return kept && contentOf(kept) === contentOf(row) ? kept : row;
   });
 }

@@ -7,8 +7,9 @@ theme. Every provider but Git stays off by default.
 
 - **Fewer colours:** only what needs attention (failed, warning, running) in colour; passed, opened and merged muted.
   A provider's colour on its badge, not on every row.
-- **Fewer rows:** repeats in a knot fold into one (`✓ 10 runs`), opened with Enter; failures always show.
-- **Problems only:** one key that hides everything that passed, beside `:hide <provider>`.
+- **Fewer rows:** repeats fold into one (`✓ 10 runs`), opened with Enter; failures always show.
+- **Modes** where the graph's are: `most recent`, `problems first`, `problems only` (`p` for the next), saved per
+  repository. No graph column and no knots: a row reads provider, event, commit, branch, time.
 - **One set of marks** for the Dashboard and the provider tabs, with one legend.
 - **Refactoring** with more golden plays first, so `bun run demo:golden` shows that nothing changed.
 - **Tests that pass on every runner, before the tag** (every release since v0.18 failed a test on Windows ARM64, only

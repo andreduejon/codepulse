@@ -1,6 +1,7 @@
 import type { BoxRenderable } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { DASHBOARD_MODES } from "../../core/dashboard-settings";
 import { isUncommittedHash } from "../../core/git/types";
 import type { EventSource, ProviderView } from "../../core/provider-model";
 import type { KnownRepoInfo } from "../../core/settings/config";
@@ -32,8 +33,8 @@ interface CommandBarProps {
   currentGroup?: string;
   currentAppName?: string;
   /**
-   * While the dashboard shows: its provider badges take the modes' place (a click hides or shows a provider's events),
-   * its event count the commit count's.
+   * While the dashboard shows: its modes take the Git modes' place, and its provider badges (a click hides or shows a
+   * provider's events) the branch badges', beside its event count where the commit count is.
    */
   dashboard?: DashboardState;
 }
@@ -94,9 +95,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     if (members.length > 0) return members;
     return [{ path: props.currentRepo, group: props.currentGroup, appName: props.currentAppName }];
   });
-  /** The dashboard's providers: each a badge in its knot color, which hides or shows its events. */
+  /** The dashboard's providers: each a badge in its color, which hides or shows its events. */
   const eventSources = createMemo(() => enabledProviders().filter((view): view is EventSource => view !== "dashboard"));
-  /** "23 events", or "20 / 23 events" while a provider is hidden, like the graph's highlighted count. */
+  /** "23 events", or "20 / 23 events" while a provider or the mode hides some, like the graph's highlighted count. */
   const eventCountText = () => {
     const dashboard = props.dashboard;
     if (!dashboard) return "";
@@ -109,17 +110,19 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const wide = createMemo(() => {
     const providersWidth = badgesWidth(enabledProviders().map(providerDisplayName));
     const modesWidth = dashboardShown()
-      ? badgesWidth(eventSources().map(providerDisplayName))
+      ? badgesWidth([...DASHBOARD_MODES])
       : 22 +
         filterBadgeLabel("search", state.searchQuery()).length +
         filterBadgeLabel("path", state.pathFilter()).length;
     return contentWidth() >= Math.max(120, providersWidth + modesWidth + 4);
   });
-  /** What the project row's right side takes: the branch badges and the commit count, or the event count. */
+  /** The dashboard's provider badges: each name + 2, a column between them. */
+  const sourceBadgesWidth = () => Math.max(0, badgesWidth(eventSources().map(providerDisplayName)));
+  /** What the project row's right side takes: the branch badges and the commit count, or the provider badges and the event count. */
   const rightWidth = () => {
     // The count, unless it went up beside the modes; each branch badge its name + 2, a column after it.
     const count = countBesideModes() ? 0 : countWidth();
-    if (dashboardShown()) return count;
+    if (dashboardShown()) return sourceBadgesWidth() + (count === 0 ? 0 : count + 1);
     const branches = viewingOtherBranch()
       ? [viewingBranch() ?? "", checkedOutBranch()]
       : checkedOutBranch() || viewingBranch()
@@ -130,10 +133,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       branches.reduce((width, name) => width + name.length + 3, count === 0 ? -1 : count),
     );
   };
-  /** The modes' badges (or the dashboard's providers), one column between them. */
+  /** The modes' badges (the Git view's or the dashboard's), one column between them. */
   const modesWidth = () => {
     const labels = dashboardShown()
-      ? eventSources().map(source => ` ${providerDisplayName(source)} `)
+      ? DASHBOARD_MODES.map(mode => ` ${mode} `)
       : [
           " normal ",
           filterBadgeLabel("search", state.searchQuery()),
@@ -163,8 +166,12 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     const room = rightBudget() - (countBesideModes() ? 0 : countText().length + 2) - badges * 3;
     return Math.max(8, Math.floor(room / badges));
   };
-  /** The project row's room: the row less what the branch badges (and the count, when it is there) take, at most 45%. */
-  const projectRoom = () => contentWidth() - Math.min(rightWidth(), rightBudget()) - 2;
+  /**
+   * The project row's room: the row less what the branch badges (and the count, when it is there) take, at most 45%;
+   * on the dashboard less all its provider badges take, so none is cut.
+   */
+  const projectRoom = () =>
+    contentWidth() - (dashboardShown() ? rightWidth() : Math.min(rightWidth(), rightBudget())) - 2;
   /**
    * The projects shown: as many as fit beside the branch and the count, each whole, around the current one or where
    * the arrows moved the window; the others counted on each side (`◂2`, `3▸`).
@@ -423,20 +430,19 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
               }}
             </For>
           </box>
-          {/* The dashboard's providers, where the graph's modes are: a click hides or shows a provider's events. */}
+          {/* The dashboard's modes, where the graph's are: what it lists, the selected one's text in the accent. */}
           <Show when={dashboardShown() && props.dashboard}>
             {dashboard => (
               <box flexDirection="row" gap={1} flexShrink={0}>
-                <For each={eventSources()}>
-                  {source => (
+                <For each={DASHBOARD_MODES}>
+                  {mode => (
                     <Badge
-                      name={providerDisplayName(source)}
-                      dimmed={dashboard().hidden().has(source)}
-                      color={providerColors(t(), source, modules).bg}
-                      fg={dashboard().hidden().has(source) ? undefined : providerColors(t(), source, modules).fg}
+                      name={mode}
+                      dimmed
                       noShrink
+                      fg={dashboard().mode() === mode ? t().accent : undefined}
                       mouseEnabled={props.mouseEnabled}
-                      onClick={() => dashboard().toggleSource(source)}
+                      onClick={() => dashboard().setMode(mode)}
                     />
                   )}
                 </For>
@@ -453,8 +459,26 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           flexShrink={1}
           minWidth={0}
           overflow="hidden"
-          maxWidth="45%"
+          maxWidth={dashboardShown() ? undefined : "45%"}
         >
+          {/* The dashboard's providers, where the branch badges are: a click hides or shows a provider's events. */}
+          <Show when={dashboardShown() && props.dashboard}>
+            {dashboard => (
+              <For each={eventSources()}>
+                {source => (
+                  <Badge
+                    name={providerDisplayName(source)}
+                    dimmed={dashboard().hidden().has(source)}
+                    color={providerColors(t(), source, modules).bg}
+                    fg={dashboard().hidden().has(source) ? undefined : providerColors(t(), source, modules).fg}
+                    noShrink
+                    mouseEnabled={props.mouseEnabled}
+                    onClick={() => dashboard().toggleSource(source)}
+                  />
+                )}
+              </For>
+            )}
+          </Show>
           <Show when={dashboardShown() && !countBesideModes()}>
             <CountBadge />
           </Show>

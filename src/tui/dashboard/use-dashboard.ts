@@ -1,7 +1,18 @@
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
-import { type DashboardEvent, type DashboardRow, dashboardRows, keepUnchangedRows } from "../../core/dashboard/events";
+import {
+  type DashboardEvent,
+  type DashboardRow,
+  dashboardRows,
+  isDashboardProblem,
+  keepUnchangedRows,
+} from "../../core/dashboard/events";
 import type { ReadOptions } from "../../core/dashboard/load";
-import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
+import {
+  type DashboardMode,
+  type DashboardSettings,
+  DEFAULT_DASHBOARD_SETTINGS,
+  nextDashboardMode,
+} from "../../core/dashboard-settings";
 import type { EventSource } from "../../core/provider-model";
 import { RECENT_APPS } from "../constants";
 import { rememberRecent } from "../utils/recent";
@@ -26,7 +37,13 @@ export interface DashboardState {
   app: Accessor<DashboardApp>;
   settings: Accessor<DashboardSettings>;
   rows: Accessor<DashboardRow[]>;
-  /** The events shown: all but the hidden providers'. */
+  /** What it lists: by time, each day's problems first, or only the problems. */
+  mode: Accessor<DashboardMode>;
+  /** A mode's badge clicked: lists that way, and saves it for the repository. */
+  setMode: (mode: DashboardMode) => void;
+  /** `p`: the next mode, from the last back to the first. */
+  nextMode: () => void;
+  /** The events shown: all but the hidden providers' and, in `problems only`, all but the problems. */
   eventCount: Accessor<number>;
   /** Every event read, shown or not. */
   totalCount: Accessor<number>;
@@ -58,6 +75,8 @@ export function useDashboard(
     app: Accessor<DashboardApp>;
     active: Accessor<boolean>;
     settings?: Accessor<DashboardSettings>;
+    /** Saves the settings for the repository: a new mode. */
+    onSettingsChange?: (next: DashboardSettings) => void;
     /** Read again when this changes while shown: the graph's commits, after a refresh or a fetch. */
     changes?: Accessor<unknown>;
     now?: () => number;
@@ -75,7 +94,7 @@ export function useDashboard(
   }>,
 ): DashboardState {
   const settings = () => opts.settings?.() ?? DEFAULT_DASHBOARD_SETTINGS;
-  /** Only a new window reads again: a new knot size lays out the same events. */
+  /** Only a new window reads again: a new mode lays out the same events. */
   const windowDays = createMemo(() => settings().windowDays);
   /**
    * The events read, per app: another app shows none of them while its own load, and an app read before shows its
@@ -174,15 +193,21 @@ export function useDashboard(
     }
     return changed ? [...byId.values()].sort((a, b) => b.time - a.time) : read;
   });
+  const mode = () => settings().mode;
   const shown = createMemo(() => {
     const left = hidden();
-    return left.size === 0 ? all() : all().filter(event => !left.has(event.source));
+    const problemsOnly = mode() === "problems only";
+    if (left.size === 0 && !problemsOnly) return all();
+    return all().filter(event => !left.has(event.source) && (!problemsOnly || isDashboardProblem(event)));
   });
   // A row read again unchanged stays the same row, so the view keeps it mounted.
   const rows = createMemo<DashboardRow[]>(
-    previous => keepUnchangedRows(previous, dashboardRows(shown(), { knotMs: settings().knotMinutes * 60_000 })),
+    previous => keepUnchangedRows(previous, dashboardRows(shown(), { problemsFirst: mode() === "problems first" })),
     [],
   );
+  const setMode = (next: DashboardMode) => {
+    if (next !== mode()) opts.onSettingsChange?.({ ...settings(), mode: next });
+  };
   const toggleSource = (source: EventSource) =>
     setHidden(current => {
       const next = new Set(current);
@@ -220,6 +245,9 @@ export function useDashboard(
     app: opts.app,
     settings,
     rows,
+    mode,
+    setMode,
+    nextMode: () => setMode(nextDashboardMode(mode())),
     eventCount: () => shown().length,
     totalCount: () => all().length,
     hidden,

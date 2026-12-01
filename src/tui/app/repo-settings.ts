@@ -30,6 +30,8 @@ export interface RepoSettings {
   set: <Settings extends SettingsSection>(definition: SettingsOwner<Settings>, next: Settings) => void;
   dashboard: Accessor<ReturnType<typeof dashboardSettings>>;
   setDashboard: Setter<ReturnType<typeof dashboardSettings>>;
+  /** Changes the Dashboard's settings and saves them for the open repository: its mode, from the footer or `p`. */
+  saveDashboard: (next: ReturnType<typeof dashboardSettings>) => void;
   /** The view this repository opens in, as Menu → Providers → Start in shows it. */
   startView: Accessor<ProviderView>;
   setStartView: Setter<ProviderView>;
@@ -134,6 +136,10 @@ export function useRepoSettings(opts: {
     set: (definition, next) => section(definition)[1](() => next),
     dashboard,
     setDashboard,
+    saveDashboard: next => {
+      setDashboard(next);
+      opts.port.write({ dashboard: next }, untrack(opts.repoPath));
+    },
     startView,
     setStartView,
     autoFastForward,
