@@ -22,8 +22,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- The Dashboard reads by importance: the provider, what happened, then its
-  commit, branch and time. No graph column and no knots: on the selected row the
+- The Dashboard reads by importance: the provider, the branch, what happened,
+  then its commit and time. No graph column and no knots: on the selected row the
   provider is its tab's badge and the branch its badge in the graph, muted words
   on the others, and only a day starts a new group. Menu → Providers → Dashboard → Knot size is
   gone; a saved one is ignored, and the next save takes it out.

@@ -96,7 +96,7 @@ Normal clears highlighting without changing branch perspective.
 
 The Dashboard is the first tab: everything that happened to the open app, by day, newest first: commits on the main
 branch, GitHub runs and pull requests (opened, merged, closed), Jenkins builds, OpenShift builds and warnings, and Snyk
-scans. A row reads by importance: the provider, what happened, then its commit, branch and time. On the selected row
+scans. A row reads by importance: the provider, the branch, what happened, then its commit and time. On the selected row
 the provider is its tab's badge and the branch its badge in the graph (its lane's color); on the others both are muted
 words, so the marks (`✗` `!` `●` `▲`) are the list's only other color. A build that is still running shows as running and turns into how it ended. The branch is the one the provider names (a GitHub run's, a Jenkins multibranch job's, an OpenShift
 build's Git ref), else the branch the commit was made on.

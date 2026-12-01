@@ -9,7 +9,7 @@ theme. Every provider but Git stays off by default.
   A provider's colour on its badge, not on every row.
 - **Fewer rows:** repeats fold into one (`✓ 10 runs`), opened with Enter; failures always show.
 - **Modes** where the graph's are: `most recent`, `problems first`, `problems only` (`p` for the next), saved per
-  repository. No graph column and no knots: a row reads provider, event, commit, branch, time.
+  repository. No graph column and no knots: a row reads provider, branch, event, commit, time.
 - **One set of marks** for the Dashboard and the provider tabs, with one legend.
 - **Snyk before a commit:** the uncommitted node scans the working tree when asked (Scan working tree), never cached,
   with what the change adds marked new against HEAD.

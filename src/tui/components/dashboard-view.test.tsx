@@ -16,7 +16,7 @@ const NOW = new Date(2026, 2, 2, 11, 0).getTime();
 
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
 
-test("a row reads Provider, Event, Commit, Branch and Time; a day starts with its date; a click selects, like the graph's", async () => {
+test("a row reads Provider, Branch, Event, Commit and Time; a day starts with its date; a click selects, like the graph's", async () => {
   const events: DashboardEvent[] = [
     {
       id: "a",
@@ -75,17 +75,17 @@ test("a row reads Provider, Event, Commit, Branch and Time; a day starts with it
   try {
     await settle(setup);
     const lines = setup.captureCharFrame().split("\n");
-    expect(lines.some(line => /Provider\s+Event\s+Commit\s+Branch\s+Time/.test(line))).toBe(true);
+    expect(lines.some(line => /Provider\s+Branch\s+Event\s+Commit\s+Time/.test(line))).toBe(true);
     expect(lines.some(line => /\bGraph\b|█/.test(line))).toBe(false);
     // A new day: a line under the Provider column and on to the end, the day where the events start.
     const day = lines.find(line => line.includes("Today")) ?? "";
     const event = lines.find(line => line.includes("CI #812")) ?? "";
     expect(day).toMatch(/^\s*─+ Today · Mon, Mar 2 ─{20,}$/);
     expect(day.indexOf("Today")).toBe(event.indexOf("✗"));
-    // What happened comes right after the provider; its commit, branch and time follow. A long branch is cut.
-    expect(event).toMatch(/^\s*GitHub\s+✗ CI #812 failed\s+e6209dd\s+feature\/payments-re…\s+10:52\s*$/);
+    // The provider and its branch first, then what happened; its commit and time follow. A long branch is cut.
+    expect(event).toMatch(/^\s*GitHub\s+feature\/payments-re…\s+✗ CI #812 failed\s+e6209dd\s+10:52\s*$/);
     const commit = lines.find(line => line.includes("round totals")) ?? "";
-    expect(commit).toMatch(/^\s*Git\s+fix\(cart\): round totals\s+e6209dd\s+main\s+10:12\s*$/);
+    expect(commit).toMatch(/^\s*Git\s+main\s+fix\(cart\): round totals\s+e6209dd\s+10:12\s*$/);
     expect(commit.indexOf("main")).toBe(event.indexOf("feature/"));
     // A commit has no mark: its text starts where the marks do.
     expect(commit.indexOf("fix(cart)")).toBe(event.indexOf("✗"));

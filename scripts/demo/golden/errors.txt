@@ -47,35 +47,35 @@
 
 === shot 2: dashboard-errors (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-   Provider     Event                                                                                            Commit   Branch    Time          Vulnerabilities        Dependencies         Info
+   Provider     Branch    Event                                                                                            Commit   Time          Vulnerabilities        Dependencies         Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-   ──────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────────    Show in Snyk
-    Snyk        ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                              3447db9   main     09:30     Rescan commit
-    Snyk        ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                              bf08113   dev      09:30     Copy scan as JSON
-    OpenShift   ✓ build shop-api-44 complete in shop-dev                                                         bf08113   dev      09:27
-    OpenShift   ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                     64ddc8a   main     09:00     Group by                                      [severity]
-    OpenShift   ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                   64ddc8a   main     08:59     Enter vulnerability filter...                          4
-    OpenShift   ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                                             64ddc8a   main     08:42
-    OpenShift   ✓ build shop-api-43 complete in shop-dev                                                         3447db9   main     08:40     ▾ CRITICAL                                             1
-    OpenShift   ! BackOff · pod shop-cache-0 in shop-test · 3 times                                              64ddc8a   main     08:35     └─ ▸ CVE-2022-23540                                9.1 ●
-    Git         docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded          3447db9   main     08:30     ▾ HIGH                                                 3
-    OpenShift   ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                               64ddc8a   main     08:30     ├─ ▸ CVE-2026-10001                                8.2 ●
-    OpenShift   ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                    64ddc8a   main     08:20     ├─ ▸ CVE-2020-8203                                 7.5 ●
-    OpenShift   ! BuildFailed · build shop-api-41 in shop-dev                                                    64ddc8a   main     06:15     └─ ▸ CVE-2024-4068                                 7.5 ●
-    OpenShift   ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                      64ddc8a   main     06:12     · MEDIUM                                               0
-    OpenShift   ✓ build shop-api-42 complete in shop-dev                                                         64ddc8a   main     03:10     · LOW                                                  0
-    OpenShift   ✗ build shop-api-41 failed in shop-dev                                                           64ddc8a   main     02:54
-    OpenShift   ○ build shop-api-39 cancelled in shop-dev                                                        64ddc8a   main     02:49
-    Git         feat(payments): retry failed payments with exponential backoff, and a subject long enough to …   64ddc8a   main     02:30
-   ──────────── Yesterday · Sun, Mar 1 ───────────────────────────────────────────────────────────────────────────────────────────────────
-    Git         perf(cart): cache price lookups                                                                  917f7b3   main     13:30
-   ──────────── Sat, Feb 28 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git         Merge pull request #23 from demo/feature/i18n                                                    1bb16fb   main     01:30
-   ──────────── Fri, Feb 27 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git         Merge pull request #9 from demo/feature/search                                                   fe7db4d   main     21:30
-    Git         Merge pull request #20 from demo/feature/a11y                                                    179f8b7   main     15:30
-    Git         Merge pull request #22 from demo/chore/eslint-9                                                  0d02d96   main     11:30
-    Git         Merge pull request #21 from demo/bugfix/cart-badge                                               bd35bdd   main     05:30
+   ────────────────────── Today · Mon, Mar 2 ─────────────────────────────────────────────────────────────────────────────────────────────    Show in Snyk
+    Snyk         main     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                              3447db9  09:30     Rescan commit
+    Snyk         dev      ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                              bf08113  09:30     Copy scan as JSON
+    OpenShift    dev      ✓ build shop-api-44 complete in shop-dev                                                         bf08113  09:27
+    OpenShift    main     ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                     64ddc8a  09:00     Group by                                      [severity]
+    OpenShift    main     ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                   64ddc8a  08:59     Enter vulnerability filter...                          4
+    OpenShift    main     ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                                             64ddc8a  08:42
+    OpenShift    main     ✓ build shop-api-43 complete in shop-dev                                                         3447db9  08:40     ▾ CRITICAL                                             1
+    OpenShift    main     ! BackOff · pod shop-cache-0 in shop-test · 3 times                                              64ddc8a  08:35     └─ ▸ CVE-2022-23540                                9.1 ●
+    Git          main     docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded          3447db9  08:30     ▾ HIGH                                                 3
+    OpenShift    main     ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                               64ddc8a  08:30     ├─ ▸ CVE-2026-10001                                8.2 ●
+    OpenShift    main     ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                    64ddc8a  08:20     ├─ ▸ CVE-2020-8203                                 7.5 ●
+    OpenShift    main     ! BuildFailed · build shop-api-41 in shop-dev                                                    64ddc8a  06:15     └─ ▸ CVE-2024-4068                                 7.5 ●
+    OpenShift    main     ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                      64ddc8a  06:12     · MEDIUM                                               0
+    OpenShift    main     ✓ build shop-api-42 complete in shop-dev                                                         64ddc8a  03:10     · LOW                                                  0
+    OpenShift    main     ✗ build shop-api-41 failed in shop-dev                                                           64ddc8a  02:54
+    OpenShift    main     ○ build shop-api-39 cancelled in shop-dev                                                        64ddc8a  02:49
+    Git          main     feat(payments): retry failed payments with exponential backoff, and a subject long enough to …   64ddc8a  02:30
+   ────────────────────── Yesterday · Sun, Mar 1 ─────────────────────────────────────────────────────────────────────────────────────────
+    Git          main     perf(cart): cache price lookups                                                                  917f7b3  13:30
+   ────────────────────── Sat, Feb 28 ────────────────────────────────────────────────────────────────────────────────────────────────────
+    Git          main     Merge pull request #23 from demo/feature/i18n                                                    1bb16fb  01:30
+   ────────────────────── Fri, Feb 27 ────────────────────────────────────────────────────────────────────────────────────────────────────
+    Git          main     Merge pull request #9 from demo/feature/search                                                   fe7db4d  21:30
+    Git          main     Merge pull request #20 from demo/feature/a11y                                                    179f8b7  15:30
+    Git          main     Merge pull request #22 from demo/chore/eslint-9                                                  0d02d96  11:30
+    Git          main     Merge pull request #21 from demo/bugfix/cart-badge                                               bd35bdd  05:30
 
   │
   │     Errors from GitHub and Jenkins                                                                                              ✕

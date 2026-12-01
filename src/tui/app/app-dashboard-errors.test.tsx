@@ -126,7 +126,7 @@ test("turning the dashboard off in the menu while it is shown goes back to Git",
   const { setup, dispose } = await launch({ startView: "dashboard" });
   try {
     await setup.flush();
-    expect(setup.captureCharFrame()).toMatch(/Provider\s+Event\s+Commit\s+Branch\s+Time/);
+    expect(setup.captureCharFrame()).toMatch(/Provider\s+Branch\s+Event\s+Commit\s+Time/);
     setup.mockInput.pressKey("m");
     await setup.flush();
     for (let step = 0; step < 6 && !setup.captureCharFrame().includes("Time window"); step++) {

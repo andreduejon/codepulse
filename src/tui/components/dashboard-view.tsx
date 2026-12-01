@@ -20,7 +20,7 @@ import { useCutTip, useHoverTip } from "./hover-tip";
 const TIME_COL_WIDTH = 7;
 /**
  * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
- * the provider, what happened, then its commit, branch and time. On the selected row the provider is its tab's badge
+ * the provider, the branch, what happened, then its commit and time. On the selected row the provider is its tab's badge
  * and the branch its badge in the graph (its lane's colour); on the others both are muted words, so the marks are the
  * list's only other colour.
  */
@@ -105,14 +105,14 @@ export function DashboardView(
         <box flexShrink={0} width={providerWidth()} paddingLeft={1}>
           {header("Provider")}
         </box>
+        <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1}>
+          {header("Branch")}
+        </box>
         <box flexGrow={1} paddingLeft={1}>
           {header("Event")}
         </box>
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1}>
           {header("Commit")}
-        </box>
-        <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1}>
-          {header("Branch")}
         </box>
         <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
           {header("Time")}
@@ -182,10 +182,12 @@ export function DashboardView(
                   <Switch>
                     <Match when={row.kind === "date" && row}>
                       {date => (
-                        // The divider runs under the Provider column and on to the end; the day starts where the events do.
+                        // The divider runs under Provider and Branch and on to the end; the day starts where the events do.
                         <box flexDirection="row" flexGrow={1} minWidth={0} paddingLeft={1}>
                           <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
-                            <span style={{ fg: t().border }}>{`${"─".repeat(providerWidth() - 1)} `}</span>
+                            <span
+                              style={{ fg: t().border }}
+                            >{`${"─".repeat(providerWidth() + branchWidth() + 2)} `}</span>
                             {`${formatDayLabel(date().time, props.now?.())} `}
                           </text>
                           <box flexGrow={1} height={1} border={["top"]} borderStyle="single" borderColor={t().border} />
@@ -208,18 +210,6 @@ export function DashboardView(
                                 {name()}
                               </text>
                             </box>
-                            <box flexGrow={1} flexShrink={1} minWidth={0} paddingLeft={1} paddingRight={2}>
-                              <DashboardEventText
-                                event={eventRow().event}
-                                color={active() ? providerColors(t(), "dashboard", modules).bg : undefined}
-                                bold={active()}
-                              />
-                            </box>
-                            <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
-                              <text wrapMode="none" truncate fg={muted()}>
-                                {strong(eventRow().event.sha.slice(0, 7))}
-                              </text>
-                            </box>
                             <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1} overflow="hidden">
                               {/* Its badge in the graph while selected (its lane's color, the accent when the graph has none),
                                   else a muted word where the badge's text is. One text either way: 1000 rows stay light. */}
@@ -239,6 +229,18 @@ export function DashboardView(
                                 onMouseOut={() => cutTip.out()}
                               >
                                 {eventRow().event.branch ? ` ${cutBranch(eventRow().event.branch ?? "")} ` : ""}
+                              </text>
+                            </box>
+                            <box flexGrow={1} flexShrink={1} minWidth={0} paddingLeft={1} paddingRight={2}>
+                              <DashboardEventText
+                                event={eventRow().event}
+                                color={active() ? providerColors(t(), "dashboard", modules).bg : undefined}
+                                bold={active()}
+                              />
+                            </box>
+                            <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
+                              <text wrapMode="none" truncate fg={muted()}>
+                                {strong(eventRow().event.sha.slice(0, 7))}
                               </text>
                             </box>
                             <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
