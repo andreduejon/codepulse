@@ -6,7 +6,7 @@ on:
     tags: ["v*"]
 
 env:
-  BUN_VERSION: "1.4.3"
+  BUN_VERSION: "1.4.5"
 
 jobs:
   verify:

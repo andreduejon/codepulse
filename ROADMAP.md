@@ -14,7 +14,7 @@ The whole terminal front end runs on them.
   `AGENTS.md`'s Solid rules rely on (eager memos, deferred effects, `batch`).
 - Before the release: the flake hunt on the branch, then recheck the workarounds the newer OpenTUI may make unneeded
   (the `WrongContext` closing, the frame timing).
-- `@types/bun` moves with Bun itself (`BUN_VERSION` in the workflows), not on its own.
+- Done: Bun 1.4.3 → 1.4.5 with `@types/bun` (`BUN_VERSION` in the workflows).
 
 ## Later — a calmer Dashboard, continued
 

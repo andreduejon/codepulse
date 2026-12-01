@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
   memory. Centred labels (side panel tabs, the menu's and help's tabs) can sit
   one column to the other side, as OpenTUI's layout now rounds the other way.
   Solid 2 waits for OpenTUI's Solid bindings, which still need Solid 1.
+- Bun 1.4.5 (from 1.4.3) builds and tests the release; its SQLite is 3.54.1.
 
 - The flake hunt runs on the release's feature branch before its pull
   requests, so a flaky test is fixed there instead of in extra pull requests
