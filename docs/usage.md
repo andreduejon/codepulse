@@ -116,8 +116,8 @@ build's Git ref), else the branch the commit was made on.
   every provider. A failed fetch or scan shows in the message box: several share one box, with a line each. A provider
   that is turned off has no events there, also none it cached before.
 - The Dashboard's modes are where the graph's are, and decide what it lists: `most recent` (by time, the default),
-  `problems first` (each day's failures, warnings and builds still running first, then the rest) and `problems only`
-  (nothing else). A click on one, or `p` for the next, switches; the mode is saved per repository.
+  `problems first` (each day's failures, warnings, builds still running and Snyk scans that found something or could
+  not scan everything first, then the rest) and `problems only` (nothing else). A click on one, or `p` for the next, switches; the mode is saved per repository.
 - Each provider has a badge in its color beside the event count. A click on it, or `:hide <provider>` and
   `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`), hides or shows that provider's events: they
   leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.

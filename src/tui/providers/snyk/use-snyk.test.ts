@@ -94,6 +94,7 @@ function graphRows(shas: string[]) {
 function mountSnyk(options: {
   scan: Scan;
   scanWorkingTree?: SnykAdapters["scanWorkingTree"];
+  workingTreeFingerprint?: SnykAdapters["workingTreeFingerprint"];
   readCache?: ReadCache;
   repoPath?: string;
   config?: Partial<SnykProviderConfig>;
@@ -121,6 +122,7 @@ function mountSnyk(options: {
         ...snykAdapters(),
         ...(options.scan ? { scan: options.scan } : {}),
         ...(options.scanWorkingTree ? { scanWorkingTree: options.scanWorkingTree } : {}),
+        ...(options.workingTreeFingerprint ? { workingTreeFingerprint: options.workingTreeFingerprint } : {}),
         readCache: options.readCache ?? (async () => null),
       },
     });
@@ -130,21 +132,23 @@ function mountSnyk(options: {
 }
 
 describe("useSnyk", () => {
-  test("the working tree's scan stays while code changes, and goes when a dependency file changes", async () => {
-    const change = (path: string, additions: number) => ({ path, additions, deletions: 0, status: "M" as const });
-    const detail = (...unstaged: ReturnType<typeof change>[]) => ({ staged: [], unstaged, untracked: [] });
+  test("the working tree's scan is checked each time the working tree is read, and goes once its dependencies differ", async () => {
+    let dependencies = "package.json a";
     const { actions, snyk } = mountSnyk({
       scan: async () => result(SHA_A),
       scanWorkingTree: async () => ({ ...result(SHA_A), sha: UNCOMMITTED_HASH }),
-      setup: actions => actions.setUncommittedDetail(detail(change("package.json", 1), change("src/app.ts", 3))),
+      workingTreeFingerprint: async () => dependencies,
     });
     await snyk.scanCommit(UNCOMMITTED_HASH);
     expect(snyk.getCommitData(UNCOMMITTED_HASH)?.sha).toBe(UNCOMMITTED_HASH);
-    // Another commit selected: its files are not read, which says nothing about them.
-    actions.setUncommittedDetail(null);
-    actions.setUncommittedDetail(detail(change("package.json", 1), change("src/app.ts", 9)));
+    // A refresh read the working tree: the same dependencies, the scan stays.
+    actions.noteWorkingTreeRead();
+    await settle();
     expect(snyk.getCommitData(UNCOMMITTED_HASH)?.sha).toBe(UNCOMMITTED_HASH);
-    actions.setUncommittedDetail(detail(change("package.json", 2), change("src/app.ts", 9)));
+    // A manifest changed, also while another commit was selected: the next read drops it.
+    dependencies = "package.json b";
+    actions.noteWorkingTreeRead();
+    await settle();
     expect(snyk.getCommitData(UNCOMMITTED_HASH)).toBeNull();
   });
 

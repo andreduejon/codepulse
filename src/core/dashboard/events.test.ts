@@ -209,6 +209,21 @@ describe("events", () => {
   });
 });
 
+describe("Snyk scans as problems", () => {
+  const scan = (counts: { critical: number; high: number; medium: number; low: number }, partial = false) =>
+    snykEvents("/repo/shop", [{ sha: SHA, scannedAt: "2026-03-02T10:30:00Z", counts, partial }])[0] as DashboardEvent;
+
+  test("a scan that found anything, or could not scan everything, is a problem; a clean complete one is not", () => {
+    expect(isDashboardProblem(scan({ critical: 1, high: 0, medium: 0, low: 0 }))).toBe(true);
+    // Medium and low findings are not a failure, but they want a look: problems first and problems only list them.
+    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 1, low: 0 }))).toBe(true);
+    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 2 }))).toBe(true);
+    // Incomplete, its `?`: zero findings is not a clean result.
+    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 0 }, true))).toBe(true);
+    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 0 }))).toBe(false);
+  });
+});
+
 describe("OpenShift warnings", () => {
   const warning = {
     id: "event-backoff",

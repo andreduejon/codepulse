@@ -4,9 +4,11 @@
  * tree, and makes a commit of it on top of HEAD. The user's index, files, branch and stash stay as they were. The
  * commit has no ref, so Git's garbage collection takes it, with its objects, once it is old.
  */
+import { existsSync } from "node:fs";
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { isDependencyFile } from "../../core/snyk/dependency-files";
 
 export interface WorkingTreeSnapshot {
   /** The snapshot commit: the working tree's files, HEAD its parent. */
@@ -73,4 +75,41 @@ export async function snapshotWorkingTree(
   } finally {
     await rm(folder, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+/**
+ * What a working tree scan is of: HEAD and the contents of every dependency file that differs from it (changed,
+ * staged, new or deleted). The same while only other files change; another when a manifest's contents change (also a
+ * version for a version, with the same line counts), when one is added, or when HEAD moves.
+ */
+export async function dependencyFingerprint(
+  repoPath: string,
+  signal?: AbortSignal,
+  env: Record<string, string | undefined> = process.env,
+  run: Run = spawnRun,
+): Promise<string> {
+  const git = async (args: string[]) => {
+    const result = await run(["git", ...args], { cwd: repoPath, env, signal });
+    if (result.exitCode !== 0) throw new Error("Unable to read the working tree for a scan.");
+    return result.stdout;
+  };
+  const head = await run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], { cwd: repoPath, env, signal });
+  const status = await git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]);
+  // Each entry: two status letters, a space, the path.
+  const paths = [
+    ...new Set(
+      status
+        .split("\0")
+        .filter(entry => entry.length > 3)
+        .map(entry => entry.slice(3))
+        .filter(isDependencyFile),
+    ),
+  ].sort();
+  const present = paths.filter(path => existsSync(join(repoPath, path)));
+  const hashes = present.length > 0 ? (await git(["hash-object", "--", ...present])).trim().split(/\r?\n/) : [];
+  const byPath = new Map(present.map((path, index) => [path, hashes[index] ?? ""]));
+  return [
+    head.exitCode === 0 ? head.stdout.trim() : "",
+    ...paths.map(path => `${path} ${byPath.get(path) ?? "deleted"}`),
+  ].join("\n");
 }

@@ -13,9 +13,10 @@ permissions:
   contents: read
 
 # A newer push to the same branch makes the older run moot: it is cancelled. Not on main and develop, where every
-# commit's checks are kept (the Release reads the tagged commit's).
+# commit's checks are kept (the Release reads the tagged commit's): each commit there has a group of its own, since
+# GitHub replaces a pending run with a newer one in the same group even without cancel-in-progress.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
 
 jobs:

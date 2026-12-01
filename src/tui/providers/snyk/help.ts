@@ -42,7 +42,7 @@ export const SNYK_HELP: readonly HelpRow[] = [
   {
     kind: "binding",
     key: "Scan working tree",
-    desc: "On the uncommitted node: scans the files as they are now, new ones too, and marks what is new against HEAD. Only when asked. Never cached, it goes when a dependency file changes.",
+    desc: "On the uncommitted node: scans the files as they are now, new ones too, and marks what is new against HEAD. Only when asked. Never cached, it goes once a dependency file or HEAD changes.",
     indent: 1,
   },
 ];

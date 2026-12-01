@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
   uncommitted node has **Scan working tree**. It scans the files as they are now,
   new ones too, in a snapshot that leaves your index, files and branch alone, and
   marks what your change adds as `new` against HEAD. Only when asked; never
-  cached, and dropped when a dependency file changes.
+  cached, and dropped once a dependency file's contents or HEAD change.
 
 ### Fixed
 
@@ -28,7 +28,8 @@ All notable changes to this project will be documented in this file.
   on the others, and only a day starts a new group. Menu → Providers → Dashboard → Knot size is
   gone; a saved one is ignored, and the next save takes it out.
 - The Dashboard has modes where the graph's are: `most recent`, `problems first`
-  (each day's failures, warnings and running builds first) and `problems only`.
+  (each day's failures, warnings, running builds and Snyk scans that found
+  something or were incomplete first) and `problems only`.
   A click on one, or `p` for the next; saved per repository. The provider
   badges moved beside the event count.
 - A tooltip's muted `click to open …` line sits after an empty line, apart from

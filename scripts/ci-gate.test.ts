@@ -65,3 +65,17 @@ test("ci.yml tests and checks the installers on exactly these runners, and the r
   const release = [...(await workflow("publish.yml")).matchAll(/^ {12}runner: (\S+)$/gm)].map(match => match[1]);
   expect(release.sort()).toEqual([...CI_RUNNERS].sort());
 });
+
+test("every commit on main and develop keeps its CI run: there each has a concurrency group of its own", async () => {
+  const ci = Bun.YAML.parse(await Bun.file(`${import.meta.dir}/../.github/workflows/ci.yml`).text()) as {
+    concurrency: { group: string; "cancel-in-progress": string };
+  };
+  // GitHub replaces a pending run with a newer one of the same group, cancel-in-progress or not: the Release would
+  // find the tagged commit's checks cancelled. Per commit on main and develop, per branch elsewhere.
+  expect(ci.concurrency.group).toContain(
+    "(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') && github.sha || github.ref",
+  );
+  expect(ci.concurrency["cancel-in-progress"]).toContain(
+    "github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop'",
+  );
+});

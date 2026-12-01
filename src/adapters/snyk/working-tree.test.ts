@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { UNCOMMITTED_HASH } from "../../core/git/types";
 import { getCachedSnykScan, type SnykCommandRunner, scanSnykWorkingTree } from "./scanner";
-import { snapshotWorkingTree } from "./working-tree";
+import { dependencyFingerprint, snapshotWorkingTree } from "./working-tree";
 
 const folders: string[] = [];
 afterEach(async () => {
@@ -115,4 +115,29 @@ test("a working tree scan sees the files as they are now, is the uncommitted nod
   expect(await getCachedSnykScan(repo, UNCOMMITTED_HASH, { cacheRoot })).toBeNull();
   expect(git(repo, "worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(1);
   expect(git(repo, "status", "--porcelain")).toBe(before);
+});
+
+test("the dependency fingerprint follows their contents: a version change with the same line counts, a new manifest, HEAD", async () => {
+  const repo = await repository();
+  const print = () => dependencyFingerprint(repo);
+  const clean = await print();
+  // Other files leave it as it is.
+  await writeFile(join(repo, "notes.md"), "notes\n");
+  await writeFile(join(repo, ".gitignore"), "build/\ndist/\n");
+  expect(await print()).toBe(clean);
+  // One version for another: the same +1 -1 each time, other contents.
+  await writeFile(join(repo, "package.json"), '{"dependencies":{"left-pad":"1.3.0"}}\n');
+  const first = await print();
+  expect(first).not.toBe(clean);
+  await writeFile(join(repo, "package.json"), '{"dependencies":{"left-pad":"1.2.0"}}\n');
+  expect(await print()).not.toBe(first);
+  // An untracked manifest's edits count too (its diff counts are always none).
+  await Bun.write(join(repo, "api", "pom.xml"), "<project>1</project>\n");
+  const untracked = await print();
+  await Bun.write(join(repo, "api", "pom.xml"), "<project>2</project>\n");
+  expect(await print()).not.toBe(untracked);
+  // Another HEAD: another base, so another scan.
+  const before = await print();
+  git(repo, "commit", "-q", "--allow-empty", "-m", "second");
+  expect(await print()).not.toBe(before);
 });
