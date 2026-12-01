@@ -54,6 +54,8 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ env.BUN_VERSION }}
+          # Its cache broke Windows ARM64: a cache hit, then no bun.exe where it looked. A download takes seconds.
+          no-cache: true
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -85,6 +87,8 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ env.BUN_VERSION }}
+          # Its cache broke Windows ARM64: a cache hit, then no bun.exe where it looked. A download takes seconds.
+          no-cache: true
 
       # None at all is counted below, not an error here.
       - name: Collect the outputs
