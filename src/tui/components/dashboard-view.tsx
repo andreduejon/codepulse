@@ -12,6 +12,7 @@ import { providerColors } from "../providers/colors";
 import { formatClock, formatDateTime, formatDayLabel } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
+import Badge from "./badge";
 import { DashboardEventText } from "./dashboard-event-text";
 import { useCutTip, useHoverTip } from "./hover-tip";
 
@@ -19,8 +20,9 @@ import { useCutTip, useHoverTip } from "./hover-tip";
 const TIME_COL_WIDTH = 7;
 /**
  * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
- * the provider, what happened, then its commit, branch and time. The provider is its tab's badge, in its colour on the
- * selected row and a muted word on the others, so the marks are the list's only other colour.
+ * the provider, what happened, then its commit, branch and time. On the selected row the provider is its tab's badge
+ * and the branch its badge in the graph (its lane's colour); on the others both are muted words, so the marks are the
+ * list's only other colour.
  */
 export function DashboardView(
   props: Readonly<{
@@ -31,6 +33,8 @@ export function DashboardView(
     onRowClick?: () => void;
     /** A double click on an event, after it selected it: as Enter. */
     onRowOpen?: () => void;
+    /** A branch's lane in the open repository's graph, for its badge's color; null without one (the accent). */
+    branchLane?: (name: string) => number | null;
   }>,
 ) {
   const isDoubleClick = doubleClicks();
@@ -47,7 +51,12 @@ export function DashboardView(
   const isSelected = createSelector(d.cursor);
   const isHovered = createSelector(hovered);
   const days = () => d.settings().windowDays;
-  /** Once per set of rows, not once per row: every row's Branch column has this width. */
+  /** A branch badge's color: its lane in the graph, else the accent. */
+  const laneColor = (name: string) => {
+    const lane = props.branchLane?.(name) ?? null;
+    return lane === null ? { color: t().accent } : { colorIndex: lane };
+  };
+  /** Once per set of rows, not once per row: every row's Branch column (its name as a badge) has this width. */
   const branchWidth = createMemo(() => branchColumnWidth(d.rows()));
   /**
    * The Provider column: its longest name as a badge (a column each side) or its header, with the padding before it and
@@ -102,7 +111,7 @@ export function DashboardView(
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1}>
           {header("Commit")}
         </box>
-        <box flexShrink={0} width={branchWidth() + 1} paddingLeft={1}>
+        <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1}>
           {header("Branch")}
         </box>
         <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
@@ -216,19 +225,35 @@ export function DashboardView(
                                 {strong(eventRow().event.sha.slice(0, 7))}
                               </text>
                             </box>
-                            <box flexShrink={0} width={branchWidth() + 1} paddingLeft={1} overflow="hidden">
-                              {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut branch's tooltip. */}
-                              {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the branch to the keyboard. */}
-                              <text
-                                wrapMode="none"
-                                fg={muted()}
-                                onMouseOver={(event: MouseEvent) =>
-                                  cutTip.over(event.target, eventRow().event.branch ?? "")
-                                }
-                                onMouseOut={() => cutTip.out()}
-                              >
-                                {strong(cutBranch(eventRow().event.branch ?? ""))}
-                              </text>
+                            <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1} overflow="hidden">
+                              <Show when={eventRow().event.branch}>
+                                {branch => (
+                                  <Show
+                                    when={active()}
+                                    fallback={
+                                      // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut branch's tooltip.
+                                      // biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the branch to the keyboard.
+                                      <text
+                                        wrapMode="none"
+                                        fg={t().foregroundMuted}
+                                        onMouseOver={(event: MouseEvent) => cutTip.over(event.target, branch())}
+                                        onMouseOut={() => cutTip.out()}
+                                      >
+                                        {` ${cutBranch(branch())} `}
+                                      </text>
+                                    }
+                                  >
+                                    {/* Its badge in the graph: its lane's color, the accent when the graph has none. */}
+                                    <Badge
+                                      name={cutBranch(branch())}
+                                      {...laneColor(branch())}
+                                      noShrink
+                                      mouseEnabled={props.mouseEnabled}
+                                      onHover={target => (target ? cutTip.over(target, branch()) : cutTip.out())}
+                                    />
+                                  </Show>
+                                )}
+                              </Show>
                             </box>
                             <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
                               {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the time's tooltip. */}

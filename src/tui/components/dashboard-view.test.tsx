@@ -7,6 +7,7 @@ import { testRender } from "../../testing/render";
 import { settle } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { useDashboard } from "../dashboard/use-dashboard";
+import { getColorForColumn } from "../graph/render";
 import * as dates from "../utils/date";
 import { DashboardView } from "./dashboard-view";
 import { HoverTipHost } from "./hover-tip";
@@ -61,7 +62,12 @@ test("a row reads Provider, Event, Commit, Branch and Time; a day starts with it
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
-        <DashboardView dashboard={dashboard} now={() => NOW} onRowOpen={() => opened.push(dashboard.cursor())} />
+        <DashboardView
+          dashboard={dashboard}
+          now={() => NOW}
+          onRowOpen={() => opened.push(dashboard.cursor())}
+          branchLane={name => (name === "main" ? 2 : null)}
+        />
       </ThemeContext.Provider>
     ),
     { width: 100, height: 16, useMouse: true },
@@ -95,6 +101,11 @@ test("a row reads Provider, Event, Commit, Branch and Time; a day starts with it
     expect(span(event, "GitHub")?.fg).toEqual(RGBA.fromHex(theme.githubActionsFg));
     expect(span(commit, "Git ")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
     expect(span(commit, "Git ")?.bg).not.toEqual(RGBA.fromHex(theme.gitBg));
+    // Its branch too is a badge, as in the graph: in its lane's color, in the accent when the graph has no lane for it.
+    expect(span(event, "feature/")?.bg).toEqual(RGBA.fromHex(theme.accent));
+    expect(span(event, "feature/")?.fg).toEqual(RGBA.fromHex(theme.background));
+    expect(span(commit, "main")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(span(commit, "main")?.bg).not.toEqual(RGBA.fromHex(getColorForColumn(2, theme.graphColors)));
     const y = lines.findIndex(line => line.includes("round totals"));
     await setup.mockMouse.click(
       30,
@@ -103,6 +114,9 @@ test("a row reads Provider, Event, Commit, Branch and Time; a day starts with it
     );
     await setup.mockMouse.click(30, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
+    await setup.flush();
+    const main = setup.captureSpans().lines[y]?.spans.find(each => each.text.includes("main"));
+    expect(main?.bg).toEqual(RGBA.fromHex(getColorForColumn(2, theme.graphColors)));
     // A click on another event than the one before only selects: the details' first row shows the event in the graph.
     expect(opened).toEqual([]);
     // A double click opens it, as Enter: its details in the compact layout, the event in the graph beside the panel.
@@ -214,7 +228,10 @@ test("a scan's counts each take their severity's color, and a severity without f
     expect(fg("2 low")).toEqual(RGBA.fromHex(theme.severityLow));
     // The selected row is in the dashboard's color, like a provider view's in its own; marks keep theirs.
     expect(fg("e6209dd")).toEqual(RGBA.fromHex(theme.dashboardBg));
-    expect(fg("main")).toEqual(RGBA.fromHex(theme.dashboardBg));
+    // Its branch is its badge, as in the graph (the accent: no graph here).
+    expect(setup.captureSpans().lines[row]?.spans.find(span => span.text.includes("main"))?.bg).toEqual(
+      RGBA.fromHex(theme.accent),
+    );
     expect(fg("10:05")).toEqual(RGBA.fromHex(theme.dashboardBg));
     expect(fg("6 vulnerabilities")).toEqual(RGBA.fromHex(theme.dashboardBg));
     expect(fg("▲")).toEqual(RGBA.fromHex(theme.severityCritical));
@@ -223,8 +240,7 @@ test("a scan's counts each take their severity's color, and a severity without f
       ((setup.captureSpans().lines[row]?.spans.find(span => span.text.includes(label))?.attributes ?? 0) &
         TextAttributes.BOLD) !==
       0;
-    for (const label of ["e6209dd", "main", "10:05", "6 vulnerabilities", "1 critical"])
-      expect(bold(label, row)).toBe(true);
+    for (const label of ["e6209dd", "10:05", "6 vulnerabilities", "1 critical"]) expect(bold(label, row)).toBe(true);
     // A partial scan ends in Snyk's warning `?`.
     const partial =
       setup
