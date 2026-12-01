@@ -63,3 +63,12 @@ test("a test opens a screen with src/testing/render.ts, which closes what it lea
 test("a test closes a screen with await setup.dispose(), not renderer.destroy(), which doesn't wait", () => {
   expect(linesMatching(line => DESTROY.test(line) && !ONLY_DESTROYED.test(line))).toEqual([]);
 });
+
+test("a test removing a folder waits up to 5 s for Windows to let go of it (maxRetries 50, retryDelay 100)", () => {
+  // Windows keeps a file locked a moment after the process or database that used it is done; ARM64 took over a second.
+  const short = linesMatching(line => {
+    const retries = /maxRetries:\s*(\d+)/.exec(line);
+    return retries !== null && Number(retries[1]) < 50;
+  });
+  expect(short).toEqual([]);
+});
