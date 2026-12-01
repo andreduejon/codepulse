@@ -71,7 +71,7 @@ async function fixture(prefix = "codepulse-cache-screen-") {
     contents,
     dispose: async () => {
       closeProviderCaches(root);
-      await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
     },
   };
 }

@@ -20,7 +20,7 @@ afterEach(async () => {
   for (const dispose of disposers.splice(0)) dispose();
   // Windows keeps a folder busy while a Git process of a load that just ended is still closing: retry a moment.
   await Promise.all(
-    roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })),
+    roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
   );
 });
 

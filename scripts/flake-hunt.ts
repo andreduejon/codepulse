@@ -5,7 +5,10 @@
  *   bun scripts/flake-hunt.ts <runner> <output>...    prints the report as Markdown; exits with 1 if a test failed
  */
 
-const FILE = /^(\S.*\.test\.tsx?):$/;
+/** A file's header: `path.test.ts:`, inside `::group::` on GitHub Actions. */
+const FILE = /^(?:::group::)?(\S.*\.test\.tsx?):$/;
+/** Bun's closing summary, `2 tests failed:`: it repeats each failure without its file, so it is not read. */
+const SUMMARY_FAILURES = /^\d+ tests? failed:$/;
 const FAILED = /^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/;
 const BETWEEN_TESTS = /^# Unhandled error between tests/;
 const SUMMARY = /^Ran \d+ tests? across \d+ files?\./m;
@@ -16,6 +19,7 @@ export function failuresOf(output: string): string[] {
   const failures: string[] = [];
   let file = "";
   for (const line of output.split(/\r?\n/)) {
+    if (SUMMARY_FAILURES.test(line.trim())) break;
     const header = FILE.exec(line);
     if (header) file = header[1] as string;
     const failed = FAILED.exec(line);

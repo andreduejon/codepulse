@@ -74,7 +74,7 @@ function harness<T>(
     options.backend.release();
     await settle();
     closeProviderCaches(cacheRoot);
-    rmSync(cacheRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    rmSync(cacheRoot, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
     if (original === undefined) delete process.env[options.tokenEnv];
     else process.env[options.tokenEnv] = original;
   });
