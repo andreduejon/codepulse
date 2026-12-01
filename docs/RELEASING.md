@@ -40,7 +40,15 @@ creating or modifying a GitHub Release; publication requires a pushed version ta
    mouse, resize, clipboard/browser actions, repo switching, and terminal restoration.
    Manually check wide/compact resizing, mouse and keyboard navigation, dialog
    return paths, and repository switching before tagging.
-3. Merge the release changes through `develop` and then `main`.
+3. Merge the release changes through `develop` and then `main`. Before `main`, run the flake hunt on `develop`: the
+   whole suite five times on Windows ARM64, then every test that failed at least once, with how often
+   (`scripts/flake-hunt.ts`, in the run's summary). It must list none; a test it lists is fixed before the release,
+   not re-run.
+
+   ```sh
+   gh workflow run flake-hunt.yml --ref develop     # -f runner=ubuntu-24.04-arm -f runs=10 for another
+   gh run watch "$(gh run list --workflow flake-hunt.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   ```
 4. Confirm CI passes for the exact `main` commit being released, on all six
    runners. Verify the commit shown by the workflow run, not only the branch name.
    A check that failed by a flake is re-run there (`gh run rerun <id> --failed`):

@@ -16,6 +16,10 @@ All notable changes to this project will be documented in this file.
   instead of testing again.
 - Tests wait for what they expect instead of sleeping a fixed time
   (`src/testing/wait.ts`), and a check refuses new fixed sleeps.
+- Every UI test waits until its screen is closed before the next one opens
+  (`await setup.dispose()`); a test that leaves one open fails.
+- A flake hunt run by hand before a release: the suite five times on Windows
+  ARM64, listing every test that failed at least once.
 
 ## [0.21.0] - 2026-11-30
 

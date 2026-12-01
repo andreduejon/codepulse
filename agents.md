@@ -98,7 +98,15 @@ fails now and then, often only at the release. It waits for what it expects, wit
   `renderOnce`: the frame the data arrives in may not show it yet.
 - "Opens at once" is checked with a time limit well under the delay it skips (`waitForFrame(…, { timeoutMs })`), so
   it can't pass by waiting the delay out.
-- `src/testing/no-fixed-sleeps.test.ts` refuses `Bun.sleep` and `setTimeout(resolve, …)` in tests.
+- A UI test opens its screen with `testRender` from `src/testing/render.ts` and ends with `await setup.dispose()`:
+  `renderer.destroy()` only starts closing, and the next test's screen meets the one still closing (OpenTUI's
+  `WrongContext`). After each test `tests/renderer-guard.ts` closes what is left open and fails the test that left it.
+- Every key press a test makes counts: the app drops a j/k press closer than a frame to the last (a held key), and
+  `tests/key-presses.ts` turns that off for tests, which press faster than any hand. A test of it turns it on itself.
+- `src/testing/test-rules.test.ts` refuses `Bun.sleep`, `setTimeout(resolve, …)`, OpenTUI's own `testRender` and
+  `renderer.destroy()` in tests.
+- Before a release the flake hunt runs the suite five times on Windows ARM64 (`.github/workflows/flake-hunt.yml`,
+  [docs/RELEASING.md](docs/RELEASING.md)); a test it lists is fixed, not re-run.
 
 ## Checking UI changes
 

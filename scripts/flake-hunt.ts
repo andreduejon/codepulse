@@ -1,0 +1,60 @@
+/**
+ * The flake hunt (.github/workflows/flake-hunt.yml, run by hand): the suite several times on one runner, each run's
+ * output kept, then every test that failed at least once listed with how often. Before a release it lists none.
+ *
+ *   bun scripts/flake-hunt.ts <runner> <output>...    prints the report as Markdown; exits with 1 if a test failed
+ */
+
+const FILE = /^(\S.*\.test\.tsx?):$/;
+const FAILED = /^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/;
+const BETWEEN_TESTS = /^# Unhandled error between tests/;
+const SUMMARY = /^Ran \d+ tests? across \d+ files?\./m;
+const CUT = "the run ended before Bun's summary (cut or crashed)";
+
+/** The tests one run of `bun test` failed, each as `file > test`; an error between tests counts for its file. */
+export function failuresOf(output: string): string[] {
+  const failures: string[] = [];
+  let file = "";
+  for (const line of output.split(/\r?\n/)) {
+    const header = FILE.exec(line);
+    if (header) file = header[1] as string;
+    const failed = FAILED.exec(line);
+    if (failed) failures.push(`${file} > ${failed[1]}`);
+    if (BETWEEN_TESTS.test(line)) failures.push(`${file} > an error between tests`);
+  }
+  if (!SUMMARY.test(output)) failures.push(CUT);
+  return failures;
+}
+
+/** The hunt's report: each test that failed in any run, how often, most often first. */
+export function flakeReport(outputs: readonly string[], runner: string): { failed: boolean; markdown: string } {
+  const counts = new Map<string, number>();
+  for (const output of outputs) {
+    for (const failure of new Set(failuresOf(output))) counts.set(failure, (counts.get(failure) ?? 0) + 1);
+  }
+  const runs = outputs.length;
+  const title = `## Flake hunt: ${runs} ${runs === 1 ? "run" : "runs"} on ${runner}`;
+  if (counts.size === 0) return { failed: false, markdown: `${title}\n\nNo test failed.` };
+  const rows = [...counts]
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .map(([failure, count]) => `| ${count} of ${runs} | ${failure.replaceAll("|", "\\|")} |`);
+  const tests = counts.size === 1 ? "1 test" : `${counts.size} tests`;
+  return {
+    failed: true,
+    markdown: [title, "", `${tests} failed at least once:`, "", "| Failed | Test |", "|--------|------|", ...rows].join(
+      "\n",
+    ),
+  };
+}
+
+if (import.meta.main) {
+  const [runner, ...paths] = process.argv.slice(2);
+  if (!runner || paths.length === 0) {
+    console.error("Usage: bun scripts/flake-hunt.ts <runner> <output>...");
+    process.exit(2);
+  }
+  const outputs = await Promise.all(paths.map(path => Bun.file(path).text()));
+  const report = flakeReport(outputs, runner);
+  console.log(report.markdown);
+  process.exit(report.failed ? 1 : 0);
+}
