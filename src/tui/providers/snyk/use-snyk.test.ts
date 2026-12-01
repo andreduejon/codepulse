@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createRoot, createSignal } from "solid-js";
 import { snykAdapters } from "../../../adapters/snyk/adapters";
 import { buildGraph } from "../../../core/git/graph";
+import { UNCOMMITTED_HASH } from "../../../core/git/types";
 import { ProviderError } from "../../../core/provider-failure";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
 import type { SnykAdapters } from "../../../core/snyk/service";
@@ -92,6 +93,7 @@ function graphRows(shas: string[]) {
 
 function mountSnyk(options: {
   scan: Scan;
+  scanWorkingTree?: SnykAdapters["scanWorkingTree"];
   readCache?: ReadCache;
   repoPath?: string;
   config?: Partial<SnykProviderConfig>;
@@ -118,6 +120,7 @@ function mountSnyk(options: {
       adapters: {
         ...snykAdapters(),
         ...(options.scan ? { scan: options.scan } : {}),
+        ...(options.scanWorkingTree ? { scanWorkingTree: options.scanWorkingTree } : {}),
         readCache: options.readCache ?? (async () => null),
       },
     });
@@ -127,6 +130,24 @@ function mountSnyk(options: {
 }
 
 describe("useSnyk", () => {
+  test("the working tree's scan stays while code changes, and goes when a dependency file changes", async () => {
+    const change = (path: string, additions: number) => ({ path, additions, deletions: 0, status: "M" as const });
+    const detail = (...unstaged: ReturnType<typeof change>[]) => ({ staged: [], unstaged, untracked: [] });
+    const { actions, snyk } = mountSnyk({
+      scan: async () => result(SHA_A),
+      scanWorkingTree: async () => ({ ...result(SHA_A), sha: UNCOMMITTED_HASH }),
+      setup: actions => actions.setUncommittedDetail(detail(change("package.json", 1), change("src/app.ts", 3))),
+    });
+    await snyk.scanCommit(UNCOMMITTED_HASH);
+    expect(snyk.getCommitData(UNCOMMITTED_HASH)?.sha).toBe(UNCOMMITTED_HASH);
+    // Another commit selected: its files are not read, which says nothing about them.
+    actions.setUncommittedDetail(null);
+    actions.setUncommittedDetail(detail(change("package.json", 1), change("src/app.ts", 9)));
+    expect(snyk.getCommitData(UNCOMMITTED_HASH)?.sha).toBe(UNCOMMITTED_HASH);
+    actions.setUncommittedDetail(detail(change("package.json", 2), change("src/app.ts", 9)));
+    expect(snyk.getCommitData(UNCOMMITTED_HASH)).toBeNull();
+  });
+
   test("scans without supported dependency projects keep the banner clear while retaining findings", async () => {
     const { state, snyk } = mountSnyk({
       scan: async () => result(SHA_A),
@@ -267,7 +288,7 @@ describe("useSnyk", () => {
   });
 
   test("suspension stops pending hydration batches without clearing already loaded scans", async () => {
-    const shas = Array.from({ length: 80 }, (_, index) => index.toString(16).padStart(40, "0"));
+    const shas = Array.from({ length: 80 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
     const reads: string[] = [];
     const { snyk, actions, setSuspended } = mountSnyk({
       setup: actions => actions.setGraphRows(graphRows(shas)),
@@ -453,7 +474,7 @@ describe("useSnyk", () => {
   });
 
   test("hydrates 500 cached scans in yielding batches without remote scans", async () => {
-    const shas = Array.from({ length: 500 }, (_, index) => index.toString(16).padStart(40, "0"));
+    const shas = Array.from({ length: 500 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
     const reads: string[] = [];
     let scans = 0;
     const { snyk } = mountSnyk({
@@ -495,7 +516,7 @@ describe("useSnyk", () => {
   });
 
   test("stops queued hydration batches after disposal", async () => {
-    const shas = Array.from({ length: 80 }, (_, index) => index.toString(16).padStart(40, "0"));
+    const shas = Array.from({ length: 80 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
     const reads: string[] = [];
     const { dispose } = mountSnyk({
       setup: actions => actions.setGraphRows(graphRows(shas)),

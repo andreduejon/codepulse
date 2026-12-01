@@ -18,6 +18,8 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
   category: "scan-quality",
   messages: SNYK_BANNER,
   moreTabs: [{ id: "snyk-deps", label: "Dependencies" }],
+  // A scan of the working tree, only when asked: never cached.
+  workingTree: true,
   storedEvents: async (adapters, app) => snykEvents(app, await adapters.storedScans(app)),
   settings: {
     defaults: { enabled: false, tokenEnvVar: "SNYK_TOKEN", autoScanBranches: [], maxCachedScans: 20 },

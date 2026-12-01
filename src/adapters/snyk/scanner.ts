@@ -2,6 +2,7 @@ import { lstat, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
+import { UNCOMMITTED_HASH } from "../../core/git/types";
 import { monotonicNow } from "../../core/monotonic";
 import { ProviderError } from "../../core/provider-failure";
 import { SNYK_BANNER } from "../../core/snyk/banner";
@@ -28,6 +29,7 @@ import { manifestRanges, projectOverrideRules } from "./overrides";
 import { discoverSnykDependencyProjects, type SnykDependencyProjectInput } from "./projects";
 import { createRegistryLookup, RegistryCache } from "./registry";
 import { bunSemver } from "./semver";
+import { snapshotWorkingTree } from "./working-tree";
 
 export interface SnykCommandResult {
   stdout: string;
@@ -343,7 +345,7 @@ function projectForTarget(
 async function prepareDependencyProjects(
   projects: readonly SnykDependencyProjectInput[],
   worktreePath: string,
-  options: SnykScanOptions,
+  options: Pick<SnykScanOptions, "signal">,
   dependencies: SnykScannerDependencies,
 ): Promise<Map<string, SnykDependencyProjectResult>> {
   const unavailable = new Map<string, SnykDependencyProjectResult>();
@@ -669,7 +671,39 @@ export async function scanSnykCommit(
     throwIfAborted(options.signal);
     if (cached) return cached;
   }
+  const result = await scanCommitFiles(options, sha, dependencies);
+  const existing = await cache.read(options.repoPath, sha);
+  throwIfAborted(options.signal);
+  if (!shouldReplaceSnykResult(existing ?? undefined, result, options.force)) {
+    throw new ProviderError(SNYK_BANNER.partialRescan, "partial");
+  }
+  await cache.write(options.repoPath, result);
+  return result;
+}
 
+/**
+ * What is not committed yet, scanned: a snapshot of the working tree as a commit (working-tree.ts), scanned as a
+ * commit is. Never cached: there is no commit to keep it under, and the next change makes it old. It is the
+ * uncommitted node's, under its hash.
+ */
+export async function scanSnykWorkingTree(
+  options: Pick<SnykScanOptions, "repoPath" | "tokenEnvVar" | "signal">,
+  dependencies: SnykScannerDependencies = {},
+): Promise<SnykScanResult> {
+  const runCommand = dependencies.runCommand ?? runSnykCommand;
+  const snapshot = await snapshotWorkingTree(options.repoPath, options.signal, process.env, runCommand);
+  throwIfAborted(options.signal);
+  const result = await scanCommitFiles(options, snapshot.commit, dependencies);
+  return { ...result, sha: UNCOMMITTED_HASH };
+}
+
+/** A commit's files scanned, in a worktree of their own that goes again after: the result, not cached. */
+async function scanCommitFiles(
+  options: Pick<SnykScanOptions, "repoPath" | "tokenEnvVar" | "signal">,
+  sha: string,
+  dependencies: SnykScannerDependencies,
+): Promise<SnykScanResult> {
+  const runCommand = dependencies.runCommand ?? runSnykCommand;
   throwIfAborted(options.signal);
   await removeOrphanedScanWorktrees(options.repoPath, runCommand, options.signal);
   throwIfAborted(options.signal);
@@ -781,12 +815,6 @@ export async function scanSnykCommit(
       if (graphRun.failures.targets.length > 0) result.failedTargets = graphRun.failures.targets;
       if (Object.keys(graphRun.failures.reasons).length > 0) result.failureReasons = graphRun.failures.reasons;
     }
-    const existing = await cache.read(options.repoPath, sha);
-    throwIfAborted(options.signal);
-    if (!shouldReplaceSnykResult(existing ?? undefined, result, options.force)) {
-      throw new ProviderError(SNYK_BANNER.partialRescan, "partial");
-    }
-    await cache.write(options.repoPath, result);
     return result;
   } finally {
     await runCommand(["git", "worktree", "remove", "--force", worktreePath], { cwd: options.repoPath }).catch(() => {});

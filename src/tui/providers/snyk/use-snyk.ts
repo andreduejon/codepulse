@@ -8,6 +8,7 @@ import type { Accessor } from "solid-js";
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
 import { snykProvider } from "../../../core/snyk/definition";
+import { dependencyChanges } from "../../../core/snyk/dependency-files";
 import type { SnykAdapters } from "../../../core/snyk/service";
 import { createSnykService, EXACT_SHA, type SnykSettings } from "../../../core/snyk/service";
 import type { SnykScanResult } from "../../../core/snyk/types";
@@ -64,11 +65,24 @@ export function useSnyk(opts: {
     config: () => untrack(config),
     hasToken,
     scan: opts.adapters.scan,
+    scanWorkingTree: opts.adapters.scanWorkingTree,
     readCache: opts.adapters.readCache,
     onResultsChange: () => setResultsVersion(version => version + 1),
     onScanningChange: () => setScanningVersion(version => version + 1),
     onWorkChange: () => setWorkVersion(version => version + 1),
     onBackgroundError: setFailedOutOfSight,
+  });
+
+  // The working tree's scan is of its dependency files as they were: when they change, it goes. Known only while the
+  // uncommitted node is selected (its files are read then); a change made meanwhile shows when it is selected again.
+  let dependencies: { repoPath: string; changes: string } | null = null;
+  createEffect(() => {
+    const detail = state.uncommittedDetail();
+    const repoPath = state.repoPath();
+    if (!detail) return;
+    const changes = dependencyChanges(detail);
+    if (dependencies?.repoPath === repoPath && dependencies.changes !== changes) untrack(service.workingTreeChanged);
+    dependencies = { repoPath, changes };
   });
 
   createEffect(() => {

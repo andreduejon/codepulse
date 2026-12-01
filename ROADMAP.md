@@ -11,6 +11,8 @@ theme. Every provider but Git stays off by default.
 - **Modes** where the graph's are: `most recent`, `problems first`, `problems only` (`p` for the next), saved per
   repository. No graph column and no knots: a row reads provider, event, commit, branch, time.
 - **One set of marks** for the Dashboard and the provider tabs, with one legend.
+- **Snyk before a commit:** the uncommitted node scans the working tree when asked (Scan working tree), never cached,
+  with what the change adds marked new against HEAD.
 - **Refactoring** with more golden plays first, so `bun run demo:golden` shows that nothing changed.
 - **Tests that pass on every runner, before the tag** (every release since v0.18 failed a test on Windows ARM64, only
   at the tag):

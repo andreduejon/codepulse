@@ -2,11 +2,14 @@
  * Snyk for one open repository, without any UI framework: one scan at a time from a queue (a second request for the
  * same commit waits for the first), the results per commit and their badges, reading the cache for the graph's
  * commits, scanning configured branch tips once each, and the error of a scan that failed while another view showed.
+ * The uncommitted node scans the working tree as it is now: only when asked, never cached, and dropped when its
+ * dependencies change.
  *
  * Everything outside comes through ports; the Solid hook (providers/snyk/use-snyk.ts) builds them and tells the
  * service what changed (the graph's commits, the branches, suspension, another repository).
  */
 
+import { UNCOMMITTED_HASH } from "../git/types";
 import { failureOf } from "../provider-failure";
 import type { ProviderAppPort } from "../provider-ports";
 import { providerError, providerIdle, providerLoading, providerUnavailable, providerWarning } from "../provider-status";
@@ -52,6 +55,7 @@ export function selectSnykCacheProbes(
 /** What the app gives Snyk from outside: scanning, its cache, and whether its token is set. */
 export interface SnykAdapters {
   scan: SnykServicePorts["scan"];
+  scanWorkingTree: SnykServicePorts["scanWorkingTree"];
   readCache: SnykServicePorts["readCache"];
   hasToken: (envVar: string) => boolean;
   /** Every scan its cache holds for an app, for the Dashboard. */
@@ -64,6 +68,8 @@ export interface SnykServicePorts {
   hasToken: (envVar: string) => boolean;
   /** Scans a commit (or reads its cached scan unless `force`). */
   scan: (options: SnykScanOptions) => Promise<SnykScanResult>;
+  /** Scans the working tree as it is now, for the uncommitted node: never cached. */
+  scanWorkingTree: (options: Pick<SnykScanOptions, "repoPath" | "tokenEnvVar" | "signal">) => Promise<SnykScanResult>;
   /** A commit's cached scan, or null; `touch: false` leaves the eviction order alone. */
   readCache: (
     repoPath: string,
@@ -84,6 +90,8 @@ interface ScanQueueEntry {
   sha: string;
   force: boolean;
   epoch: number;
+  /** The working tree's, when it is the uncommitted node's: a scan of an older one is dropped. */
+  workingTree: number;
   repoPath: string;
   promise: Promise<SnykScanResult | null>;
   resolve: (result: SnykScanResult | null) => void;
@@ -105,6 +113,8 @@ export function createSnykService(ports: SnykServicePorts) {
   let activeEntry: ScanQueueEntry | null = null;
   let activeController: AbortController | null = null;
   let epoch = 0;
+  /** Counts the working tree's dependency changes: a scan started before the last one is of files that are gone. */
+  let workingTree = 0;
   let disposed = false;
   /**
    * A scan that failed out of sight, with its commit: a scan of that commit without an error takes it away. Finished
@@ -171,7 +181,7 @@ export function createSnykService(ports: SnykServicePorts) {
     const promise = new Promise<SnykScanResult | null>(settle => {
       resolve = settle;
     });
-    return { sha, force, epoch, repoPath: app.repoPath(), promise, resolve };
+    return { sha, force, epoch, workingTree, repoPath: app.repoPath(), promise, resolve };
   }
 
   async function drainQueue(): Promise<void> {
@@ -187,21 +197,32 @@ export function createSnykService(ports: SnykServicePorts) {
     if (entry.epoch === epoch) app.setStatus(providerLoading());
     try {
       const settings = ports.config();
-      scanResult = await ports.scan({
-        repoPath: entry.repoPath,
-        sha: entry.sha,
-        tokenEnvVar: settings.tokenEnvVar,
-        signal: controller.signal,
-        force: entry.force,
-        maxCachedScans: settings.maxCachedScans,
-      });
+      const ofWorkingTree = entry.sha === UNCOMMITTED_HASH;
+      scanResult = ofWorkingTree
+        ? await ports.scanWorkingTree({
+            repoPath: entry.repoPath,
+            tokenEnvVar: settings.tokenEnvVar,
+            signal: controller.signal,
+          })
+        : await ports.scan({
+            repoPath: entry.repoPath,
+            sha: entry.sha,
+            tokenEnvVar: settings.tokenEnvVar,
+            signal: controller.signal,
+            force: entry.force,
+            maxCachedScans: settings.maxCachedScans,
+          });
+      // The working tree's dependencies changed while it scanned: what it found is of files that are gone.
+      if (ofWorkingTree && entry.workingTree !== workingTree) scanResult = null;
       if (
+        scanResult &&
         !controller.signal.aborted &&
         !app.suspended() &&
         entry.epoch === epoch &&
         entry.repoPath === app.repoPath()
       ) {
-        mergeResult(scanResult, entry.epoch, entry.force);
+        // The working tree's scan replaces the last whatever it found: it is of other files.
+        mergeResult(scanResult, entry.epoch, entry.force || ofWorkingTree);
         if (failedOutOfSight?.sha === entry.sha) clearBackgroundError();
         app.noteSuccess();
         // Coverage gaps (failed or skipped projects) show in the Dependencies tab, not the banner.
@@ -272,20 +293,22 @@ export function createSnykService(ports: SnykServicePorts) {
     const toRead = selectSnykCacheProbes(visibleSHAs, new Set(results.keys()), cacheProbeAttempted);
     if (toRead.length === 0) return;
     for (const sha of toRead) cacheProbeAttempted.add(sha);
+    // The working tree is never cached.
+    const cachedSHAs = toRead.filter(sha => sha !== UNCOMMITTED_HASH);
     const expectedEpoch = epoch;
     void (async () => {
       // SQLite reads are synchronous, so yield between batches on large graphs. Showing a cached scan in the graph
       // is not a use: the reads leave the eviction order alone (auto-scan tips below are read as usual).
-      for (let offset = 0; offset < toRead.length; offset += 20) {
+      for (let offset = 0; offset < cachedSHAs.length; offset += 20) {
         if (!current(expectedEpoch, repoPath)) return;
         const cached = await Promise.all(
-          toRead
+          cachedSHAs
             .slice(offset, offset + 20)
             .map(sha => ports.readCache(repoPath, sha, { maxCachedScans: settings.maxCachedScans, touch: false })),
         );
         if (!current(expectedEpoch, repoPath)) return;
         for (const result of cached) if (result) mergeResult(result, expectedEpoch);
-        if (offset + 20 < toRead.length) await new Promise(resolve => setTimeout(resolve, 0));
+        if (offset + 20 < cachedSHAs.length) await new Promise(resolve => setTimeout(resolve, 0));
       }
     })();
   }
@@ -329,13 +352,21 @@ export function createSnykService(ports: SnykServicePorts) {
     readCachedScan: async (sha: string) => {
       const key = sha.toLowerCase();
       const repoPath = app.repoPath();
-      if (results.has(key) || !repoPath || app.suspended()) return;
+      if (results.has(key) || key === UNCOMMITTED_HASH || !repoPath || app.suspended()) return;
       const expectedEpoch = epoch;
       const cached = await ports.readCache(repoPath, key, {
         maxCachedScans: ports.config().maxCachedScans,
         touch: false,
       });
       if (cached && expectedEpoch === epoch && repoPath === app.repoPath() && !disposed) mergeResult(cached, epoch);
+    },
+    /**
+     * The working tree's dependency files changed: its scan is of files that are gone, so it goes, and one still
+     * running is dropped when it ends.
+     */
+    workingTreeChanged: () => {
+      workingTree++;
+      if (results.delete(UNCOMMITTED_HASH)) publishResults();
     },
     isAvailable,
     cancelWork,

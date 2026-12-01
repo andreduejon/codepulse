@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Snyk scans the working tree before you commit: in the Snyk view the
+  uncommitted node has **Scan working tree**. It scans the files as they are now,
+  new ones too, in a snapshot that leaves your index, files and branch alone, and
+  marks what your change adds as `new` against HEAD. Only when asked; never
+  cached, and dropped when a dependency file changes.
+
 ### Fixed
 
 - Jenkins: a finished build of a branch whose branch was merged and deleted no

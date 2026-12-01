@@ -39,4 +39,10 @@ export const SNYK_HELP: readonly HelpRow[] = [
     desc: "Open commit details, select Scan commit or Rescan commit, and press Enter. Existing results remain historical snapshots until rescanned.",
     indent: 1,
   },
+  {
+    kind: "binding",
+    key: "Scan working tree",
+    desc: "On the uncommitted node: scans the files as they are now, new ones too, and marks what is new against HEAD. Only when asked. Never cached, it goes when a dependency file changes.",
+    indent: 1,
+  },
 ];

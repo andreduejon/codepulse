@@ -8,6 +8,7 @@ export function snykAdapters(cacheRoot?: string, registry?: ProviderCacheRegistr
   const at = { cacheRoot, registry };
   return {
     scan: options => scanner.scanSnykCommit(options, at),
+    scanWorkingTree: options => scanner.scanSnykWorkingTree(options, at),
     readCache: (repoPath, sha, options) => scanner.getCachedSnykScan(repoPath, sha, { ...options, ...at }),
     hasToken: envVar => !!process.env[envVar]?.trim(),
     storedScans: app => new SnykCache({ root: cacheRoot, registry }).peekAll(app),

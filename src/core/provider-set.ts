@@ -26,6 +26,8 @@ export interface ProviderDefinition<Adapters = unknown, Settings extends Setting
   category: ProviderCategory;
   /** Detail tabs after its own. */
   moreTabs?: readonly ProviderTab[];
+  /** Its tabs show for the uncommitted node too: it has something for the working tree (Snyk scans it). */
+  workingTree?: boolean;
   /**
    * Its messages (core/<provider>/banner.ts, made with banners()): carrying them here loads them with the provider, so
    * the app knows them as messages to show as they are whenever the provider is in its set.
@@ -76,6 +78,8 @@ export interface ProviderSet {
   providerOfTab: (tab: string) => ProviderDefinition | undefined;
   /** Whether a view is a provider's: not Git, not the Dashboard. */
   isProvider: (view: string) => boolean;
+  /** Whether a provider's tabs show for the uncommitted node too. */
+  hasWorkingTree: (view: string) => boolean;
   /** Each provider's stored Dashboard events for an app: the Dashboard's sources. */
   storedEvents: () => readonly ((app: string) => Promise<DashboardEvent[]>)[];
   /** A provider's adapters, typed by its definition. */
@@ -126,6 +130,7 @@ export function createProviderSet(entries: readonly ProviderEntry[]): ProviderSe
       return own ? [own, ...(get(view)?.moreTabs ?? [])] : [];
     },
     isProvider: view => byId.has(view),
+    hasWorkingTree: view => get(view)?.workingTree === true,
     storedEvents: () =>
       entries.flatMap(({ definition, adapters }) =>
         definition.storedEvents
