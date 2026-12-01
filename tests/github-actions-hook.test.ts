@@ -64,8 +64,10 @@ test("unsupported GraphQL jobs stay disabled while runs and REST expansion still
           jobs: [{ id: 10, name: "build", status: "completed", conclusion: "success", steps: [] }],
         });
       }
-      // The open pull requests, read beside the runs: none here.
+      // The open and the recently closed pull requests, read beside the runs: none here. Unanswered, the closed ones'
+      // read failed into the debug events, which a slow runner (Windows ARM64) reached before the check below.
       if (url === "https://api.github.com/repos/owner/repo/pulls?state=open&per_page=100") return Response.json([]);
+      if (url.startsWith("https://api.github.com/repos/owner/repo/pulls?state=closed&")) return Response.json([]);
       throw new Error(`Unexpected network request: ${url}`);
     }) as typeof fetch;
     const { ci, state } = createRoot(rootDispose => {
