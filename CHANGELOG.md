@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Jenkins: a finished build of a branch whose branch was merged and deleted no
+  longer disappears. Jenkins stops listing the deleted branch's job, and every
+  fetch removed its builds, so they showed from the cache and vanished when the
+  fetch ended. Only a build still running there, and the builds of a job taken
+  out of the settings, go.
+
 ### Changed
 
 - A tooltip's muted `click to open …` line sits after an empty line, apart from
