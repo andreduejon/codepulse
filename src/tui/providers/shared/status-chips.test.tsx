@@ -1,9 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
 import { RGBA } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import type { JSX } from "solid-js";
 import type { GraphBadge } from "../../../core/provider-model";
 import type { SnykScanResult } from "../../../core/snyk/types";
+import { testRender } from "../../../testing/render";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { ActionsCountsColumn } from "../shared/ci-columns";
@@ -47,7 +47,7 @@ test("CI chips show a neutral count, and dimmed rows mute every chip", async () 
     expect(bright.captureCharFrame()).toContain(" 1   1   2 ");
     expect(spanFor(bright, " 1 ")?.bg).toEqual(RGBA.fromHex(theme.theme().error));
   } finally {
-    bright.renderer.destroy();
+    await bright.dispose();
   }
   const dimmed = await render(() => <ActionsCountsColumn badge={badge} active={false} dimmed width={15} />);
   try {
@@ -55,7 +55,7 @@ test("CI chips show a neutral count, and dimmed rows mute every chip", async () 
       expect(span.fg).toEqual(RGBA.fromHex(theme.theme().foregroundMuted));
     }
   } finally {
-    dimmed.renderer.destroy();
+    await dimmed.dispose();
   }
 });
 
@@ -76,7 +76,7 @@ test("a partial Snyk scan adds a warning ? after its time; a scan in progress sa
   try {
     expect(spanFor(partial, "?")?.fg).toEqual(RGBA.fromHex(theme.theme().warning));
   } finally {
-    partial.renderer.destroy();
+    await partial.dispose();
   }
   const clean = await render(() => (
     <SnykScanColumn scan={scan(false)} scanning={false} active={false} dimmed={false} width={11} />
@@ -84,13 +84,13 @@ test("a partial Snyk scan adds a warning ? after its time; a scan in progress sa
   try {
     expect(clean.captureCharFrame()).not.toContain("?");
   } finally {
-    clean.renderer.destroy();
+    await clean.dispose();
   }
   const scanning = await render(() => <SnykScanColumn scan={null} scanning active={false} dimmed={false} width={11} />);
   try {
     expect(scanning.captureCharFrame()).toContain("scanning...");
   } finally {
-    scanning.renderer.destroy();
+    await scanning.dispose();
   }
 });
 
@@ -104,7 +104,7 @@ test("Snyk's Last scan fits an absolute same-year date with the partial marker",
     expect(setup.captureCharFrame()).toContain("16. Jun 12:30 ?");
   } finally {
     clock.mockRestore();
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -115,12 +115,12 @@ test("a tight column shows compact chips, then a … instead of silently droppin
   try {
     expect(compact.captureCharFrame()).toMatch(/12 12 12 12/);
   } finally {
-    compact.renderer.destroy();
+    await compact.dispose();
   }
   const clipped = await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={10} />);
   try {
     expect(clipped.captureCharFrame()).toContain("…");
   } finally {
-    clipped.renderer.destroy();
+    await clipped.dispose();
   }
 });

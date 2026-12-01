@@ -1,12 +1,13 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { type Renderable, RGBA, ScrollBoxRenderable, TextRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
 import { OPENSHIFT_BANNER } from "../../../core/openshift/banner";
 import type { OpenShiftEvent, OpenShiftResource } from "../../../core/openshift/types";
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
+import { testRender } from "../../../testing/render";
+import { settle } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import OpenShiftResourceDialog, { OPENSHIFT_NO_SAVED_LOG } from "./resource-dialog";
 
@@ -414,7 +415,7 @@ test("o opens the resource in the web console when its URL is set, and the foote
     await without.key("o");
     expect(openUrl).not.toHaveBeenCalled();
   } finally {
-    without.renderer.destroy();
+    await without.dispose();
   }
   const d = await renderResource("Pod", false, true, "https://console.example.com");
   try {
@@ -425,7 +426,7 @@ test("o opens the resource in the web console when its URL is set, and the foote
     expect(openUrl).toHaveBeenCalledTimes(2);
   } finally {
     openUrl.mockRestore();
-    d.renderer.destroy();
+    await d.dispose();
   }
 });
 
@@ -472,7 +473,7 @@ test("c cycles log, object and events; events are newest first, warnings in the 
     await d.key("c");
     expect(d.frame()).toContain("normal");
   } finally {
-    d.renderer.destroy();
+    await d.dispose();
   }
 });
 
@@ -518,7 +519,7 @@ test("opened from the Events tab, the dialog starts on the events; c still cycle
   );
   const d = await renderResource("Pod", false, true, undefined, loadEvents, undefined, "events");
   try {
-    await Bun.sleep(0);
+    await settle();
     await d.flush();
     expect(d.frame()).toMatch(/test-resource · events/);
     expect(d.frame()).toContain("BackOff");
@@ -526,11 +527,11 @@ test("opened from the Events tab, the dialog starts on the events; c still cycle
     // Asked once: opening on the events view does not ask again.
     expect(loadEvents).toHaveBeenCalledTimes(1);
     await d.key("c");
-    await Bun.sleep(0);
+    await settle();
     await d.flush();
     expect(d.frame()).toMatch(/test-resource · log/);
   } finally {
-    d.renderer.destroy();
+    await d.dispose();
   }
 });
 
@@ -558,7 +559,7 @@ test("the events view ends with the warnings only the cache has, newest first, n
   ];
   const d = await renderResource("Pod", false, true, undefined, live, undefined, "events", warnings);
   try {
-    await Bun.sleep(0);
+    await settle();
     await d.flush();
     const rows = d.frame().split("\n");
     // The title counts the warnings the view shows: the one the cluster lists and the two only the cache has.
@@ -571,19 +572,19 @@ test("the events view ends with the warnings only the cache has, newest first, n
     );
     expect(rows.filter(row => row.includes("BackOff message"))).toHaveLength(1);
   } finally {
-    d.renderer.destroy();
+    await d.dispose();
   }
   // No live events: the cluster says so, and the cached ones still show.
   const none = mock(async (): Promise<OpenShiftEvent[]> => []);
   const gone = await renderResource("Pod", false, true, undefined, none, undefined, "events", warnings.slice(1));
   try {
-    await Bun.sleep(0);
+    await settle();
     await gone.flush();
     expect(gone.frame()).toContain("No recent events.");
     expect(gone.frame()).toContain("Cached (no longer in the cluster)");
     expect(gone.frame()).toContain("OOMKilling message");
   } finally {
-    gone.renderer.destroy();
+    await gone.dispose();
   }
 });
 
@@ -604,14 +605,14 @@ test("when the events cannot load, the saved warnings show without saying the cl
   };
   const d = await renderResource("Pod", false, true, undefined, failing, undefined, "events", [saved]);
   try {
-    await Bun.sleep(0);
+    await settle();
     await d.flush();
     expect(d.frame()).toContain("OpenShift events failed: 500");
     expect(d.frame()).toContain("Saved warnings");
     expect(d.frame()).toContain("OOMKilling message");
     expect(d.frame()).not.toContain("Cached (no longer in the cluster)");
   } finally {
-    d.renderer.destroy();
+    await d.dispose();
   }
 });
 
@@ -633,7 +634,7 @@ test("a resource that is gone shows only its events: no log or object to switch 
     true,
   );
   try {
-    await Bun.sleep(0);
+    await settle();
     await d.flush();
     expect(d.frame()).toMatch(/test-resource · events/);
     await d.key("c");
@@ -644,7 +645,7 @@ test("a resource that is gone shows only its events: no log or object to switch 
     // The object isn't asked for: what its status said is gone with it.
     expect(d.loadObject).not.toHaveBeenCalled();
   } finally {
-    d.renderer.destroy();
+    await d.dispose();
   }
 });
 
@@ -675,7 +676,7 @@ test("the events view starts with what the status says is wrong; the title count
     // Loaded once when the dialog opened; the events view reuses them (r refetches).
     expect(loadEvents).toHaveBeenCalledTimes(1);
   } finally {
-    d.renderer.destroy();
+    await d.dispose();
   }
 });
 
@@ -692,7 +693,7 @@ test("when events cannot load or are gone, the status still says what is wrong",
     expect(d.frame()).not.toContain("Failed to load events");
     expect(d.frame()).not.toMatch(/· \d+ warnings?/);
   } finally {
-    d.renderer.destroy();
+    await d.dispose();
   }
   const gone = await renderResource("Deployment", false, false, undefined, async () => [], FAILING_DEPLOYMENT);
   try {
@@ -701,14 +702,14 @@ test("when events cannot load or are gone, the status still says what is wrong",
     expect(gone.frame()).toMatch(/Progressing False\s+ProgressDeadlineExceeded/);
     expect(gone.frame()).toContain("No recent events. OpenShift keeps them for 3 hours by default.");
   } finally {
-    gone.renderer.destroy();
+    await gone.dispose();
   }
   const one = await renderResource("Deployment", false, false, undefined, async () => [warning("BackOff", 1)]);
   try {
     await one.flush();
     expect(one.frame()).toMatch(/test-resource · object · 1 warning(?!s)/);
   } finally {
-    one.renderer.destroy();
+    await one.dispose();
   }
 });
 
@@ -724,7 +725,7 @@ test("a Deployment cycles object and events; events that cannot load, or none, s
     expect(d.frame()).toContain("Failed to load events");
     expect(d.frame()).toContain("No permission to list events in test-ns.");
   } finally {
-    d.renderer.destroy();
+    await d.dispose();
   }
   const empty = await renderResource("Deployment", false, false, undefined, async () => []);
   try {
@@ -732,7 +733,7 @@ test("a Deployment cycles object and events; events that cannot load, or none, s
     await empty.flush();
     expect(empty.frame()).toContain("No recent events. OpenShift keeps them for 3 hours by default.");
   } finally {
-    empty.renderer.destroy();
+    await empty.dispose();
   }
 });
 
@@ -758,7 +759,7 @@ test("a followed log that drops its oldest lines keeps the selected hit", async 
     await d.flush();
     expect(d.frame()).toContain("2/2");
   } finally {
-    d.renderer.destroy();
+    await d.dispose();
   }
 });
 
@@ -790,12 +791,12 @@ test("a read that answers after the dialog closed shows nothing and raises nothi
     setOpen(false);
     await setup.flush();
     answer({ kind: "Deployment" });
-    await Bun.sleep(0);
+    await settle();
     await setup.flush();
     expect(errors).not.toHaveBeenCalled();
   } finally {
     errors.mockRestore();
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -819,11 +820,11 @@ test("a pruned build without a saved log says so, muted, not as a failure", asyn
     { width: 110, height: 20 },
   );
   try {
-    await Bun.sleep(0);
+    await settle();
     await setup.flush();
     expect(setup.captureCharFrame()).toContain(OPENSHIFT_NO_SAVED_LOG);
     expect(setup.captureCharFrame()).not.toContain("Failed to load log");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

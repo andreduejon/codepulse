@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import { UNCOMMITTED_HASH } from "../src/core/git/types";
 import { JENKINS_BANNER } from "../src/core/jenkins/banner";
 import { OPENSHIFT_BANNER } from "../src/core/openshift/banner";
 import type { ProviderView } from "../src/core/provider-model";
 import { SNYK_BANNER } from "../src/core/snyk/banner";
 import type { SnykScanResult } from "../src/core/snyk/types";
-import { isTabNoticeStatus, tabNoticeFor } from "../src/tui/app/app-tab-notice";
+import { hasProviderNotice, isTabNoticeStatus, tabNoticeFor } from "../src/tui/app/app-tab-notice";
 import type { ProviderStatus } from "../src/tui/context/state";
 import { snykTabNotice } from "../src/tui/providers/snyk/module";
+import { BUILT_IN_PROVIDERS } from "./test-helpers";
 
 const scan: SnykScanResult = {
   sha: "a".repeat(40),
@@ -95,5 +97,15 @@ describe("tab notices", () => {
 
   test("the Git view has no tab notices", () => {
     expect(notice("git", "Git", { kind: "warning", message: "x" }, "files")).toBeNull();
+  });
+});
+
+describe("which commits have a provider's tab notice", () => {
+  test("a commit's, and the uncommitted node's where its provider scans the working tree (Snyk's partial scan)", () => {
+    const commit = "a".repeat(40);
+    expect(hasProviderNotice(commit, "github-actions", BUILT_IN_PROVIDERS)).toBe(true);
+    expect(hasProviderNotice(UNCOMMITTED_HASH, "snyk", BUILT_IN_PROVIDERS)).toBe(true);
+    expect(hasProviderNotice(UNCOMMITTED_HASH, "github-actions", BUILT_IN_PROVIDERS)).toBe(false);
+    expect(hasProviderNotice("", "snyk", BUILT_IN_PROVIDERS)).toBe(false);
   });
 });

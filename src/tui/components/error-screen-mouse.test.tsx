@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { RGBA } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
+import { testRender } from "../../testing/render";
 import { createThemeState, ThemeContext } from "../context/theme";
 import ErrorScreen from "./error-screen";
 

@@ -1,4 +1,5 @@
 import { createMemo } from "solid-js";
+import { isUncommittedHash } from "../../../core/git/types";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import { useAppState } from "../../context/state";
 import { type DetailEntryContext, detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
@@ -42,6 +43,9 @@ function snykTabProps(props: SnykTabProps) {
     },
     get loading() {
       return props.source.isScanning?.(props.context.sha) ?? false;
+    },
+    get workingTree() {
+      return isUncommittedHash(props.context.sha);
     },
     /** Like the CI and OpenShift Reload rows, Scan is muted and skipped while Snyk cannot work. */
     get unavailable() {

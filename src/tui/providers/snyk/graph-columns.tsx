@@ -160,7 +160,7 @@ export function snykGraphColumns(scans: {
         />
         <SnykScanColumn
           scan={scans.getCommitData(props.sha)}
-          scanning={!props.uncommitted && scans.isScanning(props.sha)}
+          scanning={scans.isScanning(props.sha)}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.second}

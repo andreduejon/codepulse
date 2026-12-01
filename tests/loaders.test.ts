@@ -7,6 +7,7 @@ import { gitCli } from "../src/adapters/git/git-cli";
 import { runGit } from "../src/adapters/git/repo";
 import { BANNER } from "../src/core/banner";
 import { isUncommittedHash } from "../src/core/git/types";
+import { pause, settle, waitFor } from "../src/testing/wait";
 import type { DetailNavRef } from "../src/tui/components/detail-types";
 import { createAppState } from "../src/tui/context/state";
 import { useDataLoader } from "../src/tui/hooks/use-data-loader";
@@ -69,11 +70,7 @@ function mount(
 }
 
 async function until(check: () => boolean, label: string): Promise<void> {
-  const deadline = Date.now() + 5000;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}`);
-    await Bun.sleep(5);
-  }
+  await waitFor(check, { what: label });
 }
 
 const subjects = (commits: { subject: string }[]) => commits.map(commit => commit.subject);
@@ -130,7 +127,7 @@ test("switching repositories discards the previous repository's load", async () 
   const { state, setPath } = mount(first.root, 50);
   setPath(second.root);
   await until(() => !state.loading() && state.commits().length > 0, "second repository");
-  await Bun.sleep(100); // give a stale first-repo result time to land, if it were not discarded
+  await pause(100); // give a stale first-repo result time to land, if it were not discarded
   expect(subjects(state.commits())).toEqual(["b1"]);
   expect(state.repoPath()).toBe(second.root);
 });
@@ -165,7 +162,7 @@ test("disposal stops in-flight loads from writing state", async () => {
     dispose();
     // Wait for Git and Windows taskkill to release the temp repo before cleanup.
     await Promise.all(spawn.mock.results.map(result => (result.value as ReturnType<typeof Bun.spawn>).exited));
-    await Bun.sleep(0);
+    await settle();
     expect(state.commits()).toEqual([]);
   } finally {
     spawn.mockRestore();

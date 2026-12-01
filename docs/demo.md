@@ -25,6 +25,7 @@ bun run demo --help                            # options and steps
 | `--openshift MODE` | both | `default`, `empty`, `off`, or `error:401`, `error:offline`, `error:timeout`, `error:partial`, `error:watch-denied`, `error:events`, `error:no-token` |
 | `--snyk MODE` | both | `default`, `empty`, `off`, or `error:no-token`, `error:partial`, `error:no-cli` |
 | `--setup` | both | Starts on a repository the config does not know yet: the welcome screen. |
+| `--dirty` | both | shop has uncommitted changes: axios pinned back to a version with an advisory in `package.json`, an edited and a new file. For the uncommitted node and Snyk's **Scan working tree**. |
 | `--live [SECONDS]` | interactive | The world moves on every SECONDS (default 60, up to 86400). See [Phases](#phases). |
 | `--latency MS` | both | Fake server delay in milliseconds, default 150, up to 60000. Raise it to look at loading states. |
 | `--theme NAME` | both | Starts with that theme. |
@@ -65,7 +66,7 @@ Steps are separated by spaces or new lines. Quote text with spaces: `wait:"full 
 | `down*3` | A key three times (up to 1000). |
 | `type:TEXT` | Types text, for search, filters and settings fields. |
 | `wait:TEXT` / `gone:TEXT` | Waits until the text shows, or is gone. Fails after 30 seconds (two minutes with an `error:timeout` provider). |
-| `expect:TEXT` / `absent:TEXT` | Fails unless the text is on screen, or unless it is not. |
+| `expect:TEXT` / `absent:TEXT` | Fails unless the text is on screen, or unless it is not, now. After a `wait:` for one text, `wait:` for the next too: a detail can show a frame after its row (on a slow runner). |
 | `shot` / `shot:NAME` | Prints the screen. Without any shot, the play prints the last screen. |
 | `size:WxH` | Resizes, for minimum widths and compact layouts. |
 | `advance` | Moves the world to its next phase. |

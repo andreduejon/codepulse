@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
+import { testRender } from "../../testing/render";
 import { useKeys, useKeyWatch } from "./dispatcher";
 
 function Keys(props: {
@@ -42,7 +42,7 @@ test("the newest handler sees a key first; a modal one keeps it from those below
     setup.mockInput.pressKey("k");
     expect(seen).toEqual(["dialog:j", "dialog:q", "app:k"]);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -67,7 +67,7 @@ test("a handler removed while a key is handled doesn't see that key", async () =
     setup.mockInput.pressKey("x");
     expect(seen).toEqual(["overlay:a", "panel:a", "overlay:x"]);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -89,7 +89,7 @@ test("a handler that stops a key keeps it from the handlers below", async () => 
     setup.mockInput.pressKey("x");
     expect(seen).toEqual(["third:a", "second:a", "first:a", "third:x", "second:x"]);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -116,6 +116,6 @@ test("a watch sees every key before any handler, also one a modal handler or a s
     setup.mockInput.pressKey("x");
     expect(seen).toEqual(["watch:j", "dialog:j", "watch:x", "dialog:x"]);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

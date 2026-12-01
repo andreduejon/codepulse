@@ -1,9 +1,10 @@
 import { expect, mock, test } from "bun:test";
 import { RGBA } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import type { DiffTarget } from "../../../core/git/types";
 import type { GitHubPullRequest } from "../../../core/github/types";
+import { testRender } from "../../../testing/render";
+import { settle } from "../../../testing/wait";
 import type { DetailNavRef } from "../../components/detail-types";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
@@ -73,7 +74,7 @@ test("the tab lists the commit's open pull requests, one short row each: number,
     expect(fgOf("PR #124")).toEqual(RGBA.fromHex(theme.theme().foreground));
     expect(fgOf("PR #125")).toEqual(RGBA.fromHex(theme.theme().foregroundMuted));
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -145,7 +146,7 @@ test("Enter opens a pull request: its branch, target and author, then its files 
     setCursor(index);
     navRef.activateCurrentItem();
     for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.renderOnce();
     }
   };
@@ -178,7 +179,7 @@ test("Enter opens a pull request: its branch, target and author, then its files 
     expect(lines().slice(-1)).toEqual(["└─ fetching its commits..."]);
     fetchDone();
     for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.renderOnce();
     }
     expect(lines().slice(-3)).toEqual([
@@ -187,7 +188,7 @@ test("Enter opens a pull request: its branch, target and author, then its files 
       "└─ Its commits couldn't be fetched. Reload commit tries again.",
     ]);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -241,7 +242,7 @@ test("the graph previews a merge only for the pull request under the mouse or th
     await setup.renderOnce();
     expect(previews.at(-1)).toBeNull();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
   // Closing the tab clears it.
   expect(previews.at(-1)).toBeNull();
@@ -308,7 +309,7 @@ test("merged and closed ones follow the open ones, muted, not selectable, with t
     // Neither is a cursor stop: Reload commit and PR #124 only.
     expect(navRef.itemCount).toBe(2);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
   const source = {
     getCommitData: () => null,
@@ -361,24 +362,18 @@ test("files Git hadn't (not fetched) are read again when the provider's data cha
     ),
     { width: 94, height: 12 },
   );
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
-      await setup.renderOnce();
-    }
-  };
   try {
     navRef.activateCurrentItem();
-    await settle();
+    await settle(setup);
     expect(setup.captureCharFrame()).toContain("couldn't be fetched");
     // Fetched since (online again); the next Reload commit or refresh brings new data.
     fetched = true;
     setPulls([pull()]);
-    await settle();
+    await settle(setup);
     expect(loadFiles).toHaveBeenCalledTimes(2);
     expect(setup.captureCharFrame()).toContain("README.md");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -414,30 +409,24 @@ test("a change while files are read is not lost: a late 'not there' is read once
     ),
     { width: 94, height: 12 },
   );
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
-      await setup.renderOnce();
-    }
-  };
   try {
     navRef.activateCurrentItem();
-    await settle();
+    await settle(setup);
     expect(loadFiles).toHaveBeenCalledTimes(1);
     // The commits arrive (a refresh) while the first read, which started before them, is still on its way.
     setPulls([pull()]);
-    await settle();
+    await settle(setup);
     answers[0]?.(null);
-    await settle();
+    await settle(setup);
     expect(loadFiles).toHaveBeenCalledTimes(2);
     answers[1]?.({
       mergeBase: "b".repeat(40),
       files: [{ path: "README.md", status: "M", additions: 2, deletions: 1 }],
     });
-    await settle();
+    await settle(setup);
     expect(setup.captureCharFrame()).toContain("README.md");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -485,6 +474,6 @@ test("a pull request's mark says its state under the mouse, in the legend's word
     expect(await hover("✓")).toContain("│ merged │");
     expect(await hover("◀")).toContain("│ draft │");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

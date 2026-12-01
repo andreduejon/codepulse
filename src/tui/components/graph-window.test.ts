@@ -1,10 +1,10 @@
 /** The graph mounts only the rows near the screen; the rows' computed heights match what they draw. */
 import { expect, test } from "bun:test";
 import type { Renderable, ScrollBoxRenderable } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createComponent } from "solid-js";
 import { buildGraph, getMaxGraphColumns } from "../../core/git/graph";
 import type { Commit } from "../../core/git/types";
+import { testRender } from "../../testing/render";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import GraphView, { graphRowHeight } from "./graph";
@@ -94,7 +94,7 @@ test("the graph mounts the rows near the screen, not all of them, and the cursor
     expect(setup.captureCharFrame()).toContain("Commit 1999");
     expect(setup.captureCharFrame()).not.toContain("Commit 0 ");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -108,6 +108,6 @@ test("each row is as tall as its computed height", async () => {
     await setup.renderOnce();
     expect(scrollbox().scrollHeight).toBe(total);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

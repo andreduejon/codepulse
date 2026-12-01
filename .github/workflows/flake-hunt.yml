@@ -1,0 +1,123 @@
+name: Flake hunt
+
+# Run by hand before a release: the whole suite several times on one runner (Windows ARM64, the slowest, by default),
+# then every test that failed at least once, with how often (scripts/flake-hunt.ts). Before a release it lists none.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner
+        type: choice
+        default: windows-11-arm
+        options: [windows-11-arm, ubuntu-24.04-arm, windows-latest, ubuntu-latest, macos-15, macos-15-intel]
+      runs:
+        description: Runs (1 to 20)
+        type: number
+        default: 5
+
+env:
+  BUN_VERSION: "1.4.3"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      runs: ${{ steps.runs.outputs.runs }}
+    steps:
+      - id: runs
+        env:
+          RUNS: ${{ inputs.runs }}
+        run: |
+          if ! [[ "$RUNS" =~ ^[0-9]+$ ]] || (( RUNS < 1 || RUNS > 20 )); then
+            echo "::error::Runs must be 1 to 20, not $RUNS"
+            exit 1
+          fi
+          echo "runs=$(jq -cn --argjson n "$RUNS" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
+
+  run:
+    name: Run ${{ matrix.run }} on ${{ inputs.runner }}
+    needs: plan
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.runs) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+          # Its cache broke Windows ARM64: a cache hit, then no bun.exe where it looked. A download takes seconds.
+          no-cache: true
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # A failing test doesn't stop the hunt: the report counts it. A run cut at its time limit keeps what it printed,
+      # and the report counts it as cut.
+      - name: Run tests
+        shell: bash
+        timeout-minutes: 15
+        run: bun run test > "run-${{ matrix.run }}.txt" 2>&1 || true
+
+      - name: Keep the output
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: run-${{ matrix.run }}
+          path: run-${{ matrix.run }}.txt
+          retention-days: 14
+
+  report:
+    needs: [plan, run]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+          # Its cache broke Windows ARM64: a cache hit, then no bun.exe where it looked. A download takes seconds.
+          no-cache: true
+
+      # None at all is counted below, not an error here.
+      - name: Collect the outputs
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          path: runs
+          pattern: run-*
+          merge-multiple: true
+
+      # A run that left no output (its job cancelled, or the runner lost) fails the hunt too: it proved nothing.
+      - name: Report
+        shell: bash
+        env:
+          RUNNER: ${{ inputs.runner }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          set +e
+          shopt -s nullglob
+          outputs=(runs/run-*.txt)
+          status=0
+          if (( ${#outputs[@]} > 0 )); then
+            bun scripts/flake-hunt.ts "$RUNNER" "${outputs[@]}" > report.md
+            status=$?
+          fi
+          if (( ${#outputs[@]} < RUNS )); then
+            printf '\n%s of %s runs left no output.\n' "$(( RUNS - ${#outputs[@]} ))" "$RUNS" >> report.md
+            status=1
+          fi
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          cat report.md
+          exit $status

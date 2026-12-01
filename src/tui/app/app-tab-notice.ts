@@ -1,5 +1,7 @@
 import { bannerParts } from "../../core/banner";
+import { isUncommittedHash } from "../../core/git/types";
 import type { ProviderView } from "../../core/provider-model";
+import type { ProviderSet } from "../../core/provider-set";
 import type { ProviderStatus } from "../context/state";
 
 /**
@@ -49,3 +51,10 @@ export function tabNoticeFor(input: {
   }
   return input.providerNotice;
 }
+
+/**
+ * Whether the selected commit may have a provider's tab notice (a partial scan's): a commit's, and the uncommitted
+ * node's where its provider scans the working tree (Snyk). The others have nothing for files not committed.
+ */
+export const hasProviderNotice = (hash: string, view: string, providers: ProviderSet): boolean =>
+  !!hash && (!isUncommittedHash(hash) || providers.hasWorkingTree(view));

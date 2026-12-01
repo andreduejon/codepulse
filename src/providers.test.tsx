@@ -8,7 +8,6 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CliRenderer } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createEffect, onCleanup } from "solid-js";
 import { onProviderCacheWrite, ProviderCacheRegistry, ShaSqliteCache } from "./adapters/cache/sha-sqlite-cache";
 import { fileSettings } from "./adapters/settings/settings-file";
@@ -19,6 +18,8 @@ import { definedFields, type SettingsSection } from "./core/settings/provider-se
 import { startupProps } from "./main";
 import { terminalPorts } from "./ports";
 import { builtInProviders, modulesOf, providerPlugin } from "./providers";
+import { testRender } from "./testing/render";
+import { waitFor } from "./testing/wait";
 import { AppContent } from "./tui/app/app-content";
 import { defaultPorts, setDefaultPorts } from "./tui/context/ports";
 import { defaultProviderModules, setDefaultProviderModules } from "./tui/context/provider-modules";
@@ -201,22 +202,17 @@ async function launch() {
     ),
     { width: 200, height: 45, kittyKeyboard: true, useMouse: true },
   );
-  // A test that fails before it stops the app still leaves no renderer behind.
-  cleanup.push(() => {
-    try {
-      setup.renderer.destroy();
-    } catch {}
-  });
+  // Closed before its folder is removed, also when the test fails before it stops the app.
+  cleanup.push(() => setup.dispose());
   await setup.flush();
   if (!app) throw new Error("The app did not start");
   const { state, actions } = app;
   const frame = () => setup.captureCharFrame();
-  const settle = async (done: () => boolean) => {
-    for (let tries = 0; tries < 50 && !done(); tries++) {
-      await new Promise(resolve => setTimeout(resolve, 10));
+  const until = (done: () => boolean) =>
+    waitFor(async () => {
       await setup.flush();
-    }
-  };
+      return done();
+    });
   const press = async (key: string) => {
     setup.mockInput.pressKey(key);
     await setup.flush();
@@ -226,7 +222,7 @@ async function launch() {
     for (const char of text) await press(char);
     await press("RETURN");
   };
-  return { repo, configPath, ports, settings, setup, state, actions, frame, settle, press, command };
+  return { repo, configPath, ports, settings, setup, state, actions, frame, until, press, command };
 }
 
 test("a provider written only in a test joins every part of the app through the root's list", async () => {
@@ -239,19 +235,19 @@ test("a provider written only in a test joins every part of the app through the 
   // Turned on, it is a view after the built-in ones: Tab reaches it, and the command bar names it.
   expect(state.providers.getEnabledViews()).toEqual(["dashboard", "git", "fake-ci"]);
   expect(state.providers.nextView("git")).toBe("fake-ci");
-  await app.settle(() => frame().includes("Fake CI"));
+  await app.until(() => frame().includes("Fake CI"));
   expect(frame()).toContain("Fake CI");
 
   // Its view shows its detail tab, with the label from its settings.
   actions.setActiveProviderView("fake-ci");
   actions.setDetailActiveTab("fake-ci");
-  await app.settle(() => frame().includes("fake nightly for"));
+  await app.until(() => frame().includes("fake nightly for"));
   expect(frame()).toContain(`fake nightly for ${SHA.slice(0, 7)}`);
   expect(frame()).toContain("Checks");
   // Reload fetches its data again, as a built-in provider's.
   const refreshed = calls.refreshed;
   await app.command("reload");
-  await app.settle(() => calls.refreshed > refreshed);
+  await app.until(() => calls.refreshed > refreshed);
   expect(calls.refreshed).toBe(refreshed + 1);
 
   // Its stored checks are Dashboard events, on the app's own cache; writing them told only the app's registry.
@@ -267,31 +263,31 @@ test("a provider written only in a test joins every part of the app through the 
   const groups = app.ports.cacheStore.summary().groups;
   expect(groups.map(group => [group.provider, group.snapshotCount])).toEqual([["fake-ci", 1]]);
   actions.setActiveProviderView("dashboard");
-  await app.settle(() => frame().includes("fake check on c0ffee0 passed"));
+  await app.until(() => frame().includes("fake check on c0ffee0 passed"));
   expect(frame()).toContain("fake check on c0ffee0 passed");
   // `:hide fake` hides its events, by its settings key, and `:show` brings them back.
   await app.command("hide fake");
-  await app.settle(() => !frame().includes("fake check on c0ffee0 passed"));
+  await app.until(() => !frame().includes("fake check on c0ffee0 passed"));
   expect(frame()).not.toContain("fake check on c0ffee0 passed");
   await app.command("show");
-  await app.settle(() => frame().includes("fake check on c0ffee0 passed"));
+  await app.until(() => frame().includes("fake check on c0ffee0 passed"));
   expect(frame()).toContain("fake check on c0ffee0 passed");
 
   // The cache screen lists the app by what its providers stored, this one's checks included; evicting it starts every
   // provider over, this one too.
   await app.command("cache");
-  await app.settle(() => frame().includes("Cache data"));
+  await app.until(() => frame().includes("Cache data"));
   expect(frame()).toMatch(/repo\s.*KB/);
   const invalidated = calls.invalidated;
   await app.press("j");
   await app.press("e");
-  await app.settle(() => frame().includes("Deletes its cached data"));
+  await app.until(() => frame().includes("Deletes its cached data"));
   await app.press("RETURN");
-  await app.settle(() => calls.invalidated > invalidated);
+  await app.until(() => calls.invalidated > invalidated);
   expect(calls.invalidated).toBe(invalidated + 1);
   expect(app.ports.cacheStore.summary().groups).toEqual([]);
   await app.press("ESCAPE");
-  await app.settle(() => !frame().includes("Cache data"));
+  await app.until(() => !frame().includes("Cache data"));
 
   // Menu → Providers has its section; turning it off there, while its view is open, saves it, takes it out of the
   // view cycle and goes back to Git.
@@ -300,7 +296,7 @@ test("a provider written only in a test joins every part of the app through the 
   await app.press("m");
   await app.setup.mockMouse.click(...point(frame(), "Providers"));
   await app.setup.flush();
-  await app.settle(() => frame().includes("Snyk"));
+  await app.until(() => frame().includes("Snyk"));
   // Its section is the last: the cursor stops on its Enabled row, under its own header.
   for (let row = 0; row < 30; row++) await app.press("ARROW_DOWN");
   const lines = frame().split("\n");
@@ -309,7 +305,7 @@ test("a provider written only in a test joins every part of the app through the 
   expect(lines[header + 1]).toContain("Enabled");
   expect(lines[header + 1]).toContain("[on]");
   await app.press("RETURN");
-  await app.settle(() => !state.providers.getEnabledViews().includes("fake-ci"));
+  await app.until(() => !state.providers.getEnabledViews().includes("fake-ci"));
   expect(state.providers.getEnabledViews()).toEqual(["dashboard", "git"]);
   expect(state.activeProviderView()).toBe("git");
   const saved = JSON.parse(await readFile(app.configPath, "utf8"));
@@ -425,10 +421,10 @@ test("an app given its ports and modules never reaches for the process's registe
     await app.setup.flush();
   }
   await app.press("m");
-  await app.settle(() => frame().includes("Menu"));
+  await app.until(() => frame().includes("Menu"));
   await app.press("ESCAPE");
   await app.command("cache");
-  await app.settle(() => frame().includes("Cache data"));
+  await app.until(() => frame().includes("Cache data"));
   await app.press("ESCAPE");
   await app.command("debug");
   await app.setup.flush();

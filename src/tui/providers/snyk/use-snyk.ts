@@ -64,11 +64,23 @@ export function useSnyk(opts: {
     config: () => untrack(config),
     hasToken,
     scan: opts.adapters.scan,
+    scanWorkingTree: opts.adapters.scanWorkingTree,
+    workingTreeFingerprint: opts.adapters.workingTreeFingerprint,
     readCache: opts.adapters.readCache,
     onResultsChange: () => setResultsVersion(version => version + 1),
     onScanningChange: () => setScanningVersion(version => version + 1),
     onWorkChange: () => setWorkVersion(version => version + 1),
     onBackgroundError: setFailedOutOfSight,
+  });
+
+  // The working tree's scan is of its dependencies and HEAD as they were when it started: each time the working tree
+  // is read again (a refresh, its files shown) or the graph is (HEAD moved: a commit, another branch), the service
+  // checks them, and drops the scan once they read otherwise. Without a scan the check reads nothing.
+  createEffect(() => {
+    state.workingTreeReads();
+    state.uncommittedDetail();
+    state.graphRows();
+    void untrack(service.checkWorkingTree);
   });
 
   createEffect(() => {

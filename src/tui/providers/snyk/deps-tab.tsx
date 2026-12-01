@@ -18,7 +18,7 @@ import { dependencyPackageList } from "./deps-packages";
 import { DependencyRow, dependencyLabelWidth, isEmptyHeader, parentKey } from "./deps-row";
 import { buildDependencyTree, defaultDependencyExpansion } from "./deps-tree";
 import { highlightMatch, SnykFilterRow, useSnykFilter } from "./filter";
-import { SnykControlRow, type SnykDetailTabProps, snykScanIdentity, useSnykRows } from "./tab-shared";
+import { SnykControlRow, type SnykDetailTabProps, scanLabel, snykScanIdentity, useSnykRows } from "./tab-shared";
 import { useSnykTabMemory } from "./view-memory";
 
 export type SnykDependenciesTabProps = SnykDetailTabProps & {
@@ -325,7 +325,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
         rows={rowsUi}
         id="scan"
         index={scanIndex()}
-        label={props.scan ? "Rescan commit" : "Scan commit"}
+        label={scanLabel(props)}
         status={props.loading ? BUSY.scanning : undefined}
         disabled={props.unavailable}
         mouseEnabled={props.mouseEnabled}

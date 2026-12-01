@@ -23,6 +23,7 @@ import { JENKINS_BANNER } from "../src/core/jenkins/banner";
 import type { JenkinsRun } from "../src/core/jenkins/types";
 import { OPENSHIFT_BANNER } from "../src/core/openshift/banner";
 import type { OpenShiftWatchResult } from "../src/core/openshift/types";
+import { settle } from "../src/testing/wait";
 import { createAppState } from "../src/tui/context/state";
 import { useGitHubCI } from "../src/tui/providers/github-actions/use-github-ci";
 import { useJenkinsCI } from "../src/tui/providers/jenkins/use-jenkins-ci";
@@ -71,7 +72,7 @@ function harness<T>(
   // Runs after the root is disposed: work it left pending settles first, so nothing writes the folder back.
   options.onCleanup(async () => {
     options.backend.release();
-    await Bun.sleep(20);
+    await settle();
     closeProviderCaches(cacheRoot);
     rmSync(cacheRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     if (original === undefined) delete process.env[options.tokenEnv];

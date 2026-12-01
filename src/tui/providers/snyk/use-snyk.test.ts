@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createRoot, createSignal } from "solid-js";
 import { snykAdapters } from "../../../adapters/snyk/adapters";
 import { buildGraph } from "../../../core/git/graph";
+import { UNCOMMITTED_HASH } from "../../../core/git/types";
 import { ProviderError } from "../../../core/provider-failure";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
 import type { SnykAdapters } from "../../../core/snyk/service";
 import type { SnykScanOptions, SnykScanResult } from "../../../core/snyk/types";
+import { eventually, pause, settle, waitFor } from "../../../testing/wait";
 import type { AppActions, AppState } from "../../context/state";
 import { createAppState } from "../../context/state";
 import {
@@ -91,6 +93,8 @@ function graphRows(shas: string[]) {
 
 function mountSnyk(options: {
   scan: Scan;
+  scanWorkingTree?: SnykAdapters["scanWorkingTree"];
+  workingTreeFingerprint?: SnykAdapters["workingTreeFingerprint"];
   readCache?: ReadCache;
   repoPath?: string;
   config?: Partial<SnykProviderConfig>;
@@ -117,6 +121,8 @@ function mountSnyk(options: {
       adapters: {
         ...snykAdapters(),
         ...(options.scan ? { scan: options.scan } : {}),
+        ...(options.scanWorkingTree ? { scanWorkingTree: options.scanWorkingTree } : {}),
+        ...(options.workingTreeFingerprint ? { workingTreeFingerprint: options.workingTreeFingerprint } : {}),
         readCache: options.readCache ?? (async () => null),
       },
     });
@@ -126,6 +132,41 @@ function mountSnyk(options: {
 }
 
 describe("useSnyk", () => {
+  test("the working tree's scan is checked each time the working tree is read, and goes once its dependencies differ", async () => {
+    let dependencies = "package.json a";
+    const { actions, snyk } = mountSnyk({
+      scan: async () => result(SHA_A),
+      scanWorkingTree: async () => ({ ...result(SHA_A), sha: UNCOMMITTED_HASH }),
+      workingTreeFingerprint: async () => dependencies,
+    });
+    await snyk.scanCommit(UNCOMMITTED_HASH);
+    expect(snyk.getCommitData(UNCOMMITTED_HASH)?.sha).toBe(UNCOMMITTED_HASH);
+    // A refresh read the working tree: the same dependencies, the scan stays.
+    actions.noteWorkingTreeRead();
+    await settle();
+    expect(snyk.getCommitData(UNCOMMITTED_HASH)?.sha).toBe(UNCOMMITTED_HASH);
+    // A manifest changed, also while another commit was selected: the next read drops it.
+    dependencies = "package.json b";
+    actions.noteWorkingTreeRead();
+    await settle();
+    expect(snyk.getCommitData(UNCOMMITTED_HASH)).toBeNull();
+  });
+
+  test("the working tree's scan goes when HEAD moves: a commit or another branch reads the graph again", async () => {
+    let dependencies = "head a";
+    const { actions, snyk } = mountSnyk({
+      scan: async () => result(SHA_A),
+      scanWorkingTree: async () => ({ ...result(SHA_A), sha: UNCOMMITTED_HASH }),
+      workingTreeFingerprint: async () => dependencies,
+    });
+    await snyk.scanCommit(UNCOMMITTED_HASH);
+    // The refresh that finds HEAD moved builds the graph again, and notes no working tree read of its own.
+    dependencies = "head b";
+    actions.setGraphRows(graphRows([SHA_B]));
+    await settle();
+    expect(snyk.getCommitData(UNCOMMITTED_HASH)).toBeNull();
+  });
+
   test("scans without supported dependency projects keep the banner clear while retaining findings", async () => {
     const { state, snyk } = mountSnyk({
       scan: async () => result(SHA_A),
@@ -266,7 +307,7 @@ describe("useSnyk", () => {
   });
 
   test("suspension stops pending hydration batches without clearing already loaded scans", async () => {
-    const shas = Array.from({ length: 80 }, (_, index) => index.toString(16).padStart(40, "0"));
+    const shas = Array.from({ length: 80 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
     const reads: string[] = [];
     const { snyk, actions, setSuspended } = mountSnyk({
       setup: actions => actions.setGraphRows(graphRows(shas)),
@@ -280,13 +321,14 @@ describe("useSnyk", () => {
     expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
     setSuspended(true);
     actions.setGraphRows(graphRows([...shas, SHA_A]));
-    await Bun.sleep(10);
+    await pause(10);
     expect(reads).toHaveLength(20);
     expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
     setSuspended(false);
-    await Bun.sleep(30);
-    expect(snyk.getCommitData(shas[79])).toEqual(result(shas[79]));
-    expect(snyk.getCommitData(SHA_A)).toEqual(result(SHA_A));
+    await eventually(() => {
+      expect(snyk.getCommitData(shas[79])).toEqual(result(shas[79]));
+      expect(snyk.getCommitData(SHA_A)).toEqual(result(SHA_A));
+    });
   });
 
   test("ignores hydration completions from before suspension even after resume", async () => {
@@ -300,7 +342,7 @@ describe("useSnyk", () => {
     setSuspended(true);
     setSuspended(false);
     pending.resolve(result(SHA_A));
-    await Bun.sleep(0);
+    await settle();
     expect(reads).toBe(2);
     expect(snyk.getCommitData(SHA_A)).toBeNull();
   });
@@ -325,25 +367,25 @@ describe("useSnyk", () => {
         return result(options.sha);
       },
     });
-    await Bun.sleep(0);
+    await settle();
     expect(reads).toBe(0);
     expect(calls).toHaveLength(0);
     setSuspended(false);
-    await Bun.sleep(0);
+    await settle();
     expect(calls).toHaveLength(1);
     setSuspended(true);
     setSuspended(false);
-    await Bun.sleep(0);
+    await settle();
     expect(calls).toHaveLength(1);
     setSuspended(true);
     const before = reads;
     snyk.invalidate();
     expect(snyk.getCommitData(SHA_A)).toBeNull();
-    await Bun.sleep(0);
+    await settle();
     expect(reads).toBe(before);
     expect(calls).toHaveLength(1);
     setSuspended(false);
-    await Bun.sleep(0);
+    await settle();
     expect(calls).toHaveLength(2);
   });
 
@@ -365,9 +407,9 @@ describe("useSnyk", () => {
     });
     setSuspended(true);
     setSuspended(false);
-    await Bun.sleep(0);
+    await settle();
     pending.resolve(null);
-    await Bun.sleep(0);
+    await settle();
     expect(scans).toBe(1);
   });
 
@@ -451,7 +493,7 @@ describe("useSnyk", () => {
   });
 
   test("hydrates 500 cached scans in yielding batches without remote scans", async () => {
-    const shas = Array.from({ length: 500 }, (_, index) => index.toString(16).padStart(40, "0"));
+    const shas = Array.from({ length: 500 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
     const reads: string[] = [];
     let scans = 0;
     const { snyk } = mountSnyk({
@@ -466,11 +508,11 @@ describe("useSnyk", () => {
         return result(options.sha);
       },
     });
-    const countAtYield = await new Promise<number>(resolve => setTimeout(() => resolve(reads.length), 0));
+    await pause(0);
+    const countAtYield = reads.length;
     expect(countAtYield).toBeGreaterThan(0);
     expect(countAtYield).toBeLessThan(500);
-    const deadline = Date.now() + 5_000;
-    while (!snyk.getCommitData(shas[499]) && Date.now() < deadline) await Bun.sleep(1);
+    await waitFor(() => snyk.getCommitData(shas[499]));
     expect(reads).toHaveLength(500);
     expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
     expect(snyk.getCommitData(shas[499])).toEqual(result(shas[499]));
@@ -487,14 +529,13 @@ describe("useSnyk", () => {
       },
       scan: async options => result(options.sha),
     });
-    const deadline = Date.now() + 2_000;
-    while (!snyk.getCommitData(SHA_A) && Date.now() < deadline) await Bun.sleep(1);
+    await waitFor(() => snyk.getCommitData(SHA_A));
     expect(snyk.getCommitData(SHA_A)).toEqual(result(SHA_A));
     expect(touches).toEqual([false]);
   });
 
   test("stops queued hydration batches after disposal", async () => {
-    const shas = Array.from({ length: 80 }, (_, index) => index.toString(16).padStart(40, "0"));
+    const shas = Array.from({ length: 80 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
     const reads: string[] = [];
     const { dispose } = mountSnyk({
       setup: actions => actions.setGraphRows(graphRows(shas)),
@@ -507,7 +548,7 @@ describe("useSnyk", () => {
     await Promise.resolve();
     await Promise.resolve();
     dispose();
-    await Bun.sleep(10);
+    await pause(10);
     expect(reads).toHaveLength(20);
   });
 
@@ -542,7 +583,7 @@ describe("useSnyk", () => {
         next.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]);
       },
     });
-    await Bun.sleep(0);
+    await settle();
     expect(calls.map(call => call.sha)).toEqual([SHA_A]);
   });
 

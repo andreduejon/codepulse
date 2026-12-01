@@ -1,29 +1,22 @@
 import { expect, spyOn, test } from "bun:test";
 import { RGBA, TextAttributes } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createRoot, createSignal } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
+import { testRender } from "../../testing/render";
+import { settle } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { useDashboard } from "../dashboard/use-dashboard";
+import { getColorForColumn } from "../graph/render";
 import * as dates from "../utils/date";
 import { DashboardView } from "./dashboard-view";
 import { HoverTipHost } from "./hover-tip";
 
 const NOW = new Date(2026, 2, 2, 11, 0).getTime();
 
-/**
- * The Dashboard's events loaded and drawn as the app draws them: the frame they arrive in measures the text's room,
- * the next draws the text cut to it. A slow machine (Windows ARM64) loads them after the first frame.
- */
-async function loaded(setup: { renderOnce: () => Promise<void> }) {
-  await new Promise(resolve => setTimeout(resolve, 0));
-  await setup.renderOnce();
-  await setup.renderOnce();
-}
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
 
-test("the open app's rope, each event a knot on it, with Commit, Branch, Time and Event; a click selects, like the graph's", async () => {
+test("a row reads Provider, Branch, Event, Commit and Time; a day starts with its date; a click selects, like the graph's", async () => {
   const events: DashboardEvent[] = [
     {
       id: "a",
@@ -69,36 +62,50 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
-        <DashboardView dashboard={dashboard} now={() => NOW} onRowOpen={() => opened.push(dashboard.cursor())} />
+        <DashboardView
+          dashboard={dashboard}
+          now={() => NOW}
+          onRowOpen={() => opened.push(dashboard.cursor())}
+          branchLane={name => (name === "main" ? 2 : null)}
+        />
       </ThemeContext.Provider>
     ),
     { width: 100, height: 16, useMouse: true },
   );
   try {
-    await loaded(setup);
+    await settle(setup);
     const lines = setup.captureCharFrame().split("\n");
-    expect(lines.some(line => /Graph\s+Commit\s+Branch\s+Time\s+Event/.test(line))).toBe(true);
-    expect(lines.some(line => /\bApp\b/.test(line))).toBe(false);
-    // A new day: the rope goes on, and a line runs from the Commit column to the end, the day where the times start.
+    expect(lines.some(line => /Provider\s+Branch\s+Event\s+Commit\s+Time/.test(line))).toBe(true);
+    expect(lines.some(line => /\bGraph\b|█/.test(line))).toBe(false);
+    // A new day: a line under the Provider column and on to the end, the day where the events start.
     const day = lines.find(line => line.includes("Today")) ?? "";
     const event = lines.find(line => line.includes("CI #812")) ?? "";
-    expect(day).toMatch(/^\s*│\s+─+ Today · Mon, Mar 2 ─{20,}$/);
-    expect(day.indexOf("│")).toBe(event.indexOf("█"));
-    expect(day.indexOf("─")).toBe(event.indexOf("e6209dd"));
-    expect(day.indexOf("Today")).toBe(event.indexOf("10:52"));
-    // The commit and its branch have their own columns: the event's text is only what happened. A long branch is cut.
-    expect(lines.find(line => line.includes("CI #812"))).toMatch(
-      /^\s*█\s+e6209dd\s+feature\/payments-re…\s+10:52\s+✗ CI #812 failed\s*$/,
-    );
+    expect(day).toMatch(/^\s*─+ Today · Mon, Mar 2 ─{20,}$/);
+    expect(day.indexOf("Today")).toBe(event.indexOf("✗"));
+    // The provider and its branch first, then what happened; its commit and time follow. A long branch is cut.
+    expect(event).toMatch(/^\s*GitHub\s+feature\/payments-re…\s+✗ CI #812 failed\s+e6209dd\s+10:52\s*$/);
     const commit = lines.find(line => line.includes("round totals")) ?? "";
-    expect(commit).toMatch(/^\s*█\s+e6209dd\s+main\s+10:12\s+fix\(cart\): round totals\s*$/);
+    expect(commit).toMatch(/^\s*Git\s+main\s+fix\(cart\): round totals\s+e6209dd\s+10:12\s*$/);
     expect(commit.indexOf("main")).toBe(event.indexOf("feature/"));
-    // A commit no branch holds leaves the column empty; the times still line up.
+    // A commit has no mark: its text starts where the marks do.
+    expect(commit.indexOf("fix(cart)")).toBe(event.indexOf("✗"));
+    // A commit no branch holds leaves the column empty; the times still line up. A long event is cut at its end.
     const scan = lines.find(line => line.includes("scan ·")) ?? "";
-    expect(scan).toMatch(
-      /^\s*█\s+e6209dd\s+10:05\s+scan · 0 vulnerabilities · 0 critical.*…\s*$/, // cut at its end at this width, as the graph cuts
-    );
+    expect(scan).toMatch(/^\s*Snyk\s+scan · 0 vulnerabilities · 0 critical.*…\s+e6209dd\s+10:05\s*$/);
     expect(scan.indexOf("10:05")).toBe(event.indexOf("10:52"));
+    // The selected row's provider is its tab's badge, in its color; the others a muted word.
+    const theme = createThemeState().theme();
+    const span = (line: string, text: string) =>
+      setup.captureSpans().lines[lines.indexOf(line)]?.spans.find(each => each.text.includes(text));
+    expect(span(event, "GitHub")?.bg).toEqual(RGBA.fromHex(theme.githubActionsBg));
+    expect(span(event, "GitHub")?.fg).toEqual(RGBA.fromHex(theme.githubActionsFg));
+    expect(span(commit, "Git ")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(span(commit, "Git ")?.bg).not.toEqual(RGBA.fromHex(theme.gitBg));
+    // Its branch too is a badge, as in the graph: in its lane's color, in the accent when the graph has no lane for it.
+    expect(span(event, "feature/")?.bg).toEqual(RGBA.fromHex(theme.accent));
+    expect(span(event, "feature/")?.fg).toEqual(RGBA.fromHex(theme.background));
+    expect(span(commit, "main")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(span(commit, "main")?.bg).not.toEqual(RGBA.fromHex(getColorForColumn(2, theme.graphColors)));
     const y = lines.findIndex(line => line.includes("round totals"));
     await setup.mockMouse.click(
       30,
@@ -107,6 +114,9 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     );
     await setup.mockMouse.click(30, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
+    await setup.flush();
+    const main = setup.captureSpans().lines[y]?.spans.find(each => each.text.includes("main"));
+    expect(main?.bg).toEqual(RGBA.fromHex(getColorForColumn(2, theme.graphColors)));
     // A click on another event than the one before only selects: the details' first row shows the event in the graph.
     expect(opened).toEqual([]);
     // A double click opens it, as Enter: its details in the compact layout, the event in the graph beside the panel.
@@ -116,7 +126,7 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     // It selects no word in the event's text, as OpenTUI does under a repeated click on text.
     expect(setup.renderer.getSelection()).toBeNull();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -150,14 +160,59 @@ test("with every provider that has events hidden, it says how to show them again
     { width: 100, height: 12 },
   );
   try {
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await settle();
     dashboard.toggleSource("jenkins");
     await setup.renderOnce();
     const frame = setup.captureCharFrame();
     expect(frame).toContain("Every event is hidden. Click a provider's badge to show its events.");
     expect(frame).not.toContain("Nothing happened");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
+  }
+});
+
+test("in problems only without a problem, it says there is none and how to list every event", async () => {
+  const events: DashboardEvent[] = [
+    {
+      id: "a",
+      app: "/shop",
+      source: "jenkins",
+      time: new Date(2026, 2, 2, 10, 52).getTime(),
+      status: "pass",
+      text: "main #42 passed",
+      sha: SHA,
+    },
+  ];
+  const [active] = createSignal(true);
+  const [settings, setSettings] = createSignal({ enabled: true, windowDays: 7, mode: "problems only" } as const);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      settings,
+      onSettingsChange: next => setSettings(next as never),
+      now: () => NOW,
+      load: async () => events,
+    }),
+  );
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <DashboardView dashboard={dashboard} now={() => NOW} />
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 12 },
+  );
+  try {
+    await settle(setup);
+    // No provider is hidden: its badge would hide one more, not show anything.
+    expect(setup.captureCharFrame()).toContain("No problems in the last 7 days. p shows every event.");
+    // A provider hidden too: the badge is the way back to its events.
+    dashboard.toggleSource("jenkins");
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("Every event is hidden. Click a provider's badge to show its events.");
+  } finally {
+    await setup.dispose();
   }
 });
 
@@ -205,7 +260,7 @@ test("a scan's counts each take their severity's color, and a severity without f
     { width: 120, height: 10 },
   );
   try {
-    await Bun.sleep(0);
+    await settle();
     await setup.flush();
     const lines = setup.captureCharFrame().split("\n");
     const row = lines.findIndex(line => line.includes("6 vulnerabilities"));
@@ -218,7 +273,10 @@ test("a scan's counts each take their severity's color, and a severity without f
     expect(fg("2 low")).toEqual(RGBA.fromHex(theme.severityLow));
     // The selected row is in the dashboard's color, like a provider view's in its own; marks keep theirs.
     expect(fg("e6209dd")).toEqual(RGBA.fromHex(theme.dashboardBg));
-    expect(fg("main")).toEqual(RGBA.fromHex(theme.dashboardBg));
+    // Its branch is its badge, as in the graph (the accent: no graph here).
+    expect(setup.captureSpans().lines[row]?.spans.find(span => span.text.includes("main"))?.bg).toEqual(
+      RGBA.fromHex(theme.accent),
+    );
     expect(fg("10:05")).toEqual(RGBA.fromHex(theme.dashboardBg));
     expect(fg("6 vulnerabilities")).toEqual(RGBA.fromHex(theme.dashboardBg));
     expect(fg("▲")).toEqual(RGBA.fromHex(theme.severityCritical));
@@ -227,15 +285,14 @@ test("a scan's counts each take their severity's color, and a severity without f
       ((setup.captureSpans().lines[row]?.spans.find(span => span.text.includes(label))?.attributes ?? 0) &
         TextAttributes.BOLD) !==
       0;
-    for (const label of ["e6209dd", "main", "10:05", "6 vulnerabilities", "1 critical"])
-      expect(bold(label, row)).toBe(true);
+    for (const label of ["e6209dd", "10:05", "6 vulnerabilities", "1 critical"]) expect(bold(label, row)).toBe(true);
     // A partial scan ends in Snyk's warning `?`.
     const partial =
       setup
         .captureCharFrame()
         .split("\n")
         .find(line => line.includes("1 vulnerability")) ?? "";
-    expect(partial).toMatch(/scan · 1 vulnerability · 0 critical · 0 high · 1 medium · 0 low \?\s*$/);
+    expect(partial).toMatch(/scan · 1 vulnerability · 0 critical · 0 high · 1 medium · 0 low \?\s+e6209dd\b/);
     const partialRow = setup.captureCharFrame().split("\n").indexOf(partial);
     // Another row keeps its muted columns and plain text.
     const partialFg = (label: string) =>
@@ -253,7 +310,7 @@ test("a scan's counts each take their severity's color, and a severity without f
     expect(bold("1 vulnerability", partialRow)).toBe(true);
     expect(bold("6 vulnerabilities", row)).toBe(false);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -287,7 +344,7 @@ test("moving the cursor redraws the two rows it leaves and reaches, not every ro
     { width: 100, height: 30 },
   );
   try {
-    await loaded(setup);
+    await settle(setup);
     // Each event row that redraws writes its time again.
     const redrawn = spyOn(dates, "formatClock");
     dashboard.select(5);
@@ -295,7 +352,7 @@ test("moving the cursor redraws the two rows it leaves and reaches, not every ro
     expect(redrawn.mock.calls.length).toBeLessThan(10);
     redrawn.mockRestore();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -331,7 +388,7 @@ async function longDashboard(height: number) {
     ),
     { width: 100, height },
   );
-  await loaded(setup);
+  await settle(setup);
   return {
     dashboard,
     setup,
@@ -343,9 +400,9 @@ async function longDashboard(height: number) {
       events = next;
     },
     events: () => events,
-    finish: () => {
+    finish: async () => {
       drawn.mockRestore();
-      setup.renderer.destroy();
+      await setup.dispose();
     },
   };
 }
@@ -362,7 +419,7 @@ test("a long list mounts only the rows near the screen; the cursor scrolls the o
     expect(d.setup.captureCharFrame()).toContain("commit 900");
     expect(d.setup.captureCharFrame()).not.toContain("commit 10 ");
   } finally {
-    d.finish();
+    await d.finish();
   }
 });
 
@@ -379,7 +436,7 @@ test("a reload with the same events keeps every row; a changed event redraws its
     expect(d.drawn.mock.calls.length).toBe(1);
     expect(d.setup.captureCharFrame()).toContain("commit 3, amended");
   } finally {
-    d.finish();
+    await d.finish();
   }
 });
 
@@ -393,7 +450,7 @@ test("a reload after midnight names the days again: yesterday's events are no lo
     expect(d.setup.captureCharFrame()).toContain("Yesterday");
     expect(d.setup.captureCharFrame()).not.toContain("Today");
   } finally {
-    d.finish();
+    await d.finish();
   }
 });
 
@@ -445,12 +502,11 @@ test("an event's cut branch and text show whole under the mouse; what fits has n
     const lines = setup.captureCharFrame().split("\n");
     const row = lines.findIndex(line => line.includes(text));
     await setup.mockMouse.moveTo((lines[row]?.indexOf(text) ?? 0) + 1, row);
-    await Bun.sleep(50);
-    await setup.renderOnce();
+    await settle(setup);
     return setup.captureCharFrame();
   };
   try {
-    await loaded(setup);
+    await settle(setup);
     expect(setup.captureCharFrame()).not.toContain(TEXT);
     // Cut at its end with `…`, as the graph's subject is, not in its middle.
     const row =
@@ -469,11 +525,11 @@ test("an event's cut branch and text show whole under the mouse; what fits has n
     expect(await hover("short")).not.toContain("│ deploy");
     expect(await hover("short")).not.toContain("│ short │");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
-test("an event's mark says what it means, its time the date and year, its knot the provider it is from", async () => {
+test("an event's mark says what it means, its time the date and year", async () => {
   const events: DashboardEvent[] = [
     { id: "a", app: "/shop", source: "github-actions", time: NOW - 60_000, status: "fail", text: "CI #812", sha: SHA },
     { id: "b", app: "/shop", source: "jenkins", time: NOW - 120_000, status: "cancelled", text: "dev #6", sha: SHA },
@@ -505,18 +561,15 @@ test("an event's mark says what it means, its time the date and year, its knot t
     const lines = setup.captureCharFrame().split("\n");
     const y = lines.findIndex(line => line.includes(row));
     await setup.mockMouse.moveTo((lines[y]?.indexOf(text) ?? 0) + dx, y);
-    await Bun.sleep(50);
-    await setup.renderOnce();
+    await settle(setup);
     return setup.captureCharFrame();
   };
   try {
-    await loaded(setup);
+    await settle(setup);
     expect(await hover("CI #812", "✗")).toContain("│ failed │");
     // Jenkins names a cancelled build as its legend does.
     expect(await hover("dev #6", "○")).toContain("│ aborted │");
     expect(await hover("CI #812", "10:59", 1)).toContain("│ 02. Mar 2026 10:59 │");
-    expect(await hover("CI #812", "█")).toMatch(/│ GitHub[^│]*│/);
-    expect(await hover("dev #6", "█")).toContain("│ Jenkins │");
     // A double click opens the event: the tooltip over it goes.
     const lines = setup.captureCharFrame().split("\n");
     const y = lines.findIndex(line => line.includes("CI #812"));
@@ -527,6 +580,6 @@ test("an event's mark says what it means, its time the date and year, its knot t
     await setup.renderOnce();
     expect(setup.captureCharFrame()).not.toContain("02. Mar 2026 10:59");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

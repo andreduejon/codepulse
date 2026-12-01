@@ -90,6 +90,13 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
       }),
     );
     if (isUncommitted) {
+      // A provider that scans the working tree (Snyk) shows its tabs instead of the files, as on a commit; the
+      // others have nothing for it, so the files stay.
+      if (state.providers.set.hasWorkingTree(providerView))
+        return state.providers.set
+          .tabsOf(providerView)
+          .filter(tab => available.has(tab.id))
+          .map(tab => ({ ...tab, label: props.providers?.label(tab.id, commitHash) ?? tab.label, disabled: false }));
       return [
         {
           id: "unstaged",
@@ -158,7 +165,7 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
    */
   const legend = () => {
     const hash = state.selectedCommit()?.hash ?? "";
-    if (isUncommittedHash(hash)) return null;
+    if (isUncommittedHash(hash) && !state.providers.set.hasWorkingTree(state.activeProviderView())) return null;
     const items = props.providers?.legend(state.detailActiveTab(), hash);
     return items ? { items } : null;
   };
@@ -253,8 +260,12 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
           },
         }}
       >
+        {/* The working tree in the view of a provider that scans it (Snyk): its tabs, as a commit's are. */}
         <Show
-          when={!isUncommittedHash(state.selectedCommit()?.hash ?? "")}
+          when={
+            !isUncommittedHash(state.selectedCommit()?.hash ?? "") ||
+            state.providers.set.hasWorkingTree(state.activeProviderView())
+          }
           fallback={
             <UncommittedDetailView
               contentWidth={props.contentWidth}

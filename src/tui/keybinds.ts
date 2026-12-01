@@ -45,6 +45,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     },
     { kind: "binding", key: "→  or  l", desc: "Focus the event's details (wide layout)", indent: 1 },
     { kind: "binding", key: "o", desc: "Open the run or build in the browser", indent: 1 },
+    { kind: "binding", key: "p", desc: "Next mode: most recent, problems first, problems only", indent: 1 },
     { kind: "binding", key: "r", desc: "Fetch every provider again", indent: 1 },
     { kind: "binding", key: "s", desc: "Show the event in its provider's view (compact details)", indent: 1 },
     { kind: "binding", key: "↑/↓  or  j/k", desc: "Navigate events", indent: 1 },

@@ -809,32 +809,45 @@ describe("resolveConfigInfo", () => {
 });
 
 describe("dashboard settings", () => {
-  test("the time window and knot size round-trip, and writing one keeps the other and the providers", () => {
+  test("the time window and mode round-trip, and writing one keeps the other and the providers", () => {
     const repoPath = "/tmp/repo";
     const configPath = makeRepoConfig("dashboard-roundtrip", repoPath, { providers: { github: { enabled: true } } });
-    expect(writeConfig({ dashboard: { windowDays: 10, knotMinutes: 30 } }, repoPath, configPath)).toBe(true);
-    expect(writeConfig({ dashboard: { knotMinutes: 120 } }, repoPath, configPath)).toBe(true);
+    expect(writeConfig({ dashboard: { windowDays: 10, mode: "problems first" } }, repoPath, configPath)).toBe(true);
+    expect(writeConfig({ dashboard: { mode: "problems only" } }, repoPath, configPath)).toBe(true);
     const { config, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
-    expect(config.dashboard).toEqual({ windowDays: 10, knotMinutes: 120 });
+    expect(config.dashboard).toEqual({ windowDays: 10, mode: "problems only" });
     expect(config.providers?.github?.enabled).toBe(true);
     expect(writeConfig({ dashboard: { enabled: false } }, repoPath, configPath)).toBe(true);
     expect(loadConfig(repoPath, configPath, PROVIDERS).config.dashboard).toEqual({
       enabled: false,
       windowDays: 10,
-      knotMinutes: 120,
+      mode: "problems only",
     });
     expect(warnings).toEqual([]);
   });
 
-  test("values the menu does not offer are ignored with a warning", () => {
+  test("values the Dashboard does not offer are ignored with a warning", () => {
     const repoPath = "/tmp/repo";
     const configPath = makeRepoConfig("dashboard-invalid", repoPath, {
-      dashboard: { enabled: "yes", windowDays: 14, knotMinutes: "1h" },
+      dashboard: { enabled: "yes", windowDays: 14, mode: "loudest first" },
     });
     const { config, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
     expect(config.dashboard).toEqual({});
     expect(warnings).toHaveLength(3);
     expect(warnings[0]).toContain('"dashboard.enabled" must be a boolean');
+    expect(warnings[2]).toContain('"dashboard.mode" must be one of most recent, problems first, problems only');
+  });
+
+  test("an older version's knot size is left alone, without a warning: the Dashboard has no knots any more", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("dashboard-knots", repoPath, { dashboard: { windowDays: 3, knotMinutes: 60 } });
+    expect(loadConfig(repoPath, configPath, PROVIDERS)).toEqual({
+      config: { dashboard: { windowDays: 3 } },
+      warnings: [],
+    });
+    // The next write of the Dashboard's settings takes it out of the file.
+    expect(writeConfig({ dashboard: { mode: "problems first" } }, repoPath, configPath)).toBe(true);
+    expect(readFileSync(configPath, "utf-8")).not.toContain("knotMinutes");
   });
 });
 

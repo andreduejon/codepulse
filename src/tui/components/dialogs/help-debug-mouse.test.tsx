@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { type Renderable, RGBA, ScrollBoxRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import packageJson from "../../../../package.json";
 import { addDebugEvent, clearDebugEvents } from "../../../core/debug-events";
+import { testRender } from "../../../testing/render";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { KEYBINDS } from "../../keybinds";
 import DebugDialog from "./debug-dialog";
@@ -161,7 +161,7 @@ test("Debug colours an error red whatever its source", async () => {
     expect(spanOf("plain git event")?.fg).toEqual(RGBA.fromHex(theme.theme().foreground));
   } finally {
     clearDebugEvents();
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -212,6 +212,6 @@ test("Debug marks a failed command or request in the status column", async () =>
     ).toEqual(RGBA.fromHex(theme.theme().foreground));
   } finally {
     clearDebugEvents();
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

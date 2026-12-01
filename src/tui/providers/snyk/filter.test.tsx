@@ -1,9 +1,9 @@
 import { expect, mock, test } from "bun:test";
 import { InputRenderable, type Renderable, RGBA } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import type { SnykFinding } from "../../../core/snyk/types";
+import { testRender } from "../../../testing/render";
 import type { CommandBarMode, DialogId } from "../../app/ui-state";
 import type { DetailNavRef } from "../../components/detail-types";
 import { createAppState } from "../../context/state";

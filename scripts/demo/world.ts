@@ -3,6 +3,7 @@
  * tools, and the environment the app runs in. Everything the app reads or writes stays inside the folder, on every
  * OS: home, config, cache and temp files all point into it.
  */
+
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -24,6 +25,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { storageRoot } from "../../src/adapters/system/storage-path";
 import { importHistory } from "./history";
 import { type DemoOptions, PROVIDERS, providerError } from "./options";
+import type { Manifest } from "./packages";
 import {
   FEATURE_BRANCH,
   LANE_BRANCHES,
@@ -311,6 +313,16 @@ function fillWorld(root: string, options: DemoOptions, now: number): DemoWorld {
       GIT_COMMITTER_DATE: stashDate,
     },
   );
+
+  // --dirty: changes not committed yet, for the uncommitted node and Snyk's scan of the working tree: axios pinned
+  // back to a version with a known advisory, an edited file and a new one.
+  if (options.dirty) {
+    const manifest = JSON.parse(readFileSync(join(shop, "package.json"), "utf8")) as Manifest;
+    manifest.dependencies = { ...manifest.dependencies, axios: "1.5.1" };
+    writeFileSync(join(shop, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    writeFileSync(join(shop, "README.md"), `${SHOP_README}\nTODO: say how long the retry waits before giving up.\n`);
+    writeFileSync(join(shop, "retry-notes.md"), "# Retry\n\nThree tries, a second apart, then give up.\n");
+  }
 
   // ── shop-web: a second repository in the group, for the project switcher ──
   git(web, ["init", "-q", "-b", "main"]);

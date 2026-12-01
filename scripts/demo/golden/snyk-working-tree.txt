@@ -1,0 +1,94 @@
+=== shot 1: before (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                  Severity             Last scan                 Vulnerabilities               Dependencies
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           ·······   uncommitted  Staged and unstaged changes in working tree    ·······              ·······            Scan working tree
+    │
+    │ █                         bf08113   dev   origin/dev  feat(api): export request metrics          C1   H3   M0   L0   just now
+    │ │
+    │ █                         e6209dd  feat(api): add a health endpoint                             ·······              ·······
+    │ │
+    █─╯                         3447db9   v0.42.0   main   +2  docs: rewrite the README for the new…   C1   H3   M0   L0   just now
+    │
+    │ █                         6adc455   feature/pa…   origin/fea…  wip(payments): retry policy ty…  ·······              ·······
+    │ │
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential bac…  ·······              ·······
+    │
+    █                           917f7b3  perf(cart): cache price lookups                              ·······              ·······
+    │
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                ·······              ·······
+    │ │
+    │ █                         0166f71  feat(i18n): add French                                       ·······              ·······
+    │ │
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                        ·······              ·······
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                       ·······              ·······
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                     ·······              ·······
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search               ·······              ·······
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore accents                                  ·······              ·······
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                             ·······              ·······
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                      ·······              ·······
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                       ·······              ·······
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
+
+=== shot 2: scanned (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                  Severity             Last scan                 Vulnerabilities               Dependencies
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           ·······   uncommitted  Staged and unstaged changes in working tree     C1   H3   M1   L0   just now           Rescan working tree
+    │                                                                                                                                         Copy scan as JSON
+    │ █                         bf08113   dev   origin/dev  feat(api): export request metrics          C1   H3   M0   L0   just now
+    │ │                                                                                                                                       Group by                                      [severity]
+    │ █                         e6209dd  feat(api): add a health endpoint                             ·······              ·······            Enter vulnerability filter...                          5
+    │ │
+    █─╯                         3447db9   v0.42.0   main   +2  docs: rewrite the README for the new…   C1   H3   M0   L0   just now           ▾ CRITICAL                                             1
+    │                                                                                                                                         └─ ▸ CVE-2022-23540                                9.1 ●
+    │ █                         6adc455   feature/pa…   origin/fea…  wip(payments): retry policy ty…  ·······              ·······            ▾ HIGH                                                 3
+    │ │                                                                                                                                       ├─ ▸ CVE-2026-10001                                8.2 ●
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential bac…  ·······              ·······            ├─ ▸ CVE-2020-8203                                 7.5 ●
+    │                                                                                                                                         └─ ▸ CVE-2024-4068                                 7.5 ●
+    █                           917f7b3  perf(cart): cache price lookups                              ·······              ·······            ▾ MEDIUM                                               1
+    │                                                                                                                                         └─ ▸ CVE-2023-45857                         new    6.5 ●
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                ·······              ·······            · LOW                                                  0
+    │ │
+    │ █                         0166f71  feat(i18n): add French                                       ·······              ·······            ▸ NEW  vs parent 3447db9                               1
+    │ │                                                                                                                                       · FIXED  vs parent 3447db9                             0
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                        ·······              ·······
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                       ·······              ·······
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                     ·······              ·······
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search               ·······              ·······
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore accents                                  ·······              ·······
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                             ·······              ·······
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                      ·······              ·······
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                       ·······              ·······
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                                   tab Dashboard · enter rescan · esc back · ←/→ switch tab · ↑/↓ navigate           ● upgrade  ● override  ● no fix  ! mature exploit
+
+

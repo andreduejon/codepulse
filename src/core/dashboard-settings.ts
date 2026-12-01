@@ -1,26 +1,29 @@
-/** The dashboard's settings, per repository: whether it shows, how far back it reads, and how long one knot is. */
+/** The dashboard's settings, per repository: whether it shows, how far back it reads, and its mode. */
 export const DASHBOARD_WINDOW_DAYS = [1, 3, 7, 10, 30] as const;
 export type DashboardWindowDays = (typeof DASHBOARD_WINDOW_DAYS)[number];
-export const DASHBOARD_KNOT_MINUTES = [15, 30, 60, 120, 240] as const;
-export type DashboardKnotMinutes = (typeof DASHBOARD_KNOT_MINUTES)[number];
+/** What the Dashboard lists, in the footer's order (`p` goes to the next): as the Git view's modes, lowercase. */
+export const DASHBOARD_MODES = ["most recent", "problems first", "problems only"] as const;
+export type DashboardMode = (typeof DASHBOARD_MODES)[number];
 
 export interface DashboardSettings {
   /** Off: no Dashboard tab, and the repository can't start in it. On by default. */
   enabled: boolean;
   windowDays: DashboardWindowDays;
-  knotMinutes: DashboardKnotMinutes;
+  mode: DashboardMode;
 }
 
-export const DEFAULT_DASHBOARD_SETTINGS: DashboardSettings = { enabled: true, windowDays: 7, knotMinutes: 60 };
+export const DEFAULT_DASHBOARD_SETTINGS: DashboardSettings = { enabled: true, windowDays: 7, mode: "most recent" };
 
 export function dashboardSettings(raw: Partial<DashboardSettings> = {}): DashboardSettings {
   return {
     enabled: raw.enabled ?? DEFAULT_DASHBOARD_SETTINGS.enabled,
     windowDays: raw.windowDays ?? DEFAULT_DASHBOARD_SETTINGS.windowDays,
-    knotMinutes: raw.knotMinutes ?? DEFAULT_DASHBOARD_SETTINGS.knotMinutes,
+    mode: raw.mode ?? DEFAULT_DASHBOARD_SETTINGS.mode,
   };
 }
 
+/** The mode after this one, from the last back to the first. */
+export const nextDashboardMode = (mode: DashboardMode): DashboardMode =>
+  DASHBOARD_MODES[(DASHBOARD_MODES.indexOf(mode) + 1) % DASHBOARD_MODES.length] as DashboardMode;
+
 export const windowDaysLabel = (days: DashboardWindowDays): string => `${days}d`;
-export const knotMinutesLabel = (minutes: DashboardKnotMinutes): string =>
-  minutes < 60 ? `${minutes}m` : `${minutes / 60}h`;

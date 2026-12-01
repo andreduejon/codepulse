@@ -6,7 +6,7 @@ import { cellWidth } from "../utils/terminal-text";
 import { truncateName } from "../utils/truncate";
 import { wrapWords } from "../utils/wrap-words";
 import Badge from "./badge";
-import { moreNote, Tooltip, type TooltipAnchor, type TooltipClock, tooltipRows } from "./tooltip";
+import { hintNotes, moreNote, Tooltip, type TooltipAnchor, type TooltipClock, tooltipRows } from "./tooltip";
 
 /** A badge as a tooltip shows it: its name, and its color as `Badge` takes it. */
 export interface TipBadge {
@@ -58,7 +58,7 @@ export function BadgeTooltip(
     const wrapped = wrapBadges(names, room(), cellWidth);
     let next = 0;
     const all = wrapped.lines.map(line => line.map(() => badges[next++] as TipBadge));
-    const hint = tip?.hint ? [tip.hint] : [];
+    const hint = hintNotes(tip?.hint);
     // Each line of badges and the line after it, but the last's; with a note for what is left out.
     const rows = tip ? tooltipRows(tip.anchor, renderer.height, hint.length) : 0;
     if (all.length * 2 - 1 <= rows) return { width: wrapped.width, lines: all, notes: hint };
@@ -169,7 +169,7 @@ export function TitledBadgeTooltip(
     }));
     const heightOf = (entries: typeof all) =>
       entries.reduce((sum, entry) => sum + 1 + entry.title.length, Math.max(0, entries.length - 1));
-    const hint = props.hint ? [props.hint] : [];
+    const hint = hintNotes(props.hint);
     const rows = props.anchor ? tooltipRows(props.anchor, renderer.height, hint.length) : heightOf(all);
     let entries = all;
     let notes = hint;

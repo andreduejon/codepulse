@@ -1,11 +1,12 @@
 import { expect, mock, test } from "bun:test";
 import { type Renderable, RGBA, type ScrollBoxRenderable, TextRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender, useKeyboard } from "@opentui/solid";
+import { useKeyboard } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import { buildGraph } from "../../../core/git/graph";
 import type { CommitDetail, DiffSource, DiffTarget, FileChange, UncommittedDetail } from "../../../core/git/types";
 import { UNCOMMITTED_HASH } from "../../../core/git/types";
+import { testRender } from "../../../testing/render";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { handleDetailKey } from "../../hooks/handle-detail-keys";

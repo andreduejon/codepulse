@@ -25,6 +25,27 @@ Enable Snyk in **Menu → Providers**. Configure concrete local branch names for
   Manual **Scan commit** / **Rescan commit** still run from details.
 - Scans include development dependencies (`--dev`) and run sequentially in
   detached temporary Git worktrees. Current checkout remains unchanged.
+
+### The working tree, before a commit
+
+In the Snyk view the uncommitted node shows Snyk's tabs instead of its files (the Git view lists them). Its
+**Scan working tree** scans the files as they are now: changed, staged and new ones, not the ignored. It runs only when
+you ask, since every `snyk test` counts against your Snyk test limit.
+
+- Codepulse copies your index, adds every file to the copy and makes a commit of that, which it scans in a temporary
+  worktree like any commit. Your index, files, branch and stash stay as they are; the commit has no branch or tag, so
+  Git's garbage collection removes it later. Untracked files that `.gitignore` doesn't exclude go into that commit too, so a large
+  untracked file (a dump, a build output) is stored in `.git/objects` until Git prunes it (two weeks by default), and
+  makes the snapshot slower: ignore such files.
+- **NEW** and **FIXED** compare with HEAD's scan, or with the nearest earlier commit that has one: what your change
+  adds shows as `new` before you commit it.
+- The result is kept in memory only, never cached: there is no commit to keep it under. It is of HEAD and the contents
+  of the dependency files you changed (manifests and lockfiles of any ecosystem Snyk scans: `package.json`, `pom.xml`,
+  `go.mod`, …, and the files that hold their versions: `gradle.properties`, `libs.versions.toml`,
+  `Directory.Packages.props`, `pnpm-workspace.yaml`). Each time Codepulse reads the working tree again, it compares them: once a dependency file's contents
+  change (also one version for another), a new one appears, or HEAD moves (a commit, another branch), the result goes.
+  Editing other files keeps it. A scan whose dependencies changed while it ran shows nothing. Switching repository
+  clears it too. **Rescan working tree** scans again.
 - Scans keep running when you switch to another view; only switching repository or
   opening `:cache` stops them. The footer shows **Snyk scanning** while they run, in
   every view. A scan that fails outside the Snyk view shows its error in the

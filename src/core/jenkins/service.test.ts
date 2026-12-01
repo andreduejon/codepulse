@@ -47,11 +47,13 @@ function harness() {
     },
   };
   let error: string | null = null;
+  /** What Jenkins lists next, over the one build of the one job. */
+  const overrides: { data?: JenkinsRun[]; jobUrls?: string[] } = {};
   const listed = () => ({
-    data: error ? [] : [build],
+    data: error ? [] : (overrides.data ?? [build]),
     error,
     failure: error ? ("auth" as const) : undefined,
-    jobUrls: [JOB],
+    jobUrls: overrides.jobUrls ?? [JOB],
     discoveryComplete: true,
     discoveryTruncated: false,
     branchJobs: { shown: 1, total: 1 },
@@ -67,6 +69,7 @@ function harness() {
     fetchJenkinsConsoleLog: mock(async () => "log"),
   };
   let lifecycle!: FetchLifecycle;
+  const config = { ...DEFAULT_JENKINS_CONFIG, enabled: true, username: "user", jobs: [{ url: JOB }] };
   const service = createJenkinsService({
     app: {
       repoPath: () => "/repo",
@@ -85,7 +88,7 @@ function harness() {
     },
     api: api as unknown as JenkinsApiPort,
     cache: () => cache,
-    config: () => ({ ...DEFAULT_JENKINS_CONFIG, enabled: true, username: "user", jobs: [{ url: JOB }] }),
+    config: () => config,
     token: () => "token",
     lifecycle: () => lifecycle,
     onDataChange: () => {},
@@ -113,6 +116,8 @@ function harness() {
     fail: (next: string | null) => {
       error = next;
     },
+    config,
+    list: (next: { data?: JenkinsRun[]; jobUrls?: string[] }) => Object.assign(overrides, next),
   };
 }
 
@@ -123,6 +128,54 @@ test("a first fetch shows the commit's builds and badge, and saves the finished 
   expect(h.app.badges.get(SHA)?.badge).toBe("pass");
   expect(h.saved.get(SHA)?.runs).toHaveLength(1);
   expect(h.app.status.kind).toBe("idle");
+});
+
+// A multibranch project configured, its branch jobs listed under it (Jenkins gives them without the trailing slash).
+const PROJECT = "https://jenkins.example.com/job/backend";
+const DEVELOP = `${PROJECT}/job/develop`;
+const MERGED = `${PROJECT}/job/tspd-719`;
+const branchBuild = (jobUrl: string, number: number, status: "completed" | "running"): JenkinsRun => ({
+  ...build,
+  id: `${jobUrl}#${number}`,
+  runNumber: number,
+  status,
+  conclusion: status === "completed" ? "failure" : null,
+  url: `${jobUrl}/${number}/`,
+  jobUrl,
+});
+function multibranch() {
+  const h = harness();
+  h.config.jobs = [{ url: `${PROJECT}/` }];
+  return h;
+}
+
+test("a finished build of a branch job Jenkins no longer lists (its branch merged and deleted) stays the commit's", async () => {
+  const h = multibranch();
+  h.saved.set(SHA, { sha: SHA, runs: [branchBuild(MERGED, 29, "completed")] });
+  h.list({ data: [], jobUrls: [DEVELOP] });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.service.getCommitData(SHA)?.runs.map(run => run.id)).toEqual([`${MERGED}#29`]);
+  await h.service.refreshWindow();
+  expect(h.service.getCommitData(SHA)?.runs.map(run => run.id)).toEqual([`${MERGED}#29`]);
+  expect(h.app.badges.get(SHA)?.badge).toBe("fail");
+});
+
+test("a build still running when its job is no longer listed goes: it can't finish", async () => {
+  const h = multibranch();
+  h.list({ data: [branchBuild(MERGED, 30, "running")], jobUrls: [DEVELOP, MERGED] });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.service.getCommitData(SHA)?.runs).toHaveLength(1);
+  h.list({ data: [], jobUrls: [DEVELOP] });
+  await h.service.refreshWindow();
+  expect(h.service.getCommitData(SHA)?.runs ?? []).toEqual([]);
+});
+
+test("the builds of a job no longer configured go, also those the cache kept", async () => {
+  const h = multibranch();
+  h.saved.set(SHA, { sha: SHA, runs: [branchBuild("https://jenkins.example.com/job/removed", 4, "completed")] });
+  h.list({ data: [], jobUrls: [DEVELOP] });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.service.getCommitData(SHA)?.runs ?? []).toEqual([]);
 });
 
 test("an authentication failure stops automatic requests until a Reload", async () => {

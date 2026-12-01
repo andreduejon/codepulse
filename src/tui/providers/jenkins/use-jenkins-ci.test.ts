@@ -13,6 +13,7 @@ import { JENKINS_BANNER } from "../../../core/jenkins/banner";
 import type { JenkinsRun } from "../../../core/jenkins/types";
 import * as monotonic from "../../../core/monotonic";
 import type { ProviderFailure } from "../../../core/provider-failure";
+import { settle, waitFor } from "../../../testing/wait";
 import { tabNoticeFor } from "../../app/app-tab-notice";
 import { createAppState } from "../../context/state";
 import { useJenkinsCI } from "./use-jenkins-ci";
@@ -132,10 +133,10 @@ async function mountJenkins(
   return { ...mounted, graph, full, root };
 }
 
-/** Wait until the lifecycle has no fetch in flight (disk cache work is asynchronous). */
-const settle = async (until: () => boolean = () => true) => {
-  for (let i = 0; i < 100 && !until(); i++) await Bun.sleep(5);
-  await Bun.sleep(5);
+/** Until `check` holds, and what it let resolve has run (disk cache work is asynchronous). */
+const until = async (check: () => boolean) => {
+  await waitFor(check);
+  await settle();
 };
 
 test("over the branch-job limit, the graph's branches are asked for first and the notice gives the counts", async () => {
@@ -146,8 +147,8 @@ test("over the branch-job limit, the graph's branches are asked for first and th
       { name: "origin/release/2.4", type: "remote", isCurrent: false },
     ],
   });
-  await settle(() => graph.mock.calls.length + full.mock.calls.length > 0);
-  await settle(() => state.providerStatusFor("jenkins").kind === "warning");
+  await until(() => graph.mock.calls.length + full.mock.calls.length > 0);
+  await until(() => state.providerStatusFor("jenkins").kind === "warning");
   const call = [...graph.mock.calls, ...full.mock.calls][0];
   expect([...(call?.[4]?.preferredBranches ?? [])].sort()).toEqual(["feature/refunds", "release/2.4"]);
   const status = state.providerStatusFor("jenkins");
@@ -167,7 +168,7 @@ test("over the branch-job limit, the graph's branches are asked for first and th
 test("over the branch-job limit, the finished builds that were read are still cached, like GitHub's and OpenShift's", async () => {
   const { state, jenkins, root } = await mountJenkins({ truncated: true });
   await jenkins.refresh();
-  await settle(() => state.providerStatusFor("jenkins").kind === "warning");
+  await until(() => state.providerStatusFor("jenkins").kind === "warning");
   const cached = await new JenkinsCache({ root, maxEntries: 200 }).read("/repo/jenkins-hook", SHA, { touch: false });
   expect(cached?.runs.map(cachedRun => cachedRun.id)).toEqual([`${JOB_URL}#1`]);
 });
@@ -179,7 +180,7 @@ test("manual refresh re-queries the whole graph window even when no build is run
   const calls = graph.mock.calls.length;
   expect(calls).toBeGreaterThan(0);
   await jenkins.refresh();
-  await settle(() => graph.mock.calls.length > calls);
+  await until(() => graph.mock.calls.length > calls);
   expect(graph.mock.calls.length).toBe(calls + 1);
   expect(graph.mock.calls.at(-1)?.[3]).toContain(SHA);
 });
@@ -204,11 +205,11 @@ test("the footer activity says fetching only while a Jenkins fetch runs", async 
   let release!: () => void;
   graph.mockImplementationOnce(() => new Promise(resolve => (release = () => resolve(result([run()])))));
   const pending = jenkins.refresh();
-  await settle(() => activity() === "fetching");
+  await until(() => activity() === "fetching");
   expect(activity()).toBe("fetching");
   release();
   await pending;
-  await settle(() => activity() === null);
+  await until(() => activity() === null);
   expect(activity()).toBeNull();
 });
 
@@ -237,7 +238,7 @@ test("after a 401, entering the view again stays frozen; only Reload retries", a
   }
   graph.mockResolvedValue(result([run()]));
   await jenkins.refresh();
-  await settle(() => graph.mock.calls.length > calls);
+  await until(() => graph.mock.calls.length > calls);
   expect(graph.mock.calls.length).toBeGreaterThan(calls);
 });
 
@@ -302,13 +303,13 @@ test("a Reload queued behind a fetch of the same window still asks Jenkins again
     await gate;
     return result([run()]);
   });
-  await settle(() => graph.mock.calls.length === 1);
+  await until(() => graph.mock.calls.length === 1);
   // The view-entry fetch covers the window; Reload waits behind it.
   const reload = jenkins.refresh();
   await settle();
   release();
   await reload;
-  await settle(() => graph.mock.calls.length > 1);
+  await until(() => graph.mock.calls.length > 1);
   expect(graph.mock.calls.length).toBe(2);
   expect(graph.mock.calls[1]?.[3]).toContain(SHA);
 });
@@ -326,7 +327,7 @@ test("loading shows every cached commit, also below the fetch depth, and asks Je
         runs: [run({ id: `${JOB_URL}#2`, headSha: older, runNumber: 2, url: `${JOB_URL}2/` })],
       }),
   });
-  await settle(() => state.graphBadges().has(older));
+  await until(() => state.graphBadges().has(older));
   expect(state.graphBadges().has(older)).toBe(true);
   expect(graph.mock.calls.length).toBeGreaterThan(0);
   expect(graph.mock.calls.some(call => call[3].includes(older))).toBe(false);
@@ -348,7 +349,7 @@ test("on the dashboard, the refresh asks Jenkins about running builds again, as 
   try {
     actions.setActiveProviderView("git");
     actions.setActiveProviderView("dashboard");
-    await settle(() => running.mock.calls.length > 0);
+    await until(() => running.mock.calls.length > 0);
   } finally {
     clock.mockRestore();
   }
@@ -369,11 +370,11 @@ test("automatic refresh finds a build that started after the first fetch, for a 
   try {
     actions.setActiveProviderView("git");
     actions.setActiveProviderView("dashboard");
-    await settle(() => graph.mock.calls.length > calls);
+    await until(() => graph.mock.calls.length > calls);
   } finally {
     clock.mockRestore();
   }
-  await settle(() => (jenkins.getCommitData(SHA)?.runs.length ?? 0) > 0);
+  await until(() => (jenkins.getCommitData(SHA)?.runs.length ?? 0) > 0);
   expect(jenkins.getCommitData(SHA)?.runs[0]?.status).toBe("running");
   // A refresh of commits already asked about may skip jobs whose last build is unchanged.
   expect(graph.mock.calls.at(-1)?.[4]?.knownLastBuilds).toBeDefined();
@@ -392,7 +393,7 @@ test("commits Jenkins hasn't been asked about, and Reload, skip no job and disco
   const NEW = "d".repeat(40);
   const calls = graph.mock.calls.length;
   actions.setGraphRows(buildGraph([commit(NEW, SHA), commit(SHA)]));
-  await settle(() => graph.mock.calls.length > calls);
+  await until(() => graph.mock.calls.length > calls);
   const [jobs, , , shas, options] = graph.mock.calls.at(-1) ?? [];
   expect(shas).toEqual([NEW]);
   expect(jobs).toEqual([{ url: JOB_URL }]);
@@ -411,7 +412,7 @@ test("reading only some branch jobs is a notice, not a failure: automatic refres
   try {
     actions.setActiveProviderView("git");
     actions.setActiveProviderView("dashboard");
-    await settle(() => graph.mock.calls.length > calls);
+    await until(() => graph.mock.calls.length > calls);
   } finally {
     clock.mockRestore();
   }

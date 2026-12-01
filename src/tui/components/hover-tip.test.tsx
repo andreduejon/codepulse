@@ -1,7 +1,8 @@
 import { expect, mock, test } from "bun:test";
 import type { MouseEvent } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
+import { testRender } from "../../testing/render";
+import { waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
 import { HoverTipHost, useHoverTip } from "./hover-tip";
@@ -45,8 +46,7 @@ async function render() {
   await setup.renderOnce();
   const hover = async () => {
     await setup.mockMouse.moveTo(1, 0);
-    await Bun.sleep(300);
-    await setup.renderOnce();
+    await waitForFrame(setup, "what it means");
   };
   return { setup, setShown, setLayer, closed, hover };
 }
@@ -57,12 +57,10 @@ test("a tooltip closes when what it explains goes, though the hook that opened i
     await hover();
     expect(setup.captureCharFrame()).toContain("what it means");
     setShown(false);
-    await Bun.sleep(300);
-    await setup.renderOnce();
-    expect(setup.captureCharFrame()).not.toContain("what it means");
+    await waitForFrame(setup, frame => !frame.includes("what it means"));
     expect(closed).toHaveBeenCalledTimes(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -82,7 +80,7 @@ test("a dialog opening closes the tooltip and undoes what it set up; so does the
     await setup.renderOnce();
     expect(closed).toHaveBeenCalledTimes(2);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -96,7 +94,7 @@ test("a key press closes the tooltip and undoes what it set up: the keyboard mov
     expect(setup.captureCharFrame()).not.toContain("what it means");
     expect(closed).toHaveBeenCalledTimes(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -110,12 +108,14 @@ test("a resize closes the tooltip and undoes what it set up: what it pointed at 
     expect(setup.captureCharFrame()).not.toContain("what it means");
     expect(closed).toHaveBeenCalledTimes(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
 test("with a delay, moving from one kind of tooltip to another (a date, then badges) opens the next at once", async () => {
-  const settings = { enabled: () => true, delay: () => 400 };
+  // Far longer than "at once" may take on a slow runner, so opening at once can't pass by waiting out the delay.
+  const settings = { enabled: () => true, delay: () => 1_000 };
+  const atOnce = { timeoutMs: 500 };
   function Targets() {
     const hoverTip = useHoverTip();
     return (
@@ -155,19 +155,13 @@ test("with a delay, moving from one kind of tooltip to another (a date, then bad
   );
   try {
     await setup.mockMouse.moveTo(1, 0);
-    await Bun.sleep(500);
-    await setup.renderOnce();
-    expect(setup.captureCharFrame()).toContain("a date");
+    await waitForFrame(setup, "a date");
     await setup.mockMouse.moveTo(1, 1);
-    await Bun.sleep(50);
-    await setup.renderOnce();
-    expect(setup.captureCharFrame()).toContain("hidden-branch");
+    await waitForFrame(setup, "hidden-branch", atOnce);
     // And back: the date's opens at once as well.
     await setup.mockMouse.moveTo(1, 0);
-    await Bun.sleep(50);
-    await setup.renderOnce();
-    expect(setup.captureCharFrame()).toContain("a date");
+    await waitForFrame(setup, "a date", atOnce);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

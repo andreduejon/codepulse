@@ -1,15 +1,17 @@
 import { expect, mock, test } from "bun:test";
 import { RGBA, TextAttributes } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit, RefInfo } from "../../core/git/types";
 import { GITHUB_ID } from "../../core/github/id";
+import { testRender } from "../../testing/render";
+import { pause, settle, waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
 import type { ProviderRef } from "../providers/module";
 import { CI_GRAPH_COLUMNS } from "../providers/shared/ci-columns";
+import { DOUBLE_CLICK_MS } from "../utils/double-click";
 import GraphView from "./graph";
 import { HoverTipHost } from "./hover-tip";
 
@@ -90,8 +92,7 @@ async function render(
   const moveTo = async (text: string) => {
     const row = lines().findIndex(line => line.includes(text));
     await setup.mockMouse.moveTo((lines()[row]?.indexOf(text) ?? 0) + 1, row);
-    await Bun.sleep(300);
-    await setup.renderOnce();
+    await settle(setup);
     return setup.captureCharFrame().split("\n");
   };
   const doubleClickAt = async (x: number, row: number) => {
@@ -116,6 +117,9 @@ async function render(
   return { setup, app, moveTo, clickOn, doubleClick, doubleClickAt };
 }
 
+/** Past the time in which a second click makes a double click: the next click is a click of its own. */
+const DOUBLE_CLICK_PAST_MS = DOUBLE_CLICK_MS + 200;
+
 /** The tooltip line with the pull request's badge, its target ◀ its branch; the next one has its title. */
 const pullLine = (frame: string[], number: number) =>
   frame.findIndex(line => new RegExp(`│ +PR #${number} +main +◀ +feature/payments-retry +│`).test(line));
@@ -129,14 +133,15 @@ test("a pull request's badge in the graph shows its target ◀ its branch, its t
     expect(line).toBeGreaterThanOrEqual(0);
     // Its state before its title, as the Pull requests tab's legend names it.
     expect(over[line + 1]).toContain(`open · ${TITLE}`);
-    expect(over[line + 2]).toMatch(/│ click to open it in the .+ tab +│/);
+    expect(over[line + 2]).toMatch(/│ {20,}│/);
+    expect(over[line + 3]).toMatch(/│ click to open it in the .+ tab +│/);
     expect(app.state.mergePreviewSpan()).not.toBeNull();
     const away = await moveTo("Base");
     expect(away.join("\n")).not.toContain(TITLE);
     expect(app.state.mergePreviewSpan()).toBeNull();
     expect(away.join("\n")).not.toContain("◀");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -147,11 +152,11 @@ test("the +N of pull requests lists each it holds the same way, with no preview:
     expect(over[pullLine(over, 4) + 1]).toContain("Title of 4");
     expect(over[pullLine(over, 5) + 1]).toContain("Title of 5");
     // Several: their tab, none of them picked.
-    expect(over[pullLine(over, 5) + 2]).toMatch(/│ click to open the .+ tab +│/);
+    expect(over[pullLine(over, 5) + 3]).toMatch(/│ click to open the .+ tab +│/);
     expect(pullLine(over, 3)).toBe(-1);
     expect(app.state.mergePreviewSpan()).toBeNull();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -168,7 +173,7 @@ test("a click on a pull request's badge opens its details on that pull request; 
     await doubleClick("Head of the branch");
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -182,7 +187,7 @@ test("a click on a +N of several pull requests opens their tab with none picked;
     await several.clickOn("+2");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls" });
   } finally {
-    several.setup.renderer.destroy();
+    await several.setup.dispose();
   }
   const one = await render(
     [1, 2, 3, 4].map(number => pullRef(number, `Title of ${number}`)),
@@ -192,7 +197,7 @@ test("a click on a +N of several pull requests opens their tab with none picked;
     await one.clickOn("+1");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "4" });
   } finally {
-    one.setup.renderer.destroy();
+    await one.setup.dispose();
   }
 });
 
@@ -210,7 +215,7 @@ test("a +N holding one that opens something among others that don't: their tab w
     await clickOn("+2");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls" });
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -221,7 +226,7 @@ test("a +1 holding one pull request previews its merge, as its own chip would", 
     expect(over[pullLine(over, 4) + 1]).toContain("Title of 4");
     expect(app.state.mergePreviewSpan()).not.toBeNull();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -233,7 +238,7 @@ test("a click on a namespace's badge opens its details on that namespace", async
     await clickOn("payments-dev");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "openshift", entry: "namespace:payments-dev" });
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -249,7 +254,7 @@ test("the stashes' badge shows only in the Git view: only it has the Stashes tab
     try {
       expect(setup.captureCharFrame().includes("stash (2)")).toBe(shown);
     } finally {
-      setup.renderer.destroy();
+      await setup.dispose();
     }
   }
 });
@@ -261,7 +266,7 @@ test("a click on the stashes' badge opens its details on the Stashes tab", async
     await clickOn("stash (2)");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "stashes" });
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -274,7 +279,7 @@ test("the stashes' badge is its own, not one of the refs' +N", async () => {
     expect(over.join("\n")).toContain("origin/dev");
     expect(over.join("\n").match(/stash \(2\)/g)?.length).toBe(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -293,7 +298,7 @@ test("on a tight row the stashes' badge folds into its own +N, whose click opens
     await clickOn("+1");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "stashes" });
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -308,7 +313,7 @@ test("a click on a branch's or a tag's badge, or on the refs' +N, opens its deta
       expect(opened).toHaveBeenLastCalledWith(0, { tab: "info" });
     }
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -324,7 +329,7 @@ test("a click on a provider's column opens the tab that column is about; on one 
     await doubleClickAt(line.lastIndexOf("·······") + 1, 0);
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -350,7 +355,7 @@ test("a badge that a click opens something with shows it under the mouse: 20% li
     await moveTo("Base");
     expect(span("stash (2)")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -363,12 +368,12 @@ test("a double click on a row's text opens it without selecting a word in it; a 
     expect(setup.renderer.getSelection()).toBeNull();
     const line = setup.captureCharFrame().split("\n")[2] ?? "";
     const x = line.indexOf("Target moved on");
-    await Bun.sleep(600);
+    await pause(DOUBLE_CLICK_PAST_MS);
     await setup.mockMouse.drag(x, 2, x + 5, 2);
     await setup.renderOnce();
     expect(setup.renderer.getSelection()?.getSelectedText()).toBe("Target");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -379,19 +384,19 @@ test("a single click on a badge that opens something opens it; on a row's text i
     await clickOn("PR #118");
     expect(opened).toHaveBeenCalledTimes(1);
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "118" });
-    await Bun.sleep(500);
+    await pause(DOUBLE_CLICK_PAST_MS);
     await clickOn("main");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "info" });
-    await Bun.sleep(500);
+    await pause(DOUBLE_CLICK_PAST_MS);
     opened.mockClear();
     await clickOn("Head of the branch");
     expect(opened).not.toHaveBeenCalled();
-    await Bun.sleep(500);
+    await pause(DOUBLE_CLICK_PAST_MS);
     await doubleClick("Head of the branch");
     expect(opened).toHaveBeenCalledTimes(1);
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -404,12 +409,10 @@ test("a hovered pull request's chip that goes (closed, folded into +N) takes its
     expect(app.state.mergePreviewSpan()).not.toBeNull();
     // The row stays, with its branch's badge: only the chip goes.
     setPulls([]);
-    await Bun.sleep(300);
-    await setup.renderOnce();
-    expect(setup.captureCharFrame()).not.toContain(TITLE);
+    await waitForFrame(setup, frame => !frame.includes(TITLE));
     expect(app.state.mergePreviewSpan()).toBeNull();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -419,6 +422,6 @@ test("a badge that fits and opens something says so under the mouse, the hint al
     expect((await moveTo("main")).join("\n")).toMatch(/│ click to open the Info tab │/);
     expect((await moveTo("stash (2)")).join("\n")).toMatch(/│ click to open the Stashes tab │/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

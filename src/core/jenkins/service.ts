@@ -110,6 +110,9 @@ export interface JenkinsServicePorts {
   onDataChange: () => void;
 }
 
+/** A job's URL as Jenkins lists it and as it is configured, compared without the trailing slash. */
+const withoutSlash = (url: string) => url.trim().replace(/\/+$/, "");
+
 /** Whether every job knows its test report: one, or none (`null`). */
 const reportsKnown = (jobs: readonly JenkinsJob[]) => jobs.every(job => job.tests !== undefined);
 
@@ -178,6 +181,23 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
   }
 
   /**
+   * After a discovery that read every job: the builds of a job Jenkins no longer lists go when they can't be right any
+   * more. One still running can't finish, and a job no longer configured takes its builds along (the cache's too). A
+   * finished build of a branch job under a configured project stays: its branch was merged and deleted, so Jenkins
+   * stopped listing the job, but the build is still its commit's.
+   */
+  function dropUnlistedRuns(listedJobUrls: readonly string[], configured: readonly JenkinsJobConfig[]): void {
+    const listed = new Set(listedJobUrls.map(withoutSlash));
+    const roots = configured.map(job => withoutSlash(job.url));
+    for (const [key, run] of runCache) {
+      const url = withoutSlash(run.jobUrl);
+      if (listed.has(url)) continue;
+      const configuredJob = roots.some(root => url === root || url.startsWith(`${root}/`));
+      if (!configuredJob || !isTerminalJenkinsRun(run)) runCache.delete(key);
+    }
+  }
+
+  /**
    * Asks Jenkins about `shas`. Every fetch starts from the configured jobs, so a branch pushed since is found (one
    * request per multibranch project lists its branch jobs). Commits already asked about may skip the jobs whose last
    * build is unchanged and finished; new commits and a `thorough` fetch (Reload) skip none: a build can be for a
@@ -213,10 +233,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
         if (mode === "full") resolvedShas.add(sha);
       }
     }
-    if (result.discoveryComplete) {
-      const activeJobUrls = new Set(result.jobUrls);
-      for (const [key, run] of runCache) if (!activeJobUrls.has(run.jobUrl)) runCache.delete(key);
-    }
+    if (result.discoveryComplete) dropUnlistedRuns(result.jobUrls, config.jobs);
     discoveryTruncated = result.discoveryTruncated;
     branchJobs = result.branchJobs;
     for (const [url, number] of result.lastBuilds) lastBuildByJob.set(url, number);

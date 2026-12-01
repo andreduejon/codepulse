@@ -1,12 +1,13 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import type { KeyEvent } from "@opentui/core";
 import { RGBA } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
 import { resourceFromWatchObject } from "../../../core/openshift/resources";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
+import { testRender } from "../../../testing/render";
+import { settle } from "../../../testing/wait";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
 import { HoverTipHost } from "../../components/hover-tip";
@@ -101,13 +102,7 @@ export async function renderOpenShiftTab(
     ),
     { width: width + 4, height: 24, useMouse: true, enableMouseMovement: true },
   );
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
-      await setup.flush();
-    }
-  };
-  await settle();
+  await settle(setup);
   const press = (name: string) => navRef.handleKey?.({ name, ctrl: false, meta: false } as KeyEvent) ?? false;
   const row = (text: string) =>
     setup
@@ -122,7 +117,7 @@ export async function renderOpenShiftTab(
     setCursor,
     setMounted,
     setConsoleUrl,
-    settle,
+    settle: () => settle(setup),
     press,
     row,
     theme: theme.theme(),
@@ -150,7 +145,7 @@ test("o opens the selected namespace or resource in the web console, only when i
     expect(openUrl).toHaveBeenCalledTimes(2);
   } finally {
     openUrl.mockRestore();
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -181,7 +176,7 @@ test("a failing row shows only its name and ✗; why it fails is in the resource
     expect(t.row("payments-api").replace(/\s+/g, " ")).toMatch(/payments-api-7f9c-x2k4 ✗/);
     expect(t.captureCharFrame()).not.toMatch(/CrashLoop|exit 1|restart/);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -197,7 +192,7 @@ test("a row's muted note gives way before its name", async () => {
     const note = wide.captureSpans().lines[y]?.spans.find(span => span.text.includes("0 replicas"));
     expect(note?.fg).toEqual(RGBA.fromHex(wide.theme.foregroundMuted));
   } finally {
-    wide.renderer.destroy();
+    await wide.dispose();
   }
   // Narrow: the name stays whole and the note is cut.
   const narrow = await renderOpenShiftTab({ pods: [], deployments: [batch], width: 44 });
@@ -205,7 +200,7 @@ test("a row's muted note gives way before its name", async () => {
     expect(narrow.row("payments-api-batch")).toContain("payments-api-batch-worker  0");
     expect(narrow.row("payments-api-batch")).toContain("…");
   } finally {
-    narrow.renderer.destroy();
+    await narrow.dispose();
   }
 });
 
@@ -223,7 +218,7 @@ test("(cached) marks only a Build the cluster no longer lists; a Deployment scal
     expect(t.row("payments-api-40")).toContain("payments-api-40 (cached)");
     expect(t.row("payments-batch")).toContain("payments-batch  0 replicas");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -232,7 +227,7 @@ test("a healthy row has no note", async () => {
   try {
     expect(t.row("payments-api").replace(/\s+/g, " ")).toMatch(/payments-api-6d2b-m9w3 ✓/);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -255,7 +250,7 @@ test("a namespace closed by the user stays closed, with the cursor on it, when t
     expect(t.captureCharFrame()).not.toContain("payments-api");
     expect(t.cursor()).toBe(namespace);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -280,7 +275,7 @@ test("the dashboard's event: its build is marked in the given color, and the tab
     const other = lines.findIndex(line => line.includes("shop-api-42"));
     expect(span(other, "shop-api-42")?.fg).toEqual(RGBA.fromHex(tab.theme.foreground));
   } finally {
-    tab.renderer.destroy();
+    await tab.dispose();
   }
 });
 
@@ -293,7 +288,7 @@ test("a namespace's badge in the graph: the tab's focus starts on that namespace
     // The reload row, payments-dev, its pod, then payments-test.
     expect(tab.cursor()).toBe(3);
   } finally {
-    tab.renderer.destroy();
+    await tab.dispose();
   }
 });
 
@@ -336,14 +331,14 @@ test("the dashboard's build that arrives after the tab got the keyboard still ge
       ],
     });
     for (let i = 0; i < 4; i++) {
-      await Bun.sleep(0);
+      await settle();
       await setup.flush();
     }
     const lines = setup.captureCharFrame().split("\n");
     expect(cursor()).toBeGreaterThan(0);
     expect(lines.find(line => line.includes("shop-api-43"))).toBeDefined();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -363,7 +358,7 @@ test("the dashboard's build gets the cursor once: mounted again (a resize), the 
     await tab.settle();
     expect(tab.cursor()).toBe(0);
   } finally {
-    tab.renderer.destroy();
+    await tab.dispose();
   }
 });
 
@@ -394,7 +389,7 @@ test("a resource OpenShift warned about has ! in the warning color before its st
     const mark = t.captureSpans().lines[y]?.spans.find(span => span.text.includes("!"));
     expect(mark?.fg).toEqual(RGBA.fromHex(t.theme.warning));
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -406,7 +401,7 @@ test("a cancelled build shows ○, neutral like a cancelled CI run", async () =>
   try {
     expect(t.row("payments-api-13").replace(/\s+/g, " ").trim()).toMatch(/payments-api-13 ○$/);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -427,7 +422,7 @@ test("a build only the cache has is muted, its (cached) too; its status keeps it
     expect(color("payments-api-41")).toEqual(RGBA.fromHex(t.theme.foreground));
     expect(color("✓")).toEqual(RGBA.fromHex(t.theme.success));
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -455,6 +450,6 @@ test("a resource's mark and its ! say what they mean under the mouse, in the leg
     expect(await hover("✓")).toContain("│ ok │");
     expect(await hover("!")).toContain("│ warning: its events are in the Events tab │");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });

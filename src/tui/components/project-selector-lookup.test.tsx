@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import type { GitPort } from "../../core/git/port";
+import { testRender } from "../../testing/render";
 import { GitContext } from "../context/git";
 import { createThemeState, ThemeContext } from "../context/theme";
 import ProjectSelector from "./project-selector";
@@ -61,7 +61,7 @@ test("a project picked while another is still being looked up opens alone, which
     await s.setup.flush();
     expect(s.selected).toEqual(["/repo/beta"]);
   } finally {
-    s.setup.renderer.destroy();
+    await s.setup.dispose();
   }
 });
 
@@ -75,6 +75,6 @@ test("a project picked and then left with Esc does not open when its lookup ends
     await s.setup.flush();
     expect(s.selected).toEqual([]);
   } finally {
-    s.setup.renderer.destroy();
+    await s.setup.dispose();
   }
 });

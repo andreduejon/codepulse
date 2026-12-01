@@ -19,39 +19,29 @@ import { BUILT_IN_PROVIDERS } from "./test-helpers";
 describe("buildDashboardItems, turned off", () => {
   it("is on by default; turned off it shows only Enabled, like a provider", () => {
     const saved: unknown[] = [];
-    const items = buildDashboardItems({ enabled: false, windowDays: 7, knotMinutes: 60 }, next => saved.push(next));
+    const items = buildDashboardItems({ enabled: false, windowDays: 7, mode: "most recent" }, next => saved.push(next));
     expect(items.map(item => ("label" in item ? item.label : ""))).toEqual(["Dashboard", "Enabled"]);
     const enabled = items[1];
     if (enabled?.kind !== "toggle") throw new Error("expected a toggle");
     expect(enabled.get()).toBe(false);
     enabled.set(true);
-    expect(saved).toEqual([{ enabled: true, windowDays: 7, knotMinutes: 60 }]);
+    expect(saved).toEqual([{ enabled: true, windowDays: 7, mode: "most recent" }]);
   });
 });
 
 describe("buildDashboardItems", () => {
-  it("offers the time window and the knot size, and saves the next choice", () => {
+  it("offers the time window and saves the next choice; the mode is the footer's, not the menu's", () => {
     const saved: unknown[] = [];
-    const items = buildDashboardItems({ enabled: true, windowDays: 7, knotMinutes: 60 }, next => saved.push(next));
-    expect(items.map(item => ("label" in item ? item.label : ""))).toEqual([
-      "Dashboard",
-      "Enabled",
-      "Time window",
-      "Knot size",
-    ]);
+    const items = buildDashboardItems({ enabled: true, windowDays: 7, mode: "problems first" }, next =>
+      saved.push(next),
+    );
+    expect(items.map(item => ("label" in item ? item.label : ""))).toEqual(["Dashboard", "Enabled", "Time window"]);
     const window = items[2];
-    const knot = items[3];
-    if (window?.kind !== "cycle" || knot?.kind !== "cycle") throw new Error("expected cycle items");
+    if (window?.kind !== "cycle") throw new Error("expected a cycle item");
     expect(window.options).toEqual(["1d", "3d", "7d", "10d", "30d"]);
     expect(window.get()).toBe("7d");
-    expect(knot.options).toEqual(["15m", "30m", "1h", "2h", "4h"]);
-    expect(knot.get()).toBe("1h");
     window.set("10d");
-    knot.set("15m");
-    expect(saved).toEqual([
-      { enabled: true, windowDays: 10, knotMinutes: 60 },
-      { enabled: true, windowDays: 7, knotMinutes: 15 },
-    ]);
+    expect(saved).toEqual([{ enabled: true, windowDays: 10, mode: "problems first" }]);
   });
 });
 

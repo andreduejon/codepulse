@@ -23,13 +23,14 @@ function commit(hash: string): Commit {
 }
 
 describe("getDefaultDetailTab", () => {
-  test("keeps uncommitted changes on unstaged in provider views", () => {
+  test("keeps uncommitted changes on unstaged in provider views, but Snyk's, which scans the working tree", () => {
     const uncommitted = commit(UNCOMMITTED_HASH);
-    const providerViews: ProviderView[] = ["github-actions", "jenkins", "openshift", "snyk"];
+    const providerViews: ProviderView[] = ["github-actions", "jenkins", "openshift"];
 
     for (const providerView of providerViews) {
       expect(getDefaultDetailTab(uncommitted, providerView, BUILT_IN_PROVIDERS)).toBe("unstaged");
     }
+    expect(getDefaultDetailTab(uncommitted, "snyk", BUILT_IN_PROVIDERS)).toBe("snyk");
   });
 
   test("uses provider tab for committed changes", () => {
@@ -112,21 +113,34 @@ describe("getAvailableTabs", () => {
     ).toEqual(["files", "stashes", "info"]);
   });
 
-  test("never shows Dependencies for uncommitted changes", () => {
-    expect(
-      getAvailableTabs({
-        ...input,
-        commit: commit(UNCOMMITTED_HASH),
-        activeProviderView: "snyk",
-        getCommitData: () => ({ dependencyProjects: [{}] }),
-      }),
-    ).toEqual([]);
+  test("Snyk's tabs show for uncommitted changes instead of their files, as on a commit: it scans the working tree", () => {
+    const uncommitted = {
+      ...input,
+      commit: commit(UNCOMMITTED_HASH),
+      uncommittedDetail: {
+        staged: [],
+        unstaged: [{ path: "package.json", status: "M" as const, additions: 1, deletions: 0 }],
+        untracked: [],
+      },
+    };
+    // Dependencies only once a scan found some, as on a commit.
+    const noDependencies = (tab: string) => (tab === "snyk-deps" ? null : undefined);
+    expect(getAvailableTabs({ ...uncommitted, activeProviderView: "snyk", tabLabel: noDependencies })).toEqual([
+      "snyk",
+    ]);
+    expect(getAvailableTabs({ ...uncommitted, activeProviderView: "snyk", tabLabel: () => "Dependencies" })).toEqual([
+      "snyk",
+      "snyk-deps",
+    ]);
+    // The other providers have nothing for files not committed: only the files.
+    for (const activeProviderView of ["github-actions", "jenkins", "openshift"] as const)
+      expect(getAvailableTabs({ ...uncommitted, activeProviderView })).toEqual(["unstaged"]);
   });
 });
 
 describe("getUncommittedProviderNotice", () => {
-  test("explains provider limitation", () => {
-    expect(getUncommittedProviderNotice("snyk", BUILT_IN_PROVIDERS)).toBe("No Snyk data for uncommitted changes.");
+  test("explains provider limitation; Snyk has none, it scans the working tree", () => {
+    expect(getUncommittedProviderNotice("snyk", BUILT_IN_PROVIDERS)).toBeNull();
     expect(getUncommittedProviderNotice("github-actions", BUILT_IN_PROVIDERS)).toBe(
       "No GitHub data for uncommitted changes.",
     );
