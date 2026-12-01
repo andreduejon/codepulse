@@ -36,9 +36,16 @@ const NAMES = new Set([
   "Podfile.lock",
   "Package.swift",
   "Package.resolved",
+  // Where the versions themselves live, outside the manifests that use them: Gradle's properties (`$libVersion`),
+  // .NET's central versions, pnpm's catalogs, Maven's command-line properties.
+  "gradle.properties",
+  "Directory.Packages.props",
+  "Directory.Build.props",
+  "pnpm-workspace.yaml",
+  "maven.config",
 ]);
-/** Names that vary: `requirements-dev.txt`, `Service.csproj`. */
-const PATTERNS = [/^requirements[\w.-]*\.txt$/, /\.(cs|fs|vb)proj$/];
+/** Names that vary: `requirements-dev.txt`, `Service.csproj`, Gradle's version catalogs (`libs.versions.toml`). */
+const PATTERNS = [/^requirements[\w.-]*\.txt$/, /\.(cs|fs|vb)proj$/, /\.versions\.toml$/];
 
 export function isDependencyFile(path: string): boolean {
   const name = path.slice(path.lastIndexOf("/") + 1);

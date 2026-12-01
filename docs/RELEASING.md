@@ -52,6 +52,11 @@ creating or modifying a GitHub Release; publication requires a pushed version ta
    gh workflow run flake-hunt.yml --ref develop     # -f runner=ubuntu-24.04-arm -f runs=10 for another
    gh run watch "$(gh run list --workflow flake-hunt.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
    ```
+
+   GitHub starts a workflow by hand only once it is on the default branch (`main`). The first release that has
+   `flake-hunt.yml` (v0.22.0) can't run it on `develop` yet: merge into `main`, run the hunt there with
+   `--ref main` on the exact commit to be tagged, and tag only once it lists none. A test it lists is fixed through
+   `develop` as usual, and the hunt runs again on the new `main` commit.
 4. Confirm CI passes for the exact `main` commit being released, on all six
    runners. Verify the commit shown by the workflow run, not only the branch name.
    A check that failed by a flake is re-run there (`gh run rerun <id> --failed`):

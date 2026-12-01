@@ -26,8 +26,22 @@ test("manifests and lockfiles of the ecosystems Snyk scans are dependency files;
     "Cargo.lock",
     "Service/Service.csproj",
     "packages.config",
+    // Where the versions themselves live, outside the manifests that use them.
+    "gradle.properties",
+    "gradle/libs.versions.toml",
+    "Directory.Packages.props",
+    "Directory.Build.props",
+    "pnpm-workspace.yaml",
+    ".mvn/maven.config",
   ])
     expect([path, isDependencyFile(path)]).toEqual([path, true]);
-  for (const path of ["src/index.ts", "README.md", "package.json.bak", "docs/pom.xml.md", "tsconfig.json"])
+  for (const path of [
+    "src/index.ts",
+    "README.md",
+    "package.json.bak",
+    "docs/pom.xml.md",
+    "tsconfig.json",
+    "app.properties",
+  ])
     expect([path, isDependencyFile(path)]).toEqual([path, false]);
 });

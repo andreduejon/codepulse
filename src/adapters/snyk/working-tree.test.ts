@@ -140,6 +140,11 @@ test("the dependency fingerprint follows their contents: a version change with t
   const untracked = await print();
   await Bun.write(join(repo, "api", "pom.xml"), "<project>2</project>\n");
   expect(await print()).not.toBe(untracked);
+  // A version kept outside the manifest that uses it (Gradle's \$libVersion): its file counts too.
+  await writeFile(join(repo, "gradle.properties"), "libVersion=2.0.0\n");
+  const gradle = await print();
+  await writeFile(join(repo, "gradle.properties"), "libVersion=3.0.0\n");
+  expect(await print()).not.toBe(gradle);
   // Another HEAD: another base, so another scan.
   const before = await print();
   git(repo, "commit", "-q", "--allow-empty", "-m", "second");

@@ -171,6 +171,51 @@ test("with every provider that has events hidden, it says how to show them again
   }
 });
 
+test("in problems only without a problem, it says there is none and how to list every event", async () => {
+  const events: DashboardEvent[] = [
+    {
+      id: "a",
+      app: "/shop",
+      source: "jenkins",
+      time: new Date(2026, 2, 2, 10, 52).getTime(),
+      status: "pass",
+      text: "main #42 passed",
+      sha: SHA,
+    },
+  ];
+  const [active] = createSignal(true);
+  const [settings, setSettings] = createSignal({ enabled: true, windowDays: 7, mode: "problems only" } as const);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      settings,
+      onSettingsChange: next => setSettings(next as never),
+      now: () => NOW,
+      load: async () => events,
+    }),
+  );
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <DashboardView dashboard={dashboard} now={() => NOW} />
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 12 },
+  );
+  try {
+    await settle(setup);
+    // No provider is hidden: its badge would hide one more, not show anything.
+    expect(setup.captureCharFrame()).toContain("No problems in the last 7 days. p shows every event.");
+    // A provider hidden too: the badge is the way back to its events.
+    dashboard.toggleSource("jenkins");
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("Every event is hidden. Click a provider's badge to show its events.");
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("a scan's counts each take their severity's color, and a severity without findings is muted", async () => {
   const counts = { critical: 1, high: 3, medium: 0, low: 2 };
   const scan: DashboardEvent = {
