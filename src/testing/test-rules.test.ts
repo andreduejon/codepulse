@@ -29,10 +29,16 @@ function testFiles(dir: string): string[] {
   });
 }
 
+/** The helpers the tests share (tests/lifecycle-contract.ts, the preloads): they wait as the tests do. */
+const helperFiles = () =>
+  readdirSync(join(root, "tests"))
+    .filter(name => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+    .map(name => join(root, "tests", name));
+
 // This file names what it refuses.
-const files = ["src", "tests", "scripts"]
-  .flatMap(dir => testFiles(join(root, dir)))
-  .filter(file => file !== import.meta.path);
+const files = [...["src", "tests", "scripts"].flatMap(dir => testFiles(join(root, dir))), ...helperFiles()].filter(
+  file => file !== import.meta.path,
+);
 
 /** Every line of a test file that matches, as `file:line`. */
 function linesMatching(matches: (line: string) => boolean): string[] {
@@ -43,7 +49,7 @@ function linesMatching(matches: (line: string) => boolean): string[] {
   );
 }
 
-test("no test sleeps a fixed time: it waits for what it expects (src/testing/wait.ts)", () => {
+test("no test or test helper sleeps a fixed time: it waits for what it expects (src/testing/wait.ts)", () => {
   expect(linesMatching(line => FIXED_SLEEP.test(line) && !NOT_A_WAIT.test(line))).toEqual([]);
 });
 

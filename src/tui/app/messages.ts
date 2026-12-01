@@ -6,12 +6,11 @@
 import { createEffect, createMemo, createSignal, type Setter } from "solid-js";
 import { BANNER, displayBanner } from "../../core/banner";
 import type { FastForwardResult } from "../../core/git/log";
-import { isUncommittedHash } from "../../core/git/types";
 import type { UIMessage } from "../components/message-box";
 import { type AppActions, type AppState, providerIdle, providerStatusMessage } from "../context/state";
 import { dashboardFetchMessage, type FetchError, fetchErrorKey } from "../dashboard/fetch-errors";
 import { fastForwardMessage } from "../utils/fast-forward-message";
-import { isTabNoticeStatus, type TabNotice, tabNoticeFor } from "./app-tab-notice";
+import { hasProviderNotice, isTabNoticeStatus, type TabNotice, tabNoticeFor } from "./app-tab-notice";
 import type { ProviderHost } from "./providers";
 
 export interface MessageCenter {
@@ -104,7 +103,7 @@ export function useMessageCenter(opts: {
       view,
       source: names.displayName(view),
       status: state.providerStatus(),
-      providerNotice: hash && !isUncommittedHash(hash) ? providers.tabNotice(view, hash, tab) : null,
+      providerNotice: hasProviderNotice(hash, view, state.providers.set) ? providers.tabNotice(view, hash, tab) : null,
     });
     return notice && !dismissedTabNotices().has(notice.key) ? notice : null;
   });

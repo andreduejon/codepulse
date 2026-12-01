@@ -152,6 +152,21 @@ describe("useSnyk", () => {
     expect(snyk.getCommitData(UNCOMMITTED_HASH)).toBeNull();
   });
 
+  test("the working tree's scan goes when HEAD moves: a commit or another branch reads the graph again", async () => {
+    let dependencies = "head a";
+    const { actions, snyk } = mountSnyk({
+      scan: async () => result(SHA_A),
+      scanWorkingTree: async () => ({ ...result(SHA_A), sha: UNCOMMITTED_HASH }),
+      workingTreeFingerprint: async () => dependencies,
+    });
+    await snyk.scanCommit(UNCOMMITTED_HASH);
+    // The refresh that finds HEAD moved builds the graph again, and notes no working tree read of its own.
+    dependencies = "head b";
+    actions.setGraphRows(graphRows([SHA_B]));
+    await settle();
+    expect(snyk.getCommitData(UNCOMMITTED_HASH)).toBeNull();
+  });
+
   test("scans without supported dependency projects keep the banner clear while retaining findings", async () => {
     const { state, snyk } = mountSnyk({
       scan: async () => result(SHA_A),

@@ -145,8 +145,25 @@ test("the dependency fingerprint follows their contents: a version change with t
   const gradle = await print();
   await writeFile(join(repo, "gradle.properties"), "libVersion=3.0.0\n");
   expect(await print()).not.toBe(gradle);
+  // Snyk's policy file: an ignore changes what the scan reports.
+  await writeFile(join(repo, ".snyk"), "ignore: {}\n");
+  const policy = await print();
+  await writeFile(join(repo, ".snyk"), "ignore:\n  SNYK-JS-X: []\n");
+  expect(await print()).not.toBe(policy);
   // Another HEAD: another base, so another scan.
   const before = await print();
   git(repo, "commit", "-q", "--allow-empty", "-m", "second");
   expect(await print()).not.toBe(before);
+});
+
+test("hundreds of changed manifests are fingerprinted in batches: no command line too long for Windows", async () => {
+  const repo = await repository();
+  for (let index = 0; index < 250; index++)
+    await Bun.write(
+      join(repo, "packages", `package-with-a-long-name-${index}`, "package.json"),
+      `{"name":"p${index}"}\n`,
+    );
+  const print = await dependencyFingerprint(repo);
+  expect(print.split("\n").filter(line => line.endsWith("deleted"))).toEqual([]);
+  expect(print.split("\n")).toHaveLength(251);
 });

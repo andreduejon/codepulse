@@ -7,9 +7,11 @@
  *
  * Each provider runs it with a fixture that fakes its list request (lifecycle-contract.test.ts). Test helper only.
  */
+
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as monotonic from "../src/core/monotonic";
 import type { ProviderView } from "../src/core/provider-model";
+import { pause, settle, waitFor } from "../src/testing/wait";
 import type { AppActions, AppState } from "../src/tui/context/state";
 
 export type ContractFailure = "auth" | "server" | null;
@@ -112,11 +114,14 @@ export interface ContractFixture {
   }): ContractMount;
 }
 
-/** Waits until `done` holds (or about half a second), then a moment longer for what follows from it. */
-async function settle(done: () => boolean = () => false) {
-  for (let i = 0; i < 100 && !done(); i++) await Bun.sleep(5);
-  await Bun.sleep(10);
+/** Waits until `done` holds (failing after 5 s instead of going on), then lets what follows from it run. */
+async function until(done: () => boolean) {
+  await waitFor(done);
+  await settle();
 }
+
+/** Before checking that nothing more happened (no request): a fixed time, as long as the app had before. */
+const quiet = () => pause(500);
 
 let repoCount = 0;
 
@@ -170,7 +175,7 @@ export function lifecycleContract(fixture: ContractFixture): void {
       const backend = new ContractBackend();
       backend.withData.add(a);
       const app = mount(backend, a);
-      await settle(app.hasData);
+      await until(app.hasData);
       expect(app.hasData()).toBe(true);
       expect(backend.requests).toHaveLength(1);
     });
@@ -181,14 +186,14 @@ export function lifecycleContract(fixture: ContractFixture): void {
       backend.withData.add(a);
       backend.hold();
       const app = mount(backend, a, { view: "dashboard" });
-      await settle(() => backend.requests.length > 0);
+      await until(() => backend.requests.length > 0);
       expect(backend.requests).toHaveLength(1);
       expect(app.state.providerStatusFor(fixture.view).kind).not.toBe("loading");
       app.actions.setActiveProviderView(fixture.view);
-      await settle();
+      await quiet();
       expect(backend.requests).toHaveLength(1);
       backend.release();
-      await settle(app.hasData);
+      await until(app.hasData);
       expect(app.hasData()).toBe(true);
       expect(backend.requests).toHaveLength(1);
     });
@@ -198,7 +203,7 @@ export function lifecycleContract(fixture: ContractFixture): void {
       const backend = new ContractBackend();
       backend.hold();
       const app = mount(backend, a);
-      await settle(() => backend.requests.length > 0);
+      await until(() => backend.requests.length > 0);
       app.actions.setActiveProviderView("git");
       expect(backend.requests[0]?.signal?.aborted).toBe(true);
     });
@@ -209,12 +214,12 @@ export function lifecycleContract(fixture: ContractFixture): void {
       backend.withData.add(a);
       backend.hold();
       const app = mount(backend, a);
-      await settle(() => backend.requests.length > 0);
+      await until(() => backend.requests.length > 0);
       let reloaded = false;
       const reload = app.refresh().then(() => {
         reloaded = true;
       });
-      await settle();
+      await quiet();
       expect(backend.requests).toHaveLength(1);
       expect(reloaded).toBe(false);
       backend.release();
@@ -231,15 +236,15 @@ export function lifecycleContract(fixture: ContractFixture): void {
       backend.ignoreAbort = true;
       backend.hold();
       const app = mount(backend, a);
-      await settle(() => backend.requests.length > 0);
+      await until(() => backend.requests.length > 0);
       app.openRepo(b);
       expect(backend.requestsFor(a)[0]?.signal?.aborted).toBe(true);
       backend.release();
-      await settle(() => backend.requestsFor(b).some(request => request.settled));
+      await until(() => backend.requestsFor(b).some(request => request.settled));
       expect(app.hasData()).toBe(false);
       // Back to the first one: its data shows again.
       app.openRepo(a);
-      await settle(app.hasData);
+      await until(app.hasData);
       expect(app.hasData()).toBe(true);
     });
 
@@ -248,12 +253,12 @@ export function lifecycleContract(fixture: ContractFixture): void {
       const backend = new ContractBackend();
       backend.withData.add(a);
       const app = mount(backend, a, { suspended: true });
-      await settle();
+      await quiet();
       await app.refresh();
-      await settle();
+      await quiet();
       expect(backend.requests).toHaveLength(0);
       app.setSuspended(false);
-      await settle(app.hasData);
+      await until(app.hasData);
       expect(app.hasData()).toBe(true);
     });
 
@@ -264,11 +269,11 @@ export function lifecycleContract(fixture: ContractFixture): void {
       backend.ignoreAbort = true;
       backend.hold();
       const app = mount(backend, a);
-      await settle(() => backend.requests.length > 0);
+      await until(() => backend.requests.length > 0);
       app.setSuspended(true);
       expect(backend.requests[0]?.signal?.aborted).toBe(true);
       backend.release();
-      await settle(() => backend.requests[0]?.settled === true);
+      await until(() => backend.requests[0]?.settled === true);
       expect(app.hasData()).toBe(false);
     });
 
@@ -278,11 +283,11 @@ export function lifecycleContract(fixture: ContractFixture): void {
       backend.withData.add(a);
       backend.failure = "server";
       const app = mount(backend, a);
-      await settle(() => app.state.providerStatusFor(fixture.view).kind === "error");
+      await until(() => app.state.providerStatusFor(fixture.view).kind === "error");
       expect(app.state.providerStatusFor(fixture.view).kind).toBe("error");
       backend.failure = null;
       await app.refresh();
-      await settle(app.hasData);
+      await until(app.hasData);
       expect(app.hasData()).toBe(true);
       expect(app.state.providerStatusFor(fixture.view).kind).not.toBe("error");
     });
@@ -296,20 +301,20 @@ export function lifecycleContract(fixture: ContractFixture): void {
         const backend = new ContractBackend();
         backend.failure = "server";
         const app = mount(backend, a, { view: "dashboard" });
-        await settle(() => backend.requests.some(request => request.settled));
+        await until(() => backend.requests.some(request => request.settled));
         // A second failure: the backoff is now a minute.
         await app.refresh();
-        await settle();
+        await quiet();
         const asked = backend.requests.length;
         // Stale after 40 seconds, but still in the backoff.
         later(40_000);
         comeBack(app, "dashboard");
-        await settle();
+        await quiet();
         expect(backend.requests).toHaveLength(asked);
         // Past it.
         later(70_000);
         comeBack(app, "dashboard");
-        await settle(() => backend.requests.length > asked);
+        await until(() => backend.requests.length > asked);
         expect(backend.requests.length).toBeGreaterThan(asked);
       },
     );
@@ -320,17 +325,17 @@ export function lifecycleContract(fixture: ContractFixture): void {
       backend.withData.add(a);
       backend.failure = "auth";
       const app = mount(backend, a);
-      await settle(() => app.state.providerStatusFor(fixture.view).kind === "error");
+      await until(() => app.state.providerStatusFor(fixture.view).kind === "error");
       expect(app.state.providerStatusFor(fixture.view)).toEqual({ kind: "error", message: fixture.tokenExpired });
       backend.failure = null;
       const asked = backend.requests.length;
       // Past the staleness and any backoff: an automatic fetch would ask now.
       later(10 * 60_000);
       comeBack(app);
-      await settle();
+      await quiet();
       expect(backend.requests).toHaveLength(asked);
       await app.refresh();
-      await settle(app.hasData);
+      await until(app.hasData);
       expect(app.hasData()).toBe(true);
     });
 
@@ -339,12 +344,12 @@ export function lifecycleContract(fixture: ContractFixture): void {
       const backend = new ContractBackend();
       backend.withData.add(a);
       const app = mount(backend, a, { enabled: false });
-      await settle();
+      await quiet();
       await app.refresh();
-      await settle();
+      await quiet();
       expect(backend.requests).toHaveLength(0);
       app.setEnabled(true);
-      await settle(app.hasData);
+      await until(app.hasData);
       expect(app.hasData()).toBe(true);
     });
 
@@ -355,11 +360,11 @@ export function lifecycleContract(fixture: ContractFixture): void {
       backend.ignoreAbort = true;
       backend.hold();
       const app = mount(backend, a);
-      await settle(() => backend.requests.length > 0);
+      await until(() => backend.requests.length > 0);
       app.dispose();
       expect(backend.requests[0]?.signal?.aborted).toBe(true);
       backend.release();
-      await settle(() => backend.requests[0]?.settled === true);
+      await until(() => backend.requests[0]?.settled === true);
       expect(app.hasData()).toBe(false);
     });
   });

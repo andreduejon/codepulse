@@ -33,6 +33,9 @@ test("manifests and lockfiles of the ecosystems Snyk scans are dependency files;
     "Directory.Build.props",
     "pnpm-workspace.yaml",
     ".mvn/maven.config",
+    // Snyk's own policy: what it ignores changes what a scan reports.
+    ".snyk",
+    "web/.snyk",
   ])
     expect([path, isDependencyFile(path)]).toEqual([path, true]);
   for (const path of [

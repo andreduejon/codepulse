@@ -235,9 +235,11 @@ export function createSnykService(ports: SnykServicePorts) {
         app.noteSuccess();
         // Coverage gaps (failed or skipped projects) show in the Dependencies tab, not the banner.
         if (queue.length === 0) app.setStatus(providerIdle());
-      } else if (current && entry.repoPath === app.repoPath() && queue.length === 0) {
-        // Dropped (the working tree changed under it): nothing to show, but the work is done.
-        app.setStatus(providerIdle());
+      } else if (current && entry.repoPath === app.repoPath()) {
+        // Dropped: its dependencies changed while it scanned. The scan before it is of older files still, so it goes
+        // too, and the tab says why nothing shows.
+        if (ofWorkingTree && results.delete(UNCOMMITTED_HASH)) publishResults();
+        app.setStatus(ofWorkingTree ? providerWarning(SNYK_BANNER.workingTreeChanged) : providerIdle());
       }
     } catch (error) {
       if (

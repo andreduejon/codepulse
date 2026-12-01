@@ -43,6 +43,8 @@ const NAMES = new Set([
   "Directory.Build.props",
   "pnpm-workspace.yaml",
   "maven.config",
+  // Snyk's own policy: what it ignores changes what a scan reports.
+  ".snyk",
 ]);
 /** Names that vary: `requirements-dev.txt`, `Service.csproj`, Gradle's version catalogs (`libs.versions.toml`). */
 const PATTERNS = [/^requirements[\w.-]*\.txt$/, /\.(cs|fs|vb)proj$/, /\.versions\.toml$/];

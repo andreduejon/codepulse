@@ -73,11 +73,13 @@ export function useSnyk(opts: {
     onBackgroundError: setFailedOutOfSight,
   });
 
-  // The working tree's scan is of its dependencies as they were when it started: each time the working tree is read
-  // again (a refresh, its files shown), the service checks them, and drops the scan once they read otherwise.
+  // The working tree's scan is of its dependencies and HEAD as they were when it started: each time the working tree
+  // is read again (a refresh, its files shown) or the graph is (HEAD moved: a commit, another branch), the service
+  // checks them, and drops the scan once they read otherwise. Without a scan the check reads nothing.
   createEffect(() => {
     state.workingTreeReads();
     state.uncommittedDetail();
+    state.graphRows();
     void untrack(service.checkWorkingTree);
   });
 

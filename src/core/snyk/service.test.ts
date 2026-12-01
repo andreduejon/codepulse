@@ -3,6 +3,7 @@ import { expect, mock, test } from "bun:test";
 import { type GraphRow, UNCOMMITTED_HASH } from "../git/types";
 import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
+import { SNYK_BANNER } from "./banner";
 import { createSnykService, type SnykServicePorts } from "./service";
 import type { SnykScanResult } from "./types";
 
@@ -149,16 +150,22 @@ test("the uncommitted node scans the working tree: its own scan, never the cache
   expect(h.readCache).not.toHaveBeenCalled();
 });
 
-test("a working tree scan whose dependencies changed while it ran is dropped, and Snyk is idle again", async () => {
+test("a working tree scan whose dependencies changed while it ran is dropped with the one before, and says so", async () => {
   const h = harness();
-  const running = h.service.scanCommit(UNCOMMITTED_HASH);
+  const first = h.service.scanCommit(UNCOMMITTED_HASH);
+  await settleSoon();
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  await first;
+  // A rescan while a manifest changes: neither scan is of the files as they are now.
+  const running = h.service.scanCommit(UNCOMMITTED_HASH, true);
   await settleSoon();
   h.tree.dependencies = "b";
   h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
   expect(await running).toBeNull();
   expect(h.service.getCommitData(UNCOMMITTED_HASH)).toBeNull();
+  expect(h.app.badges.has(UNCOMMITTED_HASH)).toBe(false);
   expect(h.service.isScanning(UNCOMMITTED_HASH)).toBe(false);
-  expect(h.app.status.kind).toBe("idle");
+  expect(h.app.status).toEqual({ kind: "warning", message: SNYK_BANNER.workingTreeChanged });
 });
 
 test("a working tree scan queued behind another is of the dependencies when it starts, not when it was queued", async () => {

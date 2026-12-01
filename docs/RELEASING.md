@@ -11,7 +11,8 @@ fails a pull request, not a release. The installer checks run on the six only wh
 `install.sh`, `install.ps1`, `scripts/test-install.ts` or `ci.yml` (on Windows ARM64 they take 8 minutes). A newer
 push to the same branch cancels the older run, except on `main` and `develop`. The Release workflow doesn't run the
 tests again: its first job waits until CI passed for the commit (lint and types and all six, `scripts/ci-gate.ts`, by
-each check's latest attempt), then it checks the installers on all six beside the six-platform
+each job's latest attempt in CI's runs for pushes of the commit: a pull request's run tests a merge, not the commit;
+GitHub's rate limits and server errors are waited out), then it checks the installers on all six beside the six-platform
 build/sign/smoke/archive matrix.
 Manual `workflow_dispatch` runs validate and upload test binaries without
 creating or modifying a GitHub Release; publication requires a pushed version tag.
@@ -50,7 +51,7 @@ creating or modifying a GitHub Release; publication requires a pushed version ta
 
    ```sh
    gh workflow run flake-hunt.yml --ref develop     # -f runner=ubuntu-24.04-arm -f runs=10 for another
-   gh run watch "$(gh run list --workflow flake-hunt.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   gh run watch          # pick the Flake hunt run: the newest listed right after dispatching may still be the last
    ```
 
    GitHub starts a workflow by hand only once it is on the default branch (`main`). The first release that has

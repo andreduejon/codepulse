@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CI_CHECKS, CI_RUNNERS, ciVerdict } from "./ci-gate";
+import { CI_CHECKS, CI_RUNNERS, ciVerdict, pushRunJobs, transientStatus } from "./ci-gate";
 
 const run = (name: string, id: number, status: string, conclusion: string | null) => ({ id, name, status, conclusion });
 const all = (conclusion: string) => CI_CHECKS.map((name, index) => run(name, index + 1, "completed", conclusion));
@@ -79,3 +79,35 @@ test("every commit on main and develop keeps its CI run: there each has a concur
     "github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop'",
   );
 });
+
+test("the gate reads CI's runs for pushes of the commit only: a pull request's run tests a merge, not the commit", async () => {
+  const asked: string[] = [];
+  const get = async (path: string) => {
+    asked.push(path);
+    if (path.includes("/actions/workflows/ci.yml/runs"))
+      // The commit pushed to develop and to main: two runs, both of it.
+      return { workflow_runs: [{ id: 7 }, { id: 9 }] };
+    if (path.endsWith("/actions/runs/7/jobs?per_page=100"))
+      return { jobs: [job("Check ubuntu-latest", 70, "failure")] };
+    if (path.endsWith("/actions/runs/9/jobs?per_page=100"))
+      return { jobs: [job("Check ubuntu-latest", 90, "success")] };
+    throw new Error(`unexpected ${path}`);
+  };
+  const jobs = await pushRunJobs("owner/repo", "a".repeat(40), get);
+  expect(asked[0]).toBe(
+    `/repos/owner/repo/actions/workflows/ci.yml/runs?head_sha=${"a".repeat(40)}&event=push&per_page=100`,
+  );
+  expect(jobs.map(each => [each.name, each.conclusion])).toEqual([
+    ["Check ubuntu-latest", "failure"],
+    ["Check ubuntu-latest", "success"],
+  ]);
+});
+
+test("a rate limit or a server error is waited out, not a failed release; a refusal fails it at once", () => {
+  for (const status of [429, 500, 502, 503]) expect(transientStatus(status)).toBe(true);
+  for (const status of [401, 403, 404, 422]) expect(transientStatus(status)).toBe(false);
+});
+
+function job(name: string, id: number, conclusion: string) {
+  return { id, name, status: "completed", conclusion };
+}

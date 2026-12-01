@@ -82,6 +82,9 @@ export async function snapshotWorkingTree(
  * staged, new or deleted). The same while only other files change; another when a manifest's contents change (also a
  * version for a version, with the same line counts), when one is added, or when HEAD moves.
  */
+/** Paths per `git hash-object`: well under Windows' 32,767-character command line. */
+const HASH_BATCH = 100;
+
 export async function dependencyFingerprint(
   repoPath: string,
   signal?: AbortSignal,
@@ -106,7 +109,12 @@ export async function dependencyFingerprint(
     ),
   ].sort();
   const present = paths.filter(path => existsSync(join(repoPath, path)));
-  const hashes = present.length > 0 ? (await git(["hash-object", "--", ...present])).trim().split(/\r?\n/) : [];
+  // In batches: a change across hundreds of manifests would not fit one command line on Windows.
+  const hashes: string[] = [];
+  for (let start = 0; start < present.length; start += HASH_BATCH)
+    hashes.push(
+      ...(await git(["hash-object", "--", ...present.slice(start, start + HASH_BATCH)])).trim().split(/\r?\n/),
+    );
   const byPath = new Map(present.map((path, index) => [path, hashes[index] ?? ""]));
   return [
     head.exitCode === 0 ? head.stdout.trim() : "",

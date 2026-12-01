@@ -34,7 +34,9 @@ you ask, since every `snyk test` counts against your Snyk test limit.
 
 - Codepulse copies your index, adds every file to the copy and makes a commit of that, which it scans in a temporary
   worktree like any commit. Your index, files, branch and stash stay as they are; the commit has no branch or tag, so
-  Git's garbage collection removes it later.
+  Git's garbage collection removes it later. Untracked files that `.gitignore` doesn't exclude go into that commit too, so a large
+  untracked file (a dump, a build output) is stored in `.git/objects` until Git prunes it (two weeks by default), and
+  makes the snapshot slower: ignore such files.
 - **NEW** and **FIXED** compare with HEAD's scan, or with the nearest earlier commit that has one: what your change
   adds shows as `new` before you commit it.
 - The result is kept in memory only, never cached: there is no commit to keep it under. It is of HEAD and the contents

@@ -189,7 +189,7 @@ test("while shown, a provider's cache write or a new graph reads the events agai
   expect(d.loads.length).toBe(shown + 2);
 });
 
-test("a provider hidden from its badge leaves the rope with its events; the count says how many of all show", async () => {
+test("a provider hidden from its badge leaves the list with its events; the count says how many of all show", async () => {
   const run: DashboardEvent = { ...event("/shop", 20), id: "run", source: "jenkins", status: "pass" };
   const d = dashboard([event("/shop", 5), run, event("/shop", 40)]);
   d.setActive(true);
