@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import type { JenkinsFailedTest, JenkinsJob, JenkinsRun, JenkinsStage } from "../../../core/jenkins/types";
+import { testRender } from "../../../testing/render";
 import { settle } from "../../../testing/wait";
 import type { DetailNavRef } from "../../components/detail-types";
 import { createThemeState, ThemeContext } from "../../context/theme";
@@ -129,7 +129,7 @@ test("a Jenkins build lists its stages straight under it, with names and marks o
     // Every listed test failed: no mark of its own.
     expect(t.row("CartTest › roundsDiscountsToCents")).not.toContain("✗");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -144,7 +144,7 @@ test("the build's age stays put when its stages load", async () => {
     expect(t.row("Unit tests")).toContain("✗");
     expect(t.row("main #41")).toBe(before);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -158,7 +158,7 @@ test("Enter on a stage opens the build's log at that stage; the whole build come
     await t.activate("CartTest › roundsDiscountsToCents");
     expect(t.openTest).toHaveBeenLastCalledWith(run, [failedTest], 0);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -169,7 +169,7 @@ test("a build without stages has one Console row that opens the whole build", as
     await t.activate("Console");
     expect(t.openBuild).toHaveBeenLastCalledWith(run, { ...pipeline, steps: [], tests: undefined }, 0);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -183,6 +183,6 @@ test("Reload asks again for a finished build's test report that could not be rea
     expect(fetches).toBe(2);
     expect(t.row("Tests")).toMatch(/└─ Tests\s+✗\s*$/);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });

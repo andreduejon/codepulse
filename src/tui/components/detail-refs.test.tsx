@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit } from "../../core/git/types";
+import { testRender } from "../../testing/render";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { DetailRefs } from "./detail-refs";
@@ -111,6 +111,6 @@ test("the Info tab's branches and tags all show; a long name is cut at 30 column
     await hover("feature/a-branch-name-longer-…", child);
     expect(setup.captureCharFrame()).toContain(`│  ${LONG}  │`);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

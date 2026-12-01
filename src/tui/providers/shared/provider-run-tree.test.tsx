@@ -1,8 +1,8 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { type KeyEvent, RGBA } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
+import { testRender } from "../../../testing/render";
 import { eventually, pause, settle, waitForFrame } from "../../../testing/wait";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
@@ -147,7 +147,7 @@ test("Reload commit refreshes the jobs and steps of an expanded run that was sti
     expect(childRows).toHaveLength(1);
     expect(childRows[0]).toContain("✓");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -197,7 +197,7 @@ test("rows give names and marks only; a passed job is one row, a failed or runni
     expect(row("Upload coverage")).toMatch(/├─ Upload coverage\s+–\s*$/);
     expect(row("Annotations")).toMatch(/└─ Annotations\s*$/);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -227,7 +227,7 @@ test("o opens the selected run or job page, and the footer offers it only on row
     expect(openUrl).toHaveBeenCalledTimes(2);
   } finally {
     openUrl.mockRestore();
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -272,7 +272,7 @@ test("a job's notes follow its steps under their label; Enter opens one and o op
     expect(openUrl).toHaveBeenLastCalledWith("https://example.com/a2");
   } finally {
     openUrl.mockRestore();
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -320,7 +320,7 @@ test("a re-run shows its latest attempt's jobs; earlier attempts fold into rows 
     );
   } finally {
     openUrl.mockRestore();
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -337,7 +337,7 @@ test("an expanded run whose status changes on auto refresh reloads its jobs", as
     expect(t.fetchJobs).toHaveBeenCalledTimes(2);
     expect(t.captureCharFrame()).not.toContain("●");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -361,7 +361,7 @@ test("an expanded run still running reloads its jobs on every auto refresh, also
     await t.settle();
     expect(t.fetchJobs).toHaveBeenCalledTimes(3);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -422,7 +422,7 @@ test("failure first: focusing the tab opens the first failed run with the cursor
     // Runs: Lint (0), Tests (1), then Tests' jobs unit (2), e2e (3).
     expect(cursor()).toBe(3);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -482,7 +482,7 @@ test("a cursored run whose name does not fit banner-scrolls instead of truncatin
     expect(row()).not.toContain("Workflow-with-a-name-far");
     expect(row().trimEnd().length).toBeLessThanOrEqual(width);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -527,7 +527,7 @@ test("jobs that fail to load show the reason under the run", async () => {
     expect(setup.captureCharFrame()).toContain("└─ GitHub jobs failed.");
     expect(setup.captureCharFrame()).not.toContain("Unavailable");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -558,7 +558,7 @@ test("a run that changes while its jobs are loading loads them again once that r
       .filter(line => line.includes("build") || line.includes("compile"));
     for (const line of childRows) expect(line).toContain("✓");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -578,7 +578,7 @@ test("Reload refreshes a completed job whose step was still running", async () =
     await t.settle();
     expect(t.fetchJobs).toHaveBeenCalledTimes(2);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -626,7 +626,7 @@ test("wide-character run names are cut by terminal columns, keeping the ellipsis
     expect(row).toContain("…");
     expect(row).toContain("✓");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -671,7 +671,7 @@ test("open runs and attempts come back as they were when the tree mounts again, 
     await t.settle();
     expect(t.captureCharFrame()).not.toContain("test-again");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -699,7 +699,7 @@ test("a run whose jobs were still loading when the tree went away loads them whe
     await t.settle();
     expect(t.captureCharFrame()).toContain("compile");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -752,7 +752,7 @@ test("the dashboard's event: its run opens at once and is marked, and the tab's 
     expect(cursor()).toBe(1);
     expect(setup.captureCharFrame()).toContain("▸ Lint #9");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -793,7 +793,7 @@ test("browsing past an event loads nothing: its run opens once the selection sta
     await waitForFrame(setup, "▾ Deploy");
     expect(fetchJobs).toHaveBeenCalledTimes(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -807,7 +807,7 @@ test("a tree that is gone leaves no Enter action behind for what shows next (the
     await t.settle();
     expect(t.reload).not.toHaveBeenCalled();
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -826,7 +826,7 @@ test("a run's, job's or step's mark says its status under the mouse, in the tab 
     await t.settle();
     expect(await hoverMark(t, "✗")).toContain("│ failed │");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
   const jenkins = await renderTree({ mouse: true, cancelled: "aborted" });
   try {
@@ -834,6 +834,6 @@ test("a run's, job's or step's mark says its status under the mouse, in the tab 
     await jenkins.settle();
     expect(await hoverMark(jenkins, "○")).toContain("│ aborted │");
   } finally {
-    jenkins.renderer.destroy();
+    await jenkins.dispose();
   }
 });

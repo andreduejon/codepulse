@@ -1,11 +1,11 @@
 import { expect, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
 import { CliRenderer } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import * as config from "../../adapters/settings/config";
 import * as configWrite from "../../adapters/settings/config-write";
 import { BANNER } from "../../core/banner";
+import { testRender } from "../../testing/render";
 import { waitForFrame } from "../../testing/wait";
 import { createThemeState } from "../context/theme";
 import * as dataLoader from "../hooks/use-data-loader";

@@ -10,7 +10,6 @@ import {
   type TextRenderable,
 } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import packageJson from "../../../package.json";
 import * as management from "../../adapters/cache/cache-management";
@@ -24,6 +23,7 @@ import {
 } from "../../adapters/cache/sha-sqlite-cache";
 import * as config from "../../adapters/settings/config";
 import { CACHE_INACTIVITY_MS, type CacheEvictionResult, type CacheRepositorySummary } from "../../core/cache-store";
+import { testRender } from "../../testing/render";
 import { createThemeState, ThemeContext } from "../context/theme";
 import * as clipboard from "../hooks/use-clipboard";
 import { formatGraphDate } from "../utils/date";

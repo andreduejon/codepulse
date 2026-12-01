@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
+import { testRender } from "../../../testing/render";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { DetailLegend } from "../shared/detail-legend";
 import { VULNERABILITY_LEGEND } from "./vulnerabilities-model";
@@ -22,6 +22,6 @@ test("the legend wraps whole items instead of clipping them in a narrow panel", 
     expect(lines[0]).toMatch(/● upgrade {2}● override {2}● no fix\s*$/);
     expect(lines[1]).toMatch(/! mature exploit\s*$/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

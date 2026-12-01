@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
+import { testRender } from "../../testing/render";
 import { pause, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
@@ -150,7 +150,7 @@ test("a text tooltip wraps to the screen when the screen is narrower than its li
     for (const line of lines) expect(cellWidth(line.trimEnd())).toBeLessThanOrEqual(30);
     expect(lines.every(line => line.trimEnd().endsWith("│"))).toBe(true);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 

@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { InputRenderable, type Renderable, RGBA } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import { buildGraph } from "../../core/git/graph";
 import { UNCOMMITTED_HASH } from "../../core/git/types";
 import type { KnownRepoInfo } from "../../core/settings/config";
+import { testRender } from "../../testing/render";
 import type { CommandBarMode } from "../app/ui-state";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext, themes } from "../context/theme";
@@ -618,7 +618,7 @@ test("the highlighted count leaves out the working-tree node, like the total", a
     await setup.flush();
     expect(setup.captureCharFrame()).toContain("1 / 1 commit");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -723,7 +723,7 @@ test("on the dashboard: provider badges take the modes' place and filter, the ev
     expect(roomy[roomyTabs + 4]).toMatch(/shop\s/);
     expect(roomy[roomyTabs + 4]).not.toContain("events");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 

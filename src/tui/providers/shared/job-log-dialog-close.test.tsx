@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
-import { testRender, useKeyboard } from "@opentui/solid";
+import { useKeyboard } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
+import { testRender } from "../../../testing/render";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import JobLogDialog from "./job-log-dialog";
 
@@ -65,7 +66,7 @@ test("esc that the app handles first closes the log without its handler reading 
     expect(errors.mock.calls.map(call => String(call[0]))).toEqual([]);
   } finally {
     errors.mockRestore();
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -101,6 +102,6 @@ test("closing the log cancels its download", async () => {
     await setup.flush();
     expect(signal?.aborted).toBe(true);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

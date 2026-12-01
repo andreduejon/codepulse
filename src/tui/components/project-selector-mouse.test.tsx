@@ -2,9 +2,9 @@ import { expect, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
 import { type BoxRenderable, InputRenderable, type Renderable, RGBA, ScrollBoxRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import * as configWrite from "../../adapters/settings/config-write";
+import { testRender } from "../../testing/render";
 import { createThemeState, ThemeContext } from "../context/theme";
 import ProjectSelector from "./project-selector";
 

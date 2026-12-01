@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import type { MouseEvent } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
+import { testRender } from "../../testing/render";
 import { waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
@@ -60,7 +60,7 @@ test("a tooltip closes when what it explains goes, though the hook that opened i
     await waitForFrame(setup, frame => !frame.includes("what it means"));
     expect(closed).toHaveBeenCalledTimes(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -80,7 +80,7 @@ test("a dialog opening closes the tooltip and undoes what it set up; so does the
     await setup.renderOnce();
     expect(closed).toHaveBeenCalledTimes(2);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -94,7 +94,7 @@ test("a key press closes the tooltip and undoes what it set up: the keyboard mov
     expect(setup.captureCharFrame()).not.toContain("what it means");
     expect(closed).toHaveBeenCalledTimes(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -108,7 +108,7 @@ test("a resize closes the tooltip and undoes what it set up: what it pointed at 
     expect(setup.captureCharFrame()).not.toContain("what it means");
     expect(closed).toHaveBeenCalledTimes(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -162,6 +162,6 @@ test("with a delay, moving from one kind of tooltip to another (a date, then bad
     await setup.mockMouse.moveTo(1, 0);
     await waitForFrame(setup, "a date", atOnce);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

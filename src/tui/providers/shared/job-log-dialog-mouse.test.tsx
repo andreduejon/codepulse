@@ -1,9 +1,9 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { type Renderable, RGBA, ScrollBoxRenderable, TextRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
+import { testRender } from "../../../testing/render";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import JobLogDialog from "./job-log-dialog";
 
@@ -564,7 +564,7 @@ test("opened from an annotation, the log starts with its message searched and th
     expect(d.frame()).toContain("1/1");
     expect(d.frame()).toContain("n/N next/previous");
   } finally {
-    d.renderer.destroy();
+    await d.dispose();
   }
 });
 
@@ -682,7 +682,7 @@ test("Jenkins names the stage and its time in the title, the footer where the ar
     expect(frame).not.toContain("STAGE");
     expect(frame).toContain("refundsTwice() FAILED");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -719,7 +719,7 @@ test("a narrow footer drops whole hints, the least needed first, never cutting o
     const title = rows.find(row => row.includes("esc close")) ?? "";
     expect(footer.trimEnd().length).toBe(title.trimEnd().length);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -745,7 +745,7 @@ test("the title takes the time read with the log, so a job that finished meanwhi
     await setup.flush();
     expect(setup.captureCharFrame()).toContain("GitHub · CI #814 · test · 1m 44s");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -778,7 +778,7 @@ test("a note about what the log is shows in every view, so a filtered log still 
       await setup.flush();
     }
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 

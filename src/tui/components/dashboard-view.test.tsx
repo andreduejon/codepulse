@@ -1,9 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
 import { RGBA, TextAttributes } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createRoot, createSignal } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
+import { testRender } from "../../testing/render";
 import { settle } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { useDashboard } from "../dashboard/use-dashboard";
@@ -108,7 +108,7 @@ test("the open app's rope, each event a knot on it, with Commit, Branch, Time an
     // It selects no word in the event's text, as OpenTUI does under a repeated click on text.
     expect(setup.renderer.getSelection()).toBeNull();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -149,7 +149,7 @@ test("with every provider that has events hidden, it says how to show them again
     expect(frame).toContain("Every event is hidden. Click a provider's badge to show its events.");
     expect(frame).not.toContain("Nothing happened");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -245,7 +245,7 @@ test("a scan's counts each take their severity's color, and a severity without f
     expect(bold("1 vulnerability", partialRow)).toBe(true);
     expect(bold("6 vulnerabilities", row)).toBe(false);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -287,7 +287,7 @@ test("moving the cursor redraws the two rows it leaves and reaches, not every ro
     expect(redrawn.mock.calls.length).toBeLessThan(10);
     redrawn.mockRestore();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -335,9 +335,9 @@ async function longDashboard(height: number) {
       events = next;
     },
     events: () => events,
-    finish: () => {
+    finish: async () => {
       drawn.mockRestore();
-      setup.renderer.destroy();
+      await setup.dispose();
     },
   };
 }
@@ -354,7 +354,7 @@ test("a long list mounts only the rows near the screen; the cursor scrolls the o
     expect(d.setup.captureCharFrame()).toContain("commit 900");
     expect(d.setup.captureCharFrame()).not.toContain("commit 10 ");
   } finally {
-    d.finish();
+    await d.finish();
   }
 });
 
@@ -371,7 +371,7 @@ test("a reload with the same events keeps every row; a changed event redraws its
     expect(d.drawn.mock.calls.length).toBe(1);
     expect(d.setup.captureCharFrame()).toContain("commit 3, amended");
   } finally {
-    d.finish();
+    await d.finish();
   }
 });
 
@@ -385,7 +385,7 @@ test("a reload after midnight names the days again: yesterday's events are no lo
     expect(d.setup.captureCharFrame()).toContain("Yesterday");
     expect(d.setup.captureCharFrame()).not.toContain("Today");
   } finally {
-    d.finish();
+    await d.finish();
   }
 });
 
@@ -460,7 +460,7 @@ test("an event's cut branch and text show whole under the mouse; what fits has n
     expect(await hover("short")).not.toContain("│ deploy");
     expect(await hover("short")).not.toContain("│ short │");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -517,6 +517,6 @@ test("an event's mark says what it means, its time the date and year, its knot t
     await setup.renderOnce();
     expect(setup.captureCharFrame()).not.toContain("02. Mar 2026 10:59");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

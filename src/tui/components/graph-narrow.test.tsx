@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit } from "../../core/git/types";
+import { testRender } from "../../testing/render";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { graphLaneLimit } from "../graph/viewport";
@@ -66,7 +66,7 @@ test("the graph's column is as wide as its lane limit lets it be, with the marks
           .find(line => line.includes("aaaaaaa")) ?? "";
       return row.indexOf("aaaaaaa");
     } finally {
-      setup.renderer.destroy();
+      await setup.dispose();
     }
   };
   const [six, nine, twelve] = [await commitColumn(6), await commitColumn(9), await commitColumn(12)];
@@ -92,7 +92,7 @@ test("ref badges leave the subject at least half of the Description column", asy
     expect(row).toContain(SUBJECT.slice(0, 23));
     expect(row).toContain("+2");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -110,7 +110,7 @@ test("a cut subject shows whole in a tooltip under the mouse; one that fits has 
     await hover("Short one");
     expect(setup.captureCharFrame()).not.toContain(SUBJECT);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -144,7 +144,7 @@ test("in ancestry mode the selected merge's fan-out lines keep their junctions, 
     expect(lines[node - 1]?.trimStart()).toStartWith("├─┼─╯");
     expect(lines[node]?.trimStart()).toStartWith("█");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -177,7 +177,7 @@ test("in ancestry mode the path coming in from another lane turns down the merge
     // Only the path's shape: b's lane crossing it is under it, a's lane above is not part of it.
     expect(lines[node - 1]?.trimStart()).toStartWith("╭───╯");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -191,7 +191,7 @@ test("a commit's date shows its full date and time under the mouse", async () =>
     await setup.renderOnce();
     expect(setup.captureCharFrame()).toContain(`│ ${formatDateTime(commit("a").authorDate)} │`);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -204,6 +204,6 @@ test("a commit's author shows their name and email under the mouse", async () =>
     await setup.renderOnce();
     expect(setup.captureCharFrame()).toContain("│ Author <author@example.com> │");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

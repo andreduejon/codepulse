@@ -1,10 +1,10 @@
 import { expect, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
 import { CliRenderer } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import * as config from "../../adapters/settings/config";
 import * as configWrite from "../../adapters/settings/config-write";
 import { defaultConfig } from "../../core/settings/config";
+import { testRender } from "../../testing/render";
 import { createThemeState } from "../context/theme";
 import * as dataLoader from "../hooks/use-data-loader";
 import * as detailLoader from "../hooks/use-detail-loader";

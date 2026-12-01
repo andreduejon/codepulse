@@ -1,10 +1,10 @@
 import { expect, mock, test } from "bun:test";
 import { RGBA } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import type { OpenShiftFailure } from "../../../core/openshift/failures";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
 import { type OpenShiftWarning, warningTarget } from "../../../core/openshift/warnings";
+import { testRender } from "../../../testing/render";
 import { settle } from "../../../testing/wait";
 import { createDetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
@@ -180,7 +180,7 @@ test("Reload commit, the count, then namespace, reason newest first, and the res
     await t.enterOn("Reload commit");
     expect(t.fetchCommitData).toHaveBeenLastCalledWith(SHA, true);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -195,7 +195,7 @@ test("a selected row adds no lines: the message is in the resource dialog", asyn
     }
     expect(t.frame()).not.toMatch(/Back-off restarting|times/);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -215,7 +215,7 @@ test("Enter on a resource opens its events; on a reason or a namespace it closes
     expect(t.frame()).toContain("▸ shop-test");
     expect(t.frame()).not.toContain("BackOff");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -242,7 +242,7 @@ test("a resource the cluster no longer has says (cached), muted; a replaced pod 
       eventsOnly: true,
     });
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -257,7 +257,7 @@ test("a resource whose events of a reason OpenShift deleted says (cached) under 
     expect(rows[rows.findIndex(line => line.includes("OOMKilling")) + 1]).toContain("x2k4q (cached)");
     expect(rows[rows.findIndex(line => line.includes("BackOff")) + 1]).not.toContain("(cached)");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -273,7 +273,7 @@ test("a warning about a ReplicaSet the cluster has opens it, on its events: no c
       { eventsOnly: false },
     );
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -282,7 +282,7 @@ test("a commit without warnings shows only Reload commit and the count, as Resou
   try {
     expect(t.lines()).toEqual(["Reload commit live", "total events 0"]);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -299,7 +299,7 @@ test("a build OpenShift pruned says (cached), muted, and opens in full from the 
       eventsOnly: false,
     });
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -324,7 +324,7 @@ test("Normal events the cluster lists now follow the warnings, in the pass color
     // Never (cached) while listed, though no warning list holds its uid.
     expect(t.frame()).not.toContain("(cached)");
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -350,7 +350,7 @@ test("what a failing resource's status says leads in red, with its part of the s
       eventsOnly: false,
     });
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -377,7 +377,7 @@ test("the Dashboard's warning is marked in its color and gets the cursor: the po
     const cursorBg = t.captureSpans().lines[line]?.spans.find(span => span.text.includes("x2k4q"))?.bg;
     expect(cursorBg).toEqual(RGBA.fromHex(t.theme.backgroundElementActive));
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -401,7 +401,7 @@ test("the Dashboard's warning marks its warning row, not the status's red row wi
     expect(bgOf("2m ago")).toEqual(RGBA.fromHex(t.theme.backgroundElementActive));
     expect(bgOf("waiting")).not.toEqual(RGBA.fromHex(t.theme.backgroundElementActive));
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 
@@ -420,7 +420,7 @@ test("the Dashboard's warning under a closed reason or namespace opens them to s
       "└─ shop-api-7d9f8-x2k4q 2m ago",
     ]);
   } finally {
-    t.renderer.destroy();
+    await t.dispose();
   }
 });
 

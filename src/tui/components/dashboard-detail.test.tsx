@@ -1,10 +1,10 @@
 import { expect, mock, test } from "bun:test";
 import { RGBA } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import { DETAIL_DEBOUNCE_MS } from "../../core/git/commit-detail";
+import { testRender } from "../../testing/render";
 import { pause, settle, waitFor, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { DashboardDetail } from "./dashboard-detail";
@@ -85,7 +85,7 @@ test("the side panel shows the event, its facts, its commit and its provider's m
     await setup.renderOnce();
     expect(setup.captureCharFrame()).toContain("No event selected");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -129,7 +129,7 @@ test("the first row shows the event's commit in its provider's view, on a click"
     await setup.renderOnce();
     expect(setup.captureCharFrame()).not.toContain("Show in GitHub");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -173,7 +173,7 @@ test("a scan's headline wraps between its parts, never inside a count, and color
     expect(fg("critical")).toEqual(RGBA.fromHex(theme.severityCritical));
     expect(fg("high")).toEqual(RGBA.fromHex(theme.severityHigh));
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -228,7 +228,7 @@ test("with its provider's tabs, the panel shows the tab bar and the provider's o
     frame = setup.captureCharFrame();
     expect(frame).toContain("the snyk-deps tab");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -268,7 +268,7 @@ test("an event read again under another commit (a warning's newest copy) shows t
     await setup.renderOnce();
     expect(setup.captureCharFrame()).toContain("events of bbbbbbb");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -316,7 +316,7 @@ test("the tab's notice shows under it, as in the provider's view: the events it 
     await setup.mockMouse.click(lines[y]?.indexOf("✕") ?? 0, y, MouseButtons.LEFT);
     expect(dismissed).toHaveBeenCalled();
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -384,6 +384,6 @@ test("the commit is read once the cursor rests, for the Info view only; leaving 
     await setup.renderOnce();
     expect(reads[2]?.signal?.aborted).toBe(true);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

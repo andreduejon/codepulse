@@ -1,7 +1,6 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
 import { CliRenderer } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import * as dashboardLoad from "../../adapters/dashboard/load";
 import * as repoDashboard from "../../adapters/git/repo-dashboard";
 import * as config from "../../adapters/settings/config";
@@ -10,6 +9,7 @@ import * as openUrlModule from "../../adapters/system/open-url";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import { buildGraph } from "../../core/git/graph";
 import type { CodepulseConfig } from "../../core/settings/config";
+import { testRender } from "../../testing/render";
 import { waitForFrame } from "../../testing/wait";
 import type { AppActions, AppState } from "../context/state";
 import { createThemeState } from "../context/theme";

@@ -11,7 +11,7 @@
  *                                                          must see pass, or before checking that something did
  *                                                          NOT happen (nothing to wait for)
  *
- * `src/testing/no-fixed-sleeps.test.ts` refuses `Bun.sleep` and `setTimeout(resolve, …)` in tests: use these.
+ * `src/testing/test-rules.test.ts` refuses `Bun.sleep` and `setTimeout(resolve, …)` in tests: use these.
  */
 
 /** What `settle` and `waitForFrame` draw with: `testRender`'s result. */

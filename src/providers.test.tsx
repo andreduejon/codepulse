@@ -8,7 +8,6 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CliRenderer } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import { createEffect, onCleanup } from "solid-js";
 import { onProviderCacheWrite, ProviderCacheRegistry, ShaSqliteCache } from "./adapters/cache/sha-sqlite-cache";
 import { fileSettings } from "./adapters/settings/settings-file";
@@ -19,6 +18,7 @@ import { definedFields, type SettingsSection } from "./core/settings/provider-se
 import { startupProps } from "./main";
 import { terminalPorts } from "./ports";
 import { builtInProviders, modulesOf, providerPlugin } from "./providers";
+import { testRender } from "./testing/render";
 import { waitFor } from "./testing/wait";
 import { AppContent } from "./tui/app/app-content";
 import { defaultPorts, setDefaultPorts } from "./tui/context/ports";
@@ -202,12 +202,8 @@ async function launch() {
     ),
     { width: 200, height: 45, kittyKeyboard: true, useMouse: true },
   );
-  // A test that fails before it stops the app still leaves no renderer behind.
-  cleanup.push(() => {
-    try {
-      setup.renderer.destroy();
-    } catch {}
-  });
+  // Closed before its folder is removed, also when the test fails before it stops the app.
+  cleanup.push(() => setup.dispose());
   await setup.flush();
   if (!app) throw new Error("The app did not start");
   const { state, actions } = app;

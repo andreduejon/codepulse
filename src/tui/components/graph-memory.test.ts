@@ -1,9 +1,9 @@
 import { heapStats } from "bun:jsc";
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
 import { createComponent } from "solid-js";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit } from "../../core/git/types";
+import { testRender } from "../../testing/render";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import GraphView from "./graph";
@@ -66,6 +66,6 @@ test("the graph lets go of the rows it no longer shows when it gets shorter", as
     // Kept rows: about 30 MB. What stays besides them (the heap grown for 4,000 rows) is about 5 MB.
     expect(heap() - before).toBeLessThan(12);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

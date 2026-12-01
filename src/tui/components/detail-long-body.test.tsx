@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { testRender, useKeyboard } from "@opentui/solid";
+import { useKeyboard } from "@opentui/solid";
 import { buildGraph } from "../../core/git/graph";
 import type { CommitDetail } from "../../core/git/types";
+import { testRender } from "../../testing/render";
 import { waitFor } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { handleDetailKey } from "../hooks/handle-detail-keys";
-import { resetRepeatNav } from "../keyboard/repeat";
 import DetailPanel from "./detail-panel";
 import type { DetailNavRef } from "./detail-types";
 
@@ -87,7 +87,6 @@ test("a commit body taller than the panel scrolls with ↓ before the cursor mov
         const match = /body line (\d+)/.exec(line);
         if (match) seen.add(match[1]);
       }
-      resetRepeatNav(); // A press of its own: presses closer than a held key's repeat would be thinned out.
       setup.mockInput.pressKey("ARROW_DOWN");
       await flush();
     }

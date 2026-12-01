@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
+import { testRender } from "../../../testing/render";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { ScrollingLabel } from "./detail-rows";
@@ -32,7 +32,7 @@ test("a detail row's label that is cut shows whole under the mouse", async () =>
   try {
     expect(setup.captureCharFrame()).toContain(`│ ${LONG} │`);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -41,7 +41,7 @@ test("a label that fits has no tooltip", async () => {
   try {
     expect(setup.captureCharFrame()).not.toContain("│");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -66,6 +66,6 @@ test("a label whose room shrinks after it was drawn (the row's badges laid out a
     await setup.flush();
     expect(setup.captureCharFrame().split("\n")[0]?.trimEnd()).toBe("docs: rewrite the R…");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

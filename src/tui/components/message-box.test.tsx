@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { RGBA } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
+import { testRender } from "../../testing/render";
 import { createThemeState, ThemeContext } from "../context/theme";
 import MessageBox, { type UIMessageKind } from "./message-box";
 
@@ -28,7 +28,7 @@ test("banner border follows its kind: error, warning, info", async () => {
       expect(border?.fg).toEqual(RGBA.fromHex(color));
       expect(setup.captureCharFrame()).toContain("Detail line");
     } finally {
-      setup.renderer.destroy();
+      await setup.dispose();
     }
   }
 });
@@ -55,7 +55,7 @@ test("the dismiss cross closes the banner on a left click only", async () => {
     await setup.mockMouse.click(x, y);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -72,7 +72,7 @@ test("banners without a dismiss handler show no cross", async () => {
     await setup.renderOnce();
     expect(setup.captureCharFrame()).not.toContain("✕");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -96,6 +96,6 @@ test("a source shows muted after the headline; later sentences become muted deta
     expect(span("Snyk")?.fg).toEqual(RGBA.fromHex(theme.theme().foregroundMuted));
     expect(span("Partial scan")?.fg).toEqual(RGBA.fromHex(theme.theme().foreground));
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

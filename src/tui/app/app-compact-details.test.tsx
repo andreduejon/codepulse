@@ -1,11 +1,11 @@
 import { expect, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
 import { CliRenderer } from "@opentui/core";
-import { testRender } from "@opentui/solid";
 import * as dashboardLoad from "../../adapters/dashboard/load";
 import * as config from "../../adapters/settings/config";
 import * as configWrite from "../../adapters/settings/config-write";
 import { buildGraph } from "../../core/git/graph";
+import { testRender } from "../../testing/render";
 import * as detailDialog from "../components/dialogs/detail-dialog";
 import type { AppActions, AppState } from "../context/state";
 import { createThemeState } from "../context/theme";

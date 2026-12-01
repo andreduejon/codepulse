@@ -1,10 +1,11 @@
 import { expect, mock, test } from "bun:test";
 import { type Renderable, RGBA, TextRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender, useKeyboard } from "@opentui/solid";
+import { useKeyboard } from "@opentui/solid";
 import { createSignal } from "solid-js";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit } from "../../core/git/types";
+import { testRender } from "../../testing/render";
 import { eventually, pause } from "../../testing/wait";
 import type { CommandBarMode, DialogId } from "../app/ui-state";
 import { AppStateContext, createAppState } from "../context/state";
@@ -735,7 +736,7 @@ test("on the dashboard, a click on r refresh does what r does: the refresh it is
     await setup.renderOnce();
     expect(refresh).toHaveBeenCalledTimes(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -774,6 +775,6 @@ test("short work never shows: the spinner and label appear once something has be
     await setup.renderOnce();
     expect(footer()).not.toContain("fetching");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

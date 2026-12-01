@@ -1,10 +1,10 @@
 /** The app's ports reach every screen, the startup ones too: a screen never falls back to another app's. */
 import { expect, mock, spyOn, test } from "bun:test";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import * as configWrite from "../../adapters/settings/config-write";
 import { fileSettings } from "../../adapters/settings/settings-file";
 import type { SettingsPort } from "../../core/settings/port";
+import { testRender } from "../../testing/render";
 import App from "./app";
 
 test("the startup project selector forgets a project in the settings the app was given", async () => {
@@ -32,6 +32,6 @@ test("the startup project selector forgets a project in the settings the app was
     expect(registered).not.toHaveBeenCalled();
   } finally {
     registered.mockRestore();
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

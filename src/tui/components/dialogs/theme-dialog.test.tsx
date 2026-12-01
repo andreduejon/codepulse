@@ -1,8 +1,8 @@
 import { expect, mock, test } from "bun:test";
 import { type Renderable, RGBA, ScrollBoxRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
+import { testRender } from "../../../testing/render";
 import { waitFor } from "../../../testing/wait";
 import { type CustomTheme, createThemeState, ThemeContext, themeNames, themes } from "../../context/theme";
 import { getStandardDialogFrame } from "./dialog-chrome";

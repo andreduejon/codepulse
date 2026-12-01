@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { testRender } from "@opentui/solid";
+import { testRender } from "../../testing/render";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { BadgeTooltip, TitledBadgeTooltip } from "./badge-tooltip";
 import { TextTooltip } from "./tooltip";
@@ -24,7 +24,7 @@ test("a name longer than a tooltip's line of badges shows whole while the screen
   try {
     expect(setup.captureCharFrame()).toContain(`│  ${LONG}  │`);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -36,7 +36,7 @@ test("on a screen narrower than the name, it is cut to the screen", async () => 
     expect(frame.split("\n").every(line => line.trimEnd().length <= 50)).toBe(true);
     expect(frame).toMatch(/│ {2}origin\/feature\/.*… {2}│/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -70,7 +70,7 @@ test("more badges than the screen holds: as many lines as fit, then `and N more`
     expect(shown.length).toBeGreaterThan(0);
     expect(frame.split("\n").filter(line => line.includes("┘"))).toHaveLength(1);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -95,7 +95,7 @@ test("more pull requests than the screen holds: the ones that fit, then `and N m
     expect(lines.at(-1)).toBe(`and ${12 - shown} more`);
     expect(lines.length).toBeLessThanOrEqual(9);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -118,7 +118,7 @@ test("a text longer than the screen holds: the lines that fit, then `and N more 
     expect(lines.at(-2)).toBe("");
     expect(lines.at(-1)).toBe("click to open the Events tab");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -155,7 +155,7 @@ test("a pull request's line on a narrow screen: the longer branch is cut first, 
     expect(line).toContain("◀");
     expect(line).toMatch(/feature\/payments-retry.*…/);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -180,7 +180,7 @@ test("one pull request whose title is longer than the screen holds: the lines th
     expect(lines.at(-2)).toBe("title line 6");
     expect(lines.at(-1)).toBe("and 13 more lines");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -197,7 +197,7 @@ test("a hint wider than the screen is cut with …, inside the frame", async () 
     await setup.renderOnce();
     expect(inside(setup.captureCharFrame()).at(-1)).toBe("click to open it in the P…");
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });
 
@@ -214,6 +214,6 @@ test("a hint alone (a badge shown whole) has no empty line before it: there is n
     await setup.renderOnce();
     expect(inside(setup.captureCharFrame())).toEqual(["click to open the Info tab"]);
   } finally {
-    setup.renderer.destroy();
+    await setup.dispose();
   }
 });

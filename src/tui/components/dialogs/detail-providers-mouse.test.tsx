@@ -8,7 +8,7 @@ import {
   TextRenderable,
 } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
-import { testRender, useKeyboard } from "@opentui/solid";
+import { useKeyboard } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import { buildGraph } from "../../../core/git/graph";
 import type { CommitDetail } from "../../../core/git/types";
@@ -16,12 +16,12 @@ import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
 import type { JenkinsJob, JenkinsRun } from "../../../core/jenkins/types";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
 import type { SnykScanResult } from "../../../core/snyk/types";
+import { testRender } from "../../../testing/render";
 import { defaultProviderModules } from "../../context/provider-modules";
 import { AppStateContext, createAppState, type ProviderStatus } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { handleDetailKey } from "../../hooks/handle-detail-keys";
 import * as clipboard from "../../hooks/use-clipboard";
-import { resetRepeatNav } from "../../keyboard/repeat";
 import { providerDetails } from "../../providers/detail-entries";
 import DetailPanel, { type DetailPanelProps } from "../detail-panel";
 import type { DetailNavRef } from "../detail-types";
@@ -920,14 +920,12 @@ test("Snyk entries show CVE + fix tag; details expose copyable package/via/manif
       ["Mature", ":exploit"],
       ["Fixed in 2.0.0", ":fix"],
     ]) {
-      resetRepeatNav();
       d.mockInput.pressKey("ARROW_DOWN");
       await d.flush();
       d.mockInput.pressKey("RETURN");
       await d.flush();
       expect(copy).toHaveBeenLastCalledWith(text, expect.stringContaining(id));
     }
-    resetRepeatNav();
     d.mockInput.pressKey("ARROW_DOWN");
     await d.flush();
     expect(d.state.detailCursorAction()).toBe("expand");

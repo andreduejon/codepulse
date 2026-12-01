@@ -4,7 +4,7 @@ import { computeDisplacedIndex, countHighlightedBelow, findHighlightedIndex } fr
 import { pause } from "../src/testing/wait";
 import { NAV_REPEAT_MIN_MS } from "../src/tui/constants";
 import { type CascadeState, type CascadeTarget, computeCascadeTarget } from "../src/tui/keyboard/cascade";
-import { allowRepeatNav, resetRepeatNav } from "../src/tui/keyboard/repeat";
+import { allowRepeatNav, thinRepeatNav } from "../src/tui/keyboard/repeat";
 import { makeCommit } from "./test-helpers";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -220,18 +220,23 @@ describe("computeCascadeTarget", () => {
 });
 
 describe("allowRepeatNav", () => {
+  test("in tests every press counts: they press keys faster than a held key repeats (tests/key-presses.ts)", () => {
+    expect(allowRepeatNav()).toBe(true);
+    expect(allowRepeatNav()).toBe(true);
+  });
+
   test("a held key moves again once a frame has passed, also while the wall clock stands still", async () => {
     // The headless demo stands the wall clock still so ages print the same every run; a held key must still move.
     const clock = spyOn(Date, "now").mockReturnValue(Date.now());
+    thinRepeatNav(true);
     try {
-      resetRepeatNav();
       expect(allowRepeatNav()).toBe(true);
       expect(allowRepeatNav()).toBe(false);
       await pause(NAV_REPEAT_MIN_MS + 10);
       expect(allowRepeatNav()).toBe(true);
     } finally {
       clock.mockRestore();
-      resetRepeatNav();
+      thinRepeatNav(false);
     }
   });
 });
