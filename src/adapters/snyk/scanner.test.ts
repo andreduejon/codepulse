@@ -26,8 +26,9 @@ afterEach(async () => {
     closeProviderCaches(path);
     closeProviderCaches(join(path, "cache"));
   }
+  // Windows keeps a file locked a moment after the fake Snyk that used it exits (ARM64 longer): up to 5 s.
   await Promise.all(
-    roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })),
+    roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
   );
 });
 

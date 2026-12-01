@@ -12,7 +12,7 @@ afterEach(async () => {
   // Windows can't remove a folder holding an open file: the cache's database goes first.
   closeProviderCaches();
   for (const folder of folders.splice(0))
-    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await rm(folder, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
 });
 
 function git(cwd: string, ...args: string[]): string {
