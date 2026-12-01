@@ -4,11 +4,14 @@ Releases are created from tags on `main`. Do not create or publish the GitHub
 Release manually in the GitHub UI: the Release workflow creates it only after
 every binary passes validation.
 
-CI runs tests/types/lint and the installer checks on every push and pull request, on the six runners the release
-builds on: Linux, macOS and Windows, x64 and ARM64 (`ubuntu-latest`, `ubuntu-24.04-arm`, `macos-15`,
+CI runs on every push and pull request, its jobs side by side: lint and types once, and the tests on the six runners
+the release builds on: Linux, macOS and Windows, x64 and ARM64 (`ubuntu-latest`, `ubuntu-24.04-arm`, `macos-15`,
 `macos-15-intel`, `windows-latest`, `windows-11-arm`), so a test that fails on the slowest runner (Windows ARM64)
-fails a pull request, not a release. The Release workflow doesn't run the tests again: its first job waits until CI
-passed for the commit on all six (`scripts/ci-gate.ts`, by each check's latest attempt), then it owns the six-platform
+fails a pull request, not a release. The installer checks run on the six only when a push or pull request changes
+`install.sh`, `install.ps1`, `scripts/test-install.ts` or `ci.yml` (on Windows ARM64 they take 8 minutes). A newer
+push to the same branch cancels the older run, except on `main` and `develop`. The Release workflow doesn't run the
+tests again: its first job waits until CI passed for the commit (lint and types and all six, `scripts/ci-gate.ts`, by
+each check's latest attempt), then it checks the installers on all six beside the six-platform
 build/sign/smoke/archive matrix.
 Manual `workflow_dispatch` runs validate and upload test binaries without
 creating or modifying a GitHub Release; publication requires a pushed version tag.

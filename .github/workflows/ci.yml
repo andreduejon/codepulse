@@ -12,7 +12,36 @@ env:
 permissions:
   contents: read
 
+# A newer push to the same branch makes the older run moot: it is cancelled. Not on main and develop, where every
+# commit's checks are kept (the Release reads the tagged commit's).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
+
 jobs:
+  # The same on every runner: once is enough.
+  lint:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check (lint + format)
+        run: bun run check
+
+      - name: Check types
+        run: bun run check:types
+
   check:
     name: Check ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
@@ -39,15 +68,58 @@ jobs:
         if: ${{ endsWith(matrix.runner, '-arm') }}
         run: bun -e 'if (process.arch !== "arm64") process.exit(1)'
 
-      - name: Check (lint + format)
-        run: bun run check
-
-      - name: Check types
-        run: bun run check:types
-
       - name: Run tests
         timeout-minutes: 12
         run: bun run test
+
+  # The installer checks take longest on Windows (PowerShell started anew per case, 8 minutes on ARM64), and only the
+  # installers decide them: they run when a push or pull request changes one, and at every release (publish.yml).
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      installer: ${{ steps.diff.outputs.installer }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - id: diff
+        name: Installer files changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A new branch has no commit before it: compare with where it left main. A base that is gone (a force push)
+          # can't be compared: check.
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then BASE="$(git merge-base origin/main HEAD || true)"; fi
+          if [[ -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "installer=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE" HEAD | grep -qxE 'install\.sh|install\.ps1|scripts/test-install\.ts|\.github/workflows/ci\.yml'; then
+            echo "installer=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "installer=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  installer:
+    name: Installer ${{ matrix.runner }}
+    needs: changes
+    if: ${{ needs.changes.outputs.installer == 'true' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest, windows-11-arm]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Installer regression checks
         run: bun scripts/test-install.ts

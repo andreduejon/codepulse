@@ -15,6 +15,9 @@ export const CI_RUNNERS = [
   "windows-11-arm",
 ] as const;
 
+/** The checks a commit must pass: lint and types once, the tests on every runner. */
+export const CI_CHECKS = ["Lint and types", ...CI_RUNNERS.map(runner => `Check ${runner}`)];
+
 /** A check run as GitHub's API lists it for a commit. */
 export interface CheckRun {
   id: number;
@@ -26,7 +29,7 @@ export interface CheckRun {
 export type CiVerdict = { kind: "pass" } | { kind: "wait"; pending: string[] } | { kind: "fail"; failed: string[] };
 
 /**
- * What CI says about a commit: each runner's check by its latest attempt (a flake re-run green counts green). One that
+ * What CI says about a commit: each of its checks by its latest attempt (a flake re-run green counts green). One that
  * failed fails it; one still running or not started yet is waited for.
  */
 export function ciVerdict(runs: readonly CheckRun[]): CiVerdict {
@@ -35,13 +38,12 @@ export function ciVerdict(runs: readonly CheckRun[]): CiVerdict {
     const seen = latest.get(run.name);
     if (!seen || run.id > seen.id) latest.set(run.name, run);
   }
-  const names = CI_RUNNERS.map(runner => `Check ${runner}`);
-  const failed = names.filter(name => {
+  const failed = CI_CHECKS.filter(name => {
     const run = latest.get(name);
     return run?.status === "completed" && run.conclusion !== "success";
   });
   if (failed.length > 0) return { kind: "fail", failed };
-  const pending = names.filter(name => latest.get(name)?.status !== "completed");
+  const pending = CI_CHECKS.filter(name => latest.get(name)?.status !== "completed");
   return pending.length > 0 ? { kind: "wait", pending } : { kind: "pass" };
 }
 
@@ -72,7 +74,7 @@ if (import.meta.main) {
   for (;;) {
     const verdict = ciVerdict(await checkRuns(repository, sha, token));
     if (verdict.kind === "pass") {
-      console.log(`CI passed for ${sha} on ${CI_RUNNERS.join(", ")}.`);
+      console.log(`CI passed for ${sha}: ${CI_CHECKS.join(", ")}.`);
       break;
     }
     if (verdict.kind === "fail") {

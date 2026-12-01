@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
-import { CI_RUNNERS, ciVerdict } from "./ci-gate";
+import { CI_CHECKS, CI_RUNNERS, ciVerdict } from "./ci-gate";
 
 const run = (name: string, id: number, status: string, conclusion: string | null) => ({ id, name, status, conclusion });
-const all = (conclusion: string) =>
-  CI_RUNNERS.map((runner, index) => run(`Check ${runner}`, index + 1, "completed", conclusion));
+const all = (conclusion: string) => CI_CHECKS.map((name, index) => run(name, index + 1, "completed", conclusion));
 
 test("CI runs on every runner the release builds on: the ARM64 ones too", () => {
   expect(CI_RUNNERS).toEqual([
@@ -16,7 +15,8 @@ test("CI runs on every runner the release builds on: the ARM64 ones too", () => 
   ]);
 });
 
-test("a commit passes once every runner's check passed", () => {
+test("a commit passes once lint and types and every runner's tests passed", () => {
+  expect(CI_CHECKS).toEqual(["Lint and types", ...CI_RUNNERS.map(runner => `Check ${runner}`)]);
   expect(ciVerdict(all("success"))).toEqual({ kind: "pass" });
 });
 
@@ -25,7 +25,7 @@ test("a check still running, or one not started yet, is waited for", () => {
     each.name === "Check windows-11-arm" ? { ...each, status: "in_progress", conclusion: null } : each,
   );
   expect(ciVerdict(runs)).toEqual({ kind: "wait", pending: ["Check windows-11-arm"] });
-  expect(ciVerdict(all("success").slice(1))).toEqual({ kind: "wait", pending: ["Check ubuntu-latest"] });
+  expect(ciVerdict(all("success").slice(1))).toEqual({ kind: "wait", pending: ["Lint and types"] });
 });
 
 test("a failed check fails the release, named", () => {
@@ -48,13 +48,20 @@ test("other checks on the commit (another workflow's) don't count", () => {
   });
 });
 
-test("ci.yml checks on exactly these runners, and the release builds on exactly these", async () => {
+test("ci.yml tests and checks the installers on exactly these runners, and the release builds on exactly these", async () => {
   const workflow = (name: string) => Bun.file(`${import.meta.dir}/../.github/workflows/${name}`).text();
-  const ci = (await workflow("ci.yml"))
+  const lists = [...(await workflow("ci.yml")).matchAll(/runner: \[(.*)\]/g)].map(match =>
+    (match[1] as string).split(",").map(each => each.trim()),
+  );
+  expect(lists).toEqual([[...CI_RUNNERS], [...CI_RUNNERS]]);
+  const ci = await workflow("ci.yml");
+  expect(ci).toContain("name: Lint and types");
+  expect(ci).toMatch(/name: Check \$\{\{ matrix\.runner \}\}/);
+  const installers = (await workflow("publish.yml"))
     .match(/runner: \[(.*)\]/)?.[1]
     ?.split(",")
     .map(each => each.trim());
-  expect(ci).toEqual([...CI_RUNNERS]);
+  expect(installers).toEqual([...CI_RUNNERS]);
   const release = [...(await workflow("publish.yml")).matchAll(/^ {12}runner: (\S+)$/gm)].map(match => match[1]);
   expect(release.sort()).toEqual([...CI_RUNNERS].sort());
 });
