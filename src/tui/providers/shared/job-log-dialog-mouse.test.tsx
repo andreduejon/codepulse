@@ -802,3 +802,34 @@ test("a long log mounts the lines near the screen, and G and a search far down s
     await d.dispose();
   }
 });
+
+test("r keeps the lines and the place in them while the log loads again, then shows the newer log there", async () => {
+  const d = await renderLog("jenkins", true);
+  try {
+    const sb = d.scrollbox();
+    for (let i = 0; i < 12; i++) await d.mockMouse.scroll(sb.x + 8, sb.y + 2, "down");
+    await d.flush();
+    const top = sb.scrollTop;
+    expect(top).toBeGreaterThan(10);
+    const shown =
+      d
+        .frame()
+        .split("\n")
+        .find(row => /row-\d{3}/.test(row))
+        ?.match(/row-\d{3}/)?.[0] ?? "";
+    let resolveNewer!: (text: string) => void;
+    d.fetchLog.mockImplementationOnce(() => new Promise<string>(resolve => (resolveNewer = resolve)));
+    await d.key("r");
+    // Still loading: the lines stay, where they were, not a loading screen at the top.
+    expect(d.frame()).toContain(shown);
+    expect(sb.scrollTop).toBe(top);
+    // A running build's log has grown: the newer one shows from the same place.
+    resolveNewer(Array.from({ length: 220 }, (_, i) => `row-${String(i + 1).padStart(3, "0")}`).join("\n"));
+    await d.flush();
+    await d.flush();
+    expect(sb.scrollTop).toBe(top);
+    expect(d.frame()).toContain(shown);
+  } finally {
+    await d.dispose();
+  }
+});

@@ -25,6 +25,11 @@ All notable changes to this project will be documented in this file.
   requests, so a flaky test is fixed there instead of in extra pull requests
   into `develop` and `main`.
 
+### Fixed
+
+- A job's or build's log keeps its lines and the place in them on `r`, until
+  the newer log replaces them: it no longer jumps to the top.
+
 ## [0.22.0] - 2026-12-01
 
 ### Added

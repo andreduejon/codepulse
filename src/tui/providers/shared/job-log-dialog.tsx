@@ -174,6 +174,15 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
     );
   const [jobIndex, setJobIndex] = createSignal(initialIndex());
   const [logs, setLogs] = createSignal<Map<string, LoadedLog>>(new Map());
+  /** The jobs whose log on screen is being read again (`r`): it stays until the newer one comes. */
+  const [refreshing, setRefreshing] = createSignal<ReadonlySet<string>>(new Set());
+  const doneRefreshing = (key: string) =>
+    setRefreshing(prev => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
   const [viewMode, setViewMode] = createSignal<LogViewMode>("all");
 
   const currentJob = () => orderedJobs()[jobIndex()] ?? props.job;
@@ -203,11 +212,18 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
     // the same failed/empty log forever.
     if (cached) return;
     setLoadedLog(job.id, { raw: null, summary: [], loading: true, error: null });
+    fetchJob(job);
+  };
+  /** Downloads `job`'s log and keeps it; until it comes, what is set for the job (loading, or the lines shown) stays. */
+  const fetchJob = (job: JobLogEntry) => {
     const download = new AbortController();
     downloads.add(download);
     props
       .fetchLog(job, download.signal)
-      .finally(() => downloads.delete(download))
+      .finally(() => {
+        downloads.delete(download);
+        doneRefreshing(String(job.id));
+      })
       // An empty log is a successful, neutral result; only a failed request is an error (with its reason).
       .then(result => {
         if (download.signal.aborted) return;
@@ -231,10 +247,20 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
         });
       });
   };
-  /** `r`: fetch the current job's log again (newer output of a running job, or a retry after a failure). */
+  /**
+   * `r`: fetch the current job's log again (newer output of a running job, or a retry after a failure). A log on screen
+   * stays, and the place in it, until the newer one replaces it; a failure or an empty log loads again from the start.
+   */
   const refreshLog = () => {
-    const key = String(currentJob().id);
-    if (logs().get(key)?.loading) return;
+    const job = currentJob();
+    const key = String(job.id);
+    const shown = logs().get(key);
+    if (shown?.loading || refreshing().has(key)) return;
+    if (shown?.raw?.trim()) {
+      setRefreshing(prev => new Set(prev).add(key));
+      fetchJob(job);
+      return;
+    }
     setLogs(prev => {
       const next = new Map(prev);
       next.delete(key);
