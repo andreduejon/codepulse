@@ -1,6 +1,7 @@
 import { MouseButton, type MouseEvent } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Match, Show, Switch } from "solid-js";
+import { isDashboardProblem } from "../../core/dashboard/events";
 import { HASH_COL_WIDTH } from "../constants";
 import { useProviderModules } from "../context/provider-modules";
 import { branchColumnWidth, cutBranch } from "../dashboard/layout";
@@ -21,8 +22,9 @@ const TIME_COL_WIDTH = 7;
 /**
  * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
  * the provider, the branch, what happened, then its commit and time. On the selected row the provider is its tab's badge
- * and the branch its badge in the graph (its lane's colour); on the others both are muted words, so the marks are the
- * list's only other colour.
+ * and the branch its badge in the graph (its lane's colour); on the others both are muted words. Only a problem (a
+ * failure, a warning, a running build) keeps its colours on every row; a calm event is muted, its mark too, until it is
+ * selected.
  */
 export function DashboardView(
   props: Readonly<{
@@ -239,6 +241,7 @@ export function DashboardView(
                                 event={eventRow().event}
                                 color={active() ? providerColors(t(), "dashboard", modules).bg : undefined}
                                 bold={active()}
+                                muted={!active() && !isDashboardProblem(eventRow().event)}
                               />
                             </box>
                             <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">

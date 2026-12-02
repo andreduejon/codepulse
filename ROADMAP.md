@@ -20,10 +20,6 @@ The whole terminal front end runs on them.
 
 What v0.22.0 left open, after the upgrade above:
 
-- **Fewer colours:** passed, opened and merged events muted; only what needs attention (failed, warning, running) in
-  colour.
-- **Fewer rows:** repeats fold into one (`✓ 10 runs`), opened with Enter; failures always show.
-- **One set of marks** for the Dashboard and the provider tabs, with one legend.
 - **Narrow terminals:** two rows per event below about 50 columns for the event (commit and branch under it), and a
   narrower Branch column at 90 columns, so a scan's severity counts aren't cut.
 - **Refactoring** with more golden plays first, so `bun run demo:golden` shows that nothing changed.

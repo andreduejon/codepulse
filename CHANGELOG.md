@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- A calmer Dashboard: only what needs someone keeps its color on every row (a
+  failure, a warning, something still running). A passed run, an opened or
+  merged pull request, a cancelled build and a commit are muted, their marks
+  too, until selected.
+
 - OpenTUI 0.9.12 (from 0.6.1) and Solid 1.9.20: about 10 to 18% less process
   memory. Centred labels (side panel tabs, the menu's and help's tabs) can sit
   one column to the other side, as OpenTUI's layout now rounds the other way.

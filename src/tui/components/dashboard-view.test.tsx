@@ -583,3 +583,59 @@ test("an event's mark says what it means, its time the date and year", async () 
     await setup.dispose();
   }
 });
+
+test("what needs no one is calm: a passed, opened or cancelled event and a commit are muted, mark and text, until selected", async () => {
+  const at = (minutes: number) => NOW - minutes * 60_000;
+  const events: DashboardEvent[] = [
+    { id: "f", app: "/shop", source: "github-actions", time: at(1), status: "fail", text: "CI #812 failed", sha: SHA },
+    { id: "r", app: "/shop", source: "jenkins", time: at(2), status: "running", text: "dev #7 running", sha: SHA },
+    { id: "p", app: "/shop", source: "github-actions", time: at(3), status: "pass", text: "CI #813 passed", sha: SHA },
+    { id: "c", app: "/shop", source: "jenkins", time: at(4), status: "cancelled", text: "dev #6 aborted", sha: SHA },
+    { id: "g", app: "/shop", source: "git", time: at(5), status: null, text: "fix(cart): round totals", sha: SHA },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const themeState = createThemeState();
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={themeState}>
+        <DashboardView dashboard={dashboard} now={() => NOW} />
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 12 },
+  );
+  const theme = themeState.theme();
+  const fg = (row: string, text: string) => {
+    const y = setup
+      .captureCharFrame()
+      .split("\n")
+      .findIndex(line => line.includes(row));
+    return setup.captureSpans().lines[y]?.spans.find(span => span.text.includes(text))?.fg;
+  };
+  try {
+    await settle(setup);
+    // A problem keeps its colours: its mark, and its text in the foreground (the failure is selected: the Dashboard's).
+    expect(fg("dev #7 running", "●")).toEqual(RGBA.fromHex(theme.info));
+    expect(fg("dev #7 running", "dev #7")).toEqual(RGBA.fromHex(theme.foreground));
+    // The rest is muted, its mark too: the eye goes to what needs someone.
+    expect(fg("CI #813 passed", "✓")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(fg("CI #813 passed", "CI #813")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(fg("dev #6 aborted", "dev #6")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(fg("round totals", "fix(cart)")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    // Selected, a calm event takes its colours back, as its provider and branch take their badges.
+    dashboard.move(2);
+    await setup.flush();
+    expect(fg("CI #813 passed", "✓")).toEqual(RGBA.fromHex(theme.success));
+    expect(fg("CI #813 passed", "CI #813")).toEqual(RGBA.fromHex(theme.dashboardBg));
+    expect(fg("round totals", "fix(cart)")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+  } finally {
+    await setup.dispose();
+  }
+});
