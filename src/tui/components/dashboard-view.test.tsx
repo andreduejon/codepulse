@@ -100,14 +100,16 @@ test("a row reads Provider, Branch, Event, Commit and Time; a day starts with it
       setup.captureSpans().lines[lines.indexOf(line)]?.spans.find(each => each.text.includes(text));
     expect(span(event, "GitHub")?.bg).toEqual(RGBA.fromHex(theme.githubActionsBg));
     expect(span(event, "GitHub")?.fg).toEqual(RGBA.fromHex(theme.githubActionsFg));
-    // The others are badges too, muted: selecting a row only colours them, the row doesn't change shape.
+    // The others are muted words where the badge's text is, without a fill: a busy list stays calm.
     expect(span(commit, "Git ")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
-    expect(span(commit, "Git ")?.bg).toEqual(RGBA.fromHex(theme.backgroundElementActive));
+    for (const fill of [theme.gitBg, theme.backgroundElementActive])
+      expect(span(commit, "Git ")?.bg).not.toEqual(RGBA.fromHex(fill));
     // Its branch too is a badge, as in the graph: in its lane's color, in the accent when the graph has no lane for it.
     expect(span(event, "feature/")?.bg).toEqual(RGBA.fromHex(theme.accent));
     expect(span(event, "feature/")?.fg).toEqual(RGBA.fromHex(theme.background));
     expect(span(commit, "main")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
-    expect(span(commit, "main")?.bg).toEqual(RGBA.fromHex(theme.backgroundElementActive));
+    for (const fill of [getColorForColumn(2, theme.graphColors), theme.backgroundElementActive])
+      expect(span(commit, "main")?.bg).not.toEqual(RGBA.fromHex(fill));
     const y = lines.findIndex(line => line.includes("round totals"));
     // On the event's text: the provider and branch badges do their own thing on a click.
     const x = event.indexOf("CI #812");

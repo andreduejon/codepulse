@@ -10,8 +10,6 @@ All notable changes to this project will be documented in this file.
   failure, a warning, something still running). A passed run, an opened or
   merged pull request, a cancelled build and a commit are muted, their marks
   too, until selected.
-- A Dashboard row's provider and branch are muted badges until it is selected,
-  so a selection only colours them instead of turning words into badges.
 - A Dashboard event's provider and branch are badges you can click: the
   provider shows the event in its provider's view, as `s` does; the branch opens
   the event's Info tab. Both turn lighter under the mouse and say what a click
