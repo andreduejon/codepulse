@@ -151,6 +151,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                       onRowClick={() => actions.setDetailFocused(false)}
                       onRowOpen={props.dashboard.activateDashboard}
                       onShowIn={props.dashboard.showSelectedInGraph}
+                      onBranchClick={props.dashboard.openSelectedInfo}
                       branchLane={name => state.graphRows().find(row => row.branchName === name)?.nodeColor ?? null}
                     />
                   </box>

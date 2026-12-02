@@ -108,12 +108,14 @@ test("a row reads Provider, Branch, Event, Commit and Time; a day starts with it
     expect(span(commit, "main")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
     expect(span(commit, "main")?.bg).not.toEqual(RGBA.fromHex(getColorForColumn(2, theme.graphColors)));
     const y = lines.findIndex(line => line.includes("round totals"));
+    // On the event's text: the provider and branch badges do their own thing on a click.
+    const x = event.indexOf("CI #812");
     await setup.mockMouse.click(
-      30,
+      x,
       lines.findIndex(line => line.includes("CI #812")),
       MouseButtons.LEFT,
     );
-    await setup.mockMouse.click(30, y, MouseButtons.LEFT);
+    await setup.mockMouse.click(x, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
     await setup.flush();
     const main = setup.captureSpans().lines[y]?.spans.find(each => each.text.includes("main"));
@@ -121,7 +123,7 @@ test("a row reads Provider, Branch, Event, Commit and Time; a day starts with it
     // A click on another event than the one before only selects: the details' first row shows the event in the graph.
     expect(opened).toEqual([]);
     // A double click opens it, as Enter: its details in the compact layout, the event in the graph beside the panel.
-    await setup.mockMouse.click(30, y, MouseButtons.LEFT);
+    await setup.mockMouse.click(x, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
     expect(opened).toEqual([dashboard.cursor()]);
     // It selects no word in the event's text, as OpenTUI does under a repeated click on text.
@@ -701,6 +703,87 @@ test("an event's provider badge says and does Show in: lighter under the mouse, 
     await setup.mockMouse.click(other.x, other.y);
     expect(dashboard.selected()?.id).toBe("b");
     expect(shown).toEqual(["b"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("an event's branch badge opens its Info: lighter under the mouse, saying so, whole there when cut", async () => {
+  const events: DashboardEvent[] = [
+    {
+      id: "a",
+      app: "/shop",
+      source: "github-actions",
+      time: NOW - 60_000,
+      status: "fail",
+      text: "CI #812",
+      sha: SHA,
+      branch: "main",
+    },
+    {
+      id: "b",
+      app: "/shop",
+      source: "jenkins",
+      time: NOW - 120_000,
+      status: "pass",
+      text: "dev #6",
+      sha: SHA,
+      branch: "feature/payments-retry-with-a-really-long-branch-name",
+    },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const opened: string[] = [];
+  const themeState = createThemeState();
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={themeState}>
+        <HoverTipHost>
+          <DashboardView
+            dashboard={dashboard}
+            now={() => NOW}
+            onBranchClick={() => opened.push(dashboard.selected()?.id ?? "")}
+          />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 16, useMouse: true, enableMouseMovement: true },
+  );
+  const theme = themeState.theme();
+  const at = (row: string, text: string) => {
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes(row));
+    return { x: (lines[y]?.indexOf(text) ?? 0) + 1, y };
+  };
+  const span = (y: number, text: string) => setup.captureSpans().lines[y]?.spans.find(each => each.text.includes(text));
+  try {
+    await settle(setup);
+    const main = at("CI #812", "main");
+    await setup.mockMouse.moveTo(main.x, main.y);
+    await settle(setup);
+    expect(span(main.y, "main")?.bg).toEqual(
+      RGBA.fromHex(hoverFill(theme.accent, { foreground: theme.foreground, background: theme.background })),
+    );
+    expect(setup.captureCharFrame()).toContain("click to open the Info tab");
+    await setup.mockMouse.moveTo(0, 15);
+    await settle(setup);
+    // A cut one is whole in its tooltip, above what a click does; a muted one turns brighter.
+    const cut = at("dev #6", "feature/");
+    await setup.mockMouse.moveTo(cut.x, cut.y);
+    await settle(setup);
+    expect(span(cut.y, "feature/")?.fg).toEqual(RGBA.fromHex(theme.foreground));
+    expect(setup.captureCharFrame()).toContain("feature/payments-retry-with-a-really-long-branch-name");
+    expect(setup.captureCharFrame()).toContain("click to open the Info tab");
+    await setup.mockMouse.click(cut.x, cut.y);
+    expect(dashboard.selected()?.id).toBe("b");
+    expect(opened).toEqual(["b"]);
   } finally {
     await setup.dispose();
   }

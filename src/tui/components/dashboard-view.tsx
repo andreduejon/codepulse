@@ -16,7 +16,7 @@ import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { hoverFill } from "../utils/hover-fill";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { DashboardEventText } from "./dashboard-event-text";
-import { useCutTip, useHoverTip } from "./hover-tip";
+import { useHoverTip } from "./hover-tip";
 
 /** Width of the Time column: `09:05` and its padding. */
 const TIME_COL_WIDTH = 7;
@@ -38,19 +38,31 @@ export function DashboardView(
     onRowOpen?: () => void;
     /** A click on an event's provider badge, after it selected the event: Show in its provider, as `s`. */
     onShowIn?: () => void;
+    /** A click on an event's branch badge, after it selected the event: its Info (the commit and its branches). */
+    onBranchClick?: () => void;
     /** A branch's lane in the open repository's graph, for its badge's color; null without one (the accent). */
     branchLane?: (name: string) => number | null;
   }>,
 ) {
   const isDoubleClick = doubleClicks();
   const renderer = useRenderer();
-  /** A cut branch or event text, whole under the mouse. */
-  const cutTip = useCutTip();
   /** A time's date and year. */
   const hoverTip = useHoverTip();
   const t = useT();
-  /** The row whose provider badge is under the mouse. */
+  /** The row whose provider badge, or branch badge, is under the mouse. */
   const [providerHovered, setProviderHovered] = createSignal<number | null>(null);
+  const [branchHovered, setBranchHovered] = createSignal<number | null>(null);
+  /** A badge's click: it selects its event, then does its own thing (one click, not the row's double click). */
+  const badgeClick = (down: MouseEvent, index: number, then?: () => void) => {
+    if (down.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
+    down.preventDefault();
+    down.stopPropagation();
+    d.select(index);
+    props.onRowClick?.();
+    hoverTip(null);
+    then?.();
+    dropRepeatSelection(renderer);
+  };
   const modules = useProviderModules();
   const d = props.dashboard;
   const [hovered, setHovered] = createSignal<number | null>(null);
@@ -244,38 +256,51 @@ export function DashboardView(
                                   setProviderHovered(null);
                                   hoverTip(null);
                                 }}
-                                onMouseDown={(down: MouseEvent) => {
-                                  if (down.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-                                  // Not the row's own click too: one click shows it, no double click needed.
-                                  down.preventDefault();
-                                  down.stopPropagation();
-                                  d.select(index());
-                                  props.onRowClick?.();
-                                  hoverTip(null);
-                                  props.onShowIn?.();
-                                  dropRepeatSelection(renderer);
-                                }}
+                                onMouseDown={(down: MouseEvent) => badgeClick(down, index(), props.onShowIn)}
                               >
                                 {name()}
                               </text>
                             </box>
                             <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1} overflow="hidden">
                               {/* Its badge in the graph while selected (its lane's color, the accent when the graph has none),
-                                  else a muted word where the badge's text is. One text either way: 1000 rows stay light. */}
-                              {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut branch's tooltip. */}
+                                  else a muted word where the badge's text is. One text either way: 1000 rows stay light.
+                                  A click opens the event's Info, as a branch badge in the graph does: lighter under the
+                                  mouse (a muted word brighter), whole there when it is cut, and saying so. */}
+                              {/* biome-ignore lint/a11y/noStaticElementInteractions: the details' Info tab is a key away. */}
                               {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the branch to the keyboard. */}
                               <text
                                 wrapMode="none"
-                                fg={active() ? t().background : t().foregroundMuted}
+                                fg={
+                                  active()
+                                    ? t().background
+                                    : branchHovered() === index()
+                                      ? t().foreground
+                                      : t().foregroundMuted
+                                }
                                 bg={
                                   active() && eventRow().event.branch
-                                    ? laneFill(eventRow().event.branch ?? "")
+                                    ? branchHovered() === index()
+                                      ? hoverFill(laneFill(eventRow().event.branch ?? ""), t())
+                                      : laneFill(eventRow().event.branch ?? "")
                                     : undefined
                                 }
-                                onMouseOver={(event: MouseEvent) =>
-                                  cutTip.over(event.target, eventRow().event.branch ?? "")
-                                }
-                                onMouseOut={() => cutTip.out()}
+                                onMouseOver={(over: MouseEvent) => {
+                                  const branch = eventRow().event.branch;
+                                  if (!branch || props.mouseEnabled?.() === false) return;
+                                  setBranchHovered(index());
+                                  const cut = cutBranch(branch) !== branch;
+                                  hoverTip(over.target, {
+                                    text: cut ? branch : "",
+                                    hint: "click to open the Info tab",
+                                  });
+                                }}
+                                onMouseOut={() => {
+                                  setBranchHovered(null);
+                                  hoverTip(null);
+                                }}
+                                onMouseDown={(down: MouseEvent) => {
+                                  if (eventRow().event.branch) badgeClick(down, index(), props.onBranchClick);
+                                }}
                               >
                                 {eventRow().event.branch ? ` ${cutBranch(eventRow().event.branch ?? "")} ` : ""}
                               </text>

@@ -125,7 +125,9 @@ build's Git ref), else the branch the commit was made on.
   leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.
   The names are `git`, `github`, `jenkins`, `openshift` and `snyk`.
 - An event's provider in its row shows it in that provider's view on a click, as `s` does: under the mouse it turns
-  lighter (a muted one brighter) and says `click to show it in GitHub`.
+  lighter (a muted one brighter) and says `click to show it in GitHub`. Its branch opens the event's Info tab (the
+  commit and its branches) on a click, beside the events or in the dialog, as a branch badge in the graph does, and says
+  `click to open the Info tab`.
 - A scan shows its total and every severity in order (`1 critical · 3 high · 0 medium · 0 low`), each count in its
   severity's color. A partial scan ends in Snyk's `?`.
 - From 180 columns a side panel shows the selected event in its provider's own tab for the event's commit, as
