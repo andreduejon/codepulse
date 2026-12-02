@@ -15,6 +15,7 @@ import { formatClock, formatDateTime, formatDayLabel } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { hoverFill } from "../utils/hover-fill";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
+import { uiName } from "../utils/ui-name";
 import { DashboardEventText } from "./dashboard-event-text";
 import { useHoverTip } from "./hover-tip";
 
@@ -249,7 +250,7 @@ export function DashboardView(
                                   setProviderHovered(index());
                                   hoverTip(over.target, {
                                     text: "",
-                                    hint: `click to show it in ${eventSourceName(eventRow().event, modules)}`,
+                                    hint: `click to show it in ${uiName(eventSourceName(eventRow().event, modules))}`,
                                   });
                                 }}
                                 onMouseOut={() => {
@@ -291,7 +292,7 @@ export function DashboardView(
                                   const cut = cutBranch(branch) !== branch;
                                   hoverTip(over.target, {
                                     text: cut ? branch : "",
-                                    hint: "click to open the Info tab",
+                                    hint: `click to open the ${uiName("Info")} tab`,
                                   });
                                 }}
                                 onMouseOut={() => {

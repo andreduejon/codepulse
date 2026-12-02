@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
   provider shows the event in its provider's view, as `s` does; the branch opens
   the event's Info tab. Both turn lighter under the mouse and say what a click
   does.
+- A tooltip's `click to open the Info tab` names the screen it goes to in the
+  accent, underlined, so it reads as part of the interface.
 
 - OpenTUI 0.9.12 (from 0.6.1) and Solid 1.9.20: about 10 to 18% less process
   memory. Centred labels (side panel tabs, the menu's and help's tabs) can sit
