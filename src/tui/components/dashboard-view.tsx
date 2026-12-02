@@ -152,7 +152,7 @@ export function DashboardView(
             <box paddingLeft={2} height={1} flexShrink={0}>
               <text wrapMode="none" truncate fg={t().foregroundMuted}>
                 {d.loading()
-                  ? "reading events..."
+                  ? "reading events…"
                   : d.totalCount() > 0
                     ? // Only the mode leaves them out: a badge would hide one more, `p` goes on to most recent.
                       d.hidden().size === 0 && d.mode() === "problems only"

@@ -368,7 +368,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
           selected={cursored(filterIndex())}
           mouseEnabled={props.mouseEnabled}
           rowRef={rowRef("filter")}
-          placeholder="Enter dependency filter..."
+          placeholder="Enter dependency filter…"
         >
           <text flexShrink={0} selectable={false} fg={t().foregroundMuted} wrapMode="none">
             {filtering() ? `${packageTotals().count}/${packageTotals().total}` : packageTotals().total}

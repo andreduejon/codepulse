@@ -213,7 +213,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   // ── Repository tab items ──────────────────────────────────────────
   const lastFetchLabel = (): string => {
     // Paging in more history also sets `fetching`; only a remote fetch (`f`) counts here.
-    if (state.fetching() && !state.fetchingHistory()) return "fetching...";
+    if (state.fetching() && !state.fetchingHistory()) return "fetching…";
     const time = state.lastFetchTime();
     if (!time) return "never";
     return relativeAgeLabel(time);
@@ -238,7 +238,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "editable",
         label: "Group",
-        placeholder: "Enter group...",
+        placeholder: "Enter group…",
         get: () => repoDisplayConfig().group ?? "",
         // Empty clears it: saved as removed, not left as it was.
         set: v => persistFullConfig({ group: optionalRepoMetadataValue(v) ?? "" }),
@@ -249,7 +249,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "editable",
         label: "App name",
-        placeholder: "Enter name...",
+        placeholder: "Enter name…",
         get: () => repoDisplayConfig().appName ?? "",
         set: v => persistFullConfig({ appName: optionalRepoMetadataValue(v) ?? "" }),
         isDraftValid: isOptionalRepoMetadataValid,

@@ -138,7 +138,7 @@ test("the build's age stays put when its stages load", async () => {
   const t = await renderJenkinsTab([pipeline], new Promise<void>(resolve => (release = resolve)));
   try {
     const before = t.row("main #41");
-    expect(t.captureCharFrame()).toContain("fetching stages...");
+    expect(t.captureCharFrame()).toContain("fetching stages…");
     release();
     await t.settle();
     expect(t.row("Unit tests")).toContain("✗");

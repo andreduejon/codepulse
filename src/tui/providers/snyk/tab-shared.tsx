@@ -85,7 +85,7 @@ export function SnykControlRow(props: {
   label: string;
   /** Switches: the current option, shown as `[value]`. */
   value?: string;
-  /** Muted status after the label, e.g. `scanning...`. */
+  /** Muted status after the label, e.g. `scanning…`. */
   status?: string;
   copied?: boolean;
   /** Muted, like a provider's disabled Reload row. */

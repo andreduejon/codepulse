@@ -2,7 +2,7 @@ import { cellWidth, sliceCells, truncateCells } from "./terminal-text";
 
 /**
  * Truncates a name to at most `maxLen` characters using end truncation.
- * If the name exceeds `maxLen`, it is sliced and `…` is appended (the one truncation marker; `...` means "in progress").
+ * If the name exceeds `maxLen`, it is sliced and `…` is appended (the app's one ellipsis, as in busy text).
  *
  * Edge cases:
  *   - maxLen <= 0 : returns ""

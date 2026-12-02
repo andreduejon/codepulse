@@ -146,7 +146,7 @@ export function SnykFilterRow(props: {
             event.stopPropagation();
           }
         }}
-        placeholder={props.placeholder ?? "Enter vulnerability filter..."}
+        placeholder={props.placeholder ?? "Enter vulnerability filter…"}
         textColor={t().foreground}
         focusedTextColor={t().foreground}
         placeholderColor={t().foregroundMuted}

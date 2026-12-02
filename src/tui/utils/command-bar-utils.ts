@@ -18,11 +18,11 @@ export function filterBadgeLabel(label: string, term: string | null): string {
 export function commandBarPlaceholder(mode: CommandBarMode): string {
   switch (mode) {
     case "command":
-      return "Enter command...";
+      return "Enter command…";
     case "search":
-      return "Search commits...";
+      return "Search commits…";
     case "path":
-      return "Enter path...";
+      return "Enter path…";
     default:
       return "";
   }

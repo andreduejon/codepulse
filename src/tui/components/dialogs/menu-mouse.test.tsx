@@ -661,10 +661,10 @@ test("Last fetch says fetching only during a remote fetch, not while paging in h
   try {
     m.app.actions.setFetching(true, true);
     await m.flush();
-    expect(m.captureCharFrame()).not.toContain("fetching...");
+    expect(m.captureCharFrame()).not.toContain("fetching…");
     m.app.actions.setFetching(true);
     await m.flush();
-    expect(m.captureCharFrame()).toContain("fetching...");
+    expect(m.captureCharFrame()).toContain("fetching…");
   } finally {
     await m.dispose();
   }

@@ -317,7 +317,7 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
       lines={lines}
       state={viewState}
       searchPlaceholder={() =>
-        viewMode() === "log" ? "Search log..." : viewMode() === "events" ? "Search events..." : "Search object..."
+        viewMode() === "log" ? "Search log…" : viewMode() === "events" ? "Search events…" : "Search object…"
       }
       // Same words and order as the CI log and diff dialogs: search · view · wrap · refresh · open.
       actions={() => ({

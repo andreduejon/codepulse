@@ -26,9 +26,9 @@ describe("filterBadgeLabel", () => {
 describe("commandBarPlaceholder", () => {
   test.each([
     ["empty string in idle mode", "idle", ""],
-    ["command prompt in command mode", "command", "Enter command..."],
-    ["search prompt in search mode", "search", "Search commits..."],
-    ["path prompt in path mode", "path", "Enter path..."],
+    ["command prompt in command mode", "command", "Enter command…"],
+    ["search prompt in search mode", "search", "Search commits…"],
+    ["path prompt in path mode", "path", "Enter path…"],
   ] as const)("returns %s", (_label, mode, expected) => {
     expect(commandBarPlaceholder(mode)).toBe(expected);
   });

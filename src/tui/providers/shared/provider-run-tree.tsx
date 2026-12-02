@@ -191,7 +191,7 @@ export interface ProviderRunTreeProps<TRaw, TJobRaw> {
   jobsFinal?: (jobs: readonly ProviderTreeJob<TJobRaw>[]) => boolean;
   reloadLabel?: string;
   reloadBusy?: boolean;
-  /** Muted text after the reload label while it is busy (`fetching runs...`). */
+  /** Muted text after the reload label while it is busy (`fetching runs…`). */
   reloadBusyText?: string;
   reloadEnabled?: boolean;
   /** When false, hide the count row. Unknown must not look like zero. */

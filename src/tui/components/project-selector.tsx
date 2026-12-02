@@ -299,7 +299,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                           <input
                             focused={pathFocused()}
                             flexGrow={1}
-                            placeholder="Enter custom path..."
+                            placeholder="Enter custom path…"
                             value={pathInputValue()}
                             onInput={setPathInputValue}
                             textColor={t().foreground}

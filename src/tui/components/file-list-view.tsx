@@ -18,7 +18,7 @@ import { TotalLinesChangedRow } from "./total-lines-changed-row";
 export interface FileListViewProps {
   /** Reactive accessor returning the file list to display. */
   files: () => FileChange[];
-  /** When true, show `reading files...` instead of "No modified files". */
+  /** When true, show `reading files…` instead of "No modified files". */
   loading?: () => boolean;
   /** Commit hash (newer side) for building diff targets. */
   commitHash: () => string;

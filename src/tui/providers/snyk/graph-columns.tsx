@@ -85,7 +85,7 @@ export function snykScanLabel(scan: SnykScanResult | null): string {
 
 /**
  * Relative scan time in the date column. A partial scan adds a `?` in the warning colour (some projects failed, so
- * zero findings is not a clean result); a scan in progress for this commit says `scanning...`.
+ * zero findings is not a clean result); a scan in progress for this commit says `scanning…`.
  */
 export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning: boolean }>) {
   const t = useT();

@@ -156,7 +156,7 @@
     █                           917f7b3  perf(cart): cache price     Fetch size                                       [20]
     │                                                                Auto refresh                                     [2m]
     █─╮                         1bb16fb  Merge pull request #23      Annotation                             dev/commit-sha        ✓
-    │ │                                                              New namespace                      Enter namespace...
+    │ │                                                              New namespace                        Enter namespace…
     │ █                         0166f71  feat(i18n): add French      · shop-dev
     │ │                                                              · shop-test
     │ █─╮                       5245790  Merge branch 'main' int     · shop-prod
@@ -166,7 +166,7 @@
     │ █ │                       3ad11a2  feat(i18n): extract the     Last scan                                      0s ago
     │ │ │                                                            Token                                      SNYK_TOKEN        ✓
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Cache count                                      [20]
-    │ │ │ │                                                          New branch                        Enter new branch...
+    │ │ │ │                                                          New branch                          Enter new branch…
     │ │ │ █                     9d1b361  fix(search): ignore acc     · main
     │ │ │ │                                                          · dev
     │ │ │ █                     cce93f9  feat(search): search as

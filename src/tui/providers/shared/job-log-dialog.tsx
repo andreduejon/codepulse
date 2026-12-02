@@ -360,7 +360,7 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
       ]}
       lines={filteredLines}
       state={viewState}
-      searchPlaceholder={() => "Search log..."}
+      searchPlaceholder={() => "Search log…"}
       actions={() => ({ view: cycleViewMode, refresh: refreshLog, open: props.run.url ? openRun : undefined })}
       navigation={navigation}
       scrollKey={() => [currentJob().id, viewMode()]}

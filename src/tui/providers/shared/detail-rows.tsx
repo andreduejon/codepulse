@@ -47,7 +47,7 @@ export type DetailRowMouse = ReturnType<typeof useDetailRowMouse>;
 
 /**
  * The first row of a provider tab: `Load commit` / `Reload commit`, with muted status on the right while it works
- * (`fetching runs...`) or what it last saw (`live`). A disabled row is muted and left out of the cursor order.
+ * (`fetching runs…`) or what it last saw (`live`). A disabled row is muted and left out of the cursor order.
  */
 export function ProviderActionRow(
   props: Readonly<{

@@ -498,7 +498,7 @@ describe("provider menu consistency", () => {
     ] as const;
     for (const [items, fallback] of cases) {
       const token = editable(items, "Token");
-      expect(token.placeholder).toBe("Enter variable name...");
+      expect(token.placeholder).toBe("Enter variable name…");
       expect(token.isDraftValid?.("MY TOKEN")).toBe(false);
       expect(token.isDraftValid?.("MY_TOKEN")).toBe(true);
       token.set("  ");
@@ -535,7 +535,7 @@ test("a last fetch the clock puts in the future reads as just now, not a negativ
   expect(relativeAgeLabel(new Date(now - 3 * 3_600_000))).toBe("3h ago");
 });
 
-test("every text field in Menu → Providers has the same placeholder style, Enter … with three dots", () => {
+test("every text field in Menu → Providers has the same placeholder style: Enter …, ending in the one ellipsis", () => {
   const openShift = buildOpenShiftProviderItems({
     enabled: true,
     serverUrl: "",
@@ -551,8 +551,8 @@ test("every text field in Menu → Providers has the same placeholder style, Ent
     item.kind === "editable" ? [[item.label, item.placeholder ?? ""] as const] : [],
   );
   expect(Object.fromEntries(placeholders)).toMatchObject({
-    Server: "Enter server URL...",
-    Console: "Enter console URL...",
+    Server: "Enter server URL…",
+    Console: "Enter console URL…",
   });
-  for (const [, placeholder] of placeholders) if (placeholder) expect(placeholder).toMatch(/^Enter [^.]+\.\.\.$/);
+  for (const [, placeholder] of placeholders) if (placeholder) expect(placeholder).toMatch(/^Enter [^.…]+…$/);
 });

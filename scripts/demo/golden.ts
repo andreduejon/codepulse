@@ -279,9 +279,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...COMPACT,
       "--play",
       [
-        'click:Dashboard wait:"scan" click:"scan" enter wait:"Enter vulnerability filter..." click:"Enter vulnerability filter..." type:mqfs wait:"mqfs" shot:compact',
+        'click:Dashboard wait:"scan" click:"scan" enter wait:"Enter vulnerability filter…" click:"Enter vulnerability filter…" type:mqfs wait:"mqfs" shot:compact',
         // Wide: the side panel's filter, the same keys.
-        'esc esc esc size:230x50 click:"scan" wait:"Enter vulnerability filter..." click:"Enter vulnerability filter..." type:mqfs wait:"mqfs" shot:wide',
+        'esc esc esc size:230x50 click:"scan" wait:"Enter vulnerability filter…" click:"Enter vulnerability filter…" type:mqfs wait:"mqfs" shot:wide',
       ].join("\n"),
     ],
   },

@@ -15,6 +15,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- One ellipsis everywhere: busy text and placeholders end in `…` like cut
+  text, not `...` (`fetching runs…`, `Enter namespace…`).
 - A calmer Dashboard: only what needs someone keeps its color on every row (a
   failure, a warning, something still running). A passed run, an opened or
   merged pull request, a cancelled build and a commit are muted, their marks

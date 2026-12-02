@@ -54,7 +54,7 @@
     Snyk         dev      ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                              bf08113  09:30     Copy scan as JSON
     OpenShift    dev      ✓ build shop-api-44 complete in shop-dev                                                         bf08113  09:27
     OpenShift    main     ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                     64ddc8a  09:00     Group by                                      [severity]
-    OpenShift    main     ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                   64ddc8a  08:59     Enter vulnerability filter...                          4
+    OpenShift    main     ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                   64ddc8a  08:59     Enter vulnerability filter…                            4
     OpenShift    main     ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                                             64ddc8a  08:42
     OpenShift    main     ✓ build shop-api-43 complete in shop-dev                                                         3447db9  08:40     ▾ CRITICAL                                             1
     OpenShift    main     ! BackOff · pod shop-cache-0 in shop-test · 3 times                                              64ddc8a  08:35     └─ ▸ CVE-2022-23540                                9.1 ●

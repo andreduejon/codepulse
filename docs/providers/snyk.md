@@ -106,7 +106,7 @@ C0 H2 M0 L4
 Zero counts remain visible in muted color. Unscanned commits show placeholders.
 A click on a commit's counts opens its **Vulnerabilities** tab.
 A partial scan adds a `?` in the warning colour after its scan time (zero findings
-there is not a clean result), and a commit being scanned says `scanning...`. The **Vulnerabilities** tab lists findings by severity, dependency, installed version, and fixed version when available. Stashes appear only in the Git view.
+there is not a clean result), and a commit being scanned says `scanning…`. The **Vulnerabilities** tab lists findings by severity, dependency, installed version, and fixed version when available. Stashes appear only in the Git view.
 
 For multi-project repositories, Codepulse keeps successful project results when
 another project fails and labels the result with the failed project count. Snyk
@@ -302,7 +302,7 @@ bar.
 Below the scan action, each tab shows its Copy, Group by (and Scope) and filter
 rows only when it has something to browse: Dependencies when a supported project
 was found, Vulnerabilities when the scan has findings. Otherwise only the scan
-action remains. Both filters use a placeholder-only input: **Enter dependency filter...** or **Enter vulnerability filter...**.
+action remains. Both filters use a placeholder-only input: **Enter dependency filter…** or **Enter vulnerability filter…**.
 Unscanned commits do not show a filter. Click the input or select its row with
 **Up/Down** to type immediately. **Enter/Esc** stops editing without clearing the
 filter; **Esc** again clears it. Leaving and reselecting the row automatically

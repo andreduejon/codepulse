@@ -500,7 +500,7 @@ test("all non-idle modes add a focused inline input above the spaced rows; group
     await setup.flush();
     expect(inputs()).toHaveLength(1);
     expect(inputs()[0]?.focused).toBe(true);
-    expect(lineWith("Enter command...")).toBe(1);
+    expect(lineWith("Enter command…")).toBe(1);
     expect(lines()[1]).toContain(":");
     expect(lineWith("Git")).toBe(3);
     expect(lineWith("normal")).toBe(5);
