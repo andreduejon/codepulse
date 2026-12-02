@@ -49,6 +49,8 @@ export interface Theme {
   snykBg: string;
   openShiftFg: string;
   openShiftBg: string;
+  sonarFg: string;
+  sonarBg: string;
   dashboardFg: string;
   dashboardBg: string;
 }
@@ -67,6 +69,8 @@ export const PROVIDER_THEME_COLORS = {
   snykFg: "background",
   openShiftBg: "accent",
   openShiftFg: "background",
+  sonarBg: "accent",
+  sonarFg: "background",
 } as const satisfies Partial<Record<keyof Theme, keyof Theme>>;
 
 export interface CustomTheme {

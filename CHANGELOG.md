@@ -20,6 +20,12 @@ All notable changes to this project will be documented in this file.
   projects, modes, the Dashboard's providers and the hidden projects' counts.
 - The theme OpenCode Original is now Codepulse Original, and the default for a
   new setup. Its old ID still names it; a setup that saved a theme keeps it.
+- Every predefined theme is readable and tells apart what it must, checked by
+  a test (WCAG 2 contrast, CIEDE2000 colour difference): providers that shared a
+  colour (Git and Snyk in six themes) have their own, unreadable badges and
+  selected rows read, dimmed badges show, neighbouring graph lanes differ. Each
+  keeps its palette: a colour only got lighter or darker, or another of the
+  theme's own. A Sonar colour pair is ready for the Sonar provider.
 
 - OpenTUI 0.9.12 (from 0.6.1) and Solid 1.9.20: about 10 to 18% less process
   memory. Centred labels (side panel tabs, the menu's and help's tabs) can sit
