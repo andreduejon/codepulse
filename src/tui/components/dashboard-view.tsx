@@ -24,7 +24,8 @@ const TIME_COL_WIDTH = 7;
 /**
  * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
  * the provider, the branch, what happened, then its commit and time. On the selected row the provider is its tab's badge
- * and the branch its badge in the graph (its lane's colour); on the others both are muted words. Only a problem (a
+ * and the branch its badge in the graph (its lane's colour); on the others both are muted badges, so a selection only
+ * colours them. Only a problem (a
  * failure, a warning, a running build) keeps its colours on every row; a calm event is muted, its mark too, until it is
  * selected.
  */
@@ -223,9 +224,9 @@ export function DashboardView(
                         const name = () => ` ${eventSourceName(eventRow().event, modules)} `;
                         return (
                           <>
-                            {/* Its tab's badge: in its colour while selected, else a muted word (its text where the badge's is). */}
+                            {/* Its tab's badge: in its colour while selected, else muted (grey), so a selection only colours it. */}
                             <box flexShrink={0} width={providerWidth()} paddingLeft={1} overflow="hidden">
-                              {/* Under the mouse it lightens as a clickable badge does (a muted word brightens) and says what a
+                              {/* Under the mouse it lightens as a clickable badge does (a muted one, its text brighter) and says what a
                                   click does: the event in its provider's view, as `s`. */}
                               {/* biome-ignore lint/a11y/noStaticElementInteractions: `s` does the same from the keyboard. */}
                               {/* biome-ignore lint/a11y/useKeyWithMouseEvents: `s` does the same from the keyboard. */}
@@ -243,7 +244,7 @@ export function DashboardView(
                                     ? providerHovered() === index()
                                       ? hoverFill(colors().bg, t())
                                       : colors().bg
-                                    : undefined
+                                    : t().backgroundElementActive
                                 }
                                 onMouseOver={(over: MouseEvent) => {
                                   if (props.mouseEnabled?.() === false) return;
@@ -264,9 +265,9 @@ export function DashboardView(
                             </box>
                             <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1} overflow="hidden">
                               {/* Its badge in the graph while selected (its lane's color, the accent when the graph has none),
-                                  else a muted word where the badge's text is. One text either way: 1000 rows stay light.
+                                  else muted (grey), so a selection only colours it. One text either way: 1000 rows stay light.
                                   A click opens the event's Info, as a branch badge in the graph does: lighter under the
-                                  mouse (a muted word brighter), whole there when it is cut, and saying so. */}
+                                  mouse (a muted one, its text brighter), whole there when it is cut, and saying so. */}
                               {/* biome-ignore lint/a11y/noStaticElementInteractions: the details' Info tab is a key away. */}
                               {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the branch to the keyboard. */}
                               <text
@@ -279,11 +280,13 @@ export function DashboardView(
                                       : t().foregroundMuted
                                 }
                                 bg={
-                                  active() && eventRow().event.branch
-                                    ? branchHovered() === index()
-                                      ? hoverFill(laneFill(eventRow().event.branch ?? ""), t())
-                                      : laneFill(eventRow().event.branch ?? "")
-                                    : undefined
+                                  !eventRow().event.branch
+                                    ? undefined
+                                    : active()
+                                      ? branchHovered() === index()
+                                        ? hoverFill(laneFill(eventRow().event.branch ?? ""), t())
+                                        : laneFill(eventRow().event.branch ?? "")
+                                      : t().backgroundElementActive
                                 }
                                 onMouseOver={(over: MouseEvent) => {
                                   const branch = eventRow().event.branch;
