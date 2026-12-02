@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
   failure, a warning, something still running). A passed run, an opened or
   merged pull request, a cancelled build and a commit are muted, their marks
   too, until selected.
+- A Dashboard event's provider is a badge you can click: it shows the event in
+  its provider's view, as `s` does, turns lighter under the mouse and says so.
 
 - OpenTUI 0.9.12 (from 0.6.1) and Solid 1.9.20: about 10 to 18% less process
   memory. Centred labels (side panel tabs, the menu's and help's tabs) can sit

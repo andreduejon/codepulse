@@ -9,6 +9,7 @@ import { createThemeState, ThemeContext } from "../context/theme";
 import { useDashboard } from "../dashboard/use-dashboard";
 import { getColorForColumn } from "../graph/render";
 import * as dates from "../utils/date";
+import { hoverFill } from "../utils/hover-fill";
 import { DashboardView } from "./dashboard-view";
 import { HoverTipHost } from "./hover-tip";
 
@@ -635,6 +636,71 @@ test("what needs no one is calm: a passed, opened or cancelled event and a commi
     expect(fg("CI #813 passed", "✓")).toEqual(RGBA.fromHex(theme.success));
     expect(fg("CI #813 passed", "CI #813")).toEqual(RGBA.fromHex(theme.dashboardBg));
     expect(fg("round totals", "fix(cart)")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("an event's provider badge says and does Show in: lighter under the mouse, a click selects the event and shows it", async () => {
+  const events: DashboardEvent[] = [
+    { id: "a", app: "/shop", source: "github-actions", time: NOW - 60_000, status: "fail", text: "CI #812", sha: SHA },
+    { id: "b", app: "/shop", source: "jenkins", time: NOW - 120_000, status: "pass", text: "dev #6", sha: SHA },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const shown: string[] = [];
+  const themeState = createThemeState();
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={themeState}>
+        <HoverTipHost>
+          <DashboardView
+            dashboard={dashboard}
+            now={() => NOW}
+            onShowIn={() => shown.push(dashboard.selected()?.id ?? "")}
+          />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 16, useMouse: true, enableMouseMovement: true },
+  );
+  const theme = themeState.theme();
+  const at = (row: string, text: string) => {
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes(row));
+    return { x: (lines[y]?.indexOf(text) ?? 0) + 1, y };
+  };
+  const span = (y: number, text: string) => setup.captureSpans().lines[y]?.spans.find(each => each.text.includes(text));
+  try {
+    await settle(setup);
+    // The selected row's badge: its colour 20% lighter under the mouse, and what a click does.
+    const selected = at("CI #812", "GitHub");
+    await setup.mockMouse.moveTo(selected.x, selected.y);
+    await settle(setup);
+    expect(span(selected.y, "GitHub")?.bg).toEqual(
+      RGBA.fromHex(hoverFill(theme.githubActionsBg, { foreground: theme.foreground, background: theme.background })),
+    );
+    expect(setup.captureCharFrame()).toContain("click to show it in GitHub");
+    // Another row's muted word turns brighter, as a muted badge's text does. (Off the first one: its tooltip covers it.)
+    await setup.mockMouse.moveTo(0, 15);
+    await settle(setup);
+    expect(span(selected.y, "GitHub")?.bg).toEqual(RGBA.fromHex(theme.githubActionsBg));
+    const other = at("dev #6", "Jenkins");
+    await setup.mockMouse.moveTo(other.x, other.y);
+    await settle(setup);
+    expect(span(other.y, "Jenkins")?.fg).toEqual(RGBA.fromHex(theme.foreground));
+    expect(setup.captureCharFrame()).toContain("click to show it in Jenkins");
+    // A click selects that event and shows it in its provider, as `s` does: one click, not a double click.
+    await setup.mockMouse.click(other.x, other.y);
+    expect(dashboard.selected()?.id).toBe("b");
+    expect(shown).toEqual(["b"]);
   } finally {
     await setup.dispose();
   }

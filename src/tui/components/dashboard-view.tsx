@@ -13,6 +13,7 @@ import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import { formatClock, formatDateTime, formatDayLabel } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
+import { hoverFill } from "../utils/hover-fill";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { DashboardEventText } from "./dashboard-event-text";
 import { useCutTip, useHoverTip } from "./hover-tip";
@@ -35,6 +36,8 @@ export function DashboardView(
     onRowClick?: () => void;
     /** A double click on an event, after it selected it: as Enter. */
     onRowOpen?: () => void;
+    /** A click on an event's provider badge, after it selected the event: Show in its provider, as `s`. */
+    onShowIn?: () => void;
     /** A branch's lane in the open repository's graph, for its badge's color; null without one (the accent). */
     branchLane?: (name: string) => number | null;
   }>,
@@ -46,6 +49,8 @@ export function DashboardView(
   /** A time's date and year. */
   const hoverTip = useHoverTip();
   const t = useT();
+  /** The row whose provider badge is under the mouse. */
+  const [providerHovered, setProviderHovered] = createSignal<number | null>(null);
   const modules = useProviderModules();
   const d = props.dashboard;
   const [hovered, setHovered] = createSignal<number | null>(null);
@@ -207,10 +212,49 @@ export function DashboardView(
                           <>
                             {/* Its tab's badge: in its colour while selected, else a muted word (its text where the badge's is). */}
                             <box flexShrink={0} width={providerWidth()} paddingLeft={1} overflow="hidden">
+                              {/* Under the mouse it lightens as a clickable badge does (a muted word brightens) and says what a
+                                  click does: the event in its provider's view, as `s`. */}
+                              {/* biome-ignore lint/a11y/noStaticElementInteractions: `s` does the same from the keyboard. */}
+                              {/* biome-ignore lint/a11y/useKeyWithMouseEvents: `s` does the same from the keyboard. */}
                               <text
                                 wrapMode="none"
-                                fg={active() ? colors().fg : t().foregroundMuted}
-                                bg={active() ? colors().bg : undefined}
+                                fg={
+                                  active()
+                                    ? colors().fg
+                                    : providerHovered() === index()
+                                      ? t().foreground
+                                      : t().foregroundMuted
+                                }
+                                bg={
+                                  active()
+                                    ? providerHovered() === index()
+                                      ? hoverFill(colors().bg, t())
+                                      : colors().bg
+                                    : undefined
+                                }
+                                onMouseOver={(over: MouseEvent) => {
+                                  if (props.mouseEnabled?.() === false) return;
+                                  setProviderHovered(index());
+                                  hoverTip(over.target, {
+                                    text: "",
+                                    hint: `click to show it in ${eventSourceName(eventRow().event, modules)}`,
+                                  });
+                                }}
+                                onMouseOut={() => {
+                                  setProviderHovered(null);
+                                  hoverTip(null);
+                                }}
+                                onMouseDown={(down: MouseEvent) => {
+                                  if (down.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
+                                  // Not the row's own click too: one click shows it, no double click needed.
+                                  down.preventDefault();
+                                  down.stopPropagation();
+                                  d.select(index());
+                                  props.onRowClick?.();
+                                  hoverTip(null);
+                                  props.onShowIn?.();
+                                  dropRepeatSelection(renderer);
+                                }}
                               >
                                 {name()}
                               </text>
