@@ -1,15 +1,16 @@
 import { type Accessor, createContext, createSignal, useContext } from "solid-js";
 import { addDebugEvent } from "../../core/debug-events";
+import { DEFAULT_THEME } from "../../core/settings/config";
 import {
   ayuDark,
   catppuccinMocha,
+  codepulseOriginal,
   dracula,
   gruvbox,
   monokai,
   nord,
   oliveGarden,
   oneDark,
-  openCodeOriginal,
   rosePine,
   synthwave,
   tokyoNight,
@@ -76,7 +77,7 @@ export interface CustomTheme {
 }
 
 export const themes: Record<string, Theme> = {
-  "open-code-original": openCodeOriginal,
+  "codepulse-original": codepulseOriginal,
   "catppuccin-mocha": catppuccinMocha,
   "tokyo-night": tokyoNight,
   dracula: dracula,
@@ -92,6 +93,12 @@ export const themes: Record<string, Theme> = {
 
 export const themeNames = Object.keys(themes);
 
+/** Ids a theme had before, as saved settings and custom themes' `base` may still name it. */
+const RENAMED_THEMES: Readonly<Record<string, string>> = { "open-code-original": "codepulse-original" };
+/** A theme id as it is now: a renamed one's new id, any other as it is. */
+export const currentThemeId = (id: string): string =>
+  (Object.hasOwn(RENAMED_THEMES, id) ? RENAMED_THEMES[id] : id) ?? id;
+
 const ThemeContext = createContext<{
   theme: Accessor<Theme>;
   setTheme: (name: string) => void;
@@ -100,13 +107,14 @@ const ThemeContext = createContext<{
   customThemes: readonly CustomTheme[];
 }>();
 
-export function createThemeState(initialTheme: string = "catppuccin-mocha", customThemes: readonly CustomTheme[] = []) {
+export function createThemeState(initialTheme: string = DEFAULT_THEME, customThemes: readonly CustomTheme[] = []) {
   const registry = { ...themes, ...Object.fromEntries(customThemes.map(custom => [custom.id, custom.theme])) };
-  const initialName = Object.hasOwn(registry, initialTheme) ? initialTheme : "catppuccin-mocha";
-  if (initialName !== initialTheme) {
+  const wanted = currentThemeId(initialTheme);
+  const initialName = Object.hasOwn(registry, wanted) ? wanted : DEFAULT_THEME;
+  if (initialName !== wanted) {
     addDebugEvent({
       source: "error",
-      message: `Theme ${JSON.stringify(initialTheme)} unavailable; using Catppuccin Mocha`,
+      message: `Theme ${JSON.stringify(initialTheme)} unavailable; using ${themes[DEFAULT_THEME]?.name ?? DEFAULT_THEME}`,
     });
   }
   const [themeName, setThemeName] = createSignal(initialName);
@@ -115,7 +123,8 @@ export function createThemeState(initialTheme: string = "catppuccin-mocha", cust
   return {
     theme,
     setTheme: (name: string) => {
-      if (Object.hasOwn(registry, name)) setThemeName(name);
+      const id = currentThemeId(name);
+      if (Object.hasOwn(registry, id)) setThemeName(id);
     },
     themeName,
     themes: registry,

@@ -647,7 +647,7 @@ describe("mergeOptions", () => {
       branch: undefined,
       all: true,
       maxCount: DEFAULT_MAX_COUNT,
-      themeName: "catppuccin-mocha",
+      themeName: "codepulse-original",
       autoRefreshInterval: DEFAULT_AUTO_REFRESH_INTERVAL,
       autoFetchInterval: 0,
     });
@@ -717,9 +717,9 @@ describe("mergeOptions", () => {
     expect(result.autoFetchInterval).toBe(0);
   });
 
-  test("default theme is catppuccin-mocha", () => {
+  test("default theme is codepulse-original", () => {
     const result = mergeOptions({ repoPath: "/repo" }, {});
-    expect(result.themeName).toBe("catppuccin-mocha");
+    expect(result.themeName).toBe("codepulse-original");
   });
 
   test("default maxCount is DEFAULT_MAX_COUNT", () => {

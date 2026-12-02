@@ -6,6 +6,7 @@ import { buildGraph } from "../../core/git/graph";
 import { getMaxGraphColumns } from "../../core/git/graph-viewport";
 import type { Commit } from "../../core/git/types";
 import type { GraphBadge, GraphStatusCounts } from "../../core/provider-model";
+import { DEFAULT_THEME } from "../../core/settings/config";
 import { testRender } from "../../testing/render";
 import { eventually, pause, settle, waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
@@ -82,7 +83,7 @@ test("graph wheel preserves selection; left click selects; modal blocks mouse", 
     await setup.mockMouse.moveTo(30, 2);
     await setup.renderOnce();
     const hovered = subjectSpan(2);
-    expect(hovered?.bg).toEqual(RGBA.fromHex(themes["catppuccin-mocha"].backgroundElement));
+    expect(hovered?.bg).toEqual(RGBA.fromHex(themes[DEFAULT_THEME].backgroundElement));
     expect(hovered?.fg).toEqual(beforeHover?.fg);
     expect(hovered?.attributes).toBe(beforeHover?.attributes);
     expect(app.state.selectedCommit()).toBe(selected);
@@ -841,7 +842,7 @@ test("refs and the provider's names each show at most three badges, then a +N in
     expect(lines()[y + 4]).toContain("│ click to open the Info tab │");
     // The row stays hovered under its badge.
     expect(spans().find(span => span.text.includes("Visible"))?.bg).toEqual(
-      RGBA.fromHex(themes["catppuccin-mocha"].backgroundElement),
+      RGBA.fromHex(themes[DEFAULT_THEME].backgroundElement),
     );
     await setup.mockMouse.moveTo(0, 0);
     await setup.renderOnce();

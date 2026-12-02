@@ -7,8 +7,8 @@
  */
 import type { Theme } from "./theme";
 
-export const openCodeOriginal: Theme = {
-  name: "OpenCode Original",
+export const codepulseOriginal: Theme = {
+  name: "Codepulse Original",
   background: "#1c1c1e",
   backgroundPanel: "#161617",
   backgroundElement: "#252529",

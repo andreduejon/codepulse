@@ -11,8 +11,8 @@ Open `:theme` to browse the Predefined and Custom sections.
 
 | Name | ID |
 |------|----|
-| Catppuccin Mocha (default) | `catppuccin-mocha` |
-| OpenCode Original | `open-code-original` |
+| Codepulse Original (default) | `codepulse-original` |
+| Catppuccin Mocha | `catppuccin-mocha` |
 | Tokyo Night | `tokyo-night` |
 | Dracula | `dracula` |
 | Nord | `nord` |
@@ -23,6 +23,9 @@ Open `:theme` to browse the Predefined and Custom sections.
 | Synthwave '84 | `synthwave` |
 | Rosé Pine | `rose-pine` |
 | Olive Garden | `olive-garden` |
+
+Codepulse Original was called OpenCode Original (`open-code-original`): a setting or a custom theme's `base` that
+names the old ID gets it. A new setup starts with it; one that saved a theme keeps it.
 
 ## Custom themes
 

@@ -18,6 +18,8 @@ All notable changes to this project will be documented in this file.
   accent, underlined, so it reads as part of the interface.
 - The bar's clickable badges say what a click does under the mouse: views,
   projects, modes, the Dashboard's providers and the hidden projects' counts.
+- The theme OpenCode Original is now Codepulse Original, and the default for a
+  new setup. Its old ID still names it; a setup that saved a theme keeps it.
 
 - OpenTUI 0.9.12 (from 0.6.1) and Solid 1.9.20: about 10 to 18% less process
   memory. Centred labels (side panel tabs, the menu's and help's tabs) can sit

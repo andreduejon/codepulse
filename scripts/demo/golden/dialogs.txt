@@ -29,7 +29,7 @@
     │ │ │ █                     9d1b361  fix(search): ignore acc     Inspect cache
     │ │ │ │
     │ │ │ █                     cce93f9  feat(search): search as     Preferences
-    │ │ │ │                                                          Color theme                          Catppuccin Mocha
+    │ │ │ │                                                          Color theme                        Codepulse Original
     │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Start in                                        [Git]
     │ │ │ │ │                                                        Page size                                       [200]
     │ │ │ █ │                   a89a18f  feat(search): highlight     Show all branches                                [on]
@@ -198,8 +198,8 @@
     │                                                                Color theme                                          esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              Predefined
-    █─╯                         64ddc8a  feat(payments): retry f     OpenCode Original
-    │                                                                Catppuccin Mocha                                             ✓
+    █─╯                         64ddc8a  feat(payments): retry f     Codepulse Original                                           ✓
+    │                                                                Catppuccin Mocha
     █                           917f7b3  perf(cart): cache price     Tokyo Night
     │                                                                Dracula
     █─╮                         1bb16fb  Merge pull request #23      Nord

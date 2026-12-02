@@ -6,6 +6,7 @@ import type { DashboardMode } from "../../core/dashboard-settings";
 import { buildGraph } from "../../core/git/graph";
 import { UNCOMMITTED_HASH } from "../../core/git/types";
 import type { KnownRepoInfo } from "../../core/settings/config";
+import { DEFAULT_THEME } from "../../core/settings/config";
 import { testRender } from "../../testing/render";
 import type { CommandBarMode } from "../app/ui-state";
 import { AppStateContext, createAppState } from "../context/state";
@@ -76,7 +77,7 @@ test("provider badges switch directly; panel width switches between two and thre
     await setup.mockMouse.moveTo(x, providersLine);
     await setup.flush();
     expect(providerSpan()?.fg).not.toEqual(muted?.fg);
-    expect(providerSpan()?.fg).toEqual(RGBA.fromHex(themes["catppuccin-mocha"].foreground));
+    expect(providerSpan()?.fg).toEqual(RGBA.fromHex(themes[DEFAULT_THEME].foreground));
     expect(providerSpan()?.bg).toEqual(muted?.bg);
     expect(app.state.activeProviderView()).toBe("git");
     await setup.mockMouse.click(x, providersLine, MouseButtons.RIGHT);
@@ -85,8 +86,8 @@ test("provider badges switch directly; panel width switches between two and thre
     expect(app.state.activeProviderView()).toBe("github-actions");
     await setup.flush();
     // The selected provider is filled in its own color, like the selected project: it decides the whole view.
-    expect(providerSpan()?.fg).toEqual(RGBA.fromHex(themes["catppuccin-mocha"].githubActionsFg));
-    expect(providerSpan()?.bg).toEqual(RGBA.fromHex(themes["catppuccin-mocha"].githubActionsBg));
+    expect(providerSpan()?.fg).toEqual(RGBA.fromHex(themes[DEFAULT_THEME].githubActionsFg));
+    expect(providerSpan()?.bg).toEqual(RGBA.fromHex(themes[DEFAULT_THEME].githubActionsBg));
     setMouseEnabled(false);
     await setup.mockMouse.click(lines()[providersLine].indexOf("Jenkins") + 2, providersLine);
     expect(app.state.activeProviderView()).toBe("github-actions");
@@ -681,7 +682,7 @@ test("on the dashboard: its modes take the Git modes' place, its provider badges
     { path: "/repo/shop", group: "demo", appName: "shop" },
     { path: "/repo/web", group: "demo", appName: "shop-web" },
   ]);
-  const theme = themes["catppuccin-mocha"];
+  const theme = themes[DEFAULT_THEME];
   const badge = (line: number, label: string) =>
     setup
       .captureSpans()

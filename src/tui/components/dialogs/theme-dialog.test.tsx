@@ -311,7 +311,7 @@ test("long custom names preserve markers and long IDs wrap within details metada
 });
 
 test("theme footer select hover is text-only and only left-click saves without closing", async () => {
-  const theme = createThemeState();
+  const theme = createThemeState("catppuccin-mocha");
   const originalTheme = theme.themeName();
   const [open, setOpen] = createSignal(true);
   const onClose = mock(() => setOpen(false));
@@ -416,7 +416,7 @@ test("theme footer select hover is text-only and only left-click saves without c
 });
 
 test("hover only highlights, click and Enter save without closing, close discards preview, wheel only scrolls", async () => {
-  const theme = createThemeState(undefined, [derivedTheme]);
+  const theme = createThemeState("catppuccin-mocha", [derivedTheme]);
   const originalTheme = theme.themeName();
   const onSelect = mock((_name: string) => {});
   const [open, setOpen] = createSignal(true);
@@ -561,7 +561,7 @@ test("hover only highlights, click and Enter save without closing, close discard
 });
 
 test.each(["escape", "click"])("%s close restores the original theme when no preview was saved", async close => {
-  const theme = createThemeState();
+  const theme = createThemeState("catppuccin-mocha");
   const originalTheme = theme.themeName();
   const onSelect = mock((_name: string) => {});
   const [open, setOpen] = createSignal(true);
@@ -599,7 +599,7 @@ test.each(["escape", "click"])("%s close restores the original theme when no pre
 });
 
 test("picker and details share capped terminal-clamped dimensions and preserve preview on d toggle", async () => {
-  const theme = createThemeState();
+  const theme = createThemeState("catppuccin-mocha");
   const onSelect = mock((_name: string) => {});
   const setup = await testRender(
     () => (
@@ -663,7 +663,7 @@ test("picker and details share capped terminal-clamped dimensions and preserve p
 });
 
 test("details replace theme list without resizing, pin predefined metadata, and restore selection on toggle", async () => {
-  const theme = createThemeState();
+  const theme = createThemeState("catppuccin-mocha");
   const onSelect = mock((_name: string) => {});
   const [open, setOpen] = createSignal(true);
   const setup = await testRender(
