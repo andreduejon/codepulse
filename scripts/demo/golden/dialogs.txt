@@ -18,22 +18,22 @@
     │ │                                                              Path
     │ █                         0166f71  feat(i18n): add French      <demo folder>/home/code/shop
     │ │
-    │ █─╮                       5245790  Merge branch 'main' int     Git
-    │ │ │                                                            Version                                 git <version>        ✓
-    │ █ │                       484821c  feat(i18n): add German
-    │ │ │                                                            Labels
-    │ █ │                       3ad11a2  feat(i18n): extract the     Group                                            demo
-    │ │ │                                                            App name                                         shop
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
-    │ │ │ │                                                          Actions
-    │ │ │ █                     9d1b361  fix(search): ignore acc     Fetch remote                                  12m ago        f
-    │ │ │ │                                                          Fast-forward                                            ctrl+f
-    │ │ │ █                     cce93f9  feat(search): search as     Switch repository
-    │ │ │ │                                                          Inspect cache
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' int
-    │ │ │ │ │                                                        Preferences
-    │ │ │ █ │                   a89a18f  feat(search): highlight     Color theme                        Codepulse Original
-    │ │ │ │ │                                                        Start in                                        [Git]
+    │ █─╮                       5245790  Merge branch 'main' int     Labels
+    │ │ │                                                            Group                                            demo
+    │ █ │                       484821c  feat(i18n): add German      App name                                         shop
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the     Actions
+    │ │ │                                                            Fetch remote                                  12m ago        f
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Fast-forward                                            ctrl+f
+    │ │ │ │                                                          Switch repository
+    │ │ │ █                     9d1b361  fix(search): ignore acc     Inspect cache
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as     Preferences
+    │ │ │ │                                                          Color theme                        Codepulse Original
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Start in                                        [Git]
+    │ │ │ │ │                                                        Page size                                       [200]
+    │ │ │ █ │                   a89a18f  feat(search): highlight     Show all branches                                [on]
+    │ │ │ │ │                                                        Auto refresh                                    [30s]
     │ │ │ █ │                   52defc5  feat(search): rank resu
                                                                                          enter copy · ←/→ switch tab · ↑/↓ navigate
   │
@@ -106,30 +106,30 @@
     │ │                                                              ──────────────────────────────────────────────────────────────
     █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
-    █                           917f7b3  perf(cart): cache price     Dashboard
-    │                                                                Enabled                                          [on]
-    █─╮                         1bb16fb  Merge pull request #23      Time window                                      [7d]
-    │ │
-    │ █                         0166f71  feat(i18n): add French      GitHub
-    │ │                                                              Enabled                                          [on]
-    │ █─╮                       5245790  Merge branch 'main' int     Last refresh                                   0s ago
-    │ │ │                                                            Token                                    GITHUB_TOKEN        ✓
-    │ █ │                       484821c  feat(i18n): add German      Host                                       github.com        ✓
-    │ │ │                                                            Allow host                                       [on]
-    │ █ │                       3ad11a2  feat(i18n): extract the     Cache count                                      [20]
-    │ │ │                                                            Fetch size                                       [20]
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Auto refresh                                     [2m]
+    █                           917f7b3  perf(cart): cache price     Requirements
+    │                                                                Git                                     git <version>        ✓
+    █─╮                         1bb16fb  Merge pull request #23      Snyk CLI      Snyk                      snyk 1.1300.0        ✓
+    │ │                                                              Java          Snyk: pom.xml, build.gradle                    –
+    │ █                         0166f71  feat(i18n): add French      Maven         Snyk: pom.xml                                  –
+    │ │                                                              Gradle        Snyk: build.gradle                             –
+    │ █─╮                       5245790  Merge branch 'main' int     Bun           Snyk: bun.lock                                 –
+    │ │ │                                                            Go            Snyk: go.mod                                   –
+    │ █ │                       484821c  feat(i18n): add German      npm or pnpm   Snyk: override hints        pnpm 10.0.0        ✓
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the     Dashboard
+    │ │ │                                                            Enabled                                          [on]
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Time window                                      [7d]
     │ │ │ │
-    │ │ │ █                     9d1b361  fix(search): ignore acc     Jenkins
+    │ │ │ █                     9d1b361  fix(search): ignore acc     GitHub
     │ │ │ │                                                          Enabled                                          [on]
     │ │ │ █                     cce93f9  feat(search): search as     Last refresh                                   0s ago
-    │ │ │ │                                                          Username                                         demo        ✓
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Token                                   JENKINS_TOKEN        ✓
-    │ │ │ │ │                                                        Cache count                                      [20]
-    │ │ │ █ │                   a89a18f  feat(search): highlight     Fetch size                                       [20]
-    │ │ │ │ │                                                        Auto refresh                                     [2m]
+    │ │ │ │                                                          Token                                    GITHUB_TOKEN        ✓
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Host                                       github.com        ✓
+    │ │ │ │ │                                                        Allow host                                       [on]
+    │ │ │ █ │                   a89a18f  feat(search): highlight     Cache count                                      [20]
+    │ │ │ │ │                                                        Fetch size                                       [20]
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                       enter toggle · ←/→ switch tab · ↑/↓ navigate
+                                                                                  enter check again · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
   │

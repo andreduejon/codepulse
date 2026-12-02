@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { RGBA } from "@opentui/core";
 import { createSignal } from "solid-js";
 import * as config from "../../../adapters/settings/config";
 import * as configWrite from "../../../adapters/settings/config-write";
@@ -22,7 +23,7 @@ const FOUND: Partial<Record<ToolId, ToolCheck>> = {
   maven: { found: true, version: "mvnw" },
 };
 
-async function renderMenu(height: number) {
+async function renderMenu(height: number, snykEnabled = true) {
   const write = spyOn(configWrite, "writeConfig").mockReturnValue(true);
   const read = spyOn(config, "getRepoDisplayConfig").mockReturnValue({});
   const checked: ToolId[] = [];
@@ -35,7 +36,7 @@ async function renderMenu(height: number) {
     },
   };
   const [snyk] = createSignal<SnykSettings>({
-    enabled: true,
+    enabled: snykEnabled,
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
     maxCachedScans: 20,
@@ -77,47 +78,58 @@ async function renderMenu(height: number) {
   return { setup, checked, restore };
 }
 
-test("the menu shows what this machine has of what codepulse needs: Git, and what Snyk needs for this repository", async () => {
+test("Providers starts with the requirements: Git, then every tool Snyk can need, what this repository doesn't muted", async () => {
   const { setup, checked, restore } = await renderMenu(60);
   try {
-    // Repository: Git, its version found.
-    const repository = await waitForFrame(setup, "git 2.52.0");
-    expect(repository).toMatch(/Version\s+git 2\.52\.0\s+✓/);
-    // Providers: below Snyk's settings, the CLI and what a pom.xml needs (no Node: Snyk reads npm lockfiles itself).
+    // Not in Repository any more: one place for what codepulse needs.
+    await settle(setup);
+    expect(setup.captureCharFrame()).not.toContain("git 2.52.0");
     setup.mockInput.pressKey("ARROW_RIGHT");
     setup.mockInput.pressKey("ARROW_RIGHT");
-    const providers = await waitForFrame(setup, "not on PATH");
-    expect(providers).toContain("What this repository needs");
-    expect(providers).toMatch(/Snyk CLI\s+snyk 1\.1303\.2\s+✓/);
-    expect(providers).toMatch(/Java\s+for pom\.xml\s+not on PATH\s+✗/);
-    expect(providers).toMatch(/Maven\s+for pom\.xml\s+mvnw\s+✓/);
-    expect(providers).not.toContain("Gradle");
-    expect(providers).not.toContain("npm or pnpm");
+    const frame = await waitForFrame(setup, "not on PATH");
+    const lines = frame.split("\n");
+    const at = (label: string) => lines.findIndex(line => line.includes(label));
+    // At the top, above the Dashboard's settings.
+    expect(at("Requirements")).toBeLessThan(at("Dashboard"));
+    expect(frame).toMatch(/Git\s+git 2\.52\.0\s+✓/);
+    expect(frame).toMatch(/Snyk CLI\s+Snyk\s+snyk 1\.1303\.2\s+✓/);
+    expect(frame).toMatch(/Java\s+Snyk: pom\.xml\s+not on PATH\s+✗/);
+    expect(frame).toMatch(/Maven\s+Snyk: pom\.xml\s+mvnw\s+✓/);
+    // What this repository doesn't need: listed, muted, with – and no version (not checked).
+    expect(lines[at("Gradle")]).toMatch(/Gradle\s+Snyk: build\.gradle\s+–\s*$/);
+    const theme = createThemeState().theme();
+    const gradle = setup.captureSpans().lines[at("Gradle")]?.spans.find(span => span.text.includes("Gradle"));
+    expect(gradle?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect([...checked].sort()).toEqual(["git", "java", "maven", "snyk"]);
     // No explanation on the screen: a missing tool's lives in its tooltip.
-    expect(providers).not.toContain("Install a JDK");
-    const lines = providers.split("\n");
-    const y = lines.findIndex(line => line.includes("not on PATH"));
-    await setup.mockMouse.moveTo((lines[y]?.indexOf("Java") ?? 0) + 1, y);
+    expect(frame).not.toContain("Install a JDK");
+    await setup.mockMouse.moveTo((lines[at("not on PATH")]?.indexOf("Java") ?? 0) + 1, at("not on PATH"));
     await settle(setup);
     expect(setup.captureCharFrame()).toContain("Install a JDK");
-    // Each checked once, as the menu opened.
-    expect([...checked].sort()).toEqual(["git", "java", "maven", "snyk"]);
+    // The keyboard reaches them; Enter checks a tool again (just installed).
+    await setup.mockMouse.moveTo(0, 0);
+    setup.mockInput.pressKey("ARROW_DOWN");
+    setup.mockInput.pressKey("ARROW_DOWN");
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("enter check again");
+    setup.mockInput.pressKey("RETURN");
+    await settle(setup);
+    expect(checked.filter(tool => tool === "java")).toHaveLength(2);
   } finally {
     await setup.dispose();
     restore();
   }
 });
 
-test("on a short screen, the cursor on the last row brings the rows after it into view: Snyk's needs", async () => {
-  const { setup, restore } = await renderMenu(34);
+test("with Snyk off, its tools are hidden: only Git, which codepulse itself needs", async () => {
+  const { setup, checked, restore } = await renderMenu(60, false);
   try {
-    await waitForFrame(setup, "git 2.52.0");
     setup.mockInput.pressKey("ARROW_RIGHT");
     setup.mockInput.pressKey("ARROW_RIGHT");
-    await settle(setup);
-    for (let i = 0; i < 40; i++) setup.mockInput.pressKey("ARROW_DOWN");
-    const frame = await waitForFrame(setup, "Maven");
-    expect(frame).toContain("What this repository needs");
+    const frame = await waitForFrame(setup, "git 2.52.0");
+    expect(frame).toContain("Requirements");
+    for (const tool of ["Snyk CLI", "Java", "Maven", "Gradle", "npm or pnpm"]) expect(frame).not.toContain(tool);
+    expect(checked).toEqual(["git"]);
   } finally {
     await setup.dispose();
     restore();

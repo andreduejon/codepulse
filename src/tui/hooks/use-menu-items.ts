@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js";
-import { createEffect, createMemo, createSignal, onMount } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onMount } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import { GIT_REQUIREMENT, type Requirement, type ToolCheck, type ToolId } from "../../core/requirements";
@@ -135,9 +135,16 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const [trackedFiles, setTrackedFiles] = createSignal<readonly string[] | null>(null);
   const [toolChecks, setToolChecks] = createSignal<ReadonlyMap<ToolId, ToolCheck>>(new Map());
   const started = new Set<ToolId>();
-  const checkTool = (tool: ToolId, files: readonly string[]) => {
-    if (started.has(tool)) return;
+  /** Checks a tool once; `again` checks it anew (Enter on its row: just installed), `checking…` meanwhile. */
+  const checkTool = (tool: ToolId, files: readonly string[], again = false) => {
+    if (started.has(tool) && !again) return;
     started.add(tool);
+    if (again)
+      setToolChecks(previous => {
+        const next = new Map(previous);
+        next.delete(tool);
+        return next;
+      });
     void system
       .checkTool(tool, state.repoPath(), files)
       .then(result => setToolChecks(previous => new Map(previous).set(tool, result)));
@@ -146,14 +153,19 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     checkTool("git", []);
     void system.trackedFiles(state.repoPath()).then(setTrackedFiles);
   });
-  /** A requirement as a menu row: its check as it comes. */
-  const requirementRow = (need: Requirement, label = need.label): SettingItem => ({
-    kind: "requirement",
-    label,
-    note: need.forFiles,
-    check: () => toolChecks().get(need.tool) ?? null,
-    missing: need.missing,
-  });
+  /** A requirement as a menu row: its check as it comes; one this repository doesn't need, unchecked. */
+  const requirementRow = (need: Requirement, files: readonly string[]): SettingItem => {
+    if (need.needed) checkTool(need.tool, files);
+    return {
+      kind: "requirement",
+      label: need.label,
+      note: need.forWhat,
+      needed: need.needed,
+      check: () => toolChecks().get(need.tool) ?? null,
+      missing: need.missing,
+      recheck: () => checkTool(need.tool, files, true),
+    };
+  };
   /** Where the settings are kept: the menu reads and writes them there. */
   const savedSettings = useSettings();
   const { state, actions } = useAppState();
@@ -217,9 +229,6 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
       { kind: "header", label: "Path" },
       { kind: "copyable", label: "Directory", get: () => state.repoPath() || "(unknown)" },
-
-      { kind: "header", label: "Git" },
-      requirementRow(GIT_REQUIREMENT, "Version"),
 
       { kind: "header", label: "Labels" },
       {
@@ -518,18 +527,27 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
           tokenIsSet,
           state,
         });
-        // Below a provider that is on: the tools it needs for this repository, each checked once.
-        const files = trackedFiles();
-        if (!module.requirements || !repoSettings.of(definition)().enabled || files === null) return own;
-        const needs = module.requirements(files);
-        for (const need of needs) checkTool(need.tool, files);
-        return [
-          ...own,
-          { kind: "header" as const, label: "What this repository needs", tone: "muted" as const },
-          ...needs.map(need => requirementRow(need)),
-        ];
+        return own;
       }),
     ];
+  });
+
+  /**
+   * What codepulse needs on this machine, first on the Providers tab: Git, then each provider that is on, every tool it
+   * can need (what this repository doesn't, muted). A provider that is off lists none.
+   */
+  const requirementItems = createMemo<SettingItem[]>(() => {
+    const repoSettings = opts.providerSettings?.();
+    const files = trackedFiles();
+    const own =
+      repoSettings && files !== null
+        ? providerModules.flatMap(module =>
+            module.requirements && repoSettings.of(module.definition)().enabled
+              ? module.requirements(files).map(need => requirementRow(need, files))
+              : [],
+          )
+        : [];
+    return [{ kind: "header", label: "Requirements" }, requirementRow(GIT_REQUIREMENT, []), ...own];
   });
 
   // ── Active items depend on tab ────────────────────────────────────
@@ -537,7 +555,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     const tab = opts.activeTab();
     if (tab === "repository") return repoItems();
     if (tab === "branch") return branchItems();
-    return providerItems();
+    return [...requirementItems(), ...providerItems()];
   });
 
   // ── Cursor per tab ────────────────────────────────────────────────
@@ -556,6 +574,26 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     const setter = tab === "repository" ? setRepoCursor : tab === "branch" ? setBranchCursor : setProvidersCursor;
     if (typeof v === "function") setter(v);
     else setter(v);
+    noteCursorRow();
+  };
+  const rowKey = (item: SettingItem) =>
+    `${item.kind}:${"label" in item ? item.label : "name" in item ? item.name : ""}`;
+  /** The row the cursor is on, as found again after the rows change. */
+  let cursorRow: { tab: MenuTab; key: string; occurrence: number } | null = null;
+  const noteCursorRow = () => {
+    const items = activeItems();
+    const index = selectableIndices()[currentCursor()];
+    const item = index === undefined ? undefined : items[index];
+    if (!item || index === undefined) {
+      cursorRow = null;
+      return;
+    }
+    const key = rowKey(item);
+    cursorRow = {
+      tab: opts.activeTab(),
+      key,
+      occurrence: items.slice(0, index).filter(other => rowKey(other) === key).length,
+    };
   };
 
   const selectableIndices = (): number[] =>
@@ -564,6 +602,19 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       .filter(i => i >= 0);
 
   const selectedItemIndex = createMemo(() => selectableIndices()[currentCursor()]);
+
+  // Rows coming or going above the cursor (a provider turned on adds its requirements at the top of the tab) leave it on
+  // its row: each time the cursor is set it notes the row (kind, label, and which of the rows alike it is: every
+  // provider has an `Enabled`), and once the rows change it finds that row again.
+  createEffect(
+    on(activeItems, items => {
+      const row = cursorRow;
+      if (!row || row.tab !== opts.activeTab()) return;
+      const target = items.map((item, i) => (rowKey(item) === row.key ? i : -1)).filter(i => i >= 0)[row.occurrence];
+      const cursor = target === undefined ? -1 : selectableIndices().indexOf(target);
+      if (cursor >= 0 && cursor !== currentCursor()) setCurrentCursor(cursor);
+    }),
+  );
 
   // Overflow memo for the currently-selected copyable item
   // NOTE: must be placed after selectedItemIndex/activeItems to avoid TDZ with createMemo's eager evaluation
@@ -591,8 +642,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const activateItemAt = (itemIdx: number) => {
     const items = activeItems();
     const item = items[itemIdx];
-    if (!item || item.kind === "header" || item.kind === "info" || item.kind === "badge" || item.kind === "requirement")
-      return;
+    if (!item || item.kind === "header" || item.kind === "info" || item.kind === "badge") return;
     if ((item.kind === "action" || item.kind === "toggle") && item.disabled?.()) return;
 
     if (item.kind === "copyable") {
@@ -614,6 +664,8 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       item.toggle();
     } else if (item.kind === "branch") {
       item.run();
+    } else if (item.kind === "requirement") {
+      item.recheck();
     }
   };
 
@@ -659,6 +711,8 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         return "view";
       case "editable":
         return "edit";
+      case "requirement":
+        return "check again";
       default:
         return "select";
     }

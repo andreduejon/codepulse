@@ -9,7 +9,7 @@ import { SHIFT_JUMP } from "../../constants";
 import { useAppState } from "../../context/state";
 import { useTheme } from "../../context/theme";
 import type { MenuTab } from "../../hooks/menu-items-types";
-import { COPYABLE_VISIBLE_WIDTH, isSelectable, type SettingItem } from "../../hooks/menu-items-types";
+import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useMenuItems } from "../../hooks/use-menu-items";
@@ -339,11 +339,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     const items = activeItems();
     const index = selectedItemIndex();
     const item = index == null ? undefined : items[index];
-    // On the last row the cursor reaches, the rows after it come into view too (a provider's needs, which the cursor
-    // doesn't stop on): the keyboard reaches all the menu shows.
-    const last = index != null && items.slice(index + 1).every(after => !isSelectable(after));
-    const target = last ? items.at(-1) : item;
-    const ref = target ? itemRefs.get(target) : undefined;
+    const ref = item ? itemRefs.get(item) : undefined;
     if (scrollboxRef && ref) scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
   });
 
