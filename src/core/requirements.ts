@@ -18,10 +18,8 @@ export interface Requirement {
   tool: ToolId;
   /** The row's name: `Java`, `npm or pnpm`. */
   label: string;
-  /** What needs it, muted after the name: `Snyk: pom.xml`; empty for what codepulse itself needs. */
-  forWhat: string;
-  /** Whether this repository needs it: a tool it doesn't is listed muted, and not checked. */
-  needed: boolean;
+  /** Its tooltip: who needs it and for which files (`Snyk needs Java for pom.xml.`). */
+  neededFor: string;
   /** Its tooltip when missing: what happens without it, and how to fix it. */
   missing: string;
 }
@@ -29,8 +27,7 @@ export interface Requirement {
 export const GIT_REQUIREMENT: Requirement = {
   tool: "git",
   label: "Git",
-  forWhat: "",
-  needed: true,
+  neededFor: "codepulse needs Git to read the repository.",
   missing: "Without Git codepulse can't read the repository. Install Git and make sure it is on PATH.",
 };
 
@@ -47,8 +44,8 @@ const NPM_LOCKFILES = [
 ];
 
 /**
- * Every tool Snyk can need, in one order, from the repository's tracked paths: its CLI, then each tool its projects
- * need (`needed`), the others named generally (`Snyk: build.gradle`).
+ * What Snyk needs for this repository, from its tracked paths, in one order: its CLI, then each tool its projects need.
+ * A tool no project here needs isn't listed.
  */
 export function snykRequirements(paths: readonly string[]): Requirement[] {
   const files = new Set(paths.map(base));
@@ -57,60 +54,60 @@ export function snykRequirements(paths: readonly string[]): Requirement[] {
   const bun = present(files, ["bun.lock", "bun.lockb"]);
   const go = present(files, ["go.mod"]);
   const jvm = [...maven, ...gradle];
-  const named = (found: readonly string[], otherwise: string) => (found.length > 0 ? found : [otherwise]);
-  return [
+  const all: (Requirement & { needed: boolean })[] = [
     {
       tool: "snyk",
       label: "Snyk CLI",
-      forWhat: "Snyk",
       needed: true,
+      neededFor: "Snyk needs its CLI to scan.",
       missing:
         "Without the Snyk CLI there are no scans. Install it (npm install -g snyk), then sign in with snyk auth.",
     },
     {
       tool: "java",
       label: "Java",
-      forWhat: `Snyk: ${named(jvm, "pom.xml, build.gradle").join(", ")}`,
       needed: jvm.length > 0,
-      missing: `Without Java Snyk can't resolve ${named(jvm, "pom.xml").join(" or ")}: scans skip that project and say so. Install a JDK, or set JAVA_HOME.`,
+      neededFor: `Snyk needs Java for ${jvm.join(" and ")}.`,
+      missing: `Without Java Snyk can't resolve ${jvm.join(" or ")}: scans skip that project and say so. Install a JDK, or set JAVA_HOME.`,
     },
     {
       tool: "maven",
       label: "Maven",
-      forWhat: "Snyk: pom.xml",
       needed: maven.length > 0,
+      neededFor: "Snyk needs Maven, or the Maven Wrapper (mvnw), for pom.xml.",
       missing:
         "Without Maven Snyk can't resolve pom.xml: scans skip that project and say so. Install Maven, or commit the Maven Wrapper (mvnw).",
     },
     {
       tool: "gradle",
       label: "Gradle",
-      forWhat: `Snyk: ${named(gradle, "build.gradle").join(", ")}`,
       needed: gradle.length > 0,
-      missing: `Without Gradle Snyk can't resolve ${named(gradle, "build.gradle").join(" or ")}: scans fail that project. Install Gradle, or commit the Gradle Wrapper (gradlew).`,
+      neededFor: `Snyk needs Gradle, or the Gradle Wrapper (gradlew), for ${gradle.join(" and ")}.`,
+      missing: `Without Gradle Snyk can't resolve ${gradle.join(" or ")}: scans fail that project. Install Gradle, or commit the Gradle Wrapper (gradlew).`,
     },
     {
       tool: "bun",
       label: "Bun",
-      forWhat: `Snyk: ${named(bun, "bun.lock").join(", ")}`,
       needed: bun.length > 0,
+      neededFor: `Snyk needs Bun for ${bun.join(" and ")}.`,
       missing: "Without Bun codepulse can't read bun.lock for Snyk: scans skip that project and say so. Install Bun.",
     },
     {
       tool: "go",
       label: "Go",
-      forWhat: "Snyk: go.mod",
       needed: go.length > 0,
+      neededFor: "Snyk needs Go for go.mod.",
       missing: "Without Go Snyk can't resolve go.mod: scans fail that project. Install Go.",
     },
     {
       tool: "npm",
       label: "npm or pnpm",
-      forWhat: "Snyk: override hints",
       needed: files.has("package.json") && NPM_LOCKFILES.some(name => files.has(name)),
+      neededFor: "Snyk needs pnpm or npm for the override hints in its Vulnerabilities tab: they ask the registry.",
       missing: "Without pnpm or npm the Vulnerabilities tab shows no override hints. Scans still run.",
     },
   ];
+  return all.filter(need => need.needed).map(({ needed: _, ...need }) => need);
 }
 
 /** How each tool prints its version, and the name the row shows before it. */

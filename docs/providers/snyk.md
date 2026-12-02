@@ -16,9 +16,9 @@ conventions.
   Java with Gradle (`gradle` or a committed `gradlew`) for `build.gradle`, Bun for `bun.lock`, Go for `go.mod`. npm,
   pnpm and Yarn lockfiles need nothing: Snyk reads them. pnpm or npm on `PATH` gives the override hints.
 
-**Menu → Providers → Requirements** lists the CLI and each of these, with its version or `not on PATH`; what this
-repository doesn't need is muted with `–`. A missing one says under the mouse what happens without it and how to fix
-it, and `enter` on its row checks it again.
+**Menu → Providers → Requirements** lists the CLI and each of these this repository needs, with its version or `not on
+PATH`. Under the mouse a row says which files need it, or, when it is missing, what happens without it and how to fix
+it; `enter` on its row checks it again.
 
 Enable Snyk in **Menu → Providers**. Configure concrete local branch names for automatic branch-tip scans. Patterns and remote branch names are not supported.
 

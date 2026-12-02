@@ -106,28 +106,75 @@
     │ │                                                              ──────────────────────────────────────────────────────────────
     █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
-    █                           917f7b3  perf(cart): cache price     Requirements
-    │                                                                Git                                     git <version>        ✓
-    █─╮                         1bb16fb  Merge pull request #23      Snyk CLI      Snyk                      snyk 1.1300.0        ✓
-    │ │                                                              Java          Snyk: pom.xml, build.gradle                    –
-    │ █                         0166f71  feat(i18n): add French      Maven         Snyk: pom.xml                                  –
-    │ │                                                              Gradle        Snyk: build.gradle                             –
-    │ █─╮                       5245790  Merge branch 'main' int     Bun           Snyk: bun.lock                                 –
-    │ │ │                                                            Go            Snyk: go.mod                                   –
-    │ █ │                       484821c  feat(i18n): add German      npm or pnpm   Snyk: override hints        pnpm 10.0.0        ✓
-    │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the     Dashboard
-    │ │ │                                                            Enabled                                          [on]
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Time window                                      [7d]
+    █                           917f7b3  perf(cart): cache price     Dashboard
+    │                                                                Enabled                                          [on]
+    █─╮                         1bb16fb  Merge pull request #23      Time window                                      [7d]
+    │ │
+    │ █                         0166f71  feat(i18n): add French      GitHub
+    │ │                                                              Enabled                                          [on]
+    │ █─╮                       5245790  Merge branch 'main' int     Last refresh                                   0s ago
+    │ │ │                                                            Token                                    GITHUB_TOKEN        ✓
+    │ █ │                       484821c  feat(i18n): add German      Host                                       github.com        ✓
+    │ │ │                                                            Allow host                                       [on]
+    │ █ │                       3ad11a2  feat(i18n): extract the     Cache count                                      [20]
+    │ │ │                                                            Fetch size                                       [20]
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Auto refresh                                     [2m]
     │ │ │ │
-    │ │ │ █                     9d1b361  fix(search): ignore acc     GitHub
+    │ │ │ █                     9d1b361  fix(search): ignore acc     Jenkins
     │ │ │ │                                                          Enabled                                          [on]
     │ │ │ █                     cce93f9  feat(search): search as     Last refresh                                   0s ago
-    │ │ │ │                                                          Token                                    GITHUB_TOKEN        ✓
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Host                                       github.com        ✓
-    │ │ │ │ │                                                        Allow host                                       [on]
-    │ │ │ █ │                   a89a18f  feat(search): highlight     Cache count                                      [20]
-    │ │ │ │ │                                                        Fetch size                                       [20]
+    │ │ │ │                                                          Username                                         demo        ✓
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Token                                   JENKINS_TOKEN        ✓
+    │ │ │ │ │                                                        Cache count                                      [20]
+    │ │ │ █ │                   a89a18f  feat(search): highlight     Fetch size                                       [20]
+    │ │ │ │ │                                                        Auto refresh                                     [2m]
+    │ │ │ █ │                   52defc5  feat(search): rank resu
+                                                                                       enter toggle · ←/→ switch tab · ↑/↓ navigate
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
+
+=== shot 4: requirements (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
+    │                                                                                                                                         └─ README.md                                    M +35 -2
+    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
+    │
+    █                           3447db9   v0.42.0   main   +2
+    │                                                                Menu                                                 esc close
+    │ █                         6adc455   feature/paym…   origin
+    │ │                                                              ──────────────────────────────────────────────────────────────
+    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
+    │                                                                ──────────────────────────────────────────────────────────────
+    █                           917f7b3  perf(cart): cache price     Cache count                                      [20]
+    │                                                                Fetch size                                       [20]
+    █─╮                         1bb16fb  Merge pull request #23      Auto refresh                                     [2m]
+    │ │                                                              Annotation                             dev/commit-sha        ✓
+    │ █                         0166f71  feat(i18n): add French      New namespace                      Enter namespace...
+    │ │                                                              · shop-dev
+    │ █─╮                       5245790  Merge branch 'main' int     · shop-test
+    │ │ │                                                            · shop-prod
+    │ █ │                       484821c  feat(i18n): add German
+    │ │ │                                                            Snyk
+    │ █ │                       3ad11a2  feat(i18n): extract the     Enabled                                          [on]
+    │ │ │                                                            Last scan                                      0s ago
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Token                                      SNYK_TOKEN        ✓
+    │ │ │ │                                                          Cache count                                      [20]
+    │ │ │ █                     9d1b361  fix(search): ignore acc     New branch                        Enter new branch...
+    │ │ │ │                                                          · main
+    │ │ │ █                     cce93f9  feat(search): search as     · dev
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Requirements
+    │ │ │ │ │                                                        Git                                     git <version>        ✓
+    │ │ │ █ │                   a89a18f  feat(search): highlight     Snyk CLI                                snyk 1.1300.0        ✓
+    │ │ │ │ │                                                        npm or pnpm                               pnpm 10.0.0        ✓
     │ │ │ █ │                   52defc5  feat(search): rank resu
                                                                                   enter check again · ←/→ switch tab · ↑/↓ navigate
   │
@@ -139,7 +186,7 @@
                                                                tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
 
 
-=== shot 4: help (200x45) ===
+=== shot 5: help (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
@@ -186,7 +233,7 @@
                                                                tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
 
 
-=== shot 5: theme (200x45) ===
+=== shot 6: theme (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
@@ -233,7 +280,7 @@
                                                                tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
 
 
-=== shot 6: closed (200x45) ===
+=== shot 7: closed (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────

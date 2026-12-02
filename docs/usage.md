@@ -172,11 +172,11 @@ Theme controls and custom configuration are in the [theme guide](themes.md).
 | macOS / Linux | `~/.config/codepulse/config.json` | `~/.cache/codepulse` |
 | Windows | `%APPDATA%\codepulse\config.json` | `%LOCALAPPDATA%\codepulse\Cache` |
 
-**Menu → Providers** starts with *Requirements*: what codepulse needs on this machine. Git first, then for each
-provider that is on every tool it can need (Snyk: see its [requirements](providers/snyk.md#requirements)), each with its
-version and ✓, or `not on PATH` and ✗. What this repository doesn't need is muted, with `–`, and not checked; a provider
-that is off lists none. A missing tool explains itself under the mouse. They are checked once when the menu opens;
-`enter` (or a click) on a row checks that tool again, after you installed it.
+**Menu → Providers** ends with *Requirements*: what codepulse needs on this machine. Git first, then for each provider
+that is on the tools this repository needs (Snyk: see its [requirements](providers/snyk.md#requirements)), each with its
+version and ✓, or `not on PATH` and ✗; a provider that is off lists none. Under the mouse a row says who needs the tool
+and for which files, or, when it is missing, what happens without it and how to fix it. They are checked once when the
+menu opens; `enter` (or a click) on a row checks that tool again, after you installed it.
 
 Settings are saved per repository. Menu → Repository → Configuration shows the
 full config path. Click it or press Enter to copy. Windows AppData locations

@@ -153,15 +153,14 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     checkTool("git", []);
     void system.trackedFiles(state.repoPath()).then(setTrackedFiles);
   });
-  /** A requirement as a menu row: its check as it comes; one this repository doesn't need, unchecked. */
+  /** A requirement as a menu row: checked once, its result shown as it comes. */
   const requirementRow = (need: Requirement, files: readonly string[]): SettingItem => {
-    if (need.needed) checkTool(need.tool, files);
+    checkTool(need.tool, files);
     return {
       kind: "requirement",
       label: need.label,
-      note: need.forWhat,
-      needed: need.needed,
       check: () => toolChecks().get(need.tool) ?? null,
+      neededFor: need.neededFor,
       missing: need.missing,
       recheck: () => checkTool(need.tool, files, true),
     };
@@ -533,8 +532,8 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   });
 
   /**
-   * What codepulse needs on this machine, first on the Providers tab: Git, then each provider that is on, every tool it
-   * can need (what this repository doesn't, muted). A provider that is off lists none.
+   * What codepulse needs on this machine, last on the Providers tab: Git, then for each provider that is on, the tools
+   * this repository needs. A provider that is off lists none.
    */
   const requirementItems = createMemo<SettingItem[]>(() => {
     const repoSettings = opts.providerSettings?.();
@@ -555,7 +554,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     const tab = opts.activeTab();
     if (tab === "repository") return repoItems();
     if (tab === "branch") return branchItems();
-    return [...requirementItems(), ...providerItems()];
+    return [...providerItems(), ...requirementItems()];
   });
 
   // ── Cursor per tab ────────────────────────────────────────────────
@@ -603,7 +602,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
   const selectedItemIndex = createMemo(() => selectableIndices()[currentCursor()]);
 
-  // Rows coming or going above the cursor (a provider turned on adds its requirements at the top of the tab) leave it on
+  // Rows coming or going above the cursor (a provider turned on adds its settings) leave it on
   // its row: each time the cursor is set it notes the row (kind, label, and which of the rows alike it is: every
   // provider has an `Enabled`), and once the rows change it finds that row again.
   createEffect(

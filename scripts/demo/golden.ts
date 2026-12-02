@@ -296,11 +296,11 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   },
   {
     name: "dialogs",
-    covers: "menu tabs, help, the theme dialog",
+    covers: "menu tabs, the requirements at the end of Providers, help, the theme dialog",
     args: [
       ...WIDE,
       "--play",
-      "m shot:menu right shot:branches right shot:providers esc ? shot:help esc : type:theme enter shot:theme esc shot:closed",
+      "m shot:menu right shot:branches right shot:providers down*40 shot:requirements esc ? shot:help esc : type:theme enter shot:theme esc shot:closed",
     ],
   },
   {

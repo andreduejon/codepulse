@@ -4,16 +4,15 @@ export type SettingItem =
   | { kind: "header"; label: string; tone?: "accent" | "muted"; get?: () => string }
   | { kind: "info"; label: string; get: () => string; valid?: () => boolean }
   /**
-   * A tool codepulse or a provider needs: its name, what needs it (muted), its version or `not on PATH`, ✓ or ✗;
-   * `checking…` until known. One the repository doesn't need is muted with `–`, unchecked. A missing one explains itself
-   * in a tooltip (`missing`); Enter checks it again (`recheck`).
+   * A tool codepulse or a provider needs: its name, its version or `not on PATH`, ✓ or ✗; `checking…` until known. Its
+   * tooltip says who needs it for which files (`neededFor`), or when missing, what happens without it (`missing`);
+   * Enter checks it again (`recheck`).
    */
   | {
       kind: "requirement";
       label: string;
-      note: string;
-      needed: boolean;
       check: () => { found: boolean; version: string | null } | null;
+      neededFor: string;
       missing: string;
       recheck: () => void;
     }

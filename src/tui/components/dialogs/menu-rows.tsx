@@ -80,17 +80,13 @@ const renderInfo = (v: MenuRowsView, item: Extract<SettingItem, { kind: "info" }
 const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "requirement" }>, idx: number) => {
   const check = item.check;
   const isSelected = () => v.selectedIndex() === idx;
+  const missing = () => check()?.found === false;
   const value = () => {
-    if (!item.needed) return "";
     const known = check();
     if (!known) return "checking…";
     return known.found ? (known.version ?? "") : "not on PATH";
   };
-  const missing = () => item.needed && check()?.found === false;
-  const mark = () => (!item.needed ? "–" : check() ? (missing() ? "✗" : "✓") : "");
-  const markColor = () => (!item.needed ? v.t().foregroundMuted : missing() ? v.t().error : v.t().success);
-  // Not needed here: the whole row muted; needed: as a setting, the accent while selected.
-  const labelColor = () => (!item.needed ? v.t().foregroundMuted : isSelected() ? v.t().accent : v.t().foreground);
+  const mark = () => (check() ? (missing() ? "✗" : "✓") : "");
   const mouse = v.rowMouse(item, idx);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a menu row; the keyboard selects it and Enter checks again.
@@ -103,7 +99,8 @@ const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "
       {...mouse}
       onMouseOver={(event: MouseEvent) => {
         mouse.onMouseOver();
-        v.hoverTip?.(event.target, missing() ? item.missing : null);
+        // Who needs it for which files; when missing, what happens without it and the fix.
+        v.hoverTip?.(event.target, missing() ? item.missing : item.neededFor);
       }}
       onMouseOut={() => {
         mouse.onMouseOut();
@@ -111,16 +108,13 @@ const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "
       }}
       backgroundColor={isSelected() || v.hoveredItem() === item ? v.t().backgroundElement : undefined}
     >
-      <text flexShrink={0} wrapMode="none" fg={labelColor()}>
-        {item.label.padEnd(14)}
-      </text>
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={v.t().foregroundMuted}>
-        {item.note}
+      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={isSelected() ? v.t().accent : v.t().foreground}>
+        {item.label}
       </text>
       <text flexShrink={0} wrapMode="none" fg={check() ? v.t().foreground : v.t().foregroundMuted}>
-        {value() ? ` ${value()}` : ""}
+        {` ${value()}`}
       </text>
-      <text flexShrink={0} width={HOTKEY_COL_WIDTH} wrapMode="none" fg={markColor()}>
+      <text flexShrink={0} width={HOTKEY_COL_WIDTH} wrapMode="none" fg={missing() ? v.t().error : v.t().success}>
         {mark().padStart(HOTKEY_COL_WIDTH)}
       </text>
     </box>

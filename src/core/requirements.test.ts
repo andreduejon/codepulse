@@ -1,38 +1,29 @@
 import { expect, test } from "bun:test";
 import { GIT_REQUIREMENT, snykRequirements, toolVersion } from "./requirements";
 
-test("Snyk lists every tool it can need; this repository needs its CLI and only what its projects need", () => {
-  const needed = (paths: string[]) =>
-    snykRequirements(paths)
-      .filter(need => need.needed)
-      .map(need => `${need.label}: ${need.forWhat}`);
+test("Snyk lists its CLI and only what this repository's projects need", () => {
+  const labels = (paths: string[]) => snykRequirements(paths).map(need => need.label);
   // npm, pnpm and Yarn lockfiles Snyk reads itself: only the override hints ask the registry.
-  expect(needed(["package.json", "pnpm-lock.yaml", "src/index.ts"])).toEqual([
-    "Snyk CLI: Snyk",
-    "npm or pnpm: Snyk: override hints",
+  expect(labels(["package.json", "pnpm-lock.yaml", "src/index.ts"])).toEqual(["Snyk CLI", "npm or pnpm"]);
+  expect(labels(["api/pom.xml", "web/build.gradle.kts", "tools/bun.lock", "cli/go.mod"])).toEqual([
+    "Snyk CLI",
+    "Java",
+    "Maven",
+    "Gradle",
+    "Bun",
+    "Go",
   ]);
-  expect(needed(["api/pom.xml", "web/build.gradle.kts", "tools/bun.lock", "cli/go.mod"])).toEqual([
-    "Snyk CLI: Snyk",
-    "Java: Snyk: pom.xml, build.gradle.kts",
-    "Maven: Snyk: pom.xml",
-    "Gradle: Snyk: build.gradle.kts",
-    "Bun: Snyk: bun.lock",
-    "Go: Snyk: go.mod",
-  ]);
-  // Always the same rows, in the same order: what isn't needed here too (muted in the menu), named generally.
-  const all = snykRequirements(["README.md"]);
-  expect(all.map(need => need.label)).toEqual(["Snyk CLI", "Java", "Maven", "Gradle", "Bun", "Go", "npm or pnpm"]);
-  expect(all.filter(need => need.needed).map(need => need.label)).toEqual(["Snyk CLI"]);
-  expect(all.find(need => need.label === "Gradle")?.forWhat).toBe("Snyk: build.gradle");
+  expect(labels(["README.md"])).toEqual(["Snyk CLI"]);
 });
 
-test("a missing tool says what happens without it and how to fix it, for its tooltip", () => {
-  const java = snykRequirements(["pom.xml"]).find(need => need.tool === "java");
+test("each tool's tooltip says who needs it and for which files; a missing one what happens without it and the fix", () => {
+  const java = snykRequirements(["api/pom.xml", "web/build.gradle.kts"]).find(need => need.tool === "java");
+  expect(java?.neededFor).toBe("Snyk needs Java for pom.xml and build.gradle.kts.");
   expect(java?.missing).toBe(
-    "Without Java Snyk can't resolve pom.xml: scans skip that project and say so. Install a JDK, or set JAVA_HOME.",
+    "Without Java Snyk can't resolve pom.xml or build.gradle.kts: scans skip that project and say so. Install a JDK, or set JAVA_HOME.",
   );
   expect(snykRequirements(["pom.xml"]).find(need => need.tool === "maven")?.missing).toContain("mvnw");
-  expect(GIT_REQUIREMENT).toMatchObject({ label: "Git", needed: true, forWhat: "" });
+  expect(GIT_REQUIREMENT.neededFor).toBe("codepulse needs Git to read the repository.");
 });
 
 test("a tool's version, from what its --version prints", () => {
