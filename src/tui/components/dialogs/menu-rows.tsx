@@ -28,6 +28,8 @@ export interface MenuRowsView {
   editingIdx: () => number | null;
   editDraft: () => string;
   setEditDraft: (value: string) => void;
+  /** The app's tooltip: a missing tool's explanation under the mouse. */
+  hoverTip?: (target: Renderable | null, text: string | null) => void;
 }
 
 const renderHeader = (v: MenuRowsView, item: Extract<SettingItem, { kind: "header" }>, idx: number) => (
@@ -71,6 +73,41 @@ const renderInfo = (v: MenuRowsView, item: Extract<SettingItem, { kind: "info" }
       ) : (
         <box width={HOTKEY_COL_WIDTH} flexShrink={0} />
       )}
+    </box>
+  );
+};
+
+const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "requirement" }>) => {
+  const check = item.check;
+  const value = () => {
+    const known = check();
+    if (!known) return "checking…";
+    return known.found ? (known.version ?? "") : "not on PATH";
+  };
+  const missing = () => check()?.found === false;
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the missing tool's tooltip.
+    // biome-ignore lint/a11y/useKeyWithMouseEvents: the docs explain each requirement to the keyboard.
+    <box
+      ref={v.itemRef(item)}
+      flexDirection="row"
+      width="100%"
+      paddingX={4}
+      onMouseOver={(event: MouseEvent) => v.hoverTip?.(event.target, missing() ? item.missing : null)}
+      onMouseOut={() => v.hoverTip?.(null, null)}
+    >
+      <text flexShrink={0} wrapMode="none" fg={v.t().foreground}>
+        {item.label.padEnd(14)}
+      </text>
+      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={v.t().foregroundMuted}>
+        {item.note}
+      </text>
+      <text flexShrink={0} wrapMode="none" fg={check() ? v.t().foreground : v.t().foregroundMuted}>
+        {` ${value()}`}
+      </text>
+      <text flexShrink={0} width={HOTKEY_COL_WIDTH} wrapMode="none" fg={missing() ? v.t().error : v.t().success}>
+        {(check() ? (missing() ? "✗" : "✓") : "").padStart(HOTKEY_COL_WIDTH)}
+      </text>
     </box>
   );
 };
@@ -316,6 +353,7 @@ export function MenuRow(props: Readonly<{ view: MenuRowsView; item: SettingItem;
   const idx = props.index;
   if (item.kind === "header") return renderHeader(v, item, idx);
   if (item.kind === "info") return renderInfo(v, item);
+  if (item.kind === "requirement") return renderRequirement(v, item);
   if (item.kind === "badge") return renderBadge(v, item);
   if (item.kind === "copyable") return renderCopyable(v, item, idx);
   if (item.kind === "section") return renderSection(v, item, idx);

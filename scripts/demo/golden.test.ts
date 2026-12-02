@@ -26,6 +26,11 @@ describe("screenDifferences", () => {
   });
 });
 
+test("the machine's Git version is masked in its column, so a run with another Git prints the same", () => {
+  expect(withoutDemoFolder("    Version          git 2.48.1   ✓")).toBe("    Version       git <version>   ✓");
+  expect(withoutDemoFolder("    Version   git 2.47.1.windows.2   ✓")).toBe("    Version          git <version>   ✓");
+});
+
 test("the demo's folder is masked, on every OS, so a run on another machine prints the same", () => {
   expect(withoutDemoFolder("  …lse-demo-aZysFl/home/code/shop  ")).toBe("  <demo folder>/home/code/shop  ");
   expect(withoutDemoFolder("C:\\Temp\\codepulse-demo-x1\\home\\code\\shop-web")).toBe(

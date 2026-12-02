@@ -9,12 +9,13 @@ import { SHIFT_JUMP } from "../../constants";
 import { useAppState } from "../../context/state";
 import { useTheme } from "../../context/theme";
 import type { MenuTab } from "../../hooks/menu-items-types";
-import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
+import { COPYABLE_VISIBLE_WIDTH, isSelectable, type SettingItem } from "../../hooks/menu-items-types";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useMenuItems } from "../../hooks/use-menu-items";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";
+import { useHoverTip } from "../hover-tip";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import { DialogFooter, DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 import { type MenuKeyAction, routeMenuKey } from "./menu-keymap";
@@ -338,11 +339,16 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     const items = activeItems();
     const index = selectedItemIndex();
     const item = index == null ? undefined : items[index];
-    const ref = item ? itemRefs.get(item) : undefined;
+    // On the last row the cursor reaches, the rows after it come into view too (a provider's needs, which the cursor
+    // doesn't stop on): the keyboard reaches all the menu shows.
+    const last = index != null && items.slice(index + 1).every(after => !isSelectable(after));
+    const target = last ? items.at(-1) : item;
+    const ref = target ? itemRefs.get(target) : undefined;
     if (scrollboxRef && ref) scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
   });
 
   // ── Rows ──────────────────────────────────────────────────────────
+  const hoverTip = useHoverTip();
   const rowsView: MenuRowsView = {
     t,
     selectedIndex: selectedItemIndex,
@@ -358,6 +364,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     editingIdx,
     editDraft,
     setEditDraft,
+    hoverTip: (target, text) => hoverTip(target, target && text ? { text } : null),
   };
 
   return (

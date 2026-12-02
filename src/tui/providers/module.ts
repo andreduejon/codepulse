@@ -9,6 +9,7 @@ import type { Accessor, Component, JSX } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { GraphBadge } from "../../core/provider-model";
 import type { ProviderDefinition, ProviderSet } from "../../core/provider-set";
+import type { Requirement } from "../../core/requirements";
 import type { SettingsSection } from "../../core/settings/provider-section";
 import type { TabNotice } from "../app/app-tab-notice";
 import type { RepoSettings } from "../app/repo-settings";
@@ -152,6 +153,8 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   colors: (theme: Theme) => { bg?: string; fg?: string };
   /** Its section of Menu → Providers, its header first. */
   menuItems: (menu: ProviderMenuContext<Settings>) => SettingItem[];
+  /** The tools it needs on this machine for a repository with these tracked paths, listed below its section. */
+  requirements?: (files: readonly string[]) => Requirement[];
   /** What its own detail tab and the ones it adds render, by tab. */
   detailEntries: Readonly<Record<string, DetailEntry<DetailSource>>>;
   /** Its section of Help → Providers and of `codepulse --help`: its Menu rows explained, its name first. */

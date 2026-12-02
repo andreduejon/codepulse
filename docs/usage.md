@@ -172,6 +172,12 @@ Theme controls and custom configuration are in the [theme guide](themes.md).
 | macOS / Linux | `~/.config/codepulse/config.json` | `~/.cache/codepulse` |
 | Windows | `%APPDATA%\codepulse\config.json` | `%LOCALAPPDATA%\codepulse\Cache` |
 
+**Menu → Repository → Git** shows the Git codepulse runs, with its version (✓), or ✗ when it is missing. Below a
+provider's settings in **Menu → Providers**, *What this repository needs* lists the tools that provider needs on this
+machine for the repository's projects, each with its version or `not on PATH` (Snyk: see its
+[requirements](providers/snyk.md#requirements)). A missing one explains itself under the mouse. They are checked once
+when the menu opens.
+
 Settings are saved per repository. Menu → Repository → Configuration shows the
 full config path. Click it or press Enter to copy. Windows AppData locations
 fall back to the corresponding folders under your home if environment variables

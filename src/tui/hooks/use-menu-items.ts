@@ -1,7 +1,8 @@
 import type { Accessor } from "solid-js";
-import { createEffect, createMemo, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal, onMount } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
+import { GIT_REQUIREMENT, type Requirement, type ToolCheck, type ToolId } from "../../core/requirements";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
 import {
   DEFAULT_AUTO_FETCH_INTERVAL,
@@ -24,7 +25,7 @@ import { useAppState } from "../context/state";
 import { useSystem } from "../context/system";
 import type { Theme } from "../context/theme";
 import { buildDashboardItems } from "./menu-dashboard-items";
-import { COPYABLE_VISIBLE_WIDTH, type MenuTab, type SettingItem } from "./menu-items-types";
+import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
 
 /** `5s ago`, `3h ago`; a time the clock puts ahead of now (a clock that is off) is `just now`. */
 export const relativeAgeLabel = (time: Date): string => {
@@ -128,6 +129,31 @@ export interface MenuItemsResult {
 export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   /** The browser and the environment, through the app's system port. */
   const system = useSystem();
+
+  // ── What this machine has of what codepulse needs ──────────────────
+  // Read once as the menu opens: the repository's tracked paths (what its projects need), then each tool.
+  const [trackedFiles, setTrackedFiles] = createSignal<readonly string[] | null>(null);
+  const [toolChecks, setToolChecks] = createSignal<ReadonlyMap<ToolId, ToolCheck>>(new Map());
+  const started = new Set<ToolId>();
+  const checkTool = (tool: ToolId, files: readonly string[]) => {
+    if (started.has(tool)) return;
+    started.add(tool);
+    void system
+      .checkTool(tool, state.repoPath(), files)
+      .then(result => setToolChecks(previous => new Map(previous).set(tool, result)));
+  };
+  onMount(() => {
+    checkTool("git", []);
+    void system.trackedFiles(state.repoPath()).then(setTrackedFiles);
+  });
+  /** A requirement as a menu row: its check as it comes. */
+  const requirementRow = (need: Requirement, label = need.label): SettingItem => ({
+    kind: "requirement",
+    label,
+    note: need.forFiles,
+    check: () => toolChecks().get(need.tool) ?? null,
+    missing: need.missing,
+  });
   /** Where the settings are kept: the menu reads and writes them there. */
   const savedSettings = useSettings();
   const { state, actions } = useAppState();
@@ -191,6 +217,9 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
       { kind: "header", label: "Path" },
       { kind: "copyable", label: "Directory", get: () => state.repoPath() || "(unknown)" },
+
+      { kind: "header", label: "Git" },
+      requirementRow(GIT_REQUIREMENT, "Version"),
 
       { kind: "header", label: "Labels" },
       {
@@ -478,7 +507,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       ...dashboard,
       ...providerModules.flatMap(module => {
         const definition = module.definition;
-        return module.menuItems({
+        const own = module.menuItems({
           settings: repoSettings.of(definition)(),
           update: next => {
             const changes = settingsChanges(repoSettings.of(definition)(), next);
@@ -489,6 +518,16 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
           tokenIsSet,
           state,
         });
+        // Below a provider that is on: the tools it needs for this repository, each checked once.
+        const files = trackedFiles();
+        if (!module.requirements || !repoSettings.of(definition)().enabled || files === null) return own;
+        const needs = module.requirements(files);
+        for (const need of needs) checkTool(need.tool, files);
+        return [
+          ...own,
+          { kind: "header" as const, label: "What this repository needs", tone: "muted" as const },
+          ...needs.map(need => requirementRow(need)),
+        ];
       }),
     ];
   });
@@ -521,18 +560,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
   const selectableIndices = (): number[] =>
     activeItems()
-      .map((item, i) =>
-        (item.kind === "toggle" && !item.disabled?.()) ||
-        item.kind === "cycle" ||
-        item.kind === "dialog" ||
-        item.kind === "branch" ||
-        item.kind === "section" ||
-        item.kind === "copyable" ||
-        item.kind === "editable" ||
-        (item.kind === "action" && !item.disabled?.())
-          ? i
-          : -1,
-      )
+      .map((item, i) => (isSelectable(item) ? i : -1))
       .filter(i => i >= 0);
 
   const selectedItemIndex = createMemo(() => selectableIndices()[currentCursor()]);
@@ -563,7 +591,8 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const activateItemAt = (itemIdx: number) => {
     const items = activeItems();
     const item = items[itemIdx];
-    if (!item || item.kind === "header" || item.kind === "info" || item.kind === "badge") return;
+    if (!item || item.kind === "header" || item.kind === "info" || item.kind === "badge" || item.kind === "requirement")
+      return;
     if ((item.kind === "action" || item.kind === "toggle") && item.disabled?.()) return;
 
     if (item.kind === "copyable") {
@@ -592,7 +621,14 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
   // Format the value display for an item
   const valueDisplay = (item: SettingItem): string => {
-    if (item.kind === "header" || item.kind === "branch" || item.kind === "section" || item.kind === "badge") return "";
+    if (
+      item.kind === "header" ||
+      item.kind === "branch" ||
+      item.kind === "section" ||
+      item.kind === "badge" ||
+      item.kind === "requirement"
+    )
+      return "";
     if (item.kind === "action") return item.get ? item.get() : "";
     if (item.kind === "info") return item.get();
     if (item.kind === "copyable") return item.get();

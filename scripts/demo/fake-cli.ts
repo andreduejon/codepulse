@@ -5,7 +5,7 @@
  *
  * - `snyk test --json` reports the findings for the checked-out commit's package.json files (packages.ts).
  * - `snyk test --print-graph` prints their dependency graphs.
- * - `npm view` and `pnpm view` answer the override check from the same made-up registry.
+ * - `npm view` and `pnpm view` answer the override check from the same made-up registry; `--version` a fixed one.
  * - `open`, `xdg-open` and PowerShell (`o`), `pbcopy`, `wl-copy`, `xclip` and `clip` (copy) write what they got to
  *   outside.log in the demo folder, instead of opening the user's browser or changing their clipboard.
  */
@@ -103,8 +103,12 @@ async function snyk(): Promise<number> {
   return results.some(result => (result.vulnerabilities?.length ?? 0) > 0) ? 1 : 0;
 }
 
-/** `view NAME[@VERSION] [FIELD] --json`, the only command the app runs. */
+/** `view NAME[@VERSION] [FIELD] --json` for the override check, and `--version` for the Menu's requirements. */
 function view(): number {
+  if (args.includes("--version")) {
+    console.log(tool === "pnpm" ? "10.0.0" : "11.0.0");
+    return 0;
+  }
   const [command, spec, field] = args.filter(arg => !arg.startsWith("--"));
   const value = command === "view" && spec ? registryView(spec, field) : undefined;
   if (value === undefined) {

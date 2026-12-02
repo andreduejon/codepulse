@@ -12,6 +12,12 @@ conventions.
 - Snyk CLI available on `PATH`
 - Auth token in `SNYK_TOKEN`, or another configured environment variable
 - Supported dependency manifests in the repository
+- For the repository's projects, as Snyk resolves them: Java with Maven (`mvn` or a committed `mvnw`) for `pom.xml`,
+  Java with Gradle (`gradle` or a committed `gradlew`) for `build.gradle`, Bun for `bun.lock`, Go for `go.mod`. npm,
+  pnpm and Yarn lockfiles need nothing: Snyk reads them. pnpm or npm on `PATH` gives the override hints.
+
+**Menu → Providers → Snyk → What this repository needs** lists the CLI and, for this repository, each of these with its
+version or `not on PATH`; a missing one says under the mouse what happens without it and how to fix it.
 
 Enable Snyk in **Menu → Providers**. Configure concrete local branch names for automatic branch-tip scans. Patterns and remote branch names are not supported.
 

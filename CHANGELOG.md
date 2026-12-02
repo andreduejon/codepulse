@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- The menu shows what codepulse needs on this machine: Git, with its version,
+  in Menu → Repository, and below Snyk's settings the Snyk CLI and what this
+  repository's projects need (Java with Maven or Gradle, Bun, Go, pnpm or npm
+  for the override hints), each ✓ with its version or ✗ not on PATH. A missing
+  one explains itself under the mouse.
+
 ### Changed
 
 - A calmer Dashboard: only what needs someone keeps its color on every row (a

@@ -18,22 +18,22 @@
     │ │                                                              Path
     │ █                         0166f71  feat(i18n): add French      <demo folder>/home/code/shop
     │ │
-    │ █─╮                       5245790  Merge branch 'main' int     Labels
-    │ │ │                                                            Group                                            demo
-    │ █ │                       484821c  feat(i18n): add German      App name                                         shop
-    │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the     Actions
-    │ │ │                                                            Fetch remote                                  12m ago        f
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Fast-forward                                            ctrl+f
-    │ │ │ │                                                          Switch repository
-    │ │ │ █                     9d1b361  fix(search): ignore acc     Inspect cache
-    │ │ │ │
-    │ │ │ █                     cce93f9  feat(search): search as     Preferences
-    │ │ │ │                                                          Color theme                        Codepulse Original
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Start in                                        [Git]
-    │ │ │ │ │                                                        Page size                                       [200]
-    │ │ │ █ │                   a89a18f  feat(search): highlight     Show all branches                                [on]
-    │ │ │ │ │                                                        Auto refresh                                    [30s]
+    │ █─╮                       5245790  Merge branch 'main' int     Git
+    │ │ │                                                            Version                                 git <version>        ✓
+    │ █ │                       484821c  feat(i18n): add German
+    │ │ │                                                            Labels
+    │ █ │                       3ad11a2  feat(i18n): extract the     Group                                            demo
+    │ │ │                                                            App name                                         shop
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
+    │ │ │ │                                                          Actions
+    │ │ │ █                     9d1b361  fix(search): ignore acc     Fetch remote                                  12m ago        f
+    │ │ │ │                                                          Fast-forward                                            ctrl+f
+    │ │ │ █                     cce93f9  feat(search): search as     Switch repository
+    │ │ │ │                                                          Inspect cache
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int
+    │ │ │ │ │                                                        Preferences
+    │ │ │ █ │                   a89a18f  feat(search): highlight     Color theme                        Codepulse Original
+    │ │ │ │ │                                                        Start in                                        [Git]
     │ │ │ █ │                   52defc5  feat(search): rank resu
                                                                                          enter copy · ←/→ switch tab · ↑/↓ navigate
   │
