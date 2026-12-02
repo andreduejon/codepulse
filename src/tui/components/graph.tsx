@@ -613,7 +613,8 @@ function GraphLine(
                 badge={badgeOf(state.graphBadges(), commit().hash)}
                 uncommitted={isUncommitted()}
                 active={props.active}
-                dimmed={isDimmed()}
+                // Not for the working tree: a scan of it (Snyk's) is a result in its colors, as a commit's.
+                dimmed={props.isDimmedByAncestry() || props.isDimmedByHighlight()}
                 widths={columnWidths()}
                 opens={columnOpens}
               />

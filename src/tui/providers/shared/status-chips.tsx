@@ -66,7 +66,7 @@ export function statusCountChipsWidth(counts: GraphStatusCounts | undefined): nu
 }
 
 /**
- * A provider graph column of count chips. Dimmed rows (search, path, ancestry, uncommitted) mute the chips like the
+ * A provider graph column of count chips. Dimmed rows (search, path, ancestry) mute the chips like the
  * Git columns; the selected row draws them bold. No chips shows the placeholder. Under the mouse a tooltip says what
  * each counts, in words, as chips in their colors.
  */

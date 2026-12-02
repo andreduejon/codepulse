@@ -27,6 +27,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Snyk: the working tree's scan counts on the uncommitted row take their
+  severities' colors, as a commit's do, instead of the row's muted one.
 - A job's or build's log keeps its lines and the place in them on `r`, until
   the newer log replaces them: it no longer jumps to the top.
 

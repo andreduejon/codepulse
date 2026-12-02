@@ -68,6 +68,19 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "snyk-working-tree-colors",
+    covers:
+      "the uncommitted row after Scan working tree, colors named: its counts in their severities' colors, as a " +
+      "commit's, while the rest of the row stays dimmed",
+    args: [
+      ...WIDE,
+      "--dirty",
+      "--colors",
+      "--play",
+      'click:Snyk sleep:1500 g wait:"Scan working tree" l enter wait:"Rescan working tree" shot:scanned',
+    ],
+  },
+  {
     name: "github-pulls",
     covers:
       "GitHub's PR chips on the commits open pull requests' branches point at, a commit's Pull requests tab, a pull " +
