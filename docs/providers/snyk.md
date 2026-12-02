@@ -17,8 +17,9 @@ conventions.
   pnpm and Yarn lockfiles need nothing: Snyk reads them. pnpm or npm on `PATH` gives the override hints.
 
 **Menu → Providers → Requirements** lists the CLI and each of these this repository needs, with its version or `not on
-PATH`. Under the mouse a row says which files need it, or, when it is missing, what happens without it and how to fix
-it; `enter` on its row checks it again.
+PATH`; pnpm and npm each have a row, and one found is enough, so the other missing isn't listed. Under the mouse a row
+says what needs it, or, when it is missing, what happens without it and how to fix it; `enter` on its row checks it
+again.
 
 Enable Snyk in **Menu → Providers**. Configure concrete local branch names for automatic branch-tip scans. Patterns and remote branch names are not supported.
 

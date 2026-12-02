@@ -41,12 +41,12 @@ test("Java from PATH, or from JAVA_HOME as Maven and Gradle find it", async () =
   expect(await check("java", [], home)).toEqual({ found: true, version: "java 17.0.2" });
 });
 
-test("the override hints' tool: pnpm first, then npm, never a .cmd shim, as the hints pick it", async () => {
-  expect(await check("npm", [], machine({ pnpm: "10.12.1", npm: "11.4.2" }))).toEqual({
-    found: true,
-    version: "pnpm 10.12.1",
-  });
+test("pnpm and npm, each on its own, never a .cmd shim (the override hints can't run it)", async () => {
+  const both = machine({ pnpm: "10.12.1", npm: "11.4.2" });
+  expect(await check("pnpm", [], both)).toEqual({ found: true, version: "pnpm 10.12.1" });
+  expect(await check("npm", [], both)).toEqual({ found: true, version: "npm 11.4.2" });
   const shim = machine({ npm: "11.4.2" });
   shim.which = name => (name === "npm" ? "C:\\nodejs\\npm.cmd" : null);
   expect(await check("npm", [], shim)).toEqual({ found: false, version: null });
+  expect(await check("pnpm", [], shim)).toEqual({ found: false, version: null });
 });

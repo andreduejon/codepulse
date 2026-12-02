@@ -153,10 +153,13 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     checkTool("git", []);
     void system.trackedFiles(state.repoPath()).then(setTrackedFiles);
   });
-  /** A requirement as a menu row: checked once, its result shown as it comes. */
+  /** A requirement as a menu row, made once per tool (the same row as checks come in): checked once, shown as it comes. */
+  const requirementRows = new Map<ToolId, SettingItem>();
   const requirementRow = (need: Requirement, files: readonly string[]): SettingItem => {
+    const made = requirementRows.get(need.tool);
+    if (made) return made;
     checkTool(need.tool, files);
-    return {
+    const row: SettingItem = {
       kind: "requirement",
       label: need.label,
       check: () => toolChecks().get(need.tool) ?? null,
@@ -164,6 +167,8 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       missing: need.missing,
       recheck: () => checkTool(need.tool, files, true),
     };
+    requirementRows.set(need.tool, row);
+    return row;
   };
   /** Where the settings are kept: the menu reads and writes them there. */
   const savedSettings = useSettings();
@@ -538,15 +543,23 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const requirementItems = createMemo<SettingItem[]>(() => {
     const repoSettings = opts.providerSettings?.();
     const files = trackedFiles();
-    const own =
+    const needs =
       repoSettings && files !== null
         ? providerModules.flatMap(module =>
-            module.requirements && repoSettings.of(module.definition)().enabled
-              ? module.requirements(files).map(need => requirementRow(need, files))
-              : [],
+            module.requirements && repoSettings.of(module.definition)().enabled ? module.requirements(files) : [],
           )
         : [];
-    return [{ kind: "header", label: "Requirements" }, requirementRow(GIT_REQUIREMENT, []), ...own];
+    // Of tools that do the same job (pnpm and npm), one found is enough: the others missing aren't listed.
+    const checks = toolChecks();
+    const covered = new Set(needs.filter(need => need.oneOf && checks.get(need.tool)?.found).map(need => need.oneOf));
+    const own = needs.filter(
+      need => !(need.oneOf && covered.has(need.oneOf) && checks.get(need.tool)?.found === false),
+    );
+    return [
+      { kind: "header", label: "Requirements" },
+      requirementRow(GIT_REQUIREMENT, []),
+      ...own.map(need => requirementRow(need, files ?? [])),
+    ];
   });
 
   // ── Active items depend on tab ────────────────────────────────────

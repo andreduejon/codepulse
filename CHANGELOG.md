@@ -8,8 +8,8 @@ All notable changes to this project will be documented in this file.
 
 - Menu → Providers ends with what codepulse needs on this machine: Git, and
   for Snyk (when it is on) its CLI and the tools this repository's projects
-  need (Java with Maven or Gradle, Bun, Go, pnpm or npm for the override
-  hints), each ✓ with its version or ✗ not on PATH. Under the mouse a row says
+  need (Java with Maven or Gradle, Bun, Go, pnpm and npm for the override
+  hints, each on its own row), each ✓ with its version or ✗ not on PATH. Under the mouse a row says
   who needs it for which files, or what happens without it and the fix; enter
   checks it again.
 

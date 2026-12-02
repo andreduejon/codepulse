@@ -21,7 +21,7 @@ const NOT_FOUND: ToolCheck = { found: false, version: null };
 
 /** Runs `path args` and reads its version; found even when it prints none (it is there, and ran). */
 async function versionOf(
-  tool: ToolId | "pnpm",
+  tool: ToolId,
   command: string[],
   cwd: string,
   deps: ToolCheckDependencies,
@@ -67,14 +67,11 @@ export async function checkTool(
       const go = onPath("go");
       return go ? versionOf("go", [go, "version"], repoPath, deps) : NOT_FOUND;
     }
+    case "pnpm":
     case "npm": {
-      // As the override hints pick it: pnpm first, then npm, never a .cmd or .bat shim (they can't run it).
-      for (const name of ["pnpm", "npm"] as const) {
-        const path = onPath(name);
-        if (path && !/\.(cmd|bat)$/i.test(path))
-          return versionOf(name === "pnpm" ? "pnpm" : "npm", [path, "--version"], repoPath, deps);
-      }
-      return NOT_FOUND;
+      // As the override hints run it: never a .cmd or .bat shim (they can't run it).
+      const path = onPath(tool);
+      return path && !/\.(cmd|bat)$/i.test(path) ? versionOf(tool, [path, "--version"], repoPath, deps) : NOT_FOUND;
     }
     case "snyk": {
       const snyk = onPath("snyk") ?? onPath("snyk.exe") ?? onPath("snyk.cmd");
