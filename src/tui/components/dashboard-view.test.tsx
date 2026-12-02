@@ -789,3 +789,77 @@ test("an event's branch badge opens its Info: lighter under the mouse, saying so
     await setup.dispose();
   }
 });
+
+test("only the badge itself reacts: the rest of the Provider and Branch columns is the row's, as everywhere else", async () => {
+  const events: DashboardEvent[] = [
+    {
+      id: "a",
+      app: "/shop",
+      source: "github-actions",
+      time: NOW - 60_000,
+      status: "fail",
+      text: "CI #812",
+      sha: SHA,
+      branch: "feature/a-long-branch",
+    },
+    {
+      id: "b",
+      app: "/shop",
+      source: "git",
+      time: NOW - 120_000,
+      status: null,
+      text: "fix: totals",
+      sha: SHA,
+      branch: "main",
+    },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const shown: string[] = [];
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <DashboardView
+            dashboard={dashboard}
+            now={() => NOW}
+            onShowIn={() => shown.push("show")}
+            onBranchClick={() => shown.push("info")}
+          />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 16, useMouse: true, enableMouseMovement: true },
+  );
+  try {
+    await settle(setup);
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes("fix: totals"));
+    // Past ` Git ` and past ` main `, still in their columns (sized for GitHub and the long branch).
+    const afterGit = (lines[y]?.indexOf("Git ") ?? 0) + 5;
+    const afterMain = (lines[y]?.indexOf("main ") ?? 0) + 7;
+    expect(lines[y]?.slice(afterGit, afterGit + 1)).toBe(" ");
+    expect(lines[y]?.slice(afterMain, afterMain + 1)).toBe(" ");
+    for (const x of [afterGit, afterMain]) {
+      await setup.mockMouse.moveTo(x, y);
+      await settle(setup);
+      expect(setup.captureCharFrame()).not.toContain("click to");
+      // A click there selects the row, as a click on its text does: no Show in, no Info.
+      await setup.mockMouse.click(x, y);
+      expect(dashboard.selected()?.id).toBe("b");
+      expect(shown).toEqual([]);
+      await setup.mockMouse.moveTo(0, 15);
+      dashboard.move(-1);
+      await settle(setup);
+    }
+  } finally {
+    await setup.dispose();
+  }
+});

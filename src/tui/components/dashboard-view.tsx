@@ -224,8 +224,15 @@ export function DashboardView(
                         const name = () => ` ${eventSourceName(eventRow().event, modules)} `;
                         return (
                           <>
-                            {/* Its tab's badge: in its colour while selected, else muted (grey), so a selection only colours it. */}
-                            <box flexShrink={0} width={providerWidth()} paddingLeft={1} overflow="hidden">
+                            {/* Its tab's badge: in its colour while selected, else muted (grey), so a selection only colours it.
+                                As wide as its name (a row, not stretched): the rest of the column is the row's. */}
+                            <box
+                              flexShrink={0}
+                              width={providerWidth()}
+                              paddingLeft={1}
+                              overflow="hidden"
+                              flexDirection="row"
+                            >
                               {/* Under the mouse it lightens as a clickable badge does (a muted one, its text brighter) and says what a
                                   click does: the event in its provider's view, as `s`. */}
                               {/* biome-ignore lint/a11y/noStaticElementInteractions: `s` does the same from the keyboard. */}
@@ -263,7 +270,13 @@ export function DashboardView(
                                 {name()}
                               </text>
                             </box>
-                            <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1} overflow="hidden">
+                            <box
+                              flexShrink={0}
+                              width={branchWidth() + 3}
+                              paddingLeft={1}
+                              overflow="hidden"
+                              flexDirection="row"
+                            >
                               {/* Its badge in the graph while selected (its lane's color, the accent when the graph has none),
                                   else muted (grey), so a selection only colours it. One text either way: 1000 rows stay light.
                                   A click opens the event's Info, as a branch badge in the graph does: lighter under the
