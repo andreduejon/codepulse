@@ -154,8 +154,23 @@ export function useCutTip(): { over: (target: Renderable | null, text: string) =
 export function useBadgeTip(): (
   badges: () => readonly TipBadge[],
   room?: () => number,
+  hint?: () => string | null,
 ) => (target: Renderable | null) => void {
   const hoverTip = useHoverTip();
-  return (badges, room) => target =>
-    hoverTip(target, target ? { badges: badges(), ...(room ? { room: room() } : {}) } : null);
+  return (badges, room, hint) => target => {
+    const said = hint?.();
+    hoverTip(
+      target,
+      target ? { badges: badges(), ...(room ? { room: room() } : {}), ...(said ? { hint: said } : {}) } : null,
+    );
+  };
+}
+
+/** What a click on a badge does, alone in the app's tooltip (`click to switch to shop-web`); null says nothing. */
+export function useHintTip(): (hint: () => string | null) => (target: Renderable | null) => void {
+  const hoverTip = useHoverTip();
+  return hint => target => {
+    const said = target ? hint() : null;
+    hoverTip(target, said ? { text: "", hint: said } : null);
+  };
 }

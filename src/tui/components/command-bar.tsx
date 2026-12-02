@@ -14,8 +14,9 @@ import { providerColors } from "../providers/colors";
 import { commandBarPlaceholder, commitCountText, filterBadgeLabel, realCommitCount } from "../utils/command-bar-utils";
 import { fitProjectWindow, groupMembersForRepo, repoDisplayName } from "../utils/group-repos";
 import { cellWidth } from "../utils/terminal-text";
+import { uiName } from "../utils/ui-name";
 import Badge from "./badge";
-import { useBadgeTip } from "./hover-tip";
+import { useBadgeTip, useHintTip } from "./hover-tip";
 
 interface CommandBarProps {
   commandBarMode: () => CommandBarMode;
@@ -39,6 +40,23 @@ interface CommandBarProps {
   dashboard?: DashboardState;
 }
 
+/** What a click on a Dashboard mode lists. */
+const DASHBOARD_MODE_HINTS: Record<(typeof DASHBOARD_MODES)[number], string> = {
+  "most recent": "click to list every event by time",
+  "problems first": "click to list each day's problems first",
+  "problems only": "click to list only the problems",
+};
+
+/** What a click on a graph mode does; the open normal or ancestry says nothing (a click changes nothing). */
+function graphModeHint(mode: "normal" | "search" | "path" | "ancestry", selected: boolean): string | null {
+  if (mode === "search") return selected ? "click to change the search" : "click to search the commits";
+  if (mode === "path") return selected ? "click to change the path" : "click to show only commits that change a path";
+  if (selected) return null;
+  return mode === "normal"
+    ? "click to clear the search, path and ancestry"
+    : "click to highlight the selected commit's ancestry";
+}
+
 /** Provider, project and mode rows, with an inline input for colon commands. */
 export default function CommandBar(props: Readonly<CommandBarProps>) {
   const { state, actions } = useAppState();
@@ -49,6 +67,8 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   /** A hidden-project count's projects, or a cut branch badge's whole name, in a tooltip. */
   /** A `◂N`/`N▸`'s hidden projects, or a cut name or term, whole in the app's tooltip. */
   const hoverBadges = useBadgeTip();
+  /** What a click on a badge does, under the mouse. */
+  const hoverHint = useHintTip();
   const [projectWindow, setProjectWindow] = createSignal<{
     members: KnownRepoInfo[];
     currentRepo: string;
@@ -215,6 +235,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       onHover={hoverBadges(
         () => hiddenProjects(badgeProps.direction),
         () => Math.min(dimensions().width - 4, Math.max(projectRoom(), 30)),
+        () => (badgeProps.direction === -1 ? "click to show the previous project" : "click to show the next project"),
       )}
       onClick={() =>
         setProjectWindow({
@@ -325,6 +346,11 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                   noShrink
                   mouseEnabled={props.mouseEnabled}
                   onClick={() => actions.setActiveProviderView(view)}
+                  onHover={hoverHint(() =>
+                    state.activeProviderView() === view
+                      ? null
+                      : `click to open the ${uiName(providerDisplayName(view))} view`,
+                  )}
                 />
               )}
             </For>
@@ -364,6 +390,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                       onClick={() => {
                         if (repo.path !== props.currentRepo) props.onSelectProject?.(repo.path);
                       }}
+                      onHover={hoverHint(() =>
+                        repo.path === props.currentRepo ? null : `click to switch to ${uiName(repoDisplayName(repo))}`,
+                      )}
                     />
                   </>
                 )}
@@ -422,8 +451,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                               { name: `${mode} · ${term()}`, dimmed: true, fg: selected() ? t().accent : undefined },
                             ],
                             () => dimensions().width - 4,
+                            () => graphModeHint(mode, selected()),
                           )
-                        : undefined
+                        : hoverHint(() => graphModeHint(mode, selected()))
                     }
                   />
                 );
@@ -443,6 +473,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                       fg={dashboard().mode() === mode ? t().accent : undefined}
                       mouseEnabled={props.mouseEnabled}
                       onClick={() => dashboard().setMode(mode)}
+                      onHover={hoverHint(() => (dashboard().mode() === mode ? null : DASHBOARD_MODE_HINTS[mode]))}
                     />
                   )}
                 </For>
@@ -474,6 +505,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                     noShrink
                     mouseEnabled={props.mouseEnabled}
                     onClick={() => dashboard().toggleSource(source)}
+                    onHover={hoverHint(
+                      () =>
+                        `click to ${dashboard().hidden().has(source) ? "show" : "hide"} ${uiName(providerDisplayName(source))}'s events`,
+                    )}
                   />
                 )}
               </For>

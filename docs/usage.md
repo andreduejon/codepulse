@@ -211,7 +211,11 @@ provider's counts in the graph say what they count (`2 failed`, `3 high`). A pul
 shows its target and branch (`main ◀ feature/x`), then its state and title (`merged · Retry failed payments`); a `+N`
 of them lists each that way. Where a click opens something (a badge, a `+N`, a provider's counts), the tooltip's last
 line, muted and after an empty line, names it: `click to open the Info tab`, `click to open it in the Pull requests tab`, the
-tab's (or provider's) name in the accent and underlined, as the screen it goes to; a badge shown whole says only that. A tooltip holds what the screen has room for above or below what it explains; the rest it counts
+tab's (or provider's) name in the accent and underlined, as the screen it goes to; a badge shown whole says only that.
+The bar's badges say what a click does too: another view (`click to open the GitHub view`), another project of the
+group (`click to switch to shop-web`), a mode (`click to search the commits`, `click to list only the problems`), the
+Dashboard's providers (`click to hide Snyk's events`) and the hidden projects' counts (`click to show the next
+project`). A tooltip holds what the screen has room for above or below what it explains; the rest it counts
 (`and 12 more`). A key, or a click that opens something, closes it; the next thing the mouse moves onto opens one
 again.
 **Menu → Repository → Preferences → Tooltips** turns them off (on by default, saved per repository as `tooltips`),
