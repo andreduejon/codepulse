@@ -217,7 +217,8 @@ job or step, a resource, an event, a pull request's title, a file, a finding or 
 their name and email. A mark in the details (a run's, job's or step's `✓ ✗ ● ○ –`, a resource's and OpenShift's `!`,
 a pull request's) says what it means, in the words of the tab's legend, and so does an event's mark on the Dashboard
 (`failed`, `aborted`, `highest severity: critical`). A date (`5m ago`, `11. Sep 13:26`) shows its date and time with the year (`11. Sep 2026 13:26`), as the details write it, and a
-provider's counts in the graph say what they count (`2 failed`, `3 high`). A pull request's chip in the graph
+provider's count in the graph says what it counts (`2 failed`, `3 high`, Sonar's `Reliability C`), each its own
+under the mouse, and a `…` of counts the column had no room for lists them. A pull request's chip in the graph
 shows its target and branch (`main ◀ feature/x`), then its state and title (`merged · Retry failed payments`); a `+N`
 of them lists each that way. Where a click opens something (a badge, a `+N`, a provider's counts), the tooltip's last
 line, muted and after an empty line, names it: `click to open the Info tab`, `click to open it in the Pull requests tab`, the

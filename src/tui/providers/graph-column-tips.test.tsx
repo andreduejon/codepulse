@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { JSX } from "solid-js";
 import type { GraphBadge } from "../../core/provider-model";
 import type { SnykScanResult } from "../../core/snyk/types";
+import type { SonarCommitData } from "../../core/sonar/types";
 import { testRender } from "../../testing/render";
 import { HoverTipHost } from "../components/hover-tip";
 import { createThemeState, ThemeContext } from "../context/theme";
@@ -10,6 +11,7 @@ import type { ProviderGraphColumns } from "./module";
 import { OPENSHIFT_GRAPH_COLUMNS } from "./openshift/graph-columns";
 import { CI_GRAPH_COLUMNS, ciGraphColumns } from "./shared/ci-columns";
 import { snykGraphColumns } from "./snyk/graph-columns";
+import { sonarGraphColumns } from "./sonar/graph-columns";
 
 const SHA = "a".repeat(40);
 const AT = new Date(2026, 8, 11, 13, 26).toISOString();
@@ -26,7 +28,7 @@ const badge = (fields: Partial<GraphBadge>): GraphBadge => ({
 });
 
 /** A provider's two cells for one commit, under a hover host, with the mouse moving. */
-async function cells(columns: ProviderGraphColumns, graphBadge: GraphBadge | undefined) {
+async function cells(columns: ProviderGraphColumns, graphBadge: GraphBadge | undefined, firstWidth = 40) {
   const view = (): JSX.Element => (
     <columns.Cells
       sha={SHA}
@@ -34,7 +36,7 @@ async function cells(columns: ProviderGraphColumns, graphBadge: GraphBadge | und
       uncommitted={false}
       active={false}
       dimmed={false}
-      widths={{ first: 40, second: 20 }}
+      widths={{ first: firstWidth, second: 20 }}
       opens={() => columns.opens?.(SHA, graphBadge) ?? [undefined, undefined]}
     />
   );
@@ -58,13 +60,16 @@ async function cells(columns: ProviderGraphColumns, graphBadge: GraphBadge | und
   return { setup, hover };
 }
 
-test("GitHub's run counts say what they count, and the last run its date and time", async () => {
+test("each of GitHub's run counts says what it counts, alone; the last run its date and time", async () => {
   const { setup, hover } = await cells(
     CI_GRAPH_COLUMNS,
     badge({ failCount: 2, runningCount: 1, unknownCount: 3, passCount: 4, latestStatus: "pass" }),
   );
   try {
-    expect(await hover(" 2 ")).toContain(" 2 failed   1 running   3 cancelled or skipped   4 passed ");
+    const failed = await hover(" 2 ");
+    expect(failed).toContain(" 2 failed ");
+    expect(failed).not.toContain("1 running");
+    expect(await hover(" 4 ")).toContain(" 4 passed ");
     expect(await hover("Sep")).toContain("│ 11. Sep 2026 13:26 │");
   } finally {
     await setup.dispose();
@@ -74,13 +79,13 @@ test("GitHub's run counts say what they count, and the last run its date and tim
 test("Jenkins names its grey count as its legend does: aborted or skipped (not built)", async () => {
   const { setup, hover } = await cells(JENKINS_GRAPH_COLUMNS, badge({ failCount: 1, unknownCount: 2 }));
   try {
-    expect(await hover(" 1 ")).toContain(" 1 failed   2 aborted or skipped ");
+    expect(await hover(" 2 ")).toContain(" 2 aborted or skipped ");
   } finally {
     await setup.dispose();
   }
 });
 
-test("OpenShift's resource and event counts say what they count", async () => {
+test("each of OpenShift's resource and event counts says what it counts", async () => {
   const { setup, hover } = await cells(
     OPENSHIFT_GRAPH_COLUMNS,
     badge({
@@ -89,14 +94,17 @@ test("OpenShift's resource and event counts say what they count", async () => {
     }),
   );
   try {
-    expect(await hover(" 1 ")).toContain(" 1 failing   2 in progress   3 ok   4 only in the cache ");
-    expect(await hover(" 5 ")).toContain(" 5 failures   6 warnings   7 normal   8 only in the cache ");
+    expect(await hover(" 1 ")).toContain(" 1 failing ");
+    expect(await hover(" 4 ")).toContain(" 4 only in the cache ");
+    const failures = await hover(" 5 ");
+    expect(failures).toContain(" 5 failures ");
+    expect(failures).not.toContain("6 warnings");
   } finally {
     await setup.dispose();
   }
 });
 
-test("Snyk's severity counts name their severity, and the last scan its date and time", async () => {
+test("each of Snyk's severity counts names its severity, and the last scan its date and time", async () => {
   const scan = {
     sha: SHA,
     scannedAt: AT,
@@ -105,7 +113,10 @@ test("Snyk's severity counts name their severity, and the last scan its date and
   const columns = snykGraphColumns({ getCommitData: () => scan, isScanning: () => false });
   const { setup, hover } = await cells(columns, undefined);
   try {
-    expect(await hover("C1")).toContain(" 1 critical   3 high   0 medium   0 low ");
+    const critical = await hover("C1");
+    expect(critical).toContain(" 1 critical ");
+    expect(critical).not.toContain("3 high");
+    expect(await hover("H3")).toContain(" 3 high ");
     expect(await hover("Sep")).toContain("│ 11. Sep 2026 13:26 │");
   } finally {
     await setup.dispose();
@@ -131,4 +142,45 @@ test("a count column a click opens shows it under the mouse, 20% lighter; one th
   expect(opening.after).not.toEqual(opening.before);
   const plain = await bgUnder(CI_GRAPH_COLUMNS);
   expect(plain.after).toEqual(plain.before);
+});
+
+test("each of Sonar's badges names what it is: the gate, then each rating by its full name", async () => {
+  const data = {
+    sha: SHA,
+    queued: [],
+    analyses: [
+      {
+        key: "an-1",
+        gate: "failed",
+        date: AT,
+        measures: { ratings: { security: "A", reliability: "C", maintainability: "A", hotspots: "E" } },
+      },
+    ],
+  } as unknown as SonarCommitData;
+  const { setup, hover } = await cells(sonarGraphColumns({ getCommitData: () => data }), undefined);
+  try {
+    expect(await hover(" ✗ ")).toContain(" quality gate failed ");
+    const reliability = await hover(" C ");
+    expect(reliability).toContain(" Reliability C ");
+    expect(reliability).not.toContain("Security A");
+    expect(await hover(" E ")).toContain(" Security hotspots reviewed E ");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("the … of counts that didn't fit lists them, as a +N does", async () => {
+  const { setup, hover } = await cells(
+    CI_GRAPH_COLUMNS,
+    badge({ failCount: 2, runningCount: 1, unknownCount: 3, passCount: 4 }),
+    // Room for one count and the …: the other three are under it.
+    6,
+  );
+  try {
+    const hidden = await hover(" …");
+    expect(hidden).toContain(" 1 running   3 cancelled or skipped   4 passed ");
+    expect(hidden).not.toContain("2 failed");
+  } finally {
+    await setup.dispose();
+  }
 });
