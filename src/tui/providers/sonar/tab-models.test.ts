@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { SonarAnalysis, SonarCommitData, SonarIssue } from "../../../core/sonar/types";
 import { filterIssues, type IssuesState, issuesJson, issuesTree } from "./issues-model";
-import { qualityGateJson, qualityGateTree } from "./quality-gate-model";
+import { movedText, qualityGateJson, qualityGateTree } from "./quality-gate-model";
 import { treeMarker, treeRows } from "./tree";
 
 const analysis = (key: string, date: string, gate: SonarAnalysis["gate"]): SonarAnalysis => ({
@@ -65,7 +65,15 @@ test("the Quality gate tree: each project's newest analysis, its conditions, its
         : line.kind === "condition"
           ? `${(line.condition as { metric: string }).metric}`
           : line.kind === "measure"
-            ? `${line.label} ${line.value}${line.detail ? ` ${line.detail}` : ""}${line.change ? ` ${(line.change as { direction: string }).direction}` : ""}`
+            ? [
+                line.label,
+                line.count ?? "",
+                movedText(line.moved as never),
+                line.ratingChange ? (line.ratingChange as { direction: string }).direction : "",
+                line.value,
+              ]
+                .filter(part => part !== "")
+                .join(" ")
             : line.kind === "earlier"
               ? `Earlier ${line.count}`
               : line.kind;
@@ -75,9 +83,10 @@ test("the Quality gate tree: each project's newest analysis, its conditions, its
     "│  ├─ new_coverage",
     "│  └─ new_violations",
     "├─ ▾ measures",
-    "│  ├─ Security A 0 open",
-    "│  ├─ Reliability C 11 open · 1 more down",
-    "│  ├─ Coverage 76.4% down",
+    // The count, how it moved (more issues: up), the rating's own move, then the rating or the percent.
+    "│  ├─ Security 0 A",
+    "│  ├─ Reliability 11 ▲1 down C",
+    "│  ├─ Coverage ▼3.6 76.4%",
     "│  └─ Duplication 2.4%",
     "└─ ▸ Earlier 1",
   ]);

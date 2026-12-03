@@ -20,7 +20,7 @@ import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
 import { statusColor } from "../shared/status";
 import { TabControlRow, useTabRows } from "../shared/tab-controls";
 import { ratingColor } from "./colors";
-import { type GateLine, qualityGateJson, qualityGateTree } from "./quality-gate-model";
+import { type GateLine, movedText, qualityGateJson, qualityGateTree } from "./quality-gate-model";
 import { controlsOf } from "./tab-props";
 import { treeRows } from "./tree";
 import { SonarTreeRow } from "./tree-row";
@@ -211,21 +211,27 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         };
       }
       case "measures":
-        return { label: "Measures", right: line.compared ? text(" vs the analysis before", muted()) : undefined };
-      case "measure":
+        return { label: "Measures" };
+      case "measure": {
+        // Numbers only, in columns: the count, how it (or the percent) moved, then the rating or the percent.
+        const { widths } = line;
+        const movedColor = line.moved ? (line.moved.better ? t().success : t().error) : muted();
+        const ratingArrow = line.ratingChange ? (line.ratingChange.direction === "up" ? "▲ " : "▼ ") : "";
         return {
           label: line.label,
           right: (
             <>
-              {line.detail ? text(` ${line.detail}`, muted()) : null}
+              {text(` ${(line.count === null ? "" : String(line.count)).padStart(widths.count)}`, t().foreground)}
+              {text(`  ${movedText(line.moved).padEnd(widths.moved)}`, movedColor)}
               {text(
-                line.change ? `  ${line.change.direction === "up" ? "▲" : "▼"} ` : "    ",
-                line.change ? (line.change.better ? t().success : t().error) : muted(),
+                `  ${" ".repeat(Math.max(0, widths.value - line.value.length - ratingArrow.length))}${ratingArrow}`,
+                line.ratingChange?.better ? t().success : t().error,
               )}
               {text(line.value, line.rating ? ratingColor(t(), line.rating) : t().foreground)}
             </>
           ),
         };
+      }
       case "earlier":
         return { label: "Earlier analyses of this commit", right: text(` ${line.count}`, muted()) };
     }

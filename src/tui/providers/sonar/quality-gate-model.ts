@@ -30,13 +30,20 @@ export type GateLine =
   | {
       kind: "measure";
       label: string;
-      /** The rating's letter, or the value (`76.4%`). */
+      /** Open issues (hotspots to review); null for a percent. */
+      count: number | null;
+      /**
+       * How the count (or the percent) moved since the analysis before: by how much (`1`, `3.6`), up or down, and
+       * whether that is better. Null when it didn't, or there is nothing to compare with.
+       */
+      moved: (SonarChange & { by: string }) | null;
+      /** The rating's letter, or the percent (`76.4%`). */
       value: string;
       rating?: SonarRating;
-      /** How the rating or the value moved. */
-      change: SonarChange | null;
-      /** The count and how it moved: `11 open · 1 more`. */
-      detail?: string;
+      /** How the rating moved: a letter nearer A is up. */
+      ratingChange: SonarChange | null;
+      /** Its group's columns, so the numbers stand in columns. */
+      widths: { count: number; moved: number; value: number };
     }
   | { kind: "earlier"; count: number };
 
@@ -47,18 +54,31 @@ const NAMES: Record<SonarRatingKind, string> = {
   hotspots: "Security hotspots",
 };
 
-/** A count and how it moved since the analysis before: `11 open · 1 more`, `2 to review · 1 fewer`. */
-function countDetail(kind: SonarRatingKind, now: number | undefined, before: number | undefined): string | undefined {
-  if (now === undefined) return undefined;
-  const words = kind === "hotspots" ? `${now} to review` : `${now} open`;
-  if (before === undefined || before === now) return words;
-  return `${words} · ${Math.abs(now - before)} ${now > before ? "more" : "fewer"}`;
+/** By how much a value moved, as the row shows it: a count whole, a percent with one decimal. */
+const amount = (now: number, before: number, percent: boolean) => {
+  const by = Math.abs(now - before);
+  return percent ? by.toFixed(1) : String(Math.round(by));
+};
+
+/** How a count or a percent moved, or null. */
+function movedOf(
+  kind: "count" | "coverage" | "duplication",
+  now: number | null | undefined,
+  before: number | null | undefined,
+) {
+  const change = sonarChange(kind, now, before);
+  if (!change || now === null || now === undefined || before === null || before === undefined) return null;
+  return { ...change, by: amount(now, before, kind !== "count") };
 }
+
+/** The text a moved value shows: `▲1`, `▼3.6`. */
+export const movedText = (moved: { direction: "up" | "down"; by: string } | null) =>
+  moved ? `${moved.direction === "up" ? "▲" : "▼"}${moved.by}` : "";
 
 /** What an analysis measured over the whole code, each with what changed since the branch's analysis before. */
 export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind: "measure" }>[] {
   const { measures, previous } = analysis;
-  const lines: Extract<GateLine, { kind: "measure" }>[] = [];
+  const lines: Omit<Extract<GateLine, { kind: "measure" }>, "widths">[] = [];
   for (const kind of SONAR_RATING_KINDS) {
     const rating = measures.ratings[kind];
     const count = measures.issues[kind];
@@ -66,27 +86,37 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
     lines.push({
       kind: "measure",
       label: NAMES[kind],
+      count: count ?? null,
+      moved: movedOf("count", count, previous?.issues[kind]),
       value: rating ?? "-",
       ...(rating ? { rating } : {}),
-      change: sonarChange("rating", rating, previous?.ratings[kind]),
-      detail: countDetail(kind, count, previous?.issues[kind]),
+      ratingChange: sonarChange("rating", rating, previous?.ratings[kind]),
     });
   }
   if (measures.coverage !== null)
     lines.push({
       kind: "measure",
       label: "Coverage",
+      count: null,
+      moved: movedOf("coverage", measures.coverage, previous?.coverage),
       value: sonarPercentText(measures.coverage) ?? "",
-      change: sonarChange("coverage", measures.coverage, previous?.coverage),
+      ratingChange: null,
     });
   if (measures.duplication !== null)
     lines.push({
       kind: "measure",
       label: "Duplication",
+      count: null,
+      moved: movedOf("duplication", measures.duplication, previous?.duplication),
       value: sonarPercentText(measures.duplication) ?? "",
-      change: sonarChange("duplication", measures.duplication, previous?.duplication),
+      ratingChange: null,
     });
-  return lines;
+  const widths = {
+    count: Math.max(0, ...lines.map(line => (line.count === null ? 0 : String(line.count).length))),
+    moved: Math.max(0, ...lines.map(line => movedText(line.moved).length)),
+    value: Math.max(0, ...lines.map(line => line.value.length + (line.ratingChange ? 2 : 0))),
+  };
+  return lines.map(line => ({ ...line, widths }));
 }
 
 /** An analysis's node: its conditions (failed ones open) and its measures, and the earlier ones of its branch. */
