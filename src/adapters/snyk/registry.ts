@@ -70,6 +70,7 @@ const ranges = (value: unknown): Record<string, string> =>
 /**
  * Registry lookups through `pnpm view` (or `npm view`), so the project's and the user's `.npmrc` registries and
  * credentials apply. Null when neither is on PATH. A Windows `.cmd` shim is started through its Node (`runCommand`).
+ * Answers it can't get (a broken tool, a registry that doesn't answer) are unknown, never an error.
  */
 export function createRegistryLookup(options: {
   runCommand: SnykCommandRunner;
@@ -80,8 +81,8 @@ export function createRegistryLookup(options: {
   which: (command: string) => string | null;
   cache: RegistryCache;
 }): RegistryLookup | null {
-  const tool = ["pnpm", "npm"].find(name => options.which(name));
-  if (!tool) {
+  const candidates = ["pnpm", "npm"].filter(name => options.which(name));
+  if (candidates.length === 0) {
     addDebugEvent({
       source: "Snyk",
       message: "Override check skipped: pnpm or npm not found on PATH.",
@@ -89,14 +90,38 @@ export function createRegistryLookup(options: {
     });
     return null;
   }
+  let chosen: Promise<string | null> | undefined;
+  /**
+   * The first of pnpm and npm that runs (its `--version` ends well), as Menu → Providers counts them: a pnpm that is on
+   * PATH but broken leaves the lookups to npm. Asked once.
+   */
+  const tool = () =>
+    (chosen ??= (async () => {
+      for (const name of candidates) {
+        try {
+          const signals = [AbortSignal.timeout(COMMAND_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
+          const result = await options.runCommand([name, "--version"], {
+            cwd: options.cwd,
+            signal: AbortSignal.any(signals),
+          });
+          if (result.exitCode === 0) return name;
+        } catch {
+          if (options.signal?.aborted) throw options.signal.reason;
+        }
+      }
+      addDebugEvent({ source: "Snyk", message: "Override check skipped: neither pnpm nor npm runs.", status: "info" });
+      return null;
+    })());
   let running = 0;
   const waiting: (() => void)[] = [];
   const view = async (args: string[]): Promise<unknown> => {
     if (running >= MAX_PARALLEL_COMMANDS) await new Promise<void>(resolve => waiting.push(resolve));
     running++;
     try {
+      const name = await tool();
+      if (!name) return undefined;
       const signals = [AbortSignal.timeout(COMMAND_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
-      const result = await options.runCommand([tool, "view", ...args, "--json"], {
+      const result = await options.runCommand([name, "view", ...args, "--json"], {
         cwd: options.cwd,
         signal: AbortSignal.any(signals),
       });

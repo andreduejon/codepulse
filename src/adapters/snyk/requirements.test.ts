@@ -1,39 +1,32 @@
 import { expect, test } from "bun:test";
-import type { ToolId } from "../../core/requirements";
-import { checkTool, type ToolCheckDependencies } from "./tools";
+import type { SnykTool } from "../../core/snyk/requirements";
+import { checkSnykTool, type SnykToolDependencies } from "./requirements";
 
-/** A machine with these tools on PATH, each printing its version line; where each version command ran. */
+/** A machine with these tools on PATH, each printing its version line; each version command it ran. */
 function machine(
   onPath: Record<string, string>,
   env: Record<string, string | undefined> = {},
-): ToolCheckDependencies & { ran: { command: string[]; cwd: string }[] } {
-  const ran: { command: string[]; cwd: string }[] = [];
+): SnykToolDependencies & { ran: string[][] } {
+  const ran: string[][] = [];
   return {
     ran,
     which: name => (name in onPath ? `/usr/bin/${name}` : null),
-    run: async (command, cwd) => {
-      ran.push({ command, cwd });
+    run: async command => {
+      ran.push(command);
       const name = (command[0] ?? "").split("/").pop() ?? "";
       const out = onPath[name];
       return out === undefined ? { exitCode: 127, stdout: "", stderr: "" } : { exitCode: 0, stdout: out, stderr: "" };
     },
     env,
     platform: "linux",
-    cwd: "/tmp",
   };
 }
-const check = (tool: ToolId, files: string[], deps: ToolCheckDependencies) => checkTool(tool, files, deps);
+const check = (tool: SnykTool, files: string[], deps: SnykToolDependencies) => checkSnykTool(tool, files, deps);
 
 test("a tool on PATH is found with the version it prints; one that isn't, isn't", async () => {
   const deps = machine({ bun: "1.4.5" });
   expect(await check("bun", [], deps)).toEqual({ found: true, version: "bun 1.4.5" });
   expect(await check("go", [], deps)).toEqual({ found: false, version: null });
-});
-
-test("a version command runs outside the repository: its own settings (.mvn/jvm.config) never apply", async () => {
-  const deps = machine({ mvn: "Apache Maven 3.9.9" });
-  await check("maven", ["pom.xml", ".mvn/jvm.config"], deps);
-  expect(deps.ran).toEqual([{ command: ["/usr/bin/mvn", "--version"], cwd: "/tmp" }]);
 });
 
 test("a tool that is on PATH but whose version command fails, or doesn't start, doesn't run", async () => {
@@ -70,7 +63,7 @@ test("a committed wrapper counts for Maven and Gradle when it covers every proje
   });
 });
 
-test("Java from PATH, or from JAVA_HOME as Maven and Gradle find it", async () => {
+test("Java as Maven and Gradle find it: JAVA_HOME first, then PATH", async () => {
   expect(await check("java", [], machine({ java: 'openjdk version "21.0.5" 2024-10-15' }))).toEqual({
     found: true,
     version: "java 21.0.5",
@@ -79,6 +72,11 @@ test("Java from PATH, or from JAVA_HOME as Maven and Gradle find it", async () =
   home.exists = path => path === "/opt/jdk/bin/java";
   home.run = async () => ({ exitCode: 0, stdout: "", stderr: 'openjdk version "17.0.2"' });
   expect(await check("java", [], home)).toEqual({ found: true, version: "java 17.0.2" });
+  // Java 8 on PATH, 17 in JAVA_HOME: the builds use 17.
+  const both = machine({ java: 'openjdk version "1.8.0_402"' }, { JAVA_HOME: "/opt/jdk17" });
+  both.exists = path => path === "/opt/jdk17/bin/java";
+  expect(await check("java", [], both)).toMatchObject({ found: true });
+  expect(both.ran[0]).toEqual(["/opt/jdk17/bin/java", "-version"]);
 });
 
 test("pnpm and npm, each on its own, started by name as the override hints start them (a Windows shim too)", async () => {
@@ -88,6 +86,6 @@ test("pnpm and npm, each on its own, started by name as the override hints start
   const shim = machine({ npm: "11.4.2" });
   shim.which = name => (name === "npm" ? "C:\\nodejs\\npm.cmd" : null);
   expect(await check("npm", [], shim)).toEqual({ found: true, version: "npm 11.4.2" });
-  expect(shim.ran[0]?.command).toEqual(["npm", "--version"]);
+  expect(shim.ran[0]).toEqual(["npm", "--version"]);
   expect(await check("pnpm", [], shim)).toEqual({ found: false, version: null });
 });

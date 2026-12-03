@@ -1,6 +1,6 @@
 import { lstat, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, posix, relative } from "node:path";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { UNCOMMITTED_HASH } from "../../core/git/types";
 import { monotonicNow } from "../../core/monotonic";
@@ -22,6 +22,7 @@ import type {
   SnykScanResult,
 } from "../../core/snyk/types";
 import { type ProviderCacheRegistry, repositoryIdentity } from "../cache/sha-sqlite-cache";
+import { NODE_TOOLS, nodeToolCommand } from "../system/launch";
 import { SnykCache } from "./cache";
 import { PomIndex } from "./maven-managed";
 import { LocalRepositoryPoms, mavenLocalRepository } from "./maven-removable";
@@ -92,68 +93,15 @@ export async function killSnykProcessGroup(pid: number | undefined, signal: Node
   }
 }
 
-/**
- * A Windows `.cmd` shim npm or Yarn wrote for a Node tool, started without cmd.exe: its Node and the script the
- * package's `bin` names, from the first of `packageFiles` that has it; null when none does.
- */
-async function nodeShimEntry(
-  shim: string,
-  bin: string,
-  which: (name: string) => string | null,
-  packageFiles: string[],
-): Promise<string[] | null> {
-  for (const packagePath of packageFiles) {
-    let metadata: { bin?: string | Record<string, string> };
-    try {
-      metadata = JSON.parse(await readFile(packagePath, "utf8"));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw error;
-    }
-    const script = typeof metadata.bin === "string" ? metadata.bin : metadata.bin?.[bin];
-    if (!script) continue;
-    const node = Bun.which(join(dirname(shim), "node.exe")) ?? which("node.exe");
-    if (!node) throw new Error(`Unable to resolve the Node.js runtime for ${bin}.`);
-    return [node, resolve(dirname(packagePath), script)];
-  }
-  return null;
-}
-
 async function snykSpawnCommand(command: string[], options: Parameters<SnykCommandRunner>[1]): Promise<string[]> {
   if (process.platform === "win32" && command[0] === "bun") {
     const executable = Bun.which("bun.exe", { cwd: options.cwd, PATH: options.env?.PATH });
     if (!executable) throw new Error("Bun executable not found on PATH. Install Bun to scan bun.lock.");
     return [executable, ...command.slice(1)];
   }
-  const which = (name: string) => Bun.which(name, { cwd: options.cwd, PATH: options.env?.PATH });
-  if (process.platform === "win32" && (command[0] === "pnpm" || command[0] === "npm")) {
-    // The override hints and the menu's check: Node's own npm, pnpm from corepack or from a global npm install.
-    const name = command[0];
-    const executable = which(`${name}.exe`) ?? which(`${name}.cmd`);
-    if (!executable) return command;
-    if (!/\.cmd$/i.test(executable)) return [executable, ...command.slice(1)];
-    const binDirectory = dirname(executable);
-    const entry = await nodeShimEntry(executable, name, which, [
-      join(binDirectory, "node_modules", name, "package.json"),
-      join(binDirectory, "node_modules", "corepack", "package.json"),
-    ]);
-    if (!entry) throw new Error(`Unable to resolve the ${name} entrypoint for ${name}.cmd.`);
-    return [...entry, ...command.slice(1)];
-  }
-  if (process.platform !== "win32" || command[0] !== "snyk") return command;
-  const executable = which("snyk.exe") ?? which("snyk.cmd") ?? which("snyk");
-  if (!executable) return command;
-  if (!/\.cmd$/i.test(executable)) return [executable, ...command.slice(1)];
-
-  // Resolve known npm/Yarn shim layouts directly rather than interpolating arguments through cmd.exe.
-  const binDirectory = dirname(executable);
-  const entry = await nodeShimEntry(executable, "snyk", which, [
-    join(binDirectory, "node_modules", "snyk", "package.json"),
-    join(binDirectory, "..", "snyk", "package.json"),
-    join(binDirectory, "..", "Data", "global", "node_modules", "snyk", "package.json"),
-  ]);
-  if (!entry) throw new Error("Unable to resolve the Snyk npm entrypoint for snyk.cmd.");
-  return [...entry, ...command.slice(1)];
+  // The Snyk CLI, and pnpm or npm for the override hints: a `.cmd` shim through its Node, never through cmd.exe.
+  if (process.platform !== "win32" || !NODE_TOOLS.has(command[0] ?? "")) return command;
+  return nodeToolCommand(command, name => Bun.which(name, { cwd: options.cwd, PATH: options.env?.PATH }));
 }
 
 function outputError(stdout: string, stderr: string | undefined): string {

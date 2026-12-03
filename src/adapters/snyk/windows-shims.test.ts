@@ -6,7 +6,9 @@ import { runSnykCommand } from "./scanner";
 
 const platform = process.platform;
 const roots: string[] = [];
+const spies: { mockRestore: () => void }[] = [];
 afterEach(async () => {
+  for (const spy of spies.splice(0)) spy.mockRestore();
   Object.defineProperty(process, "platform", { value: platform });
   await Promise.all(
     roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
@@ -33,14 +35,9 @@ async function windowsBin(files: Record<string, string>) {
       exitCode: 0,
     } as unknown as ReturnType<typeof Bun.spawn>;
   }) as typeof Bun.spawn);
+  spies.push(spawn);
   Object.defineProperty(process, "platform", { value: "win32" });
-  const run = async (command: string[]) => {
-    try {
-      return await runSnykCommand(command, { cwd: bin, env: { PATH: bin } });
-    } finally {
-      spawn.mockRestore();
-    }
-  };
+  const run = (command: string[]) => runSnykCommand(command, { cwd: bin, env: { PATH: bin } });
   return { bin, started, run };
 }
 

@@ -153,8 +153,11 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   colors: (theme: Theme) => { bg?: string; fg?: string };
   /** Its section of Menu → Providers, its header first. */
   menuItems: (menu: ProviderMenuContext<Settings>) => SettingItem[];
-  /** The tools it needs on this machine for a repository with these tracked paths, listed below its section. */
-  requirements?: (files: readonly string[]) => Requirement[];
+  /**
+   * The tools it needs on this machine for a repository with these tracked paths, each checked through its adapters,
+   * listed last on Menu → Providers.
+   */
+  requirements?: (files: readonly string[], adapters: Adapters) => Requirement[];
   /** What its own detail tab and the ones it adds render, by tab. */
   detailEntries: Readonly<Record<string, DetailEntry<DetailSource>>>;
   /** Its section of Help → Providers and of `codepulse --help`: its Menu rows explained, its name first. */

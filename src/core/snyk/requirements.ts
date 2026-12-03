@@ -6,7 +6,10 @@
  * Snyk reads npm, pnpm and Yarn lockfiles itself. It runs Maven and Gradle (with Java) and Go to resolve theirs, and
  * codepulse runs Bun to read `bun.lock`. The override hints ask the registry through pnpm or npm: either is enough.
  */
-import type { Requirement } from "../requirements";
+import type { Requirement, ToolCheck } from "../requirements";
+
+/** A tool Snyk (or codepulse for it) runs. */
+export type SnykTool = "snyk" | "java" | "maven" | "gradle" | "bun" | "go" | "pnpm" | "npm";
 
 /** The lockfiles that make a folder with `package.json` a project, npm's first: Snyk scans it over the others. */
 export const NPM_LOCKFILES = [
@@ -28,7 +31,7 @@ const inFolder = (directory: string, name: string) => (directory === "." ? name 
 export interface SnykProjectFiles {
   /** Every tracked path scans look at, with forward slashes. */
   tracked: ReadonlySet<string>;
-  /** Each npm project's lockfiles, in the order of `NPM_LOCKFILES`. */
+  /** Each npm project's lockfiles, in the order of `NPM_LOCKFILES`: the first is the one scans read. */
   npm: { directory: string; lockfiles: string[] }[];
   maven: string[];
   gradle: string[];
@@ -66,19 +69,27 @@ export function wrapperCovers(tracked: ReadonlySet<string>, buildFiles: readonly
   });
 }
 
-/** What Snyk needs for this repository, in one order: its CLI, then each tool its projects need. */
-export function snykRequirements(paths: readonly string[]): Requirement[] {
+/**
+ * What Snyk needs for this repository, in one order: its CLI, then each tool its projects need, each checked by
+ * `check`.
+ */
+export function snykRequirements(
+  paths: readonly string[],
+  check: (tool: SnykTool) => Promise<ToolCheck>,
+): Requirement[] {
   const projects = snykProjectFiles(paths);
   /** Which of `order` these files are, in that order. */
   const names = (files: readonly string[], order: readonly string[]) =>
     order.filter(name => files.some(file => base(file) === name));
   const maven = names(projects.maven, ["pom.xml"]);
   const gradle = names(projects.gradle, GRADLE_BUILDS);
-  const bun = projects.npm.some(project => project.lockfiles.includes("bun.lock")) ? ["bun.lock"] : [];
+  // Bun reads bun.lock for a project scans read it of: one with no npm or pnpm lockfile beside it (unless its
+  // package.json's packageManager says bun, which only the scan reads).
+  const bun = projects.npm.some(project => project.lockfiles[0] === "bun.lock") ? ["bun.lock"] : [];
   const jvm = [...maven, ...gradle];
   const hints = projects.npm.length > 0;
   const both = (list: readonly string[]) => list.join(" and ");
-  const all: (Requirement & { needed: boolean })[] = [
+  const all: (Omit<Requirement, "id" | "check"> & { tool: SnykTool; needed: boolean })[] = [
     {
       tool: "snyk",
       label: "Snyk CLI",
@@ -138,5 +149,26 @@ export function snykRequirements(paths: readonly string[]): Requirement[] {
       missing: "Without npm, there are no override hints. Scans still run. Install npm.",
     },
   ];
-  return all.filter(need => need.needed).map(({ needed: _, ...need }) => need);
+  return all
+    .filter(need => need.needed)
+    .map(({ needed: _, tool, ...need }) => ({ ...need, id: tool, check: () => check(tool) }));
+}
+
+/** How each tool prints its version, and the name the row shows before it. */
+const VERSIONS: Record<SnykTool, { name: string; pattern: RegExp }> = {
+  snyk: { name: "snyk", pattern: /(\d+\.\d+[\w.]*)/ },
+  java: { name: "java", pattern: /version "([^"]+)"/ },
+  maven: { name: "maven", pattern: /Apache Maven (\d[\w.]*)/ },
+  gradle: { name: "gradle", pattern: /Gradle (\d[\w.]*)/ },
+  bun: { name: "bun", pattern: /(\d+\.\d+[\w.]*)/ },
+  go: { name: "go", pattern: /go version go(\d[\w.]*)/ },
+  npm: { name: "npm", pattern: /(\d+\.\d+[\w.]*)/ },
+  pnpm: { name: "pnpm", pattern: /(\d+\.\d+[\w.]*)/ },
+};
+
+/** A tool's version as the row shows it (`maven 3.9.9`), from what its version command printed; its name alone without. */
+export function snykToolVersion(tool: SnykTool, output: string): string {
+  const { name, pattern } = VERSIONS[tool];
+  const version = pattern.exec(output)?.[1];
+  return version ? `${name} ${version}` : name;
 }

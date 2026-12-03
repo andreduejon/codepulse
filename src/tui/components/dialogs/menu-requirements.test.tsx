@@ -2,21 +2,24 @@ import { expect, spyOn, test } from "bun:test";
 import { createSignal } from "solid-js";
 import * as config from "../../../adapters/settings/config";
 import * as configWrite from "../../../adapters/settings/config-write";
-import type { ToolCheck, ToolId } from "../../../core/requirements";
-import type { SnykSettings } from "../../../core/snyk/service";
-import type { SystemPort } from "../../../core/system";
+import type { GitPort } from "../../../core/git/port";
+import type { ProviderSet } from "../../../core/provider-set";
+import type { ToolCheck } from "../../../core/requirements";
+import type { SnykTool } from "../../../core/snyk/requirements";
+import type { SnykAdapters, SnykSettings } from "../../../core/snyk/service";
 import { testRender } from "../../../testing/render";
 import { settle, waitForFrame } from "../../../testing/wait";
 import type { RepoSettings } from "../../app/repo-settings";
+import { GitContext } from "../../context/git";
 import { defaultPorts } from "../../context/ports";
+import { ProvidersContext } from "../../context/providers";
 import { AppStateContext, createAppState } from "../../context/state";
-import { SystemContext } from "../../context/system";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { HoverTipHost } from "../hover-tip";
 import MenuDialog from "./menu-dialog";
 
 /** A machine with the Snyk CLI and a Maven wrapper in the repository, but no Java. */
-const FOUND: Partial<Record<ToolId, ToolCheck>> = {
+const FOUND: Partial<Record<SnykTool, ToolCheck>> = {
   snyk: { found: true, version: "snyk 1.1303.2" },
   maven: { found: true, version: "mvnw" },
 };
@@ -26,22 +29,43 @@ async function renderMenu(
   snykEnabled = true,
   files = ["pom.xml", "mvnw", "src/main/java/App.java"],
   found = FOUND,
-  options: { onClose?: () => void; later?: Partial<Record<ToolId, Promise<ToolCheck>>> } = {},
+  options: {
+    onClose?: () => void;
+    later?: Partial<Record<SnykTool, Promise<ToolCheck>>>;
+    /** Each listing of the tracked paths, in turn (the last one again after them). */
+    listings?: string[][];
+    /** Tools whose check fails (its promise rejects). */
+    failing?: SnykTool[];
+  } = {},
 ) {
   const write = spyOn(configWrite, "writeConfig").mockReturnValue(true);
   const read = spyOn(config, "getRepoDisplayConfig").mockReturnValue({});
-  const checked: ToolId[] = [];
+  const checked: SnykTool[] = [];
   const listed = { times: 0 };
-  const system: SystemPort = {
-    ...defaultPorts().system,
+  // The repository's paths through the Git port, the tools through Snyk's own adapters.
+  const git: GitPort = {
+    ...defaultPorts().git,
     trackedFiles: async () => {
+      const listing = options.listings?.[Math.min(listed.times, options.listings.length - 1)] ?? files;
       listed.times++;
-      return files;
+      return listing;
     },
-    checkTool: async tool => {
-      checked.push(tool);
-      return (await options.later?.[tool]) ?? found[tool] ?? { found: false, version: null };
-    },
+  };
+  const real = defaultPorts().providers;
+  const providers: ProviderSet = {
+    ...real,
+    adapters: (definition => {
+      const adapters = real.adapters(definition);
+      if (definition.key !== "snyk") return adapters;
+      return {
+        ...(adapters as SnykAdapters),
+        checkTool: async (tool: SnykTool) => {
+          checked.push(tool);
+          if (options.failing?.includes(tool)) throw new Error(`${tool} check failed`);
+          return (await options.later?.[tool]) ?? found[tool] ?? { found: false, version: null };
+        },
+      };
+    }) as ProviderSet["adapters"],
   };
   const [snyk] = createSignal<SnykSettings>({
     enabled: snykEnabled,
@@ -61,19 +85,21 @@ async function renderMenu(
       app.actions.setCurrentBranch("main");
       return (
         <ThemeContext.Provider value={createThemeState()}>
-          <SystemContext.Provider value={system}>
-            <AppStateContext.Provider value={app}>
-              <HoverTipHost>
-                <MenuDialog
-                  onClose={options.onClose ?? (() => {})}
-                  onReload={() => {}}
-                  onFetch={() => {}}
-                  onViewBranch={() => {}}
-                  providerSettings={providerSettings}
-                />
-              </HoverTipHost>
-            </AppStateContext.Provider>
-          </SystemContext.Provider>
+          <GitContext.Provider value={git}>
+            <ProvidersContext.Provider value={providers}>
+              <AppStateContext.Provider value={app}>
+                <HoverTipHost>
+                  <MenuDialog
+                    onClose={options.onClose ?? (() => {})}
+                    onReload={() => {}}
+                    onFetch={() => {}}
+                    onViewBranch={() => {}}
+                    providerSettings={providerSettings}
+                  />
+                </HoverTipHost>
+              </AppStateContext.Provider>
+            </ProvidersContext.Provider>
+          </GitContext.Provider>
         </ThemeContext.Provider>
       );
     },
@@ -164,7 +190,7 @@ test("with Snyk off, nothing needs a tool: no requirements section, nothing chec
 test("pnpm and npm each have a row: one found is enough, so the other missing isn't listed; neither, both ✗", async () => {
   const node = ["package.json", "package-lock.json"];
   const cli = { snyk: { found: true, version: "snyk 1.1303.2" } };
-  const cases: { found: Partial<Record<ToolId, ToolCheck>>; rows: RegExp[]; absent: string[] }[] = [
+  const cases: { found: Partial<Record<SnykTool, ToolCheck>>; rows: RegExp[]; absent: string[] }[] = [
     {
       found: { ...cli, pnpm: { found: true, version: "pnpm 10.12.1" }, npm: { found: true, version: "npm 11.4.2" } },
       rows: [/pnpm\s+pnpm 10\.12\.1\s+✓/, /npm\s+npm 11\.4\.2\s+✓/],
@@ -211,6 +237,12 @@ test("a tool whose version command fails is on PATH but doesn't run", async () =
   try {
     const frame = await toRequirements(setup, "doesn't run");
     expect(frame).toMatch(/Java\s+doesn't run\s+✗/);
+    // Its tooltip says so first: installing it isn't what's missing.
+    const lines = frame.split("\n");
+    const y = lines.findIndex(line => line.includes("doesn't run"));
+    await setup.mockMouse.moveTo((lines[y]?.indexOf("Java") ?? 0) + 1, y);
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("Java is on PATH but doesn't run.");
   } finally {
     await setup.dispose();
     restore();
@@ -258,6 +290,80 @@ test("a row that moved up (pnpm's went away) is still the one a click checks aga
     await setup.mockMouse.click((lines[y]?.indexOf("npm") ?? 0) + 1, y);
     await settle(setup);
     expect(checked.filter(tool => tool === "npm")).toHaveLength(2);
+  } finally {
+    await setup.dispose();
+    restore();
+  }
+});
+
+test("a check that fails says doesn't run, not checking… forever", async () => {
+  const { setup, restore } = await renderMenu(60, true, undefined, FOUND, { failing: ["java"] });
+  try {
+    const frame = await toRequirements(setup, "doesn't run");
+    expect(frame).toMatch(/Java\s+doesn't run\s+✗/);
+    expect(frame).not.toContain("checking…");
+  } finally {
+    await setup.dispose();
+    restore();
+  }
+});
+
+test("the cursor whose row went away while another tab showed is on a row when the tab shows again", async () => {
+  let resolveNpm = (_: ToolCheck) => {};
+  const npm = new Promise<ToolCheck>(resolve => {
+    resolveNpm = resolve;
+  });
+  const closed: string[] = [];
+  const found = { snyk: { found: true, version: "snyk 1.1303.2" }, pnpm: { found: true, version: "pnpm 10.12.1" } };
+  const { setup, restore } = await renderMenu(60, true, ["package.json", "package-lock.json"], found, {
+    onClose: () => closed.push("closed"),
+    later: { npm },
+  });
+  try {
+    // On npm, still checking; then the Branch tab, its cursor moved.
+    await toRequirements(setup, "pnpm 10.12.1");
+    setup.mockInput.pressKey("ARROW_LEFT");
+    await settle(setup);
+    setup.mockInput.pressKey("ARROW_DOWN");
+    resolveNpm({ found: false, version: null });
+    await settle(setup);
+    setup.mockInput.pressKey("ARROW_RIGHT");
+    const back = await waitForFrame(setup, "pnpm 10.12.1");
+    expect(back.slice(back.indexOf("Requirements"))).not.toMatch(/\bnpm\s+(checking|not on PATH)/);
+    expect(back).toContain("enter check again");
+    setup.mockInput.pressKey("ESCAPE");
+    await settle(setup);
+    expect(closed).toEqual(["closed"]);
+  } finally {
+    await setup.dispose();
+    restore();
+  }
+});
+
+test("checking again reads the paths anew: a build file just added names itself in the tooltip", async () => {
+  const found = { snyk: { found: true, version: "snyk 1.1303.2" }, maven: { found: true, version: "mvnw" } };
+  // Tall enough for every row: the added one shows without scrolling.
+  const { setup, checked, restore } = await renderMenu(90, true, undefined, found, {
+    listings: [
+      ["pom.xml", "mvnw"],
+      ["pom.xml", "mvnw", "build.gradle.kts"],
+    ],
+  });
+  try {
+    const frame = await toRequirements(setup, "not on PATH");
+    expect(frame).not.toContain("Gradle");
+    const lines = frame.split("\n");
+    const y = lines.findIndex(line => /Java\s+not on PATH/.test(line));
+    const x = (lines[y]?.indexOf("Java") ?? 0) + 1;
+    await setup.mockMouse.click(x, y);
+    // Away from the row: its tooltip would cover the rows below.
+    await setup.mockMouse.moveTo(0, 0);
+    const after = await waitForFrame(setup, frame => /Gradle\s+not on PATH/.test(frame));
+    expect(checked.filter(tool => tool === "java")).toHaveLength(2);
+    const y2 = after.split("\n").findIndex(line => /Java\s+not on PATH/.test(line));
+    await setup.mockMouse.moveTo(x, y2);
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("scans skip pom.xml and build.gradle.kts");
   } finally {
     await setup.dispose();
     restore();

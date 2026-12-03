@@ -176,9 +176,10 @@ Theme controls and custom configuration are in the [theme guide](themes.md).
 machine (Snyk: see its [requirements](providers/snyk.md#requirements)), each with its version and ✓, or ✗ with `not on
 PATH` (or `doesn't run`: on PATH, but its version command fails). A provider that is off lists none, and with none
 listing any there is no section. Under the mouse a row says who needs the tool and for which files, or, when it is
-missing, what happens without it and how to fix it. They are checked once, when the Providers tab is first shown, each
-from the system's temporary folder (never in the repository, whose own settings would apply); `enter` (or a click) on a
-row checks that tool again, after you installed it or committed a wrapper. Git isn't listed: codepulse checks it at
+missing, what happens without it and how to fix it (and for one that doesn't run, that it is on PATH). They are checked
+once, when the Providers tab is first shown, each in a new folder under codepulse's cache, removed afterwards: never in
+the repository, whose own settings would apply (Maven's `.mvn/jvm.config`, a Go toolchain a `go.mod` names). `enter` (or
+a click) on a row checks that tool again, after you installed it or committed a wrapper. Git isn't listed: codepulse checks it at
 startup and doesn't start without Git 2.17 or newer.
 
 Settings are saved per repository. Menu → Repository → Configuration shows the

@@ -102,8 +102,14 @@ const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "
       {...mouse}
       onMouseOver={(event: MouseEvent) => {
         mouse.onMouseOver();
-        // Who needs it for which files; when missing, what happens without it and the fix.
-        v.hoverTip?.(event.target, missing() ? item.missing : item.neededFor);
+        // Who needs it for which files; when missing, what happens without it and the fix (on PATH but not running, it
+        // says so first: installing it isn't what's missing).
+        const tip = !missing()
+          ? item.neededFor
+          : check()?.broken
+            ? `${item.label} is on PATH but doesn't run. ${item.missing}`
+            : item.missing;
+        v.hoverTip?.(event.target, tip);
       }}
       onMouseOut={() => {
         mouse.onMouseOut();

@@ -503,6 +503,8 @@ process.exit(1);
     const views: string[] = [];
     const runner: SnykCommandRunner = async (command, options) => {
       if (command[0] !== "pnpm") return f.runner(command, options);
+      // It runs: the lookups use it.
+      if (command[1] === "--version") return { stdout: "10.0.0\n", exitCode: 0 };
       views.push(command.join(" "));
       return { stdout: JSON.stringify(["0.9.0", "1.0.0"]), exitCode: 0 };
     };
@@ -535,6 +537,8 @@ process.exit(1);
     const views: string[] = [];
     const runner: SnykCommandRunner = async (command, options) => {
       if (command[0] !== "npm") return f.runner(command, options);
+      // It runs: the lookups use it.
+      if (command[1] === "--version") return { stdout: "10.0.0\n", exitCode: 0 };
       views.push(command.join(" "));
       return { stdout: JSON.stringify(["1.0.0"]), exitCode: 0 };
     };

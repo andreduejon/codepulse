@@ -13,8 +13,10 @@ import { UNCOMMITTED_HASH } from "../git/types";
 import { failureOf } from "../provider-failure";
 import type { ProviderAppPort } from "../provider-ports";
 import { providerError, providerIdle, providerLoading, providerUnavailable, providerWarning } from "../provider-status";
+import type { ToolCheck } from "../requirements";
 import { buildSnykGraphBadges } from "./badges";
 import { SNYK_BANNER } from "./banner";
+import type { SnykTool } from "./requirements";
 import { shouldReplaceSnykResult } from "./results";
 import type { SnykCacheLimit, SnykScanOptions, SnykScanResult } from "./types";
 
@@ -61,6 +63,8 @@ export interface SnykAdapters {
   hasToken: (envVar: string) => boolean;
   /** Every scan its cache holds for an app, for the Dashboard. */
   storedScans: (app: string) => Promise<SnykScanResult[]>;
+  /** Whether a tool it needs is on this machine and runs, for a repository with these tracked paths (Menu → Providers). */
+  checkTool: (tool: SnykTool, files: readonly string[]) => Promise<ToolCheck>;
 }
 
 export interface SnykServicePorts {

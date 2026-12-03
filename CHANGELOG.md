@@ -15,8 +15,10 @@ All notable changes to this project will be documented in this file.
   hints, each on its own row), each ✓ with its version or ✗ not on PATH (or
   doesn't run). Under the mouse a row says who needs it for which files, or
   what happens without it and the fix. Enter checks it again. The tools are
-  checked once the Providers tab is shown, outside the repository, so its
-  own settings (Maven's `.mvn/jvm.config`) never apply.
+  checked once the Providers tab is shown, each in a folder of its own under
+  codepulse's cache, so no project's settings (Maven's `.mvn/jvm.config`, a
+  Go toolchain a `go.mod` names) apply. A broken pnpm leaves the override
+  hints to npm.
 - On Windows the override hints work with Node's `npm.cmd` and with pnpm from
   corepack or a global npm install: the shim is started through its Node.
 

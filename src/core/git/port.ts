@@ -23,6 +23,8 @@ export interface GitPort extends DashboardGit {
   getCommitInfo: (repo: string, sha: string, signal?: AbortSignal) => Promise<CommitInfo | null>;
   /** What `git --version` prints, or null when Git can't run (not installed, not on PATH). */
   gitVersion: () => Promise<string | null>;
+  /** Every tracked path (`git ls-files`), for what the repository's projects need; null when Git can't list them. */
+  trackedFiles: (repoPath: string, signal?: AbortSignal) => Promise<string[] | null>;
   isGitRepo: (path: string) => Promise<boolean>;
   /** The repository's top folder for a path inside it, or null. */
   getRepoRoot: (repoPath: string, signal?: AbortSignal) => Promise<string | null>;

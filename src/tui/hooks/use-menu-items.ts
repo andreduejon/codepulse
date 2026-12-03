@@ -2,7 +2,7 @@ import type { Accessor } from "solid-js";
 import { createEffect, createMemo, createSignal, on } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
-import type { Requirement, ToolCheck, ToolId } from "../../core/requirements";
+import type { Requirement, ToolCheck } from "../../core/requirements";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
 import {
   DEFAULT_AUTO_FETCH_INTERVAL,
@@ -19,7 +19,9 @@ import {
   TOOLTIP_DELAY_MS,
   tooltipDelayLabel,
 } from "../constants";
+import { useGit } from "../context/git";
 import { useProviderModules } from "../context/provider-modules";
+import { useProviderSet } from "../context/providers";
 import { useSettings } from "../context/settings";
 import { useAppState } from "../context/state";
 import { useSystem } from "../context/system";
@@ -129,63 +131,11 @@ export interface MenuItemsResult {
 export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   /** The browser and the environment, through the app's system port. */
   const system = useSystem();
+  /** The tracked paths, for what the repository's projects need. */
+  const git = useGit();
+  /** Each provider's adapters, which check the tools it needs. */
+  const providers = useProviderSet();
 
-  // ── What this machine has of what codepulse needs ──────────────────
-  // Read once the Providers tab is first shown: the repository's tracked paths (what its projects need), then each
-  // tool the providers that are on need.
-  const [trackedFiles, setTrackedFiles] = createSignal<readonly string[] | null>(null);
-  /** Each tool's last check, kept while it is checked again (its row says `checking…`, and pnpm's stands for npm). */
-  const [toolChecks, setToolChecks] = createSignal<ReadonlyMap<ToolId, ToolCheck>>(new Map());
-  const [checking, setChecking] = createSignal<ReadonlySet<ToolId>>(new Set());
-  const started = new Set<ToolId>();
-  const checkTool = (tool: ToolId, files: readonly string[]) => {
-    setChecking(previous => new Set(previous).add(tool));
-    void system.checkTool(tool, files).then(result => {
-      setToolChecks(previous => new Map(previous).set(tool, result));
-      setChecking(previous => {
-        const next = new Set(previous);
-        next.delete(tool);
-        return next;
-      });
-    });
-  };
-  let filesRequested = false;
-  createEffect(() => {
-    if (filesRequested || opts.activeTab() !== "providers") return;
-    filesRequested = true;
-    void system.trackedFiles(state.repoPath()).then(setTrackedFiles);
-  });
-  /**
-   * Enter on a requirement: the tool checked anew (just installed), with the tracked paths read anew (a wrapper just
-   * committed). Rows the new paths need come with their own checks.
-   */
-  const checkAgain = (tool: ToolId) => {
-    setChecking(previous => new Set(previous).add(tool));
-    void system.trackedFiles(state.repoPath()).then(files => {
-      setTrackedFiles(files);
-      checkTool(tool, files);
-    });
-  };
-  /** A requirement as a menu row, made once per tool (the same row as checks come in): checked once, shown as it comes. */
-  const requirementRows = new Map<ToolId, SettingItem>();
-  const requirementRow = (need: Requirement, files: readonly string[]): SettingItem => {
-    const made = requirementRows.get(need.tool);
-    if (made) return made;
-    if (!started.has(need.tool)) {
-      started.add(need.tool);
-      checkTool(need.tool, files);
-    }
-    const row: SettingItem = {
-      kind: "requirement",
-      label: need.label,
-      check: () => (checking().has(need.tool) ? null : (toolChecks().get(need.tool) ?? null)),
-      neededFor: need.neededFor,
-      missing: need.missing,
-      recheck: () => checkAgain(need.tool),
-    };
-    requirementRows.set(need.tool, row);
-    return row;
-  };
   /** Where the settings are kept: the menu reads and writes them there. */
   const savedSettings = useSettings();
   const { state, actions } = useAppState();
@@ -552,29 +502,109 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     ];
   });
 
+  // ── What this machine has of what the providers need ──────────────
+  // Read once the Providers tab is first shown: the repository's tracked paths (what its projects need), then each tool
+  // the providers that are on need, through each provider's own check.
+  const [trackedFiles, setTrackedFiles] = createSignal<readonly string[] | null>(null);
+  const readTrackedFiles = () => git.trackedFiles(state.repoPath()).then(files => files ?? []);
+  let filesRequested = false;
+  createEffect(() => {
+    if (filesRequested || opts.activeTab() !== "providers") return;
+    filesRequested = true;
+    void readTrackedFiles().then(setTrackedFiles);
+  });
+
   /**
-   * What the providers need on this machine, last on the Providers tab: for each provider that is on, the tools this
-   * repository needs. A provider that is off lists none, and with none listing any there is no section. Git isn't here:
+   * What the providers that are on need for the paths read, one of each tool. A provider that is off needs none. The
+   * checks' results don't change it: they only decide which rows show.
+   */
+  const needs = createMemo<Requirement[]>(() => {
+    const repoSettings = opts.providerSettings?.();
+    const files = trackedFiles();
+    if (!repoSettings || files === null) return [];
+    const all = providerModules.flatMap(module =>
+      module.requirements && repoSettings.of(module.definition)().enabled
+        ? module.requirements(files, providers.adapters(module.definition))
+        : [],
+    );
+    return all.filter((need, index) => all.findIndex(other => other.id === need.id) === index);
+  });
+
+  /** Each tool's last check, kept while it is checked again (its row says `checking…`, and pnpm's stands for npm). */
+  const [toolChecks, setToolChecks] = createSignal<ReadonlyMap<string, ToolCheck>>(new Map());
+  const [checking, setChecking] = createSignal<ReadonlySet<string>>(new Set());
+  const doneChecking = (id: string) =>
+    setChecking(previous => {
+      const next = new Set(previous);
+      next.delete(id);
+      return next;
+    });
+  /** Each tool's latest check: an older one that ends after it is dropped. */
+  const checkRuns = new Map<string, number>();
+  const runCheck = (need: Requirement) => {
+    const run = (checkRuns.get(need.id) ?? 0) + 1;
+    checkRuns.set(need.id, run);
+    setChecking(previous => new Set(previous).add(need.id));
+    void need
+      .check()
+      // A check that fails says so on its row rather than checking forever.
+      .catch((): ToolCheck => ({ found: false, version: null, broken: true }))
+      .then(result => {
+        if (checkRuns.get(need.id) !== run) return;
+        setToolChecks(previous => new Map(previous).set(need.id, result));
+        doneChecking(need.id);
+      });
+  };
+  // Each tool is checked once, when it is first needed.
+  createEffect(
+    on(needs, list => {
+      for (const need of list) if (!checkRuns.has(need.id)) runCheck(need);
+    }),
+  );
+  /**
+   * Enter on a requirement: the tool checked anew (just installed), with the tracked paths read anew (a wrapper just
+   * committed). Tools the new paths need come with their own checks.
+   */
+  const checkAgain = (id: string) => {
+    setChecking(previous => new Set(previous).add(id));
+    void readTrackedFiles().then(files => {
+      setTrackedFiles(files);
+      const need = needs().find(other => other.id === id);
+      if (need) runCheck(need);
+      else doneChecking(id);
+    });
+  };
+
+  /** A requirement as a menu row, the same row as its checks come in; its text as the tool is needed now. */
+  const requirementRows = new Map<string, Extract<SettingItem, { kind: "requirement" }>>();
+  const requirementRow = (need: Requirement): SettingItem => {
+    const row = requirementRows.get(need.id) ?? {
+      kind: "requirement",
+      label: need.label,
+      check: () => (checking().has(need.id) ? null : (toolChecks().get(need.id) ?? null)),
+      neededFor: need.neededFor,
+      missing: need.missing,
+      recheck: () => checkAgain(need.id),
+    };
+    // A build file just committed names itself in Java's text.
+    row.neededFor = need.neededFor;
+    row.missing = need.missing;
+    requirementRows.set(need.id, row);
+    return row;
+  };
+
+  /**
+   * What the providers need on this machine, last on the Providers tab. Of tools that do the same job (pnpm and npm),
+   * one found is enough: the others missing aren't listed. With none needed there is no section. Git isn't here:
    * codepulse doesn't start without it.
    */
   const requirementItems = createMemo<SettingItem[]>(() => {
-    const repoSettings = opts.providerSettings?.();
-    const files = trackedFiles();
-    const needs =
-      repoSettings && files !== null
-        ? providerModules.flatMap(module =>
-            module.requirements && repoSettings.of(module.definition)().enabled ? module.requirements(files) : [],
-          )
-        : [];
-    // Of tools that do the same job (pnpm and npm), one found is enough: the others missing aren't listed.
+    const list = needs();
     const checks = toolChecks();
-    const covered = new Set(needs.filter(need => need.oneOf && checks.get(need.tool)?.found).map(need => need.oneOf));
-    const own = needs.filter(
-      need => !(need.oneOf && covered.has(need.oneOf) && checks.get(need.tool)?.found === false),
-    );
-    // Nothing to list without a provider that needs a tool: no section. (Git codepulse checks at startup.)
+    const covered = new Set(list.filter(need => need.oneOf && checks.get(need.id)?.found).map(need => need.oneOf));
+    const own = list.filter(need => !(need.oneOf && covered.has(need.oneOf) && checks.get(need.id)?.found === false));
     if (own.length === 0) return [];
-    return [{ kind: "header", label: "Requirements" }, ...own.map(need => requirementRow(need, files ?? []))];
+    return [{ kind: "header", label: "Requirements" }, ...own.map(requirementRow)];
   });
 
   // ── Active items depend on tab ────────────────────────────────────
@@ -596,31 +626,29 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     if (tab === "branch") return branchCursor();
     return providersCursor();
   };
-  const setCurrentCursor = (v: number | ((prev: number) => number)) => {
+  /** Moves the cursor; `note: false` keeps the row it keeps to (a clamp while that row is gone for now). */
+  const setCurrentCursor = (v: number | ((prev: number) => number), note = true) => {
     const tab = opts.activeTab();
     const setter = tab === "repository" ? setRepoCursor : tab === "branch" ? setBranchCursor : setProvidersCursor;
     if (typeof v === "function") setter(v);
     else setter(v);
-    noteCursorRow();
+    if (note) noteCursorRow();
   };
   const rowKey = (item: SettingItem) =>
     `${item.kind}:${"label" in item ? item.label : "name" in item ? item.name : ""}`;
-  /** The row the cursor is on, as found again after the rows change. */
-  let cursorRow: { tab: MenuTab; key: string; occurrence: number } | null = null;
+  /** Each tab's row the cursor is on, as found again after the rows change. */
+  const cursorRows: Partial<Record<MenuTab, { key: string; occurrence: number }>> = {};
   const noteCursorRow = () => {
     const items = activeItems();
     const index = selectableIndices()[currentCursor()];
     const item = index === undefined ? undefined : items[index];
+    const tab = opts.activeTab();
     if (!item || index === undefined) {
-      cursorRow = null;
+      delete cursorRows[tab];
       return;
     }
     const key = rowKey(item);
-    cursorRow = {
-      tab: opts.activeTab(),
-      key,
-      occurrence: items.slice(0, index).filter(other => rowKey(other) === key).length,
-    };
+    cursorRows[tab] = { key, occurrence: items.slice(0, index).filter(other => rowKey(other) === key).length };
   };
 
   const selectableIndices = (): number[] =>
@@ -630,23 +658,25 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
   const selectedItemIndex = createMemo(() => selectableIndices()[currentCursor()]);
 
-  // Rows coming or going above the cursor (a provider turned on adds its settings) leave it on
-  // its row: each time the cursor is set it notes the row (kind, label, and which of the rows alike it is: every
-  // provider has an `Enabled`), and once the rows change it finds that row again. Its row gone (npm's, once pnpm is
-  // found), it stays where it was, on the last row at most.
+  // Rows coming or going above the cursor (a provider turned on adds its settings) leave it on its row: each time the
+  // cursor is set it notes its tab's row (kind, label, and which of the rows alike it is: every provider has an
+  // `Enabled`), and once the rows change, or the tab shows again, it finds that row again. Its row gone (npm's, once
+  // pnpm is found, maybe while another tab showed), the cursor stays where it was, on the last row at most, and goes
+  // back to the row if it comes back.
   createEffect(
     on(activeItems, items => {
-      const row = cursorRow;
-      if (!row || row.tab !== opts.activeTab()) return;
-      const target = items.map((item, i) => (rowKey(item) === row.key ? i : -1)).filter(i => i >= 0)[row.occurrence];
+      const row = cursorRows[opts.activeTab()];
+      const target = row
+        ? items.map((item, i) => (rowKey(item) === row.key ? i : -1)).filter(i => i >= 0)[row.occurrence]
+        : undefined;
       const selectable = selectableIndices();
-      const cursor =
-        target === undefined
-          ? Math.max(0, Math.min(currentCursor(), selectable.length - 1))
-          : selectable.indexOf(target);
-      if (cursor >= 0 && cursor !== currentCursor()) setCurrentCursor(cursor);
-      // The row now under the cursor is the one it keeps to.
-      else if (target === undefined) noteCursorRow();
+      if (target !== undefined) {
+        const cursor = selectable.indexOf(target);
+        if (cursor >= 0 && cursor !== currentCursor()) setCurrentCursor(cursor);
+        return;
+      }
+      const clamped = Math.max(0, Math.min(currentCursor(), selectable.length - 1));
+      if (clamped !== currentCursor()) setCurrentCursor(clamped, false);
     }),
   );
 

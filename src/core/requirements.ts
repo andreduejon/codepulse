@@ -1,10 +1,8 @@
 /**
  * What codepulse needs on this machine. Git it checks at startup (it can't start without it, or with one too old); a
- * provider lists the tools it needs for this repository (`core/snyk/requirements.ts`), and the menu shows them.
+ * provider lists the tools it needs for this repository, each with its own check (Snyk's: `core/snyk/requirements.ts`),
+ * and the menu shows them. Nothing here names a provider or its tools.
  */
-
-/** A tool codepulse or Snyk runs, as the system port checks it. */
-export type ToolId = "snyk" | "java" | "maven" | "gradle" | "bun" | "go" | "pnpm" | "npm";
 
 /** What a check found: the version (or the wrapper) it read, or nothing. */
 export interface ToolCheck {
@@ -17,7 +15,8 @@ export interface ToolCheck {
 }
 
 export interface Requirement {
-  tool: ToolId;
+  /** Which tool: one row each, whichever providers need it (`java`). */
+  id: string;
   /** The row's name: `Java`, `pnpm`. */
   label: string;
   /** Its tooltip, one pattern for all: `‹who› needs ‹tool› to ‹verb› ‹what›.` */
@@ -29,6 +28,8 @@ export interface Requirement {
    * listed; none found, each is listed missing.
    */
   oneOf?: string;
+  /** Looks for it on this machine, and runs it. */
+  check: () => Promise<ToolCheck>;
 }
 
 /**
@@ -50,23 +51,4 @@ export function gitProblem(versionOutput: string | null): string | null {
   const { major: needMajor, minor: needMinor } = MIN_GIT_VERSION;
   if (major > needMajor || (major === needMajor && minor >= needMinor)) return null;
   return `codepulse needs Git ${needMajor}.${needMinor} or newer.\nThis machine has Git ${match[1]}.\nUpdate Git, or put a newer one first on PATH.`;
-}
-
-/** How each tool prints its version, and the name the row shows before it. */
-const VERSIONS: Record<ToolId, { name: string; pattern: RegExp }> = {
-  snyk: { name: "snyk", pattern: /(\d+\.\d+[\w.]*)/ },
-  java: { name: "java", pattern: /version "([^"]+)"/ },
-  maven: { name: "maven", pattern: /Apache Maven (\d[\w.]*)/ },
-  gradle: { name: "gradle", pattern: /Gradle (\d[\w.]*)/ },
-  bun: { name: "bun", pattern: /(\d+\.\d+[\w.]*)/ },
-  go: { name: "go", pattern: /go version go(\d[\w.]*)/ },
-  npm: { name: "npm", pattern: /(\d+\.\d+[\w.]*)/ },
-  pnpm: { name: "pnpm", pattern: /(\d+\.\d+[\w.]*)/ },
-};
-
-/** A tool's version as the row shows it (`maven 3.9.9`), from what its version command printed; its name alone without. */
-export function toolVersion(tool: ToolId, output: string): string {
-  const { name, pattern } = VERSIONS[tool];
-  const version = pattern.exec(output)?.[1];
-  return version ? `${name} ${version}` : name;
 }
