@@ -1,0 +1,74 @@
+/** How Sonar's own values read in codepulse: its ratings, gate statuses, branch names, severities and pages. */
+import type { SonarGate, SonarRating, SonarSeverity } from "./types";
+
+export const SONAR_URL_MAX_LENGTH = 2048;
+
+/** A server URL as configured: HTTPS, no credentials, query or fragment. */
+export function isValidSonarUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > SONAR_URL_MAX_LENGTH) return false;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "https:" && !!url.hostname && !url.username && !url.password && !url.search && !url.hash;
+  } catch {
+    return false;
+  }
+}
+
+/** The server's URL without a trailing slash, for paths after it. */
+export const sonarBase = (url: string) => url.trim().replace(/\/+$/, "");
+
+const RATINGS: readonly SonarRating[] = ["A", "B", "C", "D", "E"];
+
+/** A rating measure (`1.0` … `5.0`) as its letter; null when it isn't one. */
+export function sonarRating(value: string | null | undefined): SonarRating | null {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Math.round(Number(value));
+  return RATINGS[number - 1] ?? null;
+}
+
+/** A percent measure (`84.6`), or null. */
+export function sonarPercent(value: string | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+/** A quality gate status as Sonar names it (`OK`, `ERROR`, `WARN` in older servers, `NONE`). */
+export function sonarGate(status: string | null | undefined): SonarGate {
+  if (status === "OK" || status === "WARN") return "passed";
+  if (status === "ERROR") return "failed";
+  return "none";
+}
+
+/**
+ * A branch name as Sonar lists it, as Git has it: a Jenkins multibranch job names `feature/x` as `feature%2Fx`, and the
+ * scanner passes that on.
+ */
+export function sonarBranchName(name: string): string {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+/** An impact severity (`HIGH`) as codepulse names it; an unknown one as `info`. */
+export function sonarSeverity(value: string | null | undefined): SonarSeverity {
+  const lower = value?.toLowerCase();
+  return lower === "blocker" || lower === "high" || lower === "medium" || lower === "low" ? lower : "info";
+}
+
+/** A project's page on the server, for a branch (as Sonar names it) or the main one. */
+export function sonarProjectPage(server: string, project: string, branch?: string | null): string {
+  const query = new URLSearchParams({ id: project });
+  if (branch) query.set("branch", branch);
+  return `${sonarBase(server)}/dashboard?${query}`;
+}
+
+/** An issue's page on the server. */
+export function sonarIssuePage(server: string, project: string, issue: string, branch?: string | null): string {
+  const query = new URLSearchParams({ id: project, open: issue });
+  if (branch) query.set("branch", branch);
+  return `${sonarBase(server)}/project/issues?${query}`;
+}

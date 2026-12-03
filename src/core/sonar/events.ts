@@ -1,0 +1,60 @@
+/** Sonar's Dashboard events: each analysis's quality gate, and each scan still waiting in Sonar's queue. */
+import { type DashboardEvent, fact, runEvents } from "../dashboard/events";
+import type { StatusCategory } from "../status";
+import { SONAR_ID } from "./id";
+import { SONAR_RATING_KINDS, SONAR_RATING_NAMES, type SonarAnalysis, type SonarQueuedScan } from "./types";
+
+const GATE_STATUS: Record<SonarAnalysis["gate"], StatusCategory> = { passed: "pass", failed: "fail", none: "unknown" };
+const GATE_TEXT: Record<SonarAnalysis["gate"], string> = {
+  passed: "quality gate passed",
+  failed: "quality gate failed",
+  none: "analysed",
+};
+
+/** The ratings in one line: `Security A, Reliability D, …`; null without any. */
+export function sonarRatingsLine(analysis: Pick<SonarAnalysis, "measures">): string | null {
+  const ratings = SONAR_RATING_KINDS.flatMap(kind => {
+    const rating = analysis.measures.ratings[kind];
+    return rating ? [`${SONAR_RATING_NAMES[kind]} ${rating}`] : [];
+  });
+  return ratings.length > 0 ? ratings.join(", ") : null;
+}
+
+/** A percent as the details show it: `84.6%`. */
+export const sonarPercentText = (value: number | null) =>
+  value === null ? null : `${Number.isInteger(value) ? value : value.toFixed(1)}%`;
+
+export function sonarEvents(
+  app: string,
+  analyses: readonly SonarAnalysis[],
+  queued: readonly SonarQueuedScan[] = [],
+): DashboardEvent[] {
+  const done = runEvents(
+    app,
+    SONAR_ID,
+    analyses.map(analysis => ({ ...analysis, id: analysis.key, updatedAt: analysis.date, headSha: analysis.sha })),
+    analysis => ({
+      status: GATE_STATUS[analysis.gate],
+      text: `${analysis.projectName} ${GATE_TEXT[analysis.gate]}`,
+      url: analysis.url,
+      ...(analysis.branch ? { branch: analysis.branch } : {}),
+      facts: [
+        ...fact("Project", analysis.projectName),
+        ...fact("Ratings", sonarRatingsLine(analysis)),
+        ...fact("Coverage", sonarPercentText(analysis.measures.coverage)),
+      ],
+    }),
+  );
+  const waiting = runEvents(
+    app,
+    SONAR_ID,
+    queued.map(scan => ({ ...scan, updatedAt: scan.submittedAt, headSha: scan.sha })),
+    scan => ({
+      status: "running",
+      text: `${scan.projectName} queued in Sonar`,
+      branch: scan.branch,
+      facts: [...fact("Project", scan.projectName), ...fact("Queued", scan.submittedAt)],
+    }),
+  );
+  return [...done, ...waiting];
+}

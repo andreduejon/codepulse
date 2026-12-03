@@ -1,0 +1,75 @@
+/**
+ * Sonar's analyses as the cache keeps them, per commit, and how new ones merge in: plain functions, no storage. An
+ * analysis never changes once Sonar has processed it, so the cache keeps every one it saw: Sonar itself keeps only a
+ * day's last after a day.
+ */
+import type { SonarAnalysis, SonarCondition, SonarMeasures } from "./types";
+
+export interface SonarCacheEntry {
+  sha: string;
+  analyses: SonarAnalysis[];
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const nullableString = (value: unknown) => value === null || typeof value === "string";
+const nullableNumber = (value: unknown) => value === null || typeof value === "number";
+
+function isMeasures(value: unknown): value is SonarMeasures {
+  return (
+    isRecord(value) &&
+    isRecord(value.ratings) &&
+    nullableNumber(value.coverage) &&
+    nullableNumber(value.duplication) &&
+    isRecord(value.issues)
+  );
+}
+
+function isCondition(value: unknown): value is SonarCondition {
+  return (
+    isRecord(value) &&
+    typeof value.metric === "string" &&
+    typeof value.passed === "boolean" &&
+    typeof value.comparator === "string" &&
+    typeof value.threshold === "string" &&
+    nullableString(value.actual)
+  );
+}
+
+export function isSonarAnalysis(value: unknown): value is SonarAnalysis {
+  return (
+    isRecord(value) &&
+    typeof value.key === "string" &&
+    typeof value.project === "string" &&
+    typeof value.projectName === "string" &&
+    nullableString(value.branch) &&
+    nullableString(value.sonarBranch) &&
+    typeof value.sha === "string" &&
+    typeof value.date === "string" &&
+    (value.gate === "passed" || value.gate === "failed" || value.gate === "none") &&
+    Array.isArray(value.conditions) &&
+    value.conditions.every(isCondition) &&
+    isMeasures(value.measures) &&
+    (value.previous === undefined || isMeasures(value.previous)) &&
+    typeof value.url === "string"
+  );
+}
+
+export function isSonarCacheEntry(value: unknown): value is SonarCacheEntry {
+  return (
+    isRecord(value) &&
+    typeof value.sha === "string" &&
+    Array.isArray(value.analyses) &&
+    value.analyses.every(isSonarAnalysis)
+  );
+}
+
+/** The analyses of both, one of each key (the incoming one wins), newest first. */
+export function mergeSonarAnalyses(
+  existing: readonly SonarAnalysis[],
+  incoming: readonly SonarAnalysis[],
+): SonarAnalysis[] {
+  const byKey = new Map(existing.map(analysis => [analysis.key, analysis]));
+  for (const analysis of incoming) byKey.set(analysis.key, analysis);
+  return [...byKey.values()].sort((a, b) => b.date.localeCompare(a.date));
+}

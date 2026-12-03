@@ -1,0 +1,306 @@
+/**
+ * SonarQube Server's Web API, as the Sonar service asks it: a project's branches and their analyses, an analysis's
+ * quality gate, the measures over time, the background queue, a branch's open issues and the project search. A token
+ * goes as a Bearer header. Refused credentials throw a `ProviderAuthError`, any other failure Sonar's own message.
+ */
+import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
+import { ProviderAuthError } from "../../core/provider-failure";
+import { SONAR_BANNER } from "../../core/sonar/banner";
+import type { SonarAnalysisRef, SonarBranchInfo, SonarQueueTask } from "../../core/sonar/service";
+import {
+  SONAR_RATING_KINDS,
+  type SonarCondition,
+  type SonarGate,
+  type SonarIssue,
+  type SonarIssues,
+  type SonarMeasures,
+  type SonarProjectMatch,
+  type SonarRatingKind,
+} from "../../core/sonar/types";
+import {
+  isValidSonarUrl,
+  sonarBase,
+  sonarGate,
+  sonarIssuePage,
+  sonarPercent,
+  sonarRating,
+  sonarSeverity,
+} from "../../core/sonar/values";
+import { fetchWithRetry as fetchWithRetryPolicy } from "../http";
+
+const SONAR_HTTP_POLICY = {
+  timeoutMs: 20_000,
+  attempts: 2,
+  retryDelayMs: 500,
+  timeoutMessage: SONAR_BANNER.timeout,
+};
+
+/** How many open issues a branch's tab reads: Sonar's largest page. */
+export const SONAR_ISSUE_LIMIT = 500;
+
+export function getSonarToken(envVar: string): string | null {
+  const token = process.env[envVar];
+  return token && token.length > 0 ? token : null;
+}
+
+/** A GET of `path` (with its query) on the server, as JSON. */
+async function get<T>(server: string, token: string, path: string, signal?: AbortSignal): Promise<T> {
+  if (!isValidSonarUrl(server)) throw new Error(SONAR_BANNER.invalidUrl);
+  const url = `${sonarBase(server)}/api/${path}`;
+  const res = await fetchWithRetryPolicy(
+    url,
+    { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal },
+    SONAR_HTTP_POLICY,
+    "Sonar",
+  );
+  if (res.status === 401 || res.status === 403) throw new ProviderAuthError(SONAR_BANNER.authFailed);
+  if (!res.ok) {
+    // Sonar says why in `errors[].msg` (a project or branch that doesn't exist).
+    const body = (await res.json().catch(() => null)) as { errors?: { msg?: string }[] } | null;
+    const reason = body?.errors?.[0]?.msg;
+    addDebugEvent({
+      source: "Sonar",
+      message: redactDebugValue(`${res.status} ${url}${reason ? ` ${reason}` : ""}`),
+      status: "error",
+    });
+    throw new Error(reason ? `${SONAR_BANNER.fetchFailed} ${reason}` : SONAR_BANNER.fetchFailed);
+  }
+  return (await res.json()) as T;
+}
+
+const query = (values: Record<string, string | number>) =>
+  new URLSearchParams(Object.entries(values).map(([key, value]) => [key, String(value)])).toString();
+
+export async function fetchSonarBranches(
+  server: string,
+  token: string,
+  project: string,
+  signal?: AbortSignal,
+): Promise<SonarBranchInfo[]> {
+  const body = await get<{ branches?: { name?: string; isMain?: boolean; analysisDate?: string }[] }>(
+    server,
+    token,
+    `project_branches/list?${query({ project })}`,
+    signal,
+  );
+  return (body.branches ?? []).flatMap(branch =>
+    branch.name
+      ? [{ name: branch.name, isMain: branch.isMain === true, analysisDate: branch.analysisDate ?? null }]
+      : [],
+  );
+}
+
+export async function fetchSonarAnalyses(
+  server: string,
+  token: string,
+  project: string,
+  branch: string,
+  count: number,
+  signal?: AbortSignal,
+): Promise<SonarAnalysisRef[]> {
+  const body = await get<{ analyses?: { key?: string; date?: string; revision?: string }[] }>(
+    server,
+    token,
+    `project_analyses/search?${query({ project, branch, ps: count })}`,
+    signal,
+  );
+  return (body.analyses ?? []).flatMap(analysis =>
+    analysis.key && analysis.date
+      ? [{ key: analysis.key, date: analysis.date, revision: analysis.revision ?? null }]
+      : [],
+  );
+}
+
+export async function fetchSonarGate(
+  server: string,
+  token: string,
+  analysis: string,
+  signal?: AbortSignal,
+): Promise<{ gate: SonarGate; conditions: SonarCondition[] }> {
+  const body = await get<{
+    projectStatus?: {
+      status?: string;
+      conditions?: {
+        status?: string;
+        metricKey?: string;
+        comparator?: string;
+        errorThreshold?: string;
+        actualValue?: string;
+      }[];
+    };
+  }>(server, token, `qualitygates/project_status?${query({ analysisId: analysis })}`, signal);
+  const status = body.projectStatus;
+  return {
+    gate: sonarGate(status?.status),
+    conditions: (status?.conditions ?? []).flatMap(condition =>
+      condition.metricKey
+        ? [
+            {
+              metric: condition.metricKey,
+              passed: condition.status !== "ERROR",
+              comparator: condition.comparator ?? "",
+              threshold: condition.errorThreshold ?? "",
+              actual: condition.actualValue ?? null,
+            },
+          ]
+        : [],
+    ),
+  };
+}
+
+/** The measures a row shows, by the metric Sonar names them with. */
+const RATING_METRICS: Record<SonarRatingKind, string> = {
+  security: "software_quality_security_rating",
+  reliability: "software_quality_reliability_rating",
+  maintainability: "software_quality_maintainability_rating",
+  hotspots: "security_review_rating",
+};
+const ISSUE_METRICS = {
+  security: "software_quality_security_issues",
+  reliability: "software_quality_reliability_issues",
+  maintainability: "software_quality_maintainability_issues",
+} as const;
+const METRICS = [
+  ...Object.values(RATING_METRICS),
+  ...Object.values(ISSUE_METRICS),
+  "coverage",
+  "duplicated_lines_density",
+];
+
+export async function fetchSonarMeasures(
+  server: string,
+  token: string,
+  project: string,
+  branch: string,
+  from: string,
+  signal?: AbortSignal,
+): Promise<Map<string, SonarMeasures>> {
+  const body = await get<{ measures?: { metric?: string; history?: { date?: string; value?: string }[] }[] }>(
+    server,
+    token,
+    `measures/search_history?${query({ component: project, branch, metrics: METRICS.join(","), from, ps: 1000 })}`,
+    signal,
+  );
+  const byDate = new Map<string, Map<string, string>>();
+  for (const measure of body.measures ?? []) {
+    for (const point of measure.history ?? []) {
+      if (!measure.metric || !point.date || point.value === undefined) continue;
+      const values = byDate.get(point.date) ?? new Map<string, string>();
+      values.set(measure.metric, point.value);
+      byDate.set(point.date, values);
+    }
+  }
+  const result = new Map<string, SonarMeasures>();
+  for (const [date, values] of byDate) {
+    const ratings: SonarMeasures["ratings"] = {};
+    for (const kind of SONAR_RATING_KINDS) {
+      const rating = sonarRating(values.get(RATING_METRICS[kind]));
+      if (rating) ratings[kind] = rating;
+    }
+    const issues: SonarMeasures["issues"] = {};
+    for (const [quality, metric] of Object.entries(ISSUE_METRICS) as [keyof typeof ISSUE_METRICS, string][]) {
+      const count = sonarPercent(values.get(metric));
+      if (count !== null) issues[quality] = count;
+    }
+    result.set(date, {
+      ratings,
+      coverage: sonarPercent(values.get("coverage")),
+      duplication: sonarPercent(values.get("duplicated_lines_density")),
+      issues,
+    });
+  }
+  return result;
+}
+
+export async function fetchSonarQueue(
+  server: string,
+  token: string,
+  project: string,
+  signal?: AbortSignal,
+): Promise<SonarQueueTask[]> {
+  const body = await get<{ queue?: { id?: string; branch?: string; submittedAt?: string; status?: string }[] }>(
+    server,
+    token,
+    `ce/component?${query({ component: project })}`,
+    signal,
+  );
+  return (body.queue ?? []).flatMap(task =>
+    task.id && task.submittedAt ? [{ id: task.id, branch: task.branch ?? null, submittedAt: task.submittedAt }] : [],
+  );
+}
+
+const QUALITIES = new Set(["SECURITY", "RELIABILITY", "MAINTAINABILITY"]);
+const SEVERITY_ORDER = ["blocker", "high", "medium", "low", "info"];
+
+export async function fetchSonarIssues(
+  server: string,
+  token: string,
+  project: string,
+  branch: string,
+  signal?: AbortSignal,
+): Promise<SonarIssues> {
+  const body = await get<{
+    total?: number;
+    issues?: {
+      key?: string;
+      rule?: string;
+      component?: string;
+      line?: number;
+      message?: string;
+      impacts?: { softwareQuality?: string; severity?: string }[];
+      creationDate?: string;
+    }[];
+  }>(
+    server,
+    token,
+    `issues/search?${query({ components: project, branch, issueStatuses: "OPEN,CONFIRMED", ps: SONAR_ISSUE_LIMIT })}`,
+    signal,
+  );
+  const issues: SonarIssue[] = (body.issues ?? []).flatMap(issue => {
+    if (!issue.key) return [];
+    // Its worst impact: an issue can be of several qualities at once.
+    const impacts = (issue.impacts ?? []).filter(impact => QUALITIES.has(impact.softwareQuality ?? ""));
+    const worst = impacts
+      .map(impact => ({ quality: impact.softwareQuality as string, severity: sonarSeverity(impact.severity) }))
+      .sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity))[0];
+    const component = issue.component ?? "";
+    const file = component.startsWith(`${project}:`) ? component.slice(project.length + 1) : component;
+    return [
+      {
+        key: issue.key,
+        rule: issue.rule ?? "",
+        message: issue.message ?? "",
+        file,
+        line: issue.line ?? null,
+        severity: worst?.severity ?? "info",
+        quality: (worst?.quality.toLowerCase() ?? "maintainability") as SonarIssue["quality"],
+        createdAt: issue.creationDate ?? "",
+        url: sonarIssuePage(server, project, issue.key, branch),
+      },
+    ];
+  });
+  issues.sort(
+    (a, b) =>
+      SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity) ||
+      a.file.localeCompare(b.file) ||
+      (a.line ?? 0) - (b.line ?? 0),
+  );
+  return { issues, total: body.total ?? issues.length };
+}
+
+export async function searchSonarProjects(
+  server: string,
+  token: string,
+  text: string,
+  signal?: AbortSignal,
+): Promise<SonarProjectMatch[]> {
+  const body = await get<{ components?: { key?: string; name?: string }[] }>(
+    server,
+    token,
+    `components/search?${query({ qualifiers: "TRK", q: text, ps: 50 })}`,
+    signal,
+  );
+  return (body.components ?? []).flatMap(component =>
+    component.key ? [{ key: component.key, name: component.name ?? component.key }] : [],
+  );
+}

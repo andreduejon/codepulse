@@ -1,0 +1,214 @@
+/** Sonar's Web API as the adapter reads it, against answers shaped as SonarQube Server 24.12 gives them. */
+import { afterEach, expect, test } from "bun:test";
+import { ProviderAuthError } from "../../core/provider-failure";
+import { SONAR_BANNER } from "../../core/sonar/banner";
+import {
+  fetchSonarAnalyses,
+  fetchSonarBranches,
+  fetchSonarGate,
+  fetchSonarIssues,
+  fetchSonarMeasures,
+  fetchSonarQueue,
+  searchSonarProjects,
+} from "./api";
+
+const SERVER = "https://sonar.example.com/";
+const PROJECT = "42_shop:web";
+const originalFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+/** Sonar answering each path with `answers[path]`, and every request it got. */
+function sonar(answers: Record<string, unknown>, status = 200) {
+  const requests: { url: URL; auth: string | null }[] = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input));
+    requests.push({ url, auth: new Headers(init?.headers).get("authorization") });
+    const body = answers[url.pathname.replace("/api/", "")];
+    return new Response(JSON.stringify(body ?? { errors: [{ msg: "Component not found" }] }), {
+      status: body === undefined ? 404 : status,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  return requests;
+}
+
+test("a project's branches and a branch's analyses, with a Bearer token", async () => {
+  const requests = sonar({
+    "project_branches/list": {
+      branches: [
+        {
+          name: "main",
+          isMain: true,
+          type: "BRANCH",
+          status: { qualityGateStatus: "ERROR" },
+          analysisDate: "2026-12-02T11:02:31+0000",
+        },
+        { name: "refactor%2Fngrx", isMain: false, type: "BRANCH", status: { qualityGateStatus: "OK" } },
+      ],
+    },
+    "project_analyses/search": {
+      paging: { pageIndex: 1, pageSize: 2, total: 46 },
+      analyses: [
+        {
+          key: "an-1",
+          date: "2026-12-02T12:07:18+0000",
+          revision: "2d8f11417167c0a554c987043e5bb58554cf1dec",
+          detectedCI: "Jenkins",
+        },
+        { key: "an-2", date: "2026-12-01T13:11:19+0000" },
+      ],
+    },
+  });
+  expect(await fetchSonarBranches(SERVER, "squ_token", PROJECT)).toEqual([
+    { name: "main", isMain: true, analysisDate: "2026-12-02T11:02:31+0000" },
+    { name: "refactor%2Fngrx", isMain: false, analysisDate: null },
+  ]);
+  expect(await fetchSonarAnalyses(SERVER, "squ_token", PROJECT, "refactor%2Fngrx", 20)).toEqual([
+    { key: "an-1", date: "2026-12-02T12:07:18+0000", revision: "2d8f11417167c0a554c987043e5bb58554cf1dec" },
+    { key: "an-2", date: "2026-12-01T13:11:19+0000", revision: null },
+  ]);
+  expect(requests[0]?.auth).toBe("Bearer squ_token");
+  // The branch as Sonar names it, sent as it is (encoded once more in the query).
+  expect(requests[1]?.url.searchParams.get("branch")).toBe("refactor%2Fngrx");
+  expect(requests[1]?.url.searchParams.get("ps")).toBe("20");
+});
+
+test("an analysis's quality gate and its conditions", async () => {
+  sonar({
+    "qualitygates/project_status": {
+      projectStatus: {
+        status: "ERROR",
+        period: { mode: "PREVIOUS_VERSION", date: "2025-04-08T08:48:07+0000" },
+        conditions: [
+          { status: "OK", metricKey: "new_coverage", comparator: "LT", errorThreshold: "80", actualValue: "84.6" },
+          { status: "ERROR", metricKey: "new_violations", comparator: "GT", errorThreshold: "0", actualValue: "2" },
+        ],
+      },
+    },
+  });
+  expect(await fetchSonarGate(SERVER, "t", "an-1")).toEqual({
+    gate: "failed",
+    conditions: [
+      { metric: "new_coverage", passed: true, comparator: "LT", threshold: "80", actual: "84.6" },
+      { metric: "new_violations", passed: false, comparator: "GT", threshold: "0", actual: "2" },
+    ],
+  });
+});
+
+test("measures over time, by each analysis's date: ratings as letters, coverage and issue counts", async () => {
+  sonar({
+    "measures/search_history": {
+      paging: { pageIndex: 1, pageSize: 1000, total: 2 },
+      measures: [
+        {
+          metric: "software_quality_security_rating",
+          history: [
+            { date: "2026-12-01T13:11:19+0000", value: "1.0" },
+            { date: "2026-12-02T12:07:18+0000", value: "3.0" },
+          ],
+        },
+        {
+          metric: "software_quality_reliability_rating",
+          history: [{ date: "2026-12-02T12:07:18+0000", value: "4.0" }],
+        },
+        { metric: "security_review_rating", history: [{ date: "2026-12-02T12:07:18+0000", value: "5.0" }] },
+        { metric: "coverage", history: [{ date: "2026-12-02T12:07:18+0000", value: "84.6" }] },
+        { metric: "duplicated_lines_density", history: [{ date: "2026-12-02T12:07:18+0000", value: "4.5" }] },
+        {
+          metric: "software_quality_maintainability_issues",
+          history: [{ date: "2026-12-02T12:07:18+0000", value: "2326" }],
+        },
+        // A metric without a value at that analysis.
+        { metric: "software_quality_maintainability_rating", history: [{ date: "2026-12-02T12:07:18+0000" }] },
+      ],
+    },
+  });
+  const measures = await fetchSonarMeasures(SERVER, "t", PROJECT, "develop", "2026-12-01T13:11:19+0000");
+  expect(measures.get("2026-12-02T12:07:18+0000")).toEqual({
+    ratings: { security: "C", reliability: "D", hotspots: "E" },
+    coverage: 84.6,
+    duplication: 4.5,
+    issues: { maintainability: 2326 },
+  });
+  expect(measures.get("2026-12-01T13:11:19+0000")?.ratings).toEqual({ security: "A" });
+});
+
+test("the scans in the queue, and a branch's open issues worst first, each by its worst impact", async () => {
+  sonar({
+    "ce/component": {
+      queue: [
+        { id: "task-1", status: "PENDING", branch: "develop", submittedAt: "2026-12-02T12:21:39+0000" },
+        { id: "task-2", status: "IN_PROGRESS", submittedAt: "2026-12-02T12:16:32+0000" },
+      ],
+      current: { status: "SUCCESS", branch: "develop", analysisId: "an-1" },
+    },
+    "issues/search": {
+      total: 96,
+      issues: [
+        {
+          key: "is-1",
+          rule: "typescript:S3358",
+          component: `${PROJECT}:app/service.ts`,
+          line: 91,
+          message: "Extract this nested ternary operation into an independent statement.",
+          impacts: [{ softwareQuality: "MAINTAINABILITY", severity: "MEDIUM" }],
+          creationDate: "2026-11-26T21:19:36+0000",
+        },
+        {
+          key: "is-2",
+          rule: "typescript:S2245",
+          component: `${PROJECT}:app/random.ts`,
+          message: "Make sure this pseudo-random number generator is safe.",
+          impacts: [
+            { softwareQuality: "MAINTAINABILITY", severity: "LOW" },
+            { softwareQuality: "SECURITY", severity: "HIGH" },
+          ],
+          creationDate: "2026-11-20T10:00:00+0000",
+        },
+      ],
+    },
+  });
+  expect(await fetchSonarQueue(SERVER, "t", PROJECT)).toEqual([
+    { id: "task-1", branch: "develop", submittedAt: "2026-12-02T12:21:39+0000" },
+    { id: "task-2", branch: null, submittedAt: "2026-12-02T12:16:32+0000" },
+  ]);
+  const issues = await fetchSonarIssues(SERVER, "t", PROJECT, "develop");
+  expect(issues.total).toBe(96);
+  expect(issues.issues.map(issue => [issue.key, issue.severity, issue.quality, issue.file, issue.line])).toEqual([
+    ["is-2", "high", "security", "app/random.ts", null],
+    ["is-1", "medium", "maintainability", "app/service.ts", 91],
+  ]);
+  expect(issues.issues[0]?.url).toBe(
+    "https://sonar.example.com/project/issues?id=42_shop%3Aweb&open=is-2&branch=develop",
+  );
+});
+
+test("the project search lists keys and names", async () => {
+  const requests = sonar({
+    "components/search": {
+      paging: { total: 2 },
+      components: [
+        { key: "42_shop:web", name: "shop:web", qualifier: "TRK" },
+        { key: "42_shop:api", name: "shop:api", qualifier: "TRK" },
+      ],
+    },
+  });
+  expect(await searchSonarProjects(SERVER, "t", "shop")).toEqual([
+    { key: "42_shop:web", name: "shop:web" },
+    { key: "42_shop:api", name: "shop:api" },
+  ]);
+  expect(requests[0]?.url.searchParams.get("qualifiers")).toBe("TRK");
+});
+
+test("refused credentials are an auth failure; anything else says Sonar's reason", async () => {
+  sonar({ "project_branches/list": {} }, 401);
+  const refused = fetchSonarBranches(SERVER, "t", PROJECT);
+  await expect(refused).rejects.toBeInstanceOf(ProviderAuthError);
+  sonar({});
+  await expect(fetchSonarBranches(SERVER, "t", PROJECT)).rejects.toThrow(
+    `${SONAR_BANNER.fetchFailed} Component not found`,
+  );
+  await expect(fetchSonarBranches("http://sonar.example.com", "t", PROJECT)).rejects.toThrow(SONAR_BANNER.invalidUrl);
+});
