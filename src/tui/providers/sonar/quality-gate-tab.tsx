@@ -7,7 +7,7 @@
 
 import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
-import { sonarConditionName, sonarConditionRule, sonarConditionValue } from "../../../core/sonar/conditions";
+import { sonarConditionName, sonarConditionSymbol, sonarConditionValue } from "../../../core/sonar/conditions";
 import type { SonarCommitData, SonarGate } from "../../../core/sonar/types";
 import type { DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
@@ -20,7 +20,7 @@ import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
 import { statusColor } from "../shared/status";
 import { TabControlRow, useTabRows } from "../shared/tab-controls";
 import { ratingColor } from "./colors";
-import { type GateLine, movedText, qualityGateJson, qualityGateTree } from "./quality-gate-model";
+import { type GateLine, measureNumber, movedText, qualityGateJson, qualityGateTree } from "./quality-gate-model";
 import { controlsOf } from "./tab-props";
 import { treeRows } from "./tree";
 import { SonarTreeRow } from "./tree-row";
@@ -146,6 +146,15 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
 
   const muted = () => t().foregroundMuted;
   const gateColor = (gate: SonarGate) => (gate === "failed" ? t().error : gate === "passed" ? t().success : muted());
+  /** A value as a badge, as the graph's chips: ` A `, ` ✗ `, then a space. */
+  const badge = (value: string, bg: string) => (
+    <>
+      <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().background} bg={bg}>
+        {` ${value} `}
+      </text>
+      {text(" ", muted())}
+    </>
+  );
   const text = (value: string, fg: string) => (
     <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={fg}>
       {value}
@@ -194,9 +203,10 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
               : text(` all ${line.total} met`, t().success),
         };
       case "condition": {
+        // Its mark as a badge first, as the graph's chips; then what was measured and what the gate asks.
         const { condition } = line;
-        // A status, as a job's or a step's: its mark on the right, after what was measured and what the gate asks.
         return {
+          lead: badge(condition.passed ? "✓" : "✗", condition.passed ? t().success : t().error),
           label: sonarConditionName(condition.metric),
           right: (
             <>
@@ -204,8 +214,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
                 ` ${sonarConditionValue(condition.metric, condition.actual).padStart(line.widths.value)}`,
                 condition.passed ? t().foreground : t().error,
               )}
-              {text(`  ${sonarConditionRule(condition).padEnd(line.widths.rule)}`, muted())}
-              {text(condition.passed ? " ✓" : " ✗", condition.passed ? t().success : t().error)}
+              {text(`  ${sonarConditionSymbol(condition).padEnd(line.widths.rule)}`, muted())}
             </>
           ),
         };
@@ -213,21 +222,17 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
       case "measures":
         return { label: "Measures" };
       case "measure": {
-        // Numbers only, in columns: the count, how it (or the percent) moved, then the rating or the percent.
+        // A rating as a badge first (a percent has none: its place stays blank, so the names line up); then the count
+        // or the percent, and how it moved since the analysis before.
         const { widths } = line;
         const movedColor = line.moved ? (line.moved.better ? t().success : t().error) : muted();
-        const ratingArrow = line.ratingChange ? (line.ratingChange.direction === "up" ? "▲ " : "▼ ") : "";
         return {
+          lead: line.rating ? badge(line.rating, ratingColor(t(), line.rating)) : text("    ", muted()),
           label: line.label,
           right: (
             <>
-              {text(` ${(line.count === null ? "" : String(line.count)).padStart(widths.count)}`, t().foreground)}
+              {text(` ${measureNumber(line).padStart(widths.number)}`, t().foreground)}
               {text(`  ${movedText(line.moved).padEnd(widths.moved)}`, movedColor)}
-              {text(
-                `  ${" ".repeat(Math.max(0, widths.value - line.value.length - ratingArrow.length))}${ratingArrow}`,
-                line.ratingChange?.better ? t().success : t().error,
-              )}
-              {text(line.value, line.rating ? ratingColor(t(), line.rating) : t().foreground)}
             </>
           ),
         };
@@ -284,6 +289,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
               mouseEnabled={props.mouseEnabled}
               label={view().label}
               labelColor={view().labelColor}
+              lead={"lead" in view() ? view().lead : undefined}
               right={view().right}
             />
           );

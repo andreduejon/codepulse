@@ -6,7 +6,12 @@
 
 import { type SonarChange, sonarChange } from "../../../core/sonar/change";
 import { latestAnalyses } from "../../../core/sonar/commit-data";
-import { sonarConditionName, sonarConditionRule, sonarConditionValue } from "../../../core/sonar/conditions";
+import {
+  sonarConditionName,
+  sonarConditionRule,
+  sonarConditionSymbol,
+  sonarConditionValue,
+} from "../../../core/sonar/conditions";
 import { sonarPercentText } from "../../../core/sonar/events";
 import {
   SONAR_RATING_KINDS,
@@ -42,8 +47,8 @@ export type GateLine =
       rating?: SonarRating;
       /** How the rating moved: a letter nearer A is up. */
       ratingChange: SonarChange | null;
-      /** Its group's columns, so the numbers stand in columns. */
-      widths: { count: number; moved: number; value: number };
+      /** Its group's columns, so the numbers stand in columns: the count or the percent, and how it moved. */
+      widths: { number: number; moved: number };
     }
   | { kind: "earlier"; count: number };
 
@@ -70,6 +75,10 @@ function movedOf(
   if (!change || now === null || now === undefined || before === null || before === undefined) return null;
   return { ...change, by: amount(now, before, kind !== "count") };
 }
+
+/** A measure's number: its count, or (without one) its percent. A rating stands in its badge. */
+export const measureNumber = (line: { count: number | null; rating?: SonarRating; value: string }) =>
+  line.count !== null ? String(line.count) : line.rating ? "" : line.value;
 
 /** The text a moved value shows: `▲1`, `▼3.6`. */
 export const movedText = (moved: { direction: "up" | "down"; by: string } | null) =>
@@ -112,9 +121,8 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
       ratingChange: null,
     });
   const widths = {
-    count: Math.max(0, ...lines.map(line => (line.count === null ? 0 : String(line.count).length))),
+    number: Math.max(0, ...lines.map(line => measureNumber(line).length)),
     moved: Math.max(0, ...lines.map(line => movedText(line.moved).length)),
-    value: Math.max(0, ...lines.map(line => line.value.length + (line.ratingChange ? 2 : 0))),
   };
   return lines.map(line => ({ ...line, widths }));
 }
@@ -124,7 +132,7 @@ function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]
   const failed = analysis.conditions.filter(condition => !condition.passed).length;
   const widths = {
     value: Math.max(0, ...analysis.conditions.map(c => sonarConditionValue(c.metric, c.actual).length)),
-    rule: Math.max(0, ...analysis.conditions.map(c => sonarConditionRule(c).length)),
+    rule: Math.max(0, ...analysis.conditions.map(c => sonarConditionSymbol(c).length)),
   };
   const measures = measureLines(analysis);
   const children: TreeNode<GateLine>[] = [];

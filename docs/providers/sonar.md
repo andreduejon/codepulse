@@ -87,14 +87,14 @@ branch's newest analysis of the commit, with when it was analysed and how its
 gate ended as its mark on the right (`1h ago ✗`).
 
 - **Conditions** (`2 of 3 failed`): each measure the gate asks about on new
-  code, what the analysis measured and what the gate asks (`at least 80%`,
-  `at most 0`), and its mark on the right.
-- **Measures**, numbers only: each rating's open issues (the hotspots still to
-  review for Security hotspots), how that count moved since the branch's
-  analysis before (`▲1`, `▼2`), and the rating; then the coverage and the
-  duplication with how much they moved (`▼2.5`). An arrow is green when the
-  change is better (fewer issues, more coverage, less duplication) and red when
-  worse. A rating that moved has its own arrow before its letter (`▼ C`).
+  code, its `✓` or `✗` first as a badge, then what the analysis measured and
+  what the gate asks (`≥ 80%`, `≤ 0`).
+- **Measures**, numbers only: each rating first as a badge in its color (A
+  green to E red), then its open issues (the hotspots still to review for
+  Security hotspots) and how that count moved since the branch's analysis
+  before (`▲1`, `▼2`); then the coverage and the duplication with how much they
+  moved (`▼2.5`). An arrow is green when the change is better (fewer issues,
+  more coverage, less duplication) and red when worse.
 - **Earlier analyses of this commit**, closed: the commit analysed again (a
   scan run twice, a gate changed), each with its mark.
 
