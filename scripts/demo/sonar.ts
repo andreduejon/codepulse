@@ -7,6 +7,8 @@ import type { DemoState, Phase } from "./scenario";
 
 export const SONAR_SERVER = "https://sonar.demo.invalid";
 export const SONAR_PROJECT = { key: "7_shop:shop-multi-branch-pipeline", name: "shop" } as const;
+/** Another project on the server, never analysed: a key a user can add. */
+export const SONAR_OTHER_PROJECT = { key: "7_shop:shop-web-multi-branch-pipeline", name: "shop-web" } as const;
 
 const MIN = 60_000;
 /** Sonar's dates: `2026-03-02T09:28:00+0000`. */
@@ -151,9 +153,14 @@ const ISSUES: Record<string, DemoIssue[]> = {
 /** The answer to a request to the demo's Sonar; null for a path it doesn't have. */
 export function sonarAnswer(url: URL, state: DemoState, phase: Phase, empty: boolean): unknown | null {
   const started = phase.at[0] ?? Date.now();
-  const all = empty ? {} : branches(state);
   const path = url.pathname.replace(/^\/api\//, "");
   const param = (name: string) => url.searchParams.get(name) ?? "";
+  const project = param("project") || param("component") || param("components");
+  const known = [SONAR_PROJECT, SONAR_OTHER_PROJECT].find(candidate => candidate.key === project);
+  // An unknown key is Sonar's 404; the other project has nothing analysed.
+  if (!known && path !== "qualitygates/project_status") return null;
+  // A quality gate is asked for by its analysis alone: shop's are the only ones.
+  const all = empty || (known !== SONAR_PROJECT && path !== "qualitygates/project_status") ? {} : branches(state);
   const dateOf = (analysis: DemoAnalysis) => sonarDate(started - analysis.agoMin * MIN);
   switch (path) {
     case "project_branches/list":
@@ -202,20 +209,21 @@ export function sonarAnswer(url: URL, state: DemoState, phase: Phase, empty: boo
     case "ce/component":
       // dev's newest commit went to Sonar a few minutes ago: Sonar hasn't processed it yet.
       return {
-        queue: empty
-          ? []
-          : [
-              {
-                id: "AZ-task-dev-7",
-                type: "REPORT",
-                status: "PENDING",
-                branch: "dev",
-                submittedAt: sonarDate(started - MIN),
-              },
-            ],
+        queue:
+          empty || known !== SONAR_PROJECT
+            ? []
+            : [
+                {
+                  id: "AZ-task-dev-7",
+                  type: "REPORT",
+                  status: "PENDING",
+                  branch: "dev",
+                  submittedAt: sonarDate(started - MIN),
+                },
+              ],
       };
     case "issues/search": {
-      const issues = empty ? [] : (ISSUES[param("branch")] ?? []);
+      const issues = empty || known !== SONAR_PROJECT ? [] : (ISSUES[param("branch")] ?? []);
       return {
         total: issues.length,
         issues: issues.map((issue, index) => ({
@@ -230,16 +238,8 @@ export function sonarAnswer(url: URL, state: DemoState, phase: Phase, empty: boo
         })),
       };
     }
-    case "components/search": {
-      const query = param("q").toLowerCase();
-      const projects = [SONAR_PROJECT, { key: "7_shop:shop-web-multi-branch-pipeline", name: "shop-web" }];
-      return {
-        paging: { total: projects.length },
-        components: projects
-          .filter(project => `${project.key} ${project.name}`.toLowerCase().includes(query))
-          .map(project => ({ ...project, qualifier: "TRK" })),
-      };
-    }
+    case "components/show":
+      return known ? { component: { ...known, qualifier: "TRK" } } : null;
     default:
       return null;
   }

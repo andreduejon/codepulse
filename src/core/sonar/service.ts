@@ -28,7 +28,6 @@ import type {
   SonarIssues,
   SonarMeasures,
   SonarProjectConfig,
-  SonarProjectMatch,
   SonarProviderConfig,
   SonarQueuedScan,
 } from "./types";
@@ -95,8 +94,8 @@ export interface SonarApiPort {
     branch: string,
     signal?: AbortSignal,
   ) => Promise<SonarIssues>;
-  /** The projects whose name or key holds `query`. */
-  searchProjects: (server: string, token: string, query: string, signal?: AbortSignal) => Promise<SonarProjectMatch[]>;
+  /** A project's name as Sonar shows it (`e-ant:frontend`), for its rows. */
+  projectName: (server: string, token: string, project: string, signal?: AbortSignal) => Promise<string>;
 }
 
 /** The cache: the analyses of each commit. */
@@ -166,6 +165,8 @@ export function createSonarService(ports: SonarServicePorts) {
   /** Each branch's newest analysis (`project\0branch`): only its issues can be read. */
   const latestOfBranch = new Map<string, string>();
   const issuesCache = new Map<string, SonarIssues>();
+  /** Each project's name, asked once; its key when Sonar can't say. */
+  const projectNames = new Map<string, string>();
   const queriedSHAs = new Set<string>();
   let authFrozen = false;
   let authError: string | null = null;
@@ -223,7 +224,16 @@ export function createSonarService(ports: SonarServicePorts) {
     signal?: AbortSignal,
   ): Promise<{ fresh: SonarAnalysis[]; queue: SonarQueuedScan[] }> {
     const config = ports.config();
-    const name = project.name ?? project.key;
+    if (!projectNames.has(project.key))
+      projectNames.set(
+        project.key,
+        await ports.api.projectName(server, token, project.key, signal).catch(error => {
+          // Refused credentials are the fetch's failure; any other leaves the key as its name.
+          if (failureOf(error) === "auth" || signal?.aborted) throw error;
+          return project.key;
+        }),
+      );
+    const name = projectNames.get(project.key) ?? project.key;
     const [branches, tasks] = await Promise.all([
       ports.api.branches(server, token, project.key, signal),
       ports.api.queue(server, token, project.key, signal),
@@ -406,6 +416,7 @@ export function createSonarService(ports: SonarServicePorts) {
     branchRead.clear();
     latestOfBranch.clear();
     issuesCache.clear();
+    projectNames.clear();
     queriedSHAs.clear();
     authFrozen = false;
     authError = null;

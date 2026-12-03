@@ -8,7 +8,6 @@ export const SONAR_BANNER = banners({
   authFailed: "Sonar authentication failed. Live data unavailable. Reload to retry.",
   fetchFailed: "Sonar fetch failed.",
   issuesFailed: "Sonar issues failed.",
-  searchFailed: "Sonar project search failed.",
   invalidUrl: "Sonar server URL invalid.",
   timeout: "Sonar request timed out.",
 } as const);

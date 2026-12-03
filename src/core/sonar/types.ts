@@ -11,11 +11,9 @@ import {
   type ProviderLimit,
 } from "../provider-settings";
 
-/** A project the repository is analysed as, by its key (`2598_e-ant:frontend-multi-branch-pipeline`). */
+/** A project the repository is analysed as, by its exact key (`2598_e-ant:frontend-multi-branch-pipeline`). */
 export interface SonarProjectConfig {
   key: string;
-  /** Its name as Sonar has it, kept when it was added. */
-  name?: string;
 }
 
 export interface SonarProviderConfig {
@@ -138,10 +136,4 @@ export interface SonarIssue {
 export interface SonarIssues {
   issues: SonarIssue[];
   total: number;
-}
-
-/** A project the search found. */
-export interface SonarProjectMatch {
-  key: string;
-  name: string;
 }

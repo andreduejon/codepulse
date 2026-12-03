@@ -58,9 +58,7 @@ export const sonarProvider: ProviderDefinition<SonarAdapters, SonarSettings> = {
         }
         const rawProject = project as Record<string, unknown>;
         const key = reader.text(`projects[${index}].key`, rawProject.key, TEXT_MAX_LENGTH);
-        if (!key) return [];
-        const name = reader.text(`projects[${index}].name`, rawProject.name, TEXT_MAX_LENGTH);
-        return [{ key, ...(name === undefined ? {} : { name }) }];
+        return key ? [{ key }] : [];
       });
       return definedFields({ enabled, url, tokenEnvVar, fetchDepth, cacheLimit, autoRefreshSeconds, projects });
     },

@@ -172,7 +172,7 @@
     │ │ │ █                     cce93f9  feat(search): search as     Cache count                                      [20]
     │ │ │ │                                                          Fetch size                                       [20]
     │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Auto refresh                                     [2m]
-    │ │ │ │ │                                                        New project                          Search projects…
+    │ │ │ │ │                                                        New project                        Enter project key…
     │ │ │ █ │                   a89a18f  feat(search): highlight     · 7_shop:shop-multi-branch-pipeline
     │ │ │ │ │
     │ │ │ █ │                   52defc5  feat(search): rank resu

@@ -9,7 +9,7 @@ import { type SonarDetailSource, sonarIssuesDetail, sonarQualityGateDetail } fro
 import { sonarGraphColumns } from "./graph-columns";
 import { SONAR_HELP } from "./help";
 import { SONAR_EVENTS_LEGEND } from "./legend";
-import { buildSonarProviderItems, clearSonarProjectSearch } from "./menu-items";
+import { buildSonarProviderItems } from "./menu-items";
 import { useSonar } from "./use-sonar";
 
 export const sonarModule = providerModule({
@@ -39,9 +39,7 @@ export const sonarModule = providerModule({
     };
   },
   colors: theme => ({ bg: theme.sonarBg, fg: theme.sonarFg }),
-  menuItems: menu =>
-    buildSonarProviderItems(menu.settings, menu.update, menu.adapters, menu.lastRefresh, menu.tokenIsSet),
-  menuClosed: clearSonarProjectSearch,
+  menuItems: menu => buildSonarProviderItems(menu.settings, menu.update, menu.lastRefresh, menu.tokenIsSet),
   detailEntries: { [sonarProvider.id]: sonarQualityGateDetail, [SONAR_ISSUES_TAB]: sonarIssuesDetail },
   help: SONAR_HELP,
   legend: SONAR_EVENTS_LEGEND,

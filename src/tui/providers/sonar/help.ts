@@ -38,7 +38,7 @@ export const SONAR_HELP: readonly HelpRow[] = [
   {
     kind: "binding",
     key: "New project",
-    desc: "Search the server's projects by name or key. Enter on a match adds it.",
+    desc: "Add a project by its exact key, as Sonar shows it on the project's page (2598_shop:web).",
     indent: 1,
   },
   { kind: "spacer" },

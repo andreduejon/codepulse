@@ -8,8 +8,8 @@ import {
   fetchSonarGate,
   fetchSonarIssues,
   fetchSonarMeasures,
+  fetchSonarProjectName,
   fetchSonarQueue,
-  searchSonarProjects,
 } from "./api";
 
 const SERVER = "https://sonar.example.com/";
@@ -185,21 +185,12 @@ test("the scans in the queue, and a branch's open issues worst first, each by it
   );
 });
 
-test("the project search lists keys and names", async () => {
-  const requests = sonar({
-    "components/search": {
-      paging: { total: 2 },
-      components: [
-        { key: "42_shop:web", name: "shop:web", qualifier: "TRK" },
-        { key: "42_shop:api", name: "shop:api", qualifier: "TRK" },
-      ],
-    },
-  });
-  expect(await searchSonarProjects(SERVER, "t", "shop")).toEqual([
-    { key: "42_shop:web", name: "shop:web" },
-    { key: "42_shop:api", name: "shop:api" },
-  ]);
-  expect(requests[0]?.url.searchParams.get("qualifiers")).toBe("TRK");
+test("a project's name as Sonar shows it, its key when Sonar has none", async () => {
+  const requests = sonar({ "components/show": { component: { key: PROJECT, name: "shop:web", qualifier: "TRK" } } });
+  expect(await fetchSonarProjectName(SERVER, "t", PROJECT)).toBe("shop:web");
+  expect(requests[0]?.url.searchParams.get("component")).toBe(PROJECT);
+  sonar({ "components/show": { component: { key: PROJECT } } });
+  expect(await fetchSonarProjectName(SERVER, "t", PROJECT)).toBe(PROJECT);
 });
 
 test("refused credentials are an auth failure; anything else says Sonar's reason", async () => {

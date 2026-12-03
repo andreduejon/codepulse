@@ -16,7 +16,7 @@ export function sonarAdapters(cacheRoot?: string, registry?: ProviderCacheRegist
       measures: (...args) => api.fetchSonarMeasures(...args),
       queue: (...args) => api.fetchSonarQueue(...args),
       issues: (...args) => api.fetchSonarIssues(...args),
-      searchProjects: (...args) => api.searchSonarProjects(...args),
+      projectName: (...args) => api.fetchSonarProjectName(...args),
     },
     cache: maxEntries => new SonarCache({ root: cacheRoot, maxEntries, registry }),
     token: envVar => api.getSonarToken(envVar),

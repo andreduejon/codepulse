@@ -195,7 +195,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     name: "sonar",
     covers:
       "Sonar's view (the gate, ratings and coverage, a queued scan), its Quality gate tab with what changed and the " +
-      "gate's conditions, its Issues tab, an older analysis without issues, and the Menu's project search",
+      "gate's conditions, its Issues tab, an older analysis without issues, and the Menu's project key added",
     args: [
       ...WIDE,
       "--play",
@@ -206,7 +206,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         // main's analysis before: Sonar keeps no issues of it.
         'esc click:3447db9 enter right wait:"only for a branch" shot:older',
         // Sonar's rows come last, before the requirements: down to them.
-        'esc type::providers enter down*40 wait:"New project" click:"New project" type:shop enter wait:"+ shop-web" shot:search',
+        'esc type::providers enter down*40 wait:"New project" click:"New project" type:7_shop:shop-web-multi-branch-pipeline enter wait:"· 7_shop:shop-web" shot:project',
       ].join("\n"),
     ],
   },

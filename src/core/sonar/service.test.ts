@@ -103,10 +103,10 @@ function harness() {
     ),
     queue: mock(async () => sonar.queue),
     issues: mock(async (_s: string, _t: string, _p: string, _b: string) => ({ issues: [], total: 0 })),
-    searchProjects: mock(async () => []),
+    projectName: mock(async () => "web"),
   };
   let lifecycle!: FetchLifecycle;
-  const config = { ...DEFAULT_SONAR_CONFIG, enabled: true, url: SERVER, projects: [{ key: PROJECT, name: "web" }] };
+  const config = { ...DEFAULT_SONAR_CONFIG, enabled: true, url: SERVER, projects: [{ key: PROJECT }] };
   const service = createSonarService({
     app: {
       repoPath: () => "/repo",

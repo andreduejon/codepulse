@@ -398,7 +398,7 @@ function fillWorld(root: string, options: DemoOptions, now: number): DemoWorld {
       enabled: enabled("sonar"),
       url: SONAR_SERVER,
       tokenEnvVar: TOKEN_ENV.sonar,
-      projects: [{ ...SONAR_PROJECT }],
+      projects: [{ key: SONAR_PROJECT.key }],
     },
   };
   const common = { group: "demo", autoFetchSeconds, ...(options.theme ? { theme: options.theme } : {}) };

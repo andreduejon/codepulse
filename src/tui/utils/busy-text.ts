@@ -15,7 +15,6 @@ export const BUSY = {
   fetchingEvents: "fetching events…",
   fetchingAnalyses: "fetching analyses…",
   fetchingIssues: "fetching issues…",
-  searching: "searching…",
   readingFiles: "reading files…",
   readingDiff: "reading diff…",
   readingFile: "reading file…",

@@ -16,10 +16,11 @@ Configure the provider per repository from `:providers`:
   (`https://sonar.example.com`).
 - **Token**: the environment variable holding a Sonar user token. Default:
   `SONAR_TOKEN`. It is sent as a Bearer token.
-- **New project**: type part of a project's name or key and press Enter. The
-  server's matching projects show below it: Enter on one adds it. A repository
-  can have several (a frontend and a backend analysed apart). A project in the
-  list is removed with its row's forget key, like a Jenkins job.
+- **New project**: a project's exact key, as Sonar shows it on the project's
+  page (`2598_shop:web`). A repository can have several (a frontend and a
+  backend analysed apart). A project in the list is removed with its row's
+  forget key, like a Jenkins job. Its rows show the project's name as Sonar has
+  it.
 - Cache limit (`10`, `20`, `50`, `100`, `200`, `500`): maximum commit snapshots
   kept on disk.
 - Fetch size (`10`, `20`, `50`): how many analyses are read per branch.
@@ -53,11 +54,11 @@ its analysis here.
 
 ## The Sonar view
 
-- **Quality**: the gate's mark (`✓` passed, `✗` failed), the four ratings as
-  letters in their colors (A green to E red), and the coverage. Under the mouse
-  each rating is named in full. A click opens the Quality gate tab.
-- **Analysed**: when the commit was analysed, or `queued` while its scan waits
-  in Sonar's queue. Under the mouse, the full date.
+- **Quality**: badges for the gate (`✓` passed, `✗` failed) and the four
+  ratings (A green to E red). Under the mouse each is named in full. A click
+  opens the Quality gate tab, where the coverage is.
+- **Last analysis**: when the commit was last analysed, or `queued` while its
+  scan waits in Sonar's queue. Under the mouse, the full date.
 
 A commit analysed by several projects shows the failed one first, else the
 newest.

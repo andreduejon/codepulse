@@ -1,9 +1,7 @@
 /**
- * Sonar's section of Menu → Providers: the server, the token, the cache and fetch size, and the projects. A project
- * is added by searching the server (`New project`): each match is a row, Enter adds it.
+ * Sonar's section of Menu → Providers: the server, the token, the cache and fetch size, and the projects, each added
+ * by its exact key (`New project`).
  */
-import { createSignal } from "solid-js";
-import { bannerOrFallback } from "../../../core/banner";
 import {
   cycleAutoRefreshSeconds,
   cycleProviderCacheLimit,
@@ -13,66 +11,14 @@ import {
   PROVIDER_LIMIT_OPTIONS,
   PROVIDER_MS_TO_LABEL,
 } from "../../../core/provider-settings";
-import { SONAR_BANNER } from "../../../core/sonar/banner";
 import type { SonarSettings } from "../../../core/sonar/definition";
-import type { SonarAdapters } from "../../../core/sonar/service";
-import type { SonarProjectMatch } from "../../../core/sonar/types";
 import { isValidSonarUrl } from "../../../core/sonar/values";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { BUSY } from "../../utils/busy-text";
 import { tokenVariableItem } from "../shared/menu-rows";
-
-/** The last search: what was typed, and what the server found or why it couldn't. */
-interface ProjectSearch {
-  query: string;
-  busy: boolean;
-  matches: SonarProjectMatch[];
-  error: string | null;
-}
-
-/** One search at a time, kept while the menu shows its rows again (a memo builds them anew). */
-const [search, setSearch] = createSignal<ProjectSearch | null>(null);
-let searchRun = 0;
-
-/** Forgets the last search: the menu closed, or a project was added. */
-export const clearSonarProjectSearch = () => {
-  searchRun++;
-  setSearch(null);
-};
-
-/** Searches the server for `query`, the newest search winning. */
-function startSearch(query: string, settings: SonarSettings, adapters: SonarAdapters): void {
-  const run = ++searchRun;
-  const token = adapters.token(settings.tokenEnvVar);
-  if (!isValidSonarUrl(settings.url)) {
-    setSearch({ query, busy: false, matches: [], error: SONAR_BANNER.noUrl });
-    return;
-  }
-  if (!token) {
-    setSearch({ query, busy: false, matches: [], error: SONAR_BANNER.missingToken(settings.tokenEnvVar) });
-    return;
-  }
-  setSearch({ query, busy: true, matches: [], error: null });
-  adapters.api.searchProjects(settings.url, token, query).then(
-    matches => {
-      if (run === searchRun) setSearch({ query, busy: false, matches, error: null });
-    },
-    error => {
-      if (run === searchRun)
-        setSearch({
-          query,
-          busy: false,
-          matches: [],
-          error: bannerOrFallback(error, SONAR_BANNER.searchFailed, "Sonar"),
-        });
-    },
-  );
-}
 
 export function buildSonarProviderItems(
   settings: SonarSettings,
   save: (next: SonarSettings) => void,
-  adapters: SonarAdapters,
   lastRefresh: () => string = () => "never",
   tokenIsSet: (envVar: string) => boolean = () => false,
 ): SettingItem[] {
@@ -84,7 +30,11 @@ export function buildSonarProviderItems(
   ];
   if (!settings.enabled) return items;
 
-  const added = new Set(settings.projects.map(project => project.key));
+  /** A key not in the list yet: no spaces (Sonar's keys have none). */
+  const isNewProject = (value: string) => {
+    const key = value.trim();
+    return !!key && !/\s/.test(key) && !settings.projects.some(project => project.key === key);
+  };
   items.push(
     {
       kind: "editable",
@@ -125,38 +75,18 @@ export function buildSonarProviderItems(
     {
       kind: "editable",
       label: "New project",
-      placeholder: "Search projects…",
+      placeholder: "Enter project key…",
       get: () => "",
       set: value => {
-        const query = value.trim();
-        if (query) startSearch(query, settings, adapters);
+        if (isNewProject(value)) update({ projects: [...settings.projects, { key: value.trim() }] });
       },
       valid: () => settings.projects.length > 0,
       showValidity: false,
+      // A key already in the list is an invalid draft, like a Jenkins job's URL.
+      isDraftValid: isNewProject,
       staySelectedOnSave: true,
     },
   );
-
-  // The search's matches below it: Enter on one adds it.
-  const found = search();
-  if (found?.busy) items.push({ kind: "info", label: `Searching "${found.query}"`, get: () => BUSY.searching });
-  else if (found?.error) items.push({ kind: "info", label: found.error, get: () => "" });
-  else if (found && found.matches.length === 0)
-    items.push({ kind: "info", label: `No project matches "${found.query}"`, get: () => "" });
-  else if (found)
-    items.push(
-      ...found.matches.map(match => ({
-        kind: "action" as const,
-        label: `+ ${match.name}`,
-        get: () => (added.has(match.key) ? "added" : match.key),
-        disabled: () => added.has(match.key),
-        run: () => {
-          if (added.has(match.key)) return;
-          update({ projects: [...settings.projects, { key: match.key, name: match.name }] });
-          clearSonarProjectSearch();
-        },
-      })),
-    );
 
   items.push(
     ...settings.projects.map((project, index) => ({

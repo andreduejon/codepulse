@@ -7,12 +7,12 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - A Sonar provider for SonarQube Server: each analysis on its commit, with its
-  quality gate, the four ratings as letters in their colors and the coverage
-  in the Sonar view; a Quality gate tab with what each measure was, what
+  quality gate and the four ratings as badges in the Sonar view; a Quality
+  gate tab with what each measure was (the coverage among them), what
   changed since the branch's analysis before, and the gate's conditions; an
   Issues tab with a branch's open issues, worst first. A scan still waiting in
   Sonar's queue shows as queued on the branch's newest commit. Projects are
-  added by searching the server from Menu → Providers. See
+  added by their exact key in Menu → Providers. See
   [the Sonar guide](docs/providers/sonar.md).
 
 - codepulse needs Git 2.17 or newer and says so at startup, with the version

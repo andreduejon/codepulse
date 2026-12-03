@@ -1,6 +1,6 @@
 /**
  * SonarQube Server's Web API, as the Sonar service asks it: a project's branches and their analyses, an analysis's
- * quality gate, the measures over time, the background queue, a branch's open issues and the project search. A token
+ * quality gate, the measures over time, the background queue, a branch's open issues and a project's name. A token
  * goes as a Bearer header. Refused credentials throw a `ProviderAuthError`, any other failure Sonar's own message.
  */
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
@@ -14,7 +14,6 @@ import {
   type SonarIssue,
   type SonarIssues,
   type SonarMeasures,
-  type SonarProjectMatch,
   type SonarRatingKind,
 } from "../../core/sonar/types";
 import {
@@ -288,19 +287,17 @@ export async function fetchSonarIssues(
   return { issues, total: body.total ?? issues.length };
 }
 
-export async function searchSonarProjects(
+export async function fetchSonarProjectName(
   server: string,
   token: string,
-  text: string,
+  project: string,
   signal?: AbortSignal,
-): Promise<SonarProjectMatch[]> {
-  const body = await get<{ components?: { key?: string; name?: string }[] }>(
+): Promise<string> {
+  const body = await get<{ component?: { name?: string } }>(
     server,
     token,
-    `components/search?${query({ qualifiers: "TRK", q: text, ps: 50 })}`,
+    `components/show?${query({ component: project })}`,
     signal,
   );
-  return (body.components ?? []).flatMap(component =>
-    component.key ? [{ key: component.key, name: component.name ?? component.key }] : [],
-  );
+  return body.component?.name ?? project;
 }
