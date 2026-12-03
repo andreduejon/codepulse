@@ -315,7 +315,8 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       </Show>
       <For each={rows()}>
         {row => {
-          const view = () => parts(row.value, row.key);
+          // A memo, so the elements it makes are made once, under the row: a label read from a mouse handler makes none.
+          const view = createMemo(() => parts(row.value, row.key));
           return (
             <SonarTreeRow
               rows={tabRows}

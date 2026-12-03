@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { sonarConditionName, sonarConditionRule, sonarConditionSymbol, sonarConditionValue } from "./conditions";
+import { sonarConditionName, sonarConditionRule, sonarConditionValue } from "./conditions";
 
 test("a condition's measure in words, on new code or overall", () => {
   expect(sonarConditionName("new_coverage")).toBe("Coverage on new code");
@@ -27,12 +27,4 @@ test("what the gate asks: at least for a lower bound, at most for an upper one, 
   expect(sonarConditionRule({ metric: "software_quality_reliability_rating", comparator: "GT", threshold: "2" })).toBe(
     "B or better",
   );
-});
-
-test("what the gate asks as symbols, where the numbers speak: ≥ for a lower bound, ≤ for an upper one", () => {
-  expect(sonarConditionSymbol({ metric: "new_coverage", comparator: "LT", threshold: "80" })).toBe("≥ 80%");
-  expect(sonarConditionSymbol({ metric: "new_violations", comparator: "GT", threshold: "0" })).toBe("≤ 0");
-  expect(
-    sonarConditionSymbol({ metric: "software_quality_reliability_rating", comparator: "GT", threshold: "2" }),
-  ).toBe("B or better");
 });

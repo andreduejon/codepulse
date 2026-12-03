@@ -6,12 +6,7 @@
 
 import { type SonarChange, sonarChange } from "../../../core/sonar/change";
 import { latestAnalyses } from "../../../core/sonar/commit-data";
-import {
-  sonarConditionName,
-  sonarConditionRule,
-  sonarConditionSymbol,
-  sonarConditionValue,
-} from "../../../core/sonar/conditions";
+import { sonarConditionName, sonarConditionRule, sonarConditionValue } from "../../../core/sonar/conditions";
 import { sonarPercentText } from "../../../core/sonar/events";
 import {
   SONAR_RATING_KINDS,
@@ -28,9 +23,11 @@ import type { TreeNode } from "./tree";
 export type GateLine =
   | { kind: "queued"; scan: SonarQueuedScan }
   | { kind: "analysis"; analysis: SonarAnalysis; earlier: boolean }
-  | { kind: "conditions"; failed: number; total: number }
-  /** `widths`: its group's value and rule columns, so they stand in columns. */
-  | { kind: "condition"; condition: SonarCondition; widths: { value: number; rule: number } }
+  | { kind: "conditions" }
+  /** A condition and its mark; it opens to what was measured and what the gate asks. */
+  | { kind: "condition"; condition: SonarCondition }
+  /** A condition's detail: `Measured 72.5%`, `Required at least 80%`. */
+  | { kind: "detail"; label: string; value: string; failed: boolean }
   | { kind: "measures"; compared: boolean }
   | {
       kind: "measure";
@@ -45,8 +42,6 @@ export type GateLine =
       /** The rating's letter, or the percent (`76.4%`). */
       value: string;
       rating?: SonarRating;
-      /** How the rating moved: a letter nearer A is up. */
-      ratingChange: SonarChange | null;
       /** Its group's columns, so the numbers stand in columns: the count or the percent, and how it moved. */
       widths: { number: number; moved: number };
     }
@@ -76,13 +71,13 @@ function movedOf(
   return { ...change, by: amount(now, before, kind !== "count") };
 }
 
-/** A measure's number: its count, or (without one) its percent. A rating stands in its badge. */
+/** A measure's number: its count, or (without one) its percent. A rating stands on the right, as a mark. */
 export const measureNumber = (line: { count: number | null; rating?: SonarRating; value: string }) =>
   line.count !== null ? String(line.count) : line.rating ? "" : line.value;
 
-/** The text a moved value shows: `▲1`, `▼3.6`. */
+/** The text a moved value shows, signed as a diff's counts are: `+1`, `-3.6`. */
 export const movedText = (moved: { direction: "up" | "down"; by: string } | null) =>
-  moved ? `${moved.direction === "up" ? "▲" : "▼"}${moved.by}` : "";
+  moved ? `${moved.direction === "up" ? "+" : "-"}${moved.by}` : "";
 
 /** What an analysis measured over the whole code, each with what changed since the branch's analysis before. */
 export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind: "measure" }>[] {
@@ -99,7 +94,6 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
       moved: movedOf("count", count, previous?.issues[kind]),
       value: rating ?? "-",
       ...(rating ? { rating } : {}),
-      ratingChange: sonarChange("rating", rating, previous?.ratings[kind]),
     });
   }
   if (measures.coverage !== null)
@@ -109,7 +103,6 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
       count: null,
       moved: movedOf("coverage", measures.coverage, previous?.coverage),
       value: sonarPercentText(measures.coverage) ?? "",
-      ratingChange: null,
     });
   if (measures.duplication !== null)
     lines.push({
@@ -118,7 +111,6 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
       count: null,
       moved: movedOf("duplication", measures.duplication, previous?.duplication),
       value: sonarPercentText(measures.duplication) ?? "",
-      ratingChange: null,
     });
   const widths = {
     number: Math.max(0, ...lines.map(line => measureNumber(line).length)),
@@ -127,24 +119,33 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
   return lines.map(line => ({ ...line, widths }));
 }
 
-/** An analysis's node: its conditions (failed ones open) and its measures, and the earlier ones of its branch. */
-function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]): TreeNode<GateLine> {
-  const failed = analysis.conditions.filter(condition => !condition.passed).length;
-  const widths = {
-    value: Math.max(0, ...analysis.conditions.map(c => sonarConditionValue(c.metric, c.actual).length)),
-    rule: Math.max(0, ...analysis.conditions.map(c => sonarConditionSymbol(c).length)),
+/** A condition, closed: it opens to what the analysis measured and what the gate asks. */
+function conditionNode(prefix: string, condition: SonarCondition): TreeNode<GateLine> {
+  const key = `${prefix}:condition:${condition.metric}`;
+  const detail = (name: string, label: string, value: string) => ({
+    key: `${key}:${name}`,
+    value: { kind: "detail" as const, label, value, failed: !condition.passed },
+  });
+  return {
+    key,
+    value: { kind: "condition", condition },
+    children: [
+      detail("measured", "Measured", sonarConditionValue(condition.metric, condition.actual)),
+      detail("required", "Required", sonarConditionRule(condition)),
+    ],
   };
+}
+
+/** An analysis's node: its conditions and its measures, and the earlier ones of its branch. */
+function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]): TreeNode<GateLine> {
   const measures = measureLines(analysis);
   const children: TreeNode<GateLine>[] = [];
   if (analysis.conditions.length > 0)
     children.push({
       key: `${analysis.key}:conditions`,
-      value: { kind: "conditions", failed, total: analysis.conditions.length },
+      value: { kind: "conditions" },
       open: true,
-      children: analysis.conditions.map(condition => ({
-        key: `${analysis.key}:condition:${condition.metric}`,
-        value: { kind: "condition", condition, widths },
-      })),
+      children: analysis.conditions.map(condition => conditionNode(analysis.key, condition)),
     });
   if (measures.length > 0)
     children.push({

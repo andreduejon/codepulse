@@ -86,19 +86,19 @@ scan still waiting in Sonar's queue (`queued 3h ago ●`) and each project's and
 branch's newest analysis of the commit, with when it was analysed and how its
 gate ended as its mark on the right (`1h ago ✗`).
 
-- **Conditions** (`2 of 3 failed`): each measure the gate asks about on new
-  code, its `✓` or `✗` first as a badge, then what the analysis measured and
-  what the gate asks (`≥ 80%`, `≤ 0`).
-- **Measures**, numbers only: each rating first as a badge in its color (A
-  green to E red), then its open issues (the hotspots still to review for
-  Security hotspots) and how that count moved since the branch's analysis
-  before (`▲1`, `▼2`); then the coverage and the duplication with how much they
-  moved (`▼2.5`). An arrow is green when the change is better (fewer issues,
+- **Conditions**: each measure the gate asks about on new code, with its `✓` or
+  `✗` on the right. Each opens to what the analysis measured and what the gate
+  requires (`Measured 72.5%`, `Required at least 80%`).
+- **Measures**, numbers only: each software quality's open issues (the hotspots
+  still to review for Security hotspots), how that count moved since the
+  branch's analysis before (`+1`, `-2`), and its rating's letter on the right
+  in its color (A green to E red); then the coverage and the duplication with
+  how much they moved (`-2.5`). A change is green when better (fewer issues,
   more coverage, less duplication) and red when worse.
 - **Earlier analyses of this commit**, closed: the commit analysed again (a
   scan run twice, a gate changed), each with its mark.
 
-Copy analysis as JSON copies the commit's analyses, their conditions in words,
+Copy analysis as JSON copies the commit's analyses, their conditions,
 their measures and the ones before, for a reader or an LLM. `o` on an analysis
 opens it on the server.
 

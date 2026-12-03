@@ -7,7 +7,7 @@
 
 import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
-import { sonarConditionName, sonarConditionSymbol, sonarConditionValue } from "../../../core/sonar/conditions";
+import { sonarConditionName } from "../../../core/sonar/conditions";
 import type { SonarCommitData, SonarGate } from "../../../core/sonar/types";
 import type { DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
@@ -146,15 +146,6 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
 
   const muted = () => t().foregroundMuted;
   const gateColor = (gate: SonarGate) => (gate === "failed" ? t().error : gate === "passed" ? t().success : muted());
-  /** A value as a badge, as the graph's chips: ` A `, ` ✗ `, then a space. */
-  const badge = (value: string, bg: string) => (
-    <>
-      <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().background} bg={bg}>
-        {` ${value} `}
-      </text>
-      {text(" ", muted())}
-    </>
-  );
   const text = (value: string, fg: string) => (
     <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={fg}>
       {value}
@@ -195,44 +186,34 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         };
       }
       case "conditions":
-        return {
-          label: "Conditions",
-          right:
-            line.failed > 0
-              ? text(` ${line.failed} of ${line.total} failed`, t().error)
-              : text(` all ${line.total} met`, t().success),
-        };
+        return { label: "Conditions" };
       case "condition": {
-        // Its mark as a badge first, as the graph's chips; then what was measured and what the gate asks.
+        // Its name and its mark on the right, as a job's; it opens to what was measured and what the gate asks.
         const { condition } = line;
         return {
-          lead: badge(condition.passed ? "✓" : "✗", condition.passed ? t().success : t().error),
           label: sonarConditionName(condition.metric),
-          right: (
-            <>
-              {text(
-                ` ${sonarConditionValue(condition.metric, condition.actual).padStart(line.widths.value)}`,
-                condition.passed ? t().foreground : t().error,
-              )}
-              {text(`  ${sonarConditionSymbol(condition).padEnd(line.widths.rule)}`, muted())}
-            </>
-          ),
+          right: text(` ${condition.passed ? "✓" : "✗"}`, condition.passed ? t().success : t().error),
         };
       }
+      case "detail":
+        return {
+          label: `${line.label} ${line.value}`,
+          labelColor: line.failed && line.label === "Measured" ? t().error : undefined,
+        };
       case "measures":
         return { label: "Measures" };
       case "measure": {
-        // A rating as a badge first (a percent has none: its place stays blank, so the names line up); then the count
-        // or the percent, and how it moved since the analysis before.
+        // The count or the percent, how it moved since the analysis before (signed, as a diff's counts: green when
+        // better, red when worse), then the rating's letter in its color on the right, where the marks stand.
         const { widths } = line;
         const movedColor = line.moved ? (line.moved.better ? t().success : t().error) : muted();
         return {
-          lead: line.rating ? badge(line.rating, ratingColor(t(), line.rating)) : text("    ", muted()),
           label: line.label,
           right: (
             <>
               {text(` ${measureNumber(line).padStart(widths.number)}`, t().foreground)}
-              {text(`  ${movedText(line.moved).padEnd(widths.moved)}`, movedColor)}
+              {widths.moved > 0 ? text(`  ${movedText(line.moved).padStart(widths.moved)}`, movedColor) : null}
+              {text(` ${line.rating ?? " "}`, line.rating ? ratingColor(t(), line.rating) : muted())}
             </>
           ),
         };
@@ -279,7 +260,8 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
       </Show>
       <For each={rows()}>
         {row => {
-          const view = () => parts(row.value, row.key);
+          // A memo, so the elements it makes are made once, under the row: a label read from a mouse handler makes none.
+          const view = createMemo(() => parts(row.value, row.key));
           return (
             <SonarTreeRow
               rows={tabRows}
@@ -289,7 +271,6 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
               mouseEnabled={props.mouseEnabled}
               label={view().label}
               labelColor={view().labelColor}
-              lead={"lead" in view() ? view().lead : undefined}
               right={view().right}
             />
           );

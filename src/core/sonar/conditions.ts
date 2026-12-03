@@ -56,12 +56,3 @@ export function sonarConditionRule(condition: Pick<SonarCondition, "metric" | "c
   if (condition.comparator === "GT") return `at most ${threshold}`;
   return threshold;
 }
-
-/** What the gate asks, as symbols where numbers speak for themselves: `≥ 80%`, `≤ 0`; a rating as words (`B or better`). */
-export function sonarConditionSymbol(condition: Pick<SonarCondition, "metric" | "comparator" | "threshold">): string {
-  const threshold = sonarConditionValue(condition.metric, condition.threshold);
-  if (isRating(condition.metric)) return sonarConditionRule(condition);
-  if (condition.comparator === "LT") return `≥ ${threshold}`;
-  if (condition.comparator === "GT") return `≤ ${threshold}`;
-  return threshold;
-}
