@@ -5,7 +5,7 @@
  * project's settings apply (`runVersionCommand`).
  */
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { posix, win32 } from "node:path";
 import type { ToolCheck } from "../../core/requirements";
 import { type SnykTool, snykProjectFiles, snykToolVersion, wrapperCovers } from "../../core/snyk/requirements";
 import { runVersionCommand, type VersionResult } from "../system/version-command";
@@ -55,7 +55,7 @@ export async function checkSnykTool(
     case "java": {
       // As Maven and Gradle find it: JAVA_HOME first, then PATH.
       const home = deps.env.JAVA_HOME;
-      const fromHome = home ? join(home, "bin", windows ? "java.exe" : "java") : null;
+      const fromHome = home ? (windows ? win32.join(home, "bin", "java.exe") : posix.join(home, "bin", "java")) : null;
       const java = (fromHome && (deps.exists ?? existsSync)(fromHome) ? fromHome : null) ?? onPath("java");
       // `java -version` prints to stderr.
       return java ? versionOf("java", [java, "-version"], deps) : NOT_FOUND;
