@@ -1,16 +1,17 @@
 /**
- * What codepulse needs on this machine: Git for everything, and for Snyk its CLI and the tools its projects here need.
+ * What codepulse needs on this machine. Git it checks at startup (it can't start without it, or with one too old); for
+ * Snyk, its CLI and the tools its projects here need.
  * Snyk reads npm, pnpm and Yarn lockfiles itself; it runs Maven and Gradle (with Java) and Go to resolve theirs, and
  * codepulse runs Bun to read `bun.lock`. The override hints ask the registry through pnpm or npm: either is enough.
  */
 
 /** A tool codepulse or Snyk runs, as the system port checks it. */
-export type ToolId = "git" | "snyk" | "java" | "maven" | "gradle" | "bun" | "go" | "pnpm" | "npm";
+export type ToolId = "snyk" | "java" | "maven" | "gradle" | "bun" | "go" | "pnpm" | "npm";
 
 /** What a check found: the version (or the wrapper) it read, or nothing. */
 export interface ToolCheck {
   found: boolean;
-  /** As the row shows it: `git 2.52.0`, `mvnw`; null when not found. */
+  /** As the row shows it: `maven 3.9.9`, `mvnw`; null when not found. */
   version: string | null;
 }
 
@@ -29,12 +30,26 @@ export interface Requirement {
   oneOf?: string;
 }
 
-export const GIT_REQUIREMENT: Requirement = {
-  tool: "git",
-  label: "Git",
-  neededFor: "codepulse needs Git to read the repository.",
-  missing: "Without Git, codepulse can't read the repository. Install Git.",
-};
+/**
+ * The oldest Git codepulse runs on: its branch list reads `%(upstream:track,nobracket)`, new in Git 2.13 (2.11 refuses
+ * it). Everything else it runs is older.
+ */
+export const MIN_GIT_VERSION = { major: 2, minor: 13 } as const;
+
+/**
+ * Why codepulse can't start with this machine's Git, from what `git --version` printed (null: no Git ran), or null
+ * when it can, one sentence a line as the error screen shows it. A version it can't read is let through: Git itself
+ * then says what fails.
+ */
+export function gitProblem(versionOutput: string | null): string | null {
+  if (versionOutput === null) return "Git is not installed or not on PATH.";
+  const match = /git version (\d+)\.(\d+)(\.\d+)?/.exec(versionOutput);
+  if (!match) return null;
+  const [major, minor] = [Number(match[1]), Number(match[2])];
+  const { major: needMajor, minor: needMinor } = MIN_GIT_VERSION;
+  if (major > needMajor || (major === needMajor && minor >= needMinor)) return null;
+  return `codepulse needs Git ${needMajor}.${needMinor} or newer.\nThis machine has Git ${match[1]}.${match[2]}${match[3] ?? ""}.`;
+}
 
 const base = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 /** The file names of `names` the repository has, in the order of `names`. */
@@ -110,7 +125,7 @@ export function snykRequirements(paths: readonly string[]): Requirement[] {
       needed: hints,
       oneOf: "override hints",
       neededFor: "Snyk needs pnpm to look up override hints.",
-      missing: "Without pnpm, there are no override hints; scans still run. Install pnpm.",
+      missing: "Without pnpm, there are no override hints. Scans still run. Install pnpm.",
     },
     {
       tool: "npm",
@@ -118,7 +133,7 @@ export function snykRequirements(paths: readonly string[]): Requirement[] {
       needed: hints,
       oneOf: "override hints",
       neededFor: "Snyk needs npm to look up override hints.",
-      missing: "Without npm, there are no override hints; scans still run. Install npm.",
+      missing: "Without npm, there are no override hints. Scans still run. Install npm.",
     },
   ];
   return all.filter(need => need.needed).map(({ needed: _, ...need }) => need);
@@ -126,7 +141,6 @@ export function snykRequirements(paths: readonly string[]): Requirement[] {
 
 /** How each tool prints its version, and the name the row shows before it. */
 const VERSIONS: Record<ToolId, { name: string; pattern: RegExp }> = {
-  git: { name: "git", pattern: /git version (\d[\w.]*)/ },
   snyk: { name: "snyk", pattern: /(\d+\.\d+[\w.]*)/ },
   java: { name: "java", pattern: /version "([^"]+)"/ },
   maven: { name: "maven", pattern: /Apache Maven (\d[\w.]*)/ },
@@ -137,7 +151,7 @@ const VERSIONS: Record<ToolId, { name: string; pattern: RegExp }> = {
   pnpm: { name: "pnpm", pattern: /(\d+\.\d+[\w.]*)/ },
 };
 
-/** A tool's version as the row shows it (`git 2.52.0`), from what its version command printed; its name alone without. */
+/** A tool's version as the row shows it (`maven 3.9.9`), from what its version command printed; its name alone without. */
 export function toolVersion(tool: ToolId, output: string): string {
   const { name, pattern } = VERSIONS[tool];
   const version = pattern.exec(output)?.[1];

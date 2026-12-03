@@ -5,6 +5,7 @@ import { readCustomThemesFile } from "./adapters/settings/theme-file";
 import { parseArgs } from "./cli/parse-args";
 import type { AppPorts } from "./core/app-ports";
 import { addDebugEvent, redactDebugValue } from "./core/debug-events";
+import { gitProblem } from "./core/requirements";
 import { mergeOptions, reportConfigWarnings } from "./core/settings/config";
 import { portsFrom } from "./ports";
 import { builtInProviders, modulesOf, type ProviderPlugin } from "./providers";
@@ -49,9 +50,10 @@ export async function startupProps(
 
   let startupMode: StartupMode;
 
-  if (!(await git.isGitAvailable())) {
-    // Fatal — can't do anything without git
-    startupMode = { kind: "error", message: "Git is not installed or not on PATH." };
+  const gitTrouble = gitProblem(await git.gitVersion());
+  if (gitTrouble) {
+    // Fatal — can't do anything without git, or with one too old for what codepulse asks of it
+    startupMode = { kind: "error", message: gitTrouble };
   } else if (!existsSync(opts.repoPath)) {
     // Path doesn't exist — show project selector with message
     startupMode = {

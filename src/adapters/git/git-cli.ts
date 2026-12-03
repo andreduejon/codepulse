@@ -10,7 +10,7 @@ import * as repoStatus from "./repo-status";
 
 export function gitCli(): GitPort {
   return {
-    isGitAvailable: () => repo.isGitAvailable(),
+    gitVersion: () => repo.gitVersion(),
     isGitRepo: path => repo.isGitRepo(path),
     getRepoRoot: (...args) => repo.getRepoRoot(...args),
     getCommits: (...args) => repo.getCommits(...args),

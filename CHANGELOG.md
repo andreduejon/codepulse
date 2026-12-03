@@ -6,12 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Menu → Providers ends with what codepulse needs on this machine: Git, and
-  for Snyk (when it is on) its CLI and the tools this repository's projects
+- codepulse needs Git 2.13 or newer and says so at startup, with the version
+  it found, instead of starting and failing to list the branches (RHEL 7
+  ships Git 1.8).
+- Menu → Providers ends with what the providers need on this machine: for
+  Snyk (when it is on) its CLI and the tools this repository's projects
   need (Java with Maven or Gradle, Bun, Go, pnpm and npm for the override
-  hints, each on its own row), each ✓ with its version or ✗ not on PATH. Under the mouse a row says
-  who needs it for which files, or what happens without it and the fix; enter
-  checks it again.
+  hints, each on its own row), each ✓ with its version or ✗ not on PATH.
+  Under the mouse a row says who needs it for which files, or what happens
+  without it and the fix. Enter checks it again.
 
 ### Changed
 

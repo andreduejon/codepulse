@@ -358,12 +358,10 @@ async function playOnce(play: GoldenPlay): Promise<{ code: number; stdout: strin
 
 /**
  * The output with the demo's folder masked: it is a new temporary folder each run (and another one on each machine),
- * and the menu shows the repository's path in it. So is the Git version the menu shows: the machine's own Git runs.
+ * and the menu shows the repository's path in it.
  */
 export function withoutDemoFolder(output: string): string {
-  return output
-    .replace(/\S*[\\/]home[\\/]code[\\/](\S+)/g, "<demo folder>/home/code/$1")
-    .replace(/ +git \d[\w.]*/g, match => "git <version>".padStart(match.length));
+  return output.replace(/\S*[\\/]home[\\/]code[\\/](\S+)/g, "<demo folder>/home/code/$1");
 }
 
 /** The screens of a play's output, by their `=== shot … ===` titles. */

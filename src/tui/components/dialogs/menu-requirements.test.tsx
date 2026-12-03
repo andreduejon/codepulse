@@ -15,9 +15,8 @@ import { createThemeState, ThemeContext } from "../../context/theme";
 import { HoverTipHost } from "../hover-tip";
 import MenuDialog from "./menu-dialog";
 
-/** A machine with Git, the Snyk CLI and a Maven wrapper in the repository, but no Java. */
+/** A machine with the Snyk CLI and a Maven wrapper in the repository, but no Java. */
 const FOUND: Partial<Record<ToolId, ToolCheck>> = {
-  git: { found: true, version: "git 2.52.0" },
   snyk: { found: true, version: "snyk 1.1303.2" },
   maven: { found: true, version: "mvnw" },
 };
@@ -82,12 +81,9 @@ async function renderMenu(
   return { setup, checked, restore };
 }
 
-test("Providers ends with the requirements: Git, then what this repository needs for Snyk; who needs it in a tooltip", async () => {
+test("Providers ends with the requirements: what this repository needs for Snyk; who needs it in a tooltip", async () => {
   const { setup, checked, restore } = await renderMenu(60);
   try {
-    // Not in Repository any more: one place for what codepulse needs.
-    await settle(setup);
-    expect(setup.captureCharFrame()).not.toContain("git 2.52.0");
     setup.mockInput.pressKey("ARROW_RIGHT");
     setup.mockInput.pressKey("ARROW_RIGHT");
     const frame = await waitForFrame(setup, "not on PATH");
@@ -97,13 +93,14 @@ test("Providers ends with the requirements: Git, then what this repository needs
     expect(at("Requirements")).toBeGreaterThan(at("Dashboard"));
     expect(at("Requirements")).toBeGreaterThan(at("Cache count"));
     // A row is the tool, its version and its mark: no more.
-    expect(frame).toMatch(/Git\s+git 2\.52\.0\s+✓/);
+    // Not Git: codepulse doesn't start without it.
+    expect(frame).not.toMatch(/^\W*Git\b/m);
     expect(frame).toMatch(/Snyk CLI\s+snyk 1\.1303\.2\s+✓/);
     expect(frame).toMatch(/Java\s+not on PATH\s+✗/);
     expect(frame).toMatch(/Maven\s+mvnw\s+✓/);
     // What this repository doesn't need isn't listed, nor checked.
     for (const tool of ["Gradle", "Bun", "Go", "npm or pnpm"]) expect(at(tool)).toBe(-1);
-    expect([...checked].sort()).toEqual(["git", "java", "maven", "snyk"]);
+    expect([...checked].sort()).toEqual(["java", "maven", "snyk"]);
     // Who needs it, for which files: in its tooltip.
     expect(frame).not.toContain("Snyk needs");
     await setup.mockMouse.moveTo((lines[at("mvnw")]?.indexOf("Maven") ?? 0) + 1, at("mvnw"));
@@ -129,15 +126,15 @@ test("Providers ends with the requirements: Git, then what this repository needs
   }
 });
 
-test("with Snyk off, its tools are hidden: only Git, which codepulse itself needs", async () => {
+test("with Snyk off, nothing needs a tool: no requirements section, nothing checked", async () => {
   const { setup, checked, restore } = await renderMenu(60, false);
   try {
     setup.mockInput.pressKey("ARROW_RIGHT");
     setup.mockInput.pressKey("ARROW_RIGHT");
-    const frame = await waitForFrame(setup, "git 2.52.0");
-    expect(frame).toContain("Requirements");
-    for (const tool of ["Snyk CLI", "Java", "Maven", "Gradle", "npm or pnpm"]) expect(frame).not.toContain(tool);
-    expect(checked).toEqual(["git"]);
+    const frame = await waitForFrame(setup, "Dashboard");
+    expect(frame).not.toContain("Requirements");
+    for (const tool of ["Snyk CLI", "Java", "Maven"]) expect(frame).not.toContain(tool);
+    expect(checked).toEqual([]);
   } finally {
     await setup.dispose();
     restore();
@@ -146,19 +143,19 @@ test("with Snyk off, its tools are hidden: only Git, which codepulse itself need
 
 test("pnpm and npm each have a row: one found is enough, so the other missing isn't listed; neither, both ✗", async () => {
   const node = ["package.json", "package-lock.json"];
-  const git = { git: { found: true, version: "git 2.52.0" }, snyk: { found: true, version: "snyk 1.1303.2" } };
+  const cli = { snyk: { found: true, version: "snyk 1.1303.2" } };
   const cases: { found: Partial<Record<ToolId, ToolCheck>>; rows: RegExp[]; absent: string[] }[] = [
     {
-      found: { ...git, pnpm: { found: true, version: "pnpm 10.12.1" }, npm: { found: true, version: "npm 11.4.2" } },
+      found: { ...cli, pnpm: { found: true, version: "pnpm 10.12.1" }, npm: { found: true, version: "npm 11.4.2" } },
       rows: [/pnpm\s+pnpm 10\.12\.1\s+✓/, /npm\s+npm 11\.4\.2\s+✓/],
       absent: ["not on PATH"],
     },
     {
-      found: { ...git, npm: { found: true, version: "npm 11.4.2" } },
+      found: { ...cli, npm: { found: true, version: "npm 11.4.2" } },
       rows: [/npm\s+npm 11\.4\.2\s+✓/],
       absent: ["pnpm"],
     },
-    { found: git, rows: [/pnpm\s+not on PATH\s+✗/, /npm\s+not on PATH\s+✗/], absent: [] },
+    { found: cli, rows: [/pnpm\s+not on PATH\s+✗/, /npm\s+not on PATH\s+✗/], absent: [] },
   ];
   for (const { found, rows, absent } of cases) {
     const { setup, restore } = await renderMenu(60, true, node, found);

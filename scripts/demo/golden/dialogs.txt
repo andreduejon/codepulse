@@ -153,25 +153,25 @@
     │ │                                                              ──────────────────────────────────────────────────────────────
     █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
-    █                           917f7b3  perf(cart): cache price     Fetch size                                       [20]
-    │                                                                Auto refresh                                     [2m]
-    █─╮                         1bb16fb  Merge pull request #23      Annotation                             dev/commit-sha        ✓
-    │ │                                                              New namespace                        Enter namespace…
-    │ █                         0166f71  feat(i18n): add French      · shop-dev
-    │ │                                                              · shop-test
-    │ █─╮                       5245790  Merge branch 'main' int     · shop-prod
-    │ │ │
-    │ █ │                       484821c  feat(i18n): add German      Snyk
-    │ │ │                                                            Enabled                                          [on]
-    │ █ │                       3ad11a2  feat(i18n): extract the     Last scan                                      0s ago
-    │ │ │                                                            Token                                      SNYK_TOKEN        ✓
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Cache count                                      [20]
-    │ │ │ │                                                          New branch                          Enter new branch…
-    │ │ │ █                     9d1b361  fix(search): ignore acc     · main
-    │ │ │ │                                                          · dev
-    │ │ │ █                     cce93f9  feat(search): search as
-    │ │ │ │                                                          Requirements
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Git                                     git <version>        ✓
+    █                           917f7b3  perf(cart): cache price     Cache count                                      [20]
+    │                                                                Fetch size                                       [20]
+    █─╮                         1bb16fb  Merge pull request #23      Auto refresh                                     [2m]
+    │ │                                                              Annotation                             dev/commit-sha        ✓
+    │ █                         0166f71  feat(i18n): add French      New namespace                        Enter namespace…
+    │ │                                                              · shop-dev
+    │ █─╮                       5245790  Merge branch 'main' int     · shop-test
+    │ │ │                                                            · shop-prod
+    │ █ │                       484821c  feat(i18n): add German
+    │ │ │                                                            Snyk
+    │ █ │                       3ad11a2  feat(i18n): extract the     Enabled                                          [on]
+    │ │ │                                                            Last scan                                      0s ago
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Token                                      SNYK_TOKEN        ✓
+    │ │ │ │                                                          Cache count                                      [20]
+    │ │ │ █                     9d1b361  fix(search): ignore acc     New branch                          Enter new branch…
+    │ │ │ │                                                          · main
+    │ │ │ █                     cce93f9  feat(search): search as     · dev
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Requirements
     │ │ │ │ │                                                        Snyk CLI                                snyk 1.1300.0        ✓
     │ │ │ █ │                   a89a18f  feat(search): highlight     pnpm                                      pnpm 10.0.0        ✓
     │ │ │ │ │                                                        npm                                        npm 11.0.0        ✓

@@ -288,21 +288,21 @@ export async function getRemoteUrl(repoPath: string, signal?: AbortSignal): Prom
 }
 
 /**
- * Check whether the `git` binary is available on PATH.
- * Distinguishes "git not installed" from "not a git repo".
+ * What `git --version` prints, or null when Git can't run: not installed, not on PATH. Distinguishes "no Git" (and,
+ * read by the core, "Git too old") from "not a git repo".
  */
-export async function isGitAvailable(): Promise<boolean> {
+export async function gitVersion(): Promise<string | null> {
   try {
     const proc = Bun.spawn(["git", "--version"], {
       cwd: process.cwd(),
       stdout: "pipe",
       stderr: "pipe",
     });
-    await proc.exited;
-    return (proc.exitCode ?? 1) === 0;
+    const [stdout, exitCode] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+    return exitCode === 0 ? stdout : null;
   } catch {
     // ENOENT — git binary not found on PATH
-    return false;
+    return null;
   }
 }
 

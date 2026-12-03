@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { GIT_REQUIREMENT, snykRequirements, toolVersion } from "./requirements";
+import { gitProblem, snykRequirements, toolVersion } from "./requirements";
 
 test("Snyk lists its CLI and only what this repository's projects need", () => {
   const labels = (paths: string[]) => snykRequirements(paths).map(need => need.label);
@@ -20,10 +20,7 @@ test("Snyk lists its CLI and only what this repository's projects need", () => {
 });
 
 test("every tooltip follows one pattern: who needs it to do what; without it, what happens, then the fix", () => {
-  const all = [
-    GIT_REQUIREMENT,
-    ...snykRequirements(["package.json", "package-lock.json", "pom.xml", "build.gradle", "bun.lock", "go.mod"]),
-  ];
+  const all = snykRequirements(["package.json", "package-lock.json", "pom.xml", "build.gradle", "bun.lock", "go.mod"]);
   for (const need of all) {
     expect(need.neededFor).toMatch(/^(codepulse|Snyk) needs .+ to (read|resolve|scan|look up) .+\.$/);
     expect(need.missing).toMatch(/^Without (the )?\S+( CLI)?, .+\. Install .+\.$/);
@@ -40,8 +37,6 @@ test("every tooltip follows one pattern: who needs it to do what; without it, wh
 });
 
 test("a tool's version, from what its --version prints", () => {
-  expect(toolVersion("git", "git version 2.52.0\n")).toBe("git 2.52.0");
-  expect(toolVersion("git", "git version 2.39.5 (Apple Git-154)")).toBe("git 2.39.5");
   expect(toolVersion("snyk", "1.1303.2\n")).toBe("snyk 1.1303.2");
   expect(toolVersion("java", 'openjdk version "21.0.5" 2024-10-15\nOpenJDK Runtime Environment')).toBe("java 21.0.5");
   expect(toolVersion("java", 'java version "1.8.0_402"')).toBe("java 1.8.0_402");
@@ -57,4 +52,16 @@ test("a tool's version, from what its --version prints", () => {
   expect(toolVersion("pnpm", "10.12.1")).toBe("pnpm 10.12.1");
   // Nothing that reads as a version: the tool's name alone (it ran).
   expect(toolVersion("snyk", "")).toBe("snyk");
+});
+
+test("codepulse starts with Git 2.13 or newer: without Git, or with an older one, it says which and stops", () => {
+  expect(gitProblem(null)).toBe("Git is not installed or not on PATH.");
+  // RHEL 7's Git: its branch list can't read the upstream codepulse asks for.
+  expect(gitProblem("git version 1.8.3.1\n")).toBe("codepulse needs Git 2.13 or newer.\nThis machine has Git 1.8.3.");
+  expect(gitProblem("git version 2.11.3")).toBe("codepulse needs Git 2.13 or newer.\nThis machine has Git 2.11.3.");
+  for (const fine of ["git version 2.13.7", "git version 2.39.5 (Apple Git-154)", "git version 2.47.1.windows.2"])
+    expect(gitProblem(fine)).toBeNull();
+  expect(gitProblem("git version 3.0.0")).toBeNull();
+  // A version it can't read: let Git try.
+  expect(gitProblem("something else")).toBeNull();
 });

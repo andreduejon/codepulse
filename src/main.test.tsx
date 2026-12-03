@@ -2,6 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 import * as cacheManagement from "./adapters/cache/cache-management";
 import { providerCacheStore } from "./adapters/cache/cache-store";
+import { gitCli } from "./adapters/git/git-cli";
 import * as config from "./adapters/settings/config";
 import * as themeFile from "./adapters/settings/theme-file";
 import { startupProps } from "./main";
@@ -41,6 +42,29 @@ test("startup cleans the cache of the ports it is given, not the process's defau
     await startupProps(["bun", "codepulse", missing], { cacheStore: own });
     expect(cleaned).toHaveBeenCalledTimes(1);
     expect(spies[0]).not.toHaveBeenCalled();
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
+});
+
+test("with a Git older than 2.13, or none, codepulse doesn't start: the error screen says which Git it needs", async () => {
+  const spies = [
+    spyOn(cacheManagement, "cleanupInactiveProviderCaches").mockReturnValue(0),
+    spyOn(config, "loadConfig").mockReturnValue({ config: {}, warnings: [] }),
+    spyOn(config, "getKnownRepoInfos").mockReturnValue([]),
+    spyOn(themeFile, "readCustomThemesFile").mockReturnValue(null),
+  ];
+  const withGit = (version: string | null) => ({ git: { ...gitCli(), gitVersion: async () => version } });
+  try {
+    const old = await startupProps(["bun", "codepulse", import.meta.dir], withGit("git version 1.8.3.1\n"));
+    expect(old.startupMode).toEqual({
+      kind: "error",
+      message: "codepulse needs Git 2.13 or newer.\nThis machine has Git 1.8.3.",
+    });
+    const none = await startupProps(["bun", "codepulse", import.meta.dir], withGit(null));
+    expect(none.startupMode).toEqual({ kind: "error", message: "Git is not installed or not on PATH." });
+    const fine = await startupProps(["bun", "codepulse", import.meta.dir], withGit("git version 2.13.7\n"));
+    expect(fine.startupMode.kind).not.toBe("error");
   } finally {
     for (const spy of spies) spy.mockRestore();
   }

@@ -17,8 +17,7 @@ function machine(onPath: Record<string, string>, env: Record<string, string | un
 const check = (tool: ToolId, files: string[], deps: ToolCheckDependencies) => checkTool(tool, "/repo", files, deps);
 
 test("a tool on PATH is found with the version it prints; one that isn't, isn't", async () => {
-  const deps = machine({ git: "git version 2.52.0", bun: "1.4.5" });
-  expect(await check("git", [], deps)).toEqual({ found: true, version: "git 2.52.0" });
+  const deps = machine({ bun: "1.4.5" });
   expect(await check("bun", [], deps)).toEqual({ found: true, version: "bun 1.4.5" });
   expect(await check("go", [], deps)).toEqual({ found: false, version: null });
 });

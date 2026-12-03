@@ -297,13 +297,14 @@ test("a provider written only in a test joins every part of the app through the 
   await app.setup.mockMouse.click(...point(frame(), "Providers"));
   await app.setup.flush();
   await app.until(() => frame().includes("Snyk"));
-  // Its section is the last provider's, above the requirements: its Enabled row under its own header.
+  // Its section is the last provider's (no requirements below it: no provider on here needs a tool), its Enabled row
+  // under its own header.
   for (let row = 0; row < 30; row++) await app.press("ARROW_DOWN");
-  await app.until(() => frame().includes("Requirements"));
+  await app.until(() => frame().includes("Fake CI"));
   const lines = frame().split("\n");
   const header = lines.findIndex(line => line.trim() === "Fake CI" || /^\s*│?\s*Fake CI\s*│?\s*$/.test(line));
   expect(header).toBeGreaterThan(0);
-  expect(header).toBeLessThan(lines.findIndex(line => line.includes("Requirements")));
+  expect(frame()).not.toContain("Requirements");
   expect(lines[header + 1]).toContain("Enabled");
   expect(lines[header + 1]).toContain("[on]");
   await app.setup.mockMouse.click((lines[header + 1]?.indexOf("Enabled") ?? 0) + 1, header + 1);

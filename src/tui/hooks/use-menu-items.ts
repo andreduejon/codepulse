@@ -2,7 +2,7 @@ import type { Accessor } from "solid-js";
 import { createEffect, createMemo, createSignal, on, onMount } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
-import { GIT_REQUIREMENT, type Requirement, type ToolCheck, type ToolId } from "../../core/requirements";
+import type { Requirement, ToolCheck, ToolId } from "../../core/requirements";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
 import {
   DEFAULT_AUTO_FETCH_INTERVAL,
@@ -150,7 +150,6 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       .then(result => setToolChecks(previous => new Map(previous).set(tool, result)));
   };
   onMount(() => {
-    checkTool("git", []);
     void system.trackedFiles(state.repoPath()).then(setTrackedFiles);
   });
   /** A requirement as a menu row, made once per tool (the same row as checks come in): checked once, shown as it comes. */
@@ -537,8 +536,9 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   });
 
   /**
-   * What codepulse needs on this machine, last on the Providers tab: Git, then for each provider that is on, the tools
-   * this repository needs. A provider that is off lists none.
+   * What the providers need on this machine, last on the Providers tab: for each provider that is on, the tools this
+   * repository needs. A provider that is off lists none, and with none listing any there is no section. Git isn't here:
+   * codepulse doesn't start without it.
    */
   const requirementItems = createMemo<SettingItem[]>(() => {
     const repoSettings = opts.providerSettings?.();
@@ -555,11 +555,9 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     const own = needs.filter(
       need => !(need.oneOf && covered.has(need.oneOf) && checks.get(need.tool)?.found === false),
     );
-    return [
-      { kind: "header", label: "Requirements" },
-      requirementRow(GIT_REQUIREMENT, []),
-      ...own.map(need => requirementRow(need, files ?? [])),
-    ];
+    // Nothing to list without a provider that needs a tool: no section. (Git codepulse checks at startup.)
+    if (own.length === 0) return [];
+    return [{ kind: "header", label: "Requirements" }, ...own.map(need => requirementRow(need, files ?? []))];
   });
 
   // ── Active items depend on tab ────────────────────────────────────

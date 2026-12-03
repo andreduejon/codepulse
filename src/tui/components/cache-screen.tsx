@@ -162,7 +162,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
       return {
         kind: "warning",
         title: `Evict ${action.label}?`,
-        lines: ["Deletes its cached data from every provider; other repositories keep theirs.", action.repo.repoPath],
+        lines: ["Deletes its cached data from every provider. Other repositories keep theirs.", action.repo.repoPath],
       };
     }
     if (error()) {

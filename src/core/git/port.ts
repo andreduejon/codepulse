@@ -21,7 +21,8 @@ import type {
 export interface GitPort extends DashboardGit {
   /** An event's commit as the repository knows it, for the Dashboard's side panel; null when it doesn't. */
   getCommitInfo: (repo: string, sha: string, signal?: AbortSignal) => Promise<CommitInfo | null>;
-  isGitAvailable: () => Promise<boolean>;
+  /** What `git --version` prints, or null when Git can't run (not installed, not on PATH). */
+  gitVersion: () => Promise<string | null>;
   isGitRepo: (path: string) => Promise<boolean>;
   /** The repository's top folder for a path inside it, or null. */
   getRepoRoot: (repoPath: string, signal?: AbortSignal) => Promise<string | null>;
