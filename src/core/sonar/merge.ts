@@ -4,6 +4,7 @@
  * day's last after a day.
  */
 import type { SonarAnalysis, SonarCondition, SonarMeasures } from "./types";
+import { sonarTime } from "./values";
 
 export interface SonarCacheEntry {
   sha: string;
@@ -21,7 +22,8 @@ function isMeasures(value: unknown): value is SonarMeasures {
     isRecord(value.ratings) &&
     nullableNumber(value.coverage) &&
     nullableNumber(value.duplication) &&
-    isRecord(value.issues)
+    isRecord(value.issues) &&
+    (value.openIssues === undefined || nullableNumber(value.openIssues))
   );
 }
 
@@ -71,5 +73,5 @@ export function mergeSonarAnalyses(
 ): SonarAnalysis[] {
   const byKey = new Map(existing.map(analysis => [analysis.key, analysis]));
   for (const analysis of incoming) byKey.set(analysis.key, analysis);
-  return [...byKey.values()].sort((a, b) => b.date.localeCompare(a.date));
+  return [...byKey.values()].sort((a, b) => sonarTime(b.date) - sonarTime(a.date));
 }

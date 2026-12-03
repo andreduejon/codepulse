@@ -15,6 +15,12 @@ export function isValidSonarUrl(value: string): boolean {
   }
 }
 
+/** A date Sonar gives (`2026-12-02T12:07:18+0000`) as a time to compare: its offset counts, not its text. */
+export function sonarTime(date: string): number {
+  const time = Date.parse(date.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+  return Number.isNaN(time) ? 0 : time;
+}
+
 /** The server's URL without a trailing slash, for paths after it. */
 export const sonarBase = (url: string) => url.trim().replace(/\/+$/, "");
 

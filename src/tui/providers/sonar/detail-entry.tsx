@@ -1,3 +1,4 @@
+import { SONAR_ID } from "../../../core/sonar/id";
 import type { SonarService } from "../../../core/sonar/service";
 import type { SonarCommitData } from "../../../core/sonar/types";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
@@ -21,7 +22,7 @@ export const sonarQualityGateDetail = detailEntry<SonarDetailSource>({
       sha={props.context.sha}
       getCommitData={props.source.getCommitData}
       fetchCommitData={props.source.fetchCommitData}
-      unavailableReason={props.context.unavailable("sonar", props.source.status)}
+      unavailableReason={props.context.unavailable(SONAR_ID, props.source.status)}
       loading={props.source.status?.kind === "loading"}
       failed={props.source.status?.kind === "error"}
       mouseEnabled={props.context.mouseEnabled}
@@ -44,7 +45,7 @@ export const sonarIssuesDetail = detailEntry<SonarDetailSource>({
       unknown={
         props.source.status?.kind === "error" ||
         props.source.status?.kind === "loading" ||
-        props.context.unavailable("sonar", props.source.status) !== null
+        props.context.unavailable(SONAR_ID, props.source.status) !== null
       }
       mouseEnabled={props.context.mouseEnabled}
       onMouseFocus={props.context.onMouseFocus}

@@ -6,7 +6,7 @@
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { ProviderAuthError } from "../../core/provider-failure";
 import { SONAR_BANNER } from "../../core/sonar/banner";
-import type { SonarAnalysisRef, SonarBranchInfo, SonarQueueTask } from "../../core/sonar/service";
+import type { SonarAnalysisRef, SonarBranchInfo, SonarHistoryPoint, SonarQueueTask } from "../../core/sonar/service";
 import {
   SONAR_RATING_KINDS,
   type SonarCondition,
@@ -52,7 +52,10 @@ async function get<T>(server: string, token: string, path: string, signal?: Abor
     SONAR_HTTP_POLICY,
     "Sonar",
   );
-  if (res.status === 401 || res.status === 403) throw new ProviderAuthError(SONAR_BANNER.authFailed);
+  // A token Sonar doesn't take is 401; 403 is a project (or its queue) this token may not see: that request's own
+  // failure, never a reason to stop asking about the others.
+  if (res.status === 401) throw new ProviderAuthError(SONAR_BANNER.authFailed);
+  if (res.status === 403) throw new Error(SONAR_BANNER.forbidden);
   if (!res.ok) {
     // Sonar says why in `errors[].msg` (a project or branch that doesn't exist).
     const body = (await res.json().catch(() => null)) as { errors?: { msg?: string }[] } | null;
@@ -166,6 +169,10 @@ const METRICS = [
   ...Object.values(ISSUE_METRICS),
   "coverage",
   "duplicated_lines_density",
+  // Each open issue once, whatever qualities it is of.
+  "violations",
+  // How each analysis's gate ended: no request per analysis for it.
+  "alert_status",
 ];
 
 export async function fetchSonarMeasures(
@@ -175,7 +182,7 @@ export async function fetchSonarMeasures(
   branch: string,
   from: string,
   signal?: AbortSignal,
-): Promise<Map<string, SonarMeasures>> {
+): Promise<Map<string, SonarHistoryPoint>> {
   const body = await get<{ measures?: { metric?: string; history?: { date?: string; value?: string }[] }[] }>(
     server,
     token,
@@ -191,7 +198,7 @@ export async function fetchSonarMeasures(
       byDate.set(point.date, values);
     }
   }
-  const result = new Map<string, SonarMeasures>();
+  const result = new Map<string, SonarHistoryPoint>();
   for (const [date, values] of byDate) {
     const ratings: SonarMeasures["ratings"] = {};
     for (const kind of SONAR_RATING_KINDS) {
@@ -203,11 +210,16 @@ export async function fetchSonarMeasures(
       const count = sonarPercent(values.get(metric));
       if (count !== null) issues[quality] = count;
     }
+    const status = values.get("alert_status");
     result.set(date, {
-      ratings,
-      coverage: sonarPercent(values.get("coverage")),
-      duplication: sonarPercent(values.get("duplicated_lines_density")),
-      issues,
+      measures: {
+        ratings,
+        coverage: sonarPercent(values.get("coverage")),
+        duplication: sonarPercent(values.get("duplicated_lines_density")),
+        issues,
+        openIssues: sonarPercent(values.get("violations")),
+      },
+      gate: status === undefined ? null : sonarGate(status),
     });
   }
   return result;
@@ -219,14 +231,21 @@ export async function fetchSonarQueue(
   project: string,
   signal?: AbortSignal,
 ): Promise<SonarQueueTask[]> {
-  const body = await get<{ queue?: { id?: string; branch?: string; submittedAt?: string; status?: string }[] }>(
-    server,
-    token,
-    `ce/component?${query({ component: project })}`,
-    signal,
-  );
+  const body = await get<{
+    queue?: { id?: string; type?: string; branch?: string; pullRequest?: string; submittedAt?: string }[];
+  }>(server, token, `ce/component?${query({ component: project })}`, signal);
+  // Only scans (a report to process): Sonar queues other work too. A scan of the main branch may name no branch.
   return (body.queue ?? []).flatMap(task =>
-    task.id && task.submittedAt ? [{ id: task.id, branch: task.branch ?? null, submittedAt: task.submittedAt }] : [],
+    task.id && task.submittedAt && (task.type ?? "REPORT") === "REPORT"
+      ? [
+          {
+            id: task.id,
+            branch: task.branch ?? null,
+            pullRequest: task.pullRequest !== undefined,
+            submittedAt: task.submittedAt,
+          },
+        ]
+      : [],
   );
 }
 

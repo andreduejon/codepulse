@@ -12,9 +12,9 @@
     │ │                                                                                                                                         Duplication                                       2.4%
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago               Open issues                                         39
     │                                                                                                                                           Hotspots to review                                   2
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······              Conditions
-    │                                                                                                                                           ✓ Coverage on new code               84%  at least 80%
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······              ✓ Issues on new code                      0  at most 0
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······
+    │
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
     │ │
     │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······
     │ │

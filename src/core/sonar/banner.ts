@@ -7,6 +7,8 @@ export const SONAR_BANNER = banners({
   missingToken: (envVar: string) => `Sonar unavailable. Missing ${envVar}.`,
   authFailed: "Sonar authentication failed. Live data unavailable. Reload to retry.",
   fetchFailed: "Sonar fetch failed.",
+  forbidden: "Sonar refused the request. The token may not see this project.",
+  projectForbidden: (project: string) => `Sonar refused ${project}. The token may not see this project.`,
   issuesFailed: "Sonar issues failed.",
   invalidUrl: "Sonar server URL invalid.",
   timeout: "Sonar request timed out.",

@@ -1,12 +1,12 @@
 /**
- * What changed since the branch's analysis before: an arrow for the direction the value went, and whether that is
- * better. More coverage is better, more issues or duplication worse; a rating is better nearer A (its arrow points
- * up). Unchanged, or nothing to compare with, is no change.
+ * What changed since the branch's analysis before: the direction the value went, and whether that is better. More
+ * coverage is better, more issues or duplication worse; a rating nearer A is better, and goes up. Unchanged, or
+ * nothing to compare with, is no change.
  */
 import type { SonarRating } from "./types";
 
 export interface SonarChange {
-  arrow: "▲" | "▼";
+  direction: "up" | "down";
   better: boolean;
 }
 
@@ -24,9 +24,9 @@ export function sonarChange(
   if (kind === "rating") {
     if (typeof now !== "string" || typeof before !== "string" || now === before) return null;
     const better = rank(now) < rank(before);
-    return { arrow: better ? "▲" : "▼", better };
+    return { direction: better ? "up" : "down", better };
   }
   if (typeof now !== "number" || typeof before !== "number" || now === before) return null;
   const up = now > before;
-  return { arrow: up ? "▲" : "▼", better: kind === "coverage" ? up : !up };
+  return { direction: up ? "up" : "down", better: kind === "coverage" ? up : !up };
 }

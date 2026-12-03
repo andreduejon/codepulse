@@ -152,6 +152,19 @@ const ISSUES: Record<string, DemoIssue[]> = {
   ],
 };
 
+/** An analysis's measure as Sonar's history has it: its gate's outcome and its issues once each too. */
+function measureOf(analysis: DemoAnalysis, metric: string): string | undefined {
+  if (metric === "alert_status") return analysis.gate;
+  if (metric === "violations")
+    return String(
+      ["security", "reliability", "maintainability"].reduce(
+        (sum, quality) => sum + Number(analysis.measures[`software_quality_${quality}_issues`] ?? 0),
+        0,
+      ),
+    );
+  return analysis.measures[metric];
+}
+
 /** The answer to a request to the demo's Sonar; null for a path it doesn't have. */
 export function sonarAnswer(url: URL, state: DemoState, phase: Phase, empty: boolean): unknown | null {
   const started = phase.at[0] ?? Date.now();
@@ -202,7 +215,7 @@ export function sonarAnswer(url: URL, state: DemoState, phase: Phase, empty: boo
         measures: metrics.map(metric => ({
           metric,
           history: analyses
-            .map(analysis => ({ date: dateOf(analysis), value: analysis.measures[metric] }))
+            .map(analysis => ({ date: dateOf(analysis), value: measureOf(analysis, metric) }))
             .filter(point => point.date >= param("from"))
             .reverse(),
         })),

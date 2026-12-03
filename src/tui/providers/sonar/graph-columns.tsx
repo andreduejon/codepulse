@@ -143,16 +143,23 @@ export function SonarAnalysedColumn(
   const hoverTip = useHoverTip();
   const analysis = () => shownAnalysis(props.data);
   const queued = () => props.data?.queued[0] ?? null;
+  // A scan in Sonar's queue comes first, also for a commit analysed before (scanned again): its result is still to come.
   const label = () => {
+    if (queued()) return "queued";
     const shown = analysis();
-    if (shown) return formatRelativeDate(shown.date);
-    return queued() ? "queued" : UNCOMMITTED_PLACEHOLDER;
+    return shown ? formatRelativeDate(shown.date) : UNCOMMITTED_PLACEHOLDER;
   };
   const tip = () => {
-    const shown = analysis();
-    if (shown) return { text: formatDateTime(shown.date) };
     const scan = queued();
-    return scan ? { text: `Queued in Sonar since ${formatDateTime(scan.submittedAt)}` } : null;
+    const shown = analysis();
+    if (scan)
+      return {
+        text: [
+          `Queued in Sonar since ${formatDateTime(scan.submittedAt)}`,
+          ...(shown ? [`Last analysed ${formatDateTime(shown.date)}`] : []),
+        ].join("\n"),
+      };
+    return shown ? { text: formatDateTime(shown.date) } : null;
   };
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">

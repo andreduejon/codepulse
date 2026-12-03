@@ -1,16 +1,12 @@
 /**
  * Which commit a scan still in Sonar's queue is of. Sonar names only its branch and when it came: the commit is the
  * branch's newest one committed before then (Jenkins scans the branch it built, at its tip). The remote branch is
- * preferred to the local one, which may hold commits not pushed yet. A commit already analysed isn't queued again.
+ * preferred to the local one, which may hold commits not pushed yet. The queue is Sonar's word: a commit analysed
+ * before (by another project, or scanned again) is queued all the same.
  */
 import type { GraphRow } from "../git/types";
 
-export function queuedCommit(
-  rows: readonly GraphRow[],
-  branch: string,
-  submittedAt: string,
-  analysed: ReadonlySet<string>,
-): string | null {
+export function queuedCommit(rows: readonly GraphRow[], branch: string, submittedAt: string): string | null {
   const submitted = Date.parse(submittedAt);
   if (Number.isNaN(submitted)) return null;
   const byHash = new Map(rows.map(row => [row.commit.hash, row.commit]));
@@ -24,6 +20,5 @@ export function queuedCommit(
     )?.commit;
   let commit = holds("remote") ?? holds("branch");
   while (commit && Date.parse(commit.commitDate) > submitted) commit = byHash.get(commit.parents[0] ?? "");
-  if (!commit || analysed.has(commit.hash)) return null;
-  return commit.hash;
+  return commit?.hash ?? null;
 }

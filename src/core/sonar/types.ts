@@ -74,6 +74,8 @@ export interface SonarMeasures {
   duplication: number | null;
   /** Open issues by software quality; for `hotspots`, the security hotspots still to review. */
   issues: Partial<Record<SonarRatingKind, number>>;
+  /** Open issues, each once (one of several qualities counts once); missing in analyses read before it was. */
+  openIssues?: number | null;
 }
 
 export interface SonarAnalysis {

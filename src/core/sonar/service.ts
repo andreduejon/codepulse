@@ -18,7 +18,7 @@ import type { ProviderCacheLimit } from "../provider-settings";
 import { providerError, providerIdle, providerLoading, providerUnavailable } from "../provider-status";
 import { collectTopSHAs } from "../sha-selection";
 import { SONAR_BANNER } from "./banner";
-import { shownAnalysis, sonarBadgeCounts } from "./commit-data";
+import { latestAnalyses, shownAnalysis, sonarBadgeCounts } from "./commit-data";
 import { mergeSonarAnalyses, type SonarCacheEntry } from "./merge";
 import { queuedCommit } from "./queue";
 import type {
@@ -32,7 +32,7 @@ import type {
   SonarProviderConfig,
   SonarQueuedScan,
 } from "./types";
-import { sonarBranchName, sonarProjectPage } from "./values";
+import { sonarBase, sonarBranchName, sonarProjectPage, sonarTime } from "./values";
 
 /** A project's branch as Sonar lists it. */
 export interface SonarBranchInfo {
@@ -53,9 +53,18 @@ export interface SonarAnalysisRef {
 /** A scan in a project's queue. */
 export interface SonarQueueTask {
   id: string;
-  /** As Sonar names it; null for a pull request's. */
+  /** As Sonar names it; null for the main branch's (Sonar may name none) or a pull request's. */
   branch: string | null;
+  /** A pull request's scan: no branch of the graph's. */
+  pullRequest: boolean;
   submittedAt: string;
+}
+
+/** What an analysis measured, and how its gate ended, as the measures' history has it. */
+export interface SonarHistoryPoint {
+  measures: SonarMeasures;
+  /** Null when the history has no gate for it (a project without one). */
+  gate: SonarGate | null;
 }
 
 /** Sonar's API: the requests the service makes. Each throws on failure, a `ProviderAuthError` for refused credentials. */
@@ -76,7 +85,7 @@ export interface SonarApiPort {
     analysis: string,
     signal?: AbortSignal,
   ) => Promise<{ gate: SonarGate; conditions: SonarCondition[] }>;
-  /** What the branch's analyses since `from` measured, by each analysis's date. */
+  /** What the branch's analyses since `from` measured and how their gates ended, by each analysis's date. */
   measures: (
     server: string,
     token: string,
@@ -84,7 +93,7 @@ export interface SonarApiPort {
     branch: string,
     from: string,
     signal?: AbortSignal,
-  ) => Promise<Map<string, SonarMeasures>>;
+  ) => Promise<Map<string, SonarHistoryPoint>>;
   /** The scans the project's queue holds, waiting or being processed. */
   queue: (server: string, token: string, project: string, signal?: AbortSignal) => Promise<SonarQueueTask[]>;
   /** A branch's open issues, worst first. */
@@ -131,6 +140,14 @@ export interface SonarServicePorts {
 /** How many quality gates are read at once. */
 const PARALLEL_GATES = 4;
 
+/**
+ * A branch as the graph names it: Sonar's own name when the graph has that (a branch that is called `a%2Fb`), else
+ * decoded (a Jenkins multibranch job passes `feature/x` as `feature%2Fx`).
+ */
+function graphName(name: string, shown: ReadonlySet<string>): string {
+  return shown.has(name) ? name : sonarBranchName(name);
+}
+
 /** Branch names in the graph (local, and remote without the remote's name): their analyses are read. */
 function graphBranches(rows: readonly GraphRow[]): Set<string> {
   const names = new Set<string>();
@@ -159,14 +176,16 @@ export function createSonarService(ports: SonarServicePorts) {
 
   /** Every analysis held, by its key. */
   const analyses = new Map<string, SonarAnalysis>();
-  let queued: SonarQueuedScan[] = [];
+  /** Each project's queue as Sonar last said it: a project that failed to answer keeps its own. */
+  const queuedByProject = new Map<string, SonarQueuedScan[]>();
+  const queued = () => [...queuedByProject.values()].flat();
   const commitData = new Map<string, SonarCommitData>();
   /** Each branch's newest analysis date when it was last read (`project\0branch`): an unchanged one isn't read again. */
   const branchRead = new Map<string, string | null>();
   /** Each branch's newest analysis (`project\0branch`): only its issues can be read. */
   const latestOfBranch = new Map<string, string>();
   const issuesCache = new Map<string, SonarIssues>();
-  /** Each project's name, asked once; its key when Sonar can't say. */
+  /** Each project's name, asked until Sonar says it; its key meanwhile. */
   const projectNames = new Map<string, string>();
   const queriedSHAs = new Set<string>();
   let authFrozen = false;
@@ -193,20 +212,22 @@ export function createSonarService(ports: SonarServicePorts) {
       return data;
     };
     for (const analysis of analyses.values()) entry(analysis.sha).analyses.push(analysis);
-    for (const scan of queued) entry(scan.sha).queued.push(scan);
+    for (const scan of queued()) entry(scan.sha).queued.push(scan);
     const badges = new Map<string, GraphBadge>();
     for (const data of commitData.values()) {
-      data.analyses.sort((a, b) => b.date.localeCompare(a.date));
+      data.analyses.sort((a, b) => sonarTime(b.date) - sonarTime(a.date));
       const newest = data.analyses[0];
-      const failed = data.analyses.some(analysis => analysis.gate === "failed");
-      const passed = data.analyses.some(analysis => analysis.gate === "passed");
+      // A commit analysed again counts as its newest analysis says, per project and branch: an earlier failure fixed.
+      const latest = latestAnalyses(data.analyses);
+      const failed = latest.some(analysis => analysis.gate === "failed");
+      const passed = latest.some(analysis => analysis.gate === "passed");
       const waiting = data.queued.length > 0;
       const badge = failed ? "fail" : waiting ? "running" : passed ? "pass" : "unknown";
       badges.set(data.sha, {
         sha: data.sha,
         badge,
-        passCount: data.analyses.filter(analysis => analysis.gate === "passed").length,
-        failCount: data.analyses.filter(analysis => analysis.gate === "failed").length,
+        passCount: latest.filter(analysis => analysis.gate === "passed").length,
+        failCount: latest.filter(analysis => analysis.gate === "failed").length,
         runningCount: data.queued.length,
         latestRunAt: newest?.date ?? data.queued[0]?.submittedAt ?? "",
         latestStatus: badge,
@@ -218,6 +239,32 @@ export function createSonarService(ports: SonarServicePorts) {
     ports.onDataChange();
   }
 
+  /** What reading one project gave: kept only when the whole fetch is (a failure or a cancel drops it all). */
+  interface ProjectRead {
+    fresh: SonarAnalysis[];
+    /** Its queue as Sonar says it now; null when the queue couldn't be read (the one held stays). */
+    queue: SonarQueuedScan[] | null;
+    /** Each branch read: its newest analysis date and key, so an unchanged branch isn't read again. */
+    branches: { id: string; date: string | null; latest: string | null }[];
+  }
+
+  /** The analysis of this project's branch just before `date`: in what Sonar listed, or held from before. */
+  function predecessor(
+    project: string,
+    sonarBranch: string,
+    date: string,
+    listed: readonly SonarAnalysisRef[],
+  ): { key: string; date: string } | null {
+    const time = sonarTime(date);
+    const candidates = [
+      ...listed.map(ref => ({ key: ref.key, date: ref.date })),
+      ...[...analyses.values()]
+        .filter(analysis => analysis.project === project && analysis.sonarBranch === sonarBranch)
+        .map(analysis => ({ key: analysis.key, date: analysis.date })),
+    ].filter(candidate => sonarTime(candidate.date) < time);
+    return candidates.sort((a, b) => sonarTime(b.date) - sonarTime(a.date))[0] ?? null;
+  }
+
   /** One project's branches the graph shows, and its main one: the analyses of each that has a new one. */
   async function readProject(
     project: SonarProjectConfig,
@@ -225,71 +272,85 @@ export function createSonarService(ports: SonarServicePorts) {
     token: string,
     thorough: boolean,
     signal?: AbortSignal,
-  ): Promise<{ fresh: SonarAnalysis[]; queue: SonarQueuedScan[] }> {
+  ): Promise<ProjectRead> {
     const config = ports.config();
-    if (!projectNames.has(project.key))
-      projectNames.set(
-        project.key,
-        await ports.api.projectName(server, token, project.key, signal).catch(error => {
-          // Refused credentials are the fetch's failure; any other leaves the key as its name.
-          if (failureOf(error) === "auth" || signal?.aborted) throw error;
-          return project.key;
-        }),
-      );
+    if (!projectNames.has(project.key)) {
+      // Refused credentials are the fetch's failure; any other leaves the key as its name, asked again next time.
+      const name = await ports.api.projectName(server, token, project.key, signal).catch(error => {
+        if (failureOf(error) === "auth" || signal?.aborted) throw error;
+        return null;
+      });
+      if (name) projectNames.set(project.key, name);
+    }
     const name = projectNames.get(project.key) ?? project.key;
     const [branches, tasks] = await Promise.all([
       ports.api.branches(server, token, project.key, signal),
-      ports.api.queue(server, token, project.key, signal),
+      // The queue is extra: a project whose queue the token may not see still has its analyses.
+      ports.api.queue(server, token, project.key, signal).catch(error => {
+        if (failureOf(error) === "auth" || signal?.aborted) throw error;
+        return null;
+      }),
     ]);
     const shown = graphBranches(app.graphRows());
-    const fresh: SonarAnalysis[] = [];
+    const read: ProjectRead = { fresh: [], queue: null, branches: [] };
     for (const branch of branches) {
-      const branchName = sonarBranchName(branch.name);
+      const branchName = graphName(branch.name, shown);
       if (!branch.isMain && !shown.has(branchName)) continue;
       const id = `${project.key}\0${branch.name}`;
       if (!thorough && branchRead.has(id) && branchRead.get(id) === branch.analysisDate) continue;
-      const refs = await ports.api.analyses(server, token, project.key, branch.name, config.fetchDepth, signal);
-      if (refs[0]) latestOfBranch.set(id, refs[0].key);
-      const wanted = refs.filter(ref => ref.revision && !analyses.has(ref.key));
-      if (wanted.length > 0) {
-        // The measures of each new analysis and of the one before it (what changed since), in one request.
-        const oldest = refs.indexOf(wanted[wanted.length - 1] as SonarAnalysisRef);
-        const from = (refs[oldest + 1] ?? refs[oldest])?.date ?? wanted[0]?.date ?? "";
-        const [measures, gates] = await Promise.all([
-          ports.api.measures(server, token, project.key, branch.name, from, signal),
-          inBatches(wanted, PARALLEL_GATES, ref => ports.api.gate(server, token, ref.key, signal)),
-        ]);
-        wanted.forEach((ref, index) => {
-          const before = refs[refs.indexOf(ref) + 1];
-          const previous = before ? measures.get(before.date) : undefined;
-          fresh.push({
-            key: ref.key,
-            project: project.key,
-            projectName: name,
-            branch: branchName,
-            sonarBranch: branch.name,
-            sha: (ref.revision as string).toLowerCase(),
-            date: ref.date,
-            gate: gates[index]?.gate ?? "none",
-            conditions: gates[index]?.conditions ?? [],
-            measures: measures.get(ref.date) ?? EMPTY_MEASURES,
-            ...(previous ? { previous } : {}),
-            url: sonarProjectPage(server, project.key, branch.isMain ? null : branch.name),
-          });
+      // One more than the window: the oldest in it has the one before it, for what changed since.
+      const listed = await ports.api.analyses(server, token, project.key, branch.name, config.fetchDepth + 1, signal);
+      const window = listed.slice(0, config.fetchDepth);
+      read.branches.push({ id, date: branch.analysisDate, latest: listed[0]?.key ?? null });
+      const wanted = window.filter(ref => ref.revision && !analyses.has(ref.key));
+      if (wanted.length === 0) continue;
+      const before = (ref: SonarAnalysisRef) => predecessor(project.key, branch.name, ref.date, listed);
+      const oldest = wanted[wanted.length - 1] as SonarAnalysisRef;
+      const from = before(oldest)?.date ?? oldest.date;
+      const history = await ports.api.measures(server, token, project.key, branch.name, from, signal);
+      // The gate's outcome is in the history; its conditions are read for the branch's newest analysis and a failed
+      // one (what the tab and the tooltip show), not for every passed one.
+      const needsConditions = (ref: SonarAnalysisRef) =>
+        ref.key === listed[0]?.key || history.get(ref.date)?.gate !== "passed";
+      const gates = await inBatches(wanted, PARALLEL_GATES, ref =>
+        needsConditions(ref) ? ports.api.gate(server, token, ref.key, signal) : Promise.resolve(null),
+      );
+      wanted.forEach((ref, index) => {
+        const point = history.get(ref.date);
+        const previousRef = before(ref);
+        const previous = previousRef
+          ? (history.get(previousRef.date)?.measures ?? analyses.get(previousRef.key)?.measures)
+          : undefined;
+        read.fresh.push({
+          key: ref.key,
+          project: project.key,
+          projectName: name,
+          branch: branchName,
+          sonarBranch: branch.name,
+          sha: (ref.revision as string).toLowerCase(),
+          date: ref.date,
+          gate: gates[index]?.gate ?? point?.gate ?? "none",
+          conditions: gates[index]?.conditions ?? [],
+          measures: point?.measures ?? EMPTY_MEASURES,
+          ...(previous ? { previous } : {}),
+          url: sonarProjectPage(server, project.key, branch.isMain ? null : branch.name),
         });
-      }
-      branchRead.set(id, branch.analysisDate);
+      });
     }
-    const analysed = new Set([...analyses.values(), ...fresh].map(analysis => analysis.sha));
-    const queue = tasks.flatMap(task => {
-      if (task.branch === null) return [];
-      const branch = sonarBranchName(task.branch);
-      const sha = queuedCommit(app.graphRows(), branch, task.submittedAt, analysed);
-      return sha
-        ? [{ id: task.id, project: project.key, projectName: name, branch, submittedAt: task.submittedAt, sha }]
-        : [];
-    });
-    return { fresh, queue };
+    if (tasks) {
+      const main = branches.find(branch => branch.isMain)?.name ?? null;
+      read.queue = tasks.flatMap(task => {
+        // A pull request's scan is of no branch the graph has.
+        const sonarBranch = task.pullRequest ? null : (task.branch ?? main);
+        if (sonarBranch === null) return [];
+        const branch = graphName(sonarBranch, shown);
+        const sha = queuedCommit(app.graphRows(), branch, task.submittedAt);
+        return sha
+          ? [{ id: task.id, project: project.key, projectName: name, branch, submittedAt: task.submittedAt, sha }]
+          : [];
+      });
+    }
+    return read;
   }
 
   /** Asks Sonar about every project. `thorough` (Reload) reads every branch again, also one without a new analysis. */
@@ -299,28 +360,37 @@ export function createSonarService(ports: SonarServicePorts) {
     const config = ports.config();
     const token = ports.token(config.tokenEnvVar);
     if (!token) return { error: null, failure: undefined, stale: false };
-    const fresh: SonarAnalysis[] = [];
-    const queue: SonarQueuedScan[] = [];
+    const reads: [string, ProjectRead][] = [];
     let error: string | null = null;
     let failure: ProviderFailure | undefined;
     for (const project of config.projects) {
       try {
-        const read = await readProject(project, config.url, token, thorough, signal);
-        fresh.push(...read.fresh);
-        queue.push(...read.queue);
+        reads.push([project.key, await readProject(project, config.url, token, thorough, signal)]);
       } catch (err) {
         if (signal?.aborted || (err instanceof Error && err.name === "AbortError"))
           return { error: null, failure: undefined, stale: true };
-        error ??= bannerOrFallback(err, SONAR_BANNER.fetchFailed, "Sonar");
+        const message = bannerOrFallback(err, SONAR_BANNER.fetchFailed, "Sonar");
+        // A project the token may not see is that project's failure, named.
+        error ??= message === SONAR_BANNER.forbidden ? SONAR_BANNER.projectForbidden(project.key) : message;
         failure ??= failureOf(err);
         if (failureOf(err) === "auth") break;
       }
     }
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath))
       return { error: null, failure: undefined, stale: true };
+    // What each project that answered gave, all at once: its analyses, the branches they were read from, its queue.
+    const fresh = reads.flatMap(([, read]) => read.fresh);
     for (const analysis of fresh) analyses.set(analysis.key, analysis);
-    // A failed project keeps the queue it had; the others' is as Sonar says now.
-    if (!error) queued = queue;
+    for (const [project, read] of reads) {
+      for (const branch of read.branches) {
+        branchRead.set(branch.id, branch.date);
+        if (branch.latest) latestOfBranch.set(branch.id, branch.latest);
+      }
+      if (read.queue) queuedByProject.set(project, read.queue);
+    }
+    // A project no longer configured takes its queue along.
+    const configured = new Set(config.projects.map(project => project.key));
+    for (const project of queuedByProject.keys()) if (!configured.has(project)) queuedByProject.delete(project);
     rebuild();
     await persist(repoPath, fresh, epoch);
     return { error, failure, stale: false };
@@ -352,10 +422,15 @@ export function createSonarService(ports: SonarServicePorts) {
       everyCached ? disk.peekAll(repoPath) : Promise.resolve([]),
     ]);
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
+    // Only this server's analyses of the projects configured: a project forgotten, or another server, stays out.
+    const config = ports.config();
+    const projects = new Set(config.projects.map(project => project.key));
+    const server = sonarBase(config.url);
     let changed = false;
     for (const entry of [...read, ...peeked]) {
       for (const analysis of entry?.analyses ?? []) {
-        if (analyses.has(analysis.key)) continue;
+        if (analyses.has(analysis.key) || !projects.has(analysis.project) || !analysis.url.startsWith(`${server}/`))
+          continue;
         analyses.set(analysis.key, analysis);
         changed = true;
       }
@@ -414,7 +489,7 @@ export function createSonarService(ports: SonarServicePorts) {
 
   const onResetCaches = () => {
     analyses.clear();
-    queued = [];
+    queuedByProject.clear();
     commitData.clear();
     branchRead.clear();
     latestOfBranch.clear();
@@ -456,14 +531,22 @@ export function createSonarService(ports: SonarServicePorts) {
 
   /**
    * An analysis's open issues: Sonar keeps them only for a branch's newest analysis, so for an older one there are
-   * none to read (`older`).
+   * none to read (`older`). Before its branch was read this session, which one is newest isn't known (`unknown`): ask
+   * again once it is.
    */
   async function fetchIssues(
     analysis: SonarAnalysis,
     signal?: AbortSignal,
-  ): Promise<{ kind: "issues"; issues: SonarIssues } | { kind: "older" } | { kind: "error"; message: string }> {
+  ): Promise<
+    | { kind: "issues"; issues: SonarIssues }
+    | { kind: "older" }
+    | { kind: "unknown" }
+    | { kind: "error"; message: string }
+  > {
     if (analysis.sonarBranch === null) return { kind: "older" };
-    if (latestOfBranch.get(`${analysis.project}\0${analysis.sonarBranch}`) !== analysis.key) return { kind: "older" };
+    const latest = latestOfBranch.get(`${analysis.project}\0${analysis.sonarBranch}`);
+    if (latest === undefined) return { kind: "unknown" };
+    if (latest !== analysis.key) return { kind: "older" };
     const cached = issuesCache.get(analysis.key);
     if (cached) return { kind: "issues", issues: cached };
     if (authFrozen) return { kind: "error", message: authError ?? SONAR_BANNER.authFailed };
@@ -478,8 +561,13 @@ export function createSonarService(ports: SonarServicePorts) {
       issuesCache.set(analysis.key, issues);
       return { kind: "issues", issues };
     } catch (err) {
-      rememberAuthError(null, failureOf(err));
-      return { kind: "error", message: bannerOrFallback(err, SONAR_BANNER.issuesFailed, "Sonar") };
+      const message = bannerOrFallback(err, SONAR_BANNER.issuesFailed, "Sonar");
+      // Refused credentials stop the automatic requests: the provider says so, not only this tab.
+      if (failureOf(err) === "auth") {
+        rememberAuthError(message, "auth");
+        app.setStatus(providerError(message));
+      }
+      return { kind: "error", message };
     }
   }
 
@@ -487,7 +575,7 @@ export function createSonarService(ports: SonarServicePorts) {
     /** A commit's analyses and queued scans, or null when it has none. Not reactive: the adapter makes it so. */
     getCommitData: (sha: string) => commitData.get(sha.toLowerCase()) ?? commitData.get(sha) ?? null,
     /** Every analysis and queued scan held for the open repository. Not reactive: the adapter makes it so. */
-    held: () => ({ analyses: [...analyses.values()], queued: [...queued] }),
+    held: () => ({ analyses: [...analyses.values()], queued: queued() }),
     queriedSHAs,
     isAvailable,
     reportUnavailable,

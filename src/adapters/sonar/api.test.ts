@@ -121,6 +121,8 @@ test("measures over time, by each analysis's date: ratings as letters, coverage 
           history: [{ date: "2026-12-02T12:07:18+0000", value: "2326" }],
         },
         { metric: "security_hotspots", history: [{ date: "2026-12-02T12:07:18+0000", value: "3" }] },
+        { metric: "violations", history: [{ date: "2026-12-02T12:07:18+0000", value: "2329" }] },
+        { metric: "alert_status", history: [{ date: "2026-12-02T12:07:18+0000", value: "ERROR" }] },
         // A metric without a value at that analysis.
         { metric: "software_quality_maintainability_rating", history: [{ date: "2026-12-02T12:07:18+0000" }] },
       ],
@@ -128,20 +130,30 @@ test("measures over time, by each analysis's date: ratings as letters, coverage 
   });
   const measures = await fetchSonarMeasures(SERVER, "t", PROJECT, "develop", "2026-12-01T13:11:19+0000");
   expect(measures.get("2026-12-02T12:07:18+0000")).toEqual({
-    ratings: { security: "C", reliability: "D", hotspots: "E" },
-    coverage: 84.6,
-    duplication: 4.5,
-    issues: { maintainability: 2326, hotspots: 3 },
+    measures: {
+      ratings: { security: "C", reliability: "D", hotspots: "E" },
+      coverage: 84.6,
+      duplication: 4.5,
+      issues: { maintainability: 2326, hotspots: 3 },
+      openIssues: 2329,
+    },
+    // How the gate ended, in the same request: no request per analysis for it.
+    gate: "failed",
   });
-  expect(measures.get("2026-12-01T13:11:19+0000")?.ratings).toEqual({ security: "A" });
+  expect(measures.get("2026-12-01T13:11:19+0000")?.measures.ratings).toEqual({ security: "A" });
+  expect(measures.get("2026-12-01T13:11:19+0000")?.gate).toBeNull();
 });
 
 test("the scans in the queue, and a branch's open issues worst first, each by its worst impact", async () => {
   sonar({
     "ce/component": {
       queue: [
-        { id: "task-1", status: "PENDING", branch: "develop", submittedAt: "2026-12-02T12:21:39+0000" },
-        { id: "task-2", status: "IN_PROGRESS", submittedAt: "2026-12-02T12:16:32+0000" },
+        { id: "task-1", type: "REPORT", status: "PENDING", branch: "develop", submittedAt: "2026-12-02T12:21:39+0000" },
+        // The main branch's scan may name no branch.
+        { id: "task-2", type: "REPORT", status: "IN_PROGRESS", submittedAt: "2026-12-02T12:16:32+0000" },
+        { id: "task-3", type: "REPORT", pullRequest: "42", submittedAt: "2026-12-02T12:30:00+0000" },
+        // Not a scan: Sonar queues other work too.
+        { id: "task-4", type: "ISSUE_SYNC", branch: "develop", submittedAt: "2026-12-02T12:31:00+0000" },
       ],
       current: { status: "SUCCESS", branch: "develop", analysisId: "an-1" },
     },
@@ -172,8 +184,9 @@ test("the scans in the queue, and a branch's open issues worst first, each by it
     },
   });
   expect(await fetchSonarQueue(SERVER, "t", PROJECT)).toEqual([
-    { id: "task-1", branch: "develop", submittedAt: "2026-12-02T12:21:39+0000" },
-    { id: "task-2", branch: null, submittedAt: "2026-12-02T12:16:32+0000" },
+    { id: "task-1", branch: "develop", pullRequest: false, submittedAt: "2026-12-02T12:21:39+0000" },
+    { id: "task-2", branch: null, pullRequest: false, submittedAt: "2026-12-02T12:16:32+0000" },
+    { id: "task-3", branch: null, pullRequest: true, submittedAt: "2026-12-02T12:30:00+0000" },
   ]);
   const issues = await fetchSonarIssues(SERVER, "t", PROJECT, "develop");
   expect(issues.total).toBe(96);
@@ -194,10 +207,14 @@ test("a project's name as Sonar shows it, its key when Sonar has none", async ()
   expect(await fetchSonarProjectName(SERVER, "t", PROJECT)).toBe(PROJECT);
 });
 
-test("refused credentials are an auth failure; anything else says Sonar's reason", async () => {
+test("a token Sonar doesn't take (401) is an auth failure; a project it may not see (403) isn't; else Sonar's reason", async () => {
   sonar({ "project_branches/list": {} }, 401);
   const refused = fetchSonarBranches(SERVER, "t", PROJECT);
   await expect(refused).rejects.toBeInstanceOf(ProviderAuthError);
+  sonar({ "project_branches/list": {} }, 403);
+  const forbidden = fetchSonarBranches(SERVER, "t", PROJECT).catch(error => error);
+  expect(await forbidden).not.toBeInstanceOf(ProviderAuthError);
+  expect((await forbidden).message).toBe(SONAR_BANNER.forbidden);
   sonar({});
   await expect(fetchSonarBranches(SERVER, "t", PROJECT)).rejects.toThrow(
     `${SONAR_BANNER.fetchFailed} Component not found`,

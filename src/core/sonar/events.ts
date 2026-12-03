@@ -53,7 +53,8 @@ export function sonarEvents(
       status: "running",
       text: `${scan.projectName} queued in Sonar`,
       branch: scan.branch,
-      facts: [...fact("Project", scan.projectName), ...fact("Queued", scan.submittedAt)],
+      // When it came is the event's own time, beside it.
+      facts: [...fact("Project", scan.projectName)],
     }),
   );
   return [...done, ...waiting];

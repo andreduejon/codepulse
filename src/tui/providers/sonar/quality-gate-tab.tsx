@@ -89,20 +89,21 @@ export function analysisLines(analysis: SonarAnalysis): Line[] {
       value: sonarPercentText(measures.duplication) ?? "",
       change: sonarChange("duplication", measures.duplication, previous?.duplication),
     });
-  // Open issues are of the three software qualities; the hotspots to review are a count of their own.
-  const total = (counts: typeof measures.issues | undefined) => {
+  // Each open issue once (Sonar's own total); an analysis read before codepulse asked for it sums the qualities.
+  const sum = (counts: typeof measures.issues | undefined) => {
     const values = (["security", "reliability", "maintainability"] as const).flatMap(quality =>
       counts?.[quality] === undefined ? [] : [counts[quality] as number],
     );
-    return values.length > 0 ? values.reduce((sum, count) => sum + count, 0) : null;
+    return values.length > 0 ? values.reduce((total, count) => total + count, 0) : null;
   };
-  const open = total(measures.issues);
+  const openOf = (of: typeof measures | undefined) => of?.openIssues ?? sum(of?.issues);
+  const open = openOf(measures);
   if (open !== null)
     lines.push({
       kind: "measure",
       label: "Open issues",
       value: String(open),
-      change: sonarChange("count", open, total(previous?.issues)),
+      change: sonarChange("count", open, openOf(previous)),
     });
   const hotspots = measures.issues.hotspots;
   if (hotspots !== undefined)
@@ -119,7 +120,7 @@ export function analysisLines(analysis: SonarAnalysis): Line[] {
   return lines;
 }
 
-const GATE_WORD = { passed: "passed", failed: "failed", none: "no gate" } as const;
+const GATE_WORD = { passed: "passed", failed: "failed", none: "no quality gate" } as const;
 
 export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   const t = useT();
@@ -216,7 +217,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
           {`  ${line.label}`}
         </text>
         <text flexShrink={0} wrapMode="none" fg={line.change ? changeColor(line.change) : muted()}>
-          {line.change ? `${line.change.arrow} ` : "  "}
+          {line.change ? `${line.change.direction === "up" ? "▲" : "▼"} ` : "  "}
         </text>
         <text flexShrink={0} wrapMode="none" fg={line.color ? line.color(t()) : t().foreground}>
           {line.value}

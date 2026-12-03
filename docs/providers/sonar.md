@@ -19,10 +19,10 @@ Configure the provider per repository from `:providers`:
 - **New project**: a project's exact key, as Sonar shows it on the project's
   page (`2598_shop:web`). A repository can have several (a frontend and a
   backend analysed apart). A project in the list is removed with its row's
-  forget key, like a Jenkins job. Its rows show the project's name as Sonar has
-  it.
-- Cache limit (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots
-  kept on disk.
+  forget key, like a Jenkins job. The tabs and the Dashboard show the project's
+  name as Sonar has it.
+- Cache limit (`50`, `100`, `200`, `500`, `1000`, default `200`): how many
+  commits keep their analyses on disk.
 - Fetch size (`10`, `20`, `50`): how many analyses are read per branch.
 - Auto refresh (`off`, `2m`, `5m`, `10m`): look for new analyses and queued
   scans while the Sonar view or the Dashboard is shown. Default `2m`.
@@ -30,7 +30,10 @@ Configure the provider per repository from `:providers`:
 Credentials remain in environment variables and are not written to config.
 Codepulse reads the newer quality model of SonarQube Server 10.8 and later
 (Security, Reliability, Maintainability and Security hotspots reviewed, each
-rated A to E). SonarQube Cloud is not supported yet.
+rated A to E). SonarQube Cloud and pull request analyses are not supported yet.
+A token Sonar refuses (401) stops the automatic requests until Reload. A
+project the token may not see (403) is that project's error, and the others
+are still read.
 
 ## Matching and refresh
 
@@ -39,18 +42,26 @@ project's branches and reads the analyses of the main branch and of each branch
 the graph shows, but only of a branch with an analysis newer than when it was
 last read. Each analysis names its commit (`revision`), and that is the commit
 it shows on. A Jenkins multibranch job passes a branch named `feature/x` as
-`feature%2Fx`: codepulse reads it as `feature/x`.
+`feature%2Fx`: codepulse reads it as `feature/x`, unless the graph has a branch
+named `feature%2Fx` itself. The gate's outcome comes with the measures, and its
+conditions are read for each branch's newest analysis and for a failed one.
+
+A commit analysed again (a scan run twice, a gate changed) counts as its newest
+analysis of each project and branch says: a failure fixed since shows passed.
 
 Sonar processes scans in a background queue, which can be hours behind. A scan
 still waiting there has a branch and the time it came, but no commit yet:
 codepulse shows it on the branch's newest commit from before it came (the remote
-branch's, when there is one), as **queued** in the Analysed column, and as a
-running event on the Dashboard. Once Sonar has processed it, the analysis takes
-its place.
+branch's, when there is one), as **queued** in the Last analysis column, and as
+a running event on the Dashboard, also when that commit was analysed before.
+Once Sonar has processed it, the analysis takes its place.
 
 After a day, Sonar keeps only the last analysis of each day. The cache keeps
-every analysis codepulse has read, so a commit analysed earlier that day keeps
-its analysis here.
+what codepulse has read, for as many commits as Cache limit, so a commit
+analysed earlier that day keeps its analysis here. What changed since the
+analysis before compares with the one just before, also one only the cache
+still has. Only the configured projects' analyses on the configured server
+show from the cache: a project forgotten goes with its badges.
 
 ## The Sonar view
 

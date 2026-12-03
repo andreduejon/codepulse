@@ -4,8 +4,7 @@
  * `o` opens an issue (or the project's issues) on the server.
  */
 
-import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
-import { SONAR_ISSUE_LIMIT_NOTE } from "../../../core/sonar/issues";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
 import type { SonarService } from "../../../core/sonar/service";
 import type { SonarAnalysis, SonarCommitData, SonarIssue, SonarIssues } from "../../../core/sonar/types";
 import { sonarIssuePage } from "../../../core/sonar/values";
@@ -35,6 +34,10 @@ export interface SonarIssuesTabProps {
   setDetailCursorShortcut?: (shortcut: RowShortcut | null) => void;
 }
 
+/** The issues past the ones read (Sonar's largest page): they are on the server. */
+const issueLimitNote = (projectName: string, more: number) =>
+  `${projectName}: ${more} more ${more === 1 ? "issue" : "issues"} on the server. Press o on the project to see them there.`;
+
 type Loaded = { kind: "loading" } | Awaited<ReturnType<SonarService["fetchIssues"]>>;
 
 /** A row of the tab: an analysis (its project and branch), or one of its issues. */
@@ -48,10 +51,13 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
   // Each analysis's issues, read once each as the commit shows; a tab that goes stops what it still reads.
   const controller = new AbortController();
   onCleanup(() => controller.abort());
+  // Each time the commit's data changes (a fetch read its branch, a Reload): an analysis not known yet, or whose read
+  // failed, is asked about again. One known (its issues, or older) stays.
   createEffect(
     on(analyses, list => {
       for (const analysis of list) {
-        if (loaded().has(analysis.key)) continue;
+        const held = untrack(loaded).get(analysis.key)?.kind;
+        if (held === "issues" || held === "older" || held === "loading") continue;
         setLoaded(previous => new Map(previous).set(analysis.key, { kind: "loading" }));
         void props.fetchIssues(analysis, controller.signal).then(result => {
           if (!controller.signal.aborted) setLoaded(previous => new Map(previous).set(analysis.key, result));
@@ -109,7 +115,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
 
   const statusOf = (analysis: SonarAnalysis) => {
     const result = loaded().get(analysis.key);
-    if (!result || result.kind === "loading") return BUSY.fetchingIssues;
+    if (!result || result.kind === "loading" || result.kind === "unknown") return BUSY.fetchingIssues;
     if (result.kind === "issues") return `${result.issues.total} open`;
     return "";
   };
@@ -193,7 +199,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       <For each={analyses().filter(analysis => more(analysis) > 0)}>
         {analysis => (
           <text fg={muted()} wrapMode="word">
-            {SONAR_ISSUE_LIMIT_NOTE(analysis.projectName, more(analysis))}
+            {issueLimitNote(analysis.projectName, more(analysis))}
           </text>
         )}
       </For>
