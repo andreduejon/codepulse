@@ -60,7 +60,7 @@ its analysis here.
   color (A green to E red). Under the mouse a badge names what it is, and below
   it says its rating, its count and how that moved since the branch's analysis
   before (`rated C · 11 open issues · 2 more than before`). The gate's says how
-  it ended and each condition that failed. A click opens the Quality gate tab,
+  it ended, of how many conditions. A click opens the Quality gate tab,
   where the coverage is.
 - **Last analysis**: when the commit was last analysed, or `queued` while its
   scan waits in Sonar's queue. Under the mouse, the full date.

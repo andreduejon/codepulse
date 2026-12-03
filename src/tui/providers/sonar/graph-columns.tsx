@@ -6,7 +6,6 @@
 import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
 import { shownAnalysis } from "../../../core/sonar/commit-data";
-import { sonarConditionName, sonarConditionRule, sonarConditionValue } from "../../../core/sonar/conditions";
 import { SONAR_ID } from "../../../core/sonar/id";
 import {
   SONAR_RATING_KINDS,
@@ -50,20 +49,14 @@ export function ratingDetail(analysis: SonarAnalysis, kind: SonarRatingKind): st
     .join(" · ");
 }
 
-/** The gate's line in its tooltip: how it ended, then each failed condition with what was measured and asked. */
+/** The gate's line in its tooltip: how it ended, of how many conditions. Which ones failed is in its tab. */
 export function gateDetail(analysis: SonarAnalysis): string {
   const total = analysis.conditions.length;
-  const failed = analysis.conditions.filter(condition => !condition.passed);
+  const failed = analysis.conditions.filter(condition => !condition.passed).length;
+  const conditions = total === 1 ? "condition" : "conditions";
   if (analysis.gate === "none") return "no quality gate";
-  if (analysis.gate === "passed")
-    return total > 0 ? `passed · ${total} ${total === 1 ? "condition" : "conditions"} met` : "passed";
-  return [
-    `failed · ${failed.length} of ${total} ${total === 1 ? "condition" : "conditions"}`,
-    ...failed.map(
-      condition =>
-        `${sonarConditionName(condition.metric)} ${sonarConditionValue(condition.metric, condition.actual)}, ${sonarConditionRule(condition)}`,
-    ),
-  ].join("\n");
+  if (analysis.gate === "passed") return total > 0 ? `passed · ${total} ${conditions} met` : "passed";
+  return total > 0 ? `failed · ${failed} of ${total} ${conditions}` : "failed";
 }
 
 /** A row's badge texts: the gate's mark, then each letter with its count (`R16`). */

@@ -144,7 +144,7 @@ test("a count column a click opens shows it under the mouse, 20% lighter; one th
   expect(plain.after).toEqual(plain.before);
 });
 
-test("each of Sonar's badges names itself, and below it says its rating, count and change, or the gate's failures", async () => {
+test("each of Sonar's badges names itself, and below it says its rating, count and change, or how the gate ended", async () => {
   const data = {
     sha: SHA,
     queued: [],
@@ -173,9 +173,8 @@ test("each of Sonar's badges names itself, and below it says its rating, count a
     const gate = await hover(" ✗ ");
     expect(gate).toContain(" Gate ");
     expect(gate).toContain("failed · 2 of 3 conditions");
-    expect(gate).toContain("Coverage on new code 72.5%, at least 80%");
-    expect(gate).toContain("Issues on new code 3, at most 0");
-    expect(gate).not.toContain("Duplication");
+    // Which ones is in the Quality gate tab.
+    expect(gate).not.toContain("Coverage on new code");
     const reliability = await hover(" R16 ");
     expect(reliability).toContain(" Reliability ");
     expect(reliability).toContain("rated C · 16 open issues · 2 more than before");
