@@ -1,0 +1,235 @@
+=== shot 1: view (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                       Quality         Analysed                 Quality gate           Issues           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics              ·······         queued             Reload commit
+    │                                                                                                                                         shop · main                          ✓ passed  Yesterday
+    █                           e6209dd  feat(api): add a health endpoint                                  ✓ A A A C 81%   40m ago              Security                                             A
+    │                                                                                                                                           Reliability                                          A
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new cart   ✓ A A A C 79%   Yesterday            Maintainability                                      A
+    │                                                                                                                                           Security hotspots reviewed                           C
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy typ…  ✓ A A A C 81%   5h ago               Coverage                                         78.9%
+    │ │                                                                                                                                         Duplication                                       2.4%
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff,…  ✗ A C A C 76%   1h ago               Open issues                                         39
+    │                                                                                                                                           Conditions
+    █                           917f7b3  perf(cart): cache price lookups                                   ·······         ·······              ✓ Coverage on new code               84%  at least 80%
+    │                                                                                                                                           ✓ Issues on new code                      0  at most 0
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                     ·······         ·······
+    │ │
+    │ █                         0166f71  feat(i18n): add French                                            ·······         ·······
+    │ │
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                             ·······         ·······
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                            ·······         ·······
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                          ·······         ·······
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                    ·······         ·······
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore accents                                       ·······         ·······
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                                  ·······         ·······
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                           ·······         ·······
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                            ·······         ·······
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                          ·······         ·······
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate         ✓ passed  ✗ failed  A B C D E rating, best to worst
+
+
+=== shot 2: quality-gate (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                       Quality         Analysed                 Quality gate           Issues           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics              ·······         queued             Reload commit
+    │                                                                                                                                         shop · main                             ✗ failed  1h ago
+    █                           e6209dd  feat(api): add a health endpoint                                  ✓ A A A C 81%   40m ago              Security                                             A
+    │                                                                                                                                           Reliability                                        ▼ C
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new cart…  ✓ A A A C 79%   Yesterday            Maintainability                                      A
+    │                                                                                                                                           Security hotspots reviewed                           C
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy typ…  ✓ A A A C 81%   5h ago               Coverage                                       ▼ 76.4%
+    │ │                                                                                                                                         Duplication                                       2.4%
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff,   ✗ A C A C 76%   1h ago               Open issues                                       ▲ 42
+    │                                                                                                                                           Conditions
+    █                           917f7b3  perf(cart): cache price lookups                                   ·······         ·······              ✗ Coverage on new code             72.5%  at least 80%
+    │                                                                                                                                           ✓ Duplication on new code             1.2%  at most 3%
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                     ·······         ·······              ✗ Issues on new code                      3  at most 0
+    │ │
+    │ █                         0166f71  feat(i18n): add French                                            ·······         ·······
+    │ │
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                             ·······         ·······
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                            ·······         ·······
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                          ·······         ·······
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                    ·······         ·······
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore accents                                       ·······         ·······
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                                  ·······         ·······
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                           ·······         ·······
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                            ·······         ·······
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                          ·······         ·······
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate         ✓ passed  ✗ failed  A B C D E rating, best to worst
+
+
+=== shot 3: issues (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                       Quality         Analysed                 Quality gate           Issues           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics              ·······         queued             shop · main                                       4 open
+    │                                                                                                                                           ▲ Use try-with-resources or close this "HttpClient" i…
+    █                           e6209dd  feat(api): add a health endpoint                                  ✓ A A A C 81%   40m ago              ▲ Make sure this weak hash algorithm is not used in a…
+    │                                                                                                                                           ▲ Refactor this method to reduce its Cognitive Comple…
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new cart…  ✓ A A A C 79%   Yesterday            ▲ Remove this unused import 'java.util.List'.  src/ma…
+    │
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy typ…  ✓ A A A C 81%   5h ago
+    │ │
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff,   ✗ A C A C 76%   1h ago
+    │
+    █                           917f7b3  perf(cart): cache price lookups                                   ·······         ·······
+    │
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                     ·······         ·······
+    │ │
+    │ █                         0166f71  feat(i18n): add French                                            ·······         ·······
+    │ │
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                             ·······         ·······
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                            ·······         ·······
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                          ·······         ·······
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                    ·······         ·······
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore accents                                       ·······         ·······
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                                  ·······         ·······
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                           ·······         ·······
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                            ·······         ·······
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                          ·······         ·······
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                                         tab Dashboard · o open · esc back · ←/→ switch tab · ↑/↓ navigate                  ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
+
+
+=== shot 4: older (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                       Quality         Analysed                 Quality gate           Issues           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics              ·······         queued             shop · main
+    │                                                                                                                                         Sonar keeps open issues only for a branch's newest
+    █                           e6209dd  feat(api): add a health endpoint                                  ✓ A A A C 81%   40m ago            analysis.
+    │
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new cart   ✓ A A A C 79%   Yesterday
+    │
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy typ…  ✓ A A A C 81%   5h ago
+    │ │
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff,…  ✗ A C A C 76%   1h ago
+    │
+    █                           917f7b3  perf(cart): cache price lookups                                   ·······         ·······
+    │
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                     ·······         ·······
+    │ │
+    │ █                         0166f71  feat(i18n): add French                                            ·······         ·······
+    │ │
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                             ·······         ·······
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                            ·······         ·······
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                          ·······         ·······
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                    ·······         ·······
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore accents                                       ·······         ·······
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                                  ·······         ·······
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                           ·······         ·······
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                            ·······         ·······
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                          ·······         ·······
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                                         tab Dashboard · o open · esc back · ←/→ switch tab · ↑/↓ navigate                  ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
+
+
+=== shot 5: search (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                       Quality         Analysed                 Quality gate           Issues           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics              ·······         queued             shop · main
+    │                                                                                                                                         Sonar keeps open issues only for a branch's newest
+    █                           e6209dd  feat(api): add a health endpoint                                  ✓ A A A C 81%   40m ago            analysis.
+    │
+    █                           3447db9   v0.42.0   main   +2  d
+    │                                                                Menu                                                 esc close
+    │ █                         6adc455   feature/paym…   origin
+    │ │                                                              ──────────────────────────────────────────────────────────────
+    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
+    │                                                                ──────────────────────────────────────────────────────────────
+    █                           917f7b3  perf(cart): cache price     · shop-prod
+    │
+    █─╮                         1bb16fb  Merge pull request #23      Snyk
+    │ │                                                              Enabled                                          [on]
+    │ █                         0166f71  feat(i18n): add French      Last scan                                      0s ago
+    │ │                                                              Token                                      SNYK_TOKEN        ✓
+    │ █─╮                       5245790  Merge branch 'main' int     Cache count                                      [20]
+    │ │ │                                                            New branch                          Enter new branch…
+    │ █ │                       484821c  feat(i18n): add German      · main
+    │ │ │                                                            · dev
+    │ █ │                       3ad11a2  feat(i18n): extract the
+    │ │ │                                                            Sonar
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Enabled                                          [on]
+    │ │ │ │                                                          Last refresh                                   0s ago
+    │ │ │ █                     9d1b361  fix(search): ignore acc     Server                     https://sonar.demo.invalid        ✓
+    │ │ │ │                                                          Token                                     SONAR_TOKEN        ✓
+    │ │ │ █                     cce93f9  feat(search): search as     Cache count                                      [20]
+    │ │ │ │                                                          Fetch size                                       [20]
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Auto refresh                                     [2m]
+    │ │ │ │ │                                                        New project                          Search projects…
+    │ │ │ █ │                   a89a18f  feat(search): highlight     + shop                                          added
+    │ │ │ │ │                                                        + shop-web      7_shop:shop-web-multi-branch-pipeline
+    │ │ │ █ │                   52defc5  feat(search): rank resu
+                                                                                         enter edit · ←/→ switch tab · ↑/↓ navigate
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate                  ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
+
+

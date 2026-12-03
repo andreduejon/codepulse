@@ -90,6 +90,10 @@ diagnostic conventions.
   details, and a dependency browser for Bun, npm, pnpm, Yarn, and Maven projects
   that marks overridden and `<dependencyManagement>`-pinned packages.
   See [Snyk provider](docs/providers/snyk.md).
+- **Sonar** — SonarQube Server's analyses matched to graph commits: each one's
+  quality gate, ratings and coverage, what changed since the branch's analysis
+  before, scans still waiting in Sonar's queue, and a branch's open issues.
+  See [Sonar provider](docs/providers/sonar.md).
 
 ## Cache
 

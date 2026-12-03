@@ -66,9 +66,11 @@ export function sonarProjectPage(server: string, project: string, branch?: strin
   return `${sonarBase(server)}/dashboard?${query}`;
 }
 
-/** An issue's page on the server. */
-export function sonarIssuePage(server: string, project: string, issue: string, branch?: string | null): string {
-  const query = new URLSearchParams({ id: project, open: issue });
+/** An issue's page on the server; without an issue, the project's open issues. */
+export function sonarIssuePage(server: string, project: string, issue: string | null, branch?: string | null): string {
+  const query = new URLSearchParams({ id: project });
+  if (issue) query.set("open", issue);
+  else query.set("issueStatuses", "OPEN,CONFIRMED");
   if (branch) query.set("branch", branch);
   return `${sonarBase(server)}/project/issues?${query}`;
 }

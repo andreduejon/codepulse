@@ -42,7 +42,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...COMPACT,
       "--play",
-      'j j enter shot:details tab tab tab tab tab wait:"shop-cache-0" shot:dashboard tab shot:back j shot:after-j',
+      'j j enter shot:details tab tab tab tab tab tab wait:"shop-cache-0" shot:dashboard tab shot:back j shot:after-j',
     ],
   },
   {
@@ -190,6 +190,30 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'esc tab wait:"Vulnerabilities" shot:snyk',
       ].join("\n"),
     ],
+  },
+  {
+    name: "sonar",
+    covers:
+      "Sonar's view (the gate, ratings and coverage, a queued scan), its Quality gate tab with what changed and the " +
+      "gate's conditions, its Issues tab, an older analysis without issues, and the Menu's project search",
+    args: [
+      ...WIDE,
+      "--play",
+      [
+        'click:Sonar wait:"queued" shot:view',
+        'click:64ddc8a enter wait:"Conditions" shot:quality-gate',
+        'right wait:"4 open" shot:issues',
+        // main's analysis before: Sonar keeps no issues of it.
+        'esc click:3447db9 enter right wait:"only for a branch" shot:older',
+        // Sonar's rows come last, before the requirements: down to them.
+        'esc type::providers enter down*40 wait:"New project" click:"New project" type:shop enter wait:"+ shop-web" shot:search',
+      ].join("\n"),
+    ],
+  },
+  {
+    name: "sonar-error",
+    covers: "Sonar refusing the token: its banner in the Sonar view",
+    args: [...WIDE, "--sonar", "error:401", "--play", 'click:Sonar wait:"Authentication failed · Sonar" shot:auth'],
   },
   {
     name: "openshift-cached",

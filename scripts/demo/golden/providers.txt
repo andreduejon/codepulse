@@ -37,7 +37,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -84,7 +84,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
 
   │                                                                                                                                           │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │     Branch jobs · 25 of 30 read                 ✕
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │     Branch jobs · 25 of 30 read                 ✕
   │                                                                                                                                           │     Branches in the graph come first. Builds on
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     the other 5 do not show.
   │                                                                                                                                           │
@@ -131,7 +131,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -178,7 +178,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······               │  └─ shop-api-7d9f8-oom7k                    18m ago
                                                                                                                                                  ├─ ▾ FailedCreate                                   1
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
@@ -225,11 +225,11 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                     ·······              ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                                tab Sonar · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
 
 

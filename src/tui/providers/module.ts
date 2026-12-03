@@ -135,7 +135,7 @@ export interface StartedProvider<Instance, DetailSource> {
 }
 
 /** What its rows in Menu → Providers get. */
-export interface ProviderMenuContext<Settings extends SettingsSection> {
+export interface ProviderMenuContext<Settings extends SettingsSection, Adapters = unknown> {
   settings: Settings;
   /** Changes its settings and saves them. */
   update: (next: Settings) => void;
@@ -144,6 +144,8 @@ export interface ProviderMenuContext<Settings extends SettingsSection> {
   /** Whether a token variable is set (the system port answers; the menu never reads the environment). */
   tokenIsSet: (envVar: string) => boolean;
   state: AppState;
+  /** Its own adapters, for a row that asks its server (Sonar's project search). */
+  adapters: Adapters;
 }
 
 export interface ProviderModule<Adapters, Settings extends SettingsSection, Instance, DetailSource> {
@@ -152,7 +154,9 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   /** Its badge's colors, from the theme; one a theme lacks (made before the provider) falls back to the accent. */
   colors: (theme: Theme) => { bg?: string; fg?: string };
   /** Its section of Menu → Providers, its header first. */
-  menuItems: (menu: ProviderMenuContext<Settings>) => SettingItem[];
+  menuItems: (menu: ProviderMenuContext<Settings, Adapters>) => SettingItem[];
+  /** The Menu closed: what its rows kept while it was open goes (Sonar's project search). */
+  menuClosed?: () => void;
   /**
    * The tools it needs on this machine for a repository with these tracked paths, each checked through its adapters,
    * listed last on Menu → Providers.

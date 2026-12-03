@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js";
-import { createEffect, createMemo, createSignal, on } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import type { Requirement, ToolCheck } from "../../core/requirements";
@@ -141,6 +141,9 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const { state, actions } = useAppState();
   /** Each provider's module: its rows in the Providers tab. */
   const providerModules = useProviderModules();
+  onCleanup(() => {
+    for (const module of providerModules) module.menuClosed?.();
+  });
   const [repoDisplayConfig, setRepoDisplayConfig] = createSignal(savedSettings.display(state.repoPath()));
 
   createEffect(() => {
@@ -496,6 +499,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
           lastRefresh: () => providerRefreshLabel(definition.id),
           tokenIsSet,
           state,
+          adapters: providers.adapters(definition),
         });
         return own;
       }),

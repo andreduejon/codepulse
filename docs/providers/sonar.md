@@ -1,0 +1,82 @@
+# Sonar provider
+
+Sonar shows SonarQube Server's analyses matched to graph commits: each one's
+quality gate, its four ratings and coverage, what changed since the branch's
+analysis before, and a branch's open issues.
+
+See [common provider behavior](README.md) for shared refresh, cache, and
+diagnostic conventions.
+
+## Configuration
+
+Configure the provider per repository from `:providers`:
+
+- Enable the provider.
+- **Server**: the SonarQube Server's HTTPS address, without credentials
+  (`https://sonar.example.com`).
+- **Token**: the environment variable holding a Sonar user token. Default:
+  `SONAR_TOKEN`. It is sent as a Bearer token.
+- **New project**: type part of a project's name or key and press Enter. The
+  server's matching projects show below it: Enter on one adds it. A repository
+  can have several (a frontend and a backend analysed apart). A project in the
+  list is removed with its row's forget key, like a Jenkins job.
+- Cache limit (`10`, `20`, `50`, `100`, `200`, `500`): maximum commit snapshots
+  kept on disk.
+- Fetch size (`10`, `20`, `50`): how many analyses are read per branch.
+- Auto refresh (`off`, `2m`, `5m`, `10m`): look for new analyses and queued
+  scans while the Sonar view or the Dashboard is shown. Default `2m`.
+
+Credentials remain in environment variables and are not written to config.
+Codepulse reads the newer quality model of SonarQube Server 10.8 and later
+(Security, Reliability, Maintainability and Security hotspots reviewed, each
+rated A to E). SonarQube Cloud is not supported yet.
+
+## Matching and refresh
+
+Sonar answers per branch, not per commit. Each fetch lists every configured
+project's branches and reads the analyses of the main branch and of each branch
+the graph shows, but only of a branch with an analysis newer than when it was
+last read. Each analysis names its commit (`revision`), and that is the commit
+it shows on. A Jenkins multibranch job passes a branch named `feature/x` as
+`feature%2Fx`: codepulse reads it as `feature/x`.
+
+Sonar processes scans in a background queue, which can be hours behind. A scan
+still waiting there has a branch and the time it came, but no commit yet:
+codepulse shows it on the branch's newest commit from before it came (the remote
+branch's, when there is one), as **queued** in the Analysed column, and as a
+running event on the Dashboard. Once Sonar has processed it, the analysis takes
+its place.
+
+After a day, Sonar keeps only the last analysis of each day. The cache keeps
+every analysis codepulse has read, so a commit analysed earlier that day keeps
+its analysis here.
+
+## The Sonar view
+
+- **Quality**: the gate's mark (`✓` passed, `✗` failed), the four ratings as
+  letters in their colors (A green to E red), and the coverage. Under the mouse
+  each rating is named in full. A click opens the Quality gate tab.
+- **Analysed**: when the commit was analysed, or `queued` while its scan waits
+  in Sonar's queue. Under the mouse, the full date.
+
+A commit analysed by several projects shows the failed one first, else the
+newest.
+
+## Quality gate tab
+
+Each of the commit's analyses: its project and branch, how the gate ended and
+when. Below it, what it measured over the whole code (the ratings, coverage,
+duplication and open issues), each with an arrow when it changed since the
+branch's analysis before: `▲` up, `▼` down, green when that is better (more
+coverage, fewer issues, a rating nearer A), red when worse. Then the gate's
+conditions: each measure on new code, what the analysis measured and what the
+gate asks (`at least 80%`, `at most 0`). `o` on an analysis opens it on the
+server.
+
+## Issues tab
+
+The open issues of each analysis, worst first: the triangle in its severity's
+color (blocker, high, medium, low, info), the message, and its file and line.
+Sonar keeps issues only for a branch's newest analysis: an older analysis says
+so. Up to 500 are read per analysis. `o` opens an issue, or on the project's row
+its issues, on the server.

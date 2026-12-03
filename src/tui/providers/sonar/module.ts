@@ -1,0 +1,57 @@
+/** Sonar as a provider module. */
+
+import { sonarProvider } from "../../../core/sonar/definition";
+import { sonarEvents } from "../../../core/sonar/events";
+import { SONAR_ISSUES_TAB } from "../../../core/sonar/id";
+import { providerModule } from "../module";
+import { statusColor } from "../shared/status";
+import { type SonarDetailSource, sonarIssuesDetail, sonarQualityGateDetail } from "./detail-entry";
+import { sonarGraphColumns } from "./graph-columns";
+import { SONAR_HELP } from "./help";
+import { SONAR_EVENTS_LEGEND } from "./legend";
+import { buildSonarProviderItems, clearSonarProjectSearch } from "./menu-items";
+import { useSonar } from "./use-sonar";
+
+export const sonarModule = providerModule({
+  definition: sonarProvider,
+  start: ({ state, actions, settings, suspended, adapters }) => {
+    const sonar = useSonar({ state, actions, config: settings, suspended, adapters });
+    const detailSource: SonarDetailSource = {
+      getCommitData: sonar.getCommitData,
+      fetchCommitData: sonar.fetchCommitDataForSHA,
+      fetchIssues: sonar.fetchIssues,
+      server: sonar.server,
+      get status() {
+        return state.providerStatusFor(sonarProvider.id);
+      },
+    };
+    return {
+      instance: sonar,
+      getCommitData: sonar.getCommitData,
+      invalidate: sonar.invalidate,
+      refresh: sonar.refresh,
+      heldEvents: app => {
+        const held = sonar.held();
+        return sonarEvents(app, held.analyses, held.queued);
+      },
+      detailSource,
+      graphColumns: sonarGraphColumns(sonar),
+    };
+  },
+  colors: theme => ({ bg: theme.sonarBg, fg: theme.sonarFg }),
+  menuItems: menu =>
+    buildSonarProviderItems(menu.settings, menu.update, menu.adapters, menu.lastRefresh, menu.tokenIsSet),
+  menuClosed: clearSonarProjectSearch,
+  detailEntries: { [sonarProvider.id]: sonarQualityGateDetail, [SONAR_ISSUES_TAB]: sonarIssuesDetail },
+  help: SONAR_HELP,
+  legend: SONAR_EVENTS_LEGEND,
+  // How the gate ended; a scan in Sonar's queue is queued.
+  eventMark: event =>
+    event.status === "pass"
+      ? { icon: "✓", color: theme => theme.success, word: "gate passed" }
+      : event.status === "fail"
+        ? { icon: "✗", color: theme => theme.error, word: "gate failed" }
+        : event.status === "running"
+          ? { icon: "●", color: theme => statusColor(theme, "running"), word: "queued in Sonar" }
+          : null,
+});

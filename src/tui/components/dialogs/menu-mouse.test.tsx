@@ -9,6 +9,8 @@ import type { JenkinsSettings as JenkinsMenuConfig } from "../../../core/jenkins
 import type { OpenShiftSettings as OpenShiftMenuConfig } from "../../../core/openshift/definition";
 import type { ConfigInfo } from "../../../core/settings/config";
 import type { SnykSettings as SnykMenuConfig } from "../../../core/snyk/service";
+import type { SonarSettings } from "../../../core/sonar/definition";
+import { DEFAULT_SONAR_CONFIG } from "../../../core/sonar/types";
 import { testRender } from "../../../testing/render";
 import type { RepoSettings } from "../../app/repo-settings";
 import { AppStateContext, createAppState } from "../../context/state";
@@ -63,12 +65,14 @@ async function renderMenu(height = 60, configInfo?: ConfigInfo) {
     fetchDepth: 20,
     autoRefreshSeconds: 120,
   });
+  const [sonar, setSonar] = createSignal<SonarSettings>({ ...DEFAULT_SONAR_CONFIG });
   /** Each provider's settings, as the app's repository settings hold them: by its settings key. */
   const signals: Record<string, [() => unknown, (next: never) => void]> = {
     github: [github, setGithub],
     jenkins: [jenkins, setJenkins],
     snyk: [snyk, setSnyk],
     openshift: [openshift, setOpenShift],
+    sonar: [sonar, setSonar],
   };
   const providerSettings = {
     of: (definition: { key: string }) => signals[definition.key]?.[0],

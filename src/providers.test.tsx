@@ -385,6 +385,7 @@ test("startup builds the app from the same list: its module, its settings and it
     "jenkins",
     "openshift",
     "snyk",
+    "sonar",
     "fake-ci",
   ]);
   expect(props.providers?.views()).toEqual([
@@ -394,6 +395,7 @@ test("startup builds the app from the same list: its module, its settings and it
     "jenkins",
     "openshift",
     "snyk",
+    "sonar",
     "fake-ci",
   ]);
   expect(props.initialProviderSettings?.fake).toEqual({ enabled: true });

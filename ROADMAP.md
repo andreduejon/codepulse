@@ -24,13 +24,15 @@ What v0.22.0 left open, after the upgrade above:
   narrower Branch column at 90 columns, so a scan's severity counts aren't cut.
 - **Refactoring** with more golden plays first, so `bun run demo:golden` shows that nothing changed.
 
-## v0.23.0 — GitHub pull requests, completed (read-only)
+## v0.23.0 — Sonar provider
+
+- Done: SonarQube Server's analyses on their commits (the quality gate, the four ratings, coverage, what changed since
+  the branch's analysis before), a branch's open issues, and scans still waiting in Sonar's queue.
+- Later: SonarQube Cloud (its organizations), and pull request analyses (SonarQube Server names no commit for them:
+  matched by the pull request's number).
+
+## v0.24.0 — GitHub pull requests, completed (read-only)
 
 - Review state per pull request (approved, changes requested, pending) in its tab and as a mark on its chip.
 - Review comments beside the lines they are about, in the diff dialog.
 - Required checks and whether it can merge, as GitHub reports them.
-
-## v0.24.0 — Sonar provider
-
-- A commit's quality gate and new issues, as Snyk shows its scan: SonarQube and SonarCloud.
-- Analyses exist for branches and pull requests, not for every commit: a commit without one says so.

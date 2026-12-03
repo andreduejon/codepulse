@@ -7,14 +7,16 @@
    Snyk         dev                     ▲ sc     Details                                              esc close                                bf08113  09:30
    GitHub       dev                     ● De                                                                                                   bf08113  09:30
    GitHub       dev                     ● CI     ──────────────────────────────────────────────────────────────                                bf08113  09:30
-   Jenkins      dev                     ● de           Actions             Pull requests             Info                                      bf08113  09:28
-   OpenShift    dev                     ✓ bu     ──────────────────────────────────────────────────────────────                                bf08113  09:27
-   GitHub       main                    ✓ De     Show in GitHub                                                                                3447db9  09:01
-   Jenkins      main                    ✓ ma     Reload commit                                                                                 3447db9  09:00
-   OpenShift    main                    ! Ba     total pull requests                                          2                                64ddc8a  09:00
-   GitHub       docs/readme             ✓ PR     ├─ ▸ PR #124 release: dev into main                   5m ago ◀                                3447db9  09:00
-   OpenShift    main                    ! Un     └─ ▸ PR #125 release: dev into release/1.x            5m ago ◀                                64ddc8a  08:59
+   Sonar        dev                     ● sh           Actions             Pull requests             Info                                      bf08113  09:29
+   Jenkins      dev                     ● de     ──────────────────────────────────────────────────────────────                                bf08113  09:28
+   OpenShift    dev                     ✓ bu     Show in GitHub                                                                                bf08113  09:27
+   GitHub       main                    ✓ De     Reload commit                                                                                 3447db9  09:01
+   Jenkins      main                    ✓ ma     total pull requests                                          2                                3447db9  09:00
+   OpenShift    main                    ! Ba     ├─ ▸ PR #124 release: dev into main                   5m ago ◀                                64ddc8a  09:00
+   GitHub       docs/readme             ✓ PR     └─ ▸ PR #125 release: dev into release/1.x            5m ago ◀                                3447db9  09:00
+   OpenShift    main                    ! Un                                                                                                   64ddc8a  08:59
    GitHub       main                    ✓ CI                                                                                                   3447db9  08:55
+   Sonar        dev                     ✓ sh                                                                                                   e6209dd  08:50
    GitHub       dev                     ○ CI                                                                                                   e6209dd  08:44
    Jenkins      dev                     ○ de                                                                                                   e6209dd  08:43
    OpenShift    main                    ! OO                                                                                                   64ddc8a  08:42
@@ -26,20 +28,18 @@
    Git          main                    docs                                                                        are rounded                3447db9  08:30
    OpenShift    main                    ! Fa                                                                                                   64ddc8a  08:30
    OpenShift    main                    ! Pr                                                                                                   64ddc8a  08:20
+   Sonar        main                    ✗ sh                                                                                                   64ddc8a  07:55
    GitHub       docs/readme             ◀ PR                                                                                                   3447db9  07:30
    Jenkins      main                    ✗ ma                                                                                                   64ddc8a  06:45
    GitHub       feature/dark-mode       ◀ PR                                                                                                   69ddc1f  06:30
    OpenShift    main                    ! Bu                                                                                                   64ddc8a  06:15
    OpenShift    main                    ! Fa                                                                                                   64ddc8a  06:12
    GitHub       experiment/graph-la…    ○ PR                                                                                                   1b1b130  05:30
-   GitHub       feature/payments-re…    ✗ CI                                                                                                   6adc455  04:31
-   GitHub       feature/payments-re…    ◀ PR                                                                        ckoff                      6adc455  04:30
-   Jenkins      feature/payments-re…    ✗ fe                                                                                                   6adc455  03:54
 
   │                                                                         ◀ open  ◀ draft  ✓ merged  ○ closed
   │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                    s show in GitHub · o open · ↑/↓ navigate
-  │   customer-notification-service   shop                                                                           Jenkins   OpenShift   Snyk   52 events
+  │   customer-notification-service   shop                                                                             OpenShift   Snyk   Sonar   57 events
   │
 
                                                                                      tab Git · enter files · o open · esc back · ←/→ switch tab · ↑/↓ navigate
@@ -54,39 +54,39 @@
    Snyk      A · +19                                                                                                                                    09:30
    GitHu                                                                                                                                                09:30
    GitHu     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────     09:30
-   Jenki     Lines (none) → 1–19                                                                                                                        09:28
-   OpenS        1  + /** Prometheus metrics: request counts and durations by route. */                                                                  09:27
-   GitHu        2  + const EXPORTER_VERSION = "^15.1.0";                                                                                                09:01
-   Jenki        3  +                                                                                                                                    09:00
-   OpenS        4  + const requests = new Map<string, { count: number; seconds: number }>();                                                            09:00
-   GitHu        5  +                                                                                                                                    09:00
-   OpenS        6  + export function record(route: string, seconds: number): void {                                                                     08:59
-   GitHu        7  +   const entry = requests.get(route) ?? { count: 0, seconds: 0 };                                                                   08:55
-   GitHu        8  +   entry.count += 1;                                                                                                                08:44
-   Jenki        9  +   entry.seconds += seconds;                                                                                                        08:43
-   OpenS       10  +   requests.set(route, entry);                                                                                                      08:42
-   OpenS       11  + }                                                                                                                                  08:40
-   GitHu       12  +                                                                                                                                    08:40
-   GitHu       13  + export function metrics(): Response {                                                                                              08:40
-   GitHu       14  +   const lines = ["# TYPE http_requests_total counter"];                                                                            08:38
-   OpenS       15  +   for (const [route, { count }] of requests) lines.push(`http_requests_total{route="${route}"} ${count}`);                         08:35
-   Git         16  +   lines.push("# TYPE http_request_seconds_sum counter");                                                                           08:30
-   OpenS       17  +   for (const [route, { seconds }] of requests) lines.push(`http_request_seconds_sum{route="${route}"} ${seconds}`);                08:30
-   OpenS       18  +   return new Response(`${lines.join("\n")}\n`, { headers: { "x-exporter": EXPORTER_VERSION } });                                   08:20
-   GitHu       19  + }                                                                                                                                  07:30
-   Jenki     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────     06:45
+   Sonar     Lines (none) → 1–19                                                                                                                        09:29
+   Jenki        1  + /** Prometheus metrics: request counts and durations by route. */                                                                  09:28
+   OpenS        2  + const EXPORTER_VERSION = "^15.1.0";                                                                                                09:27
+   GitHu        3  +                                                                                                                                    09:01
+   Jenki        4  + const requests = new Map<string, { count: number; seconds: number }>();                                                            09:00
+   OpenS        5  +                                                                                                                                    09:00
+   GitHu        6  + export function record(route: string, seconds: number): void {                                                                     09:00
+   OpenS        7  +   const entry = requests.get(route) ?? { count: 0, seconds: 0 };                                                                   08:59
+   GitHu        8  +   entry.count += 1;                                                                                                                08:55
+   Sonar        9  +   entry.seconds += seconds;                                                                                                        08:50
+   GitHu       10  +   requests.set(route, entry);                                                                                                      08:44
+   Jenki       11  + }                                                                                                                                  08:43
+   OpenS       12  +                                                                                                                                    08:42
+   OpenS       13  + export function metrics(): Response {                                                                                              08:40
+   GitHu       14  +   const lines = ["# TYPE http_requests_total counter"];                                                                            08:40
+   GitHu       15  +   for (const [route, { count }] of requests) lines.push(`http_requests_total{route="${route}"} ${count}`);                         08:40
+   GitHu       16  +   lines.push("# TYPE http_request_seconds_sum counter");                                                                           08:38
+   OpenS       17  +   for (const [route, { seconds }] of requests) lines.push(`http_request_seconds_sum{route="${route}"} ${seconds}`);                08:35
+   Git         18  +   return new Response(`${lines.join("\n")}\n`, { headers: { "x-exporter": EXPORTER_VERSION } });                                   08:30
+   OpenS       19  + }                                                                                                                                  08:30
+   OpenS     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────     08:20
+   Sonar                                                                                                                                                07:55
+   GitHu                                                                                                                                                07:30
+   Jenki                                                                                                                                                06:45
    GitHu                                                                                                                                                06:30
    OpenS                                                                                                                                                06:15
    OpenS                                                                                                                                                06:12
    GitHu                                                                                                                                                05:30
-   GitHu                                                                                                                                                04:31
-   GitHu                                                                                                                                                04:30
-   Jenki                                                                                                                                                03:54
 
   │
   │   Da                                                                       ← previous file · → next file · b blame · v file · c view · w nowrap     nly
   │
-  │   customer-notification-service   shop   shop-web                                                 Git   GitHub   Jenkins   OpenShift   Snyk   52 events
+  │   customer-notification-service   shop   shop-web                                         Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   57 events
   │
 
                                                                                           tab Git · enter view diff · esc back · ←/→ switch tab · ↑/↓ navigate
@@ -101,39 +101,39 @@
    Snyk         dev                     ▲ sc     Details                                              esc close                                bf08113  09:30
    GitHub       dev                     ● De                                                                                                   bf08113  09:30
    GitHub       dev                     ● CI     ──────────────────────────────────────────────────────────────                                bf08113  09:30
-   Jenkins      dev                     ● de           Actions             Pull requests             Info                                      bf08113  09:28
-   OpenShift    dev                     ✓ bu     ──────────────────────────────────────────────────────────────                                bf08113  09:27
-   GitHub       main                    ✓ De     Show in GitHub                                                                                3447db9  09:01
-   Jenkins      main                    ✓ ma     Reload commit                                                                                 3447db9  09:00
-   OpenShift    main                    ! Ba     total pull requests                                          2                                64ddc8a  09:00
-   GitHub       docs/readme             ✓ PR     ├─ ▾ PR #124 release: dev into main                   5m ago ◀                                3447db9  09:00
-   OpenShift    main                    ! Un     │  ├─ dev → main                                                                              64ddc8a  08:59
-   GitHub       main                    ✓ CI     │  ├─ @ana-lima                                                                               3447db9  08:55
-   GitHub       dev                     ○ CI     │  └─ ▾ src/                                                                                  e6209dd  08:44
-   Jenkins      dev                     ○ de     │     ├─ ▾ api/                                                                               e6209dd  08:43
-   OpenShift    main                    ! OO     │     │  ├─ health.ts                                 A +14 -0                                64ddc8a  08:42
-   OpenShift    main                    ✓ bu     │     │  └─ metrics.ts                                A +19 -0                                3447db9  08:40
-   GitHub       dev                     ◀ PR     │     └─ index.ts                                     M  +5 -0                                bf08113  08:40
-   GitHub       dev                     ◀ PR     └─ ▸ PR #125 release: dev into release/1.x            5m ago ◀                                bf08113  08:40
+   Sonar        dev                     ● sh           Actions             Pull requests             Info                                      bf08113  09:29
+   Jenkins      dev                     ● de     ──────────────────────────────────────────────────────────────                                bf08113  09:28
+   OpenShift    dev                     ✓ bu     Show in GitHub                                                                                bf08113  09:27
+   GitHub       main                    ✓ De     Reload commit                                                                                 3447db9  09:01
+   Jenkins      main                    ✓ ma     total pull requests                                          2                                3447db9  09:00
+   OpenShift    main                    ! Ba     ├─ ▾ PR #124 release: dev into main                   5m ago ◀                                64ddc8a  09:00
+   GitHub       docs/readme             ✓ PR     │  ├─ dev → main                                                                              3447db9  09:00
+   OpenShift    main                    ! Un     │  ├─ @ana-lima                                                                               64ddc8a  08:59
+   GitHub       main                    ✓ CI     │  └─ ▾ src/                                                                                  3447db9  08:55
+   Sonar        dev                     ✓ sh     │     ├─ ▾ api/                                                                               e6209dd  08:50
+   GitHub       dev                     ○ CI     │     │  ├─ health.ts                                 A +14 -0                                e6209dd  08:44
+   Jenkins      dev                     ○ de     │     │  └─ metrics.ts                                A +19 -0                                e6209dd  08:43
+   OpenShift    main                    ! OO     │     └─ index.ts                                     M  +5 -0                                64ddc8a  08:42
+   OpenShift    main                    ✓ bu     └─ ▸ PR #125 release: dev into release/1.x            5m ago ◀                                3447db9  08:40
+   GitHub       dev                     ◀ PR                                                                                                   bf08113  08:40
+   GitHub       dev                     ◀ PR                                                                                                   bf08113  08:40
    GitHub       main                    ✗ CI                                                                                                   64ddc8a  08:38
    OpenShift    main                    ! Ba                                                                                                   64ddc8a  08:35
    Git          main                    docs                                                                        are rounded                3447db9  08:30
    OpenShift    main                    ! Fa                                                                                                   64ddc8a  08:30
    OpenShift    main                    ! Pr                                                                                                   64ddc8a  08:20
+   Sonar        main                    ✗ sh                                                                                                   64ddc8a  07:55
    GitHub       docs/readme             ◀ PR                                                                                                   3447db9  07:30
    Jenkins      main                    ✗ ma                                                                                                   64ddc8a  06:45
    GitHub       feature/dark-mode       ◀ PR                                                                                                   69ddc1f  06:30
    OpenShift    main                    ! Bu                                                                                                   64ddc8a  06:15
    OpenShift    main                    ! Fa                                                                                                   64ddc8a  06:12
    GitHub       experiment/graph-la…    ○ PR                                                                                                   1b1b130  05:30
-   GitHub       feature/payments-re…    ✗ CI                                                                                                   6adc455  04:31
-   GitHub       feature/payments-re…    ◀ PR                                                                        ckoff                      6adc455  04:30
-   Jenkins      feature/payments-re…    ✗ fe                                                                                                   6adc455  03:54
 
   │                                                                         ◀ open  ◀ draft  ✓ merged  ○ closed
   │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                    s show in GitHub · o open · ↑/↓ navigate
-  │   customer-notification-service   shop                                                                           Jenkins   OpenShift   Snyk   52 events
+  │   customer-notification-service   shop                                                                             OpenShift   Snyk   Sonar   57 events
   │
 
                                                                                   tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate

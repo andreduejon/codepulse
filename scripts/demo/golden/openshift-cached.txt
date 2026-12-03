@@ -37,7 +37,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                         ·······          ·······               ├─ ▾ ProgressDeadlineExceeded                       1
                                                                                                                                                  │  └─ shop-api                                40m ago
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
@@ -225,7 +225,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                         ·······          ·······               │  └─ shop-api-7d9f8                          30m ago
                                                                                                                                                  ├─ ▾ ProgressDeadlineExceeded                       1
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │

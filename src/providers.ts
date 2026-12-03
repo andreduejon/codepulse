@@ -8,6 +8,7 @@ import { githubAdapters } from "./adapters/github/adapters";
 import { jenkinsAdapters } from "./adapters/jenkins/adapters";
 import { openShiftAdapters } from "./adapters/openshift/adapters";
 import { snykAdapters } from "./adapters/snyk/adapters";
+import { sonarAdapters } from "./adapters/sonar/adapters";
 import { createProviderSet, type ProviderDefinition, type ProviderSet, providerEntry } from "./core/provider-set";
 import type { SettingsSection } from "./core/settings/provider-section";
 import { githubModule } from "./tui/providers/github-actions/module";
@@ -15,6 +16,7 @@ import { jenkinsModule } from "./tui/providers/jenkins/module";
 import type { AnyProviderModule, ProviderModule } from "./tui/providers/module";
 import { openShiftModule } from "./tui/providers/openshift/module";
 import { snykModule } from "./tui/providers/snyk/module";
+import { sonarModule } from "./tui/providers/sonar/module";
 
 /** Where the caches live: the user's cache folder and the process's registry unless given. */
 export interface CacheOptions {
@@ -48,6 +50,7 @@ export const builtInProviders: readonly ProviderPlugin[] = [
   providerPlugin(jenkinsModule, ({ cacheRoot, registry }) => jenkinsAdapters(cacheRoot, registry)),
   providerPlugin(openShiftModule, ({ cacheRoot, registry }) => openShiftAdapters(cacheRoot, registry)),
   providerPlugin(snykModule, ({ cacheRoot, registry }) => snykAdapters(cacheRoot, registry)),
+  providerPlugin(sonarModule, ({ cacheRoot, registry }) => sonarAdapters(cacheRoot, registry)),
 ];
 
 /** The terminal modules of these providers, in their order. */

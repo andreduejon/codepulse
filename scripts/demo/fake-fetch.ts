@@ -32,6 +32,7 @@ import {
   openShiftWorld,
   resourceVersion,
 } from "./scenario";
+import { SONAR_SERVER, sonarAnswer } from "./sonar";
 
 const state = loadDemoState();
 let phase = currentPhase();
@@ -680,12 +681,18 @@ async function route(url: URL, method: string, body: string, signal: AbortSignal
         ? "jenkins"
         : origin === new URL(OPENSHIFT_SERVER).origin
           ? "openshift"
-          : null;
+          : origin === SONAR_SERVER
+            ? "sonar"
+            : null;
   if (!provider) return notFound();
   const failed = failure(provider, signal);
   if (failed) return failed;
   if (provider === "github") return github(url, method, body);
   if (provider === "jenkins") return jenkins(url);
+  if (provider === "sonar") {
+    const answer = sonarAnswer(url, state, phase, isEmpty("sonar"));
+    return answer === null ? json({ errors: [{ msg: "Not found" }] }, 404) : json(answer);
+  }
   return openshift(url, signal);
 }
 

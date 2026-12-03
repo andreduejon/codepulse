@@ -49,6 +49,8 @@ import {
   REMOTES_ENV,
 } from "./scenario";
 
+import { SONAR_PROJECT, SONAR_SERVER } from "./sonar";
+
 const here = import.meta.dir;
 
 export const TOKEN_ENV = {
@@ -56,6 +58,7 @@ export const TOKEN_ENV = {
   jenkins: "JENKINS_TOKEN",
   openshift: "OPENSHIFT_TOKEN",
   snyk: "SNYK_TOKEN",
+  sonar: "SONAR_TOKEN",
 } as const;
 
 export interface DemoWorld {
@@ -391,6 +394,12 @@ function fillWorld(root: string, options: DemoOptions, now: number): DemoWorld {
     },
     // Branch tips scan by themselves when the Snyk view opens; other commits wait for Scan commit.
     snyk: { enabled: enabled("snyk"), tokenEnvVar: TOKEN_ENV.snyk, autoScanBranches: ["main", "dev"] },
+    sonar: {
+      enabled: enabled("sonar"),
+      url: SONAR_SERVER,
+      tokenEnvVar: TOKEN_ENV.sonar,
+      projects: [{ ...SONAR_PROJECT }],
+    },
   };
   const common = { group: "demo", autoFetchSeconds, ...(options.theme ? { theme: options.theme } : {}) };
   // The app looks a repository up under the folder Git names, which on Windows can be spelled other than the one here
