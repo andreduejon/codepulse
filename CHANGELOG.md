@@ -15,6 +15,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The Dashboard's provider and branch names stand under their headers, and
+  each day's divider starts where the header's rule does, one column left.
 - One ellipsis everywhere: busy text and placeholders end in `…` like cut
   text, not `...` (`fetching runs…`, `Enter namespace…`).
 - A calmer Dashboard: only what needs someone keeps its color on every row (a
