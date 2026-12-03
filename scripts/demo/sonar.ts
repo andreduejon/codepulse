@@ -41,6 +41,8 @@ function branches(state: DemoState): Record<string, DemoAnalysis[]> {
     software_quality_reliability_rating: String(reliability),
     software_quality_maintainability_rating: "1.0",
     security_review_rating: "3.0",
+    // Two hotspots to review on every branch: what keeps the hotspots' rating at C.
+    security_hotspots: "2",
     coverage: String(coverage),
     duplicated_lines_density: "2.4",
     software_quality_security_issues: "0",

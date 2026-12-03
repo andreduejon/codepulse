@@ -89,17 +89,29 @@ export function analysisLines(analysis: SonarAnalysis): Line[] {
       value: sonarPercentText(measures.duplication) ?? "",
       change: sonarChange("duplication", measures.duplication, previous?.duplication),
     });
-  const issues = Object.values(measures.issues);
-  if (issues.length > 0) {
-    const total = (counts: typeof measures.issues | undefined) =>
-      counts && Object.keys(counts).length > 0 ? Object.values(counts).reduce((sum, count) => sum + count, 0) : null;
+  // Open issues are of the three software qualities; the hotspots to review are a count of their own.
+  const total = (counts: typeof measures.issues | undefined) => {
+    const values = (["security", "reliability", "maintainability"] as const).flatMap(quality =>
+      counts?.[quality] === undefined ? [] : [counts[quality] as number],
+    );
+    return values.length > 0 ? values.reduce((sum, count) => sum + count, 0) : null;
+  };
+  const open = total(measures.issues);
+  if (open !== null)
     lines.push({
       kind: "measure",
       label: "Open issues",
-      value: String(total(measures.issues)),
-      change: sonarChange("count", total(measures.issues), total(previous?.issues)),
+      value: String(open),
+      change: sonarChange("count", open, total(previous?.issues)),
     });
-  }
+  const hotspots = measures.issues.hotspots;
+  if (hotspots !== undefined)
+    lines.push({
+      kind: "measure",
+      label: "Hotspots to review",
+      value: String(hotspots),
+      change: sonarChange("count", hotspots, previous?.issues.hotspots),
+    });
   if (analysis.conditions.length > 0) {
     lines.push({ kind: "conditions" });
     for (const condition of analysis.conditions) lines.push({ kind: "condition", condition });

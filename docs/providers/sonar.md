@@ -54,9 +54,12 @@ its analysis here.
 
 ## The Sonar view
 
-- **Quality**: badges for the gate (`✓` passed, `✗` failed) and the four
-  ratings (A green to E red). Under the mouse each is named in full. A click
-  opens the Quality gate tab, where the coverage is.
+- **Quality**: badges for the gate (`✓` passed, `✗` failed), then for each
+  software quality its letter and how many issues it has open, and the
+  security hotspots still to review: `S0 R16 M80 H3`. Each is in its rating's
+  color (A green to E red). Under the mouse a badge says its rating and its
+  count (`Reliability C · 16 open issues`). A click opens the Quality gate tab,
+  where the coverage is.
 - **Last analysis**: when the commit was last analysed, or `queued` while its
   scan waits in Sonar's queue. Under the mouse, the full date.
 

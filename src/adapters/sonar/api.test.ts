@@ -120,6 +120,7 @@ test("measures over time, by each analysis's date: ratings as letters, coverage 
           metric: "software_quality_maintainability_issues",
           history: [{ date: "2026-12-02T12:07:18+0000", value: "2326" }],
         },
+        { metric: "security_hotspots", history: [{ date: "2026-12-02T12:07:18+0000", value: "3" }] },
         // A metric without a value at that analysis.
         { metric: "software_quality_maintainability_rating", history: [{ date: "2026-12-02T12:07:18+0000" }] },
       ],
@@ -130,7 +131,7 @@ test("measures over time, by each analysis's date: ratings as letters, coverage 
     ratings: { security: "C", reliability: "D", hotspots: "E" },
     coverage: 84.6,
     duplication: 4.5,
-    issues: { maintainability: 2326 },
+    issues: { maintainability: 2326, hotspots: 3 },
   });
   expect(measures.get("2026-12-01T13:11:19+0000")?.ratings).toEqual({ security: "A" });
 });

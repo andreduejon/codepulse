@@ -7,7 +7,8 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - A Sonar provider for SonarQube Server: each analysis on its commit, with its
-  quality gate and the four ratings as badges in the Sonar view; a Quality
+  quality gate and, for each software quality, its open issues as badges in
+  its rating's color (`S0 R16 M80 H3`) in the Sonar view; a Quality
   gate tab with what each measure was (the coverage among them), what
   changed since the branch's analysis before, and the gate's conditions; an
   Issues tab with a branch's open issues, worst first. A scan still waiting in

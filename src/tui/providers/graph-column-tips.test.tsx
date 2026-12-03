@@ -144,7 +144,7 @@ test("a count column a click opens shows it under the mouse, 20% lighter; one th
   expect(plain.after).toEqual(plain.before);
 });
 
-test("each of Sonar's badges names what it is: the gate, then each rating by its full name", async () => {
+test("each of Sonar's badges says what it is: the gate, then each quality's open issues with its rating", async () => {
   const data = {
     sha: SHA,
     queued: [],
@@ -153,17 +153,23 @@ test("each of Sonar's badges names what it is: the gate, then each rating by its
         key: "an-1",
         gate: "failed",
         date: AT,
-        measures: { ratings: { security: "A", reliability: "C", maintainability: "A", hotspots: "E" } },
+        measures: {
+          ratings: { security: "A", reliability: "C", maintainability: "A", hotspots: "E" },
+          issues: { security: 0, reliability: 16, maintainability: 1, hotspots: 3 },
+        },
       },
     ],
   } as unknown as SonarCommitData;
   const { setup, hover } = await cells(sonarGraphColumns({ getCommitData: () => data }), undefined);
   try {
+    const line = setup.captureCharFrame().split("\n")[0] ?? "";
+    expect(line).toContain(" ✗   S0   R16   M1   H3 ");
     expect(await hover(" ✗ ")).toContain(" quality gate failed ");
-    const reliability = await hover(" C ");
-    expect(reliability).toContain(" Reliability C ");
+    const reliability = await hover(" R16 ");
+    expect(reliability).toContain(" Reliability C · 16 open issues ");
     expect(reliability).not.toContain("Security A");
-    expect(await hover(" E ")).toContain(" Security hotspots reviewed E ");
+    expect(await hover(" M1 ")).toContain(" Maintainability A · 1 open issue ");
+    expect(await hover(" H3 ")).toContain(" Security hotspots reviewed E · 3 to review ");
   } finally {
     await setup.dispose();
   }

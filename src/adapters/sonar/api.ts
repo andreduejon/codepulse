@@ -158,6 +158,8 @@ const ISSUE_METRICS = {
   security: "software_quality_security_issues",
   reliability: "software_quality_reliability_issues",
   maintainability: "software_quality_maintainability_issues",
+  // The hotspots still to review, beside their rating (how many were reviewed).
+  hotspots: "security_hotspots",
 } as const;
 const METRICS = [
   ...Object.values(RATING_METRICS),

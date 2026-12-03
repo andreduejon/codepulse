@@ -18,6 +18,7 @@ import type { ProviderCacheLimit } from "../provider-settings";
 import { providerError, providerIdle, providerLoading, providerUnavailable } from "../provider-status";
 import { collectTopSHAs } from "../sha-selection";
 import { SONAR_BANNER } from "./banner";
+import { shownAnalysis, sonarBadgeCounts } from "./commit-data";
 import { mergeSonarAnalyses, type SonarCacheEntry } from "./merge";
 import { queuedCommit } from "./queue";
 import type {
@@ -209,6 +210,8 @@ export function createSonarService(ports: SonarServicePorts) {
         runningCount: data.queued.length,
         latestRunAt: newest?.date ?? data.queued[0]?.submittedAt ?? "",
         latestStatus: badge,
+        // What its badges count: the column is as wide as the widest row's.
+        counts: sonarBadgeCounts(shownAnalysis(data)),
       });
     }
     app.setBadges(badges);

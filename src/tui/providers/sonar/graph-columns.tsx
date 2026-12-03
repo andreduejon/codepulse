@@ -1,14 +1,18 @@
 /**
- * The Sonar view's columns: a commit's quality as badges (its gate's mark, then the four ratings, each in its color)
- * and its last analysis, or that its scan waits in Sonar's queue. Under the mouse the badges name each in full.
+ * The Sonar view's columns: a commit's quality as badges (its gate's mark, then each software quality's open issues
+ * and the hotspots to review, `S0 R16 M80 H3`, each in its rating's color) and its last analysis, or that its scan
+ * waits in Sonar's queue. Under the mouse a badge says its rating and its count in words.
  */
 import type { MouseEvent } from "@opentui/core";
+import type { GraphBadge } from "../../../core/provider-model";
+import { shownAnalysis } from "../../../core/sonar/commit-data";
 import { SONAR_ID } from "../../../core/sonar/id";
 import {
   SONAR_RATING_KINDS,
   SONAR_RATING_NAMES,
   type SonarAnalysis,
   type SonarCommitData,
+  type SonarRatingKind,
 } from "../../../core/sonar/types";
 import { useHoverTip } from "../../components/hover-tip";
 import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
@@ -20,18 +24,31 @@ import type { ProviderGraphColumns } from "../module";
 import { chipsWidth, providerTextColor, type StatusChip, StatusChips } from "../shared/status-chips";
 import { ratingColor } from "./colors";
 
-/** The gate's badge and the four ratings' (` ✓ `, ` A `), and the column's padding. */
-export const QUALITY_COL_WIDTH = chipsWidth(["✓", "A", "A", "A", "A"]) + 2;
+/** Each badge's letter: the software quality, or the hotspots, it counts. */
+const LETTERS = { security: "S", reliability: "R", maintainability: "M", hotspots: "H" } as const;
 
-/** The analysis a row shows: the newest, but a failed gate first (another project's on the same commit). */
-export function shownAnalysis(data: SonarCommitData | null): SonarAnalysis | null {
-  const analyses = data?.analyses ?? [];
-  return analyses.find(analysis => analysis.gate === "failed") ?? analyses[0] ?? null;
+/** What a count counts, in words: `16 open issues`, `3 to review`. */
+const countWords = (kind: SonarRatingKind, count: number) =>
+  kind === "hotspots" ? `${count} to review` : `${count} open ${count === 1 ? "issue" : "issues"}`;
+
+/** A row's badge texts: the gate's mark, then each letter with its count (`R16`). */
+export function qualityTexts(counts: Readonly<Record<string, number>> | undefined): string[] {
+  return ["✓", ...SONAR_RATING_KINDS.map(kind => `${LETTERS[kind]}${counts?.[kind] ?? ""}`)];
+}
+
+/** The column: as wide as the widest row's badges (one count at least), and its padding. */
+export function qualityColumnWidth(badges: Iterable<GraphBadge>): number {
+  let width = chipsWidth(qualityTexts({ security: 0, reliability: 0, maintainability: 0, hotspots: 0 }));
+  for (const badge of badges) width = Math.max(width, chipsWidth(qualityTexts(badge.counts)));
+  return width + 2;
 }
 
 const GATE_TIPS = { passed: "quality gate passed", failed: "quality gate failed", none: "no quality gate" } as const;
 
-/** The gate's badge, then each rating's: what the column draws for an analysis. */
+/**
+ * The gate's badge, then each software quality's (and the hotspots'): its letter and how many it has open, in its
+ * rating's color. Under the mouse, the rating and the count in words.
+ */
 export function qualityChips(theme: Theme, analysis: SonarAnalysis): StatusChip[] {
   const gate: StatusChip = {
     text: analysis.gate === "failed" ? "✗" : analysis.gate === "passed" ? "✓" : "·",
@@ -48,11 +65,13 @@ export function qualityChips(theme: Theme, analysis: SonarAnalysis): StatusChip[
     gate,
     ...SONAR_RATING_KINDS.map(kind => {
       const rating = analysis.measures.ratings[kind];
+      const count = analysis.measures.issues[kind];
+      const name = `${SONAR_RATING_NAMES[kind]} ${rating ?? "not rated"}`;
       return {
-        text: rating ?? "-",
+        text: `${LETTERS[kind]}${count ?? ""}`,
         fg: rating ? theme.background : theme.foregroundMuted,
         bg: rating ? ratingColor(theme, rating) : theme.backgroundElementActive,
-        tip: `${SONAR_RATING_NAMES[kind]} ${rating ?? "not rated"}`,
+        tip: count === undefined ? name : `${name} · ${countWords(kind, count)}`,
       };
     }),
   ];
@@ -138,7 +157,7 @@ export function sonarGraphColumns(sonar: {
   getCommitData: (sha: string) => SonarCommitData | null;
 }): ProviderGraphColumns {
   return {
-    widths: cachedWidths(() => ({ first: QUALITY_COL_WIDTH, second: DATE_COL_WIDTH })),
+    widths: cachedWidths(badges => ({ first: qualityColumnWidth(badges.values()), second: DATE_COL_WIDTH })),
     Headers: SonarColumnHeaders,
     // A click on an analysed commit's badges opens the Quality gate tab; the date only selects the row.
     opens: sha => [(sonar.getCommitData(sha)?.analyses.length ?? 0) > 0 ? SONAR_ID : undefined, undefined],

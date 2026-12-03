@@ -72,8 +72,8 @@ export interface SonarMeasures {
   /** Percent, or null when not measured. */
   coverage: number | null;
   duplication: number | null;
-  /** Open issues by software quality. */
-  issues: Partial<Record<"security" | "reliability" | "maintainability", number>>;
+  /** Open issues by software quality; for `hotspots`, the security hotspots still to review. */
+  issues: Partial<Record<SonarRatingKind, number>>;
 }
 
 export interface SonarAnalysis {
