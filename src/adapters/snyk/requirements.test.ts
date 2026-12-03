@@ -81,8 +81,13 @@ test("Java as Maven and Gradle find it: JAVA_HOME first, then PATH", async () =>
   const windows = machine({}, { JAVA_HOME: "C:\\jdk17" });
   windows.platform = "win32";
   windows.exists = path => path === "C:\\jdk17\\bin\\java.exe";
-  expect(await check("java", [], windows)).toMatchObject({ found: true });
-  expect(windows.ran[0]).toEqual(["C:\\jdk17\\bin\\java.exe", "-version"]);
+  const asked: string[][] = [];
+  windows.run = async command => {
+    asked.push(command);
+    return { exitCode: 0, stdout: "", stderr: 'openjdk version "17.0.2"' };
+  };
+  expect(await check("java", [], windows)).toEqual({ found: true, version: "java 17.0.2" });
+  expect(asked[0]).toEqual(["C:\\jdk17\\bin\\java.exe", "-version"]);
 });
 
 test("pnpm and npm, each on its own, started by name as the override hints start them (a Windows shim too)", async () => {
