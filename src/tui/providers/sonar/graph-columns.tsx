@@ -201,7 +201,7 @@ export function sonarGraphColumns(sonar: {
   return {
     widths: cachedWidths(badges => ({ first: qualityColumnWidth(badges.values()), second: DATE_COL_WIDTH })),
     Headers: SonarColumnHeaders,
-    // A click on an analysed commit's badges opens the Quality gate tab; the date only selects the row.
+    // A click on an analysed commit's badges opens the Quality tab; the date only selects the row.
     opens: sha => [(sonar.getCommitData(sha)?.analyses.length ?? 0) > 0 ? SONAR_ID : undefined, undefined],
     Cells: props => (
       <>

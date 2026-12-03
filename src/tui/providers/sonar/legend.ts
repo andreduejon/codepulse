@@ -14,6 +14,9 @@ export const SONAR_GATE_LEGEND: LegendItem[] = [
   ],
 ];
 
+/** A scan still waiting in Sonar's queue. */
+export const SONAR_QUEUED_LEGEND: LegendItem[] = [[[["●", theme => statusColor(theme, "running")]], "queued in Sonar"]];
+
 /** An issue's triangle in its severity's color, worst first: a blocker in Snyk's critical. */
 export const SONAR_ISSUES_LEGEND: LegendItem[] = SONAR_SEVERITIES.map(severity => [
   [["▲", theme => sonarSeverityColor(theme, severity)]],

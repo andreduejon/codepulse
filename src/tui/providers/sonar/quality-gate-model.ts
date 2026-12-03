@@ -1,5 +1,5 @@
 /**
- * The Quality gate tab's tree and its JSON: each project's and branch's newest analysis of the commit, its gate's
+ * The Quality tab's tree and its JSON: each project's and branch's newest analysis of the commit, its gate's
  * conditions and what it measured (with what changed since the analysis before), and the earlier analyses of the same
  * commit folded below it. A scan still waiting in Sonar's queue comes first.
  */
@@ -24,7 +24,8 @@ export type GateLine =
   | { kind: "queued"; scan: SonarQueuedScan }
   | { kind: "analysis"; analysis: SonarAnalysis; earlier: boolean }
   | { kind: "conditions"; failed: number; total: number }
-  | { kind: "condition"; condition: SonarCondition }
+  /** `widths`: its group's value and rule columns, so they stand in columns. */
+  | { kind: "condition"; condition: SonarCondition; widths: { value: number; rule: number } }
   | { kind: "measures"; compared: boolean }
   | {
       kind: "measure";
@@ -91,6 +92,10 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
 /** An analysis's node: its conditions (failed ones open) and its measures, and the earlier ones of its branch. */
 function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]): TreeNode<GateLine> {
   const failed = analysis.conditions.filter(condition => !condition.passed).length;
+  const widths = {
+    value: Math.max(0, ...analysis.conditions.map(c => sonarConditionValue(c.metric, c.actual).length)),
+    rule: Math.max(0, ...analysis.conditions.map(c => sonarConditionRule(c).length)),
+  };
   const measures = measureLines(analysis);
   const children: TreeNode<GateLine>[] = [];
   if (analysis.conditions.length > 0)
@@ -100,7 +105,7 @@ function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]
       open: true,
       children: analysis.conditions.map(condition => ({
         key: `${analysis.key}:condition:${condition.metric}`,
-        value: { kind: "condition", condition },
+        value: { kind: "condition", condition, widths },
       })),
     });
   if (measures.length > 0)

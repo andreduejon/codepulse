@@ -1,5 +1,5 @@
 /**
- * Sonar's Quality gate tab, a tree as the other tabs' are: a scan still waiting in Sonar's queue, then each project's
+ * Sonar's Quality tab, a tree as the other tabs' are: a scan still waiting in Sonar's queue, then each project's
  * and branch's newest analysis of the commit, with its gate's conditions and what it measured (and what changed since
  * the analysis before), and the earlier analyses of the commit folded below. `Copy analysis as JSON` copies it all, for
  * a reader or an LLM. `o` on an analysis opens it on the server.
@@ -8,7 +8,7 @@
 import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { sonarConditionName, sonarConditionRule, sonarConditionValue } from "../../../core/sonar/conditions";
-import type { SonarCommitData } from "../../../core/sonar/types";
+import type { SonarCommitData, SonarGate } from "../../../core/sonar/types";
 import type { DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
 import { useClipboard } from "../../hooks/use-clipboard";
@@ -17,6 +17,7 @@ import { BUSY } from "../../utils/busy-text";
 import { formatRelativeDate } from "../../utils/date";
 import { useDetailTree } from "../shared/detail-tree";
 import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
+import { statusColor } from "../shared/status";
 import { TabControlRow, useTabRows } from "../shared/tab-controls";
 import { ratingColor } from "./colors";
 import { type GateLine, qualityGateJson, qualityGateTree } from "./quality-gate-model";
@@ -49,7 +50,6 @@ export interface SonarQualityGateTabProps {
 
 const RELOAD = "reload";
 const COPY = "copyJson";
-const GATE_WORD = { passed: "passed", failed: "failed", none: "no quality gate" } as const;
 
 /** What the tab keeps per commit: the nodes opened or closed against their default. */
 interface GateMemory {
@@ -145,8 +145,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   });
 
   const muted = () => t().foregroundMuted;
-  const gateColor = (gate: keyof typeof GATE_WORD) =>
-    gate === "failed" ? t().error : gate === "passed" ? t().success : muted();
+  const gateColor = (gate: SonarGate) => (gate === "failed" ? t().error : gate === "passed" ? t().success : muted());
   const text = (value: string, fg: string) => (
     <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={fg}>
       {value}
@@ -159,7 +158,13 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
       case "queued":
         return {
           label: `${line.scan.projectName} · ${line.scan.branch}`,
-          right: text(` queued in Sonar since ${formatRelativeDate(line.scan.submittedAt)}`, muted()),
+          // As a running build's: when, then its mark on the right.
+          right: (
+            <>
+              {text(` queued ${formatRelativeDate(line.scan.submittedAt)}`, muted())}
+              {text(" ●", statusColor(t(), "running"))}
+            </>
+          ),
         };
       case "analysis": {
         const { analysis } = line;
@@ -171,10 +176,11 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
               ? `${analysis.projectName} · ${analysis.branch}`
               : analysis.projectName,
           labelColor: props.target === analysis.key && props.targetColor ? props.targetColor : undefined,
+          // As a run's: when, then how its gate ended as its mark on the right (the legend names it).
           right: (
             <>
-              {text(` ${mark} ${GATE_WORD[analysis.gate]}`, gateColor(analysis.gate))}
-              {line.earlier ? null : text(`  ${formatRelativeDate(analysis.date)}`, muted())}
+              {line.earlier ? null : text(` ${formatRelativeDate(analysis.date)}`, muted())}
+              {text(` ${mark}`, gateColor(analysis.gate))}
             </>
           ),
         };
@@ -189,16 +195,17 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         };
       case "condition": {
         const { condition } = line;
+        // A status, as a job's or a step's: its mark on the right, after what was measured and what the gate asks.
         return {
-          lead: text(condition.passed ? "✓ " : "✗ ", condition.passed ? t().success : t().error),
           label: sonarConditionName(condition.metric),
           right: (
             <>
               {text(
-                ` ${sonarConditionValue(condition.metric, condition.actual)}`,
+                ` ${sonarConditionValue(condition.metric, condition.actual).padStart(line.widths.value)}`,
                 condition.passed ? t().foreground : t().error,
               )}
-              {text(`  ${sonarConditionRule(condition)}`, muted())}
+              {text(`  ${sonarConditionRule(condition).padEnd(line.widths.rule)}`, muted())}
+              {text(condition.passed ? " ✓" : " ✗", condition.passed ? t().success : t().error)}
             </>
           ),
         };
@@ -271,7 +278,6 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
               mouseEnabled={props.mouseEnabled}
               label={view().label}
               labelColor={view().labelColor}
-              lead={view().lead}
               right={view().right}
             />
           );

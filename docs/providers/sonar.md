@@ -71,7 +71,7 @@ show from the cache: a project forgotten goes with its badges.
   color (A green to E red). Under the mouse a badge names what it is, and below
   it says its rating, its count and how that moved since the branch's analysis
   before (`rated C · 11 open issues · 2 more than before`). The gate's says how
-  it ended, of how many conditions. A click opens the Quality gate tab,
+  it ended, of how many conditions. A click opens the Quality tab,
   where the coverage is.
 - **Last analysis**: when the commit was last analysed, or `queued` while its
   scan waits in Sonar's queue. Under the mouse, the full date.
@@ -79,21 +79,46 @@ show from the cache: a project forgotten goes with its badges.
 A commit analysed by several projects shows the failed one first, else the
 newest.
 
-## Quality gate tab
+## Quality tab
 
-Each of the commit's analyses: its project and branch, how the gate ended and
-when. Below it, what it measured over the whole code (the ratings, coverage,
-duplication and open issues), each with an arrow when it changed since the
-branch's analysis before: `▲` up, `▼` down, green when that is better (more
-coverage, fewer issues, a rating nearer A), red when worse. Then the gate's
-conditions: each measure on new code, what the analysis measured and what the
-gate asks (`at least 80%`, `at most 0`). `o` on an analysis opens it on the
-server.
+A tree, as the other tabs': **Reload commit**, **Copy analysis as JSON**, then a
+scan still waiting in Sonar's queue (`queued 3h ago ●`) and each project's and
+branch's newest analysis of the commit, with when it was analysed and how its
+gate ended as its mark on the right (`1h ago ✗`).
+
+- **Conditions** (`2 of 3 failed`): each measure the gate asks about on new
+  code, what the analysis measured and what the gate asks (`at least 80%`,
+  `at most 0`), and its mark on the right.
+- **Measures** (`vs the analysis before`): the four ratings with their open
+  issues or hotspots to review, the coverage and the duplication. A value that
+  changed since the branch's analysis before has an arrow, `▲` up or `▼` down,
+  green when that is better (more coverage, fewer issues, a rating nearer A),
+  red when worse, and its count says by how many (`11 open · 1 more`).
+- **Earlier analyses of this commit**, closed: the commit analysed again (a
+  scan run twice, a gate changed), each with its mark.
+
+Copy analysis as JSON copies the commit's analyses, their conditions in words,
+their measures and the ones before, for a reader or an LLM. `o` on an analysis
+opens it on the server.
 
 ## Issues tab
 
-The open issues of each analysis, worst first: the triangle in its severity's
-color (blocker, high, medium, low, info), the message, and its file and line.
+Shaped as Snyk's Vulnerabilities: **Reload commit**, **Copy issues as JSON**,
+**Group by** (severity, quality, file) and a filter, then the open issues of
+each analysis (each project's node of its own when the commit has several).
+
+- **By severity**, worst first: each severity with its count, the triangle of
+  each issue in its color (blocker, high, medium, low, info). **By quality**:
+  Security, Reliability, Maintainability. **By file**: the files with the most
+  issues first, each closed until opened.
+- An issue opens to its file and line (the file's name first, its folder after
+  it; Enter copies the whole path and line) and its rule, quality and age.
+- The filter keeps the issues whose message, file, rule, severity or quality
+  holds what is typed (`security`, `Signature.java`, `java:S4790`), and counts
+  them (`2/4`).
+- Copy issues as JSON copies the issues the filter keeps, each with its
+  severity, quality, rule, message, file, line, age and link.
+
 Sonar keeps issues only for a branch's newest analysis: an older analysis says
-so. Up to 500 are read per analysis. `o` opens an issue, or on the project's row
-its issues, on the server.
+so. Up to 500 are read per analysis. `o` opens an issue, or on a project or a
+group its issues, on the server.

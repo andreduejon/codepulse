@@ -23,7 +23,7 @@ export const sonarProvider: ProviderDefinition<SonarAdapters, SonarSettings> = {
   id: SONAR_ID,
   key: "sonar",
   displayName: "Sonar",
-  detailLabel: "Quality gate",
+  detailLabel: "Quality",
   category: "scan-quality",
   messages: SONAR_BANNER,
   moreTabs: [{ id: SONAR_ISSUES_TAB, label: "Issues" }],
