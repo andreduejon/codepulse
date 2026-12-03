@@ -89,30 +89,37 @@ export function StatusChips(
 ) {
   const t = useT();
   const hoverTip = useHoverTip();
-  const [hovered, setHovered] = createSignal(false);
-  /** Under the mouse with chips that a click opens. */
-  const hot = () => hovered() && props.chips.length > 0 && !!props.opens?.();
+  /** The chip under the mouse (its place), or none. */
+  const [hovered, setHovered] = createSignal<number | null>(null);
+  /** This chip is under the mouse, and a click on it opens something: it shows that, lighter. */
+  const hot = (index: number) => hovered() === index && !!props.opens?.();
   const hintOf = useOpensHint();
   /** These chips again, each saying what it counts (one with its detail below it), and what a click opens. */
   const chipsTip = (chips: readonly StatusChip[]) => {
     const hint = hintOf(tabOf(props.opens));
-    const [only] = chips;
-    if (chips.length === 1 && only?.detail)
+    // Chips with a detail line (Sonar's) say it below each, also under a `…` that holds several.
+    if (chips.some(chip => chip.detail))
       return {
-        titled: [{ line: [{ name: only.tip ?? only.text, color: only.bg, fg: only.fg }], title: only.detail }],
+        titled: chips.map(chip => ({
+          line: [{ name: chip.tip ?? chip.text, color: chip.bg, fg: chip.fg }],
+          ...(chip.detail ? { title: chip.detail } : {}),
+        })),
         hint,
       };
     return chips.some(chip => chip.tip)
       ? { badges: chips.map(chip => ({ name: chip.tip ?? chip.text, color: chip.bg, fg: chip.fg })), hint }
       : null;
   };
-  /** A chip's (or the `…`'s) own tooltip under the mouse; the whole column lights up, as a click anywhere opens. */
-  const tipOn = (chips: () => readonly StatusChip[]) => ({
+  /** A chip's (or the `…`'s) own tooltip under the mouse, and only that chip lighter. */
+  const tipOn = (index: number, chips: () => readonly StatusChip[]) => ({
     onMouseOver: (event: MouseEvent) => {
-      setHovered(true);
+      setHovered(index);
       hoverTip(event.target, chipsTip(chips()));
     },
-    onMouseOut: () => hoverTip(null),
+    onMouseOut: () => {
+      setHovered(null);
+      hoverTip(null);
+    },
   });
   // Full chips (` 12 `) when they fit; otherwise compact (`12`); otherwise as many as fit and a muted `…`, so a
   // tight column never drops a count without saying so.
@@ -143,9 +150,8 @@ export function StatusChips(
       overflow="hidden"
       flexDirection="row"
       gap={1}
-      onMouseOver={() => setHovered(true)}
       onMouseOut={() => {
-        setHovered(false);
+        setHovered(null);
         hoverTip(null);
       }}
     >
@@ -156,12 +162,13 @@ export function StatusChips(
       ) : (
         <>
           <For each={props.chips.slice(0, layout().count)}>
-            {chip => {
+            {(chip, index) => {
               const fg = () => (props.dimmed ? t().foregroundMuted : chip.fg);
-              const bg = () => (props.dimmed ? t().backgroundElementActive : hot() ? hoverFill(chip.bg, t()) : chip.bg);
+              const bg = () =>
+                props.dimmed ? t().backgroundElementActive : hot(index()) ? hoverFill(chip.bg, t()) : chip.bg;
               const label = () => (layout().padded ? ` ${chip.text} ` : chip.text);
               return (
-                <box flexShrink={0} height={1} backgroundColor={bg()} {...tipOn(() => [chip])}>
+                <box flexShrink={0} height={1} backgroundColor={bg()} {...tipOn(index(), () => [chip])}>
                   <text flexShrink={0} wrapMode="none" fg={fg()} bg={bg()}>
                     {props.active ? <strong>{label()}</strong> : label()}
                   </text>
@@ -174,7 +181,7 @@ export function StatusChips(
               flexShrink={0}
               wrapMode="none"
               fg={t().foregroundMuted}
-              {...tipOn(() => props.chips.slice(layout().count))}
+              {...tipOn(-1, () => props.chips.slice(layout().count))}
             >
               …
             </text>

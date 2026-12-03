@@ -39,8 +39,9 @@ All notable changes to this project will be documented in this file.
   saved (earlier versions wrote 20 as the default) reads as 200.
 - A provider's count in the graph (GitHub's and Jenkins' runs, OpenShift's
   resources and events, Snyk's severities, Sonar's gate and ratings) says what
-  it counts on its own under the mouse, not with the rest of the row's. A `…`
-  of counts the column had no room for lists those.
+  it counts on its own under the mouse, not with the rest of the row's, and
+  only that count shows a click opens it, lighter. A `…` of counts the column
+  had no room for lists those.
 - Tooltips open after 500ms by default, not 250ms, so moving the mouse across
   the screen opens fewer of them. Menu → Repository → Preferences → Tooltip
   delay still offers 250ms.

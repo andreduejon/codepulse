@@ -201,3 +201,19 @@ test("the … of counts that didn't fit lists them, as a +N does", async () => {
     await setup.dispose();
   }
 });
+
+test("only the count under the mouse shows a click opens it, lighter: the others in its column stay", async () => {
+  const { setup, hover } = await cells(
+    ciGraphColumns("cancelled", "github-actions"),
+    badge({ failCount: 2, passCount: 4, latestStatus: "fail" }),
+  );
+  try {
+    const bgOf = (text: string) => setup.captureSpans().lines[0]?.spans.find(span => span.text.includes(text))?.bg;
+    const [failed, passed] = [bgOf(" 2 "), bgOf(" 4 ")];
+    await hover(" 2 ");
+    expect(bgOf(" 2 ")).not.toEqual(failed);
+    expect(bgOf(" 4 ")).toEqual(passed);
+  } finally {
+    await setup.dispose();
+  }
+});
