@@ -1,11 +1,15 @@
 /**
- * Whether a tool codepulse or Snyk runs is on this machine, and its version: Git, the Snyk CLI, and what Snyk needs
+ * Whether a tool codepulse or Snyk runs is on this machine and runs, and its version: the Snyk CLI, and what Snyk needs
  * for the repository's projects (Java with Maven or Gradle, Bun, Go, pnpm or npm). A committed wrapper (`mvnw`,
- * `gradlew`) counts, as Snyk runs it. Each check runs the tool's version command once, stopped after 10 s.
+ * `gradlew`) counts when it covers every project that needs it, as Snyk runs it then. Each check runs the tool's version
+ * command once, stopped after 10 s, from the system's temporary folder: never in the repository, whose own settings
+ * (Maven's `.mvn/jvm.config`) would apply to it.
  */
 import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ToolCheck, type ToolId, toolVersion } from "../../core/requirements";
+import { snykProjectFiles, wrapperCovers } from "../../core/snyk/requirements";
 import { runSnykCommand } from "../snyk/scanner";
 
 const TIMEOUT_MS = 10_000;
@@ -15,75 +19,71 @@ export interface ToolCheckDependencies {
   run: (command: string[], cwd: string) => Promise<{ exitCode: number; stdout: string; stderr?: string }>;
   env: Record<string, string | undefined>;
   exists?: (path: string) => boolean;
+  platform?: NodeJS.Platform;
+  /** Where version commands run: a folder with no project settings in it. */
+  cwd?: string;
 }
 
 const NOT_FOUND: ToolCheck = { found: false, version: null };
 
-/** Runs `path args` and reads its version; found even when it prints none (it is there, and ran). */
-async function versionOf(
-  tool: ToolId,
-  command: string[],
-  cwd: string,
-  deps: ToolCheckDependencies,
-): Promise<ToolCheck> {
+/** Runs the version command: found when it ends well, with the version it prints (or the tool's name alone). */
+async function versionOf(tool: ToolId, command: string[], deps: ToolCheckDependencies): Promise<ToolCheck> {
   try {
-    const result = await deps.run(command, cwd);
+    const result = await deps.run(command, deps.cwd ?? tmpdir());
+    if (result.exitCode !== 0) return { found: false, version: null, broken: true };
     return { found: true, version: toolVersion(tool, `${result.stdout}\n${result.stderr ?? ""}`) };
   } catch {
-    return { found: true, version: toolVersion(tool, "") };
+    // It didn't start, or it ran out of time.
+    return { found: false, version: null, broken: true };
   }
 }
 
-const hasWrapper = (files: readonly string[], name: string) =>
-  files.some(path => path === name || path.endsWith(`/${name}`));
-
-/** Checks one tool for the repository at `repoPath`, whose tracked paths are `files`. */
+/** Checks one tool for the repository whose tracked paths are `files`. */
 export async function checkTool(
   tool: ToolId,
-  repoPath: string,
   files: readonly string[],
   deps: ToolCheckDependencies = defaultDependencies(),
 ): Promise<ToolCheck> {
   const onPath = (name: string) => deps.which(name);
+  const windows = (deps.platform ?? process.platform) === "win32";
   switch (tool) {
-    case "maven": {
-      if (hasWrapper(files, "mvnw")) return { found: true, version: "mvnw" };
-      const mvn = onPath("mvn");
-      return mvn ? versionOf("maven", [mvn, "--version"], repoPath, deps) : NOT_FOUND;
-    }
+    case "maven":
     case "gradle": {
-      if (hasWrapper(files, "gradlew")) return { found: true, version: "gradlew" };
-      const gradle = onPath("gradle");
-      return gradle ? versionOf("gradle", [gradle, "--version"], repoPath, deps) : NOT_FOUND;
+      const projects = snykProjectFiles(files);
+      const builds = tool === "maven" ? projects.maven : projects.gradle;
+      const wrapper = tool === "maven" ? (windows ? "mvnw.cmd" : "mvnw") : windows ? "gradlew.bat" : "gradlew";
+      if (builds.length > 0 && wrapperCovers(projects.tracked, builds, wrapper))
+        return { found: true, version: wrapper };
+      const command = onPath(tool === "maven" ? "mvn" : "gradle");
+      return command ? versionOf(tool, [command, "--version"], deps) : NOT_FOUND;
     }
     case "java": {
       const home = deps.env.JAVA_HOME;
-      const fromHome = home ? join(home, "bin", process.platform === "win32" ? "java.exe" : "java") : null;
+      const fromHome = home ? join(home, "bin", windows ? "java.exe" : "java") : null;
       const java = onPath("java") ?? (fromHome && (deps.exists ?? existsSync)(fromHome) ? fromHome : null);
       // `java -version` prints to stderr.
-      return java ? versionOf("java", [java, "-version"], repoPath, deps) : NOT_FOUND;
+      return java ? versionOf("java", [java, "-version"], deps) : NOT_FOUND;
     }
     case "go": {
       const go = onPath("go");
-      return go ? versionOf("go", [go, "version"], repoPath, deps) : NOT_FOUND;
+      return go ? versionOf("go", [go, "version"], deps) : NOT_FOUND;
     }
     case "pnpm":
-    case "npm": {
-      // As the override hints run it: never a .cmd or .bat shim (they can't run it).
-      const path = onPath(tool);
-      return path && !/\.(cmd|bat)$/i.test(path) ? versionOf(tool, [path, "--version"], repoPath, deps) : NOT_FOUND;
-    }
+    case "npm":
     case "snyk": {
-      const snyk = onPath("snyk") ?? onPath("snyk.exe") ?? onPath("snyk.cmd");
-      // As scans run it: on Windows a global npm install is started through its Node, not its .cmd.
-      return snyk ? versionOf("snyk", ["snyk", "--version"], repoPath, deps) : NOT_FOUND;
+      // As scans and the override hints start them: on Windows a .cmd shim through its Node, never through a shell.
+      const found = tool === "snyk" ? (onPath("snyk") ?? onPath("snyk.exe") ?? onPath("snyk.cmd")) : onPath(tool);
+      return found ? versionOf(tool, [tool, "--version"], deps) : NOT_FOUND;
     }
     default: {
       const path = onPath(tool);
-      return path ? versionOf(tool, [path, "--version"], repoPath, deps) : NOT_FOUND;
+      return path ? versionOf(tool, [path, "--version"], deps) : NOT_FOUND;
     }
   }
 }
+
+/** Started the way scans start them: the Snyk CLI, pnpm and npm by name (Windows shims need their Node). */
+const BY_NAME = new Set(["snyk", "pnpm", "npm"]);
 
 function defaultDependencies(): ToolCheckDependencies {
   return {
@@ -91,8 +91,7 @@ function defaultDependencies(): ToolCheckDependencies {
     env: process.env,
     run: async (command, cwd) => {
       const signal = AbortSignal.timeout(TIMEOUT_MS);
-      // The Snyk CLI the way scans start it (Windows needs its Node); every other tool directly.
-      if (command[0] === "snyk") return runSnykCommand(command, { cwd, signal });
+      if (BY_NAME.has(command[0] ?? "")) return runSnykCommand(command, { cwd, signal });
       const proc = Bun.spawn(command, { cwd, stdout: "pipe", stderr: "pipe", stdin: "ignore", signal });
       const [stdout, stderr, exitCode] = await Promise.all([
         new Response(proc.stdout).text(),

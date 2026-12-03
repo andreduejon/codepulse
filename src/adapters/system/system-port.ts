@@ -19,6 +19,6 @@ export function terminalSystem(): SystemPort {
     absolutePath: path => process.absolutePath(path),
     relaunch: repoPath => process.relaunch(repoPath),
     trackedFiles: repoPath => tools.trackedFiles(repoPath),
-    checkTool: (tool, repoPath, files) => tools.checkTool(tool, repoPath, files),
+    checkTool: (tool, files) => tools.checkTool(tool, files),
   };
 }

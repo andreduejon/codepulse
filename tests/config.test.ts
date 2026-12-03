@@ -1160,9 +1160,9 @@ describe("auto fast-forward", () => {
 });
 
 describe("tooltips", () => {
-  test("are on with a 250 ms delay by default, round-trip per repository, and a wrong value is ignored with a warning", () => {
+  test("are on with a 500 ms delay by default, round-trip per repository, and a wrong value is ignored with a warning", () => {
     expect(defaultConfig(PROVIDERS).tooltips).toBe(true);
-    expect(defaultConfig(PROVIDERS).tooltipDelayMs).toBe(250);
+    expect(defaultConfig(PROVIDERS).tooltipDelayMs).toBe(500);
     const repoPath = "/tmp/repo";
     const configPath = makeRepoConfig("tooltips", repoPath, {});
     expect(writeConfig({ tooltips: false, tooltipDelayMs: 0 }, repoPath, configPath)).toBe(true);

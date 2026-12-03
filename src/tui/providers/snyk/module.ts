@@ -1,7 +1,7 @@
 /** Snyk as a provider module: it scans branch tips on its own, so it has nothing to fetch again on Reload. */
 
-import { snykRequirements } from "../../../core/requirements";
 import { snykProvider } from "../../../core/snyk/definition";
+import { snykRequirements } from "../../../core/snyk/requirements";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import type { TabNotice } from "../../app/app-tab-notice";
 import { severityColor } from "../../utils/severity";

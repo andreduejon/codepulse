@@ -419,7 +419,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
         </Show>
         <Show when={tree().filterIncomplete}>
           <text fg={t().warning} wrapMode="word">
-            {`${tree().matchCount} packages match; matching-path search is incomplete. Narrow the filter.`}
+            {`${tree().matchCount} packages match. Matching-path search is incomplete. Narrow the filter.`}
           </text>
         </Show>
       </Show>

@@ -173,11 +173,13 @@ Theme controls and custom configuration are in the [theme guide](themes.md).
 | Windows | `%APPDATA%\codepulse\config.json` | `%LOCALAPPDATA%\codepulse\Cache` |
 
 **Menu → Providers** ends with *Requirements*: for each provider that is on, the tools this repository needs on this
-machine (Snyk: see its [requirements](providers/snyk.md#requirements)), each with its version and ✓, or `not on PATH`
-and ✗. A provider that is off lists none, and with none listing any there is no section. Under the mouse a row says who
-needs the tool and for which files, or, when it is missing, what happens without it and how to fix it. They are checked
-once when the menu opens; `enter` (or a click) on a row checks that tool again, after you installed it. Git isn't
-listed: codepulse checks it at startup and doesn't start without Git 2.13 or newer.
+machine (Snyk: see its [requirements](providers/snyk.md#requirements)), each with its version and ✓, or ✗ with `not on
+PATH` (or `doesn't run`: on PATH, but its version command fails). A provider that is off lists none, and with none
+listing any there is no section. Under the mouse a row says who needs the tool and for which files, or, when it is
+missing, what happens without it and how to fix it. They are checked once, when the Providers tab is first shown, each
+from the system's temporary folder (never in the repository, whose own settings would apply); `enter` (or a click) on a
+row checks that tool again, after you installed it or committed a wrapper. Git isn't listed: codepulse checks it at
+startup and doesn't start without Git 2.17 or newer.
 
 Settings are saved per repository. Menu → Repository → Configuration shows the
 full config path. Click it or press Enter to copy. Windows AppData locations
@@ -226,7 +228,7 @@ project`). A tooltip holds what the screen has room for above or below what it e
 (`and 12 more`). A key, or a click that opens something, closes it; the next thing the mouse moves onto opens one
 again.
 **Menu → Repository → Preferences → Tooltips** turns them off (on by default, saved per repository as `tooltips`),
-and **Tooltip delay** sets how long the mouse rests first: 250ms (the default), 500ms, 750ms or 1000ms, saved as
+and **Tooltip delay** sets how long the mouse rests first: 250ms, 500ms (the default), 750ms or 1000ms, saved as
 `tooltipDelayMs`. Both apply at once.
 
 A copy (Enter on a copyable value) uses the platform's tool: `pbcopy` on macOS, `clip.exe` on Windows, `wl-copy` or

@@ -186,14 +186,14 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   const close = () => (editingIdx() == null ? props.onClose() : cancelEdit());
 
-  const rowMouse = (item: SettingItem, idx: number) => ({
+  const rowMouse = (item: SettingItem, idx: () => number) => ({
     onMouseOver: () => setHoveredItem(item),
     onMouseOut: () => setHoveredItem(null),
     onMouseDown: (event: MouseEvent) => {
       if (event.button !== MouseButton.LEFT) return;
       event.stopPropagation();
       // Let the native input position its caret without restarting the draft.
-      if (editingIdx() === idx) return;
+      if (editingIdx() === idx()) return;
       event.preventDefault();
       batch(() => {
         // Saving a provider draft can rebuild/insert rows before the clicked target.
@@ -202,7 +202,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           (candidate.kind === "branch" && item.kind === "branch"
             ? candidate.name === item.name
             : "label" in candidate && "label" in item && candidate.label === item.label);
-        const occurrence = activeItems().slice(0, idx).filter(matches).length;
+        const occurrence = activeItems().slice(0, idx()).filter(matches).length;
         if (!saveEdit()) return;
         setPendingSelectionLabel(null);
         const target = activeItems()
@@ -433,11 +433,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         >
           <box flexDirection="column">
             <For each={activeItems()}>
-              {(item, itemIndex) => {
-                // The index is read once per row, as the rows were rendered before.
-                const index = itemIndex();
-                return <MenuRow view={rowsView} item={item} index={index} />;
-              }}
+              {(item, itemIndex) => <MenuRow view={rowsView} item={item} index={itemIndex} />}
             </For>
           </box>
         </scrollbox>

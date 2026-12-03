@@ -69,7 +69,7 @@ const ranges = (value: unknown): Record<string, string> =>
 
 /**
  * Registry lookups through `pnpm view` (or `npm view`), so the project's and the user's `.npmrc` registries and
- * credentials apply. Null when neither tool can be spawned directly (Windows `.cmd` shims need a shell).
+ * credentials apply. Null when neither is on PATH. A Windows `.cmd` shim is started through its Node (`runCommand`).
  */
 export function createRegistryLookup(options: {
   runCommand: SnykCommandRunner;
@@ -80,10 +80,7 @@ export function createRegistryLookup(options: {
   which: (command: string) => string | null;
   cache: RegistryCache;
 }): RegistryLookup | null {
-  const tool = ["pnpm", "npm"].find(name => {
-    const path = options.which(name);
-    return path && !/\.(cmd|bat)$/i.test(path);
-  });
+  const tool = ["pnpm", "npm"].find(name => options.which(name));
   if (!tool) {
     addDebugEvent({
       source: "Snyk",

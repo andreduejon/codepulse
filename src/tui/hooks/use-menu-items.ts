@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js";
-import { createEffect, createMemo, createSignal, on, onMount } from "solid-js";
+import { createEffect, createMemo, createSignal, on } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import type { Requirement, ToolCheck, ToolId } from "../../core/requirements";
@@ -131,40 +131,57 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const system = useSystem();
 
   // ── What this machine has of what codepulse needs ──────────────────
-  // Read once as the menu opens: the repository's tracked paths (what its projects need), then each tool.
+  // Read once the Providers tab is first shown: the repository's tracked paths (what its projects need), then each
+  // tool the providers that are on need.
   const [trackedFiles, setTrackedFiles] = createSignal<readonly string[] | null>(null);
+  /** Each tool's last check, kept while it is checked again (its row says `checking…`, and pnpm's stands for npm). */
   const [toolChecks, setToolChecks] = createSignal<ReadonlyMap<ToolId, ToolCheck>>(new Map());
+  const [checking, setChecking] = createSignal<ReadonlySet<ToolId>>(new Set());
   const started = new Set<ToolId>();
-  /** Checks a tool once; `again` checks it anew (Enter on its row: just installed), `checking…` meanwhile. */
-  const checkTool = (tool: ToolId, files: readonly string[], again = false) => {
-    if (started.has(tool) && !again) return;
-    started.add(tool);
-    if (again)
-      setToolChecks(previous => {
-        const next = new Map(previous);
+  const checkTool = (tool: ToolId, files: readonly string[]) => {
+    setChecking(previous => new Set(previous).add(tool));
+    void system.checkTool(tool, files).then(result => {
+      setToolChecks(previous => new Map(previous).set(tool, result));
+      setChecking(previous => {
+        const next = new Set(previous);
         next.delete(tool);
         return next;
       });
-    void system
-      .checkTool(tool, state.repoPath(), files)
-      .then(result => setToolChecks(previous => new Map(previous).set(tool, result)));
+    });
   };
-  onMount(() => {
+  let filesRequested = false;
+  createEffect(() => {
+    if (filesRequested || opts.activeTab() !== "providers") return;
+    filesRequested = true;
     void system.trackedFiles(state.repoPath()).then(setTrackedFiles);
   });
+  /**
+   * Enter on a requirement: the tool checked anew (just installed), with the tracked paths read anew (a wrapper just
+   * committed). Rows the new paths need come with their own checks.
+   */
+  const checkAgain = (tool: ToolId) => {
+    setChecking(previous => new Set(previous).add(tool));
+    void system.trackedFiles(state.repoPath()).then(files => {
+      setTrackedFiles(files);
+      checkTool(tool, files);
+    });
+  };
   /** A requirement as a menu row, made once per tool (the same row as checks come in): checked once, shown as it comes. */
   const requirementRows = new Map<ToolId, SettingItem>();
   const requirementRow = (need: Requirement, files: readonly string[]): SettingItem => {
     const made = requirementRows.get(need.tool);
     if (made) return made;
-    checkTool(need.tool, files);
+    if (!started.has(need.tool)) {
+      started.add(need.tool);
+      checkTool(need.tool, files);
+    }
     const row: SettingItem = {
       kind: "requirement",
       label: need.label,
-      check: () => toolChecks().get(need.tool) ?? null,
+      check: () => (checking().has(need.tool) ? null : (toolChecks().get(need.tool) ?? null)),
       neededFor: need.neededFor,
       missing: need.missing,
-      recheck: () => checkTool(need.tool, files, true),
+      recheck: () => checkAgain(need.tool),
     };
     requirementRows.set(need.tool, row);
     return row;
@@ -615,14 +632,21 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
   // Rows coming or going above the cursor (a provider turned on adds its settings) leave it on
   // its row: each time the cursor is set it notes the row (kind, label, and which of the rows alike it is: every
-  // provider has an `Enabled`), and once the rows change it finds that row again.
+  // provider has an `Enabled`), and once the rows change it finds that row again. Its row gone (npm's, once pnpm is
+  // found), it stays where it was, on the last row at most.
   createEffect(
     on(activeItems, items => {
       const row = cursorRow;
       if (!row || row.tab !== opts.activeTab()) return;
       const target = items.map((item, i) => (rowKey(item) === row.key ? i : -1)).filter(i => i >= 0)[row.occurrence];
-      const cursor = target === undefined ? -1 : selectableIndices().indexOf(target);
+      const selectable = selectableIndices();
+      const cursor =
+        target === undefined
+          ? Math.max(0, Math.min(currentCursor(), selectable.length - 1))
+          : selectable.indexOf(target);
       if (cursor >= 0 && cursor !== currentCursor()) setCurrentCursor(cursor);
+      // The row now under the cursor is the one it keeps to.
+      else if (target === undefined) noteCursorRow();
     }),
   );
 

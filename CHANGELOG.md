@@ -6,18 +6,25 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- codepulse needs Git 2.13 or newer and says so at startup, with the version
-  it found, instead of starting and failing to list the branches (RHEL 7
-  ships Git 1.8).
+- codepulse needs Git 2.17 or newer and says so at startup, with the version
+  it found and the fix, instead of starting and failing to list the branches
+  (RHEL 7 ships Git 1.8) or to remove a scan's worktree (Git 2.17).
 - Menu → Providers ends with what the providers need on this machine: for
   Snyk (when it is on) its CLI and the tools this repository's projects
   need (Java with Maven or Gradle, Bun, Go, pnpm and npm for the override
-  hints, each on its own row), each ✓ with its version or ✗ not on PATH.
-  Under the mouse a row says who needs it for which files, or what happens
-  without it and the fix. Enter checks it again.
+  hints, each on its own row), each ✓ with its version or ✗ not on PATH (or
+  doesn't run). Under the mouse a row says who needs it for which files, or
+  what happens without it and the fix. Enter checks it again. The tools are
+  checked once the Providers tab is shown, outside the repository, so its
+  own settings (Maven's `.mvn/jvm.config`) never apply.
+- On Windows the override hints work with Node's `npm.cmd` and with pnpm from
+  corepack or a global npm install: the shim is started through its Node.
 
 ### Changed
 
+- Tooltips open after 500ms by default, not 250ms, so moving the mouse across
+  the screen opens fewer of them. Menu → Repository → Preferences → Tooltip
+  delay still offers 250ms.
 - The Dashboard's provider and branch names stand under their headers, and
   each day's divider starts where the header's rule does, one column left.
 - One ellipsis everywhere: busy text and placeholders end in `…` like cut

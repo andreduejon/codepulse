@@ -47,7 +47,7 @@ test("startup cleans the cache of the ports it is given, not the process's defau
   }
 });
 
-test("with a Git older than 2.13, or none, codepulse doesn't start: the error screen says which Git it needs", async () => {
+test("with a Git older than 2.17, or none, codepulse doesn't start: the error screen says which Git it needs", async () => {
   const spies = [
     spyOn(cacheManagement, "cleanupInactiveProviderCaches").mockReturnValue(0),
     spyOn(config, "loadConfig").mockReturnValue({ config: {}, warnings: [] }),
@@ -59,11 +59,15 @@ test("with a Git older than 2.13, or none, codepulse doesn't start: the error sc
     const old = await startupProps(["bun", "codepulse", import.meta.dir], withGit("git version 1.8.3.1\n"));
     expect(old.startupMode).toEqual({
       kind: "error",
-      message: "codepulse needs Git 2.13 or newer.\nThis machine has Git 1.8.3.",
+      message:
+        "codepulse needs Git 2.17 or newer.\nThis machine has Git 1.8.3.1.\nUpdate Git, or put a newer one first on PATH.",
     });
     const none = await startupProps(["bun", "codepulse", import.meta.dir], withGit(null));
-    expect(none.startupMode).toEqual({ kind: "error", message: "Git is not installed or not on PATH." });
-    const fine = await startupProps(["bun", "codepulse", import.meta.dir], withGit("git version 2.13.7\n"));
+    expect(none.startupMode).toEqual({
+      kind: "error",
+      message: "Git is not installed or not on PATH.\nInstall Git, or add it to PATH.",
+    });
+    const fine = await startupProps(["bun", "codepulse", import.meta.dir], withGit("git version 2.17.0\n"));
     expect(fine.startupMode.kind).not.toBe("error");
   } finally {
     for (const spy of spies) spy.mockRestore();

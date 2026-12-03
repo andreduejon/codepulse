@@ -17,7 +17,8 @@ export interface MenuRowsView {
   hoveredItem: () => SettingItem | null;
   rowMouse: (
     item: SettingItem,
-    idx: number,
+    /** The row's place, which moves as rows above it come or go. */
+    idx: () => number,
   ) => { onMouseOver: () => void; onMouseOut: () => void; onMouseDown: (event: MouseEvent) => void };
   itemRef: (item: SettingItem) => (el: Renderable) => void;
   copiedLabel: () => string | null;
@@ -32,9 +33,9 @@ export interface MenuRowsView {
   hoverTip?: (target: Renderable | null, text: string | null) => void;
 }
 
-const renderHeader = (v: MenuRowsView, item: Extract<SettingItem, { kind: "header" }>, idx: number) => (
+const renderHeader = (v: MenuRowsView, item: Extract<SettingItem, { kind: "header" }>, idx: () => number) => (
   <box ref={v.itemRef(item)} flexDirection="column" width="100%" paddingX={4}>
-    {idx > 0 ? <box height={1} /> : null}
+    {idx() > 0 ? <box height={1} /> : null}
     <box flexDirection="row" width="100%">
       <text flexGrow={1} wrapMode="none" fg={item.tone === "muted" ? v.t().foregroundMuted : v.t().accent}>
         <strong>
@@ -77,14 +78,16 @@ const renderInfo = (v: MenuRowsView, item: Extract<SettingItem, { kind: "info" }
   );
 };
 
-const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "requirement" }>, idx: number) => {
+const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "requirement" }>, idx: () => number) => {
   const check = item.check;
-  const isSelected = () => v.selectedIndex() === idx;
+  const isSelected = () => v.selectedIndex() === idx();
   const missing = () => check()?.found === false;
   const value = () => {
     const known = check();
     if (!known) return "checking…";
-    return known.found ? (known.version ?? "") : "not on PATH";
+    if (known.found) return known.version ?? "";
+    // On PATH, but its version command fails (the macOS `java` stub without a Java).
+    return known.broken ? "doesn't run" : "not on PATH";
   };
   const mark = () => (check() ? (missing() ? "✗" : "✓") : "");
   const mouse = v.rowMouse(item, idx);
@@ -129,8 +132,8 @@ const renderBadge = (v: MenuRowsView, item: Extract<SettingItem, { kind: "badge"
   );
 };
 
-const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "copyable" }>, idx: number) => {
-  const isSel = () => v.selectedIndex() === idx;
+const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "copyable" }>, idx: () => number) => {
+  const isSel = () => v.selectedIndex() === idx();
   const isCopied = () => v.copiedLabel() === item.label;
   const textWidth = () => Math.max(1, COPYABLE_VISIBLE_WIDTH - (item.visualPrefix?.length ?? 0));
   return (
@@ -159,12 +162,12 @@ const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "cop
   );
 };
 
-const renderSection = (v: MenuRowsView, item: Extract<SettingItem, { kind: "section" }>, idx: number) => {
-  const isSel = () => v.selectedIndex() === idx;
+const renderSection = (v: MenuRowsView, item: Extract<SettingItem, { kind: "section" }>, idx: () => number) => {
+  const isSel = () => v.selectedIndex() === idx();
   const indicator = () => (item.collapsed() ? "▸" : "▾");
   return (
     <box ref={v.itemRef(item)} flexDirection="column" width="100%" paddingX={4}>
-      {idx > 0 ? <box height={1} /> : null}
+      {idx() > 0 ? <box height={1} /> : null}
       <box
         flexDirection="row"
         width="100%"
@@ -184,8 +187,8 @@ const renderSection = (v: MenuRowsView, item: Extract<SettingItem, { kind: "sect
   );
 };
 
-const renderBranch = (v: MenuRowsView, item: Extract<SettingItem, { kind: "branch" }>, idx: number) => {
-  const isSel = () => v.selectedIndex() === idx;
+const renderBranch = (v: MenuRowsView, item: Extract<SettingItem, { kind: "branch" }>, idx: () => number) => {
+  const isSel = () => v.selectedIndex() === idx();
   const hasTracking = () => item.upstream != null;
   return (
     <box
@@ -214,10 +217,10 @@ const renderBranch = (v: MenuRowsView, item: Extract<SettingItem, { kind: "branc
 const renderSettingRow = (
   v: MenuRowsView,
   item: Extract<SettingItem, { kind: "toggle" | "cycle" | "dialog" | "action" }>,
-  idx: number,
+  idx: () => number,
 ) => {
   const isDisabled = () => (item.kind === "action" || item.kind === "toggle") && !!item.disabled?.();
-  const isSelected = () => !isDisabled() && v.selectedIndex() === idx;
+  const isSelected = () => !isDisabled() && v.selectedIndex() === idx();
   const val = () => v.valueDisplay(item);
 
   const paddedVal = () => {
@@ -262,9 +265,9 @@ const renderSettingRow = (
   );
 };
 
-const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: number) => {
-  const isSel = () => v.selectedIndex() === idx;
-  const isEditing = () => v.editingIdx() === idx;
+const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: () => number) => {
+  const isSel = () => v.selectedIndex() === idx();
+  const isEditing = () => v.editingIdx() === idx();
   const valid = () => item.valid?.();
   const showValidity = () => item.showValidity ?? true;
   const savedValue = () => item.get().trim();
@@ -356,7 +359,7 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
 };
 
 /** One menu row, rendered by its kind. */
-export function MenuRow(props: Readonly<{ view: MenuRowsView; item: SettingItem; index: number }>): JSX.Element {
+export function MenuRow(props: Readonly<{ view: MenuRowsView; item: SettingItem; index: () => number }>): JSX.Element {
   const v = props.view;
   const item = props.item;
   const idx = props.index;

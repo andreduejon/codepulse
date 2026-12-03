@@ -1,40 +1,5 @@
 import { expect, test } from "bun:test";
-import { gitProblem, snykRequirements, toolVersion } from "./requirements";
-
-test("Snyk lists its CLI and only what this repository's projects need", () => {
-  const labels = (paths: string[]) => snykRequirements(paths).map(need => need.label);
-  // npm, pnpm and Yarn lockfiles Snyk reads itself: only the override hints ask the registry, through either.
-  expect(labels(["package.json", "pnpm-lock.yaml", "src/index.ts"])).toEqual(["Snyk CLI", "pnpm", "npm"]);
-  expect(snykRequirements(["package.json", "yarn.lock"]).filter(need => need.oneOf === "override hints")).toHaveLength(
-    2,
-  );
-  expect(labels(["api/pom.xml", "web/build.gradle.kts", "tools/bun.lock", "cli/go.mod"])).toEqual([
-    "Snyk CLI",
-    "Java",
-    "Maven",
-    "Gradle",
-    "Bun",
-    "Go",
-  ]);
-  expect(labels(["README.md"])).toEqual(["Snyk CLI"]);
-});
-
-test("every tooltip follows one pattern: who needs it to do what; without it, what happens, then the fix", () => {
-  const all = snykRequirements(["package.json", "package-lock.json", "pom.xml", "build.gradle", "bun.lock", "go.mod"]);
-  for (const need of all) {
-    expect(need.neededFor).toMatch(/^(codepulse|Snyk) needs .+ to (read|resolve|scan|look up) .+\.$/);
-    expect(need.missing).toMatch(/^Without (the )?\S+( CLI)?, .+\. Install .+\.$/);
-    // No commands to copy, and pnpm's and npm's each stand alone.
-    expect(need.missing).not.toContain("npm install");
-  }
-  const java = snykRequirements(["api/pom.xml", "web/build.gradle.kts"]).find(need => need.tool === "java");
-  expect(java?.neededFor).toBe("Snyk needs Java to resolve pom.xml and build.gradle.kts.");
-  expect(java?.missing).toBe("Without Java, scans skip pom.xml and build.gradle.kts. Install a JDK or set JAVA_HOME.");
-  const pnpm = all.find(need => need.tool === "pnpm");
-  expect(`${pnpm?.neededFor} ${pnpm?.missing}`).not.toMatch(/\bnpm\b/);
-  const npm = all.find(need => need.tool === "npm");
-  expect(`${npm?.neededFor} ${npm?.missing}`).not.toContain("pnpm");
-});
+import { gitProblem, toolVersion } from "./requirements";
 
 test("a tool's version, from what its --version prints", () => {
   expect(toolVersion("snyk", "1.1303.2\n")).toBe("snyk 1.1303.2");
@@ -54,12 +19,16 @@ test("a tool's version, from what its --version prints", () => {
   expect(toolVersion("snyk", "")).toBe("snyk");
 });
 
-test("codepulse starts with Git 2.13 or newer: without Git, or with an older one, it says which and stops", () => {
-  expect(gitProblem(null)).toBe("Git is not installed or not on PATH.");
-  // RHEL 7's Git: its branch list can't read the upstream codepulse asks for.
-  expect(gitProblem("git version 1.8.3.1\n")).toBe("codepulse needs Git 2.13 or newer.\nThis machine has Git 1.8.3.");
-  expect(gitProblem("git version 2.11.3")).toBe("codepulse needs Git 2.13 or newer.\nThis machine has Git 2.11.3.");
-  for (const fine of ["git version 2.13.7", "git version 2.39.5 (Apple Git-154)", "git version 2.47.1.windows.2"])
+test("codepulse starts with Git 2.17 or newer: without Git, or with an older one, it says which, and the fix", () => {
+  expect(gitProblem(null)).toBe("Git is not installed or not on PATH.\nInstall Git, or add it to PATH.");
+  // RHEL 7's Git: its branch list can't read the upstream codepulse asks for. Its whole version, as Git prints it.
+  expect(gitProblem("git version 1.8.3.1\n")).toBe(
+    "codepulse needs Git 2.17 or newer.\nThis machine has Git 1.8.3.1.\nUpdate Git, or put a newer one first on PATH.",
+  );
+  // A scan removes its worktree with `git worktree remove`, new in 2.17.
+  expect(gitProblem("git version 2.16.6")).toContain("This machine has Git 2.16.6.");
+  expect(gitProblem("git version 2.13.7")).toContain("codepulse needs Git 2.17 or newer.");
+  for (const fine of ["git version 2.17.0", "git version 2.39.5 (Apple Git-154)", "git version 2.47.1.windows.2"])
     expect(gitProblem(fine)).toBeNull();
   expect(gitProblem("git version 3.0.0")).toBeNull();
   // A version it can't read: let Git try.

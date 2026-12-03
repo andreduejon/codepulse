@@ -118,7 +118,7 @@ export function createThemeState(initialTheme: string = DEFAULT_THEME, customThe
   if (initialName !== wanted) {
     addDebugEvent({
       source: "error",
-      message: `Theme ${JSON.stringify(initialTheme)} unavailable; using ${themes[DEFAULT_THEME]?.name ?? DEFAULT_THEME}`,
+      message: `Theme ${JSON.stringify(initialTheme)} unavailable. Using ${themes[DEFAULT_THEME]?.name ?? DEFAULT_THEME}.`,
     });
   }
   const [themeName, setThemeName] = createSignal(initialName);

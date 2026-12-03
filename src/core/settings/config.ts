@@ -51,7 +51,7 @@ export interface CodepulseConfig {
   autoFastForward?: boolean;
   /** A badge whose text is cut or that counts hidden ones shows the rest under the mouse. On by default. */
   tooltips?: boolean;
-  /** How long (ms) the mouse rests on a badge before its tooltip opens; 0 opens it at once. 250 by default. */
+  /** How long (ms) the mouse rests on a badge before its tooltip opens; 0 opens it at once. 500 by default. */
   tooltipDelayMs?: number;
   /** The dashboard: whether it shows (on by default), how many days back it reads, and its mode. */
   dashboard?: {
@@ -67,7 +67,7 @@ export interface CodepulseConfig {
 }
 
 /** How long (ms) the mouse rests on a badge before its tooltip opens, unless the config says otherwise. */
-export const DEFAULT_TOOLTIP_DELAY_MS = 250;
+export const DEFAULT_TOOLTIP_DELAY_MS = 500;
 
 /** The theme a new setup starts with: codepulse's own. */
 export const DEFAULT_THEME = "codepulse-original";

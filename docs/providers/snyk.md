@@ -12,12 +12,14 @@ conventions.
 - Snyk CLI available on `PATH`
 - Auth token in `SNYK_TOKEN`, or another configured environment variable
 - Supported dependency manifests in the repository
-- For the repository's projects, as Snyk resolves them: Java with Maven (`mvn` or a committed `mvnw`) for `pom.xml`,
-  Java with Gradle (`gradle` or a committed `gradlew`) for `build.gradle`, Bun for `bun.lock`, Go for `go.mod`. npm,
-  pnpm and Yarn lockfiles need nothing: Snyk reads them. pnpm or npm on `PATH` gives the override hints.
+- For the repository's projects, as Snyk resolves them: Java with Maven (`mvn`, or a committed `mvnw` beside each
+  `pom.xml` or in a folder above it, `mvnw.cmd` on Windows) for `pom.xml`, Java with Gradle (`gradle`, or a committed
+  `gradlew`, `gradlew.bat` on Windows) for `build.gradle`, Bun for `bun.lock`, Go for `go.mod`. npm, pnpm and Yarn
+  lockfiles need nothing: Snyk reads them. pnpm or npm on `PATH` gives the override hints.
 
-**Menu → Providers → Requirements** lists the CLI and each of these this repository needs, with its version or `not on
-PATH`; pnpm and npm each have a row, and one found is enough, so the other missing isn't listed. Under the mouse a row
+**Menu → Providers → Requirements** lists the CLI and each of these this repository needs, found as scans find the
+projects (a `package.json` beside its lockfile, nothing under `node_modules`), with its version, `not on PATH` or `doesn't
+run`. pnpm and npm each have a row, and one found is enough, so the other missing isn't listed. Under the mouse a row
 says what needs it, or, when it is missing, what happens without it and how to fix it; `enter` on its row checks it
 again.
 
@@ -260,8 +262,9 @@ bar.
   credentials apply; answers are cached per repository (a version's dependencies for
   good, version lists for a day). Aliases (`npm:`), `workspace:` and other non-range
   versions, or an unreachable registry keep the override without **removable**. Type
-  `removable` in the filter to list them. On Windows, where pnpm and npm are `.cmd`
-  shims, the check is skipped.
+  `removable` in the filter to list them. On Windows a `.cmd` shim (Node's npm, pnpm
+  from corepack or a global npm install) is started through its Node, never through
+  `cmd.exe`.
 - Maven packages pulled in through another dependency carry a muted **managed**
   keyword when the POM's effective `<dependencyManagement>` pins them: its own
   entries, then those of its parents found in the repository (at `relativePath`,

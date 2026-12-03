@@ -26,16 +26,21 @@ async function renderMenu(
   snykEnabled = true,
   files = ["pom.xml", "mvnw", "src/main/java/App.java"],
   found = FOUND,
+  options: { onClose?: () => void; later?: Partial<Record<ToolId, Promise<ToolCheck>>> } = {},
 ) {
   const write = spyOn(configWrite, "writeConfig").mockReturnValue(true);
   const read = spyOn(config, "getRepoDisplayConfig").mockReturnValue({});
   const checked: ToolId[] = [];
+  const listed = { times: 0 };
   const system: SystemPort = {
     ...defaultPorts().system,
-    trackedFiles: async () => files,
+    trackedFiles: async () => {
+      listed.times++;
+      return files;
+    },
     checkTool: async tool => {
       checked.push(tool);
-      return found[tool] ?? { found: false, version: null };
+      return (await options.later?.[tool]) ?? found[tool] ?? { found: false, version: null };
     },
   };
   const [snyk] = createSignal<SnykSettings>({
@@ -60,7 +65,7 @@ async function renderMenu(
             <AppStateContext.Provider value={app}>
               <HoverTipHost>
                 <MenuDialog
-                  onClose={() => {}}
+                  onClose={options.onClose ?? (() => {})}
                   onReload={() => {}}
                   onFetch={() => {}}
                   onViewBranch={() => {}}
@@ -78,12 +83,25 @@ async function renderMenu(
     write.mockRestore();
     read.mockRestore();
   };
-  return { setup, checked, restore };
+  return { setup, checked, listed, restore };
+}
+
+/** Menu → Providers, scrolled to its last rows (the requirements). */
+async function toRequirements(setup: Awaited<ReturnType<typeof renderMenu>>["setup"], text: string) {
+  setup.mockInput.pressKey("ARROW_RIGHT");
+  setup.mockInput.pressKey("ARROW_RIGHT");
+  await waitForFrame(setup, text);
+  for (let i = 0; i < 40; i++) setup.mockInput.pressKey("ARROW_DOWN");
+  return settle(setup).then(() => setup.captureCharFrame());
 }
 
 test("Providers ends with the requirements: what this repository needs for Snyk; who needs it in a tooltip", async () => {
-  const { setup, checked, restore } = await renderMenu(60);
+  const { setup, checked, listed, restore } = await renderMenu(60);
   try {
+    // Nothing is listed or checked before the Providers tab is shown.
+    await settle(setup);
+    expect(listed.times).toBe(0);
+    expect(checked).toEqual([]);
     setup.mockInput.pressKey("ARROW_RIGHT");
     setup.mockInput.pressKey("ARROW_RIGHT");
     const frame = await waitForFrame(setup, "not on PATH");
@@ -99,7 +117,7 @@ test("Providers ends with the requirements: what this repository needs for Snyk;
     expect(frame).toMatch(/Java\s+not on PATH\s+✗/);
     expect(frame).toMatch(/Maven\s+mvnw\s+✓/);
     // What this repository doesn't need isn't listed, nor checked.
-    for (const tool of ["Gradle", "Bun", "Go", "npm or pnpm"]) expect(at(tool)).toBe(-1);
+    for (const tool of ["Gradle", "Bun", "Go", "pnpm", "npm"]) expect(at(tool)).toBe(-1);
     expect([...checked].sort()).toEqual(["java", "maven", "snyk"]);
     // Who needs it, for which files: in its tooltip.
     expect(frame).not.toContain("Snyk needs");
@@ -107,10 +125,10 @@ test("Providers ends with the requirements: what this repository needs for Snyk;
     await settle(setup);
     expect(setup.captureCharFrame()).toContain("Snyk needs Maven or mvnw to resolve pom.xml.");
     // A missing one's tooltip: what happens without it, and the fix.
-    expect(frame).not.toContain("Install a JDK");
+    expect(frame).not.toContain("Install a Java Development Kit");
     await setup.mockMouse.moveTo((lines[at("not on PATH")]?.indexOf("Java") ?? 0) + 1, at("not on PATH"));
     await settle(setup);
-    expect(setup.captureCharFrame()).toContain("Install a JDK");
+    expect(setup.captureCharFrame()).toContain("Install a Java Development");
     // The keyboard reaches them (the last rows); Enter checks a tool again (just installed).
     await setup.mockMouse.moveTo(0, 0);
     for (let i = 0; i < 40; i++) setup.mockInput.pressKey("ARROW_DOWN");
@@ -120,6 +138,8 @@ test("Providers ends with the requirements: what this repository needs for Snyk;
     setup.mockInput.pressKey("RETURN");
     await settle(setup);
     expect(checked.filter(tool => tool === "java")).toHaveLength(2);
+    // With the tracked paths read anew: a wrapper just committed counts.
+    expect(listed.times).toBe(2);
   } finally {
     await setup.dispose();
     restore();
@@ -182,5 +202,64 @@ test("pnpm and npm each have a row: one found is enough, so the other missing is
       await setup.dispose();
       restore();
     }
+  }
+});
+
+test("a tool whose version command fails is on PATH but doesn't run", async () => {
+  const found = { ...FOUND, java: { found: false, version: null, broken: true } };
+  const { setup, restore } = await renderMenu(60, true, undefined, found);
+  try {
+    const frame = await toRequirements(setup, "doesn't run");
+    expect(frame).toMatch(/Java\s+doesn't run\s+✗/);
+  } finally {
+    await setup.dispose();
+    restore();
+  }
+});
+
+test("the cursor on a row that goes away (npm, once pnpm is found) stays on a row: keys still work", async () => {
+  let resolveNpm = (_: ToolCheck) => {};
+  const npm = new Promise<ToolCheck>(resolve => {
+    resolveNpm = resolve;
+  });
+  const closed: string[] = [];
+  const found = { snyk: { found: true, version: "snyk 1.1303.2" }, pnpm: { found: true, version: "pnpm 10.12.1" } };
+  const { setup, restore } = await renderMenu(60, true, ["package.json", "package-lock.json"], found, {
+    onClose: () => closed.push("closed"),
+    later: { npm },
+  });
+  try {
+    // The cursor on the last row: npm, still checking.
+    const frame = await toRequirements(setup, "pnpm 10.12.1");
+    expect(frame).toMatch(/npm\s+checking…/);
+    resolveNpm({ found: false, version: null });
+    await settle(setup);
+    const after = setup.captureCharFrame();
+    expect(after.slice(after.indexOf("Requirements"))).not.toMatch(/\bnpm\s+(checking|not on PATH)/);
+    // On pnpm now: Enter checks it again, and Esc closes the menu.
+    expect(after).toContain("enter check again");
+    setup.mockInput.pressKey("ESCAPE");
+    await settle(setup);
+    expect(closed).toEqual(["closed"]);
+  } finally {
+    await setup.dispose();
+    restore();
+  }
+});
+
+test("a row that moved up (pnpm's went away) is still the one a click checks again", async () => {
+  const found = { snyk: { found: true, version: "snyk 1.1303.2" }, npm: { found: true, version: "npm 11.4.2" } };
+  const { setup, checked, restore } = await renderMenu(60, true, ["package.json", "package-lock.json"], found);
+  try {
+    const frame = await toRequirements(setup, "npm 11.4.2");
+    expect(frame.slice(frame.indexOf("Requirements"))).not.toContain("pnpm");
+    const lines = frame.split("\n");
+    const y = lines.findIndex(line => line.includes("npm 11.4.2"));
+    await setup.mockMouse.click((lines[y]?.indexOf("npm") ?? 0) + 1, y);
+    await settle(setup);
+    expect(checked.filter(tool => tool === "npm")).toHaveLength(2);
+  } finally {
+    await setup.dispose();
+    restore();
   }
 });

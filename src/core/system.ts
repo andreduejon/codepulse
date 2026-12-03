@@ -16,6 +16,6 @@ export interface SystemPort {
   relaunch: (repoPath: string) => Promise<void>;
   /** The repository's tracked paths (`git ls-files`), for what its projects need; empty when Git can't list them. */
   trackedFiles: (repoPath: string) => Promise<string[]>;
-  /** Whether a tool is on this machine, and its version (a committed wrapper counts for Maven and Gradle). */
-  checkTool: (tool: ToolId, repoPath: string, files: readonly string[]) => Promise<ToolCheck>;
+  /** Whether a tool is on this machine and runs, and its version (a committed wrapper counts for Maven and Gradle). */
+  checkTool: (tool: ToolId, files: readonly string[]) => Promise<ToolCheck>;
 }

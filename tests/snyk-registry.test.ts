@@ -102,12 +102,12 @@ describe("registry lookup", () => {
     expect(await make("first", ["3.0.0"])?.versions("shared")).toEqual(["1.0.0"]);
   });
 
-  test("falls back to npm, and skips tools that need a shell", async () => {
+  test("falls back to npm, and takes a Windows shim (the runner starts it through its Node)", async () => {
     const { run } = runner({});
     const which = (paths: Record<string, string>) => (name: string) => paths[name] ?? null;
     const options = { runCommand: run, cwd: "/repo", scope: "repo", cache: new RegistryCache(await cacheRoot()) };
     expect(createRegistryLookup({ ...options, which: which({ npm: "/usr/bin/npm" }) })).not.toBeNull();
-    expect(createRegistryLookup({ ...options, which: which({ pnpm: "C:\\pnpm.cmd", npm: "C:\\npm.cmd" }) })).toBeNull();
+    expect(createRegistryLookup({ ...options, which: which({ npm: "C:\\nodejs\\npm.cmd" }) })).not.toBeNull();
     expect(createRegistryLookup({ ...options, which: which({}) })).toBeNull();
   });
 });
