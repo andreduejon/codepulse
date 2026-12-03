@@ -1,4 +1,4 @@
-import type { ProviderCacheLimit } from "../provider-settings";
+import { DEFAULT_PROVIDER_CACHE_LIMIT, type ProviderCacheLimit } from "../provider-settings";
 import type { Severity, SeverityCounts } from "../severity";
 
 export type SnykSeverity = Severity;
@@ -94,4 +94,4 @@ export interface SnykScanOptions {
   maxCachedScans?: SnykCacheLimit;
 }
 
-export const DEFAULT_SNYK_CACHE_LIMIT: SnykCacheLimit = 20;
+export const DEFAULT_SNYK_CACHE_LIMIT: SnykCacheLimit = DEFAULT_PROVIDER_CACHE_LIMIT;

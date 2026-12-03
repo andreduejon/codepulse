@@ -5,7 +5,7 @@ import { realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { monotonicNow, NEVER } from "../../core/monotonic";
-import { DEFAULT_PROVIDER_CACHE_LIMIT, type ProviderCacheLimit } from "../../core/provider-settings";
+import { DEFAULT_PROVIDER_CACHE_LIMIT } from "../../core/provider-settings";
 import { storageRoot } from "../system/storage-path";
 
 export const DEFAULT_PROVIDER_CACHE_ROOT = storageRoot("cache");
@@ -224,7 +224,8 @@ class InvalidEntryError extends Error {}
 export interface ShaSqliteCacheOptions<T> {
   provider: string;
   root?: string;
-  maxEntries?: ProviderCacheLimit;
+  /** How many commits it keeps per repository: a provider passes its setting, a test a small number. */
+  maxEntries?: number;
   isEntry: (value: unknown) => value is T;
   invalidMessage: string;
   /** The open databases and their state: the process's unless a host gives its own. */
@@ -234,7 +235,7 @@ export interface ShaSqliteCacheOptions<T> {
 export class ShaSqliteCache<T extends { sha: string }> {
   readonly root: string;
   readonly provider: string;
-  readonly maxEntries: ProviderCacheLimit;
+  readonly maxEntries: number;
   private readonly isEntry: (value: unknown) => value is T;
   private readonly invalidMessage: string;
   private readonly registry: ProviderCacheRegistry;

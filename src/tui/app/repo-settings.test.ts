@@ -15,7 +15,7 @@ test("missing provider settings get their defaults", () => {
     tokenEnvVar: "GITHUB_TOKEN",
     trustedEnterpriseHost: undefined,
     fetchDepth: 20,
-    cacheLimit: 20,
+    cacheLimit: 200,
     autoRefreshSeconds: 120,
   });
   expect(resolvedSettings(openShiftProvider, read({ openshift: { namespaces: ["dev"] } }))).toMatchObject({
@@ -28,7 +28,7 @@ test("missing provider settings get their defaults", () => {
     enabled: true,
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
-    maxCachedScans: 20,
+    maxCachedScans: 200,
   });
 });
 

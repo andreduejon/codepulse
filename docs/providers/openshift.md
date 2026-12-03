@@ -58,7 +58,7 @@ Configure the provider per repository from `:providers`:
 - Set the environment variable containing an API token. Default:
   `OPENSHIFT_TOKEN`. Prefer a long-lived service-account token over
   `oc whoami -t` (env is fixed until Codepulse restarts).
-- Cache limit (`10`, `20`, `50`, `100`, `200`, `500`): maximum commit snapshots kept on disk.
+- Cache limit (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are candidates. Only
   those commits that also have a Build or ImageStreamTag seed are matched.
 - Auto refresh (`off`, `2m`, `5m`, `10m`): poll Builds and ImageStreamTags
@@ -92,7 +92,7 @@ commit snapshot and keyed by namespace and Build name. Log caching is best
 effort. Without a parent snapshot, the fetched log still appears but is not
 persisted and does not recreate the snapshot.
 
-Each snapshot is one commit SHA. Limits `10`, `20`, `50`, `100`, `200`, and `500`
+Each snapshot is one commit SHA. Limits `50`, `100`, `200`, `500`, and `1000`
 count snapshots, not Builds. Live terminal Builds merge into the existing
 snapshot by Build id, preserving its snapshot ID and logs. OpenShift history
 prune does not drop Builds already cached. Every cached commit shows its Builds,

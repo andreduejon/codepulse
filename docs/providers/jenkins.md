@@ -15,7 +15,7 @@ Configure the provider per repository from `:providers`:
 - Set the environment variable containing an API token. Default:
   `JENKINS_TOKEN`.
 - Add HTTPS job or multibranch pipeline URLs without embedded credentials.
-- Cache limit (`10`, `20`, `50`, `100`, `200`, `500`): maximum commit snapshots kept on disk.
+- Cache limit (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are queried, and how
   many recent builds to inspect per job.
 - Auto refresh (`off`, `2m`, `5m`, `10m`): re-query running builds and look

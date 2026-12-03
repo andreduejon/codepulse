@@ -21,7 +21,7 @@ Configure the provider per repository from `:providers`:
   backend analysed apart). A project in the list is removed with its row's
   forget key, like a Jenkins job. Its rows show the project's name as Sonar has
   it.
-- Cache limit (`10`, `20`, `50`, `100`, `200`, `500`): maximum commit snapshots
+- Cache limit (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots
   kept on disk.
 - Fetch size (`10`, `20`, `50`): how many analyses are read per branch.
 - Auto refresh (`off`, `2m`, `5m`, `10m`): look for new analyses and queued

@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import * as monotonic from "../../core/monotonic";
-import type { ProviderCacheLimit } from "../../core/provider-settings";
 import {
   closeProviderCaches,
   mergeById,
@@ -46,7 +45,7 @@ async function cacheRoot(): Promise<string> {
   roots.push(root);
   return root;
 }
-function cache(root: string, provider = "test", maxEntries: ProviderCacheLimit = 20) {
+function cache(root: string, provider = "test", maxEntries = 20) {
   return new ShaSqliteCache<Entry>({ root, provider, maxEntries, isEntry, invalidMessage: "bad" });
 }
 function setAccess(root: string, sha: string, accessedAt: number) {

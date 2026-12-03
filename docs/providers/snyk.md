@@ -409,7 +409,7 @@ isolated from other providers' snapshots and log artifacts:
 ~/.cache/codepulse/cache.sqlite
 ```
 
-Cache limit can be `10`, `20`, `50`, `100`, `200`, or `500`. Default is `20`. It limits commit scan
+Cache limit can be `50`, `100`, `200`, `500`, or `1000`. Default is `200`. It limits commit scan
 snapshots per repository. Least-recently-accessed snapshots are removed when the
 limit is exceeded. Repository-wide 90-day inactivity cleanup also applies.
 Snyk stores normalized

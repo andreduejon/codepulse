@@ -52,14 +52,14 @@ describe("provider defaults", () => {
     expect(providers.github?.enabled).toBe(false);
     expect(providers.jenkins?.enabled).toBe(false);
     expect(providers.openshift?.enabled).toBe(false);
-    expect(providers.github?.cacheLimit).toBe(20);
-    expect(providers.jenkins?.cacheLimit).toBe(20);
-    expect(providers.openshift?.cacheLimit).toBe(20);
+    expect(providers.github?.cacheLimit).toBe(200);
+    expect(providers.jenkins?.cacheLimit).toBe(200);
+    expect(providers.openshift?.cacheLimit).toBe(200);
     expect(providers.snyk).toEqual({
       enabled: false,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
-      maxCachedScans: 20,
+      maxCachedScans: 200,
     });
   });
 
@@ -77,9 +77,9 @@ describe("provider defaults", () => {
     backfillRepoConfig(repoPath, configPath, PROVIDERS);
 
     const providers = loadConfig(repoPath, configPath, PROVIDERS).config.providers;
-    expect(providers?.github?.cacheLimit).toBe(20);
-    expect(providers?.jenkins?.cacheLimit).toBe(20);
-    expect(providers?.openshift?.cacheLimit).toBe(20);
+    expect(providers?.github?.cacheLimit).toBe(200);
+    expect(providers?.jenkins?.cacheLimit).toBe(200);
+    expect(providers?.openshift?.cacheLimit).toBe(200);
     expect(providers?.github?.enabled).toBe(true);
     expect(providers?.jenkins?.enabled).toBe(true);
     expect(providers?.openshift?.enabled).toBe(true);
@@ -87,7 +87,7 @@ describe("provider defaults", () => {
       enabled: true,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
-      maxCachedScans: 20,
+      maxCachedScans: 200,
     });
   });
 });
@@ -148,7 +148,7 @@ describe("loadConfig", () => {
 
   test("rejects invalid cache limits with cache-specific options in warnings", () => {
     const repoPath = "/tmp/repo";
-    for (const limit of [0, 30, 501, "100"]) {
+    for (const limit of [0, 30, 501, 2000, "100"]) {
       const configPath = makeRepoConfig(`invalid-cache-limit-${limit}`, repoPath, {
         providers: {
           github: { cacheLimit: limit },
@@ -162,7 +162,7 @@ describe("loadConfig", () => {
       expect(warnings).toHaveLength(4);
       for (const field of ["github.cacheLimit", "jenkins.cacheLimit", "openshift.cacheLimit", "snyk.maxCachedScans"]) {
         expect(warnings).toContain(
-          `${configPath} [repos]: "providers.${field}" must be one of 10, 20, 50, 100, 200, 500, ignoring`,
+          `${configPath} [repos]: "providers.${field}" must be one of 50, 100, 200, 500, 1000, ignoring`,
         );
       }
     }
@@ -1117,7 +1117,7 @@ describe("writeConfig", () => {
           enabled: true,
           tokenEnvVar: "SNYK_API_TOKEN",
           autoScanBranches: ["main", "develop"],
-          maxCachedScans: 10,
+          maxCachedScans: 50,
         },
       },
     };

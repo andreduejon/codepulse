@@ -65,8 +65,9 @@ themes, and Git files remain untouched.
 
 ## Retention
 
-Cache limits are `10`, `20`, `50`, `100`, `200`, or `500` snapshots per provider
-and repository. Default is `20`. Runs, jobs, findings, and logs do not count as
+Cache limits are `50`, `100`, `200`, `500`, or `1000` snapshots per provider
+and repository. Default is `200`. A section that saved `10` or `20` (earlier
+versions offered them, and wrote `20` as the default) reads as the default. Runs, jobs, findings, and logs do not count as
 separate snapshots. Raising retention does not increase fetch depth or API requests.
 
 At startup, Codepulse removes repositories whose latest cache access or manual

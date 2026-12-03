@@ -2,9 +2,23 @@ export const PROVIDER_LIMIT_OPTIONS = [10, 20, 50] as const;
 export type ProviderLimit = (typeof PROVIDER_LIMIT_OPTIONS)[number];
 export const DEFAULT_PROVIDER_LIMIT: ProviderLimit = 20;
 
-export const PROVIDER_CACHE_LIMIT_OPTIONS = [10, 20, 50, 100, 200, 500] as const;
+export const PROVIDER_CACHE_LIMIT_OPTIONS = [50, 100, 200, 500, 1000] as const;
 export type ProviderCacheLimit = (typeof PROVIDER_CACHE_LIMIT_OPTIONS)[number];
-export const DEFAULT_PROVIDER_CACHE_LIMIT: ProviderCacheLimit = 20;
+export const DEFAULT_PROVIDER_CACHE_LIMIT: ProviderCacheLimit = 200;
+/**
+ * Cache counts earlier versions offered and wrote (20 was the default, written into every section): read as the
+ * default now, without a warning.
+ */
+const RETIRED_CACHE_LIMITS: readonly unknown[] = [10, 20];
+
+/** A section's cache count as read from the file: one of the options, a retired one as the default (undefined). */
+export function readProviderCacheLimit(
+  reader: { oneOf: <T>(field: string, value: unknown, options: readonly T[]) => T | undefined },
+  field: string,
+  value: unknown,
+): ProviderCacheLimit | undefined {
+  return RETIRED_CACHE_LIMITS.includes(value) ? undefined : reader.oneOf(field, value, PROVIDER_CACHE_LIMIT_OPTIONS);
+}
 
 export const PROVIDER_AUTO_REFRESH_OPTIONS = ["off", "2m", "5m", "10m"] as const;
 export const PROVIDER_AUTO_REFRESH_SECONDS = [0, 120, 300, 600] as const;

@@ -34,6 +34,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Every provider's Cache count is now 50, 100, 200, 500 or 1000 commits, and
+  200 by default (was 10 to 500, and 20). A count of 10 or 20 a configuration
+  saved (earlier versions wrote 20 as the default) reads as 200.
 - A provider's count in the graph (GitHub's and Jenkins' runs, OpenShift's
   resources and events, Snyk's severities, Sonar's gate and ratings) says what
   it counts on its own under the mouse, not with the rest of the row's. A `…`

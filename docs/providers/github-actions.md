@@ -14,7 +14,7 @@ Configure the provider per repository from `:providers`:
 - Set the environment variable containing a personal access token. Default:
   `GITHUB_TOKEN`.
 - Allow the detected host when using GitHub Enterprise.
-- Cache limit (`10`, `20`, `50`, `100`, `200`, `500`): maximum commit snapshots kept on disk.
+- Cache limit (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are queried for
   workflow runs.
 - Auto refresh (`off`, `2m`, `5m`, `10m`): re-query running workflows and the
