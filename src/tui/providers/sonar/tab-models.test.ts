@@ -1,0 +1,159 @@
+import { expect, test } from "bun:test";
+import type { SonarAnalysis, SonarCommitData, SonarIssue } from "../../../core/sonar/types";
+import { filterIssues, type IssuesState, issuesJson, issuesTree } from "./issues-model";
+import { qualityGateJson, qualityGateTree } from "./quality-gate-model";
+import { treeMarker, treeRows } from "./tree";
+
+const analysis = (key: string, date: string, gate: SonarAnalysis["gate"]): SonarAnalysis => ({
+  key,
+  project: "42_shop:web",
+  projectName: "shop",
+  branch: "main",
+  sonarBranch: "main",
+  sha: "a".repeat(40),
+  date,
+  gate,
+  conditions: [
+    { metric: "new_coverage", passed: false, comparator: "LT", threshold: "80", actual: "72.5" },
+    { metric: "new_violations", passed: true, comparator: "GT", threshold: "0", actual: "0" },
+  ],
+  measures: {
+    ratings: { security: "A", reliability: "C" },
+    coverage: 76.4,
+    duplication: 2.4,
+    issues: { security: 0, reliability: 11 },
+  },
+  previous: {
+    ratings: { security: "A", reliability: "A" },
+    coverage: 80,
+    duplication: 2.4,
+    issues: { reliability: 10 },
+  },
+  url: "https://sonar.example.com/dashboard?id=42_shop%3Aweb&branch=main",
+});
+
+const issue = (
+  key: string,
+  severity: SonarIssue["severity"],
+  quality: SonarIssue["quality"],
+  file: string,
+): SonarIssue => ({
+  key,
+  rule: "java:S1",
+  message: `${key} message`,
+  file,
+  line: 7,
+  severity,
+  quality,
+  createdAt: "2026-12-01T10:00:00+0000",
+  url: `https://sonar.example.com/project/issues?open=${key}`,
+});
+
+const drawn = (rows: ReturnType<typeof treeRows<{ kind: string }>>, text: (value: never) => string) =>
+  rows.map(row => `${row.prefix}${treeMarker(row)}${text(row.value as never)}`);
+
+test("the Quality gate tree: each project's newest analysis, its conditions, its measures with what changed, earlier ones folded", () => {
+  const newest = analysis("an-2", "2026-12-02T10:00:00+0000", "failed");
+  const earlier = { ...analysis("an-1", "2026-12-01T10:00:00+0000", "passed") };
+  const data: SonarCommitData = { sha: newest.sha, analyses: [earlier, newest], queued: [] };
+  const rows = treeRows(qualityGateTree(data), new Set());
+  const text = (line: { kind: string; [key: string]: unknown }) =>
+    line.kind === "analysis"
+      ? `${(line.analysis as SonarAnalysis).key} ${(line.analysis as SonarAnalysis).gate}`
+      : line.kind === "conditions"
+        ? `Conditions ${line.failed} of ${line.total} failed`
+        : line.kind === "condition"
+          ? `${(line.condition as { metric: string }).metric}`
+          : line.kind === "measure"
+            ? `${line.label} ${line.value}${line.detail ? ` ${line.detail}` : ""}${line.change ? ` ${(line.change as { direction: string }).direction}` : ""}`
+            : line.kind === "earlier"
+              ? `Earlier ${line.count}`
+              : line.kind;
+  expect(drawn(rows, text)).toEqual([
+    "▾ an-2 failed",
+    "├─ ▾ Conditions 1 of 2 failed",
+    "│  ├─ new_coverage",
+    "│  └─ new_violations",
+    "├─ ▾ measures",
+    "│  ├─ Security A 0 open",
+    "│  ├─ Reliability C 11 open · 1 more down",
+    "│  ├─ Coverage 76.4% down",
+    "│  └─ Duplication 2.4%",
+    "└─ ▸ Earlier 1",
+  ]);
+  const json = JSON.parse(qualityGateJson(newest.sha, data));
+  expect(json.analyses[0]).toMatchObject({
+    qualityGate: "failed",
+    conditions: [{ measure: "Coverage on new code", value: "72.5%", asks: "at least 80%", passed: false }, {}],
+  });
+  expect(json.earlierAnalyses.map((older: { analysedAt: string }) => older.analysedAt)).toEqual([earlier.date]);
+});
+
+test("the Issues tree: by severity (an empty one a leaf), by quality, by file; an issue opens to where and what it is", () => {
+  const one = analysis("an-2", "2026-12-02T10:00:00+0000", "failed");
+  const data: SonarCommitData = { sha: one.sha, analyses: [one], queued: [] };
+  const issues = [
+    issue("i1", "high", "security", "src/a/Signature.java"),
+    issue("i2", "low", "maintainability", "src/a/Signature.java"),
+    issue("i3", "low", "reliability", "src/Metrics.java"),
+  ];
+  const states = new Map<string, IssuesState>([["an-2", { kind: "issues", issues: { issues, total: 3 } }]]);
+  const text = (line: { kind: string; [key: string]: unknown }) =>
+    line.kind === "group"
+      ? `${line.label}${line.tail ?? ""} ${line.count}`
+      : line.kind === "issue"
+        ? `${(line.issue as SonarIssue).key}`
+        : line.kind === "field"
+          ? `${line.text}${line.tail ?? ""}`
+          : `${line.text}`;
+  const tree = (groupBy: "severity" | "quality" | "file", toggled = new Set<string>()) =>
+    drawn(
+      treeRows(
+        issuesTree(data, states, groupBy, "", () => "1d ago", "fetching…"),
+        toggled,
+      ),
+      text,
+    );
+  expect(tree("severity", new Set(["an-2:severity:high:i1"]))).toEqual([
+    "· BLOCKER 0",
+    "▾ HIGH 1",
+    "└─ ▾ i1",
+    "   ├─ Signature.java:7  src/a",
+    "   └─ java:S1 · Security · 1d ago",
+    "· MEDIUM 0",
+    "▾ LOW 2",
+    "├─ ▸ i2",
+    "└─ ▸ i3",
+    "· INFO 0",
+  ]);
+  expect(tree("quality")).toEqual([
+    "▾ SECURITY 1",
+    "└─ ▸ i1",
+    "▾ RELIABILITY 1",
+    "└─ ▸ i3",
+    "▾ MAINTAINABILITY 1",
+    "└─ ▸ i2",
+  ]);
+  // The files with the most issues first, each closed.
+  expect(tree("file")).toEqual(["▸ Signature.java  src/a 2", "▸ Metrics.java  src 1"]);
+  expect(filterIssues(issues, "SECURITY").map(found => found.key)).toEqual(["i1"]);
+  expect(filterIssues(issues, "metrics.java:7").map(found => found.key)).toEqual(["i3"]);
+  const json = JSON.parse(issuesJson(one.sha, data, states, "low"));
+  expect(json.filter).toBe("low");
+  expect(json.analyses[0].issues.map((kept: { message: string }) => kept.message)).toEqual([
+    "i2 message",
+    "i3 message",
+  ]);
+});
+
+test("an analysis without its issues says why: still reading, older (Sonar keeps none), or the failure", () => {
+  const one = analysis("an-2", "2026-12-02T10:00:00+0000", "failed");
+  const data: SonarCommitData = { sha: one.sha, analyses: [one], queued: [] };
+  const say = (state: IssuesState) =>
+    issuesTree(data, new Map([["an-2", state]]), "severity", "", () => "", "fetching issues…").map(
+      node => (node.value as { text?: string }).text,
+    );
+  expect(say({ kind: "unknown" })).toEqual(["fetching issues…"]);
+  expect(say({ kind: "older" })).toEqual(["Sonar keeps open issues only for a branch's newest analysis."]);
+  expect(say({ kind: "error", message: "Sonar issues failed." })).toEqual(["Sonar issues failed."]);
+});

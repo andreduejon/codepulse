@@ -3,16 +3,16 @@
   Graph                         Commit   Description                                            Quality                    Last analysis            Quality gate           Issues           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
-    │                                                                                                                                         shop · main                          ✓ passed  Yesterday
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago              Security                                             A
-    │                                                                                                                                           Reliability                                          A
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for th   ✓   S0   R10   M29   H2   Yesterday            Maintainability                                      A
-    │                                                                                                                                           Security hotspots reviewed                           C
-    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago               Coverage                                         78.9%
-    │ │                                                                                                                                         Duplication                                       2.4%
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago               Open issues                                         39
-    │                                                                                                                                           Hotspots to review                                   2
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······
+    │                                                                                                                                         Copy analysis as JSON
+    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago
+    │                                                                                                                                         ▾ shop · main                        ✓ passed  Yesterday
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for th   ✓   S0   R10   M29   H2   Yesterday          └─ ▾ Measures
+    │                                                                                                                                            ├─ Security                               0 open    A
+    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago                ├─ Reliability                           10 open    A
+    │ │                                                                                                                                          ├─ Maintainability                       29 open    A
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago                ├─ Security hotspots                 2 to review    C
+    │                                                                                                                                            ├─ Coverage                                     78.9%
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······               └─ Duplication                                   2.4%
     │
     █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
     │ │
@@ -50,20 +50,20 @@
   Graph                         Commit   Description                                            Quality                    Last analysis            Quality gate           Issues           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
-    │                                                                                                                                         shop · main                             ✗ failed  1h ago
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago              Security                                             A
-    │                                                                                                                                           Reliability                                        ▼ C
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday            Maintainability                                      A
-    │                                                                                                                                           Security hotspots reviewed                           C
-    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago               Coverage                                       ▼ 76.4%
-    │ │                                                                                                                                         Duplication                                       2.4%
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponentia   ✗   S0   R11   M31   H2   1h ago               Open issues                                       ▲ 42
-    │                                                                                                                                           Hotspots to review                                   2
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······              Conditions
-    │                                                                                                                                           ✗ Coverage on new code             72.5%  at least 80%
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······              ✓ Duplication on new code             1.2%  at most 3%
-    │ │                                                                                                                                         ✗ Issues on new code                      3  at most 0
-    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······
+    │                                                                                                                                         Copy analysis as JSON
+    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago
+    │                                                                                                                                         ▾ shop · main                           ✗ failed  1h ago
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday          ├─ ▾ Conditions                            2 of 3 failed
+    │                                                                                                                                         │  ├─ ✗ Coverage on new code         72.5%  at least 80%
+    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago             │  ├─ ✓ Duplication on new code         1.2%  at most 3%
+    │ │                                                                                                                                       │  └─ ✗ Issues on new code                  3  at most 0
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponentia   ✗   S0   R11   M31   H2   1h ago             └─ ▾ Measures                     vs the analysis before
+    │                                                                                                                                            ├─ Security                               0 open    A
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······               ├─ Reliability                  11 open · 1 more  ▼ C
+    │                                                                                                                                            ├─ Maintainability              31 open · 2 more    A
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······               ├─ Security hotspots                 2 to review    C
+    │ │                                                                                                                                          ├─ Coverage                                   ▼ 76.4%
+    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······               └─ Duplication                                   2.4%
     │ │
     │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
     │ │ │
@@ -96,21 +96,21 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                            Quality                    Last analysis            Quality gate           Issues           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             shop · main                                       4 open
-    │                                                                                                                                           ▲ Use try-with-resources or close this "HttpClient" i…
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago              ▲ Make sure this weak hash algorithm is not used in a…
-    │                                                                                                                                           ▲ Refactor this method to reduce its Cognitive Comple…
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday            ▲ Remove this unused import 'java.util.List'.  src/ma…
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
+    │                                                                                                                                         Copy issues as JSON
+    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago
+    │                                                                                                                                         Group by                                      [severity]
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday          Enter issue filter…                                    4
     │
-    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago
-    │ │
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponentia   ✗   S0   R11   M31   H2   1h ago
-    │
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······
-    │
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
-    │ │
-    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······
+    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago             · BLOCKER                                              0
+    │ │                                                                                                                                       ▾ HIGH                                                 2
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponentia   ✗   S0   R11   M31   H2   1h ago             ├─ ▸ ▲ Use try-with-resources or close this "HttpClient…
+    │                                                                                                                                         └─ ▸ ▲ Make sure this weak hash algorithm is not used i…
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······            ▾ MEDIUM                                               1
+    │                                                                                                                                         └─ ▸ ▲ Refactor this method to reduce its Cognitive Com…
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······            ▾ LOW                                                  1
+    │ │                                                                                                                                       └─ ▸ ▲ Remove this unused import 'java.util.List'.
+    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······            · INFO                                                 0
     │ │
     │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
     │ │ │
@@ -136,16 +136,16 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                                         tab Dashboard · o open · esc back · ←/→ switch tab · ↑/↓ navigate                  ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                  ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
 
 
 === shot 4: older (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                            Quality                    Last analysis            Quality gate           Issues           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             shop · main
-    │                                                                                                                                         Sonar keeps open issues only for a branch's newest
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago            analysis.
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
+    │                                                                                                                                         · Sonar keeps open issues only for a branch's newest an…
+    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago
     │
     █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for th   ✓   S0   R10   M29   H2   Yesterday
     │
@@ -183,16 +183,16 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                                         tab Dashboard · o open · esc back · ←/→ switch tab · ↑/↓ navigate                  ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                  ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
 
 
 === shot 5: project (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                            Quality                    Last analysis            Quality gate           Issues           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             shop · main
-    │                                                                                                                                         Sonar keeps open issues only for a branch's newest
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago            analysis.
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
+    │                                                                                                                                         · Sonar keeps open issues only for a branch's newest an…
+    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago
     │
     █                           3447db9   v0.42.0   main   +2  d
     │                                                                Menu                                                 esc close

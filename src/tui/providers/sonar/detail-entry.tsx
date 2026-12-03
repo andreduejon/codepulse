@@ -1,6 +1,7 @@
 import { SONAR_ID } from "../../../core/sonar/id";
 import type { SonarService } from "../../../core/sonar/service";
 import type { SonarCommitData } from "../../../core/sonar/types";
+import { scopedMemory } from "../../components/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { SonarIssuesTab } from "./issues-tab";
 import { SONAR_GATE_LEGEND, SONAR_ISSUES_LEGEND } from "./legend";
@@ -29,6 +30,7 @@ export const sonarQualityGateDetail = detailEntry<SonarDetailSource>({
       onMouseFocus={props.context.onMouseFocus}
       target={props.context.target}
       targetColor={props.context.targetColor}
+      memory={scopedMemory(props.context.memory, SONAR_ID)}
       {...props.context.cursor}
     />
   ),
@@ -49,6 +51,11 @@ export const sonarIssuesDetail = detailEntry<SonarDetailSource>({
       }
       mouseEnabled={props.context.mouseEnabled}
       onMouseFocus={props.context.onMouseFocus}
+      fetchCommitData={props.source.fetchCommitData}
+      loading={props.source.status?.kind === "loading"}
+      unavailableReason={props.context.unavailable(SONAR_ID, props.source.status)}
+      contentWidth={props.context.contentWidth}
+      memory={scopedMemory(props.context.memory, SONAR_ID)}
       {...props.context.cursor}
     />
   ),

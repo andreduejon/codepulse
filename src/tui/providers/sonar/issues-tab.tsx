@@ -1,29 +1,52 @@
 /**
- * Sonar's Issues tab: the open issues of each of the commit's analyses, worst first, the triangle in its severity's
- * color, its file and line beside it. Sonar keeps issues only for a branch's newest analysis: an older one says so.
- * `o` opens an issue (or the project's issues) on the server.
+ * Sonar's Issues tab, shaped as Snyk's Vulnerabilities: Reload, `Copy issues as JSON` (the issues the filter keeps, for
+ * a reader or an LLM), Group by (severity, quality, file) and a filter, then the open issues of each of the commit's
+ * analyses as a tree. An issue opens to where it is and what it is. Sonar keeps issues only for a branch's newest
+ * analysis: an older one says so. `o` opens an issue, or a project's issues, on the server.
  */
 
+import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
+import { latestAnalyses } from "../../../core/sonar/commit-data";
 import type { SonarService } from "../../../core/sonar/service";
-import type { SonarAnalysis, SonarCommitData, SonarIssue, SonarIssues } from "../../../core/sonar/types";
+import type { SonarCommitData } from "../../../core/sonar/types";
 import { sonarIssuePage } from "../../../core/sonar/values";
+import type { DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
+import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { ScrollingLabel, useDetailRowMouse } from "../shared/detail-rows";
+import { formatRelativeDate } from "../../utils/date";
 import { useDetailTree } from "../shared/detail-tree";
 import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
+import { TabControlRow, TabFilterRow, useTabFilter, useTabRows } from "../shared/tab-controls";
 import { sonarSeverityColor } from "./colors";
+import {
+  filterIssues,
+  ISSUES_GROUP_BY,
+  type IssueLine,
+  type IssuesGroupBy,
+  type IssuesState,
+  issuesJson,
+  issuesTree,
+} from "./issues-model";
+import { controlsOf } from "./tab-props";
+import { treeRows } from "./tree";
+import { SonarTreeRow } from "./tree-row";
 
 export interface SonarIssuesTabProps {
   sha: string;
   getCommitData: (sha: string) => SonarCommitData | null;
   fetchIssues: SonarService["fetchIssues"];
-  /** The server, for the project's issues page. */
+  /** Read every branch again (`Reload commit`). */
+  fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
+  /** The server, for a project's issues page. */
   server: () => string;
   /** Sonar can't be asked, or its last fetch failed: what the commit lacks is unknown, not none. */
   unknown?: boolean;
+  unavailableReason?: string | null;
+  loading?: boolean;
+  contentWidth?: number;
   mouseEnabled?: boolean;
   onMouseFocus?: () => void;
   navRef?: DetailNavRef;
@@ -32,70 +55,121 @@ export interface SonarIssuesTabProps {
   setDetailCursorAction: (action: string | null) => void;
   setDetailCursorIndex: (idx: number) => void;
   setDetailCursorShortcut?: (shortcut: RowShortcut | null) => void;
+  /** Keeps the grouping, the filter and what was opened while the tab is not shown. */
+  memory?: DetailMemory;
 }
 
-/** The issues past the ones read (Sonar's largest page): they are on the server. */
-const issueLimitNote = (projectName: string, more: number) =>
-  `${projectName}: ${more} more ${more === 1 ? "issue" : "issues"} on the server. Press o on the project to see them there.`;
+const RELOAD = "reload";
+const COPY = "copyJson";
+const GROUP_BY = "groupBy";
+const FILTER = "filter";
 
-type Loaded = { kind: "loading" } | Awaited<ReturnType<SonarService["fetchIssues"]>>;
-
-/** A row of the tab: an analysis (its project and branch), or one of its issues. */
-type Row = { key: string; analysis: SonarAnalysis; issue?: SonarIssue };
+/** What the tab keeps per commit. */
+interface IssuesMemory {
+  sha: string | null;
+  groupBy: IssuesGroupBy;
+  query: string;
+  toggled: Set<string>;
+}
 
 export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
   const t = useT();
-  const analyses = () => props.getCommitData(props.sha)?.analyses ?? [];
-  const [loaded, setLoaded] = createSignal<ReadonlyMap<string, Loaded>>(new Map());
+  const { copiedId, copyToClipboard } = useClipboard();
+  const data = () => props.getCommitData(props.sha);
+  const analyses = () => latestAnalyses(data()?.analyses ?? []);
+  const reloadEnabled = () => !props.unavailableReason;
+  const reloadBusy = () => !!props.loading;
 
-  // Each analysis's issues, read once each as the commit shows; a tab that goes stops what it still reads.
+  const [states, setStates] = createSignal<ReadonlyMap<string, IssuesState>>(new Map());
+  // Each analysis's issues, read as the commit shows; asked again when the commit's data changes (a fetch read its
+  // branch, a Reload) while not known or failed. A tab that goes stops what it still reads.
   const controller = new AbortController();
   onCleanup(() => controller.abort());
-  // Each time the commit's data changes (a fetch read its branch, a Reload): an analysis not known yet, or whose read
-  // failed, is asked about again. One known (its issues, or older) stays.
   createEffect(
     on(analyses, list => {
       for (const analysis of list) {
-        const held = untrack(loaded).get(analysis.key)?.kind;
+        const held = untrack(states).get(analysis.key)?.kind;
         if (held === "issues" || held === "older" || held === "loading") continue;
-        setLoaded(previous => new Map(previous).set(analysis.key, { kind: "loading" }));
+        setStates(previous => new Map(previous).set(analysis.key, { kind: "loading" }));
         void props.fetchIssues(analysis, controller.signal).then(result => {
-          if (!controller.signal.aborted) setLoaded(previous => new Map(previous).set(analysis.key, result));
+          if (!controller.signal.aborted) setStates(previous => new Map(previous).set(analysis.key, result));
         });
       }
     }),
   );
 
-  const issuesOf = (analysis: SonarAnalysis): SonarIssues | null => {
-    const result = loaded().get(analysis.key);
-    return result?.kind === "issues" ? result.issues : null;
+  const kept =
+    props.memory?.("issues", (): IssuesMemory => ({ sha: null, groupBy: "severity", query: "", toggled: new Set() })) ??
+    ({ sha: null, groupBy: "severity", query: "", toggled: new Set() } as IssuesMemory);
+  const sameCommit = kept.sha === untrack(() => props.sha);
+  const [groupBy, setGroupBy] = createSignal<IssuesGroupBy>(sameCommit ? kept.groupBy : "severity");
+  const [toggled, setToggled] = createSignal<Set<string>>(sameCommit ? kept.toggled : new Set());
+  const toggle = (key: string) => {
+    const next = new Set(toggled());
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    kept.toggled = next;
+    setToggled(next);
   };
-  const rows = createMemo<Row[]>(() =>
-    analyses().flatMap(analysis => [
-      { key: analysis.key, analysis },
-      ...(issuesOf(analysis)?.issues ?? []).map(issue => ({ key: `${analysis.key}:${issue.key}`, analysis, issue })),
-    ]),
-  );
-  const keys = createMemo(() => rows().map(row => row.key));
-  const indexOf = (key: string) => keys().indexOf(key);
-  const cursored = (key: string) => props.detailFocused() && props.detailCursorIndex() === indexOf(key);
-  const current = () => rows()[props.detailCursorIndex()];
-  const urlOf = (row: Row | undefined) =>
-    !row
-      ? null
-      : row.issue
-        ? row.issue.url
-        : row.analysis.sonarBranch !== null
-          ? sonarIssuePage(props.server(), row.analysis.project, null, row.analysis.sonarBranch)
-          : null;
 
-  const activate = () => false;
-  const mouse = useDetailRowMouse({
-    mouseEnabled: () => props.mouseEnabled,
-    onMouseFocus: props.onMouseFocus,
-    setDetailCursorIndex: props.setDetailCursorIndex,
-    activate,
+  const hasIssues = () => [...states().values()].some(state => state.kind === "issues");
+  const base = () => (reloadEnabled() ? 1 : 0);
+  const controls = controlsOf(props, reloadBusy, () => !reloadEnabled());
+  const filter = useTabFilter(controls, () => base() + 2, hasIssues);
+  if (sameCommit && kept.query) filter.setQuery(kept.query);
+  // Another commit starts from the defaults.
+  createEffect(() => {
+    if (kept.sha === props.sha) return;
+    kept.sha = props.sha;
+    kept.toggled = new Set();
+    kept.groupBy = "severity";
+    kept.query = "";
+    setToggled(kept.toggled);
+    setGroupBy("severity");
+    filter.reset();
+    setStates(new Map());
   });
+  createEffect(() => {
+    kept.query = filter.query();
+    kept.groupBy = groupBy();
+  });
+
+  const rows = createMemo(() =>
+    treeRows(
+      issuesTree(data(), states(), groupBy(), filter.query(), date => formatRelativeDate(date), BUSY.fetchingIssues),
+      toggled(),
+    ),
+  );
+  /** The cursor's stops: Reload, then Copy, Group by and the filter once there are issues, then the tree's rows. */
+  const keys = createMemo(() => [
+    ...(reloadEnabled() ? [RELOAD] : []),
+    ...(hasIssues() ? [COPY, GROUP_BY, FILTER] : []),
+    ...rows()
+      .filter(row => row.value.kind !== "note")
+      .map(row => row.key),
+  ]);
+  const indexOf = (key: string) => keys().indexOf(key);
+  const current = () => {
+    const key = keys()[props.detailCursorIndex()];
+    return key === RELOAD || key === COPY || key === GROUP_BY || key === FILTER
+      ? key
+      : rows().find(row => row.key === key);
+  };
+
+  const activate = () => {
+    const row = current();
+    if (row === RELOAD) {
+      if (reloadEnabled() && !reloadBusy()) void props.fetchCommitData?.(props.sha, true);
+    } else if (row === COPY) copyToClipboard(issuesJson(props.sha, data(), states(), filter.query()), COPY);
+    else if (row === GROUP_BY) {
+      const next = ISSUES_GROUP_BY[(ISSUES_GROUP_BY.indexOf(groupBy()) + 1) % ISSUES_GROUP_BY.length];
+      if (next) setGroupBy(next);
+    } else if (row === FILTER) filter.start();
+    else if (row?.value.kind === "field") copyToClipboard(row.value.copy ?? row.value.text, row.key);
+    else if (row && row.open !== null) toggle(row.key);
+    return false;
+  };
+  const tabRows = useTabRows(controls, activate, RELOAD);
   const tree = useDetailTree({
     navRef: props.navRef,
     keys,
@@ -106,108 +180,158 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
   useOpenRowShortcut({
     navRef: props.navRef,
     detailFocused: props.detailFocused,
-    url: () => urlOf(current()),
+    url: () => {
+      const row = current();
+      if (!row || typeof row === "string") return null;
+      if (row.value.kind === "issue") return row.value.issue.url;
+      // A project's own issues, or (a group under one analysis) the one analysis's.
+      const analysis =
+        row.value.kind === "project" ? row.value.analysis : analyses().length === 1 ? analyses()[0] : null;
+      return analysis?.sonarBranch
+        ? sonarIssuePage(props.server(), analysis.project, null, analysis.sonarBranch)
+        : null;
+    },
     setDetailCursorShortcut: props.setDetailCursorShortcut,
   });
-  createEffect(() => props.setDetailCursorAction(null));
+  createEffect(() => {
+    const row = current();
+    if (!props.detailFocused() || !row) props.setDetailCursorAction(null);
+    else if (row === FILTER) props.setDetailCursorAction(filter.editing() ? "done" : "filter");
+    else if (row === RELOAD) props.setDetailCursorAction(reloadEnabled() && !reloadBusy() ? "reload" : null);
+    else if (row === COPY) props.setDetailCursorAction("copy");
+    else if (row === GROUP_BY) props.setDetailCursorAction("switch");
+    else if (row.value.kind === "field") props.setDetailCursorAction("copy");
+    else props.setDetailCursorAction(row.open === null ? null : row.open ? "collapse" : "expand");
+  });
 
   const muted = () => t().foregroundMuted;
-
-  const statusOf = (analysis: SonarAnalysis) => {
-    const result = loaded().get(analysis.key);
-    if (!result || result.kind === "loading" || result.kind === "unknown") return BUSY.fetchingIssues;
-    if (result.kind === "issues") return `${result.issues.total} open`;
-    return "";
-  };
-
-  const renderRow = (row: Row) => {
-    const issue = row.issue;
-    if (!issue)
-      return (
-        <box flexDirection="column" width="100%">
-          <box
-            {...mouse.mouseRow(row.key, () => indexOf(row.key))}
-            ref={tree.ref(row.key)}
-            flexDirection="row"
-            width="100%"
-            backgroundColor={cursored(row.key) ? t().backgroundElementActive : mouse.hoverBg(row.key)}
-          >
-            <text
-              flexGrow={1}
-              flexShrink={1}
-              wrapMode="none"
-              truncate
-              fg={cursored(row.key) ? t().accent : t().foreground}
-            >
-              {row.analysis.branch ? `${row.analysis.projectName} · ${row.analysis.branch}` : row.analysis.projectName}
-            </text>
-            <text flexShrink={0} wrapMode="none" fg={muted()}>
-              {` ${statusOf(row.analysis)}`}
-            </text>
-          </box>
-          <Show when={loaded().get(row.analysis.key)?.kind === "older"}>
-            <text fg={muted()} wrapMode="word">
-              Sonar keeps open issues only for a branch's newest analysis.
-            </text>
-          </Show>
-          <Show
-            when={(() => {
-              const result = loaded().get(row.analysis.key);
-              return result?.kind === "error" ? result.message : null;
-            })()}
-          >
-            {message => (
-              <text fg={t().error} wrapMode="word">
-                {message()}
-              </text>
-            )}
-          </Show>
-        </box>
-      );
-    const place = issue.line === null ? issue.file : `${issue.file}:${issue.line}`;
-    return (
-      <box
-        {...mouse.mouseRow(row.key, () => indexOf(row.key))}
-        ref={tree.ref(row.key)}
-        flexDirection="row"
-        width="100%"
-        backgroundColor={cursored(row.key) ? t().backgroundElementActive : mouse.hoverBg(row.key)}
-      >
-        <text flexShrink={0} wrapMode="none" fg={sonarSeverityColor(t(), issue.severity)}>
-          {"  ▲ "}
-        </text>
-        <ScrollingLabel
-          selectable={!props.mouseEnabled}
-          text={issue.message}
-          tail={`  ${place}`}
-          tailFg={muted()}
-          active={cursored(row.key)}
-          fg={cursored(row.key) ? t().accent : t().foreground}
-        />
-      </box>
+  const text = (value: string, fg: string) => (
+    <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={fg}>
+      {value}
+    </text>
+  );
+  const shownTotal = () => {
+    const kept = [...states().values()].flatMap(state =>
+      state.kind === "issues" ? [filterIssues(state.issues.issues, filter.query()).length] : [],
     );
+    const shown = kept.reduce((sum, count) => sum + count, 0);
+    const all = [...states().values()].reduce(
+      (sum, state) => sum + (state.kind === "issues" ? state.issues.total : 0),
+      0,
+    );
+    return filter.query().trim() ? `${shown}/${all}` : `${all}`;
   };
 
-  const more = (analysis: SonarAnalysis) => {
-    const issues = issuesOf(analysis);
-    return issues && issues.total > issues.issues.length ? issues.total - issues.issues.length : 0;
+  const copiedMark = () => (
+    <text selectable={!props.mouseEnabled} flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
+      {" ✓ copied "}
+    </text>
+  );
+  /** A row's label, its color and what stands on its right, by what it is. */
+  const parts = (line: IssueLine, key: string) => {
+    switch (line.kind) {
+      case "project":
+        return {
+          label: line.analysis.branch
+            ? `${line.analysis.projectName} · ${line.analysis.branch}`
+            : line.analysis.projectName,
+          right: line.total === null ? undefined : text(` ${line.shown}`, muted()),
+        };
+      case "group":
+        return {
+          label: line.label,
+          tail: line.tail,
+          labelColor: line.severity && line.count > 0 ? sonarSeverityColor(t(), line.severity) : undefined,
+          right: text(` ${line.count}`, muted()),
+        };
+      case "issue":
+        return {
+          lead: text("▲ ", sonarSeverityColor(t(), line.issue.severity)),
+          label: line.issue.message,
+        };
+      case "field":
+        return {
+          label: line.text,
+          tail: line.tail,
+          labelColor: muted(),
+          right: copiedId() === key ? copiedMark() : undefined,
+        };
+      case "note":
+        return { label: line.text, labelColor: line.tone === "error" ? t().error : muted() };
+    }
   };
+
+  const rowRef = (key: string) => (element: Renderable) => tree.ref(key)(element);
 
   return (
     <box flexDirection="column" width="100%">
-      <For each={rows()}>{renderRow}</For>
-      <For each={analyses().filter(analysis => more(analysis) > 0)}>
-        {analysis => (
-          <text fg={muted()} wrapMode="word">
-            {issueLimitNote(analysis.projectName, more(analysis))}
-          </text>
-        )}
-      </For>
+      <Show when={reloadEnabled()}>
+        <TabControlRow
+          rows={tabRows}
+          id={RELOAD}
+          index={indexOf(RELOAD)}
+          label={data() ? "Reload commit" : "Load commit"}
+          status={reloadBusy() ? BUSY.fetchingAnalyses : undefined}
+          disabled={reloadBusy()}
+          mouseEnabled={props.mouseEnabled}
+          rowRef={rowRef(RELOAD)}
+        />
+      </Show>
+      <Show when={hasIssues()}>
+        <TabControlRow
+          rows={tabRows}
+          id={COPY}
+          index={indexOf(COPY)}
+          label="Copy issues as JSON"
+          copied={copiedId() === COPY}
+          mouseEnabled={props.mouseEnabled}
+          rowRef={rowRef(COPY)}
+        />
+        <box height={1} />
+        <TabControlRow
+          rows={tabRows}
+          id={GROUP_BY}
+          index={indexOf(GROUP_BY)}
+          label="Group by"
+          value={groupBy()}
+          mouseEnabled={props.mouseEnabled}
+          rowRef={rowRef(GROUP_BY)}
+        />
+        <TabFilterRow
+          filter={filter}
+          selected={tabRows.cursored(indexOf(FILTER))}
+          mouseEnabled={props.mouseEnabled}
+          rowRef={rowRef(FILTER)}
+          placeholder="Enter issue filter…"
+        >
+          {text(shownTotal(), muted())}
+        </TabFilterRow>
+        <box height={1} />
+      </Show>
       <Show when={analyses().length === 0 && !props.unknown}>
         <text fg={muted()} wrapMode="word">
           No analysis of this commit.
         </text>
       </Show>
+      <For each={rows()}>
+        {row => {
+          const view = () => parts(row.value, row.key);
+          return (
+            <SonarTreeRow
+              rows={tabRows}
+              row={row}
+              index={indexOf(row.key)}
+              rowRef={rowRef(row.key)}
+              mouseEnabled={props.mouseEnabled}
+              label={view().label}
+              labelColor={view().labelColor}
+              tail={"tail" in view() ? view().tail : undefined}
+              lead={view().lead}
+              right={view().right}
+            />
+          );
+        }}
+      </For>
     </box>
   );
 }

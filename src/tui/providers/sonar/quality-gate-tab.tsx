@@ -1,34 +1,28 @@
 /**
- * Sonar's Quality gate tab: for each analysis of the commit (one per project), its project and branch with the gate's
- * outcome, what it measured over the whole code (the four ratings, coverage, duplication, open issues) with what
- * changed since the branch's analysis before, and the gate's conditions on new code. A scan still waiting in Sonar's
- * queue says so. `o` on an analysis opens it on the server.
+ * Sonar's Quality gate tab, a tree as the other tabs' are: a scan still waiting in Sonar's queue, then each project's
+ * and branch's newest analysis of the commit, with its gate's conditions and what it measured (and what changed since
+ * the analysis before), and the earlier analyses of the commit folded below. `Copy analysis as JSON` copies it all, for
+ * a reader or an LLM. `o` on an analysis opens it on the server.
  */
 
-import type { MouseEvent } from "@opentui/core";
-import { createEffect, createMemo, For, Show } from "solid-js";
-import { type SonarChange, sonarChange } from "../../../core/sonar/change";
+import type { Renderable } from "@opentui/core";
+import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { sonarConditionName, sonarConditionRule, sonarConditionValue } from "../../../core/sonar/conditions";
-import { sonarPercentText } from "../../../core/sonar/events";
-import {
-  SONAR_RATING_KINDS,
-  SONAR_RATING_NAMES,
-  type SonarAnalysis,
-  type SonarCommitData,
-  type SonarCondition,
-  type SonarQueuedScan,
-  type SonarRating,
-} from "../../../core/sonar/types";
+import type { SonarCommitData } from "../../../core/sonar/types";
+import type { DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
-import { useHoverTip } from "../../components/hover-tip";
-import type { Theme } from "../../context/theme";
+import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { formatDateTime, formatRelativeDate } from "../../utils/date";
-import { ProviderActionRow, useDetailRowMouse } from "../shared/detail-rows";
+import { formatRelativeDate } from "../../utils/date";
 import { useDetailTree } from "../shared/detail-tree";
 import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
+import { TabControlRow, useTabRows } from "../shared/tab-controls";
 import { ratingColor } from "./colors";
+import { type GateLine, qualityGateJson, qualityGateTree } from "./quality-gate-model";
+import { controlsOf } from "./tab-props";
+import { treeRows } from "./tree";
+import { SonarTreeRow } from "./tree-row";
 
 export interface SonarQualityGateTabProps {
   sha: string;
@@ -46,111 +40,78 @@ export interface SonarQualityGateTabProps {
   setDetailCursorAction: (action: string | null) => void;
   setDetailCursorIndex: (idx: number) => void;
   setDetailCursorShortcut?: (shortcut: RowShortcut | null) => void;
+  /** Keeps what was opened and closed while the tab is not shown. */
+  memory?: DetailMemory;
   /** The analysis the tab is shown for (the Dashboard's event), and its mark's color. */
   target?: string;
   targetColor?: string;
 }
 
 const RELOAD = "reload";
-
-/** A line of an analysis: a measure with its change, or a condition of its gate. */
-type Line =
-  | { kind: "measure"; label: string; value: string; color?: (theme: Theme) => string; change: SonarChange | null }
-  | { kind: "conditions" }
-  | { kind: "condition"; condition: SonarCondition };
-
-/** What an analysis measured over the whole code, each with its change since the branch's analysis before. */
-export function analysisLines(analysis: SonarAnalysis): Line[] {
-  const { measures, previous } = analysis;
-  const lines: Line[] = SONAR_RATING_KINDS.flatMap(kind => {
-    const rating = measures.ratings[kind];
-    if (!rating) return [];
-    return [
-      {
-        kind: "measure" as const,
-        label: SONAR_RATING_NAMES[kind],
-        value: rating,
-        color: (theme: Theme) => ratingColor(theme, rating as SonarRating),
-        change: sonarChange("rating", rating, previous?.ratings[kind]),
-      },
-    ];
-  });
-  if (measures.coverage !== null)
-    lines.push({
-      kind: "measure",
-      label: "Coverage",
-      value: sonarPercentText(measures.coverage) ?? "",
-      change: sonarChange("coverage", measures.coverage, previous?.coverage),
-    });
-  if (measures.duplication !== null)
-    lines.push({
-      kind: "measure",
-      label: "Duplication",
-      value: sonarPercentText(measures.duplication) ?? "",
-      change: sonarChange("duplication", measures.duplication, previous?.duplication),
-    });
-  // Each open issue once (Sonar's own total); an analysis read before codepulse asked for it sums the qualities.
-  const sum = (counts: typeof measures.issues | undefined) => {
-    const values = (["security", "reliability", "maintainability"] as const).flatMap(quality =>
-      counts?.[quality] === undefined ? [] : [counts[quality] as number],
-    );
-    return values.length > 0 ? values.reduce((total, count) => total + count, 0) : null;
-  };
-  const openOf = (of: typeof measures | undefined) => of?.openIssues ?? sum(of?.issues);
-  const open = openOf(measures);
-  if (open !== null)
-    lines.push({
-      kind: "measure",
-      label: "Open issues",
-      value: String(open),
-      change: sonarChange("count", open, openOf(previous)),
-    });
-  const hotspots = measures.issues.hotspots;
-  if (hotspots !== undefined)
-    lines.push({
-      kind: "measure",
-      label: "Hotspots to review",
-      value: String(hotspots),
-      change: sonarChange("count", hotspots, previous?.issues.hotspots),
-    });
-  if (analysis.conditions.length > 0) {
-    lines.push({ kind: "conditions" });
-    for (const condition of analysis.conditions) lines.push({ kind: "condition", condition });
-  }
-  return lines;
-}
-
+const COPY = "copyJson";
 const GATE_WORD = { passed: "passed", failed: "failed", none: "no quality gate" } as const;
+
+/** What the tab keeps per commit: the nodes opened or closed against their default. */
+interface GateMemory {
+  sha: string | null;
+  toggled: Set<string>;
+}
 
 export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   const t = useT();
-  const hoverTip = useHoverTip();
+  const { copiedId, copyToClipboard } = useClipboard();
   const data = () => props.getCommitData(props.sha);
-  const analyses = () => data()?.analyses ?? [];
-  const queued = (): SonarQueuedScan[] => data()?.queued ?? [];
   const reloadEnabled = () => !props.unavailableReason;
   const reloadBusy = () => !!props.loading;
 
-  /** The cursor's stops: Reload commit, then each analysis. */
-  const keys = createMemo(() => [...(reloadEnabled() ? [RELOAD] : []), ...analyses().map(analysis => analysis.key)]);
+  const kept = props.memory?.("gate", (): GateMemory => ({ sha: null, toggled: new Set() })) ?? {
+    sha: null,
+    toggled: new Set<string>(),
+  };
+  const [toggled, setToggled] = createSignal<Set<string>>(
+    kept.sha === untrack(() => props.sha) ? kept.toggled : new Set(),
+  );
+  // Another commit starts from each node's default.
+  createEffect(() => {
+    if (kept.sha === props.sha) return;
+    kept.sha = props.sha;
+    kept.toggled = new Set();
+    setToggled(kept.toggled);
+  });
+  const toggle = (key: string) => {
+    const next = new Set(toggled());
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    kept.toggled = next;
+    setToggled(next);
+  };
+
+  const rows = createMemo(() => treeRows(qualityGateTree(data()), toggled()));
+  /** The cursor's stops: Reload commit, Copy (once there is something to copy), then every row of the tree. */
+  const keys = createMemo(() => [
+    ...(reloadEnabled() ? [RELOAD] : []),
+    ...(data() ? [COPY] : []),
+    ...rows().map(row => row.key),
+  ]);
   const indexOf = (key: string) => keys().indexOf(key);
-  const cursored = (key: string) => props.detailFocused() && props.detailCursorIndex() === indexOf(key);
   const current = () => {
     const key = keys()[props.detailCursorIndex()];
-    return key === RELOAD ? RELOAD : analyses().find(analysis => analysis.key === key);
+    return key === RELOAD || key === COPY ? key : rows().find(row => row.key === key);
   };
 
   const activate = () => {
-    if (current() === RELOAD && reloadEnabled() && !reloadBusy()) void props.fetchCommitData?.(props.sha, true);
+    const row = current();
+    if (row === RELOAD) {
+      if (reloadEnabled() && !reloadBusy()) void props.fetchCommitData?.(props.sha, true);
+    } else if (row === COPY) copyToClipboard(qualityGateJson(props.sha, data()), COPY);
+    else if (row && row.open !== null) toggle(row.key);
     return false;
   };
-  const mouse = useDetailRowMouse({
-    mouseEnabled: () => props.mouseEnabled,
-    onMouseFocus: props.onMouseFocus,
-    setDetailCursorIndex: props.setDetailCursorIndex,
+  const tabRows = useTabRows(
+    controlsOf(props, reloadBusy, () => !reloadEnabled()),
     activate,
-    inert: key => key === RELOAD && (!reloadEnabled() || reloadBusy()),
-  });
+    RELOAD,
+  );
   const tree = useDetailTree({
     navRef: props.navRef,
     keys,
@@ -163,7 +124,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     detailFocused: props.detailFocused,
     url: () => {
       const row = current();
-      return row && row !== RELOAD ? row.url : null;
+      return row && typeof row !== "string" && row.value.kind === "analysis" ? row.value.analysis.url : null;
     },
     setDetailCursorShortcut: props.setDetailCursorShortcut,
   });
@@ -172,7 +133,8 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     if (!props.detailFocused() || !row) props.setDetailCursorAction(null);
     else if (row === RELOAD)
       props.setDetailCursorAction(reloadEnabled() && !reloadBusy() ? (data() ? "reload" : "load") : null);
-    else props.setDetailCursorAction(null);
+    else if (row === COPY) props.setDetailCursorAction("copy");
+    else props.setDetailCursorAction(row.open === null ? null : row.open ? "collapse" : "expand");
   });
   // The Dashboard's analysis: the cursor starts on it.
   createEffect(() => {
@@ -183,122 +145,138 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   });
 
   const muted = () => t().foregroundMuted;
-  const changeColor = (change: SonarChange) => (change.better ? t().success : t().error);
+  const gateColor = (gate: keyof typeof GATE_WORD) =>
+    gate === "failed" ? t().error : gate === "passed" ? t().success : muted();
+  const text = (value: string, fg: string) => (
+    <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={fg}>
+      {value}
+    </text>
+  );
 
-  const renderLine = (line: Line) => {
-    if (line.kind === "conditions")
-      return (
-        <text fg={muted()} wrapMode="none">
-          {"  Conditions"}
-        </text>
-      );
-    if (line.kind === "condition") {
-      const { condition } = line;
-      return (
-        <box flexDirection="row" width="100%">
-          <text flexShrink={0} wrapMode="none" fg={condition.passed ? t().success : t().error}>
-            {condition.passed ? "  ✓ " : "  ✗ "}
-          </text>
-          <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().foreground}>
-            {sonarConditionName(condition.metric)}
-          </text>
-          <text flexShrink={0} wrapMode="none" fg={condition.passed ? t().foreground : t().error}>
-            {` ${sonarConditionValue(condition.metric, condition.actual)}`}
-          </text>
-          <text flexShrink={0} wrapMode="none" fg={muted()}>
-            {`  ${sonarConditionRule(condition)}`}
-          </text>
-        </box>
-      );
+  /** A row's label, its color and what stands on its right, by what it is. */
+  const parts = (line: GateLine, key: string) => {
+    switch (line.kind) {
+      case "queued":
+        return {
+          label: `${line.scan.projectName} · ${line.scan.branch}`,
+          right: text(` queued in Sonar since ${formatRelativeDate(line.scan.submittedAt)}`, muted()),
+        };
+      case "analysis": {
+        const { analysis } = line;
+        const mark = analysis.gate === "failed" ? "✗" : analysis.gate === "passed" ? "✓" : "·";
+        return {
+          label: line.earlier
+            ? formatRelativeDate(analysis.date)
+            : analysis.branch
+              ? `${analysis.projectName} · ${analysis.branch}`
+              : analysis.projectName,
+          labelColor: props.target === analysis.key && props.targetColor ? props.targetColor : undefined,
+          right: (
+            <>
+              {text(` ${mark} ${GATE_WORD[analysis.gate]}`, gateColor(analysis.gate))}
+              {line.earlier ? null : text(`  ${formatRelativeDate(analysis.date)}`, muted())}
+            </>
+          ),
+        };
+      }
+      case "conditions":
+        return {
+          label: "Conditions",
+          right:
+            line.failed > 0
+              ? text(` ${line.failed} of ${line.total} failed`, t().error)
+              : text(` all ${line.total} met`, t().success),
+        };
+      case "condition": {
+        const { condition } = line;
+        return {
+          lead: text(condition.passed ? "✓ " : "✗ ", condition.passed ? t().success : t().error),
+          label: sonarConditionName(condition.metric),
+          right: (
+            <>
+              {text(
+                ` ${sonarConditionValue(condition.metric, condition.actual)}`,
+                condition.passed ? t().foreground : t().error,
+              )}
+              {text(`  ${sonarConditionRule(condition)}`, muted())}
+            </>
+          ),
+        };
+      }
+      case "measures":
+        return { label: "Measures", right: line.compared ? text(" vs the analysis before", muted()) : undefined };
+      case "measure":
+        return {
+          label: line.label,
+          right: (
+            <>
+              {line.detail ? text(` ${line.detail}`, muted()) : null}
+              {text(
+                line.change ? `  ${line.change.direction === "up" ? "▲" : "▼"} ` : "    ",
+                line.change ? (line.change.better ? t().success : t().error) : muted(),
+              )}
+              {text(line.value, line.rating ? ratingColor(t(), line.rating) : t().foreground)}
+            </>
+          ),
+        };
+      case "earlier":
+        return { label: "Earlier analyses of this commit", right: text(` ${line.count}`, muted()) };
     }
-    return (
-      <box flexDirection="row" width="100%">
-        <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().foreground}>
-          {`  ${line.label}`}
-        </text>
-        <text flexShrink={0} wrapMode="none" fg={line.change ? changeColor(line.change) : muted()}>
-          {line.change ? `${line.change.direction === "up" ? "▲" : "▼"} ` : "  "}
-        </text>
-        <text flexShrink={0} wrapMode="none" fg={line.color ? line.color(t()) : t().foreground}>
-          {line.value}
-        </text>
-      </box>
-    );
+    return { label: key };
   };
 
-  const renderAnalysis = (analysis: SonarAnalysis) => {
-    const gateColor = () =>
-      analysis.gate === "failed" ? t().error : analysis.gate === "passed" ? t().success : muted();
-    const nameColor = () =>
-      cursored(analysis.key)
-        ? t().accent
-        : props.target === analysis.key && props.targetColor
-          ? props.targetColor
-          : t().foreground;
-    return (
-      <>
-        <box
-          {...mouse.mouseRow(analysis.key, () => indexOf(analysis.key))}
-          ref={tree.ref(analysis.key)}
-          flexDirection="row"
-          width="100%"
-          backgroundColor={cursored(analysis.key) ? t().backgroundElementActive : mouse.hoverBg(analysis.key)}
-        >
-          <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={nameColor()}>
-            {analysis.branch ? `${analysis.projectName} · ${analysis.branch}` : analysis.projectName}
-          </text>
-          <text flexShrink={0} wrapMode="none" fg={gateColor()}>
-            {` ${analysis.gate === "failed" ? "✗" : analysis.gate === "passed" ? "✓" : "·"} ${GATE_WORD[analysis.gate]}`}
-          </text>
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
-          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
-          <text
-            flexShrink={0}
-            wrapMode="none"
-            fg={muted()}
-            onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: formatDateTime(analysis.date) })}
-            onMouseOut={() => hoverTip(null)}
-          >
-            {`  ${formatRelativeDate(analysis.date)}`}
-          </text>
-        </box>
-        <For each={analysisLines(analysis)}>{renderLine}</For>
-      </>
-    );
-  };
+  const rowRef = (key: string) => (element: Renderable) => tree.ref(key)(element);
 
   return (
     <box flexDirection="column" width="100%">
-      <ProviderActionRow
-        label={data() ? "Reload commit" : "Load commit"}
-        status={reloadBusy() ? BUSY.fetchingAnalyses : ""}
-        disabled={!reloadEnabled()}
-        cursored={cursored(RELOAD)}
-        mouseEnabled={props.mouseEnabled}
-        rows={mouse}
-        rowKey={RELOAD}
-        index={() => indexOf(RELOAD)}
-        rowRef={tree.ref(RELOAD)}
-      />
-      <For each={queued()}>
-        {scan => (
-          <box flexDirection="row" width="100%">
-            <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().foreground}>
-              {`${scan.projectName} · ${scan.branch}`}
-            </text>
-            <text flexShrink={0} wrapMode="none" fg={t().warning}>
-              {` queued in Sonar since ${formatRelativeDate(scan.submittedAt)}`}
-            </text>
-          </box>
-        )}
-      </For>
+      <Show when={reloadEnabled()}>
+        <TabControlRow
+          rows={tabRows}
+          id={RELOAD}
+          index={indexOf(RELOAD)}
+          label={data() ? "Reload commit" : "Load commit"}
+          status={reloadBusy() ? BUSY.fetchingAnalyses : undefined}
+          disabled={reloadBusy()}
+          mouseEnabled={props.mouseEnabled}
+          rowRef={rowRef(RELOAD)}
+        />
+      </Show>
+      <Show when={data()}>
+        <TabControlRow
+          rows={tabRows}
+          id={COPY}
+          index={indexOf(COPY)}
+          label="Copy analysis as JSON"
+          copied={copiedId() === COPY}
+          mouseEnabled={props.mouseEnabled}
+          rowRef={rowRef(COPY)}
+        />
+        <box height={1} />
+      </Show>
       {/* Sonar answers per branch: a commit it has nothing of is no analysis, not one still unknown. */}
       <Show when={!data() && !reloadBusy() && !props.failed && !props.unavailableReason}>
         <text fg={muted()} wrapMode="word">
           No analysis of this commit. Sonar has what a pipeline scanned, and after a day only each day's last.
         </text>
       </Show>
-      <For each={analyses()}>{renderAnalysis}</For>
+      <For each={rows()}>
+        {row => {
+          const view = () => parts(row.value, row.key);
+          return (
+            <SonarTreeRow
+              rows={tabRows}
+              row={row}
+              index={indexOf(row.key)}
+              rowRef={rowRef(row.key)}
+              mouseEnabled={props.mouseEnabled}
+              label={view().label}
+              labelColor={view().labelColor}
+              lead={view().lead}
+              right={view().right}
+            />
+          );
+        }}
+      </For>
     </box>
   );
 }

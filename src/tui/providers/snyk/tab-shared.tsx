@@ -1,9 +1,7 @@
-import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
-import { createSignal, Show } from "solid-js";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import type { DetailNavRef } from "../../components/detail-types";
-import { useT } from "../../hooks/use-t";
 import type { RowShortcut } from "../shared/open-row";
+import { TabControlRow, type TabRows, useTabRows } from "../shared/tab-controls";
 import type { SnykBaseline } from "./scan-diff";
 import type { SnykViewMemory } from "./view-memory";
 
@@ -42,91 +40,10 @@ export const scanLabel = (props: Pick<SnykDetailTabProps, "scan" | "workingTree"
 /** `sha:scannedAt`: a rescan of the same commit is another scan. */
 export const snykScanIdentity = (scan: SnykScanResult | null) => (scan ? `${scan.sha}:${scan.scannedAt}` : "");
 
-/**
- * Cursor, hover and left-click handling shared by the rows of both tabs. A click selects the row and activates it;
- * rows outside the cursor order (index < 0) are inert and never highlighted, and Scan ignores clicks while loading.
- */
-export function useSnykRows(props: Readonly<SnykDetailTabProps>, activate: () => unknown) {
-  const t = useT();
-  const [hoveredKey, setHoveredKey] = createSignal<string | null>(null);
-  const cursored = (index: number) => index >= 0 && props.detailFocused() && props.detailCursorIndex() === index;
-  const mouseRow = (key: string, index: () => number) => ({
-    onMouseOver: () => setHoveredKey(key),
-    onMouseOut: () => setHoveredKey(null),
-    onMouseDown: (event: MouseEvent) => {
-      if (!props.mouseEnabled || event.button !== MouseButton.LEFT || index() < 0) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (key === "scan" && (props.loading || props.unavailable)) return;
-      props.onMouseFocus?.();
-      props.setDetailCursorIndex(index());
-      activate();
-    },
-  });
-  const background = (key: string, index: number) =>
-    cursored(index)
-      ? t().backgroundElementActive
-      : index >= 0 &&
-          props.mouseEnabled &&
-          hoveredKey() === key &&
-          (key !== "scan" || !(props.loading || props.unavailable))
-        ? t().backgroundElement
-        : undefined;
-  return { cursored, mouseRow, background, clearHover: () => setHoveredKey(null) };
-}
+/** Snyk's rows: the shared ones, with Scan as the action row. */
+export const useSnykRows = (props: Readonly<SnykDetailTabProps>, activate: () => unknown) =>
+  useTabRows(props, activate, "scan");
 
-export type SnykRows = ReturnType<typeof useSnykRows>;
+export type SnykRows = TabRows;
 
-/** One-line control: Scan/Rescan, Copy as JSON, or a `[value]` switch such as Group by. */
-export function SnykControlRow(props: {
-  rows: SnykRows;
-  id: string;
-  index: number;
-  label: string;
-  /** Switches: the current option, shown as `[value]`. */
-  value?: string;
-  /** Muted status after the label, e.g. `scanning…`. */
-  status?: string;
-  copied?: boolean;
-  /** Muted, like a provider's disabled Reload row. */
-  disabled?: boolean;
-  mouseEnabled?: boolean;
-  rowRef: (element: Renderable) => void;
-}) {
-  const t = useT();
-  return (
-    <box
-      {...props.rows.mouseRow(props.id, () => props.index)}
-      ref={props.rowRef}
-      flexDirection="row"
-      width="100%"
-      backgroundColor={props.rows.background(props.id, props.index)}
-    >
-      <text
-        selectable={!props.mouseEnabled}
-        flexGrow={1}
-        flexShrink={1}
-        fg={props.disabled ? t().foregroundMuted : props.rows.cursored(props.index) ? t().accent : t().foreground}
-        wrapMode="none"
-        truncate
-      >
-        {props.label}
-      </text>
-      <Show when={props.status}>
-        <text selectable={!props.mouseEnabled} flexShrink={0} fg={t().foregroundMuted} wrapMode="none">
-          {props.status}
-        </text>
-      </Show>
-      <Show when={props.value !== undefined}>
-        <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foreground}>
-          {`[${props.value}]`}
-        </text>
-      </Show>
-      <Show when={props.copied}>
-        <text selectable={!props.mouseEnabled} flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
-          {" ✓ copied "}
-        </text>
-      </Show>
-    </box>
-  );
-}
+export const SnykControlRow = TabControlRow;

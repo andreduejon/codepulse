@@ -202,7 +202,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       [
         'click:Sonar wait:"queued" shot:view',
         'click:64ddc8a enter wait:"Conditions" shot:quality-gate',
-        'right wait:"4 open" shot:issues',
+        'right wait:"Group by" shot:issues',
         // main's analysis before: Sonar keeps no issues of it.
         'esc click:3447db9 enter right wait:"only for a branch" shot:older',
         // Sonar's rows come last, before the requirements: down to them.
