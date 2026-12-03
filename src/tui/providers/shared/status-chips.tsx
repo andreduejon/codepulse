@@ -16,6 +16,8 @@ export interface StatusChip {
   bg: string;
   /** What it counts, in words, for its column's tooltip (`2 failed`). */
   tip?: string;
+  /** More about it, below its badge in its own tooltip (Sonar's: a rating, its count and how it moved). */
+  detail?: string;
 }
 
 export type ChipKind = "fail" | "running" | "neutral" | "pass";
@@ -91,14 +93,19 @@ export function StatusChips(
   /** Under the mouse with chips that a click opens. */
   const hot = () => hovered() && props.chips.length > 0 && !!props.opens?.();
   const hintOf = useOpensHint();
-  /** These chips again, each saying what it counts, and what a click opens. */
-  const chipsTip = (chips: readonly StatusChip[]) =>
-    chips.some(chip => chip.tip)
-      ? {
-          badges: chips.map(chip => ({ name: chip.tip ?? chip.text, color: chip.bg, fg: chip.fg })),
-          hint: hintOf(tabOf(props.opens)),
-        }
+  /** These chips again, each saying what it counts (one with its detail below it), and what a click opens. */
+  const chipsTip = (chips: readonly StatusChip[]) => {
+    const hint = hintOf(tabOf(props.opens));
+    const [only] = chips;
+    if (chips.length === 1 && only?.detail)
+      return {
+        titled: [{ line: [{ name: only.tip ?? only.text, color: only.bg, fg: only.fg }], title: only.detail }],
+        hint,
+      };
+    return chips.some(chip => chip.tip)
+      ? { badges: chips.map(chip => ({ name: chip.tip ?? chip.text, color: chip.bg, fg: chip.fg })), hint }
       : null;
+  };
   /** A chip's (or the `…`'s) own tooltip under the mouse; the whole column lights up, as a click anywhere opens. */
   const tipOn = (chips: () => readonly StatusChip[]) => ({
     onMouseOver: (event: MouseEvent) => {

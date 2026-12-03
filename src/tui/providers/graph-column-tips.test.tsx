@@ -144,7 +144,7 @@ test("a count column a click opens shows it under the mouse, 20% lighter; one th
   expect(plain.after).toEqual(plain.before);
 });
 
-test("each of Sonar's badges says what it is: the gate, then each quality's open issues with its rating", async () => {
+test("each of Sonar's badges names itself, and below it says its rating, count and change, or the gate's failures", async () => {
   const data = {
     sha: SHA,
     queued: [],
@@ -153,10 +153,16 @@ test("each of Sonar's badges says what it is: the gate, then each quality's open
         key: "an-1",
         gate: "failed",
         date: AT,
+        conditions: [
+          { metric: "new_coverage", passed: false, comparator: "LT", threshold: "80", actual: "72.5" },
+          { metric: "new_duplicated_lines_density", passed: true, comparator: "GT", threshold: "3", actual: "1.2" },
+          { metric: "new_violations", passed: false, comparator: "GT", threshold: "0", actual: "3" },
+        ],
         measures: {
           ratings: { security: "A", reliability: "C", maintainability: "A", hotspots: "E" },
           issues: { security: 0, reliability: 16, maintainability: 1, hotspots: 3 },
         },
+        previous: { ratings: {}, issues: { reliability: 14, maintainability: 1, hotspots: 4 } },
       },
     ],
   } as unknown as SonarCommitData;
@@ -164,12 +170,18 @@ test("each of Sonar's badges says what it is: the gate, then each quality's open
   try {
     const line = setup.captureCharFrame().split("\n")[0] ?? "";
     expect(line).toContain(" ✗   S0   R16   M1   H3 ");
-    expect(await hover(" ✗ ")).toContain(" quality gate failed ");
+    const gate = await hover(" ✗ ");
+    expect(gate).toContain(" Gate ");
+    expect(gate).toContain("failed · 2 of 3 conditions");
+    expect(gate).toContain("Coverage on new code 72.5%, at least 80%");
+    expect(gate).toContain("Issues on new code 3, at most 0");
+    expect(gate).not.toContain("Duplication");
     const reliability = await hover(" R16 ");
-    expect(reliability).toContain(" Reliability C · 16 open issues ");
-    expect(reliability).not.toContain("Security A");
-    expect(await hover(" M1 ")).toContain(" Maintainability A · 1 open issue ");
-    expect(await hover(" H3 ")).toContain(" Security hotspots reviewed E · 3 to review ");
+    expect(reliability).toContain(" Reliability ");
+    expect(reliability).toContain("rated C · 16 open issues · 2 more than before");
+    expect(reliability).not.toContain("Security");
+    expect(await hover(" M1 ")).toContain("rated A · 1 open issue");
+    expect(await hover(" H3 ")).toContain("rated E · 3 to review · 1 fewer than before");
   } finally {
     await setup.dispose();
   }

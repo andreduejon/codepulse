@@ -6,10 +6,10 @@
 import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
 import { shownAnalysis } from "../../../core/sonar/commit-data";
+import { sonarConditionName, sonarConditionRule, sonarConditionValue } from "../../../core/sonar/conditions";
 import { SONAR_ID } from "../../../core/sonar/id";
 import {
   SONAR_RATING_KINDS,
-  SONAR_RATING_NAMES,
   type SonarAnalysis,
   type SonarCommitData,
   type SonarRatingKind,
@@ -31,6 +31,41 @@ const LETTERS = { security: "S", reliability: "R", maintainability: "M", hotspot
 const countWords = (kind: SonarRatingKind, count: number) =>
   kind === "hotspots" ? `${count} to review` : `${count} open ${count === 1 ? "issue" : "issues"}`;
 
+/** How a count moved since the branch's analysis before: `2 more than before`; nothing when it didn't, or unknown. */
+const moved = (now: number | undefined, before: number | undefined) => {
+  if (now === undefined || before === undefined || now === before) return null;
+  return now > before ? `${now - before} more than before` : `${before - now} fewer than before`;
+};
+
+/** A badge's line in its tooltip: its rating, its count and how that moved (`rated C · 11 open issues · 2 more than before`). */
+export function ratingDetail(analysis: SonarAnalysis, kind: SonarRatingKind): string {
+  const rating = analysis.measures.ratings[kind];
+  const count = analysis.measures.issues[kind];
+  return [
+    rating ? `rated ${rating}` : "not rated",
+    count === undefined ? null : countWords(kind, count),
+    moved(count, analysis.previous?.issues[kind]),
+  ]
+    .filter(part => part !== null)
+    .join(" · ");
+}
+
+/** The gate's line in its tooltip: how it ended, then each failed condition with what was measured and asked. */
+export function gateDetail(analysis: SonarAnalysis): string {
+  const total = analysis.conditions.length;
+  const failed = analysis.conditions.filter(condition => !condition.passed);
+  if (analysis.gate === "none") return "no quality gate";
+  if (analysis.gate === "passed")
+    return total > 0 ? `passed · ${total} ${total === 1 ? "condition" : "conditions"} met` : "passed";
+  return [
+    `failed · ${failed.length} of ${total} ${total === 1 ? "condition" : "conditions"}`,
+    ...failed.map(
+      condition =>
+        `${sonarConditionName(condition.metric)} ${sonarConditionValue(condition.metric, condition.actual)}, ${sonarConditionRule(condition)}`,
+    ),
+  ].join("\n");
+}
+
 /** A row's badge texts: the gate's mark, then each letter with its count (`R16`). */
 export function qualityTexts(counts: Readonly<Record<string, number>> | undefined): string[] {
   return ["✓", ...SONAR_RATING_KINDS.map(kind => `${LETTERS[kind]}${counts?.[kind] ?? ""}`)];
@@ -43,7 +78,13 @@ export function qualityColumnWidth(badges: Iterable<GraphBadge>): number {
   return width + 2;
 }
 
-const GATE_TIPS = { passed: "quality gate passed", failed: "quality gate failed", none: "no quality gate" } as const;
+/** The badges' names in their tooltips. */
+const BADGE_NAMES: Record<SonarRatingKind, string> = {
+  security: "Security",
+  reliability: "Reliability",
+  maintainability: "Maintainability",
+  hotspots: "Security hotspots",
+};
 
 /**
  * The gate's badge, then each software quality's (and the hotspots'): its letter and how many it has open, in its
@@ -59,19 +100,20 @@ export function qualityChips(theme: Theme, analysis: SonarAnalysis): StatusChip[
         : analysis.gate === "passed"
           ? theme.success
           : theme.backgroundElementActive,
-    tip: GATE_TIPS[analysis.gate],
+    tip: "Gate",
+    detail: gateDetail(analysis),
   };
   return [
     gate,
     ...SONAR_RATING_KINDS.map(kind => {
       const rating = analysis.measures.ratings[kind];
       const count = analysis.measures.issues[kind];
-      const name = `${SONAR_RATING_NAMES[kind]} ${rating ?? "not rated"}`;
       return {
         text: `${LETTERS[kind]}${count ?? ""}`,
         fg: rating ? theme.background : theme.foregroundMuted,
         bg: rating ? ratingColor(theme, rating) : theme.backgroundElementActive,
-        tip: count === undefined ? name : `${name} · ${countWords(kind, count)}`,
+        tip: BADGE_NAMES[kind],
+        detail: ratingDetail(analysis, kind),
       };
     }),
   ];
