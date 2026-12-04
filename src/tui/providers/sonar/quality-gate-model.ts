@@ -24,10 +24,17 @@ export type GateLine =
   | { kind: "queued"; scan: SonarQueuedScan }
   | { kind: "analysis"; analysis: SonarAnalysis; earlier: boolean }
   | { kind: "conditions" }
-  /** A condition and its mark; it opens to what was measured and what the gate asks. */
-  | { kind: "condition"; condition: SonarCondition }
-  /** A condition's detail: `Measured 72.5%`, `Required at least 80%`. */
-  | { kind: "detail"; label: string; value: string; failed: boolean }
+  /**
+   * A condition: what was measured and the gate's threshold (`72.5% / 80%`), then its mark. `widths`: its group's
+   * columns, so the values stand in columns.
+   */
+  | {
+      kind: "condition";
+      condition: SonarCondition;
+      value: string;
+      threshold: string;
+      widths: { value: number; threshold: number };
+    }
   | { kind: "measures"; compared: boolean }
   | {
       kind: "measure";
@@ -119,25 +126,17 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
   return lines.map(line => ({ ...line, widths }));
 }
 
-/** A condition, closed: it opens to what the analysis measured and what the gate asks. */
-function conditionNode(prefix: string, condition: SonarCondition): TreeNode<GateLine> {
-  const key = `${prefix}:condition:${condition.metric}`;
-  const detail = (name: string, label: string, value: string) => ({
-    key: `${key}:${name}`,
-    value: { kind: "detail" as const, label, value, failed: !condition.passed },
-  });
-  return {
-    key,
-    value: { kind: "condition", condition },
-    children: [
-      detail("measured", "Measured", sonarConditionValue(condition.metric, condition.actual)),
-      detail("required", "Required", sonarConditionRule(condition)),
-    ],
-  };
-}
-
 /** An analysis's node: its conditions and its measures, and the earlier ones of its branch. */
 function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]): TreeNode<GateLine> {
+  const conditions = analysis.conditions.map(condition => ({
+    condition,
+    value: sonarConditionValue(condition.metric, condition.actual),
+    threshold: sonarConditionValue(condition.metric, condition.threshold),
+  }));
+  const widths = {
+    value: Math.max(0, ...conditions.map(line => line.value.length)),
+    threshold: Math.max(0, ...conditions.map(line => line.threshold.length)),
+  };
   const measures = measureLines(analysis);
   const children: TreeNode<GateLine>[] = [];
   if (analysis.conditions.length > 0)
@@ -145,7 +144,10 @@ function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]
       key: `${analysis.key}:conditions`,
       value: { kind: "conditions" },
       open: true,
-      children: analysis.conditions.map(condition => conditionNode(analysis.key, condition)),
+      children: conditions.map(line => ({
+        key: `${analysis.key}:condition:${line.condition.metric}`,
+        value: { kind: "condition", ...line, widths },
+      })),
     });
   if (measures.length > 0)
     children.push({

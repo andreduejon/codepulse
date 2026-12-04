@@ -54,9 +54,9 @@
     █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago
     │                                                                                                                                         ▾ shop · main                                   1h ago ✗
     █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday          ├─ ▾ Conditions
-    │                                                                                                                                         │  ├─ ▸ Coverage on new code                           ✗
-    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago             │  ├─ ▸ Duplication on new code                        ✓
-    │ │                                                                                                                                       │  └─ ▸ Issues on new code                             ✗
+    │                                                                                                                                         │  ├─ Coverage on new code                 72.5% / 80% ✗
+    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago             │  ├─ Duplication on new code               1.2% / 3%  ✓
+    │ │                                                                                                                                       │  └─ Issues on new code                       3 / 0   ✗
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponentia   ✗   S0   R11   M31   H2   1h ago             └─ ▾ Measures
     │                                                                                                                                            ├─ Security                                 0       A
     █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······               ├─ Reliability                             11    +1 C

@@ -86,9 +86,9 @@ scan still waiting in Sonar's queue (`queued 3h ago ●`) and each project's and
 branch's newest analysis of the commit, with when it was analysed and how its
 gate ended as its mark on the right (`1h ago ✗`).
 
-- **Conditions**: each measure the gate asks about on new code, with its `✓` or
-  `✗` on the right. Each opens to what the analysis measured and what the gate
-  requires (`Measured 72.5%`, `Required at least 80%`).
+- **Conditions**: each measure the gate asks about on new code, what the
+  analysis measured and the gate's threshold (`72.5% / 80%`), and its `✓` or
+  `✗` on the right.
 - **Measures**, numbers only: each software quality's open issues (the hotspots
   still to review for Security hotspots), how that count moved since the
   branch's analysis before (`+1`, `-2`), and its rating's letter on the right

@@ -56,31 +56,27 @@ test("the Quality gate tree: each project's newest analysis, its conditions, its
   const newest = analysis("an-2", "2026-12-02T10:00:00+0000", "failed");
   const earlier = { ...analysis("an-1", "2026-12-01T10:00:00+0000", "passed") };
   const data: SonarCommitData = { sha: newest.sha, analyses: [earlier, newest], queued: [] };
-  const rows = treeRows(qualityGateTree(data), new Set(["an-2:condition:new_coverage"]));
+  const rows = treeRows(qualityGateTree(data), new Set());
   const text = (line: { kind: string; [key: string]: unknown }) =>
     line.kind === "analysis"
       ? `${(line.analysis as SonarAnalysis).key} ${(line.analysis as SonarAnalysis).gate}`
       : line.kind === "conditions"
         ? "Conditions"
         : line.kind === "condition"
-          ? `${(line.condition as { metric: string }).metric} ${(line.condition as { passed: boolean }).passed ? "✓" : "✗"}`
-          : line.kind === "detail"
-            ? `${line.label} ${line.value}`
-            : line.kind === "measure"
-              ? [line.label, line.count ?? "", movedText(line.moved as never), line.value]
-                  .filter(part => part !== "")
-                  .join(" ")
-              : line.kind === "earlier"
-                ? `Earlier ${line.count}`
-                : line.kind;
+          ? `${(line.condition as { metric: string }).metric} ${line.value} / ${line.threshold} ${(line.condition as { passed: boolean }).passed ? "✓" : "✗"}`
+          : line.kind === "measure"
+            ? [line.label, line.count ?? "", movedText(line.moved as never), line.value]
+                .filter(part => part !== "")
+                .join(" ")
+            : line.kind === "earlier"
+              ? `Earlier ${line.count}`
+              : line.kind;
   expect(drawn(rows, text)).toEqual([
     "▾ an-2 failed",
     "├─ ▾ Conditions",
-    // Each condition closed with its mark; opened, what was measured and what the gate asks.
-    "│  ├─ ▾ new_coverage ✗",
-    "│  │  ├─ Measured 72.5%",
-    "│  │  └─ Required at least 80%",
-    "│  └─ ▸ new_violations ✓",
+    // Each condition with what was measured, the gate's threshold and its mark.
+    "│  ├─ new_coverage 72.5% / 80% ✗",
+    "│  └─ new_violations 0 / 0 ✓",
     "├─ ▾ measures",
     // The count, how it moved (signed: more issues is +), then the rating or the percent.
     "│  ├─ Security 0 A",

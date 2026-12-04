@@ -188,18 +188,18 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
       case "conditions":
         return { label: "Conditions" };
       case "condition": {
-        // Its name and its mark on the right, as a job's; it opens to what was measured and what the gate asks.
-        const { condition } = line;
+        // What was measured and the gate's threshold, muted, then its mark on the right, as a job's.
+        const { condition, widths } = line;
         return {
           label: sonarConditionName(condition.metric),
-          right: text(` ${condition.passed ? "✓" : "✗"}`, condition.passed ? t().success : t().error),
+          right: (
+            <>
+              {text(` ${line.value.padStart(widths.value)} / ${line.threshold.padEnd(widths.threshold)}`, muted())}
+              {text(` ${condition.passed ? "✓" : "✗"}`, condition.passed ? t().success : t().error)}
+            </>
+          ),
         };
       }
-      case "detail":
-        return {
-          label: `${line.label} ${line.value}`,
-          labelColor: line.failed && line.label === "Measured" ? t().error : undefined,
-        };
       case "measures":
         return { label: "Measures" };
       case "measure": {
