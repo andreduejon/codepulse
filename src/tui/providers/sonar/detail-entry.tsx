@@ -25,7 +25,6 @@ export const sonarQualityGateDetail = detailEntry<SonarDetailSource>({
       fetchCommitData={props.source.fetchCommitData}
       unavailableReason={props.context.unavailable(SONAR_ID, props.source.status)}
       loading={props.source.status?.kind === "loading"}
-      failed={props.source.status?.kind === "error"}
       mouseEnabled={props.context.mouseEnabled}
       onMouseFocus={props.context.onMouseFocus}
       target={props.context.target}
@@ -52,11 +51,6 @@ export const sonarIssuesDetail = detailEntry<SonarDetailSource>({
       getCommitData={props.source.getCommitData}
       fetchIssues={props.source.fetchIssues}
       server={props.source.server}
-      unknown={
-        props.source.status?.kind === "error" ||
-        props.source.status?.kind === "loading" ||
-        props.context.unavailable(SONAR_ID, props.source.status) !== null
-      }
       mouseEnabled={props.context.mouseEnabled}
       onMouseFocus={props.context.onMouseFocus}
       fetchCommitData={props.source.fetchCommitData}

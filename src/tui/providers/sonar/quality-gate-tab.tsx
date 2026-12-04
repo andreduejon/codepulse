@@ -31,8 +31,6 @@ export interface SonarQualityGateTabProps {
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   unavailableReason?: string | null;
   loading?: boolean;
-  /** Its last fetch failed: what it lacks is unknown, not none. */
-  failed?: boolean;
   mouseEnabled?: boolean;
   onMouseFocus?: () => void;
   navRef?: DetailNavRef;
@@ -247,12 +245,6 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
           rowRef={rowRef(COPY)}
         />
         <box height={1} />
-      </Show>
-      {/* Sonar answers per branch: a commit it has nothing of is no analysis, not one still unknown. */}
-      <Show when={!data() && !reloadBusy() && !props.failed && !props.unavailableReason}>
-        <text fg={muted()} wrapMode="word">
-          No analysis of this commit. Sonar has what a pipeline scanned, and after a day only each day's last.
-        </text>
       </Show>
       <For each={rows()}>
         {row => {

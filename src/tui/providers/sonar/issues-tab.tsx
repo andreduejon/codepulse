@@ -42,8 +42,6 @@ export interface SonarIssuesTabProps {
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   /** The server, for a project's issues page. */
   server: () => string;
-  /** Sonar can't be asked, or its last fetch failed: what the commit lacks is unknown, not none. */
-  unknown?: boolean;
   unavailableReason?: string | null;
   loading?: boolean;
   contentWidth?: number;
@@ -307,11 +305,6 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
           {text(shownTotal(), muted())}
         </TabFilterRow>
         <box height={1} />
-      </Show>
-      <Show when={analyses().length === 0 && !props.unknown}>
-        <text fg={muted()} wrapMode="word">
-          No analysis of this commit.
-        </text>
       </Show>
       <For each={rows()}>
         {row => {
