@@ -129,10 +129,27 @@ export function SonarQualityColumn(
       opens={props.opens}
       width={props.width}
       paddingRight={2}
-      active={props.active}
       dimmed={props.dimmed}
     />
   );
+}
+
+/**
+ * The Last analysis column's tooltip: each scan waiting in the queue on its own line (two pushes before Sonar caught
+ * up, a build run again), then when the commit was last analysed. Null without either.
+ */
+export function analysedTip(data: SonarCommitData | null, date: (iso: string) => string): string | null {
+  const scans = data?.queued ?? [];
+  const shown = shownAnalysis(data);
+  const last = shown ? [`Last analysed ${date(shown.date)}`] : [];
+  if (scans.length === 1) return [`Queued in Sonar since ${date(scans[0]?.submittedAt ?? "")}`, ...last].join("\n");
+  if (scans.length > 1)
+    return [
+      `${scans.length} scans queued in Sonar`,
+      ...scans.map(scan => `${scan.projectName} · ${scan.branch} since ${date(scan.submittedAt)}`),
+      ...last,
+    ].join("\n");
+  return shown ? date(shown.date) : null;
 }
 
 /** When the commit was last analysed, its full date under the mouse; `queued` while its scan waits in Sonar's queue. */
@@ -150,16 +167,8 @@ export function SonarAnalysedColumn(
     return shown ? formatRelativeDate(shown.date) : UNCOMMITTED_PLACEHOLDER;
   };
   const tip = () => {
-    const scan = queued();
-    const shown = analysis();
-    if (scan)
-      return {
-        text: [
-          `Queued in Sonar since ${formatDateTime(scan.submittedAt)}`,
-          ...(shown ? [`Last analysed ${formatDateTime(shown.date)}`] : []),
-        ].join("\n"),
-      };
-    return shown ? { text: formatDateTime(shown.date) } : null;
+    const text = analysedTip(props.data, formatDateTime);
+    return text ? { text } : null;
   };
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
@@ -172,7 +181,7 @@ export function SonarAnalysedColumn(
         onMouseOver={(event: MouseEvent) => hoverTip(event.target, tip())}
         onMouseOut={() => hoverTip(null)}
       >
-        {props.active ? <strong>{label()}</strong> : label()}
+        {label()}
       </text>
     </box>
   );

@@ -72,7 +72,6 @@ export function SnykCountsColumn(props: Readonly<SnykGraphColumnProps>) {
       opens={props.opens}
       width={props.width}
       paddingRight={2}
-      active={props.active}
       dimmed={props.dimmed}
     />
   );
@@ -108,11 +107,11 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
         }
         onMouseOut={() => hoverTip(null)}
       >
-        {props.active ? <strong>{label()}</strong> : label()}
+        {label()}
       </text>
       {partial() ? (
         <text flexShrink={0} wrapMode="none" fg={props.dimmed ? t().foregroundMuted : t().warning}>
-          {props.active ? <strong>{" ?"}</strong> : " ?"}
+          {" ?"}
         </text>
       ) : null}
     </box>

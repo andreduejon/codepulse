@@ -86,7 +86,9 @@ from Sonar, while Sonar still has it.
   it ended, of how many conditions. A click opens the Quality tab,
   where the coverage is.
 - **Last analysis**: when the commit was last analysed, or `queued` while its
-  scan waits in Sonar's queue. Under the mouse, the full date.
+  scan waits in Sonar's queue. Under the mouse, the full date, and each scan
+  waiting (two pushes before Sonar caught up are two), with its project, branch
+  and since when.
 
 A commit analysed by several projects shows the failed one first, else the
 newest.

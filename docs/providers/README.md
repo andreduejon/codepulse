@@ -37,7 +37,8 @@ action-row rules, and differs where noted:
   skipped, or unknown), pass (Snyk: four severity chips). Columns widen to fit the
   counts while the subject keeps room (Sonar: the gate's mark and a chip per
   software quality in its rating's color), dim with search, path, and ancestry like the
-  Git columns, and the selected row is bold.
+  Git columns. On the selected row they keep their weight and colors, as the
+  branch badges do: the row's highlight marks it.
 - **Detail tabs** start with **Load commit** / **Reload commit** (Snyk: **Scan** /
   **Rescan commit**). While a provider is unavailable the row is muted and the
   cursor skips it; compact details show the reason above the tabs.

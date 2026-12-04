@@ -46,7 +46,6 @@ export function ActionsCountsColumn(props: Readonly<ActionsColumnProps>) {
       chips={statusCountChips(t(), ciBadgeCounts(props.badge), props.words ?? runWords("cancelled"))}
       width={props.width}
       paddingRight={2}
-      active={props.active}
       dimmed={props.dimmed}
       opens={props.opens}
     />
@@ -78,7 +77,7 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
         }
         onMouseOut={() => hoverTip(null)}
       >
-        {props.active ? <strong>{label()}</strong> : label()}
+        {label()}
       </text>
     </box>
   );

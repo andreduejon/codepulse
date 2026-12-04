@@ -174,7 +174,7 @@ export function DashboardView(
               const lit = () => active() || (isHovered(index()) && props.mouseEnabled?.() !== false);
               // The selected row is in the dashboard's color and bold, as a provider view's is; marks keep their colors.
               const muted = () => (active() ? providerColors(t(), "dashboard", modules).bg : t().foregroundMuted);
-              /** The selected row's text is bold too, as in the graph and the provider views. */
+              /** The selected row's text is bold: the Dashboard's rows are words, a whole row of them reads as one. */
               const strong = (text: string) => (active() ? <strong>{text}</strong> : text);
               return (
                 // biome-ignore lint/a11y/noStaticElementInteractions: TUI rows use the dashboard's keyboard navigation.

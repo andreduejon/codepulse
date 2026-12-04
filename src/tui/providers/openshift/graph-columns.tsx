@@ -99,7 +99,6 @@ function OpenShiftChipsColumn(
       chips={props.chips}
       width={props.width}
       paddingRight={props.paddingRight}
-      active={props.active}
       dimmed={props.dimmed}
     />
   );
