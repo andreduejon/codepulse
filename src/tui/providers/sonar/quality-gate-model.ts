@@ -82,9 +82,8 @@ function movedOf(
 export const measureNumber = (line: { count: number | null; rating?: SonarRating; value: string }) =>
   line.count !== null ? String(line.count) : line.rating ? "" : line.value;
 
-/** The text a moved value shows, signed as a diff's counts are: `+1`, `-3.6`. */
-export const movedText = (moved: { direction: "up" | "down"; by: string } | null) =>
-  moved ? `${moved.direction === "up" ? "+" : "-"}${moved.by}` : "";
+/** The text a moved value shows: by how much (`1`, `3.6`). Its color says whether that is better or worse. */
+export const movedText = (moved: { by: string } | null) => moved?.by ?? "";
 
 /** What an analysis measured over the whole code, each with what changed since the branch's analysis before. */
 export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind: "measure" }>[] {

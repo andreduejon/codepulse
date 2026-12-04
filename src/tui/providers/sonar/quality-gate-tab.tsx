@@ -203,15 +203,15 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
       case "measures":
         return { label: "Measures" };
       case "measure": {
-        // The count or the percent, how it moved since the analysis before (signed, as a diff's counts: green when
-        // better, red when worse), then the rating's letter in its color on the right, where the marks stand.
+        // The count or the percent, muted, by how much it moved since the analysis before (green when better, red when
+        // worse), then the rating's letter in its color on the right, where the marks stand.
         const { widths } = line;
         const movedColor = line.moved ? (line.moved.better ? t().success : t().error) : muted();
         return {
           label: line.label,
           right: (
             <>
-              {text(` ${measureNumber(line).padStart(widths.number)}`, t().foreground)}
+              {text(` ${measureNumber(line).padStart(widths.number)}`, muted())}
               {widths.moved > 0 ? text(`  ${movedText(line.moved).padStart(widths.moved)}`, movedColor) : null}
               {text(` ${line.rating ?? " "}`, line.rating ? ratingColor(t(), line.rating) : muted())}
             </>

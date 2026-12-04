@@ -90,11 +90,11 @@ gate ended as its mark on the right (`1h ago ✗`).
   analysis measured and the gate's threshold (`72.5% / 80%`), and its `✓` or
   `✗` on the right.
 - **Measures**, numbers only: each software quality's open issues (the hotspots
-  still to review for Security hotspots), how that count moved since the
-  branch's analysis before (`+1`, `-2`), and its rating's letter on the right
-  in its color (A green to E red); then the coverage and the duplication with
-  how much they moved (`-2.5`). A change is green when better (fewer issues,
-  more coverage, less duplication) and red when worse.
+  still to review for Security hotspots), by how much that count moved since
+  the branch's analysis before, and its rating's letter on the right in its
+  color (A green to E red); then the coverage and the duplication with how much
+  they moved. How much a value moved is green when better (fewer issues, more
+  coverage, less duplication) and red when worse.
 - **Earlier analyses of this commit**, closed: the commit analysed again (a
   scan run twice, a gate changed), each with its mark.
 

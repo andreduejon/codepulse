@@ -78,10 +78,10 @@ test("the Quality gate tree: each project's newest analysis, its conditions, its
     "│  ├─ new_coverage 72.5% / 80% ✗",
     "│  └─ new_violations 0 / 0 ✓",
     "├─ ▾ measures",
-    // The count, how it moved (signed: more issues is +), then the rating or the percent.
+    // The count, by how much it moved, then the rating or the percent.
     "│  ├─ Security 0 A",
-    "│  ├─ Reliability 11 +1 C",
-    "│  ├─ Coverage -3.6 76.4%",
+    "│  ├─ Reliability 11 1 C",
+    "│  ├─ Coverage 3.6 76.4%",
     "│  └─ Duplication 2.4%",
     "└─ ▸ Earlier 1",
   ]);

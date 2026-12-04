@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                    ✓ passed  ✗ failed  A B C D E rating, best to worst
-                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate             + - better  + - worse since the analysis before
+                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate                      better worse since the analysis before
 
 
 === shot 2: quality-gate (200x45) ===
@@ -58,12 +58,12 @@
     │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago             │  ├─ Duplication on new code               1.2% / 3%  ✓
     │ │                                                                                                                                       │  └─ Issues on new code                       3 / 0   ✗
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponentia   ✗   S0   R11   M31   H2   1h ago             └─ ▾ Measures
-    │                                                                                                                                            ├─ Security                                 0       A
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······               ├─ Reliability                             11    +1 C
-    │                                                                                                                                            ├─ Maintainability                         31    +2 A
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······               ├─ Security hotspots                        2       C
-    │ │                                                                                                                                          ├─ Coverage                             76.4%  -2.5
-    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······               └─ Duplication                           2.4%
+    │                                                                                                                                            ├─ Security                                  0      A
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    ·······               ├─ Reliability                              11    1 C
+    │                                                                                                                                            ├─ Maintainability                          31    2 A
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······               ├─ Security hotspots                         2      C
+    │ │                                                                                                                                          ├─ Coverage                              76.4%  2.5
+    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······               └─ Duplication                            2.4%
     │ │
     │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
     │ │ │
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                    ✓ passed  ✗ failed  A B C D E rating, best to worst
-                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate             + - better  + - worse since the analysis before
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                      better worse since the analysis before
 
 
 === shot 3: issues (200x45) ===

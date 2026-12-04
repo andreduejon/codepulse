@@ -12,20 +12,13 @@ export const SONAR_GATE_LEGEND: LegendItem[] = [
     (["A", "B", "C", "D", "E"] as SonarRating[]).map(rating => [rating, theme => ratingColor(theme, rating)]),
     "rating, best to worst",
   ],
-  // What moved since the branch's analysis before, signed as a diff's counts: green when better, red when worse.
+  // What moved since the branch's analysis before: by how much, green when better, red when worse.
   [
     [
-      ["+", theme => theme.success],
-      ["-", theme => theme.success],
+      ["better", theme => theme.success],
+      ["worse", theme => theme.error],
     ],
-    "better",
-  ],
-  [
-    [
-      ["+", theme => theme.error],
-      ["-", theme => theme.error],
-    ],
-    "worse since the analysis before",
+    "since the analysis before",
   ],
 ];
 
