@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { SonarAnalysis, SonarCommitData, SonarIssue } from "../../../core/sonar/types";
 import { filterIssues, type IssuesState, issuesJson, issuesTree } from "./issues-model";
-import { movedText, qualityGateJson, qualityGateTree } from "./quality-gate-model";
+import { qualityGateJson, qualityGateTree } from "./quality-gate-model";
 import { treeMarker, treeRows } from "./tree";
 
 const analysis = (key: string, date: string, gate: SonarAnalysis["gate"]): SonarAnalysis => ({
@@ -65,7 +65,12 @@ test("the Quality gate tree: each project's newest analysis, its conditions, its
         : line.kind === "condition"
           ? `${(line.condition as { metric: string }).metric} ${line.value} / ${line.threshold} ${(line.condition as { passed: boolean }).passed ? "✓" : "✗"}`
           : line.kind === "measure"
-            ? [line.label, line.count ?? "", movedText(line.moved as never), line.value]
+            ? [
+                line.label,
+                line.count ?? "",
+                line.moved ? ((line.moved as { better: boolean }).better ? "better" : "worse") : "",
+                line.value,
+              ]
                 .filter(part => part !== "")
                 .join(" ")
             : line.kind === "earlier"
@@ -78,10 +83,10 @@ test("the Quality gate tree: each project's newest analysis, its conditions, its
     "│  ├─ new_coverage 72.5% / 80% ✗",
     "│  └─ new_violations 0 / 0 ✓",
     "├─ ▾ measures",
-    // The count, by how much it moved, then the rating or the percent.
+    // The count, whether it got better or worse, then the rating or the percent.
     "│  ├─ Security 0 A",
-    "│  ├─ Reliability 11 1 C",
-    "│  ├─ Coverage 3.6 76.4%",
+    "│  ├─ Reliability 11 worse C",
+    "│  ├─ Coverage worse 76.4%",
     "│  └─ Duplication 2.4%",
     "└─ ▸ Earlier 1",
   ]);

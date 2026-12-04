@@ -49,8 +49,8 @@ export type GateLine =
       /** The rating's letter, or the percent (`76.4%`). */
       value: string;
       rating?: SonarRating;
-      /** Its group's columns, so the numbers stand in columns: the count or the percent, and how it moved. */
-      widths: { number: number; moved: number };
+      /** Its group's column, so the numbers stand in a column: the count or the percent. */
+      widths: { number: number };
     }
   | { kind: "earlier"; count: number };
 
@@ -81,9 +81,6 @@ function movedOf(
 /** A measure's number: its count, or (without one) its percent. A rating stands on the right, as a mark. */
 export const measureNumber = (line: { count: number | null; rating?: SonarRating; value: string }) =>
   line.count !== null ? String(line.count) : line.rating ? "" : line.value;
-
-/** The text a moved value shows: by how much (`1`, `3.6`). Its color says whether that is better or worse. */
-export const movedText = (moved: { by: string } | null) => moved?.by ?? "";
 
 /** What an analysis measured over the whole code, each with what changed since the branch's analysis before. */
 export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind: "measure" }>[] {
@@ -118,10 +115,7 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
       moved: movedOf("duplication", measures.duplication, previous?.duplication),
       value: sonarPercentText(measures.duplication) ?? "",
     });
-  const widths = {
-    number: Math.max(0, ...lines.map(line => measureNumber(line).length)),
-    moved: Math.max(0, ...lines.map(line => movedText(line.moved).length)),
-  };
+  const widths = { number: Math.max(0, ...lines.map(line => measureNumber(line).length)) };
   return lines.map(line => ({ ...line, widths }));
 }
 
