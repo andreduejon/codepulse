@@ -68,7 +68,7 @@ test("the Quality gate tree: each project's newest analysis, its conditions, its
             ? [
                 line.label,
                 line.count ?? "",
-                line.moved ? ((line.moved as { better: boolean }).better ? "better" : "worse") : "",
+
                 line.value,
               ]
                 .filter(part => part !== "")
@@ -83,10 +83,10 @@ test("the Quality gate tree: each project's newest analysis, its conditions, its
     "│  ├─ new_coverage 72.5% / 80% ✗",
     "│  └─ new_violations 0 / 0 ✓",
     "├─ ▾ measures",
-    // The count, whether it got better or worse, then the rating or the percent.
+    // The count, then the rating or the percent.
     "│  ├─ Security 0 A",
-    "│  ├─ Reliability 11 worse C",
-    "│  ├─ Coverage worse 76.4%",
+    "│  ├─ Reliability 11 C",
+    "│  ├─ Coverage 76.4%",
     "│  └─ Duplication 2.4%",
     "└─ ▸ Earlier 1",
   ]);

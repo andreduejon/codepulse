@@ -1,7 +1,7 @@
 /**
  * Sonar's Quality tab, a tree as the other tabs' are: a scan still waiting in Sonar's queue, then each project's
- * and branch's newest analysis of the commit, with its gate's conditions and what it measured (and what changed since
- * the analysis before), and the earlier analyses of the commit folded below. `Copy analysis as JSON` copies it all, for
+ * and branch's newest analysis of the commit, with its gate's conditions and what it measured, and the earlier analyses
+ * of the commit folded below. `Copy analysis as JSON` copies it all, for
  * a reader or an LLM. `o` on an analysis opens it on the server.
  */
 
@@ -203,14 +203,12 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
       case "measures":
         return { label: "Measures" };
       case "measure": {
-        // The count or the percent in green when it got better since the analysis before, in red when worse, muted
-        // when it didn't move; then the rating's letter in its color on the right, where the marks stand.
-        const color = line.moved ? (line.moved.better ? t().success : t().error) : muted();
+        // The count or the percent, muted; then the rating's letter in its color on the right, where the marks stand.
         return {
           label: line.label,
           right: (
             <>
-              {text(` ${measureNumber(line).padStart(line.widths.number)}`, color)}
+              {text(` ${measureNumber(line).padStart(line.widths.number)}`, muted())}
               {text(` ${line.rating ?? " "}`, line.rating ? ratingColor(t(), line.rating) : muted())}
             </>
           ),

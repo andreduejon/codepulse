@@ -1,10 +1,8 @@
 /**
  * The Quality tab's tree and its JSON: each project's and branch's newest analysis of the commit, its gate's
- * conditions and what it measured (with what changed since the analysis before), and the earlier analyses of the same
- * commit folded below it. A scan still waiting in Sonar's queue comes first.
+ * conditions and what it measured, and the earlier analyses of the same commit folded below it. A scan still waiting in Sonar's queue comes first.
  */
 
-import { type SonarChange, sonarChange } from "../../../core/sonar/change";
 import { latestAnalyses } from "../../../core/sonar/commit-data";
 import { sonarConditionName, sonarConditionRule, sonarConditionValue } from "../../../core/sonar/conditions";
 import { sonarPercentText } from "../../../core/sonar/events";
@@ -41,11 +39,6 @@ export type GateLine =
       label: string;
       /** Open issues (hotspots to review); null for a percent. */
       count: number | null;
-      /**
-       * How the count (or the percent) moved since the analysis before: by how much (`1`, `3.6`), up or down, and
-       * whether that is better. Null when it didn't, or there is nothing to compare with.
-       */
-      moved: (SonarChange & { by: string }) | null;
       /** The rating's letter, or the percent (`76.4%`). */
       value: string;
       rating?: SonarRating;
@@ -61,30 +54,13 @@ const NAMES: Record<SonarRatingKind, string> = {
   hotspots: "Security hotspots",
 };
 
-/** By how much a value moved, as the row shows it: a count whole, a percent with one decimal. */
-const amount = (now: number, before: number, percent: boolean) => {
-  const by = Math.abs(now - before);
-  return percent ? by.toFixed(1) : String(Math.round(by));
-};
-
-/** How a count or a percent moved, or null. */
-function movedOf(
-  kind: "count" | "coverage" | "duplication",
-  now: number | null | undefined,
-  before: number | null | undefined,
-) {
-  const change = sonarChange(kind, now, before);
-  if (!change || now === null || now === undefined || before === null || before === undefined) return null;
-  return { ...change, by: amount(now, before, kind !== "count") };
-}
-
 /** A measure's number: its count, or (without one) its percent. A rating stands on the right, as a mark. */
 export const measureNumber = (line: { count: number | null; rating?: SonarRating; value: string }) =>
   line.count !== null ? String(line.count) : line.rating ? "" : line.value;
 
-/** What an analysis measured over the whole code, each with what changed since the branch's analysis before. */
+/** What an analysis measured over the whole code: each rating with its open issues, the coverage and the duplication. */
 export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind: "measure" }>[] {
-  const { measures, previous } = analysis;
+  const { measures } = analysis;
   const lines: Omit<Extract<GateLine, { kind: "measure" }>, "widths">[] = [];
   for (const kind of SONAR_RATING_KINDS) {
     const rating = measures.ratings[kind];
@@ -94,7 +70,6 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
       kind: "measure",
       label: NAMES[kind],
       count: count ?? null,
-      moved: movedOf("count", count, previous?.issues[kind]),
       value: rating ?? "-",
       ...(rating ? { rating } : {}),
     });
@@ -104,7 +79,6 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
       kind: "measure",
       label: "Coverage",
       count: null,
-      moved: movedOf("coverage", measures.coverage, previous?.coverage),
       value: sonarPercentText(measures.coverage) ?? "",
     });
   if (measures.duplication !== null)
@@ -112,7 +86,6 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
       kind: "measure",
       label: "Duplication",
       count: null,
-      moved: movedOf("duplication", measures.duplication, previous?.duplication),
       value: sonarPercentText(measures.duplication) ?? "",
     });
   const widths = { number: Math.max(0, ...lines.map(line => measureNumber(line).length)) };

@@ -41,8 +41,8 @@
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-                                                                                                                                                   ✓ passed  ✗ failed  A B C D E rating, best to worst
-                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate                      better worse since the analysis before
+
+                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate         ✓ passed  ✗ failed  A B C D E rating, best to worst
 
 
 === shot 2: quality-gate (200x45) ===
@@ -88,8 +88,8 @@
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-                                                                                                                                                   ✓ passed  ✗ failed  A B C D E rating, best to worst
-                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                      better worse since the analysis before
+
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate         ✓ passed  ✗ failed  A B C D E rating, best to worst
 
 
 === shot 3: issues (200x45) ===

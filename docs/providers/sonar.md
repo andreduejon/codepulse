@@ -93,10 +93,9 @@ gate ended as its mark on the right (`1h ago ✗`).
   `✗` on the right.
 - **Measures**, numbers only: each software quality's open issues (the hotspots
   still to review for Security hotspots) and its rating's letter on the right in
-  its color (A green to E red), then the coverage and the duplication. A number
-  is green when it got better since the branch's analysis before (fewer issues,
-  more coverage, less duplication), red when worse, and muted when it didn't
-  move. Copy analysis as JSON has the values before.
+  its color (A green to E red), then the coverage and the duplication. How a
+  count moved since the branch's analysis before is in the graph's badges, under
+  the mouse, and Copy analysis as JSON has the values before.
 - **Earlier analyses of this commit**, closed: the commit analysed again (a
   scan run twice, a gate changed), each with its mark.
 
