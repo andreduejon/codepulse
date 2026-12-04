@@ -208,7 +208,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
               </>
             ) : (
               <>
-                {text(` analysing ${formatRelativeDate(line.scan.startedAt)}`, muted())}
+                {text(` running ${formatRelativeDate(line.scan.startedAt)}`, muted())}
                 {text(" ●", statusColor(t(), "running"))}
               </>
             ),

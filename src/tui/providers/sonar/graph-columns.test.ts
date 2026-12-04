@@ -18,7 +18,7 @@ test("the Last analysis column's tooltip names each scan waiting in Sonar's queu
   expect(analysedTip(null, date)).toBeNull();
   expect(
     analysedTip({ sha: "a".repeat(40), analyses: [], queued: [scan("t1", "main", "2026-12-02T10:00:00+0000")] }, date),
-  ).toBe("Queued in Sonar since 2026-12-02T10:00");
+  ).toBe("Queued since 2026-12-02T10:00");
   expect(
     analysedTip(
       {
@@ -35,7 +35,7 @@ test("the Last analysis column's tooltip names each scan waiting in Sonar's queu
       "shop · main queued since 2026-12-02T11:30",
     ].join("\n"),
   );
-  // One Sonar has started on: analysing, since it started.
+  // One Sonar has started on: running, since it started.
   expect(
     analysedTip(
       {
@@ -45,5 +45,5 @@ test("the Last analysis column's tooltip names each scan waiting in Sonar's queu
       },
       date,
     ),
-  ).toBe("Analysing in Sonar since 2026-12-03T09:15");
+  ).toBe("Running since 2026-12-03T09:15");
 });

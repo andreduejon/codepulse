@@ -52,8 +52,8 @@
   ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────    Show in Snyk
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Rescan commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     Copy scan as JSON
-   Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29
-   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29     Group by                                      [severity]
+   Sonar        dev                     ● shop queued                                                                      bf08113  09:29
+   Sonar        main                    ● shop running                                                                     917f7b3  09:29     Group by                                      [severity]
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27     Enter vulnerability filter…                            4
    OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                       64ddc8a  09:00
    OpenShift    main                    ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                     64ddc8a  08:59     ▾ CRITICAL                                             1

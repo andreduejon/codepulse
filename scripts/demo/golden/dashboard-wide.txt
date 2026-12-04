@@ -7,8 +7,8 @@
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     Copy scan as JSON
    GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     Group by                                      [severity]
-   Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29     Enter vulnerability filter…                            4
-   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29
+   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     Enter vulnerability filter…                            4
+   Sonar        main                    ● shop running                                                                     917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28     ▾ CRITICAL                                             1
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27     └─ ▸ CVE-2022-23540                                9.1 ●
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01     ▾ HIGH                                                 3
@@ -54,8 +54,8 @@
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
    GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
-   Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29     └─ ▸ CI #814                                  just now ●
-   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29
+   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
+   Sonar        main                    ● shop running                                                                     917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -101,8 +101,8 @@
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
    GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
-   Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29     └─ ▸ CI #814                                  just now ●
-   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29
+   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
+   Sonar        main                    ● shop running                                                                     917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -148,8 +148,8 @@
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
    GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
-   Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29     └─ ▸ CI #814                                  just now ●
-   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29
+   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
+   Sonar        main                    ● shop running                                                                     917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -195,8 +195,8 @@
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
    GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
-   Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29     └─ ▸ CI #814                                  just now ●
-   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29
+   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
+   Sonar        main                    ● shop running                                                                     917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01

@@ -14,10 +14,10 @@ const scan = (id: string, startedAt: string | null): SonarQueuedScan => ({
 });
 
 test("a scan waiting in Sonar's queue is a waiting event; one Sonar analyses is running, from when it started", () => {
-  const [waiting, analysing] = sonarEvents("/repo", [], [scan("t1", null), scan("t2", "2026-12-03T09:00:00+0000")]);
-  expect(waiting).toMatchObject({ status: "running", waiting: true, text: "shop queued in Sonar" });
+  const [waiting, running] = sonarEvents("/repo", [], [scan("t1", null), scan("t2", "2026-12-03T09:00:00+0000")]);
+  expect(waiting).toMatchObject({ status: "running", waiting: true, text: "shop queued" });
   expect(waiting?.time).toBe(Date.parse("2026-12-02T10:00:00Z"));
-  expect(analysing).toMatchObject({ status: "running", text: "shop analysing in Sonar" });
-  expect(analysing?.waiting).toBeUndefined();
-  expect(analysing?.time).toBe(Date.parse("2026-12-03T09:00:00Z"));
+  expect(running).toMatchObject({ status: "running", text: "shop running" });
+  expect(running?.waiting).toBeUndefined();
+  expect(running?.time).toBe(Date.parse("2026-12-03T09:00:00Z"));
 });

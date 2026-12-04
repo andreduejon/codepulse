@@ -50,11 +50,11 @@ export function sonarEvents(
     SONAR_ID,
     // Its time: since when it waits, or since when Sonar analyses it (as a running build's start).
     queued.map(scan => ({ ...scan, updatedAt: scan.startedAt ?? scan.submittedAt, headSha: scan.sha })),
-    // Running either way (still to come), but one waiting its turn is marked apart from one Sonar is analysing.
+    // Running either way (still to come), but one waiting its turn is marked apart from one Sonar runs, as a CI build.
     scan => ({
       status: "running",
       ...(scan.startedAt === null ? { waiting: true } : {}),
-      text: `${scan.projectName} ${scan.startedAt === null ? "queued" : "analysing"} in Sonar`,
+      text: `${scan.projectName} ${scan.startedAt === null ? "queued" : "running"}`,
       branch: scan.branch,
       // When it came is the event's own time, beside it.
       facts: [...fact("Project", scan.projectName)],

@@ -43,7 +43,7 @@ export const sonarModule = providerModule({
   detailEntries: { [sonarProvider.id]: sonarQualityGateDetail, [SONAR_ISSUES_TAB]: sonarIssuesDetail },
   help: SONAR_HELP,
   legend: SONAR_EVENTS_LEGEND,
-  // How the gate ended; a scan waiting in Sonar's queue is queued (grey), one Sonar is analysing running (blue).
+  // How the gate ended; a scan waiting in Sonar's queue is queued (grey), one Sonar has started running (blue).
   eventMark: event =>
     event.status === "pass"
       ? { icon: "✓", color: theme => theme.success, word: "gate passed" }
@@ -51,7 +51,7 @@ export const sonarModule = providerModule({
         ? { icon: "✗", color: theme => theme.error, word: "gate failed" }
         : event.status === "running"
           ? event.waiting
-            ? { icon: "●", color: theme => theme.foregroundMuted, word: "queued in Sonar" }
-            : { icon: "●", color: theme => statusColor(theme, "running"), word: "analysing in Sonar" }
+            ? { icon: "●", color: theme => theme.foregroundMuted, word: "queued" }
+            : { icon: "●", color: theme => statusColor(theme, "running"), word: "running" }
           : null,
 });

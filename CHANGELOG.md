@@ -11,7 +11,7 @@ All notable changes to this project will be documented in this file.
   issues as badges in its rating's color (`✓ S0 R16 M80 H3`), each saying under
   the mouse its rating and how it moved since the branch's analysis before, and
   when it was last analysed. A scan in Sonar's queue shows on the branch's
-  newest commit, as queued (grey) while it waits and analysing (blue) once
+  newest commit, as queued (grey) while it waits and running (blue) once
   Sonar has started on it. The **Quality** tab has each project's
   and branch's analysis of the commit, its gate's conditions (`72.5% / 80% ✗`)
   and its measures (open issues and ratings, coverage, duplication), with

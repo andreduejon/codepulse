@@ -62,7 +62,7 @@ still waiting there has a branch and the time it came, but no commit yet:
 codepulse shows it on the branch's newest commit from before it came (the remote
 branch's, when there is one), also when that commit was analysed before. While
 it waits its turn it is **queued** (grey: hours, often a day), and once Sonar
-has started on it **analysing** (blue, as a running build: a couple of
+has started on it **running** (blue, as a running build: a couple of
 minutes), in the Last analysis column, the Quality tab and the Dashboard. Once
 Sonar has processed it, the analysis takes its place. Sonar tells no position in
 its queue to a token without administration rights.
@@ -89,7 +89,7 @@ from Sonar, while Sonar still has it.
   it ended, of how many conditions. A click opens the Quality tab,
   where the coverage is.
 - **Last analysis**: when the commit was last analysed, `queued` while its scan
-  waits in Sonar's queue, or `analysing` (in the running color) while Sonar
+  waits in Sonar's queue, or `running` (in the running color) while Sonar
   processes it. Under the mouse, the full date, and each scan in the queue (two
   pushes before Sonar caught up are two), with its project, branch and since
   when it waits or is analysed.
@@ -101,7 +101,7 @@ newest.
 
 A tree, as a CI tab's builds: **Reload commit**, **Copy analysis as JSON**, a
 summary row (`total analyses 2`), then on its branch below it each scan in
-Sonar's queue (`queued 3h ago ●` grey while it waits, `analysing 1m ago ●` blue
+Sonar's queue (`queued 3h ago ●` grey while it waits, `running 1m ago ●` blue
 once Sonar has started on it) and each project's and branch's newest analysis
 of the commit, with when it was analysed and how its gate ended as its mark on
 the right (`1h ago ✗`).

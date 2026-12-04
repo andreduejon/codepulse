@@ -96,7 +96,7 @@ Normal clears highlighting without changing branch perspective.
 
 The Dashboard is the first tab: everything that happened to the open app, by day, newest first: commits on the main
 branch, GitHub runs and pull requests (opened, merged, closed), Jenkins builds, OpenShift builds and warnings, Snyk
-scans, and Sonar analyses (how each gate ended, and scans queued or being analysed in Sonar). A row reads by importance: the provider, the branch, what happened, then its commit and time. On the selected row
+scans, and Sonar analyses (how each gate ended, and scans queued or running in Sonar). A row reads by importance: the provider, the branch, what happened, then its commit and time. On the selected row
 the provider is its tab's badge and the branch its badge in the graph (its lane's color); on the others both are muted
 words, in the same place. Only what needs someone keeps its color on every row: a failure, a warning, something still running (`✗` `!` `●`
 `▲`). The rest (a passed run, a pull request opened or merged, a cancelled build, a commit) is muted, its mark too, until

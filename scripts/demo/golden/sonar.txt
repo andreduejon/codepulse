@@ -12,7 +12,7 @@
     │ │                                                                                                                                             ├─ Maintainability                            29 A
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago                   ├─ Security hotspots                           2 C
     │                                                                                                                                               ├─ Coverage                                78.9%
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    analysing                └─ Duplication                              2.4%
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running                  └─ Duplication                              2.4%
     │
     █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
     │ │
@@ -59,7 +59,7 @@
     │ │                                                                                                                                          │  └─ Issues on new code                    3 / 0   ✗
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponentia   ✗   S0   R11   M31   H2   1h ago                └─ ▾ Measures
     │                                                                                                                                               ├─ Security                                    0 A
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    analysing                ├─ Reliability                                11 C
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running                  ├─ Reliability                                11 C
     │                                                                                                                                               ├─ Maintainability                            31 A
     █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······                  ├─ Security hotspots                           2 C
     │ │                                                                                                                                             ├─ Coverage                                76.4%
@@ -106,7 +106,7 @@
     │ │                                                                                                                                       ▾ HIGH                                                 2
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponentia   ✗   S0   R11   M31   H2   1h ago             ├─ ▸ Use try-with-resources or close this "HttpClient" …
     │                                                                                                                                         └─ ▸ Make sure this weak hash algorithm is not used in …
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    analysing          ▾ MEDIUM                                               1
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running            ▾ MEDIUM                                               1
     │                                                                                                                                         └─ ▸ Refactor this method to reduce its Cognitive Compl…
     █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······            ▾ LOW                                                  1
     │ │                                                                                                                                       └─ ▸ Remove this unused import 'java.util.List'.
@@ -153,7 +153,7 @@
     │ │
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago
     │
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    analysing
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running
     │
     █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
     │ │

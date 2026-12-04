@@ -145,13 +145,11 @@ export function analysedTip(data: SonarCommitData | null, date: (iso: string) =>
   const shown = shownAnalysis(data);
   const last = shown ? [`Last analysed ${date(shown.date)}`] : [];
   const state = (scan: SonarQueuedScan) =>
-    scan.startedAt === null ? `queued since ${date(scan.submittedAt)}` : `analysing since ${date(scan.startedAt)}`;
+    scan.startedAt === null ? `queued since ${date(scan.submittedAt)}` : `running since ${date(scan.startedAt)}`;
   const one = scans[0];
   if (scans.length === 1 && one) {
     const words = state(one);
-    return [`${words.charAt(0).toUpperCase()}${words.slice(1).replace(" since", " in Sonar since")}`, ...last].join(
-      "\n",
-    );
+    return [`${words.charAt(0).toUpperCase()}${words.slice(1)}`, ...last].join("\n");
   }
   if (scans.length > 1)
     return [
@@ -164,7 +162,7 @@ export function analysedTip(data: SonarCommitData | null, date: (iso: string) =>
 
 /**
  * When the commit was last analysed, its full date under the mouse; `queued` while its scan waits in Sonar's queue
- * (muted, as a date), `analysing` while Sonar processes it (in the running color, as a CI run's).
+ * (muted, as a date), `running` while Sonar processes it (in the running color, as a CI run's).
  */
 export function SonarAnalysedColumn(
   props: Readonly<{ data: SonarCommitData | null; active: boolean; dimmed: boolean; width: number }>,
@@ -173,10 +171,10 @@ export function SonarAnalysedColumn(
   const hoverTip = useHoverTip();
   const analysis = () => shownAnalysis(props.data);
   const scans = () => props.data?.queued ?? [];
-  const analysing = () => scans().some(scan => scan.startedAt !== null);
+  const running = () => scans().some(scan => scan.startedAt !== null);
   // A scan in Sonar's queue comes first, also for a commit analysed before (scanned again): its result is still to come.
   const label = () => {
-    if (analysing()) return "analysing";
+    if (running()) return "running";
     if (scans().length > 0) return "queued";
     const shown = analysis();
     return shown ? formatRelativeDate(shown.date) : UNCOMMITTED_PLACEHOLDER;
@@ -191,9 +189,7 @@ export function SonarAnalysedColumn(
       {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
       <text
         fg={
-          analysing() && !props.dimmed
-            ? statusColor(t(), "running")
-            : providerTextColor(t(), props.active, props.dimmed)
+          running() && !props.dimmed ? statusColor(t(), "running") : providerTextColor(t(), props.active, props.dimmed)
         }
         wrapMode="none"
         truncate

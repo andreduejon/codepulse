@@ -108,7 +108,7 @@ export interface SonarQueuedScan {
   branch: string;
   submittedAt: string;
   /**
-   * When Sonar started processing it (analysing, a couple of minutes); null while it waits its turn in the queue
+   * When Sonar started processing it (running, a couple of minutes); null while it waits its turn in the queue
    * (queued, which can be hours).
    */
   startedAt: string | null;
