@@ -98,23 +98,23 @@ test("the Quality gate tree: each project's newest analysis, its conditions, its
   expect(json.earlierAnalyses.map((older: { analysedAt: string }) => older.analysedAt)).toEqual([earlier.date]);
 });
 
-test("the Issues tree: by severity (an empty one a leaf), by quality, by file; an issue opens to where and what it is", () => {
+test("the Issues tree: by severity (an empty one a leaf), by quality, by file; an issue opens to one fact a leaf, none its group or row says", () => {
   const one = analysis("an-2", "2026-12-02T10:00:00+0000", "failed");
   const data: SonarCommitData = { sha: one.sha, analyses: [one], queued: [] };
   const issues = [
     issue("i1", "high", "security", "src/a/Signature.java"),
     issue("i2", "low", "maintainability", "src/a/Signature.java"),
     issue("i3", "low", "reliability", "src/Metrics.java"),
+    // Another file of the same name: its group says its folder.
+    issue("i4", "medium", "reliability", "src/b/Signature.java"),
   ];
-  const states = new Map<string, IssuesState>([["an-2", { kind: "issues", issues: { issues, total: 3 } }]]);
+  const states = new Map<string, IssuesState>([["an-2", { kind: "issues", issues: { issues, total: 4 } }]]);
   const text = (line: { kind: string; [key: string]: unknown }) =>
     line.kind === "group"
       ? `${line.label}${line.tail ?? ""} ${line.count}`
       : line.kind === "issue"
-        ? `${(line.issue as SonarIssue).key}`
-        : line.kind === "field"
-          ? `${line.text}${line.tail ?? ""}`
-          : `${line.text}`;
+        ? `${(line.issue as SonarIssue).key}${line.mark ? " ▲" : ""}`
+        : `${line.text}`;
   const tree = (groupBy: "severity" | "quality" | "file", toggled = new Set<string>()) =>
     drawn(
       treeRows(
@@ -123,28 +123,52 @@ test("the Issues tree: by severity (an empty one a leaf), by quality, by file; a
       ),
       text,
     );
+  // The group says the severity: no triangle, the quality a leaf.
   expect(tree("severity", new Set(["an-2:severity:high:i1"]))).toEqual([
     "· BLOCKER 0",
     "▾ HIGH 1",
     "└─ ▾ i1",
-    "   ├─ Signature.java:7  src/a",
-    "   └─ java:S1 · Security · 1d ago",
-    "· MEDIUM 0",
+    "   ├─ i1 message",
+    "   ├─ Signature.java:7",
+    "   ├─ src/a",
+    "   ├─ java:S1",
+    "   ├─ Security",
+    "   └─ Created 1d ago",
+    "▾ MEDIUM 1",
+    "└─ ▸ i4",
     "▾ LOW 2",
     "├─ ▸ i2",
     "└─ ▸ i3",
     "· INFO 0",
   ]);
-  expect(tree("quality")).toEqual([
+  // The group says the quality, the triangle the severity: neither a leaf.
+  expect(tree("quality", new Set(["an-2:quality:security:i1"]))).toEqual([
     "▾ SECURITY 1",
-    "└─ ▸ i1",
-    "▾ RELIABILITY 1",
-    "└─ ▸ i3",
+    "└─ ▾ i1 ▲",
+    "   ├─ i1 message",
+    "   ├─ Signature.java:7",
+    "   ├─ src/a",
+    "   ├─ java:S1",
+    "   └─ Created 1d ago",
+    "▾ RELIABILITY 2",
+    "├─ ▸ i3 ▲",
+    "└─ ▸ i4 ▲",
     "▾ MAINTAINABILITY 1",
-    "└─ ▸ i2",
+    "└─ ▸ i2 ▲",
   ]);
-  // The files with the most issues first, each closed.
-  expect(tree("file")).toEqual(["▸ Signature.java  src/a 2", "▸ Metrics.java  src 1"]);
+  // The files with the most issues first, each closed, by name; the folder only where two share one. Inside, the line.
+  expect(tree("file", new Set(["an-2:file:src/Metrics.java", "an-2:file:src/Metrics.java:i3"]))).toEqual([
+    "▸ Signature.java  src/a 2",
+    "▾ Metrics.java 1",
+    "└─ ▾ i3 ▲",
+    "   ├─ i3 message",
+    "   ├─ Line 7",
+    "   ├─ src",
+    "   ├─ java:S1",
+    "   ├─ Reliability",
+    "   └─ Created 1d ago",
+    "▸ Signature.java  src/b 1",
+  ]);
   expect(filterIssues(issues, "SECURITY").map(found => found.key)).toEqual(["i1"]);
   expect(filterIssues(issues, "metrics.java:7").map(found => found.key)).toEqual(["i3"]);
   const json = JSON.parse(issuesJson(one.sha, data, states, "low"));

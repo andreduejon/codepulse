@@ -27,10 +27,12 @@ export type IssuesState =
 
 export type IssueLine =
   | { kind: "project"; analysis: SonarAnalysis; shown: number; total: number | null }
+  /** A group without issues (`count` 0) is muted, and no cursor stop. `tail`: a file's folder, when names collide. */
   | { kind: "group"; label: string; tail?: string; severity?: SonarSeverity; count: number }
-  | { kind: "issue"; issue: SonarIssue }
-  /** `copy`: what Enter copies (a place's whole path and line). */
-  | { kind: "field"; text: string; tail?: string; copy?: string }
+  /** `mark`: its severity's triangle on the right, where the group doesn't say the severity. */
+  | { kind: "issue"; issue: SonarIssue; mark: boolean }
+  /** One fact of an issue. `copy`: what Enter copies (a place's whole path and line). `wrap`: drawn whole, wrapped. */
+  | { kind: "field"; text: string; copy: string; wrap?: boolean }
   | { kind: "note"; text: string; tone: "muted" | "error" };
 
 const QUALITIES = ["security", "reliability", "maintainability"] as const;
@@ -60,29 +62,41 @@ export function filterIssues(issues: readonly SonarIssue[], query: string): Sona
   );
 }
 
-/** An issue and what it opens to: where it is, then its rule, quality and age. */
-function issueNode(prefix: string, issue: SonarIssue, age: (date: string) => string): TreeNode<IssueLine> {
+/**
+ * An issue and what it opens to, one fact a leaf: its whole message, where it is (its line, under a file's group), its
+ * folder, its rule, its quality (unless its group is one) and when it was created. What the row or its group says
+ * (the severity, the file) isn't repeated.
+ */
+function issueNode(
+  prefix: string,
+  issue: SonarIssue,
+  groupBy: IssuesGroupBy,
+  age: (date: string) => string,
+): TreeNode<IssueLine> {
   const key = `${prefix}:${issue.key}`;
+  const { name, folder } = splitPath(issue.file);
+  const field = (id: string, text: string, extra: { copy?: string; wrap?: boolean } = {}): TreeNode<IssueLine> => ({
+    key: `${key}:${id}`,
+    value: { kind: "field", text, copy: extra.copy ?? text, ...(extra.wrap ? { wrap: true } : {}) },
+  });
+  const place =
+    groupBy === "file"
+      ? issue.line === null
+        ? null
+        : `Line ${issue.line}`
+      : issue.line === null
+        ? name
+        : `${name}:${issue.line}`;
   return {
     key,
-    value: { kind: "issue", issue },
+    value: { kind: "issue", issue, mark: groupBy !== "severity" },
     children: [
-      {
-        key: `${key}:place`,
-        value: (() => {
-          const { name, folder } = splitPath(issue.file);
-          return {
-            kind: "field" as const,
-            text: issue.line === null ? name : `${name}:${issue.line}`,
-            ...(folder ? { tail: `  ${folder}` } : {}),
-            copy: issuePlace(issue),
-          };
-        })(),
-      },
-      {
-        key: `${key}:about`,
-        value: { kind: "field", text: `${issue.rule} · ${QUALITY_NAMES[issue.quality]} · ${age(issue.createdAt)}` },
-      },
+      field("message", issue.message, { wrap: true }),
+      ...(place ? [field("place", place, { copy: issuePlace(issue) })] : []),
+      ...(folder ? [field("folder", folder)] : []),
+      field("rule", issue.rule),
+      ...(groupBy === "quality" ? [] : [field("quality", QUALITY_NAMES[issue.quality])]),
+      field("created", `Created ${age(issue.createdAt)}`),
     ],
   };
 }
@@ -104,7 +118,7 @@ function groups(
       ...(tail ? { tail } : {}),
     },
     open: true,
-    children: list.map(issue => issueNode(`${prefix}:${key}`, issue, age)),
+    children: list.map(issue => issueNode(`${prefix}:${key}`, issue, groupBy, age)),
   });
   if (groupBy === "severity")
     return SONAR_SEVERITIES.map(severity =>
@@ -123,14 +137,21 @@ function groups(
         issues.filter(issue => issue.quality === quality),
       ),
     );
-  // By file: the files with the most issues first, then by name; each closed until opened.
+  // By file: the files with the most issues first, then by name (as shown), then folder; each closed until opened. A file shows its name,
+  // its folder too only when another file has the same name.
   const byFile = new Map<string, SonarIssue[]>();
   for (const issue of issues) byFile.set(issue.file, [...(byFile.get(issue.file) ?? []), issue]);
+  const names = new Map<string, number>();
+  for (const file of byFile.keys()) names.set(splitPath(file).name, (names.get(splitPath(file).name) ?? 0) + 1);
   return [...byFile]
-    .sort(([fileA, a], [fileB, b]) => b.length - a.length || fileA.localeCompare(fileB))
+    .sort(
+      ([fileA, a], [fileB, b]) =>
+        b.length - a.length || splitPath(fileA).name.localeCompare(splitPath(fileB).name) || fileA.localeCompare(fileB),
+    )
     .map(([file, list]) => {
       const { name, folder } = splitPath(file);
-      return { ...group(`file:${file}`, name, list, undefined, folder ? `  ${folder}` : undefined), open: false };
+      const tail = folder && (names.get(name) ?? 0) > 1 ? `  ${folder}` : undefined;
+      return { ...group(`file:${file}`, name, list, undefined, tail), open: false };
     });
 }
 

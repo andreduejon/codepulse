@@ -32,7 +32,7 @@ import {
 } from "./issues-model";
 import { controlsOf } from "./tab-props";
 import { treeRows } from "./tree";
-import { SonarTreeRow } from "./tree-row";
+import { SonarTreeRow, SonarTreeText } from "./tree-row";
 
 export interface SonarIssuesTabProps {
   sha: string;
@@ -58,6 +58,10 @@ export interface SonarIssuesTabProps {
 }
 
 const RELOAD = "reload";
+/** The columns a wrapped message takes when the panel's width isn't known. */
+const DEFAULT_WIDTH = 56;
+/** A group without issues: muted, and no cursor stop. */
+const isEmptyGroup = (line: IssueLine) => line.kind === "group" && line.count === 0;
 const COPY = "copyJson";
 const GROUP_BY = "groupBy";
 const FILTER = "filter";
@@ -143,7 +147,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     ...(reloadEnabled() ? [RELOAD] : []),
     ...(hasIssues() ? [COPY, GROUP_BY, FILTER] : []),
     ...rows()
-      .filter(row => row.value.kind !== "note")
+      .filter(row => row.value.kind !== "note" && !isEmptyGroup(row.value))
       .map(row => row.key),
   ]);
   const indexOf = (key: string) => keys().indexOf(key);
@@ -173,7 +177,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       const next = ISSUES_GROUP_BY[(ISSUES_GROUP_BY.indexOf(groupBy()) + 1) % ISSUES_GROUP_BY.length];
       if (next) setGroupBy(next);
     } else if (row === FILTER) filter.start();
-    else if (row?.value.kind === "field") copyToClipboard(row.value.copy ?? row.value.text, row.key);
+    else if (row?.value.kind === "field") copyToClipboard(row.value.copy, row.key);
     else if (row && row.open !== null) toggle(row.key);
     return false;
   };
@@ -246,21 +250,22 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
           right: line.total === null ? undefined : text(` ${line.shown}`, muted()),
         };
       case "group":
+        // A group without issues is muted, as Snyk's empty severities; a severity's own in its color.
         return {
           label: line.label,
           tail: line.tail,
-          labelColor: line.severity && line.count > 0 ? sonarSeverityColor(t(), line.severity) : undefined,
+          labelColor: line.count === 0 ? muted() : line.severity ? sonarSeverityColor(t(), line.severity) : undefined,
           right: text(` ${line.count}`, muted()),
         };
       case "issue":
+        // Its severity's triangle last on the right, where its group doesn't say the severity.
         return {
-          lead: text("▲ ", sonarSeverityColor(t(), line.issue.severity)),
           label: line.issue.message,
+          right: line.mark ? text(" ▲", sonarSeverityColor(t(), line.issue.severity)) : undefined,
         };
       case "field":
         return {
           label: line.text,
-          tail: line.tail,
           labelColor: muted(),
           right: copiedId() === key ? copiedMark() : undefined,
         };
@@ -320,6 +325,21 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
         {row => {
           // A memo, so the elements it makes are made once, under the row: a label read from a mouse handler makes none.
           const view = createMemo(() => parts(row.value, row.key));
+          const value = row.value;
+          // An issue's message whole, wrapped: its row is cut.
+          if (value.kind === "field" && value.wrap)
+            return (
+              <SonarTreeText
+                rows={tabRows}
+                row={row}
+                index={indexOf(row.key)}
+                rowRef={rowRef(row.key)}
+                mouseEnabled={props.mouseEnabled}
+                text={value.text}
+                width={props.contentWidth ?? DEFAULT_WIDTH}
+                right={view().right}
+              />
+            );
           return (
             <SonarTreeRow
               rows={tabRows}
@@ -330,8 +350,8 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
               label={view().label}
               labelColor={view().labelColor}
               tail={"tail" in view() ? view().tail : undefined}
-              lead={view().lead}
               right={view().right}
+              inert={isEmptyGroup(value)}
             />
           );
         }}

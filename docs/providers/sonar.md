@@ -109,12 +109,16 @@ Shaped as Snyk's Vulnerabilities: **Reload commit**, **Copy issues as JSON**,
 **Group by** (severity, quality, file) and a filter, then the open issues of
 each analysis (each project's node of its own when the commit has several).
 
-- **By severity**, worst first: each severity with its count, the triangle of
-  each issue in its color (blocker, high, medium, low, info). **By quality**:
-  Security, Reliability, Maintainability. **By file**: the files with the most
-  issues first, each closed until opened.
-- An issue opens to its file and line (the file's name first, its folder after
-  it; Enter copies the whole path and line) and its rule, quality and age.
+- **By severity**, worst first: each severity in its color with its count. **By
+  quality**: Security, Reliability, Maintainability, each issue with its
+  severity's triangle on the right. **By file**: the files with the most issues
+  first, each closed until opened, by name (with its folder only when two files
+  share one), each issue with its triangle. A group without issues is muted and
+  the cursor passes it, as Snyk's empty severities.
+- An issue opens to one fact a line: its whole message, where it is (its file
+  and line, or its line under a file's group), its folder, its rule, its
+  quality (unless its group is one) and when it was created. Enter copies the
+  line's fact, the place as its whole path and line.
 - The filter keeps the issues whose message, file, rule, severity or quality
   holds what is typed (`security`, `Signature.java`, `java:S4790`), and counts
   them (`2/4`).
