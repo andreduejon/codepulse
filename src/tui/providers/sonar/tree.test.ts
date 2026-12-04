@@ -46,3 +46,16 @@ test("a node toggled against its default opens or closes, and what is under a cl
   ]);
   expect(drawn(new Set(["a"]))).toEqual(["▸ shop · main", "· LOW"]);
 });
+
+test("with the top on branches too, as a CI tab's builds under its summary row, every level has its branch", () => {
+  expect(
+    treeRows(tree, new Set(), { branchedTop: true }).map(row => `${row.prefix}${treeMarker(row)}${row.value}`),
+  ).toEqual([
+    "├─ ▾ shop · main",
+    "│  ├─ ▾ Conditions",
+    "│  │  ├─ coverage",
+    "│  │  └─ issues",
+    "│  └─ ▸ Measures",
+    "└─ LOW",
+  ]);
+});

@@ -26,7 +26,12 @@ export interface TreeRow<T> {
  * The rows of a tree, in order: every node whose ancestors are all open. `toggled` holds the keys the user opened or
  * closed against their default.
  */
-export function treeRows<T>(nodes: readonly TreeNode<T>[], toggled: ReadonlySet<string>): TreeRow<T>[] {
+export function treeRows<T>(
+  nodes: readonly TreeNode<T>[],
+  toggled: ReadonlySet<string>,
+  /** The top nodes on branches too (`├─ ▾ shop · main`), as a CI tab's builds under its summary row. */
+  options: { branchedTop?: boolean } = {},
+): TreeRow<T>[] {
   const rows: TreeRow<T>[] = [];
   const walk = (list: readonly TreeNode<T>[], lines: string, depth: number) => {
     list.forEach((node, index) => {
@@ -43,7 +48,7 @@ export function treeRows<T>(nodes: readonly TreeNode<T>[], toggled: ReadonlySet<
       if (open && node.children) walk(node.children, depth === 0 ? "" : `${lines}${last ? "   " : "│  "}`, depth + 1);
     });
   };
-  walk(nodes, "", 0);
+  walk(nodes, "", options.branchedTop ? 1 : 0);
   return rows;
 }
 

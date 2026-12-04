@@ -99,11 +99,12 @@ newest.
 
 ## Quality tab
 
-A tree, as the other tabs': **Reload commit**, **Copy analysis as JSON**, then a
-scan in Sonar's queue (`queued 3h ago ●` grey while it waits, `analysing 1m
-ago ●` blue once Sonar has started on it) and each project's and
-branch's newest analysis of the commit, with when it was analysed and how its
-gate ended as its mark on the right (`1h ago ✗`).
+A tree, as a CI tab's builds: **Reload commit**, **Copy analysis as JSON**, a
+summary row (`total analyses 2`), then on its branch below it each scan in
+Sonar's queue (`queued 3h ago ●` grey while it waits, `analysing 1m ago ●` blue
+once Sonar has started on it) and each project's and branch's newest analysis
+of the commit, with when it was analysed and how its gate ended as its mark on
+the right (`1h ago ✗`).
 
 - **Conditions**: each measure the gate asks about on new code, what the
   analysis measured and the gate's threshold (`72.5% / 80%`), and its `✓` or

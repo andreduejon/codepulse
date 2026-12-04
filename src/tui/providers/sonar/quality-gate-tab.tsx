@@ -16,6 +16,7 @@ import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatRelativeDate } from "../../utils/date";
+import { ProviderSummaryRow } from "../shared/detail-rows";
 import { useDetailTree } from "../shared/detail-tree";
 import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
 import { statusColor } from "../shared/status";
@@ -100,7 +101,9 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     setToggled(next);
   };
 
-  const rows = createMemo(() => treeRows(qualityGateTree(data()), toggled()));
+  const nodes = createMemo(() => qualityGateTree(data()));
+  // Under the summary row, each on its branch, as a CI tab's builds.
+  const rows = createMemo(() => treeRows(nodes(), toggled(), { branchedTop: true }));
   /** The cursor's stops: Reload commit, Copy (once there is something to copy), then every row of the tree. */
   const keys = createMemo(() => [
     ...(reloadEnabled() ? [RELOAD] : []),
@@ -289,7 +292,8 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
           mouseEnabled={props.mouseEnabled}
           rowRef={rowRef(COPY)}
         />
-        <box height={1} />
+        {/* As a CI tab's `total builds`: the scans in Sonar's queue and the analyses of the commit, each below. */}
+        <ProviderSummaryRow label="total analyses" count={nodes().length} />
       </Show>
       <For each={rows()}>
         {row => {
