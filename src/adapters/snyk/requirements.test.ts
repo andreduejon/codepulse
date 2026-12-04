@@ -63,7 +63,7 @@ test("a committed wrapper counts for Maven and Gradle when it covers every proje
   });
 });
 
-test("Java as Maven and Gradle find it: JAVA_HOME first, then PATH", async () => {
+test("Java as Maven and Gradle find it: JAVA_HOME when set (one without a Java doesn't run), else PATH", async () => {
   expect(await check("java", [], machine({ java: 'openjdk version "21.0.5" 2024-10-15' }))).toEqual({
     found: true,
     version: "java 21.0.5",
@@ -88,6 +88,11 @@ test("Java as Maven and Gradle find it: JAVA_HOME first, then PATH", async () =>
   };
   expect(await check("java", [], windows)).toEqual({ found: true, version: "java 17.0.2" });
   expect(asked[0]).toEqual(["C:\\jdk17\\bin\\java.exe", "-version"]);
+  // JAVA_HOME set to a Java since removed: Maven and Gradle refuse it, not falling back to PATH. So doesn't the row.
+  const gone = machine({ java: 'openjdk version "21.0.5"' }, { JAVA_HOME: "/opt/removed-jdk" });
+  gone.exists = () => false;
+  expect(await check("java", [], gone)).toEqual({ found: false, version: null, broken: true });
+  expect(gone.ran).toEqual([]);
 });
 
 test("pnpm and npm, each on its own, started by name as the override hints start them (a Windows shim too)", async () => {

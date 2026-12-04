@@ -53,10 +53,12 @@ export async function checkSnykTool(
       return command ? versionOf(tool, [command, "--version"], deps) : NOT_FOUND;
     }
     case "java": {
-      // As Maven and Gradle find it: JAVA_HOME first, then PATH.
+      // As Maven and Gradle find it: JAVA_HOME when set, else PATH. A JAVA_HOME without a Java they refuse, never
+      // falling back to PATH: so is it here.
       const home = deps.env.JAVA_HOME;
       const fromHome = home ? (windows ? win32.join(home, "bin", "java.exe") : posix.join(home, "bin", "java")) : null;
-      const java = (fromHome && (deps.exists ?? existsSync)(fromHome) ? fromHome : null) ?? onPath("java");
+      if (fromHome && !(deps.exists ?? existsSync)(fromHome)) return BROKEN;
+      const java = fromHome ?? onPath("java");
       // `java -version` prints to stderr.
       return java ? versionOf("java", [java, "-version"], deps) : NOT_FOUND;
     }
