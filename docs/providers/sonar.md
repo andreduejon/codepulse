@@ -121,6 +121,11 @@ each analysis (each project's node of its own when the commit has several).
 - Copy issues as JSON copies the issues the filter keeps, each with its
   severity, quality, rule, message, file, line, age and link.
 
-Sonar keeps issues only for a branch's newest analysis: an older analysis says
-so. Up to 500 are read per analysis. `o` opens an issue, or on a project or a
+Sonar keeps issues only for a branch's newest analysis. So each fetch reads
+the open issues of each branch's newest analysis it finds, and the cache keeps
+them with the analysis: once a newer one comes, the older analysis still shows
+the issues it had. An analysis codepulse never saw as its branch's newest
+(processed and replaced while codepulse wasn't running) has none, and says so.
+Reload commit reads the newest analysis's issues again, triaged in Sonar
+meanwhile. Up to 500 are read per analysis. `o` opens an issue, or on a project or a
 group its issues, on the server.

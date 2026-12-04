@@ -154,10 +154,20 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       : rows().find(row => row.key === key);
   };
 
+  /** Reload commit: every branch read again, then the newest analysis's issues (triaged in Sonar meanwhile). */
+  const reload = async () => {
+    await props.fetchCommitData?.(props.sha, true);
+    for (const analysis of analyses()) {
+      if (controller.signal.aborted) return;
+      const result = await props.fetchIssues(analysis, controller.signal, true);
+      if (!controller.signal.aborted) setStates(previous => new Map(previous).set(analysis.key, result));
+    }
+  };
+
   const activate = () => {
     const row = current();
     if (row === RELOAD) {
-      if (reloadEnabled() && !reloadBusy()) void props.fetchCommitData?.(props.sha, true);
+      if (reloadEnabled() && !reloadBusy()) void reload();
     } else if (row === COPY) copyToClipboard(issuesJson(props.sha, data(), states(), filter.query()), COPY);
     else if (row === GROUP_BY) {
       const next = ISSUES_GROUP_BY[(ISSUES_GROUP_BY.indexOf(groupBy()) + 1) % ISSUES_GROUP_BY.length];

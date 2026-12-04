@@ -19,7 +19,7 @@ import { providerError, providerIdle, providerLoading, providerUnavailable } fro
 import { collectTopSHAs } from "../sha-selection";
 import { SONAR_BANNER } from "./banner";
 import { latestAnalyses, shownAnalysis, sonarBadgeCounts } from "./commit-data";
-import { mergeSonarAnalyses, SONAR_CACHE_VERSION, type SonarCacheEntry } from "./merge";
+import { mergeSonarEntry, type SonarCacheEntry, type SonarCacheIncoming } from "./merge";
 import { queuedCommit } from "./queue";
 import type {
   SonarAnalysis,
@@ -108,7 +108,7 @@ export interface SonarApiPort {
   projectName: (server: string, token: string, project: string, signal?: AbortSignal) => Promise<string>;
 }
 
-/** The cache: the analyses of each commit. */
+/** The cache: the analyses of each commit, and their issues as read while each was its branch's newest. */
 export interface SonarCachePort {
   read: (repoPath: string, sha: string) => Promise<SonarCacheEntry | null>;
   peekAll: (repoPath: string) => Promise<SonarCacheEntry[]>;
@@ -137,7 +137,7 @@ export interface SonarServicePorts {
   onDataChange: () => void;
 }
 
-/** How many quality gates are read at once. */
+/** How many quality gates, or branches' issues, are read at once. */
 const PARALLEL_GATES = 4;
 
 /**
@@ -184,6 +184,10 @@ export function createSonarService(ports: SonarServicePorts) {
   const branchRead = new Map<string, string | null>();
   /** Each branch's newest analysis (`project\0branch`): only its issues can be read. */
   const latestOfBranch = new Map<string, string>();
+  /**
+   * Each analysis's open issues, by its key, as read while it was its branch's newest (Sonar keeps none for an older
+   * one): kept in the cache, so an analysis keeps them after a newer one comes.
+   */
   const issuesCache = new Map<string, SonarIssues>();
   /** Each project's name, asked until Sonar says it; its key meanwhile. */
   const projectNames = new Map<string, string>();
@@ -392,24 +396,61 @@ export function createSonarService(ports: SonarServicePorts) {
     const configured = new Set(config.projects.map(project => project.key));
     for (const project of queuedByProject.keys()) if (!configured.has(project)) queuedByProject.delete(project);
     rebuild();
-    await persist(repoPath, fresh, epoch);
+    await persist(
+      repoPath,
+      fresh.map(analysis => ({ sha: analysis.sha, item: { analysis } })),
+      epoch,
+    );
+    await readNewestIssues(reads, config.url, token, epoch, signal);
     return { error, failure, stale: false };
   }
 
-  /** New analyses into the cache, per commit (one write for all). */
-  async function persist(repoPath: string, fresh: readonly SonarAnalysis[], epoch: number): Promise<void> {
+  /**
+   * The open issues of each branch's newest analysis just read, unless held: read while it is the newest, they stay
+   * its own after a newer one comes (Sonar then has none of it). A failure here is no fetch's: the tab asks again.
+   */
+  async function readNewestIssues(
+    reads: readonly [string, ProjectRead][],
+    server: string,
+    token: string,
+    epoch: number,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const repoPath = app.repoPath();
+    const newest = reads
+      .flatMap(([, read]) => read.branches.map(branch => (branch.latest ? analyses.get(branch.latest) : undefined)))
+      .filter((analysis): analysis is SonarAnalysis => !!analysis && !issuesCache.has(analysis.key));
+    const read = await inBatches(newest, PARALLEL_GATES, async analysis => {
+      if (signal?.aborted || authFrozen || analysis.sonarBranch === null) return null;
+      const issues = await ports.api
+        .issues(server, token, analysis.project, analysis.sonarBranch, signal)
+        .catch(() => null);
+      return issues ? { analysis, issues } : null;
+    });
+    if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+    const kept = read.filter(item => item !== null);
+    for (const { analysis, issues } of kept) issuesCache.set(analysis.key, issues);
+    await persist(
+      repoPath,
+      kept.map(({ analysis, issues }) => ({ sha: analysis.sha, item: { issuesOf: analysis.key, issues } })),
+      epoch,
+    );
+  }
+
+  /** New analyses, or an analysis's issues, into the cache, per commit (one write for all). */
+  async function persist(
+    repoPath: string,
+    items: readonly { sha: string; item: SonarCacheIncoming }[],
+    epoch: number,
+  ): Promise<void> {
     const isCurrent = () => lifecycle().isCurrent(epoch, repoPath);
-    if (fresh.length === 0 || !isCurrent()) return;
-    const bySha = new Map<string, SonarAnalysis[]>();
-    for (const analysis of fresh) bySha.set(analysis.sha, [...(bySha.get(analysis.sha) ?? []), analysis]);
+    if (items.length === 0 || !isCurrent()) return;
+    const bySha = new Map<string, SonarCacheIncoming[]>();
+    for (const { sha, item } of items) bySha.set(sha, [...(bySha.get(sha) ?? []), item]);
     await ports.cache().mergeMany(
       repoPath,
       [...bySha].map(([sha, incoming]) => ({ sha, incoming })),
-      (sha, existing, incoming: SonarAnalysis[]) => ({
-        version: SONAR_CACHE_VERSION,
-        sha,
-        analyses: mergeSonarAnalyses(existing?.analyses ?? [], incoming),
-      }),
+      mergeSonarEntry,
       isCurrent,
     );
   }
@@ -433,6 +474,8 @@ export function createSonarService(ports: SonarServicePorts) {
         if (analyses.has(analysis.key) || !projects.has(analysis.project) || !analysis.url.startsWith(`${server}/`))
           continue;
         analyses.set(analysis.key, analysis);
+        const issues = entry?.issues?.[analysis.key];
+        if (issues && !issuesCache.has(analysis.key)) issuesCache.set(analysis.key, issues);
         changed = true;
       }
     }
@@ -531,26 +574,30 @@ export function createSonarService(ports: SonarServicePorts) {
   }
 
   /**
-   * An analysis's open issues: Sonar keeps them only for a branch's newest analysis, so for an older one there are
-   * none to read (`older`). Before its branch was read this session, which one is newest isn't known (`unknown`): ask
-   * again once it is.
+   * An analysis's open issues: as read while it was its branch's newest (held, and kept in the cache), else read now if
+   * it still is. Sonar keeps none of an older analysis, so one whose issues weren't read in time has none (`older`).
+   * Before its branch was read this session, which one is newest isn't known (`unknown`): ask again once it is.
+   * `force` (Reload commit) reads the newest analysis's again: triaged in Sonar meanwhile, they changed.
    */
   async function fetchIssues(
     analysis: SonarAnalysis,
     signal?: AbortSignal,
+    force = false,
   ): Promise<
     | { kind: "issues"; issues: SonarIssues }
     | { kind: "older" }
     | { kind: "unknown" }
     | { kind: "error"; message: string }
   > {
-    if (analysis.sonarBranch === null) return { kind: "older" };
-    const latest = latestOfBranch.get(`${analysis.project}\0${analysis.sonarBranch}`);
+    const cached = issuesCache.get(analysis.key);
+    const latest =
+      analysis.sonarBranch === null ? null : latestOfBranch.get(`${analysis.project}\0${analysis.sonarBranch}`);
+    if (cached && !(force && latest === analysis.key)) return { kind: "issues", issues: cached };
+    if (latest === null) return { kind: "older" };
     if (latest === undefined) return { kind: "unknown" };
     if (latest !== analysis.key) return { kind: "older" };
-    const cached = issuesCache.get(analysis.key);
-    if (cached) return { kind: "issues", issues: cached };
     if (authFrozen) return { kind: "error", message: authError ?? SONAR_BANNER.authFailed };
+    const epoch = lifecycle().getEpoch();
     const config = ports.config();
     const token = ports.token(config.tokenEnvVar);
     if (!token) return { kind: "error", message: SONAR_BANNER.missingToken(config.tokenEnvVar) };
@@ -560,6 +607,7 @@ export function createSonarService(ports: SonarServicePorts) {
         signal,
       );
       issuesCache.set(analysis.key, issues);
+      await persist(app.repoPath(), [{ sha: analysis.sha, item: { issuesOf: analysis.key, issues } }], epoch);
       return { kind: "issues", issues };
     } catch (err) {
       const message = bannerOrFallback(err, SONAR_BANNER.issuesFailed, "Sonar");
