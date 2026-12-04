@@ -19,7 +19,7 @@ import { providerError, providerIdle, providerLoading, providerUnavailable } fro
 import { collectTopSHAs } from "../sha-selection";
 import { SONAR_BANNER } from "./banner";
 import { latestAnalyses, shownAnalysis, sonarBadgeCounts } from "./commit-data";
-import { mergeSonarAnalyses, type SonarCacheEntry } from "./merge";
+import { mergeSonarAnalyses, SONAR_CACHE_VERSION, type SonarCacheEntry } from "./merge";
 import { queuedCommit } from "./queue";
 import type {
   SonarAnalysis,
@@ -406,6 +406,7 @@ export function createSonarService(ports: SonarServicePorts) {
       repoPath,
       [...bySha].map(([sha, incoming]) => ({ sha, incoming })),
       (sha, existing, incoming: SonarAnalysis[]) => ({
+        version: SONAR_CACHE_VERSION,
         sha,
         analyses: mergeSonarAnalyses(existing?.analyses ?? [], incoming),
       }),

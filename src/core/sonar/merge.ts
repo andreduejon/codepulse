@@ -6,7 +6,14 @@
 import type { SonarAnalysis, SonarCondition, SonarMeasures } from "./types";
 import { sonarTime } from "./values";
 
+/**
+ * The shape of what the cache keeps. Raised when codepulse starts reading something new of an analysis (a measure):
+ * an entry of an older shape is not read, so its analyses are read again from Sonar instead of showing without it.
+ */
+export const SONAR_CACHE_VERSION = 2;
+
 export interface SonarCacheEntry {
+  version: number;
   sha: string;
   analyses: SonarAnalysis[];
 }
@@ -60,6 +67,7 @@ export function isSonarAnalysis(value: unknown): value is SonarAnalysis {
 export function isSonarCacheEntry(value: unknown): value is SonarCacheEntry {
   return (
     isRecord(value) &&
+    value.version === SONAR_CACHE_VERSION &&
     typeof value.sha === "string" &&
     Array.isArray(value.analyses) &&
     value.analyses.every(isSonarAnalysis)

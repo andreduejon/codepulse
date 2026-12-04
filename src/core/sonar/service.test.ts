@@ -7,7 +7,7 @@ import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
 import { SONAR_BANNER } from "./banner";
 import { shownAnalysis } from "./commit-data";
-import type { SonarCacheEntry } from "./merge";
+import { isSonarCacheEntry, SONAR_CACHE_VERSION, type SonarCacheEntry } from "./merge";
 import {
   createSonarService,
   type SonarAnalysisRef,
@@ -193,6 +193,12 @@ test("each analysis is its commit's: its gate, ratings, coverage and what change
   expect(h.service.getCommitData(OLD)?.analyses[0]).toMatchObject({ gate: "passed", conditions: [] });
   // What it read is kept: Sonar itself keeps only a day's last analysis after a day.
   expect(h.saved.get(PARENT)?.analyses.map(analysis => analysis.key)).toEqual(["an-parent"]);
+  expect(h.saved.get(PARENT)?.version).toBe(SONAR_CACHE_VERSION);
+  expect(isSonarCacheEntry(h.saved.get(PARENT))).toBe(true);
+  // An entry of an older shape is not read: its analyses are read again, with what codepulse reads now.
+  expect(isSonarCacheEntry({ ...h.saved.get(PARENT), version: SONAR_CACHE_VERSION - 1 })).toBe(false);
+  const { version: _version, ...unversioned } = h.saved.get(PARENT) ?? {};
+  expect(isSonarCacheEntry(unversioned)).toBe(false);
   expect(h.app.status.kind).toBe("idle");
 });
 

@@ -61,7 +61,9 @@ what codepulse has read, for as many commits as Cache limit, so a commit
 analysed earlier that day keeps its analysis here. What changed since the
 analysis before compares with the one just before, also one only the cache
 still has. Only the configured projects' analyses on the configured server
-show from the cache: a project forgotten goes with its badges.
+show from the cache: a project forgotten goes with its badges. An analysis a
+codepulse that read less of it (before a measure was added) kept is read again
+from Sonar, while Sonar still has it.
 
 ## The Sonar view
 
