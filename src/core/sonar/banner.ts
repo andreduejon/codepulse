@@ -9,6 +9,8 @@ export const SONAR_BANNER = banners({
   fetchFailed: "Sonar fetch failed.",
   forbidden: "Sonar refused the request. The token may not see this project.",
   projectForbidden: (project: string) => `Sonar refused ${project}. The token may not see this project.`,
+  notFound: "Sonar has no such project or branch.",
+  projectNotFound: (project: string) => `Sonar has no project ${project}. Check its key in Menu → Providers.`,
   issuesFailed: "Sonar issues failed.",
   invalidUrl: "Sonar server URL invalid.",
   timeout: "Sonar request timed out.",

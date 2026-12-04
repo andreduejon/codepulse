@@ -14,13 +14,14 @@ import { failureOf } from "../provider-failure";
 import type { ProviderAppPort } from "../provider-ports";
 import { providerError, providerIdle, providerLoading, providerUnavailable, providerWarning } from "../provider-status";
 import type { ToolCheck } from "../requirements";
+import { EXACT_SHA } from "../sha-selection";
 import { buildSnykGraphBadges } from "./badges";
 import { SNYK_BANNER } from "./banner";
 import type { SnykTool } from "./requirements";
 import { shouldReplaceSnykResult } from "./results";
 import type { SnykCacheLimit, SnykScanOptions, SnykScanResult } from "./types";
 
-export const EXACT_SHA = /^[0-9a-f]{40,64}$/i;
+export { EXACT_SHA };
 
 export interface SnykSettings {
   enabled: boolean;

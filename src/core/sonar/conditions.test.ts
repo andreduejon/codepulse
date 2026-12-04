@@ -18,6 +18,11 @@ test("what the analysis measured: a percent with its sign, a rating as its lette
   expect(sonarConditionValue("new_coverage", null)).toBe("-");
 });
 
+test("a technical debt ratio is a percent, by its name", () => {
+  expect(sonarConditionName("new_sqale_debt_ratio")).toBe("Technical debt ratio on new code");
+  expect(sonarConditionValue("new_sqale_debt_ratio", "5.24")).toBe("5.2%");
+});
+
 test("what the gate asks: at least for a lower bound, at most for an upper one, a rating or better", () => {
   expect(sonarConditionRule({ metric: "new_coverage", comparator: "LT", threshold: "80" })).toBe("at least 80%");
   expect(sonarConditionRule({ metric: "new_violations", comparator: "GT", threshold: "0" })).toBe("at most 0");

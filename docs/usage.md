@@ -73,7 +73,7 @@ Normal clears highlighting without changing branch perspective.
 | `shift ↑` / `shift ↓` | Jump 10 items |
 | `←` / `h` | Previous tab / exit details on the first tab (wide layout) |
 | `→` / `l` | Next tab |
-| `o` | Open the selected row in the browser: a CI run, job or build, an OpenShift namespace or resource, a Snyk finding |
+| `o` | Open the selected row in the browser: a CI run, job or build, an OpenShift namespace or resource, a Snyk finding, a Sonar analysis or issue |
 | `v` | Snyk Dependencies: show a vulnerable package's findings |
 | `g` / `G` | Top / bottom |
 | `enter` | Activate selected item |
@@ -95,8 +95,8 @@ Normal clears highlighting without changing branch perspective.
 ### Dashboard
 
 The Dashboard is the first tab: everything that happened to the open app, by day, newest first: commits on the main
-branch, GitHub runs and pull requests (opened, merged, closed), Jenkins builds, OpenShift builds and warnings, and Snyk
-scans. A row reads by importance: the provider, the branch, what happened, then its commit and time. On the selected row
+branch, GitHub runs and pull requests (opened, merged, closed), Jenkins builds, OpenShift builds and warnings, Snyk
+scans, and Sonar analyses (how each gate ended, and scans still queued in Sonar). A row reads by importance: the provider, the branch, what happened, then its commit and time. On the selected row
 the provider is its tab's badge and the branch its badge in the graph (its lane's color); on the others both are muted
 words, in the same place. Only what needs someone keeps its color on every row: a failure, a warning, something still running (`✗` `!` `●`
 `▲`). The rest (a passed run, a pull request opened or merged, a cancelled build, a commit) is muted, its mark too, until
@@ -121,9 +121,9 @@ build's Git ref), else the branch the commit was made on.
   `problems first` (each day's failures, warnings, builds still running and Snyk scans that found something or could
   not scan everything first, then the rest) and `problems only` (nothing else). A click on one, or `p` for the next, switches; the mode is saved per repository.
 - Each provider has a badge in its color beside the event count. A click on it, or `:hide <provider>` and
-  `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`), hides or shows that provider's events: they
-  leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.
-  The names are `git`, `github`, `jenkins`, `openshift` and `snyk`.
+  `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`, `sonar`), hides or shows that provider's events:
+  they leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.
+  The names are `git`, `github`, `jenkins`, `openshift`, `snyk` and `sonar`.
 - An event's provider in its row shows it in that provider's view on a click, as `s` does: under the mouse it turns
   lighter (a muted one brighter) and says `click to show it in GitHub`. Its branch opens the event's Info tab (the
   commit and its branches) on a click, beside the events or in the dialog, as a branch badge in the graph does, and says
@@ -217,7 +217,8 @@ job or step, a resource, an event, a pull request's title, a file, a finding or 
 their name and email. A mark in the details (a run's, job's or step's `✓ ✗ ● ○ –`, a resource's and OpenShift's `!`,
 a pull request's) says what it means, in the words of the tab's legend, and so does an event's mark on the Dashboard
 (`failed`, `aborted`, `highest severity: critical`). A date (`5m ago`, `11. Sep 13:26`) shows its date and time with the year (`11. Sep 2026 13:26`), as the details write it, and a
-provider's count in the graph says what it counts (`2 failed`, `3 high`, Sonar's `Reliability C`), each its own
+provider's count in the graph says what it counts (`2 failed`, `3 high`, Sonar's `Reliability` with `rated C · 11 open
+issues` below it), each its own
 under the mouse, and a `…` of counts the column had no room for lists them. A pull request's chip in the graph
 shows its target and branch (`main ◀ feature/x`), then its state and title (`merged · Retry failed payments`); a `+N`
 of them lists each that way. Where a click opens something (a badge, a `+N`, a provider's counts), the tooltip's last

@@ -16,21 +16,13 @@ import { sonarTime } from "./values";
  * The shape of what the cache keeps. Raised when codepulse starts reading something new of an analysis (a measure):
  * an entry of an older shape is not read, so its analyses are read again from Sonar instead of showing without it.
  */
-export const SONAR_CACHE_VERSION = 2;
+export const SONAR_CACHE_VERSION = 3;
 
 export interface SonarCacheEntry {
   version: number;
   sha: string;
   analyses: SonarAnalysis[];
-  /**
-   * The open issues of its analyses, by analysis key, as read while each was its branch's newest: Sonar keeps a
-   * branch's issues only for its newest analysis, so an older one's are only here.
-   */
-  issues?: Record<string, SonarIssues>;
 }
-
-/** What goes into a commit's entry: analyses read, or an analysis's issues. */
-export type SonarCacheIncoming = { analysis: SonarAnalysis } | { issuesOf: string; issues: SonarIssues };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -62,7 +54,8 @@ function isCondition(value: unknown): value is SonarCondition {
 const QUALITIES = new Set(["security", "reliability", "maintainability"]);
 const SEVERITIES = new Set<string>(SONAR_SEVERITIES);
 
-function isIssues(value: unknown): value is SonarIssues {
+/** An analysis's open issues as the cache keeps them, apart from its commit's entry. */
+export function isSonarIssues(value: unknown): value is SonarIssues {
   return (
     isRecord(value) &&
     typeof value.total === "number" &&
@@ -108,26 +101,8 @@ export function isSonarCacheEntry(value: unknown): value is SonarCacheEntry {
     value.version === SONAR_CACHE_VERSION &&
     typeof value.sha === "string" &&
     Array.isArray(value.analyses) &&
-    value.analyses.every(isSonarAnalysis) &&
-    (value.issues === undefined || (isRecord(value.issues) && Object.values(value.issues).every(isIssues)))
+    value.analyses.every(isSonarAnalysis)
   );
-}
-
-/** A commit's entry with what came in: analyses merged (the incoming one wins), an analysis's issues set. */
-export function mergeSonarEntry(
-  sha: string,
-  existing: SonarCacheEntry | null,
-  incoming: readonly SonarCacheIncoming[],
-): SonarCacheEntry {
-  const analyses = mergeSonarAnalyses(
-    existing?.analyses ?? [],
-    incoming.flatMap(item => ("analysis" in item ? [item.analysis] : [])),
-  );
-  const issues = { ...existing?.issues };
-  for (const item of incoming) if ("issuesOf" in item) issues[item.issuesOf] = item.issues;
-  // Only the issues of an analysis the entry holds.
-  const kept = Object.fromEntries(Object.entries(issues).filter(([key]) => analyses.some(a => a.key === key)));
-  return { version: SONAR_CACHE_VERSION, sha, analyses, ...(Object.keys(kept).length > 0 ? { issues: kept } : {}) };
 }
 
 /** The analyses of both, one of each key (the incoming one wins), newest first. */

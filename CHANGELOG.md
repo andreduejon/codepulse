@@ -6,15 +6,20 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- A Sonar provider for SonarQube Server: each analysis on its commit, with its
-  quality gate and, for each software quality, its open issues as badges in
-  its rating's color (`S0 R16 M80 H3`) in the Sonar view; a Quality
-  gate tab with what each measure was (the coverage among them), what
-  changed since the branch's analysis before, and the gate's conditions; an
-  Issues tab with a branch's open issues, worst first. A scan still waiting in
-  Sonar's queue shows as queued on the branch's newest commit. Projects are
-  added by their exact key in Menu → Providers. See
-  [the Sonar guide](docs/providers/sonar.md).
+- A Sonar provider for SonarQube Server. Each analysis shows on its commit:
+  in the Sonar view, the gate's mark and, for each software quality, its open
+  issues as badges in its rating's color (`✓ S0 R16 M80 H3`), each saying under
+  the mouse its rating and how it moved since the branch's analysis before, and
+  when it was last analysed. A scan still waiting in Sonar's queue shows as
+  queued on the branch's newest commit. The **Quality** tab has each project's
+  and branch's analysis of the commit, its gate's conditions (`72.5% / 80% ✗`)
+  and its measures (open issues and ratings, coverage, duplication), with
+  **Copy analysis as JSON**. The **Issues** tab, shaped as Snyk's
+  Vulnerabilities, has the open issues grouped by severity, quality or file,
+  a filter and **Copy issues as JSON**. Sonar keeps issues only for a branch's
+  newest analysis: codepulse keeps them, so an analysis keeps its issues after
+  a newer one comes. Projects are added by their exact key in Menu → Providers.
+  See [the Sonar guide](docs/providers/sonar.md).
 
 - codepulse needs Git 2.17 or newer and says so at startup, with the version
   it found and the fix, instead of starting and failing to list the branches
@@ -28,7 +33,8 @@ All notable changes to this project will be documented in this file.
   checked once the Providers tab is shown, each in a folder of its own under
   codepulse's cache, so no project's settings (Maven's `.mvn/jvm.config`, a
   Go toolchain a `go.mod` names) apply. A broken pnpm leaves the override
-  hints to npm.
+  hints to npm. A `JAVA_HOME` without a Java doesn't run, as Maven and Gradle
+  refuse it, even with a Java on PATH.
 - On Windows the override hints work with Node's `npm.cmd` and with pnpm from
   corepack or a global npm install: the shim is started through its Node.
 

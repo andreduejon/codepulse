@@ -207,7 +207,7 @@ test("a project's name as Sonar shows it, its key when Sonar has none", async ()
   expect(await fetchSonarProjectName(SERVER, "t", PROJECT)).toBe(PROJECT);
 });
 
-test("a token Sonar doesn't take (401) is an auth failure; a project it may not see (403) isn't; else Sonar's reason", async () => {
+test("a token Sonar doesn't take (401), or a login page, is an auth failure; a project it may not see (403) or doesn't know (404) isn't", async () => {
   sonar({ "project_branches/list": {} }, 401);
   const refused = fetchSonarBranches(SERVER, "t", PROJECT);
   await expect(refused).rejects.toBeInstanceOf(ProviderAuthError);
@@ -216,8 +216,69 @@ test("a token Sonar doesn't take (401) is an auth failure; a project it may not 
   expect(await forbidden).not.toBeInstanceOf(ProviderAuthError);
   expect((await forbidden).message).toBe(SONAR_BANNER.forbidden);
   sonar({});
-  await expect(fetchSonarBranches(SERVER, "t", PROJECT)).rejects.toThrow(
-    `${SONAR_BANNER.fetchFailed} Component not found`,
-  );
+  const unknown = fetchSonarBranches(SERVER, "t", PROJECT).catch(error => error);
+  expect(await unknown).not.toBeInstanceOf(ProviderAuthError);
+  expect((await unknown).message).toBe(SONAR_BANNER.notFound);
+  // A single sign-on proxy in front of Sonar: a redirect to its login page, or the page itself.
+  let redirect: RequestRedirect | undefined;
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    redirect = init?.redirect;
+    return new Response(null, { status: 302, headers: { location: "https://sso.example.com/login" } });
+  }) as typeof fetch;
+  await expect(fetchSonarBranches(SERVER, "t", PROJECT)).rejects.toBeInstanceOf(ProviderAuthError);
+  expect(redirect).toBe("manual");
+  globalThis.fetch = (async (_input: string | URL | Request) =>
+    new Response("<html>Sign in</html>", { status: 200, headers: { "content-type": "text/html" } })) as typeof fetch;
+  await expect(fetchSonarBranches(SERVER, "t", PROJECT)).rejects.toBeInstanceOf(ProviderAuthError);
   await expect(fetchSonarBranches("http://sonar.example.com", "t", PROJECT)).rejects.toThrow(SONAR_BANNER.invalidUrl);
+});
+
+test("more open issues than the limit: read a severity at a time from the worst, so the worst are the ones read", async () => {
+  const issue = (key: string, severity: string) => ({
+    key,
+    rule: "java:S1",
+    component: `${PROJECT}:src/A.java`,
+    line: 1,
+    message: key,
+    impacts: [{ softwareQuality: "MAINTAINABILITY", severity }],
+    creationDate: "2026-12-01T10:00:00+0000",
+  });
+  const asked: (string | null)[] = [];
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    const severity = url.searchParams.get("impactSeverities");
+    asked.push(severity);
+    const ps = Number(url.searchParams.get("ps"));
+    // Sonar's own order is by date: the first page is all low, the blocker is older.
+    const all = [
+      ...Array.from({ length: 600 }, (_, index) => issue(`low-${index}`, "LOW")),
+      issue("blocker", "BLOCKER"),
+    ];
+    const kept = severity ? all.filter(found => found.impacts[0]?.severity === severity) : all;
+    return new Response(
+      JSON.stringify({
+        paging: { pageIndex: 1, pageSize: ps, total: kept.length },
+        issues: kept.slice(0, ps),
+        facets: [
+          {
+            property: "impactSeverities",
+            values: [
+              { val: "BLOCKER", count: 1 },
+              { val: "HIGH", count: 0 },
+              { val: "MEDIUM", count: 0 },
+              { val: "LOW", count: 600 },
+              { val: "INFO", count: 0 },
+            ],
+          },
+        ],
+      }),
+      { headers: { "content-type": "application/json" } },
+    );
+  }) as typeof fetch;
+  const read = await fetchSonarIssues(SERVER, "t", PROJECT, "main");
+  expect(read.total).toBe(601);
+  expect(read.issues).toHaveLength(500);
+  expect(read.issues[0]?.key).toBe("blocker");
+  // The page in Sonar's order, then the blocker and as many low as fit; the empty severities aren't asked.
+  expect(asked).toEqual([null, "BLOCKER", "LOW"]);
 });

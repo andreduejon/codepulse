@@ -22,9 +22,11 @@ const NAMES: Record<string, string> = {
   software_quality_maintainability_issues: "Maintainability issues",
   software_quality_blocker_issues: "Blocker issues",
   software_quality_high_issues: "High issues",
+  sqale_debt_ratio: "Technical debt ratio",
+  software_quality_maintainability_debt_ratio: "Technical debt ratio",
 };
 
-const isPercent = (metric: string) => /coverage|density|reviewed$/.test(metric);
+const isPercent = (metric: string) => /coverage|density|reviewed$|debt_ratio$/.test(metric);
 const isRating = (metric: string) => metric.endsWith("_rating");
 
 /** The measure a condition is on: `Coverage on new code`, or the metric's key when Sonar has one codepulse doesn't know. */

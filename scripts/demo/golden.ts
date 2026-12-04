@@ -194,8 +194,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   {
     name: "sonar",
     covers:
-      "Sonar's view (the gate, ratings and coverage, a queued scan), its Quality tab with what changed and the " +
-      "gate's conditions, its Issues tab, an older analysis without issues, and the Menu's project key added",
+      "Sonar's view (the gate and each quality's badge, a queued scan), its Quality tab with the gate's conditions " +
+      "and the measures, its Issues tab, an older analysis without issues, and the Menu's project key added",
     args: [
       ...WIDE,
       "--play",

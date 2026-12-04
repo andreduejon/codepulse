@@ -7,6 +7,7 @@
 
 import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { latestAnalyses } from "../../../core/sonar/commit-data";
 import { sonarConditionName } from "../../../core/sonar/conditions";
 import type { SonarCommitData, SonarGate } from "../../../core/sonar/types";
 import type { DetailMemory } from "../../components/detail-memory";
@@ -49,10 +50,14 @@ export interface SonarQualityGateTabProps {
 const RELOAD = "reload";
 const COPY = "copyJson";
 
-/** What the tab keeps per commit: the nodes opened or closed against their default. */
+/**
+ * What the tab keeps per commit: the nodes opened or closed against their default, and the Dashboard target the cursor
+ * was put on (once: the user moves on from there).
+ */
 interface GateMemory {
   sha: string | null;
   toggled: Set<string>;
+  targeted?: string | null;
 }
 
 export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
@@ -116,6 +121,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     activate,
     detailCursorIndex: props.detailCursorIndex,
     setDetailCursorIndex: props.setDetailCursorIndex,
+    followKey: true,
   });
   useOpenRowShortcut({
     navRef: props.navRef,
@@ -134,12 +140,30 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     else if (row === COPY) props.setDetailCursorAction("copy");
     else props.setDetailCursorAction(row.open === null ? null : row.open ? "collapse" : "expand");
   });
-  // The Dashboard's analysis: the cursor starts on it.
+  /** The row of the Dashboard's event: an analysis, a queued scan, or an earlier analysis of the commit (folded). */
+  const targetRow = (target: string) =>
+    keys().find(key => key === target || key === `queued:${target}` || key.endsWith(`:earlier:${target}`));
+  // The Dashboard's analysis or scan: the cursor starts on it, once (toggles and refreshes leave the cursor be). An
+  // earlier analysis of the commit opens its folded node first.
   createEffect(() => {
     const target = props.target;
     if (!target || !props.detailFocused()) return;
-    const index = indexOf(target);
-    if (index >= 0) props.setDetailCursorIndex(index);
+    const id = `${props.sha}\0${target}`;
+    if (kept.targeted === id) return;
+    const key = targetRow(target);
+    if (key) {
+      kept.targeted = id;
+      props.setDetailCursorIndex(indexOf(key));
+      return;
+    }
+    const earlier = data()?.analyses.find(analysis => analysis.key === target);
+    const newest = earlier
+      ? latestAnalyses(data()?.analyses ?? []).find(
+          analysis => analysis.project === earlier.project && analysis.sonarBranch === earlier.sonarBranch,
+        )
+      : undefined;
+    const folded = newest && newest.key !== target ? `${newest.key}:earlier` : null;
+    if (folded && rows().some(row => row.key === folded && row.open === false)) toggle(folded);
   });
 
   const muted = () => t().foregroundMuted;
@@ -156,6 +180,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
       case "queued":
         return {
           label: `${line.scan.projectName} · ${line.scan.branch}`,
+          labelColor: props.target === line.scan.id && props.targetColor ? props.targetColor : undefined,
           // As a running build's: when, then its mark on the right.
           right: (
             <>

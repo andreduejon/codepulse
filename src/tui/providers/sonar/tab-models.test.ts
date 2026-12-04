@@ -52,7 +52,7 @@ const issue = (
 const drawn = (rows: ReturnType<typeof treeRows<{ kind: string }>>, text: (value: never) => string) =>
   rows.map(row => `${row.prefix}${treeMarker(row)}${text(row.value as never)}`);
 
-test("the Quality gate tree: each project's newest analysis, its conditions, its measures with what changed, earlier ones folded", () => {
+test("the Quality tree: each project's newest analysis, its conditions, its measures, earlier ones folded", () => {
   const newest = analysis("an-2", "2026-12-02T10:00:00+0000", "failed");
   const earlier = { ...analysis("an-1", "2026-12-01T10:00:00+0000", "passed") };
   const data: SonarCommitData = { sha: newest.sha, analyses: [earlier, newest], queued: [] };
@@ -118,7 +118,7 @@ test("the Issues tree: by severity (an empty one a leaf), by quality, by file; a
   const tree = (groupBy: "severity" | "quality" | "file", toggled = new Set<string>()) =>
     drawn(
       treeRows(
-        issuesTree(data, states, groupBy, "", () => "1d ago", "fetching…"),
+        issuesTree(data, states, groupBy, "", () => "1d ago", { busy: "fetching…", unknown: "not read" }),
         toggled,
       ),
       text,
@@ -183,10 +183,13 @@ test("an analysis without its issues says why: still reading, older (Sonar keeps
   const one = analysis("an-2", "2026-12-02T10:00:00+0000", "failed");
   const data: SonarCommitData = { sha: one.sha, analyses: [one], queued: [] };
   const say = (state: IssuesState) =>
-    issuesTree(data, new Map([["an-2", state]]), "severity", "", () => "", "fetching issues…").map(
-      node => (node.value as { text?: string }).text,
-    );
-  expect(say({ kind: "unknown" })).toEqual(["fetching issues…"]);
+    issuesTree(data, new Map([["an-2", state]]), "severity", "", () => "", {
+      busy: "fetching issues…",
+      unknown: "not read",
+    }).map(node => (node.value as { text?: string }).text);
+  expect(say({ kind: "loading" })).toEqual(["fetching issues…"]);
+  // Not known, and nothing reading them: not the busy text.
+  expect(say({ kind: "unknown" })).toEqual(["not read"]);
   expect(say({ kind: "older" })).toEqual(["Sonar keeps open issues only for a branch's newest analysis."]);
   expect(say({ kind: "error", message: "Sonar issues failed." })).toEqual(["Sonar issues failed."]);
 });

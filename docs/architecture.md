@@ -17,14 +17,14 @@ flowchart LR
     State["app state (Solid signals)"]
   end
   subgraph Core["src/core"]
-    Services["services: Git data, details, path mode, Dashboard, GitHub, Jenkins, OpenShift, Snyk"]
+    Services["services: Git data, details, path mode, Dashboard, GitHub, Jenkins, OpenShift, Snyk, Sonar"]
     Commands["commands: graph navigation, highlights"]
     Model["model: Git, graph, provider runs and badges, settings, Dashboard events, app state's rules"]
     Ports["ports: AppPorts (Git, settings, cache store, system, Dashboard, providers' API, cache and token)"]
   end
   subgraph Adapters["src/adapters"]
     Git["git: the Git command line"]
-    Http["github, jenkins, openshift: HTTP clients and caches"]
+    Http["github, jenkins, openshift, sonar: HTTP clients and caches"]
     Snyk["snyk: the Snyk CLI"]
     Cache["cache: SQLite"]
     Settings["settings: the settings and themes files"]
@@ -55,8 +55,8 @@ refuses the same by folder name as the import is written, and refuses Solid, Ope
 ```
 src/
   core/        model, services, commands, ports
-    git/  github/  jenkins/  openshift/  snyk/  dashboard/  settings/
-  adapters/    git/  github/  jenkins/  openshift/  snyk/  cache/  settings/  system/  dashboard/  http.ts
+    git/  github/  jenkins/  openshift/  snyk/  sonar/  dashboard/  settings/
+  adapters/    git/  github/  jenkins/  openshift/  snyk/  sonar/  cache/  settings/  system/  dashboard/  http.ts
   tui/         app/  components/  context/  dashboard/  debug/  graph/  hooks/  keyboard/  providers/  utils/
   cli/         arguments and help
   index.tsx    the entry: loads main.tsx
@@ -97,7 +97,7 @@ Each service is a plain function or class in core with its ports as parameters, 
 | path mode | `core/git/path-filter.ts` | `tui/hooks/use-path-filter.ts` |
 | the Dashboard's events | `core/dashboard/load.ts` | `tui/dashboard/use-dashboard.ts` |
 | a provider's fetch lifecycle (when, how often, backoff) | `core/fetch-lifecycle.ts` | `tui/providers/shared/use-provider-fetch-lifecycle.ts` |
-| GitHub, Jenkins, OpenShift, Snyk | `core/<provider>/service.ts` | `tui/providers/<provider>/use-*.ts` |
+| GitHub, Jenkins, OpenShift, Snyk, Sonar | `core/<provider>/service.ts` | `tui/providers/<provider>/use-*.ts` |
 | which rows a long list mounts | `core/scroll-window.ts` | `tui/hooks/use-scroll-window.ts` |
 
 ## Providers

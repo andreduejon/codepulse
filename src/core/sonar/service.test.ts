@@ -1,5 +1,6 @@
 /** The Sonar service with its lifecycle, without Solid: the app is a plain object, Sonar and the cache are fakes. */
 import { expect, mock, test } from "bun:test";
+import { waitFor } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import { ProviderAuthError } from "../provider-failure";
@@ -51,9 +52,15 @@ function harness() {
     ],
   };
   const saved = new Map<string, SonarCacheEntry>();
+  const savedIssues = new Map<string, SonarIssues>();
   const cache: SonarCachePort = {
     read: async (_repo, sha) => saved.get(sha) ?? null,
     peekAll: async () => [...saved.values()],
+    // Kept with the commit's entry, as the cache's artifacts: none for a commit without one.
+    readIssues: async (_repo, sha, analysis) => savedIssues.get(`${sha}:${analysis}`) ?? null,
+    writeIssues: async (_repo, sha, analysis, issues) => {
+      if (saved.has(sha)) savedIssues.set(`${sha}:${analysis}`, issues);
+    },
     mergeMany: async (_repo, items, merge) => {
       for (const item of items) saved.set(item.sha, merge(item.sha, saved.get(item.sha) ?? null, [...item.incoming]));
       return items.length;
@@ -165,7 +172,7 @@ function harness() {
     },
     { providerId: "sonar", isBackgroundReady: () => true, skipShaBackground: true, ...service },
   );
-  return { app, saved, sonar, api, service, lifecycle, config };
+  return { app, saved, savedIssues, sonar, api, service, lifecycle, config };
 }
 
 test("each analysis is its commit's: its gate, ratings, coverage and what changed since the branch's one before", async () => {
@@ -250,17 +257,62 @@ test("a scan waiting in Sonar's queue is the branch's newest commit from before 
   expect(h.service.getCommitData(TIP)).toBeNull();
 });
 
-test("a failed fetch keeps nothing it read: the branches it had read are read again next time", async () => {
+test("a branch that fails is the fetch's error and is read again next time; the branches read whole are kept", async () => {
   const h = harness();
   h.sonar.failBranch = "feature%2Flogin";
   await h.lifecycle.fetchInitial(undefined, undefined, true);
   expect(h.app.status).toEqual({ kind: "error", message: "Sonar request timed out." });
-  expect(h.service.getCommitData(PARENT)).toBeNull();
-  h.sonar.failBranch = null;
-  // The next refresh, once the backoff after the failure is over.
-  await h.lifecycle.fetchRefresh(undefined, true);
-  // develop was read in the failed fetch, its analyses dropped: it is read again, not skipped as unchanged.
+  // develop was read whole: kept, and not read again while unchanged.
   expect(h.service.getCommitData(PARENT)?.analyses[0]?.key).toBe("an-parent");
+  expect(h.service.getCommitData(FEATURE)).toBeNull();
+  h.sonar.failBranch = null;
+  h.api.analyses.mockClear();
+  // One branch's failure while the rest answered asks no less often: the next quiet refresh isn't held back.
+  await h.lifecycle.fetchRefresh();
+  expect(h.api.analyses.mock.calls.map(call => call[3])).toEqual(["feature%2Flogin"]);
+  expect(h.service.getCommitData(FEATURE)?.analyses[0]?.key).toBe("an-feature");
+  expect(h.app.status.kind).toBe("idle");
+});
+
+test("an analysis of a commit Sonar doesn't name whole (a short hash) is left out; the others are kept", async () => {
+  const h = harness();
+  h.sonar.analyses.develop = [
+    { key: "an-parent", date: "2026-12-01T10:30:00+0000", revision: PARENT },
+    { key: "an-short", date: "2026-11-30T12:00:00+0000", revision: "1234567" },
+    { key: "an-old", date: "2026-11-30T10:30:00+0000", revision: OLD },
+  ];
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(
+    h.service
+      .held()
+      .analyses.map(analysis => analysis.key)
+      .sort(),
+  ).toEqual(["an-feature", "an-old", "an-parent"]);
+  expect(h.saved.get(OLD)?.analyses[0]?.key).toBe("an-old");
+});
+
+test("a project key Sonar doesn't know (404) names the project, and the others are still read", async () => {
+  const h = harness();
+  h.config.projects = [{ key: "42_shop:typo" }, { key: PROJECT }];
+  h.api.branches.mockImplementation(async (_s: string, _t: string, project: string) => {
+    if (project === "42_shop:typo") throw new Error(SONAR_BANNER.notFound);
+    return h.sonar.branches;
+  });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.app.status).toEqual({ kind: "error", message: SONAR_BANNER.projectNotFound("42_shop:typo") });
+  expect(h.service.getCommitData(PARENT)?.analyses[0]?.key).toBe("an-parent");
+});
+
+test("refused credentials after another project's failure are what the banner says: they stop every request", async () => {
+  const h = harness();
+  h.config.projects = [{ key: "42_shop:admin" }, { key: PROJECT }];
+  h.sonar.forbidden = "42_shop:admin";
+  h.api.branches.mockImplementation(async (_s: string, _t: string, project: string) => {
+    if (project === "42_shop:admin") throw new Error(SONAR_BANNER.forbidden);
+    throw new ProviderAuthError(SONAR_BANNER.authFailed);
+  });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.app.status).toEqual({ kind: "error", message: SONAR_BANNER.authFailed });
 });
 
 test("a commit analysed again counts as its newest analysis: a failed gate fixed since shows passed", async () => {
@@ -359,7 +411,7 @@ test("each branch's newest analysis has its issues read with the fetch, and kept
   expect(h.api.issues).toHaveBeenCalledTimes(2);
   expect(await h.service.fetchIssues(older)).toEqual({ kind: "older" });
   // Kept in the cache with its analysis.
-  expect(h.saved.get(PARENT)?.issues?.["an-parent"]).toEqual((parentIssues as { issues: SonarIssues }).issues);
+  expect(h.savedIssues.get(`${PARENT}:an-parent`)).toEqual((parentIssues as { issues: SonarIssues }).issues);
   expect(isSonarCacheEntry(h.saved.get(PARENT))).toBe(true);
 
   // A newer analysis on develop: its issues are read, and an-parent keeps the ones read while it was the newest.
@@ -375,6 +427,7 @@ test("each branch's newest analysis has its issues read with the fetch, and kept
   // Another session has them from the cache, even before Sonar answers.
   const next = harness();
   for (const [sha, entry] of h.saved) next.saved.set(sha, entry);
+  for (const [key, issues] of h.savedIssues) next.savedIssues.set(key, issues);
   next.sonar.auth = true;
   await next.lifecycle.fetchInitial(undefined, undefined, true);
   const cached = next.service.getCommitData(PARENT)?.analyses[0];
@@ -393,20 +446,103 @@ test("Reload commit reads the newest analysis's issues again (triaged in Sonar m
   const before = h.api.issues.mock.calls.length;
   const again = await h.service.fetchIssues(parent, undefined, true);
   expect(h.api.issues.mock.calls.length).toBe(before + 1);
-  expect(h.saved.get(PARENT)?.issues?.["an-parent"]).toEqual((again as { issues: SonarIssues }).issues);
+  expect(h.savedIssues.get(`${PARENT}:an-parent`)).toEqual((again as { issues: SonarIssues }).issues);
 });
 
-test("before its branch was read, which analysis is newest isn't known: issues are unknown, not older", async () => {
+test("before its project was listed, which analysis is newest isn't known; while credentials are refused, the tab says so", async () => {
   const h = harness();
   const first = harness();
   await first.lifecycle.fetchInitial(undefined, undefined, true);
   for (const [sha, entry] of first.saved) h.saved.set(sha, entry);
   h.sonar.auth = true;
   await h.lifecycle.fetchInitial(undefined, undefined, true);
-  // an-old's issues weren't read (it wasn't its branch's newest): whether it is now isn't known yet.
+  // an-old's issues weren't read (it wasn't its branch's newest), and Sonar refuses the token: it says so.
   const cached = h.service.getCommitData(OLD)?.analyses[0];
   if (!cached) throw new Error("no cached analysis");
-  expect(await h.service.fetchIssues(cached)).toEqual({ kind: "unknown" });
+  expect(await h.service.fetchIssues(cached)).toEqual({ kind: "error", message: SONAR_BANNER.authFailed });
+  // Not yet asked at all: unknown.
+  const fresh = harness();
+  for (const [sha, entry] of first.saved) fresh.saved.set(sha, entry);
+  await fresh.service.fetchCommitDataForSHA(OLD);
+  const unasked = fresh.service.getCommitData(OLD)?.analyses[0];
+  if (!unasked) throw new Error("no cached analysis");
+  expect(await fresh.service.fetchIssues(unasked)).toEqual({ kind: "unknown" });
+});
+
+test("a branch the graph doesn't show is still listed: its newest analysis's issues are read, an older one has none", async () => {
+  const h = harness();
+  let reads = 0;
+  h.api.issues.mockImplementation(async () => issuesNamed(`read-${++reads}`));
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  // feature/login leaves the graph (merged, its ref deleted) and Sonar purges it: an-feature's branch is gone.
+  const feature = h.service.getCommitData(FEATURE)?.analyses[0];
+  if (!feature) throw new Error("no analysis");
+  const next = harness();
+  for (const [sha, entry] of h.saved) next.saved.set(sha, entry);
+  next.app.rows = next.app.rows.filter(row => row.commit.hash !== FEATURE);
+  next.sonar.branches = next.sonar.branches.filter(branch => branch.name !== "feature%2Flogin");
+  await next.lifecycle.fetchInitial(undefined, undefined, true);
+  // Its issues were kept when read: still there.
+  next.savedIssues.clear();
+  expect(await next.service.fetchIssues(feature)).toEqual({ kind: "older" });
+  // release/1.0 isn't in the graph, but Sonar lists it: an analysis of its newest date is its newest.
+  const release = { ...feature, key: "an-release", sonarBranch: "release%2F1.0", date: "2026-11-01T09:30:00+0000" };
+  expect(await next.service.fetchIssues(release)).toMatchObject({ kind: "issues" });
+});
+
+test("refused credentials while the fetch reads the newest analyses' issues stop automatic requests", async () => {
+  const h = harness();
+  h.api.issues.mockImplementation(async () => {
+    throw new ProviderAuthError(SONAR_BANNER.authFailed);
+  });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.app.status).toEqual({ kind: "error", message: SONAR_BANNER.authFailed });
+  const asked = h.api.branches.mock.calls.length;
+  await h.lifecycle.fetchRefresh();
+  expect(h.api.branches.mock.calls.length).toBe(asked);
+});
+
+test("issues answered after a newer analysis of the branch came are dropped: they may be the newer one's", async () => {
+  const h = harness();
+  h.api.issues.mockImplementation(async (_s: string, _t: string, _p: string, branch: string) => {
+    // Sonar finishes a newer analysis of develop while its issues are read.
+    if (branch === "develop")
+      h.sonar.branches[1] = { name: "develop", isMain: false, analysisDate: "2026-12-02T13:00:00+0000" };
+    return issuesNamed(branch);
+  });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.savedIssues.has(`${PARENT}:an-parent`)).toBe(false);
+  expect(h.savedIssues.has(`${FEATURE}:an-feature`)).toBe(true);
+});
+
+test("an issues answer after the settings changed, or a cancelled one, keeps nothing and says nothing", async () => {
+  const h = harness();
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  const parent = h.service.getCommitData(PARENT)?.analyses[0];
+  if (!parent) throw new Error("no analysis");
+  h.savedIssues.clear();
+  let answer!: () => void;
+  h.api.issues.mockImplementation(
+    () =>
+      new Promise(resolve => {
+        answer = () => resolve(issuesNamed("late"));
+      }),
+  );
+  const asked = h.service.fetchIssues(parent, undefined, true);
+  await waitFor(() => answer);
+  h.lifecycle.resetCaches();
+  answer();
+  expect(await asked).toEqual({ kind: "unknown" });
+  expect(h.savedIssues.size).toBe(0);
+  const controller = new AbortController();
+  h.api.issues.mockImplementation(async () => {
+    controller.abort();
+    throw Object.assign(new Error("aborted"), { name: "AbortError" });
+  });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  const again = h.service.getCommitData(PARENT)?.analyses[0];
+  if (!again) throw new Error("no analysis");
+  expect(await h.service.fetchIssues(again, controller.signal, true)).toEqual({ kind: "unknown" });
 });
 
 test("refused credentials while reading issues stop automatic requests, and the provider says so", async () => {

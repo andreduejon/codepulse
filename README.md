@@ -10,8 +10,8 @@ Built with [Bun](https://bun.sh), [SolidJS](https://solidjs.com), and [@opentui/
 
 `codepulse` is a git-first, read-only-by-default codebase dashboard. Git history
 is the primary navigation surface, with optional CI/CD, runtime, and vulnerability
-signals from GitHub Actions, Jenkins, OpenShift, and Snyk layered onto the same
-commit and branch context.
+signals from GitHub Actions, Jenkins, OpenShift, Snyk and SonarQube layered onto the
+same commit and branch context.
 
 ## Prerequisites
 

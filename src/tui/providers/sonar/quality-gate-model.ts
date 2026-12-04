@@ -33,7 +33,7 @@ export type GateLine =
       threshold: string;
       widths: { value: number; threshold: number };
     }
-  | { kind: "measures"; compared: boolean }
+  | { kind: "measures" }
   | {
       kind: "measure";
       label: string;
@@ -118,7 +118,7 @@ function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]
   if (measures.length > 0)
     children.push({
       key: `${analysis.key}:measures`,
-      value: { kind: "measures", compared: !!analysis.previous },
+      value: { kind: "measures" },
       open: true,
       children: measures.map(line => ({ key: `${analysis.key}:measure:${line.label}`, value: line })),
     });

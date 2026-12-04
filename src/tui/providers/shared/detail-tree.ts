@@ -1,5 +1,5 @@
 import type { Renderable } from "@opentui/core";
-import { type Accessor, createEffect, onCleanup, untrack } from "solid-js";
+import { type Accessor, createEffect, on, onCleanup, untrack } from "solid-js";
 import type { DetailNavRef } from "../../components/detail-types";
 
 /**
@@ -16,6 +16,11 @@ export function useDetailTree(
     activate: () => boolean;
     detailCursorIndex: () => number;
     setDetailCursorIndex: (index: number) => void;
+    /**
+     * The cursor keeps its row when rows come or go above it (controls that show once data arrives), instead of its
+     * place: what was under it stays under it.
+     */
+    followKey?: boolean;
   }>,
 ): {
   /** The `ref` of the row with this key. A row that goes stays out of `navRef`, which follows `keys`. */
@@ -39,11 +44,24 @@ export function useDetailTree(
     opts.navRef.activateCurrentItem = opts.activate;
   });
 
+  /** The key under the cursor, as of its last move: a mutable ref, so a change of keys still knows it. */
+  let cursorKey: string | undefined;
+  if (opts.followKey)
+    createEffect(
+      on(opts.detailCursorIndex, index => {
+        cursorKey = untrack(opts.keys)[index];
+      }),
+    );
+
   createEffect(() => {
-    const count = opts.keys().length;
+    const keys = opts.keys();
+    const count = keys.length;
     const cursor = untrack(opts.detailCursorIndex);
+    const kept = opts.followKey && cursorKey !== undefined ? keys.indexOf(cursorKey) : -1;
     if (count === 0) opts.setDetailCursorIndex(0);
+    else if (kept >= 0 && kept !== cursor) opts.setDetailCursorIndex(kept);
     else if (cursor < 0 || cursor >= count) opts.setDetailCursorIndex(Math.max(0, Math.min(count - 1, cursor)));
+    if (opts.followKey) cursorKey = keys[untrack(opts.detailCursorIndex)];
   });
 
   onCleanup(() => {

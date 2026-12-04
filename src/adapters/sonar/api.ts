@@ -48,13 +48,16 @@ async function get<T>(server: string, token: string, path: string, signal?: Abor
   const url = `${sonarBase(server)}/api/${path}`;
   const res = await fetchWithRetryPolicy(
     url,
-    { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal },
+    // A login page in front of Sonar (a single sign-on proxy) answers with a redirect: not followed, so it is told.
+    { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal, redirect: "manual" },
     SONAR_HTTP_POLICY,
     "Sonar",
   );
-  // A token Sonar doesn't take is 401; 403 is a project (or its queue) this token may not see: that request's own
-  // failure, never a reason to stop asking about the others.
-  if (res.status === 401) throw new ProviderAuthError(SONAR_BANNER.authFailed);
+  // A token Sonar doesn't take is 401, and so is a login page (by redirect, or answered as HTML): Sonar's API never
+  // redirects nor answers HTML. 403 is a project (or its queue) this token may not see, and 404 a project key Sonar
+  // doesn't know: that request's own failure, never a reason to stop asking about the others.
+  if (res.status === 401 || (res.status >= 300 && res.status < 400))
+    throw new ProviderAuthError(SONAR_BANNER.authFailed);
   if (res.status === 403) throw new Error(SONAR_BANNER.forbidden);
   if (!res.ok) {
     // Sonar says why in `errors[].msg` (a project or branch that doesn't exist).
@@ -65,8 +68,9 @@ async function get<T>(server: string, token: string, path: string, signal?: Abor
       message: redactDebugValue(`${res.status} ${url}${reason ? ` ${reason}` : ""}`),
       status: "error",
     });
-    throw new Error(reason ? `${SONAR_BANNER.fetchFailed} ${reason}` : SONAR_BANNER.fetchFailed);
+    throw new Error(res.status === 404 ? SONAR_BANNER.notFound : SONAR_BANNER.fetchFailed);
   }
+  if (/text\/html/i.test(res.headers.get("content-type") ?? "")) throw new ProviderAuthError(SONAR_BANNER.authFailed);
   return (await res.json()) as T;
 }
 
@@ -252,6 +256,29 @@ export async function fetchSonarQueue(
 const QUALITIES = new Set(["SECURITY", "RELIABILITY", "MAINTAINABILITY"]);
 const SEVERITY_ORDER = ["blocker", "high", "medium", "low", "info"];
 
+/** One page of `issues/search` as Sonar answers it. */
+interface SonarIssuesPage {
+  total?: number;
+  paging?: { total?: number };
+  facets?: { property?: string; values?: { val?: string; count?: number }[] }[];
+  issues?: {
+    key?: string;
+    rule?: string;
+    component?: string;
+    line?: number;
+    message?: string;
+    impacts?: { softwareQuality?: string; severity?: string }[];
+    creationDate?: string;
+  }[];
+}
+
+/** Sonar's impact severities, worst first, as `impactSeverities` names them. */
+const IMPACT_SEVERITIES = ["BLOCKER", "HIGH", "MEDIUM", "LOW", "INFO"] as const;
+
+/**
+ * A branch's open issues, worst first, up to `SONAR_ISSUE_LIMIT`. Sonar answers in its own order (by date), so a
+ * branch with more is read a severity at a time from the worst: the ones read are the worst ones, not the newest.
+ */
 export async function fetchSonarIssues(
   server: string,
   token: string,
@@ -259,24 +286,41 @@ export async function fetchSonarIssues(
   branch: string,
   signal?: AbortSignal,
 ): Promise<SonarIssues> {
-  const body = await get<{
-    total?: number;
-    issues?: {
-      key?: string;
-      rule?: string;
-      component?: string;
-      line?: number;
-      message?: string;
-      impacts?: { softwareQuality?: string; severity?: string }[];
-      creationDate?: string;
-    }[];
-  }>(
-    server,
-    token,
-    `issues/search?${query({ components: project, branch, issueStatuses: "OPEN,CONFIRMED", ps: SONAR_ISSUE_LIMIT })}`,
-    signal,
-  );
-  const issues: SonarIssue[] = (body.issues ?? []).flatMap(issue => {
+  const page = (extra: Record<string, string | number>) =>
+    get<SonarIssuesPage>(
+      server,
+      token,
+      `issues/search?${query({ components: project, branch, issueStatuses: "OPEN,CONFIRMED", ...extra })}`,
+      signal,
+    );
+  const first = await page({ ps: SONAR_ISSUE_LIMIT, facets: "impactSeverities" });
+  // `total` at the top is the older servers' (deprecated since 9.8).
+  const total = first.paging?.total ?? first.total ?? first.issues?.length ?? 0;
+  const raw = [...(first.issues ?? [])];
+  if (total > raw.length) {
+    // More than one page: the worst severities first, each as far as the limit allows, skipping an empty one.
+    const counts = new Map(
+      (first.facets?.find(facet => facet.property === "impactSeverities")?.values ?? []).map(value => [
+        value.val,
+        value.count ?? 0,
+      ]),
+    );
+    raw.length = 0;
+    const seen = new Set<string>();
+    for (const severity of IMPACT_SEVERITIES) {
+      const room = SONAR_ISSUE_LIMIT - seen.size;
+      if (room <= 0) break;
+      if (counts.size > 0 && !counts.get(severity)) continue;
+      const answer = await page({ ps: room, impactSeverities: severity });
+      // An issue of several qualities shows under each of its severities: once, at its worst.
+      for (const issue of answer.issues ?? []) {
+        if (!issue.key || seen.has(issue.key)) continue;
+        seen.add(issue.key);
+        raw.push(issue);
+      }
+    }
+  }
+  const issues: SonarIssue[] = raw.flatMap(issue => {
     if (!issue.key) return [];
     // Its worst impact: an issue can be of several qualities at once.
     const impacts = (issue.impacts ?? []).filter(impact => QUALITIES.has(impact.softwareQuality ?? ""));
@@ -305,7 +349,7 @@ export async function fetchSonarIssues(
       a.file.localeCompare(b.file) ||
       (a.line ?? 0) - (b.line ?? 0),
   );
-  return { issues, total: body.total ?? issues.length };
+  return { issues, total: Math.max(total, issues.length) };
 }
 
 export async function fetchSonarProjectName(

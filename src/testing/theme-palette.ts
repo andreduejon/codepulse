@@ -7,9 +7,11 @@
  *   dark themes keep their grey below 4.5 on purpose; 3 keeps that look and rules out the nearly invisible.
  * - "Tells apart" is CIEDE2000, the standard colour difference: at least 10 between providers, statuses and severities,
  *   so two of them don't read as the same colour at a glance; and between lanes side by side (each and the next two), as
- *   the graph draws them: twelve lanes from a theme's six to eight hues repeat, but not next to each other.
+ *   the graph draws them: twelve lanes from a theme's six to eight hues repeat, but not next to each other. Sonar's
+ *   five ratings too, A to E, each also readable as a badge's background.
  */
 import type { Theme } from "../tui/context/theme";
+import { ratingColor } from "../tui/providers/sonar/colors";
 import { contrast, deltaE2000 } from "./color-metrics";
 
 const TEXT = 4.5;
@@ -88,6 +90,15 @@ export function paletteProblems(theme: Theme): string[] {
     ["medium", theme.severityMedium],
     ["low", theme.severityLow],
   ]);
+  // Sonar's ratings, A to E, tell apart. B, derived from A's and C's (src/tui/providers/sonar/colors.ts), is read as a
+  // letter and as a badge's background; the others are the statuses' and severities' colors, checked above.
+  const ratings = (["A", "B", "C", "D", "E"] as const).map(
+    rating => [rating, ratingColor(theme, rating)] as [string, string],
+  );
+  const ratingB = ratingColor(theme, "B");
+  ratio("rating B", ratingB, theme.background, TEXT);
+  ratio("rating B as a badge", theme.background, ratingB, TEXT);
+  distinct("ratings", ratings);
   // Lanes side by side: each and the next two (on from the last to the first, as the columns go round).
   const lanes = theme.graphColors;
   lanes.forEach((lane, i) => {

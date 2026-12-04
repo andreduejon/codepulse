@@ -27,8 +27,11 @@ export type IssuesState =
 
 export type IssueLine =
   | { kind: "project"; analysis: SonarAnalysis; shown: number; total: number | null }
-  /** A group without issues (`count` 0) is muted, and no cursor stop. `tail`: a file's folder, when names collide. */
-  | { kind: "group"; label: string; tail?: string; severity?: SonarSeverity; count: number }
+  /**
+   * A group without issues (`count` 0) is muted, and no cursor stop. `tail`: a file's folder, when names collide.
+   * `analysis`: whose issues it groups (`o` opens them).
+   */
+  | { kind: "group"; label: string; tail?: string; severity?: SonarSeverity; count: number; analysis: SonarAnalysis }
   /** `mark`: its severity's triangle on the right, where the group doesn't say the severity. */
   | { kind: "issue"; issue: SonarIssue; mark: boolean }
   /** One fact of an issue. `copy`: what Enter copies (a place's whole path and line). `wrap`: drawn whole, wrapped. */
@@ -103,15 +106,17 @@ function issueNode(
 
 /** An analysis's issues in groups: each severity (an empty one too, as a leaf), each quality, or each file. */
 function groups(
-  prefix: string,
+  analysis: SonarAnalysis,
   issues: readonly SonarIssue[],
   groupBy: IssuesGroupBy,
   age: (date: string) => string,
 ): TreeNode<IssueLine>[] {
+  const prefix = analysis.key;
   const group = (key: string, label: string, list: readonly SonarIssue[], severity?: SonarSeverity, tail?: string) => ({
     key: `${prefix}:${key}`,
     value: {
       kind: "group" as const,
+      analysis,
       label,
       count: list.length,
       ...(severity ? { severity } : {}),
@@ -165,7 +170,8 @@ export function issuesTree(
   groupBy: IssuesGroupBy,
   query: string,
   age: (date: string) => string,
-  busy: string,
+  /** What an analysis says while its issues are read, and when they aren't known yet and nothing reads them. */
+  notes: { busy: string; unknown: string },
 ): TreeNode<IssueLine>[] {
   const latest = latestAnalyses(data?.analyses ?? []);
   const nodesOf = (analysis: SonarAnalysis): TreeNode<IssueLine>[] => {
@@ -173,10 +179,11 @@ export function issuesTree(
     const note = (text: string, tone: "muted" | "error" = "muted"): TreeNode<IssueLine>[] => [
       { key: `${analysis.key}:note`, value: { kind: "note", text, tone } },
     ];
-    if (!state || state.kind === "loading" || state.kind === "unknown") return note(busy);
+    if (!state || state.kind === "loading") return note(notes.busy);
+    if (state.kind === "unknown") return note(notes.unknown);
     if (state.kind === "older") return note("Sonar keeps open issues only for a branch's newest analysis.");
     if (state.kind === "error") return note(state.message, "error");
-    return groups(analysis.key, filterIssues(state.issues.issues, query), groupBy, age);
+    return groups(analysis, filterIssues(state.issues.issues, query), groupBy, age);
   };
   if (latest.length === 1) return nodesOf(latest[0] as SonarAnalysis);
   return latest.map(analysis => {

@@ -21,7 +21,7 @@ Configure the provider per repository from `:providers`:
   backend analysed apart). A project in the list is removed with its row's
   forget key, like a Jenkins job. The tabs and the Dashboard show the project's
   name as Sonar has it.
-- Cache limit (`50`, `100`, `200`, `500`, `1000`, default `200`): how many
+- Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): how many
   commits keep their analyses on disk.
 - Fetch size (`10`, `20`, `50`): how many analyses are read per branch.
 - Auto refresh (`off`, `2m`, `5m`, `10m`): look for new analyses and queued
@@ -31,17 +31,21 @@ Credentials remain in environment variables and are not written to config.
 Codepulse reads the newer quality model of SonarQube Server 10.8 and later
 (Security, Reliability, Maintainability and Security hotspots reviewed, each
 rated A to E). SonarQube Cloud and pull request analyses are not supported yet.
-A token Sonar refuses (401) stops the automatic requests until Reload. A
-project the token may not see (403) is that project's error, and the others
-are still read.
+A token Sonar refuses (401), or a login page answering instead of Sonar (a
+single sign-on proxy), stops the automatic requests until Reload. A project the
+token may not see (403), or a key Sonar doesn't know (404, a typo: `Sonar has no
+project 2598_shop:wbe`), is that project's error: the banner names it, the
+others are still read, and auto refresh keeps its pace.
 
 ## Matching and refresh
 
 Sonar answers per branch, not per commit. Each fetch lists every configured
 project's branches and reads the analyses of the main branch and of each branch
 the graph shows, but only of a branch with an analysis newer than when it was
-last read. Each analysis names its commit (`revision`), and that is the commit
-it shows on. A Jenkins multibranch job passes a branch named `feature/x` as
+last read, a few branches at once. A branch read whole is kept even when
+another fails, which is read again next time. Each analysis names its commit
+(`revision`), and that is the commit it shows on. An analysis that names none,
+or only part of one (a short hash), shows on no commit. A Jenkins multibranch job passes a branch named `feature/x` as
 `feature%2Fx`: codepulse reads it as `feature/x`, unless the graph has a branch
 named `feature%2Fx` itself. The gate's outcome comes with the measures, and its
 conditions are read for each branch's newest analysis and for a failed one.
@@ -57,7 +61,7 @@ a running event on the Dashboard, also when that commit was analysed before.
 Once Sonar has processed it, the analysis takes its place.
 
 After a day, Sonar keeps only the last analysis of each day. The cache keeps
-what codepulse has read, for as many commits as Cache limit, so a commit
+what codepulse has read, for as many commits as Cache count, so a commit
 analysed earlier that day keeps its analysis here. What changed since the
 analysis before compares with the one just before, also one only the cache
 still has. Only the configured projects' analyses on the configured server
@@ -70,7 +74,8 @@ from Sonar, while Sonar still has it.
 - **Quality**: badges for the gate (`✓` passed, `✗` failed), then for each
   software quality its letter and how many issues it has open, and the
   security hotspots still to review: `S0 R16 M80 H3`. Each is in its rating's
-  color (A green to E red). Under the mouse a badge names what it is, and below
+  color: A green, B yellow-green, C yellow, D orange, E red (B is mixed from
+  each theme's A and C, so it reads apart from both in every theme). Under the mouse a badge names what it is, and below
   it says its rating, its count and how that moved since the branch's analysis
   before (`rated C · 11 open issues · 2 more than before`). The gate's says how
   it ended, of how many conditions. A click opens the Quality tab,
@@ -93,7 +98,7 @@ gate ended as its mark on the right (`1h ago ✗`).
   `✗` on the right.
 - **Measures**, numbers only: each software quality's open issues (the hotspots
   still to review for Security hotspots) and its rating's letter on the right in
-  its color (A green to E red), then the coverage and the duplication. How a
+  its color, then the coverage and the duplication. How a
   count moved since the branch's analysis before is in the graph's badges, under
   the mouse, and Copy analysis as JSON has the values before.
 - **Earlier analyses of this commit**, closed: the commit analysed again (a
@@ -101,7 +106,12 @@ gate ended as its mark on the right (`1h ago ✗`).
 
 Copy analysis as JSON copies the commit's analyses, their conditions,
 their measures and the ones before, for a reader or an LLM. `o` on an analysis
-opens it on the server.
+opens it on the server. Opened from a Dashboard event, the tab starts on its
+analysis or queued scan (an earlier analysis's folded node opens), once: the
+cursor is then the user's.
+
+Reload commit reads every branch again, through the same queue as every fetch:
+one at a time, its row busy (`fetching analyses…`) until done.
 
 ## Issues tab
 
@@ -121,15 +131,22 @@ each analysis (each project's node of its own when the commit has several).
   line's fact, the place as its whole path and line.
 - The filter keeps the issues whose message, file, rule, severity or quality
   holds what is typed (`security`, `Signature.java`, `java:S4790`), and counts
-  them (`2/4`).
+  them (`2/4`). When Sonar has more than were read, it says so (`500 of 1234`).
 - Copy issues as JSON copies the issues the filter keeps, each with its
-  severity, quality, rule, message, file, line, age and link.
+  severity, quality, rule, message, file, line, creation date and link.
 
 Sonar keeps issues only for a branch's newest analysis. So each fetch reads
 the open issues of each branch's newest analysis it finds, and the cache keeps
-them with the analysis: once a newer one comes, the older analysis still shows
-the issues it had. An analysis codepulse never saw as its branch's newest
-(processed and replaced while codepulse wasn't running) has none, and says so.
-Reload commit reads the newest analysis's issues again, triaged in Sonar
-meanwhile. Up to 500 are read per analysis. `o` opens an issue, or on a project or a
-group its issues, on the server.
+them with the analysis (apart from it, read only when the tab asks): once a
+newer one comes, the older analysis still shows the issues it had. Issues read
+while Sonar finished a newer analysis of the branch are dropped, as they may be
+the newer one's. An analysis codepulse never saw as its branch's newest
+(processed and replaced while codepulse wasn't running, or of a branch Sonar no
+longer has) has none, and says so. One whose issues aren't known yet, with
+nothing reading them (Sonar not asked yet, or not answering), says `Its issues
+aren't read yet. Reload commit reads them.` Reload commit reads the newest
+analysis's issues again, triaged in Sonar meanwhile, its row busy until then.
+
+Up to 500 are read per analysis, the worst first: Sonar answers by date, so a
+branch with more is read a severity at a time, from blocker down. `o` opens an
+issue, or on a project or a group its issues, on the server.

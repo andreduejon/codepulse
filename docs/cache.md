@@ -65,7 +65,7 @@ themes, and Git files remain untouched.
 
 ## Retention
 
-Cache limits are `50`, `100`, `200`, `500`, or `1000` snapshots per provider
+Cache counts are `50`, `100`, `200`, `500`, or `1000` snapshots per provider
 and repository. Default is `200`. A section that saved `10` or `20` (earlier
 versions offered them, and wrote `20` as the default) reads as the default. Runs, jobs, findings, and logs do not count as
 separate snapshots. Raising retention does not increase fetch depth or API requests.
