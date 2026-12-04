@@ -59,6 +59,9 @@ export function isSonarIssues(value: unknown): value is SonarIssues {
   return (
     isRecord(value) &&
     typeof value.total === "number" &&
+    (value.counts === undefined ||
+      (isRecord(value.counts) &&
+        Object.entries(value.counts).every(([key, count]) => SEVERITIES.has(key) && typeof count === "number"))) &&
     Array.isArray(value.issues) &&
     value.issues.every(
       issue =>

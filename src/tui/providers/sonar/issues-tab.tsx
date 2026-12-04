@@ -60,10 +60,12 @@ export interface SonarIssuesTabProps {
 const RELOAD = "reload";
 /** An analysis whose issues aren't known yet, with nothing reading them (Sonar not asked yet, or unreachable). */
 const UNKNOWN_NOTE = "Its issues aren't read yet. Reload commit reads them.";
+/** The same while Sonar can't be asked (the reason shows above the tabs). */
+const UNKNOWN_UNAVAILABLE = "Its issues aren't read yet.";
 /** The columns a wrapped message takes when the panel's width isn't known. */
 const DEFAULT_WIDTH = 56;
-/** A group without issues: muted, and no cursor stop. */
-const isEmptyGroup = (line: IssueLine) => line.kind === "group" && line.count === 0;
+/** A group without issues (none read, none beyond): muted, and no cursor stop. */
+const isEmptyGroup = (line: IssueLine) => line.kind === "group" && line.count === 0 && !line.of;
 const COPY = "copyJson";
 const GROUP_BY = "groupBy";
 const FILTER = "filter";
@@ -82,9 +84,12 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
   const data = () => props.getCommitData(props.sha);
   const analyses = () => latestAnalyses(data()?.analyses ?? []);
   const reloadEnabled = () => !props.unavailableReason;
-  /** Reload commit reads the branches, then the newest analysis's issues: busy until both are done. */
-  const [reloading, setReloading] = createSignal(false);
-  const reloadBusy = () => !!props.loading || reloading();
+  /**
+   * The commit Reload commit runs for: it reads the branches, then the newest analysis's issues, busy until both are
+   * done. Another commit shown meanwhile is neither busy nor read again.
+   */
+  const [reloadingSha, setReloadingSha] = createSignal<string | null>(null);
+  const reloadBusy = () => !!props.loading || reloadingSha() === props.sha;
 
   const [states, setStates] = createSignal<ReadonlyMap<string, IssuesState>>(new Map());
   // What it reads is for one commit: another commit stops it, and an answer for a commit no longer shown is dropped.
@@ -165,7 +170,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     treeRows(
       issuesTree(data(), states(), groupBy(), filter.query(), date => formatRelativeDate(date), {
         busy: BUSY.fetchingIssues,
-        unknown: reloadBusy() ? BUSY.fetchingIssues : UNKNOWN_NOTE,
+        unknown: reloadBusy() ? BUSY.fetchingIssues : reloadEnabled() ? UNKNOWN_NOTE : UNKNOWN_UNAVAILABLE,
       }),
       toggled(),
     ),
@@ -188,12 +193,14 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
 
   /** Reload commit: every branch read again, then the newest analysis's issues (triaged in Sonar meanwhile). */
   const reload = async () => {
-    setReloading(true);
+    const sha = props.sha;
+    setReloadingSha(sha);
     try {
-      await props.fetchCommitData?.(props.sha, true);
-      await Promise.all(analyses().map(analysis => ask(analysis, true)));
+      await props.fetchCommitData?.(sha, true);
+      if (untrack(() => props.sha) !== sha) return;
+      await Promise.all(untrack(analyses).map(analysis => ask(analysis, true)));
     } finally {
-      setReloading(false);
+      if (untrack(reloadingSha) === sha) setReloadingSha(null);
     }
   };
 
@@ -227,10 +234,11 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       const row = current();
       if (!row || typeof row === "string") return null;
       if (row.value.kind === "issue") return row.value.issue.url;
-      // A project's own issues, or a group's analysis's.
+      // A project's own issues, or a group's: its severity's, quality's or file's.
       const analysis = row.value.kind === "project" || row.value.kind === "group" ? row.value.analysis : null;
+      const filter = row.value.kind === "group" ? row.value.filter : {};
       return analysis?.sonarBranch
-        ? sonarIssuePage(props.server(), analysis.project, null, analysis.sonarBranch)
+        ? sonarIssuePage(props.server(), analysis.project, null, analysis.sonarBranch, filter)
         : null;
     },
     setDetailCursorShortcut: props.setDetailCursorShortcut,
@@ -282,12 +290,13 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
           right: line.total === null ? undefined : text(` ${line.shown}`, muted()),
         };
       case "group":
-        // A group without issues is muted, as Snyk's empty severities; a severity's own in its color.
+        // A group without issues is muted, as Snyk's empty severities; a severity's own in its color. Cut short at the
+        // limit, a severity says how many Sonar has (`120 of 734`).
         return {
           label: line.label,
           tail: line.tail,
-          labelColor: line.count === 0 ? muted() : line.severity ? sonarSeverityColor(t(), line.severity) : undefined,
-          right: text(` ${line.count}`, muted()),
+          labelColor: isEmptyGroup(line) ? muted() : line.severity ? sonarSeverityColor(t(), line.severity) : undefined,
+          right: text(line.of ? ` ${line.count} of ${line.of}` : ` ${line.count}`, muted()),
         };
       case "issue":
         // Its severity's triangle last on the right, where its group doesn't say the severity.
@@ -310,18 +319,17 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
 
   return (
     <box flexDirection="column" width="100%">
-      <Show when={reloadEnabled()}>
-        <TabControlRow
-          rows={tabRows}
-          id={RELOAD}
-          index={indexOf(RELOAD)}
-          label={data() ? "Reload commit" : "Load commit"}
-          status={reloadBusy() ? BUSY.fetchingAnalyses : undefined}
-          disabled={reloadBusy()}
-          mouseEnabled={props.mouseEnabled}
-          rowRef={rowRef(RELOAD)}
-        />
-      </Show>
+      {/* Muted while Sonar can't be asked, as the other providers' rows: no cursor stop then. */}
+      <TabControlRow
+        rows={tabRows}
+        id={RELOAD}
+        index={indexOf(RELOAD)}
+        label={data() ? "Reload commit" : "Load commit"}
+        status={reloadBusy() ? BUSY.fetchingAnalyses : undefined}
+        disabled={reloadBusy() || !reloadEnabled()}
+        mouseEnabled={props.mouseEnabled}
+        rowRef={rowRef(RELOAD)}
+      />
       <Show when={hasIssues()}>
         <TabControlRow
           rows={tabRows}

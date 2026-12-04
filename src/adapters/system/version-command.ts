@@ -10,8 +10,8 @@ import { DEFAULT_PROVIDER_CACHE_ROOT } from "../cache/sha-sqlite-cache";
 import { batchCommand, isBatch, NODE_TOOLS, nodeToolCommand } from "./launch";
 
 const TIMEOUT_MS = 10_000;
-/** How long its output may go on after it was killed: then it is given up. */
-const OUTPUT_GRACE_MS = 2_000;
+/** How long its output may go on after it ended (a child still holding the pipes): then what was read is the answer. */
+const OUTPUT_GRACE_MS = 1_000;
 
 export interface VersionResult {
   exitCode: number;
@@ -27,10 +27,39 @@ export interface VersionCommandOptions {
   which?: (name: string) => string | null;
 }
 
+/** A pipe read as it comes: what was read so far stays readable when the reading is given up. */
+function collect(stream: ReadableStream<Uint8Array> | null | undefined) {
+  let text = "";
+  const reader = stream?.getReader();
+  const decoder = new TextDecoder();
+  const done = (async () => {
+    if (!reader) return;
+    for (;;) {
+      const { value, done: ended } = await reader.read();
+      if (ended) break;
+      text += decoder.decode(value, { stream: true });
+    }
+  })().catch(() => {});
+  return { done, text: () => text, cancel: () => void reader?.cancel().catch(() => {}) };
+}
+
+/** Stops the command and what it started: its process group on POSIX, its tree on Windows. */
+function killTree(pid: number | undefined, platform: NodeJS.Platform): void {
+  if (!pid || !Number.isSafeInteger(pid) || pid < 1) return;
+  try {
+    if (platform === "win32")
+      Bun.spawn(["taskkill.exe", "/PID", String(pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore" });
+    else process.kill(-pid, "SIGKILL");
+  } catch {
+    // Already gone.
+  }
+}
+
 /**
  * Runs `command`: a tool by its path (`/usr/bin/mvn`), or a Node tool by its name (`["npm", "--version"]`), which on
- * Windows starts as scans start it. Out of time it is killed and ends with a failing exit code. Throws when it doesn't
- * start, or when its output doesn't end soon after (a process it started, still holding the pipes: Windows' cmd.exe).
+ * Windows starts as scans start it. Out of time it is killed and ends with a failing exit code. Once it has ended, what
+ * it printed is its answer: a process it started that still holds its output (a launcher's child) gets a moment, then
+ * it and the rest of the command's processes are stopped. Throws only when it doesn't start.
  */
 export async function runVersionCommand(
   command: string[],
@@ -59,22 +88,26 @@ export async function runVersionCommand(
       stdin: "ignore",
       signal: AbortSignal.timeout(TIMEOUT_MS),
       windowsVerbatimArguments: verbatim,
+      // Its own process group on POSIX, so what it started can be stopped with it.
+      detached: platform !== "win32",
     });
+    const stdout = collect(proc.stdout as ReadableStream<Uint8Array>);
+    const stderr = collect(proc.stderr as ReadableStream<Uint8Array>);
+    const exitCode = await proc.exited;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("version command output did not end")), TIMEOUT_MS + OUTPUT_GRACE_MS);
-    });
-    try {
-      const [stdout, stderr, exitCode] = await Promise.race([
-        Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]),
-        late,
-      ]);
-      return { exitCode, stdout, stderr };
-    } finally {
-      clearTimeout(timer);
-      // Given up on (or done): nothing of it left running.
-      if (proc.exitCode === null) proc.kill?.();
+    const ended = await Promise.race([
+      Promise.all([stdout.done, stderr.done]).then(() => true),
+      new Promise<false>(resolve => {
+        timer = setTimeout(() => resolve(false), OUTPUT_GRACE_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    if (!ended) {
+      killTree(proc.pid, platform);
+      stdout.cancel();
+      stderr.cancel();
     }
+    return { exitCode, stdout: stdout.text(), stderr: stderr.text() };
   } finally {
     await rm(folder, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
   }

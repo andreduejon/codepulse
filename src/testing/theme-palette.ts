@@ -96,8 +96,8 @@ export function paletteProblems(theme: Theme): string[] {
     rating => [rating, ratingColor(theme, rating)] as [string, string],
   );
   const ratingB = ratingColor(theme, "B");
+  // As a letter on the background, and (the same ratio) as a badge's background under the background's color.
   ratio("rating B", ratingB, theme.background, TEXT);
-  ratio("rating B as a badge", theme.background, ratingB, TEXT);
   distinct("ratings", ratings);
   // Lanes side by side: each and the next two (on from the last to the first, as the columns go round).
   const lanes = theme.graphColors;

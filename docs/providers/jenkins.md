@@ -57,7 +57,7 @@ and stages are stored in `~/.cache/codepulse/cache.sqlite` under provider `jenki
 Console logs are fetched on first open. Completed-build logs are cached as
 `log` artifacts in the same database when their commit snapshot exists.
 Without that parent snapshot, the fetched log still appears but is not persisted
-and does not recreate the snapshot. The cache limit caps commit snapshots.
+and does not recreate the snapshot. Cache count caps commit snapshots.
 Deleting or evicting a snapshot cascades to its logs. Snapshot updates preserve
 existing logs.
 A build deleted in Jenkins stays in the local cache.

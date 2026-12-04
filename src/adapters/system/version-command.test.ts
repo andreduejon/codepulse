@@ -80,6 +80,21 @@ test("on Windows a .cmd or .bat launcher runs through cmd.exe with its path and 
   }
 });
 
+// A launcher that prints its version and ends, leaving a child that holds its output: the version is its answer, at once,
+// and the child is stopped.
+test.skipIf(process.platform === "win32")(
+  "a tool that ended answers with what it printed, though a process it started still holds its output",
+  async () => {
+    const at = await root();
+    const started = performance.now();
+    const result = await runVersionCommand(["/bin/sh", "-c", "echo 'tool 1.2.3'; sleep 30 & exit 0"], { root: at });
+    expect(result).toMatchObject({ exitCode: 0, stdout: "tool 1.2.3\n" });
+    // Its moment, not the 10 s time limit.
+    expect(performance.now() - started).toBeLessThan(5_000);
+    expect(await readdir(at)).toEqual([]);
+  },
+);
+
 // Bun on a real Windows: a .cmd launcher, as Maven's and Gradle's are, runs and prints its version.
 test.skipIf(process.platform !== "win32")("on Windows a real .cmd launcher runs", async () => {
   const at = await root();

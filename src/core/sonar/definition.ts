@@ -13,7 +13,7 @@ import { sonarEvents } from "./events";
 import { SONAR_ID, SONAR_ISSUES_TAB } from "./id";
 import type { SonarAdapters } from "./service";
 import { DEFAULT_SONAR_CONFIG, type SonarProviderConfig } from "./types";
-import { isValidSonarUrl, SONAR_URL_MAX_LENGTH, sonarBase } from "./values";
+import { isOnSonarServer, isValidSonarUrl, SONAR_URL_MAX_LENGTH } from "./values";
 
 const TEXT_MAX_LENGTH = 255;
 
@@ -32,12 +32,10 @@ export const sonarProvider: ProviderDefinition<SonarAdapters, SonarSettings> = {
     const analyses = (await adapters.cache(DEFAULT_PROVIDER_CACHE_LIMIT).peekAll(app)).flatMap(entry => entry.analyses);
     if (!settings) return sonarEvents(app, analyses);
     const projects = new Set((settings.projects ?? []).map(project => project.key));
-    const server = settings.url ? sonarBase(settings.url) : null;
+    const server = settings.url;
     return sonarEvents(
       app,
-      analyses.filter(
-        analysis => projects.has(analysis.project) && server !== null && analysis.url.startsWith(`${server}/`),
-      ),
+      analyses.filter(analysis => projects.has(analysis.project) && !!server && isOnSonarServer(analysis.url, server)),
     );
   },
   settings: {

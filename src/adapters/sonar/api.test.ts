@@ -282,3 +282,79 @@ test("more open issues than the limit: read a severity at a time from the worst,
   // The page in Sonar's order, then the blocker and as many low as fit; the empty severities aren't asked.
   expect(asked).toEqual([null, "BLOCKER", "LOW"]);
 });
+
+test("issues of several severities count once, at their worst, and don't crowd out the next severity; one cut short keeps Sonar's count", async () => {
+  type Impact = { softwareQuality: string; severity: string };
+  const issue = (key: string, impacts: Impact[]) => ({
+    key,
+    rule: "java:S1",
+    component: `${PROJECT}:src/A.java`,
+    line: 1,
+    message: key,
+    impacts,
+    creationDate: "2026-12-01T10:00:00+0000",
+  });
+  const blockerAndHigh = Array.from({ length: 400 }, (_, i) =>
+    issue(`bh-${i}`, [
+      { softwareQuality: "SECURITY", severity: "BLOCKER" },
+      { softwareQuality: "RELIABILITY", severity: "HIGH" },
+    ]),
+  );
+  const highOnly = Array.from({ length: 200 }, (_, i) =>
+    issue(`h-${i}`, [{ softwareQuality: "RELIABILITY", severity: "HIGH" }]),
+  );
+  const low = Array.from({ length: 600 }, (_, i) =>
+    issue(`l-${i}`, [{ softwareQuality: "MAINTAINABILITY", severity: "LOW" }]),
+  );
+  const all = [...low, ...highOnly, ...blockerAndHigh];
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    const severity = url.searchParams.get("impactSeverities");
+    const ps = Number(url.searchParams.get("ps"));
+    const p = Number(url.searchParams.get("p") ?? "1");
+    const kept = severity ? all.filter(found => found.impacts.some(impact => impact.severity === severity)) : all;
+    return new Response(
+      JSON.stringify({
+        paging: { pageIndex: p, pageSize: ps, total: kept.length },
+        issues: kept.slice((p - 1) * ps, p * ps),
+        facets: [
+          {
+            property: "impactSeverities",
+            values: [
+              { val: "BLOCKER", count: 400 },
+              { val: "HIGH", count: 600 },
+              { val: "LOW", count: 600 },
+            ],
+          },
+        ],
+      }),
+      { headers: { "content-type": "application/json" } },
+    );
+  }) as typeof fetch;
+  const read = await fetchSonarIssues(SERVER, "t", PROJECT, "main");
+  const by = (severity: string) => read.issues.filter(found => found.severity === severity).length;
+  // Every blocker, then the high-only ones the blockers' second severity didn't crowd out: no low ones fit.
+  expect([by("blocker"), by("high"), by("low")]).toEqual([400, 100, 0]);
+  expect(read.total).toBe(1200);
+  // HIGH and LOW were cut short: Sonar's counts say how many they have.
+  expect(read.counts).toEqual({ high: 600, low: 600 });
+});
+
+test("a redirect on the server itself is followed with the token; an HTML answer, whatever its status, is a login page", async () => {
+  const seen: { url: string; auth: string | null }[] = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    seen.push({ url, auth: new Headers(init?.headers).get("authorization") });
+    if (!url.includes("/sonarqube/"))
+      return new Response(null, {
+        status: 301,
+        headers: { location: url.replace("example.com/api/", "example.com/sonarqube/api/") },
+      });
+    return new Response(JSON.stringify({ branches: [] }), { headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  expect(await fetchSonarBranches(SERVER, "t", PROJECT)).toEqual([]);
+  expect(seen.map(request => request.auth)).toEqual(["Bearer t", "Bearer t"]);
+  globalThis.fetch = (async (_input: string | URL | Request) =>
+    new Response("<html>Sign in</html>", { status: 403, headers: { "content-type": "text/html" } })) as typeof fetch;
+  await expect(fetchSonarBranches(SERVER, "t", PROJECT)).rejects.toBeInstanceOf(ProviderAuthError);
+});

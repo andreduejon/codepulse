@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { SonarAnalysis, SonarCommitData, SonarIssue } from "../../../core/sonar/types";
+import { sonarIssuePage } from "../../../core/sonar/values";
 import { filterIssues, type IssuesState, issuesJson, issuesTree } from "./issues-model";
 import { qualityGateJson, qualityGateTree } from "./quality-gate-model";
 import { treeMarker, treeRows } from "./tree";
@@ -192,4 +193,30 @@ test("an analysis without its issues says why: still reading, older (Sonar keeps
   expect(say({ kind: "unknown" })).toEqual(["not read"]);
   expect(say({ kind: "older" })).toEqual(["Sonar keeps open issues only for a branch's newest analysis."]);
   expect(say({ kind: "error", message: "Sonar issues failed." })).toEqual(["Sonar issues failed."]);
+});
+
+test("a severity cut short at the limit says how many Sonar has, not muted; each group opens its own issues on the server", () => {
+  const one = analysis("an-2", "2026-12-02T10:00:00+0000", "failed");
+  const data: SonarCommitData = { sha: one.sha, analyses: [one], queued: [] };
+  const read = [issue("i1", "high", "security", "src/a/Signature.java")];
+  const states = new Map<string, IssuesState>([
+    ["an-2", { kind: "issues", issues: { issues: read, total: 900, counts: { high: 300, medium: 600 } } }],
+  ]);
+  const groups = (query: string) =>
+    issuesTree(data, states, "severity", query, () => "", { busy: "", unknown: "" }).map(
+      node => node.value as unknown as { label: string; count: number; of?: number; filter: Record<string, string> },
+    );
+  expect(groups("").map(group => [group.label, group.count, group.of])).toEqual([
+    ["BLOCKER", 0, undefined],
+    ["HIGH", 1, 300],
+    ["MEDIUM", 0, 600],
+    ["LOW", 0, undefined],
+    ["INFO", 0, undefined],
+  ]);
+  // A filter's groups count what it keeps, nothing beyond.
+  expect(groups("Signature").map(group => group.of)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  expect(groups("")[1]?.filter).toEqual({ impactSeverities: "HIGH" });
+  expect(sonarIssuePage("https://sonar.example.com", "42_shop:web", null, "main", { impactSeverities: "HIGH" })).toBe(
+    "https://sonar.example.com/project/issues?id=42_shop%3Aweb&issueStatuses=OPEN%2CCONFIRMED&impactSeverities=HIGH&branch=main",
+  );
 });

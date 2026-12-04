@@ -65,7 +65,18 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   const { copiedId, copyToClipboard } = useClipboard();
   const data = () => props.getCommitData(props.sha);
   const reloadEnabled = () => !props.unavailableReason;
-  const reloadBusy = () => !!props.loading;
+  /** The commit Reload commit runs for: busy until its fetch, queued behind another or not, is done. */
+  const [reloadingSha, setReloadingSha] = createSignal<string | null>(null);
+  const reloadBusy = () => !!props.loading || reloadingSha() === props.sha;
+  const reload = async () => {
+    const sha = props.sha;
+    setReloadingSha(sha);
+    try {
+      await props.fetchCommitData?.(sha, true);
+    } finally {
+      if (untrack(reloadingSha) === sha) setReloadingSha(null);
+    }
+  };
 
   const kept = props.memory?.("gate", (): GateMemory => ({ sha: null, toggled: new Set() })) ?? {
     sha: null,
@@ -105,7 +116,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   const activate = () => {
     const row = current();
     if (row === RELOAD) {
-      if (reloadEnabled() && !reloadBusy()) void props.fetchCommitData?.(props.sha, true);
+      if (reloadEnabled() && !reloadBusy()) void reload();
     } else if (row === COPY) copyToClipboard(qualityGateJson(props.sha, data()), COPY);
     else if (row && row.open !== null) toggle(row.key);
     return false;
@@ -154,16 +165,20 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     if (key) {
       kept.targeted = id;
       props.setDetailCursorIndex(indexOf(key));
+      props.navRef?.scrollToCursor?.();
       return;
     }
+    // An earlier analysis of the commit: its newest analysis's node and its folded Earlier node open, once each.
     const earlier = data()?.analyses.find(analysis => analysis.key === target);
     const newest = earlier
       ? latestAnalyses(data()?.analyses ?? []).find(
           analysis => analysis.project === earlier.project && analysis.sonarBranch === earlier.sonarBranch,
         )
       : undefined;
-    const folded = newest && newest.key !== target ? `${newest.key}:earlier` : null;
-    if (folded && rows().some(row => row.key === folded && row.open === false)) toggle(folded);
+    if (!newest || newest.key === target) return;
+    const closed = (node: string) => rows().some(row => row.key === node && row.open === false);
+    if (closed(newest.key)) toggle(newest.key);
+    else if (closed(`${newest.key}:earlier`)) toggle(`${newest.key}:earlier`);
   });
 
   const muted = () => t().foregroundMuted;
@@ -247,18 +262,17 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
 
   return (
     <box flexDirection="column" width="100%">
-      <Show when={reloadEnabled()}>
-        <TabControlRow
-          rows={tabRows}
-          id={RELOAD}
-          index={indexOf(RELOAD)}
-          label={data() ? "Reload commit" : "Load commit"}
-          status={reloadBusy() ? BUSY.fetchingAnalyses : undefined}
-          disabled={reloadBusy()}
-          mouseEnabled={props.mouseEnabled}
-          rowRef={rowRef(RELOAD)}
-        />
-      </Show>
+      {/* Muted while Sonar can't be asked, as the other providers' rows: no cursor stop then. */}
+      <TabControlRow
+        rows={tabRows}
+        id={RELOAD}
+        index={indexOf(RELOAD)}
+        label={data() ? "Reload commit" : "Load commit"}
+        status={reloadBusy() ? BUSY.fetchingAnalyses : undefined}
+        disabled={reloadBusy() || !reloadEnabled()}
+        mouseEnabled={props.mouseEnabled}
+        rowRef={rowRef(RELOAD)}
+      />
       <Show when={data()}>
         <TabControlRow
           rows={tabRows}

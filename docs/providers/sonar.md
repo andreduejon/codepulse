@@ -32,10 +32,14 @@ Codepulse reads the newer quality model of SonarQube Server 10.8 and later
 (Security, Reliability, Maintainability and Security hotspots reviewed, each
 rated A to E). SonarQube Cloud and pull request analyses are not supported yet.
 A token Sonar refuses (401), or a login page answering instead of Sonar (a
-single sign-on proxy), stops the automatic requests until Reload. A project the
-token may not see (403), or a key Sonar doesn't know (404, a typo: `Sonar has no
-project 2598_shop:wbe`), is that project's error: the banner names it, the
-others are still read, and auto refresh keeps its pace.
+single sign-on proxy: a redirect to another host, or a web page whatever its
+status), stops the automatic requests until Reload. A redirect on the server
+itself (a moved path) is followed. A project the token may not see (403), or a
+key Sonar doesn't know (404, a typo: `Sonar has no project 2598_shop:wbe`), is
+that project's error: the banner names it, the others are still read, and auto
+refresh keeps its pace while one of them answers. When Sonar knows none of the
+projects, the banner points at the server's address too. A branch deleted
+between Sonar listing it and codepulse reading it is no error.
 
 ## Matching and refresh
 
@@ -74,8 +78,9 @@ from Sonar, while Sonar still has it.
 - **Quality**: badges for the gate (`✓` passed, `✗` failed), then for each
   software quality its letter and how many issues it has open, and the
   security hotspots still to review: `S0 R16 M80 H3`. Each is in its rating's
-  color: A green, B yellow-green, C yellow, D orange, E red (B is mixed from
-  each theme's A and C, so it reads apart from both in every theme). Under the mouse a badge names what it is, and below
+  color: A in the theme's success color, C, D and E in its medium, high and
+  critical severities' (green to red in most themes), and B mixed from A's and
+  C's, so it reads apart from both in every theme. Under the mouse a badge names what it is, and below
   it says its rating, its count and how that moved since the branch's analysis
   before (`rated C · 11 open issues · 2 more than before`). The gate's says how
   it ended, of how many conditions. A click opens the Quality tab,
@@ -111,7 +116,9 @@ analysis or queued scan (an earlier analysis's folded node opens), once: the
 cursor is then the user's.
 
 Reload commit reads every branch again, through the same queue as every fetch:
-one at a time, its row busy (`fetching analyses…`) until done.
+one at a time, its row busy (`fetching analyses…`) until done, also while it
+waits for a fetch already running. While Sonar can't be asked (no token, no
+server), the row is muted and the cursor passes it, as the other providers'.
 
 ## Issues tab
 
@@ -137,16 +144,22 @@ each analysis (each project's node of its own when the commit has several).
 
 Sonar keeps issues only for a branch's newest analysis. So each fetch reads
 the open issues of each branch's newest analysis it finds, and the cache keeps
-them with the analysis (apart from it, read only when the tab asks): once a
-newer one comes, the older analysis still shows the issues it had. Issues read
-while Sonar finished a newer analysis of the branch are dropped, as they may be
-the newer one's. An analysis codepulse never saw as its branch's newest
+them with the analysis, apart from the analyses themselves: once a newer one
+comes, the older analysis still shows the issues it had. Which analysis is a
+branch's newest is as Sonar lists the branches, at each fetch and after every
+read of issues: issues read while Sonar finished a newer analysis of the
+branch are dropped, the tab's read too, as they may be the newer one's. One
+read of an analysis's issues runs at a time, and an earlier one's answer never
+replaces a later one's. An analysis codepulse never saw as its branch's newest
 (processed and replaced while codepulse wasn't running, or of a branch Sonar no
 longer has) has none, and says so. One whose issues aren't known yet, with
 nothing reading them (Sonar not asked yet, or not answering), says `Its issues
 aren't read yet. Reload commit reads them.` Reload commit reads the newest
 analysis's issues again, triaged in Sonar meanwhile, its row busy until then.
+If that read fails, the issues kept stay.
 
 Up to 500 are read per analysis, the worst first: Sonar answers by date, so a
-branch with more is read a severity at a time, from blocker down. `o` opens an
-issue, or on a project or a group its issues, on the server.
+branch with more is read a severity at a time, from blocker down, an issue of
+several severities once, at its worst. A severity cut short says how many Sonar
+has (`120 of 734`). `o` opens an issue on the server, a project its open issues,
+and a group those of its severity, quality or file.

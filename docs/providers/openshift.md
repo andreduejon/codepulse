@@ -217,7 +217,7 @@ resource that is gone says `(cached)` until the cluster's list drops it).
   the commit's oldest pod there); an earlier one was the previous commit's and is left
   out. A warning about a resource no commit has is not kept.
 - Warnings are saved in the commit's snapshot (see Cache), so they outlast the cluster's
-  copy and are evicted with the snapshot by the cache limit. A new warning about a commit
+  copy and are evicted with the snapshot by Cache count. A new warning about a commit
   in the fetch window counts as a use, as a new build does: a snapshot the limit dropped
   comes back whole, with everything codepulse holds of the commit (its finished builds,
   also pruned ones, and its warnings); an older commit only shown from the cache is

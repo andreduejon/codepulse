@@ -83,8 +83,10 @@ export interface ProviderSet {
   isProvider: (view: string) => boolean;
   /** Whether a provider's tabs show for the uncommitted node too. */
   hasWorkingTree: (view: string) => boolean;
-  /** Each provider's stored Dashboard events for an app: the Dashboard's sources. */
-  /** Each provider's stored events; `sectionOf` gives an app's section of a provider (by its key), when known. */
+  /**
+   * Each provider's stored Dashboard events for an app: the Dashboard's sources. `sectionOf` gives an app's section of a
+   * provider (by its key), when the caller knows the settings.
+   */
   storedEvents: (
     sectionOf?: (app: string, key: string) => unknown,
   ) => readonly ((app: string) => Promise<DashboardEvent[]>)[];

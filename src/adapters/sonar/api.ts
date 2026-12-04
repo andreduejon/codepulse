@@ -1,7 +1,8 @@
 /**
  * SonarQube Server's Web API, as the Sonar service asks it: a project's branches and their analyses, an analysis's
  * quality gate, the measures over time, the background queue, a branch's open issues and a project's name. A token
- * goes as a Bearer header. Refused credentials throw a `ProviderAuthError`, any other failure Sonar's own message.
+ * goes as a Bearer header. Refused credentials, and a login page in front of Sonar, throw a `ProviderAuthError`; any other
+ * failure throws its banner (`forbidden`, `notFound`, `fetchFailed`), what Sonar said going to the debug log.
  */
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { ProviderAuthError } from "../../core/provider-failure";
@@ -15,6 +16,7 @@ import {
   type SonarIssues,
   type SonarMeasures,
   type SonarRatingKind,
+  type SonarSeverity,
 } from "../../core/sonar/types";
 import {
   isValidSonarUrl,
@@ -42,22 +44,48 @@ export function getSonarToken(envVar: string): string | null {
   return token && token.length > 0 ? token : null;
 }
 
-/** A GET of `path` (with its query) on the server, as JSON. */
+/** How many redirects on the server itself are followed (a moved context path, a trailing slash). */
+const MAX_REDIRECTS = 3;
+
+/**
+ * A GET of `path` (with its query) on the server, as JSON. A redirect on the server itself is followed, the token kept.
+ * Sonar's API never sends one elsewhere nor answers with a page: a redirect to another host, or an HTML answer
+ * whatever its status, is a login page in front of Sonar (single sign-on), so refused credentials.
+ */
 async function get<T>(server: string, token: string, path: string, signal?: AbortSignal): Promise<T> {
   if (!isValidSonarUrl(server)) throw new Error(SONAR_BANNER.invalidUrl);
   const url = `${sonarBase(server)}/api/${path}`;
-  const res = await fetchWithRetryPolicy(
-    url,
-    // A login page in front of Sonar (a single sign-on proxy) answers with a redirect: not followed, so it is told.
-    { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal, redirect: "manual" },
-    SONAR_HTTP_POLICY,
-    "Sonar",
-  );
-  // A token Sonar doesn't take is 401, and so is a login page (by redirect, or answered as HTML): Sonar's API never
-  // redirects nor answers HTML. 403 is a project (or its queue) this token may not see, and 404 a project key Sonar
-  // doesn't know: that request's own failure, never a reason to stop asking about the others.
-  if (res.status === 401 || (res.status >= 300 && res.status < 400))
+  const origin = new URL(url).origin;
+  let target = url;
+  let res: Response;
+  for (let hop = 0; ; hop++) {
+    res = await fetchWithRetryPolicy(
+      target,
+      { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal, redirect: "manual" },
+      SONAR_HTTP_POLICY,
+      "Sonar",
+    );
+    if (res.status < 300 || res.status >= 400) break;
+    const location = res.headers.get("location");
+    const next = location ? new URL(location, target) : null;
+    if (!next || next.origin !== origin || hop >= MAX_REDIRECTS) {
+      addDebugEvent({
+        source: "Sonar",
+        message: redactDebugValue(`redirect ${url} to ${location ?? "nowhere"}`),
+        status: "error",
+      });
+      throw new ProviderAuthError(SONAR_BANNER.authFailed);
+    }
+    target = next.href;
+  }
+  if (/text\/html/i.test(res.headers.get("content-type") ?? "")) {
+    addDebugEvent({ source: "Sonar", message: redactDebugValue(`${res.status} html ${url}`), status: "error" });
     throw new ProviderAuthError(SONAR_BANNER.authFailed);
+  }
+  // A token Sonar doesn't take is 401. 403 is a project (or its queue) this token may not see, and 404 something Sonar
+  // doesn't have (a project key, a branch deleted meanwhile): that request's own failure, never a reason to stop
+  // asking about the others.
+  if (res.status === 401) throw new ProviderAuthError(SONAR_BANNER.authFailed);
   if (res.status === 403) throw new Error(SONAR_BANNER.forbidden);
   if (!res.ok) {
     // Sonar says why in `errors[].msg` (a project or branch that doesn't exist).
@@ -70,7 +98,6 @@ async function get<T>(server: string, token: string, path: string, signal?: Abor
     });
     throw new Error(res.status === 404 ? SONAR_BANNER.notFound : SONAR_BANNER.fetchFailed);
   }
-  if (/text\/html/i.test(res.headers.get("content-type") ?? "")) throw new ProviderAuthError(SONAR_BANNER.authFailed);
   return (await res.json()) as T;
 }
 
@@ -275,9 +302,15 @@ interface SonarIssuesPage {
 /** Sonar's impact severities, worst first, as `impactSeverities` names them. */
 const IMPACT_SEVERITIES = ["BLOCKER", "HIGH", "MEDIUM", "LOW", "INFO"] as const;
 
+/** What one `issues/search` page may hold, and how far Sonar pages (10 000 results). */
+const ISSUE_PAGE = 500;
+const ISSUE_RESULTS_MAX = 10_000;
+
 /**
  * A branch's open issues, worst first, up to `SONAR_ISSUE_LIMIT`. Sonar answers in its own order (by date), so a
- * branch with more is read a severity at a time from the worst: the ones read are the worst ones, not the newest.
+ * branch with more is read a severity at a time from the worst, page after page until the limit: the ones read are
+ * the worst ones, not the newest. An issue of several severities counts once, at its worst. A severity not read in full
+ * keeps Sonar's count of it.
  */
 export async function fetchSonarIssues(
   server: string,
@@ -296,28 +329,37 @@ export async function fetchSonarIssues(
   const first = await page({ ps: SONAR_ISSUE_LIMIT, facets: "impactSeverities" });
   // `total` at the top is the older servers' (deprecated since 9.8).
   const total = first.paging?.total ?? first.total ?? first.issues?.length ?? 0;
-  const raw = [...(first.issues ?? [])];
+  let raw = [...(first.issues ?? [])];
+  const counts: Partial<Record<SonarSeverity, number>> = {};
   if (total > raw.length) {
-    // More than one page: the worst severities first, each as far as the limit allows, skipping an empty one.
-    const counts = new Map(
+    const facet = new Map(
       (first.facets?.find(facet => facet.property === "impactSeverities")?.values ?? []).map(value => [
         value.val,
         value.count ?? 0,
       ]),
     );
-    raw.length = 0;
+    raw = [];
     const seen = new Set<string>();
     for (const severity of IMPACT_SEVERITIES) {
-      const room = SONAR_ISSUE_LIMIT - seen.size;
-      if (room <= 0) break;
-      if (counts.size > 0 && !counts.get(severity)) continue;
-      const answer = await page({ ps: room, impactSeverities: severity });
-      // An issue of several qualities shows under each of its severities: once, at its worst.
-      for (const issue of answer.issues ?? []) {
-        if (!issue.key || seen.has(issue.key)) continue;
-        seen.add(issue.key);
-        raw.push(issue);
+      const known = facet.get(severity);
+      if (facet.size > 0 && !known) continue;
+      let complete = false;
+      for (let number = 1; seen.size < SONAR_ISSUE_LIMIT; number++) {
+        const answer = await page({ ps: ISSUE_PAGE, p: number, impactSeverities: severity });
+        const list = answer.issues ?? [];
+        for (const issue of list) {
+          if (seen.size >= SONAR_ISSUE_LIMIT) break;
+          if (!issue.key || seen.has(issue.key)) continue;
+          seen.add(issue.key);
+          raw.push(issue);
+        }
+        const of = answer.paging?.total ?? answer.total ?? 0;
+        if (list.length < ISSUE_PAGE || number * ISSUE_PAGE >= Math.min(of, ISSUE_RESULTS_MAX)) {
+          complete = seen.size < SONAR_ISSUE_LIMIT || number * ISSUE_PAGE >= of;
+          break;
+        }
       }
+      if (!complete && known !== undefined) counts[sonarSeverity(severity)] = known;
     }
   }
   const issues: SonarIssue[] = raw.flatMap(issue => {
@@ -349,7 +391,11 @@ export async function fetchSonarIssues(
       a.file.localeCompare(b.file) ||
       (a.line ?? 0) - (b.line ?? 0),
   );
-  return { issues, total: Math.max(total, issues.length) };
+  return {
+    issues,
+    total: Math.max(total, issues.length),
+    ...(Object.keys(counts).length > 0 ? { counts } : {}),
+  };
 }
 
 export async function fetchSonarProjectName(

@@ -72,11 +72,35 @@ export function sonarProjectPage(server: string, project: string, branch?: strin
   return `${sonarBase(server)}/dashboard?${query}`;
 }
 
-/** An issue's page on the server; without an issue, the project's open issues. */
-export function sonarIssuePage(server: string, project: string, issue: string | null, branch?: string | null): string {
+/**
+ * Whether an analysis's page is on this server: its project page at the server's own base, not on another Sonar served
+ * under a path of the same host (`/legacy/`).
+ */
+export function isOnSonarServer(url: string, server: string): boolean {
+  return url.startsWith(`${sonarBase(server)}/dashboard?`);
+}
+
+/** Which of a branch's open issues a page shows: a severity's, a software quality's, or a file's. */
+export interface SonarIssueFilter {
+  impactSeverities?: string;
+  impactSoftwareQualities?: string;
+  files?: string;
+}
+
+/** An issue's page on the server; without an issue, the project's open issues (those of `filter`). */
+export function sonarIssuePage(
+  server: string,
+  project: string,
+  issue: string | null,
+  branch?: string | null,
+  filter: SonarIssueFilter = {},
+): string {
   const query = new URLSearchParams({ id: project });
   if (issue) query.set("open", issue);
-  else query.set("issueStatuses", "OPEN,CONFIRMED");
+  else {
+    query.set("issueStatuses", "OPEN,CONFIRMED");
+    for (const [name, value] of Object.entries(filter)) if (value) query.set(name, value);
+  }
   if (branch) query.set("branch", branch);
   return `${sonarBase(server)}/project/issues?${query}`;
 }

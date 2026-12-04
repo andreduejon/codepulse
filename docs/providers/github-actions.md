@@ -36,7 +36,7 @@ One informational Debug event records this fallback instead of repeated schema
 errors. Job logs are fetched on first open. Completed-run logs are cached as
 `log` artifacts in the same database when their commit snapshot exists.
 Without that parent snapshot, the fetched log still appears but is not persisted
-and does not recreate the snapshot. The cache limit caps commit snapshots.
+and does not recreate the snapshot. Cache count caps commit snapshots.
 Deleting or evicting a snapshot cascades to its logs. Snapshot updates preserve
 existing logs.
 A run deleted on GitHub stays in the local cache. Running runs and the newest

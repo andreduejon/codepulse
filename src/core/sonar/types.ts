@@ -138,4 +138,9 @@ export interface SonarIssue {
 export interface SonarIssues {
   issues: SonarIssue[];
   total: number;
+  /**
+   * When more were open than read: Sonar's count of each severity not read in full (an issue of several severities
+   * counts under each), so a severity cut short shows how many it has.
+   */
+  counts?: Partial<Record<SonarSeverity, number>>;
 }

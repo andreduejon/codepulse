@@ -44,12 +44,17 @@ export function useDetailTree(
     opts.navRef.activateCurrentItem = opts.activate;
   });
 
-  /** The key under the cursor, as of its last move: a mutable ref, so a change of keys still knows it. */
+  /**
+   * The key under the cursor and its index, as of its last move: mutable refs, so a change of keys still knows them. A
+   * cursor moved meanwhile (a reset with the change) is not pulled back to the old key.
+   */
   let cursorKey: string | undefined;
+  let cursorAt = -1;
   if (opts.followKey)
     createEffect(
       on(opts.detailCursorIndex, index => {
         cursorKey = untrack(opts.keys)[index];
+        cursorAt = index;
       }),
     );
 
@@ -57,11 +62,14 @@ export function useDetailTree(
     const keys = opts.keys();
     const count = keys.length;
     const cursor = untrack(opts.detailCursorIndex);
-    const kept = opts.followKey && cursorKey !== undefined ? keys.indexOf(cursorKey) : -1;
+    const kept = opts.followKey && cursorKey !== undefined && cursor === cursorAt ? keys.indexOf(cursorKey) : -1;
     if (count === 0) opts.setDetailCursorIndex(0);
     else if (kept >= 0 && kept !== cursor) opts.setDetailCursorIndex(kept);
     else if (cursor < 0 || cursor >= count) opts.setDetailCursorIndex(Math.max(0, Math.min(count - 1, cursor)));
-    if (opts.followKey) cursorKey = keys[untrack(opts.detailCursorIndex)];
+    if (opts.followKey) {
+      cursorAt = untrack(opts.detailCursorIndex);
+      cursorKey = keys[cursorAt];
+    }
   });
 
   onCleanup(() => {

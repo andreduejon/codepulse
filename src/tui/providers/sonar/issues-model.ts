@@ -12,6 +12,7 @@ import {
   type SonarIssues,
   type SonarSeverity,
 } from "../../../core/sonar/types";
+import type { SonarIssueFilter } from "../../../core/sonar/values";
 import type { TreeNode } from "./tree";
 
 export type IssuesGroupBy = "severity" | "quality" | "file";
@@ -28,10 +29,20 @@ export type IssuesState =
 export type IssueLine =
   | { kind: "project"; analysis: SonarAnalysis; shown: number; total: number | null }
   /**
-   * A group without issues (`count` 0) is muted, and no cursor stop. `tail`: a file's folder, when names collide.
-   * `analysis`: whose issues it groups (`o` opens them).
+   * A group without issues (`count` 0, and none Sonar has beyond those read) is muted, and no cursor stop. `of`:
+   * Sonar's count of a severity not read in full. `tail`: a file's folder, when names collide. `analysis` and `filter`:
+   * whose issues it groups, and which (`o` opens them on the server).
    */
-  | { kind: "group"; label: string; tail?: string; severity?: SonarSeverity; count: number; analysis: SonarAnalysis }
+  | {
+      kind: "group";
+      label: string;
+      tail?: string;
+      severity?: SonarSeverity;
+      count: number;
+      of?: number;
+      analysis: SonarAnalysis;
+      filter: SonarIssueFilter;
+    }
   /** `mark`: its severity's triangle on the right, where the group doesn't say the severity. */
   | { kind: "issue"; issue: SonarIssue; mark: boolean }
   /** One fact of an issue. `copy`: what Enter copies (a place's whole path and line). `wrap`: drawn whole, wrapped. */
@@ -110,17 +121,26 @@ function groups(
   issues: readonly SonarIssue[],
   groupBy: IssuesGroupBy,
   age: (date: string) => string,
+  counts?: SonarIssues["counts"],
 ): TreeNode<IssueLine>[] {
   const prefix = analysis.key;
-  const group = (key: string, label: string, list: readonly SonarIssue[], severity?: SonarSeverity, tail?: string) => ({
+  const group = (
+    key: string,
+    label: string,
+    list: readonly SonarIssue[],
+    filter: SonarIssueFilter,
+    extra: { severity?: SonarSeverity; tail?: string; of?: number } = {},
+  ) => ({
     key: `${prefix}:${key}`,
     value: {
       kind: "group" as const,
       analysis,
+      filter,
       label,
       count: list.length,
-      ...(severity ? { severity } : {}),
-      ...(tail ? { tail } : {}),
+      ...(extra.severity ? { severity: extra.severity } : {}),
+      ...(extra.tail ? { tail: extra.tail } : {}),
+      ...(extra.of !== undefined && extra.of > list.length ? { of: extra.of } : {}),
     },
     open: true,
     children: list.map(issue => issueNode(`${prefix}:${key}`, issue, groupBy, age)),
@@ -131,7 +151,8 @@ function groups(
         `severity:${severity}`,
         severity.toUpperCase(),
         issues.filter(issue => issue.severity === severity),
-        severity,
+        { impactSeverities: severity.toUpperCase() },
+        { severity, ...(counts?.[severity] !== undefined ? { of: counts[severity] } : {}) },
       ),
     );
   if (groupBy === "quality")
@@ -140,6 +161,7 @@ function groups(
         `quality:${quality}`,
         QUALITY_NAMES[quality].toUpperCase(),
         issues.filter(issue => issue.quality === quality),
+        { impactSoftwareQualities: quality.toUpperCase() },
       ),
     );
   // By file: the files with the most issues first, then by name (as shown), then folder; each closed until opened. A file shows its name,
@@ -156,7 +178,7 @@ function groups(
     .map(([file, list]) => {
       const { name, folder } = splitPath(file);
       const tail = folder && (names.get(name) ?? 0) > 1 ? `  ${folder}` : undefined;
-      return { ...group(`file:${file}`, name, list, undefined, tail), open: false };
+      return { ...group(`file:${file}`, name, list, { files: file }, tail ? { tail } : {}), open: false };
     });
 }
 
@@ -183,7 +205,9 @@ export function issuesTree(
     if (state.kind === "unknown") return note(notes.unknown);
     if (state.kind === "older") return note("Sonar keeps open issues only for a branch's newest analysis.");
     if (state.kind === "error") return note(state.message, "error");
-    return groups(analysis, filterIssues(state.issues.issues, query), groupBy, age);
+    // Sonar's count of a severity cut short says how many it has; a filter's groups count only what it keeps.
+    const counts = query.trim() ? undefined : state.issues.counts;
+    return groups(analysis, filterIssues(state.issues.issues, query), groupBy, age, counts);
   };
   if (latest.length === 1) return nodesOf(latest[0] as SonarAnalysis);
   return latest.map(analysis => {

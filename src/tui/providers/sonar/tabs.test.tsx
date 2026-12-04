@@ -267,11 +267,11 @@ test("when the controls show above it once issues arrive, the cursor stays on it
 
 test("the Dashboard's analysis gets the cursor once: closing its Conditions leaves the cursor there", async () => {
   const one = analysis("an-1");
-  const data = { sha: SHA, analyses: [one], queued: [] };
+  const [data, setData] = createSignal<SonarCommitData>({ sha: SHA, analyses: [one], queued: [] });
   const s = await render(props => (
     <SonarQualityGateTab
       sha={props.sha}
-      getCommitData={() => data}
+      getCommitData={() => data()}
       fetchCommitData={async () => {}}
       loading={props.loading}
       navRef={props.navRef}
@@ -288,10 +288,114 @@ test("the Dashboard's analysis gets the cursor once: closing its Conditions leav
     expect(s.frame()).toContain("▸ Conditions");
     expect(s.state.detailCursorIndex()).toBe(3);
     // A refresh (the same analyses, a new array) leaves it there too.
-    s.setLoading(true);
-    s.setLoading(false);
+    setData({ sha: SHA, analyses: [{ ...one }], queued: [] });
     await s.flush();
     expect(s.state.detailCursorIndex()).toBe(3);
+  } finally {
+    await s.dispose();
+  }
+});
+
+test("the Dashboard's queued scan, or earlier analysis under a closed node, gets the cursor: the nodes above it open", async () => {
+  const newest = analysis("an-2");
+  const earlier = { ...analysis("an-1"), date: "2026-12-01T10:00:00+0000" };
+  const scan = {
+    id: "task-1",
+    project: "42_shop:web",
+    projectName: "shop",
+    branch: "main",
+    submittedAt: "2026-12-02T11:00:00+0000",
+    sha: SHA,
+  };
+  const data = { sha: SHA, analyses: [newest, earlier], queued: [scan] };
+  // The newest analysis's node was closed before.
+  const memory = <T,>(_key: string, init: () => T) => {
+    const value = init() as { toggled?: Set<string> };
+    value.toggled = new Set(["an-2"]);
+    return value as T;
+  };
+  const [target, setTarget] = createSignal("task-1");
+  const s = await render(props => (
+    <SonarQualityGateTab
+      sha={props.sha}
+      getCommitData={() => data}
+      fetchCommitData={async () => {}}
+      loading={props.loading}
+      navRef={props.navRef}
+      memory={memory}
+      target={target()}
+      {...props.cursor}
+    />
+  ));
+  try {
+    // Reload, Copy, then the queued scan.
+    await eventually(() => expect(s.state.detailCursorIndex()).toBe(2));
+    setTarget("an-1");
+    await eventually(() => expect(s.frame()).toContain("Earlier analyses of this commit"));
+    const row = () => s.navRef.itemRefs[s.state.detailCursorIndex()];
+    // The earlier analysis is the row right under its node.
+    const line = s
+      .frame()
+      .split("\n")
+      .findIndex(text => text.includes("Earlier analyses of this commit"));
+    expect(line).toBeGreaterThan(0);
+    await eventually(() => expect(row()?.screenY).toBe(line + 1));
+  } finally {
+    await s.dispose();
+  }
+});
+
+test("Reload commit's row is busy until its fetch is done, also while it waits; muted while Sonar can't be asked", async () => {
+  const data = { sha: SHA, analyses: [analysis("an-1")], queued: [] };
+  const waiting = deferred<void>();
+  const [unavailable, setUnavailable] = createSignal<string | null>(null);
+  const s = await render(props => (
+    <SonarQualityGateTab
+      sha={props.sha}
+      getCommitData={() => data}
+      fetchCommitData={() => waiting.promise}
+      loading={props.loading}
+      unavailableReason={unavailable()}
+      navRef={props.navRef}
+      {...props.cursor}
+    />
+  ));
+  try {
+    s.actions.setDetailCursorIndex(0);
+    await s.key("RETURN");
+    await eventually(() => expect(s.frame()).toContain("fetching analyses…"));
+    waiting.resolve();
+    await eventually(() => expect(s.frame()).not.toContain("fetching analyses…"));
+    const stops = s.navRef.itemCount;
+    setUnavailable("Sonar unavailable. Missing SONAR_TOKEN.");
+    await s.flush();
+    // Shown, muted, but no cursor stop: one stop fewer.
+    expect(s.frame()).toContain("Reload commit");
+    await eventually(() => expect(s.navRef.itemCount).toBe(stops - 1));
+  } finally {
+    await s.dispose();
+  }
+});
+
+test("another commit shown while Reload commit runs isn't busy, and its issues aren't read again", async () => {
+  const data = (sha: string) => ({ sha, analyses: [{ ...analysis(sha === SHA ? "an-1" : "an-9"), sha }], queued: [] });
+  const reloaded = deferred<void>();
+  const fetchIssues = mock(async (_analysis: SonarAnalysis, _signal?: AbortSignal, _force?: boolean) =>
+    issuesOf(issue("i1", "high")),
+  );
+  const s = await issuesTab(data, fetchIssues, () => reloaded.promise);
+  try {
+    await eventually(() => expect(s.frame()).toContain("i1 message"));
+    s.actions.setDetailCursorIndex(0);
+    await s.key("RETURN");
+    await eventually(() => expect(s.frame()).toContain("fetching analyses…"));
+    s.setSha(OTHER);
+    await s.flush();
+    expect(s.frame()).not.toContain("fetching analyses…");
+    reloaded.resolve();
+    await s.flush();
+    // No forced read, of either commit's analysis.
+    expect(fetchIssues.mock.calls.some(call => call[2] === true)).toBe(false);
   } finally {
     await s.dispose();
   }

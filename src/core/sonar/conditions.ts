@@ -17,6 +17,7 @@ const NAMES: Record<string, string> = {
   security_rating: "Security",
   reliability_rating: "Reliability",
   sqale_rating: "Maintainability",
+  maintainability_rating: "Maintainability",
   software_quality_security_issues: "Security issues",
   software_quality_reliability_issues: "Reliability issues",
   software_quality_maintainability_issues: "Maintainability issues",
