@@ -8,18 +8,19 @@
    GitHub       dev                     ● De                                                                                                   bf08113  09:30
    GitHub       dev                     ● CI     ──────────────────────────────────────────────────────────────                                bf08113  09:30
    Sonar        dev                     ● sh          Vulnerabilities           Dependencies          Info                                     bf08113  09:29
-   Jenkins      dev                     ● de     ──────────────────────────────────────────────────────────────                                bf08113  09:28
-   OpenShift    dev                     ✓ bu     Show in Snyk                                                                                  bf08113  09:27
-   GitHub       main                    ✓ De     Rescan commit                                                                                 3447db9  09:01
-   Jenkins      main                    ✓ ma     Copy scan as JSON                                                                             3447db9  09:00
-   OpenShift    main                    ! Ba                                                                                                   64ddc8a  09:00
-   GitHub       docs/readme             ✓ PR     Group by                                            [severity]                                3447db9  09:00
-   OpenShift    main                    ! Un     mqfs                                                       0/4                                64ddc8a  08:59
-   GitHub       main                    ✓ CI                                                                                                   3447db9  08:55
-   Sonar        dev                     ✓ sh     · CRITICAL                                                 0/1                                e6209dd  08:50
-   GitHub       dev                     ○ CI     · HIGH                                                     0/3                                e6209dd  08:44
-   Jenkins      dev                     ○ de     · MEDIUM                                                     0                                e6209dd  08:43
-   OpenShift    main                    ! OO     · LOW                                                        0                                64ddc8a  08:42
+   Sonar        main                    ● sh     ──────────────────────────────────────────────────────────────                                917f7b3  09:29
+   Jenkins      dev                     ● de     Show in Snyk                                                                                  bf08113  09:28
+   OpenShift    dev                     ✓ bu     Rescan commit                                                                                 bf08113  09:27
+   GitHub       main                    ✓ De     Copy scan as JSON                                                                             3447db9  09:01
+   Jenkins      main                    ✓ ma                                                                                                   3447db9  09:00
+   OpenShift    main                    ! Ba     Group by                                            [severity]                                64ddc8a  09:00
+   GitHub       docs/readme             ✓ PR     mqfs                                                       0/4                                3447db9  09:00
+   OpenShift    main                    ! Un                                                                                                   64ddc8a  08:59
+   GitHub       main                    ✓ CI     · CRITICAL                                                 0/1                                3447db9  08:55
+   Sonar        dev                     ✓ sh     · HIGH                                                     0/3                                e6209dd  08:50
+   GitHub       dev                     ○ CI     · MEDIUM                                                     0                                e6209dd  08:44
+   Jenkins      dev                     ○ de     · LOW                                                        0                                e6209dd  08:43
+   OpenShift    main                    ! OO                                                                                                   64ddc8a  08:42
    OpenShift    main                    ✓ bu                                                                                                   3447db9  08:40
    GitHub       dev                     ◀ PR                                                                                                   bf08113  08:40
    GitHub       dev                     ◀ PR                                                                                                   bf08113  08:40
@@ -34,12 +35,11 @@
    GitHub       feature/dark-mode       ◀ PR                                                                                                   69ddc1f  06:30
    OpenShift    main                    ! Bu                                                                                                   64ddc8a  06:15
    OpenShift    main                    ! Fa                                                                                                   64ddc8a  06:12
-   GitHub       experiment/graph-la…    ○ PR                                                                                                   1b1b130  05:30
 
   │                                                           ● upgrade  ● override  ● no fix  ! mature exploit
   │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                               s show in Snyk · ↑/↓ navigate
-  │   customer-notification-service   shop                                                                             OpenShift   Snyk   Sonar   57 events
+  │   customer-notification-service   shop                                                                             OpenShift   Snyk   Sonar   58 events
   │
 
                                                                                                tab Git · enter done · esc back · ←/→ switch tab · ↑/↓ navigate
@@ -55,11 +55,12 @@
    GitHub       dev                     ● Deploy preview #78 running                                                                                     bf08113  09:30
    GitHub       dev                     ● CI #814 running                                                                                                bf08113  09:30     Group by                                      [severity]
    Sonar        dev                     ● shop queued in Sonar                                                                                           bf08113  09:29     mqfs                                                 0/4
-   Jenkins      dev                     ● dev #7 running                                                                                                 bf08113  09:28
-   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                                                         bf08113  09:27     · CRITICAL                                           0/1
-   GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                                                       3447db9  09:01     · HIGH                                               0/3
-   Jenkins      main                    ✓ main #42 passed                                                                                                3447db9  09:00     · MEDIUM                                               0
-   OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                                     64ddc8a  09:00     · LOW                                                  0
+   Sonar        main                    ● shop analysing in Sonar                                                                                        917f7b3  09:29
+   Jenkins      dev                     ● dev #7 running                                                                                                 bf08113  09:28     · CRITICAL                                           0/1
+   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                                                         bf08113  09:27     · HIGH                                               0/3
+   GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                                                       3447db9  09:01     · MEDIUM                                               0
+   Jenkins      main                    ✓ main #42 passed                                                                                                3447db9  09:00     · LOW                                                  0
+   OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                                     64ddc8a  09:00
    GitHub       docs/readme             ✓ PR #122 merged · docs: rewrite the README for the new cart flow                                                3447db9  09:00
    OpenShift    main                    ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                                   64ddc8a  08:59
    GitHub       main                    ✓ CI #813 passed                                                                                                 3447db9  08:55
@@ -86,12 +87,11 @@
    GitHub       feature/payments-re…    ◀ PR #123 opened · feat(payments): retry failed payments with exponential backoff                                6adc455  04:30
    Sonar        feature/payments-re…    ✓ shop quality gate passed                                                                                       6adc455  04:00
    Jenkins      feature/payments-re…    ✗ feature/payments-retry-with-a-really-long-branch-name #3 failed                                                6adc455  03:54
-   OpenShift    main                    ✓ build shop-api-42 complete in shop-dev                                                                         64ddc8a  03:10
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                      most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                                   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   57 events
+  │   customer-notification-service   shop   shop-web                                                   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
 
                                                                                                          tab Git · enter done · esc back · ←/→ switch tab · ↑/↓ navigate           ● upgrade  ● override  ● no fix  ! mature exploit

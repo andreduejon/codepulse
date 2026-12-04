@@ -4,7 +4,7 @@ import type { SonarCommitData } from "../../../core/sonar/types";
 import { scopedMemory } from "../../components/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { SonarIssuesTab } from "./issues-tab";
-import { SONAR_GATE_LEGEND, SONAR_ISSUES_LEGEND, SONAR_QUEUED_LEGEND } from "./legend";
+import { SONAR_ANALYSING_LEGEND, SONAR_GATE_LEGEND, SONAR_ISSUES_LEGEND, SONAR_QUEUED_LEGEND } from "./legend";
 import { SonarQualityGateTab } from "./quality-gate-tab";
 
 /** What Sonar hands the detail view; its Quality and Issues tabs share it. */
@@ -33,13 +33,14 @@ export const sonarQualityGateDetail = detailEntry<SonarDetailSource>({
       {...props.context.cursor}
     />
   ),
-  // A queued scan's `●` too, when the commit has one.
+  // A scan's `●` too, when the commit has one: grey while it waits in Sonar's queue, blue while Sonar analyses it.
   legend: (source, sha) => {
     const data = source.getCommitData(sha);
     if (!data) return null;
     return [
       ...(data.analyses.length > 0 ? SONAR_GATE_LEGEND : []),
-      ...(data.queued.length > 0 ? SONAR_QUEUED_LEGEND : []),
+      ...(data.queued.some(scan => scan.startedAt === null) ? SONAR_QUEUED_LEGEND : []),
+      ...(data.queued.some(scan => scan.startedAt !== null) ? SONAR_ANALYSING_LEGEND : []),
     ];
   },
 });

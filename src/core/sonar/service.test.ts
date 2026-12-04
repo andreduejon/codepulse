@@ -232,11 +232,11 @@ test("a branch without a new analysis isn't read again, and analyses read once a
 test("a scan waiting in Sonar's queue is the branch's newest commit from before it came, as Sonar says", async () => {
   const h = harness();
   h.sonar.queue = [
-    { id: "task-1", branch: "develop", pullRequest: false, submittedAt: "2026-12-02T12:30:00+0000" },
+    { id: "task-1", branch: "develop", pullRequest: false, submittedAt: "2026-12-02T12:30:00+0000", startedAt: null },
     // Came before the tip was committed: the commit before it, queued again though analysed (Sonar's word).
-    { id: "task-2", branch: "develop", pullRequest: false, submittedAt: "2026-12-01T11:00:00+0000" },
+    { id: "task-2", branch: "develop", pullRequest: false, submittedAt: "2026-12-01T11:00:00+0000", startedAt: null },
     // A pull request's: no branch the graph has.
-    { id: "task-3", branch: null, pullRequest: true, submittedAt: "2026-12-02T12:30:00+0000" },
+    { id: "task-3", branch: null, pullRequest: true, submittedAt: "2026-12-02T12:30:00+0000", startedAt: null },
   ];
   await h.lifecycle.fetchInitial(undefined, undefined, true);
   expect(h.service.getCommitData(TIP)?.queued).toEqual([
@@ -246,6 +246,7 @@ test("a scan waiting in Sonar's queue is the branch's newest commit from before 
       projectName: "web",
       branch: "develop",
       submittedAt: "2026-12-02T12:30:00+0000",
+      startedAt: null,
       sha: TIP,
     },
   ]);
@@ -336,7 +337,7 @@ test("a project the token may not see (403) is its own failure: the others' queu
   h.config.projects = [{ key: PROJECT }, { key: "42_shop:admin" }, { key: "42_shop:api" }];
   h.sonar.forbidden = "42_shop:admin";
   h.sonar.queues["42_shop:api"] = [
-    { id: "api-1", branch: "develop", pullRequest: false, submittedAt: "2026-12-02T12:30:00+0000" },
+    { id: "api-1", branch: "develop", pullRequest: false, submittedAt: "2026-12-02T12:30:00+0000", startedAt: null },
   ];
   await h.lifecycle.fetchInitial(undefined, undefined, true);
   expect(h.app.status).toEqual({ kind: "error", message: SONAR_BANNER.projectForbidden("42_shop:admin") });

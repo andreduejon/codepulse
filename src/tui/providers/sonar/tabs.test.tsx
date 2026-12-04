@@ -305,6 +305,7 @@ test("the Dashboard's queued scan, or earlier analysis under a closed node, gets
     projectName: "shop",
     branch: "main",
     submittedAt: "2026-12-02T11:00:00+0000",
+    startedAt: null,
     sha: SHA,
   };
   const data = { sha: SHA, analyses: [newest, earlier], queued: [scan] };

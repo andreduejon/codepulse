@@ -150,7 +150,14 @@ test("the scans in the queue, and a branch's open issues worst first, each by it
       queue: [
         { id: "task-1", type: "REPORT", status: "PENDING", branch: "develop", submittedAt: "2026-12-02T12:21:39+0000" },
         // The main branch's scan may name no branch.
-        { id: "task-2", type: "REPORT", status: "IN_PROGRESS", submittedAt: "2026-12-02T12:16:32+0000" },
+        // Being processed now: it started.
+        {
+          id: "task-2",
+          type: "REPORT",
+          status: "IN_PROGRESS",
+          submittedAt: "2026-12-02T12:16:32+0000",
+          startedAt: "2026-12-03T10:52:27+0000",
+        },
         { id: "task-3", type: "REPORT", pullRequest: "42", submittedAt: "2026-12-02T12:30:00+0000" },
         // Not a scan: Sonar queues other work too.
         { id: "task-4", type: "ISSUE_SYNC", branch: "develop", submittedAt: "2026-12-02T12:31:00+0000" },
@@ -184,9 +191,15 @@ test("the scans in the queue, and a branch's open issues worst first, each by it
     },
   });
   expect(await fetchSonarQueue(SERVER, "t", PROJECT)).toEqual([
-    { id: "task-1", branch: "develop", pullRequest: false, submittedAt: "2026-12-02T12:21:39+0000" },
-    { id: "task-2", branch: null, pullRequest: false, submittedAt: "2026-12-02T12:16:32+0000" },
-    { id: "task-3", branch: null, pullRequest: true, submittedAt: "2026-12-02T12:30:00+0000" },
+    { id: "task-1", branch: "develop", pullRequest: false, submittedAt: "2026-12-02T12:21:39+0000", startedAt: null },
+    {
+      id: "task-2",
+      branch: null,
+      pullRequest: false,
+      submittedAt: "2026-12-02T12:16:32+0000",
+      startedAt: "2026-12-03T10:52:27+0000",
+    },
+    { id: "task-3", branch: null, pullRequest: true, submittedAt: "2026-12-02T12:30:00+0000", startedAt: null },
   ]);
   const issues = await fetchSonarIssues(SERVER, "t", PROJECT, "develop");
   expect(issues.total).toBe(96);

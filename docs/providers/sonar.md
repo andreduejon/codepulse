@@ -60,9 +60,12 @@ analysis of each project and branch says: a failure fixed since shows passed.
 Sonar processes scans in a background queue, which can be hours behind. A scan
 still waiting there has a branch and the time it came, but no commit yet:
 codepulse shows it on the branch's newest commit from before it came (the remote
-branch's, when there is one), as **queued** in the Last analysis column, and as
-a running event on the Dashboard, also when that commit was analysed before.
-Once Sonar has processed it, the analysis takes its place.
+branch's, when there is one), also when that commit was analysed before. While
+it waits its turn it is **queued** (grey: hours, often a day), and once Sonar
+has started on it **analysing** (blue, as a running build: a couple of
+minutes), in the Last analysis column, the Quality tab and the Dashboard. Once
+Sonar has processed it, the analysis takes its place. Sonar tells no position in
+its queue to a token without administration rights.
 
 After a day, Sonar keeps only the last analysis of each day. The cache keeps
 what codepulse has read, for as many commits as Cache count, so a commit
@@ -85,10 +88,11 @@ from Sonar, while Sonar still has it.
   before (`rated C · 11 open issues · 2 more than before`). The gate's says how
   it ended, of how many conditions. A click opens the Quality tab,
   where the coverage is.
-- **Last analysis**: when the commit was last analysed, or `queued` while its
-  scan waits in Sonar's queue. Under the mouse, the full date, and each scan
-  waiting (two pushes before Sonar caught up are two), with its project, branch
-  and since when.
+- **Last analysis**: when the commit was last analysed, `queued` while its scan
+  waits in Sonar's queue, or `analysing` (in the running color) while Sonar
+  processes it. Under the mouse, the full date, and each scan in the queue (two
+  pushes before Sonar caught up are two), with its project, branch and since
+  when it waits or is analysed.
 
 A commit analysed by several projects shows the failed one first, else the
 newest.
@@ -96,7 +100,8 @@ newest.
 ## Quality tab
 
 A tree, as the other tabs': **Reload commit**, **Copy analysis as JSON**, then a
-scan still waiting in Sonar's queue (`queued 3h ago ●`) and each project's and
+scan in Sonar's queue (`queued 3h ago ●` grey while it waits, `analysing 1m
+ago ●` blue once Sonar has started on it) and each project's and
 branch's newest analysis of the commit, with when it was analysed and how its
 gate ended as its mark on the right (`1h ago ✗`).
 

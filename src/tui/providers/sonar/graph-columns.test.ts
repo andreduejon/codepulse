@@ -3,12 +3,13 @@ import { expect, test } from "bun:test";
 import type { SonarQueuedScan } from "../../../core/sonar/types";
 import { analysedTip } from "./graph-columns";
 
-const scan = (id: string, branch: string, submittedAt: string): SonarQueuedScan => ({
+const scan = (id: string, branch: string, submittedAt: string, startedAt: string | null = null): SonarQueuedScan => ({
   id,
   project: "42_shop:web",
   projectName: "shop",
   branch,
   submittedAt,
+  startedAt,
   sha: "a".repeat(40),
 });
 const date = (iso: string) => iso.slice(0, 16);
@@ -28,6 +29,21 @@ test("the Last analysis column's tooltip names each scan waiting in Sonar's queu
       date,
     ),
   ).toBe(
-    ["2 scans queued in Sonar", "shop · main since 2026-12-02T10:00", "shop · main since 2026-12-02T11:30"].join("\n"),
+    [
+      "2 scans in Sonar's queue",
+      "shop · main queued since 2026-12-02T10:00",
+      "shop · main queued since 2026-12-02T11:30",
+    ].join("\n"),
   );
+  // One Sonar has started on: analysing, since it started.
+  expect(
+    analysedTip(
+      {
+        sha: "a".repeat(40),
+        analyses: [],
+        queued: [scan("t1", "main", "2026-12-02T10:00:00+0000", "2026-12-03T09:15:00+0000")],
+      },
+      date,
+    ),
+  ).toBe("Analysing in Sonar since 2026-12-03T09:15");
 });

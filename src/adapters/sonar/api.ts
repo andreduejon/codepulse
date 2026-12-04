@@ -263,9 +263,18 @@ export async function fetchSonarQueue(
   signal?: AbortSignal,
 ): Promise<SonarQueueTask[]> {
   const body = await get<{
-    queue?: { id?: string; type?: string; branch?: string; pullRequest?: string; submittedAt?: string }[];
+    queue?: {
+      id?: string;
+      type?: string;
+      status?: string;
+      branch?: string;
+      pullRequest?: string;
+      submittedAt?: string;
+      startedAt?: string;
+    }[];
   }>(server, token, `ce/component?${query({ component: project })}`, signal);
-  // Only scans (a report to process): Sonar queues other work too. A scan of the main branch may name no branch.
+  // Only scans (a report to process): Sonar queues other work too. A scan of the main branch may name no branch. One
+  // Sonar is processing now (IN_PROGRESS) has started; one waiting its turn (PENDING) hasn't.
   return (body.queue ?? []).flatMap(task =>
     task.id && task.submittedAt && (task.type ?? "REPORT") === "REPORT"
       ? [
@@ -274,6 +283,7 @@ export async function fetchSonarQueue(
             branch: task.branch ?? null,
             pullRequest: task.pullRequest !== undefined,
             submittedAt: task.submittedAt,
+            startedAt: task.status === "IN_PROGRESS" ? (task.startedAt ?? task.submittedAt) : null,
           },
         ]
       : [],

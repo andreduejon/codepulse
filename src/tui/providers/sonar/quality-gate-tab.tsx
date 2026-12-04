@@ -196,13 +196,19 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         return {
           label: `${line.scan.projectName} · ${line.scan.branch}`,
           labelColor: props.target === line.scan.id && props.targetColor ? props.targetColor : undefined,
-          // As a running build's: when, then its mark on the right.
-          right: (
-            <>
-              {text(` queued ${formatRelativeDate(line.scan.submittedAt)}`, muted())}
-              {text(" ●", statusColor(t(), "running"))}
-            </>
-          ),
+          // As a build's: when, then its mark on the right. Grey while it waits its turn, blue while Sonar analyses it.
+          right:
+            line.scan.startedAt === null ? (
+              <>
+                {text(` queued ${formatRelativeDate(line.scan.submittedAt)}`, muted())}
+                {text(" ●", muted())}
+              </>
+            ) : (
+              <>
+                {text(` analysing ${formatRelativeDate(line.scan.startedAt)}`, muted())}
+                {text(" ●", statusColor(t(), "running"))}
+              </>
+            ),
         };
       case "analysis": {
         const { analysis } = line;

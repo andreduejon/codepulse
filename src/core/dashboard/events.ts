@@ -31,6 +31,8 @@ export interface DashboardEvent {
   partial?: boolean;
   /** A warning (OpenShift's): not how something ended, but a problem all the same. */
   warning?: boolean;
+  /** Still to start (a scan waiting in a queue), not running yet: its provider marks it apart from a running one. */
+  waiting?: boolean;
   /** What happened, without the commit (shown beside it). */
   text: string;
   /** The branch it happened on: the provider's own (GitHub), else the one Git finds holding the commit. */

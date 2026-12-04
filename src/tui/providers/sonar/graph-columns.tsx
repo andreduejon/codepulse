@@ -11,6 +11,7 @@ import {
   SONAR_RATING_KINDS,
   type SonarAnalysis,
   type SonarCommitData,
+  type SonarQueuedScan,
   type SonarRatingKind,
 } from "../../../core/sonar/types";
 import { useHoverTip } from "../../components/hover-tip";
@@ -20,6 +21,7 @@ import { useT } from "../../hooks/use-t";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { cachedWidths } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
+import { statusColor } from "../shared/status";
 import { chipsWidth, providerTextColor, type StatusChip, StatusChips } from "../shared/status-chips";
 import { ratingColor } from "./colors";
 
@@ -142,27 +144,40 @@ export function analysedTip(data: SonarCommitData | null, date: (iso: string) =>
   const scans = data?.queued ?? [];
   const shown = shownAnalysis(data);
   const last = shown ? [`Last analysed ${date(shown.date)}`] : [];
-  if (scans.length === 1) return [`Queued in Sonar since ${date(scans[0]?.submittedAt ?? "")}`, ...last].join("\n");
+  const state = (scan: SonarQueuedScan) =>
+    scan.startedAt === null ? `queued since ${date(scan.submittedAt)}` : `analysing since ${date(scan.startedAt)}`;
+  const one = scans[0];
+  if (scans.length === 1 && one) {
+    const words = state(one);
+    return [`${words.charAt(0).toUpperCase()}${words.slice(1).replace(" since", " in Sonar since")}`, ...last].join(
+      "\n",
+    );
+  }
   if (scans.length > 1)
     return [
-      `${scans.length} scans queued in Sonar`,
-      ...scans.map(scan => `${scan.projectName} · ${scan.branch} since ${date(scan.submittedAt)}`),
+      `${scans.length} scans in Sonar's queue`,
+      ...scans.map(scan => `${scan.projectName} · ${scan.branch} ${state(scan)}`),
       ...last,
     ].join("\n");
   return shown ? date(shown.date) : null;
 }
 
-/** When the commit was last analysed, its full date under the mouse; `queued` while its scan waits in Sonar's queue. */
+/**
+ * When the commit was last analysed, its full date under the mouse; `queued` while its scan waits in Sonar's queue
+ * (muted, as a date), `analysing` while Sonar processes it (in the running color, as a CI run's).
+ */
 export function SonarAnalysedColumn(
   props: Readonly<{ data: SonarCommitData | null; active: boolean; dimmed: boolean; width: number }>,
 ) {
   const t = useT();
   const hoverTip = useHoverTip();
   const analysis = () => shownAnalysis(props.data);
-  const queued = () => props.data?.queued[0] ?? null;
+  const scans = () => props.data?.queued ?? [];
+  const analysing = () => scans().some(scan => scan.startedAt !== null);
   // A scan in Sonar's queue comes first, also for a commit analysed before (scanned again): its result is still to come.
   const label = () => {
-    if (queued()) return "queued";
+    if (analysing()) return "analysing";
+    if (scans().length > 0) return "queued";
     const shown = analysis();
     return shown ? formatRelativeDate(shown.date) : UNCOMMITTED_PLACEHOLDER;
   };
@@ -175,7 +190,11 @@ export function SonarAnalysedColumn(
       {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
       {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
       <text
-        fg={providerTextColor(t(), props.active, props.dimmed)}
+        fg={
+          analysing() && !props.dimmed
+            ? statusColor(t(), "running")
+            : providerTextColor(t(), props.active, props.dimmed)
+        }
         wrapMode="none"
         truncate
         onMouseOver={(event: MouseEvent) => hoverTip(event.target, tip())}

@@ -8,15 +8,16 @@
    GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     Group by                                      [severity]
    Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29     Enter vulnerability filter…                            4
-   Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
-   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27     ▾ CRITICAL                                             1
-   GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01     └─ ▸ CVE-2022-23540                                9.1 ●
-   Jenkins      main                    ✓ main #42 passed                                                                  3447db9  09:00     ▾ HIGH                                                 3
-   OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                       64ddc8a  09:00     ├─ ▸ CVE-2026-10001                                8.2 ●
-   GitHub       docs/readme             ✓ PR #122 merged · docs: rewrite the README for the new cart flow                  3447db9  09:00     ├─ ▸ CVE-2020-8203                                 7.5 ●
-   OpenShift    main                    ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                     64ddc8a  08:59     └─ ▸ CVE-2024-4068                                 7.5 ●
-   GitHub       main                    ✓ CI #813 passed                                                                   3447db9  08:55     · MEDIUM                                               0
-   Sonar        dev                     ✓ shop quality gate passed                                                         e6209dd  08:50     · LOW                                                  0
+   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29
+   Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28     ▾ CRITICAL                                             1
+   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27     └─ ▸ CVE-2022-23540                                9.1 ●
+   GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01     ▾ HIGH                                                 3
+   Jenkins      main                    ✓ main #42 passed                                                                  3447db9  09:00     ├─ ▸ CVE-2026-10001                                8.2 ●
+   OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                       64ddc8a  09:00     ├─ ▸ CVE-2020-8203                                 7.5 ●
+   GitHub       docs/readme             ✓ PR #122 merged · docs: rewrite the README for the new cart flow                  3447db9  09:00     └─ ▸ CVE-2024-4068                                 7.5 ●
+   OpenShift    main                    ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                     64ddc8a  08:59     · MEDIUM                                               0
+   GitHub       main                    ✓ CI #813 passed                                                                   3447db9  08:55     · LOW                                                  0
+   Sonar        dev                     ✓ shop quality gate passed                                                         e6209dd  08:50
    GitHub       dev                     ○ CI #811 cancelled                                                                e6209dd  08:44
    Jenkins      dev                     ○ dev #6 aborted                                                                   e6209dd  08:43
    OpenShift    main                    ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                               64ddc8a  08:42
@@ -34,12 +35,11 @@
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                          69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
-   GitHub       experiment/graph-la…    ○ PR #116 closed · experiment: compare both graph layouts                          1b1b130  05:30
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   57 events
+  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
 
                                                                        tab Git · enter show in Snyk · → details · r refresh · ↑/↓ navigate           ● upgrade  ● override  ● no fix  ! mature exploit
@@ -55,6 +55,7 @@
    GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
    Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29     └─ ▸ CI #814                                  just now ●
+   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -81,12 +82,11 @@
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                          69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
-   GitHub       experiment/graph-la…    ○ PR #116 closed · experiment: compare both graph layouts                          1b1b130  05:30
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   57 events
+  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
 
                                                             tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
@@ -102,6 +102,7 @@
    GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
    Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29     └─ ▸ CI #814                                  just now ●
+   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -128,12 +129,11 @@
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                          69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
-   GitHub       experiment/graph-la…    ○ PR #116 closed · experiment: compare both graph layouts                          1b1b130  05:30
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   57 events
+  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
 
                                                               tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
@@ -149,6 +149,7 @@
    GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
    Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29     └─ ▸ CI #814                                  just now ●
+   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -175,12 +176,11 @@
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                          69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
-   GitHub       experiment/graph-la…    ○ PR #116 closed · experiment: compare both graph layouts                          1b1b130  05:30
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   57 events
+  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
 
                                                               tab Git · enter view log · o open · esc back · ←/→ switch tab · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
@@ -196,6 +196,7 @@
    GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
    Sonar        dev                     ● shop queued in Sonar                                                             bf08113  09:29     └─ ▸ CI #814                                  just now ●
+   Sonar        main                    ● shop analysing in Sonar                                                          917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -222,12 +223,11 @@
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                          69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
-   GitHub       experiment/graph-la…    ○ PR #116 closed · experiment: compare both graph layouts                          1b1b130  05:30
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   57 events
+  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
 
                                                             tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled

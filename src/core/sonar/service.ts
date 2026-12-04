@@ -58,6 +58,8 @@ export interface SonarQueueTask {
   /** A pull request's scan: no branch of the graph's. */
   pullRequest: boolean;
   submittedAt: string;
+  /** When Sonar started processing it; null while it waits its turn. */
+  startedAt: string | null;
 }
 
 /** What an analysis measured, and how its gate ended, as the measures' history has it. */
@@ -445,7 +447,17 @@ export function createSonarService(ports: SonarServicePorts) {
         const branch = graphName(sonarBranch, shown);
         const sha = queuedCommit(app.graphRows(), branch, task.submittedAt);
         return sha
-          ? [{ id: task.id, project: project.key, projectName: name, branch, submittedAt: task.submittedAt, sha }]
+          ? [
+              {
+                id: task.id,
+                project: project.key,
+                projectName: name,
+                branch,
+                submittedAt: task.submittedAt,
+                startedAt: task.startedAt,
+                sha,
+              },
+            ]
           : [];
       });
     }

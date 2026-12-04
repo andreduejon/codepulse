@@ -8,13 +8,14 @@
    GitHub       dev                     ● De                                                                                                   bf08113  09:30
    GitHub       dev                     ● CI     ──────────────────────────────────────────────────────────────                                bf08113  09:30
    Sonar        dev                     ● sh           Actions             Pull requests             Info                                      bf08113  09:29
-   Jenkins      dev                     ● de     ──────────────────────────────────────────────────────────────                                bf08113  09:28
-   OpenShift    dev                     ✓ bu     Show in GitHub                                                                                bf08113  09:27
-   GitHub       main                    ✓ De     Reload commit                                                                                 3447db9  09:01
-   Jenkins      main                    ✓ ma     total workflow runs                                          2                                3447db9  09:00
-   OpenShift    main                    ! Ba     ├─ ▾ Deploy preview #78                             just now ●                                64ddc8a  09:00
-   GitHub       docs/readme             ✓ PR     │  └─ deploy                                                 ●                                3447db9  09:00
-   OpenShift    main                    ! Un     └─ ▸ CI #814                                        just now ●                                64ddc8a  08:59
+   Sonar        main                    ● sh     ──────────────────────────────────────────────────────────────                                917f7b3  09:29
+   Jenkins      dev                     ● de     Show in GitHub                                                                                bf08113  09:28
+   OpenShift    dev                     ✓ bu     Reload commit                                                                                 bf08113  09:27
+   GitHub       main                    ✓ De     total workflow runs                                          2                                3447db9  09:01
+   Jenkins      main                    ✓ ma     ├─ ▾ Deploy preview #78                             just now ●                                3447db9  09:00
+   OpenShift    main                    ! Ba     │  └─ deploy                                                 ●                                64ddc8a  09:00
+   GitHub       docs/readme             ✓ PR     └─ ▸ CI #814                                        just now ●                                3447db9  09:00
+   OpenShift    main                    ! Un                                                                                                   64ddc8a  08:59
    GitHub       main                    ✓ CI                                                                                                   3447db9  08:55
    Sonar        dev                     ✓ sh                                                                                                   e6209dd  08:50
    GitHub       dev                     ○ CI                                                                                                   e6209dd  08:44
@@ -34,12 +35,11 @@
    GitHub       feature/dark-mode       ◀ PR                                                                                                   69ddc1f  06:30
    OpenShift    main                    ! Bu                                                                                                   64ddc8a  06:15
    OpenShift    main                    ! Fa                                                                                                   64ddc8a  06:12
-   GitHub       experiment/graph-la…    ○ PR                                                                                                   1b1b130  05:30
 
   │                                                       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
   │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                    s show in GitHub · o open · ↑/↓ navigate
-  │   customer-notification-service   shop                                                                             OpenShift   Snyk   Sonar   57 events
+  │   customer-notification-service   shop                                                                             OpenShift   Snyk   Sonar   58 events
   │
 
                                                                                   tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate
@@ -55,6 +55,7 @@
    GitHub       dev                     ● Deploy preview #78 running                                                                           bf08113  09:30
    GitHub       dev                     ● CI #814 running                                                                                      bf08113  09:30
    Sonar        dev                     ● shop queued in Sonar                                                                                 bf08113  09:29
+   Sonar        main                    ● shop analysing in Sonar                                                                              917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                                       bf08113  09:28
    OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                                               bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                                             3447db9  09:01
@@ -81,12 +82,11 @@
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                                              69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                                          64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                            64ddc8a  06:12
-   GitHub       experiment/graph-la…    ○ PR #116 closed · experiment: compare both graph layouts                                              1b1b130  05:30
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                            most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                         Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   57 events
+  │   customer-notification-service   shop   shop-web                                         Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
 
                                                                                                    tab Git · enter details · o open · r refresh · ↑/↓ navigate

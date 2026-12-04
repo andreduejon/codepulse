@@ -222,7 +222,7 @@ export function sonarAnswer(url: URL, state: DemoState, phase: Phase, empty: boo
       };
     }
     case "ce/component":
-      // dev's newest commit went to Sonar a few minutes ago: Sonar hasn't processed it yet.
+      // dev's newest commit went to Sonar a few minutes ago: it waits its turn. main's (no branch named) is being analysed.
       return {
         queue:
           empty || known !== SONAR_PROJECT
@@ -234,6 +234,14 @@ export function sonarAnswer(url: URL, state: DemoState, phase: Phase, empty: boo
                   status: "PENDING",
                   branch: "dev",
                   submittedAt: sonarDate(started - MIN),
+                },
+                // main's README change came yesterday; Sonar took it up a minute ago, a couple of minutes' work.
+                {
+                  id: "AZ-task-main-41",
+                  type: "REPORT",
+                  status: "IN_PROGRESS",
+                  submittedAt: sonarDate(started - 20 * 60 * MIN),
+                  startedAt: sonarDate(started - MIN),
                 },
               ],
       };

@@ -107,6 +107,11 @@ export interface SonarQueuedScan {
   /** Decoded, as Git has it. */
   branch: string;
   submittedAt: string;
+  /**
+   * When Sonar started processing it (analysing, a couple of minutes); null while it waits its turn in the queue
+   * (queued, which can be hours).
+   */
+  startedAt: string | null;
   /** The commit it is taken to be of: the branch's newest commit from before it came. */
   sha: string;
 }
