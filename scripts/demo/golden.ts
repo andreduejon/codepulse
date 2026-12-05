@@ -21,7 +21,28 @@ interface GoldenPlay {
 const WIDE = ["--size", "200x45"];
 const COMPACT = ["--size", "160x45"];
 
+/**
+ * The play the demo's end-to-end test runs on every OS (`demo.test.ts`): once, against these kept screens, so the same
+ * screens every run and on every machine is one check. Each detail is waited for, not expected at once: its row can
+ * show a frame before it does (Linux ARM64 did).
+ */
+export const END_TO_END_PLAY = [
+  "j j enter",
+  'tab wait:"CI #812" wait:"attempt 2" shot:actions',
+  "tab wait:Unit wait:aborted shot:jenkins",
+  "esc g tab enter wait:pull9 advance sleep:400 shot:openshift",
+  // A followed log: its lines are dated by their number, so they come out the same every run too.
+  "click:shop-api-7d9f8-r2m4p shot:log",
+].join("\n");
+
 export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
+  {
+    name: "end-to-end",
+    covers:
+      "the end-to-end test's play: GitHub's and Jenkins's runs, an OpenShift rollout failing once the world moves on, " +
+      "a followed log",
+    args: [...COMPACT, "--play", END_TO_END_PLAY],
+  },
   {
     name: "graph-wide",
     covers: "graph selection, the side panel's tabs and files, the diff dialog and back",
@@ -369,6 +390,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
 const here = import.meta.dir;
 const repoRoot = join(here, "..", "..");
 const goldenDir = join(here, "golden");
+
+/** The screens a golden play keeps, as written by `--update`. */
+export const keptScreens = (name: string): string => readFileSync(join(goldenDir, `${name}.txt`), "utf8");
 
 async function playOnce(play: GoldenPlay): Promise<{ code: number; stdout: string; stderr: string }> {
   const child = Bun.spawn([process.execPath, join(here, "run.ts"), ...play.args], {

@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { waitFor } from "../../src/testing/wait";
+import { END_TO_END_PLAY, keptScreens, screenDifferences, withoutDemoFolder } from "./golden";
 import { parseDemoOptions } from "./options";
 import { buildWorld, installFakeCli } from "./world";
 
@@ -71,22 +72,13 @@ function contents(root: string): string[] {
   );
 }
 
-// Each detail is waited for, not expected at once: its row can show a frame before it does (Linux ARM64 did).
-const PLAY = [
-  "j j enter",
-  'tab wait:"CI #812" wait:"attempt 2" shot:actions',
-  "tab wait:Unit wait:aborted shot:jenkins",
-  "esc g tab enter wait:pull9 advance sleep:400 shot:openshift",
-  // A followed log: its lines are dated by their number, so they come out the same every run too.
-  "click:shop-api-7d9f8-r2m4p shot:log",
-].join("\n");
-
 describe("bun run demo --play", () => {
   test(
-    "plays the steps, prints the same screens every run, and writes nothing outside its folder",
+    "plays the steps, prints the screens kept for it (the same every run, on every OS), and writes nothing outside its folder",
     async () => {
       const user = userEnv("same");
-      const first = await demo(["--play", PLAY], user.env);
+      // Once: the kept screens (`bun run demo:golden --update` writes them) are what a second run would compare with.
+      const first = await demo(["--size", "160x45", "--play", END_TO_END_PLAY], user.env);
       played(first);
       expect(first.stderr).not.toContain("error");
       const shots = first.stdout.match(/^=== shot \d+: \w+ \(160x45\) ===$/gm);
@@ -100,15 +92,12 @@ describe("bun run demo --play", () => {
       const openshift = first.stdout.slice(first.stdout.indexOf("=== shot 3"), first.stdout.indexOf("=== shot 4"));
       expect(openshift).toMatch(/shop-api-7d9f8-pull9\s+✗/);
       expect(first.stdout.slice(first.stdout.indexOf("=== shot 4"))).toMatch(/RequestLog/);
-
-      const second = await demo(["--play", PLAY], user.env);
-      played(second);
-      expect(second.stdout).toBe(first.stdout);
+      expect(screenDifferences(keptScreens("end-to-end"), withoutDemoFolder(first.stdout))).toEqual([]);
 
       expect(contents(user.home)).toEqual([]);
       expect(contents(user.temp)).toEqual([]);
     },
-    { timeout: 180_000 },
+    { timeout: 120_000 },
   );
 
   test(

@@ -120,8 +120,12 @@ async function until(done: () => boolean) {
   await settle();
 }
 
-/** Before checking that nothing more happened (no request): a fixed time, as long as the app had before. */
-const quiet = () => pause(500);
+/**
+ * Before checking that nothing more happened (no request): a fixed time. What does happen (a fetch, its data) shows
+ * within about 12 ms here (measured over every `until` of the contract), so 150 ms leaves room for a runner ten times
+ * slower, and the contract's fifty-odd checks don't wait half a second each.
+ */
+const quiet = () => pause(150);
 
 let repoCount = 0;
 
