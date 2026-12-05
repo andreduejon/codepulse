@@ -68,9 +68,10 @@ export function statusCountChipsWidth(counts: GraphStatusCounts | undefined): nu
 }
 
 /**
- * A provider graph column of count chips. Dimmed rows (search, path, ancestry) mute the chips like the
- * Git columns; on the selected row they stay as they are (its highlight marks it, as it does the branch badges'). No chips shows the placeholder. Under the mouse a chip's tooltip says
- * what it counts, in words, as a chip in its color; the `…` of chips that didn't fit lists them, as a `+N` does.
+ * A provider graph column of count chips. Dimmed rows (search, path, ancestry) mute the chips like the Git columns. On
+ * the selected row they stay as they are: its highlight marks it, as it does the branch badges'. No chips shows the
+ * placeholder. Under the mouse a chip's tooltip says what it counts, in words, as a chip in its color; the `…` of chips
+ * that didn't fit lists them, as a `+N` does.
  */
 export function StatusChips(
   props: Readonly<{

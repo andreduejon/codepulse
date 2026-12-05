@@ -18,7 +18,7 @@ export const SONAR_GATE_LEGEND: LegendItem[] = [
 export const SONAR_QUEUED_LEGEND: LegendItem[] = [[[["●", theme => theme.foregroundMuted]], "queued"]];
 
 /** A scan Sonar has started on: running, as a CI run is. */
-export const SONAR_ANALYSING_LEGEND: LegendItem[] = [[[["●", theme => statusColor(theme, "running")]], "running"]];
+export const SONAR_RUNNING_LEGEND: LegendItem[] = [[[["●", theme => statusColor(theme, "running")]], "running"]];
 
 /** An issue's triangle in its severity's color, worst first: a blocker in Snyk's critical. */
 export const SONAR_ISSUES_LEGEND: LegendItem[] = SONAR_SEVERITIES.map(severity => [
@@ -26,7 +26,7 @@ export const SONAR_ISSUES_LEGEND: LegendItem[] = SONAR_SEVERITIES.map(severity =
   severity,
 ]);
 
-/** Its events on the Dashboard: how the gate ended, or a scan still waiting in Sonar's queue. */
+/** Its events on the Dashboard: how the gate ended, or a scan still to come, queued or running in Sonar. */
 export const SONAR_EVENTS_LEGEND: LegendItem[] = [
   [[["✓", theme => theme.success]], "gate passed"],
   [[["✗", theme => theme.error]], "gate failed"],

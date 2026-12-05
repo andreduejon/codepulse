@@ -87,7 +87,6 @@ function OpenShiftChipsColumn(
     chips: StatusChip[];
     /** The tab a click on them opens. */
     opens: () => string | undefined;
-    active: boolean;
     dimmed: boolean;
     width: number;
     paddingRight: number;
@@ -125,7 +124,8 @@ export function OpenShiftColumnHeaders(props: Readonly<{ first: number; second: 
 
 /**
  * OpenShift's columns, named as its detail tabs: Resources (what the cluster has of the commit now, then muted what
- * only the cache has) and Events (its failures, the warnings the cluster still reports, the Normal events it lists now, then muted
+ * only the cache has) and Events (its failures, the warnings the cluster still reports, the Normal events it lists now,
+ * then muted
  * the cached ones); and its
  * namespaces' names.
  */
@@ -150,7 +150,6 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
         <OpenShiftChipsColumn
           chips={resourceChips(t(), props.badge)}
           opens={() => props.opens()[0]}
-          active={props.active}
           dimmed={props.dimmed}
           width={props.widths.first}
           paddingRight={FIRST_COLUMN_PADDING}
@@ -158,7 +157,6 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
         <OpenShiftChipsColumn
           chips={eventChips(t(), props.badge)}
           opens={() => props.opens()[1]}
-          active={props.active}
           dimmed={props.dimmed}
           width={props.widths.second}
           paddingRight={0}

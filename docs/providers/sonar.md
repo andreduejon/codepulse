@@ -72,9 +72,11 @@ what codepulse has read, for as many commits as Cache count, so a commit
 analysed earlier that day keeps its analysis here. What changed since the
 analysis before compares with the one just before, also one only the cache
 still has. Only the configured projects' analyses on the configured server
-show from the cache: a project forgotten goes with its badges. An analysis a
-codepulse that read less of it (before a measure was added) kept is read again
-from Sonar, while Sonar still has it.
+show from the cache: a project forgotten goes with its badges. An analysis an
+earlier codepulse kept without its build string stays, with its kept issues,
+and gets the build once its branch is listed again. One kept before a measure
+was added is read again from Sonar, while Sonar still has it: what Sonar no
+longer has goes, its kept issues too.
 
 ## The Sonar view
 
@@ -91,8 +93,9 @@ from Sonar, while Sonar still has it.
 - **Last analysis**: when the commit was last analysed, `queued` while its scan
   waits in Sonar's queue, or `running` (in the running color) while Sonar
   processes it. Under the mouse, the full date, and each scan in the queue (two
-  pushes before Sonar caught up are two), with its project, branch and since
-  when it waits or is analysed.
+  pushes before Sonar caught up are two), with since when it waits or is
+  analysed, and, when several, each named by its branch (its project in front
+  with several projects, then also for one scan alone).
 
 A commit analysed by several projects shows the failed one first, else the
 newest.
@@ -100,12 +103,14 @@ newest.
 ## Quality tab
 
 A tree, as a CI tab's builds: **Reload commit**, **Copy analysis as JSON**, a
-summary row (`total analyses 2`), then on its branch below it each scan in
+summary row (`total analyses 2`: every analysis of the commit, the earlier ones
+too, not a scan still to come), then on its branch below it each scan in
 Sonar's queue (`queued 3h ago ●` grey while it waits, `running 1m ago ●` blue
 once Sonar has started on it) and each project's and branch's newest analysis
 of the commit, with when it was analysed and how its gate ended as its mark on
 the right (`1h ago ✗`). A row is named by its branch, as a CI run (`main`), with
-its project in front when Menu → Providers has several projects (`web · main`).
+its project in front when Menu → Providers has several projects, or the commit
+has analyses of several (`web · main`).
 
 - **Build**, when the pipeline that scanned it named one: the scanner's
   `sonar.buildString` as the pipeline sent it, whatever its CI (a Jenkins job
@@ -120,10 +125,12 @@ its project in front when Menu → Providers has several projects (`web · main`
   count moved since the branch's analysis before is in the graph's badges, under
   the mouse, and Copy analysis as JSON has the values before.
 - **Earlier analyses of this commit**, closed: the commit analysed again (a
-  scan run twice, a gate changed), each with its mark.
+  scan run twice, a gate changed), each with its mark, and its build muted
+  after its date when its pipeline named one.
 
-Copy analysis as JSON copies the commit's analyses, their conditions,
-their measures and the ones before, for a reader or an LLM. `o` on an analysis
+Copy analysis as JSON copies the commit's analyses, their builds, their
+conditions, their measures and the ones before, and each scan still to come,
+queued or running and since when, for a reader or an LLM. `o` on an analysis
 opens it on the server. Opened from a Dashboard event, the tab starts on its
 analysis or queued scan (an earlier analysis's folded node opens), once: the
 cursor is then the user's.
@@ -137,7 +144,8 @@ server), the row is muted and the cursor passes it, as the other providers'.
 
 Shaped as Snyk's Vulnerabilities: **Reload commit**, **Copy issues as JSON**,
 **Group by** (severity, quality, file) and a filter, then the open issues of
-each analysis (each project's node of its own when the commit has several).
+each analysis (a node of its own for each when the commit has several, named
+as in the Quality tab).
 
 - **By severity**, worst first: each severity in its color with its count. **By
   quality**: Security, Reliability, Maintainability, each issue with its

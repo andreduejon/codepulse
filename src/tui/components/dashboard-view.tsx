@@ -23,7 +23,8 @@ import { useHoverTip } from "./hover-tip";
 const TIME_COL_WIDTH = 7;
 /**
  * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
- * the provider, the branch, what happened, then its commit and time. On the selected row the provider is its tab's badge
+ * the provider, the branch, what happened, then its commit and time. On the selected row the provider is its tab's
+ * badge
  * and the branch its badge in the graph (its lane's colour); on the others both are muted words. Only a problem (a
  * failure, a warning, a running build) keeps its colours on every row; a calm event is muted, its mark too, until it is
  * selected.
@@ -172,7 +173,8 @@ export function DashboardView(
               const selectable = () => row.kind === "event";
               const active = () => isSelected(index());
               const lit = () => active() || (isHovered(index()) && props.mouseEnabled?.() !== false);
-              // The selected row is in the dashboard's color and bold, as a provider view's is; marks keep their colors.
+              // The selected row is in the dashboard's color and bold (its rows are words, unlike a provider view's
+              // chips); marks keep their colors.
               const muted = () => (active() ? providerColors(t(), "dashboard", modules).bg : t().foregroundMuted);
               /** The selected row's text is bold: the Dashboard's rows are words, a whole row of them reads as one. */
               const strong = (text: string) => (active() ? <strong>{text}</strong> : text);

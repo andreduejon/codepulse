@@ -4,7 +4,7 @@ import type { SonarCommitData } from "../../../core/sonar/types";
 import { scopedMemory } from "../../components/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { SonarIssuesTab } from "./issues-tab";
-import { SONAR_ANALYSING_LEGEND, SONAR_GATE_LEGEND, SONAR_ISSUES_LEGEND, SONAR_QUEUED_LEGEND } from "./legend";
+import { SONAR_GATE_LEGEND, SONAR_ISSUES_LEGEND, SONAR_QUEUED_LEGEND, SONAR_RUNNING_LEGEND } from "./legend";
 import { SonarQualityGateTab } from "./quality-gate-tab";
 
 /** What Sonar hands the detail view; its Quality and Issues tabs share it. */
@@ -42,7 +42,7 @@ export const sonarQualityGateDetail = detailEntry<SonarDetailSource>({
     return [
       ...(data.analyses.length > 0 ? SONAR_GATE_LEGEND : []),
       ...(data.queued.some(scan => scan.startedAt === null) ? SONAR_QUEUED_LEGEND : []),
-      ...(data.queued.some(scan => scan.startedAt !== null) ? SONAR_ANALYSING_LEGEND : []),
+      ...(data.queued.some(scan => scan.startedAt !== null) ? SONAR_RUNNING_LEGEND : []),
     ];
   },
 });

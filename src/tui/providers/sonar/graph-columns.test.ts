@@ -60,4 +60,12 @@ test("the Last analysis column's tooltip names each scan waiting in Sonar's queu
       date,
     ),
   ).toBe("Running since 2026-12-03T09:15");
+  // With several projects, one scan alone says whose too.
+  expect(
+    analysedTip(
+      { sha: "a".repeat(40), analyses: [], queued: [scan("t1", "main", "2026-12-02T10:00:00+0000")] },
+      date,
+      2,
+    ),
+  ).toBe("shop · main queued since 2026-12-02T10:00");
 });

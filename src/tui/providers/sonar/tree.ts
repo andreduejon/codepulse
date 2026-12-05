@@ -1,7 +1,8 @@
 /**
- * A tree as Sonar's tabs draw it, the way the other tabs do: a top node with no branch (`▾ shop · main`), each child
- * under it with its branch (`├─ `, `└─ `) and the lines of the levels above (`│  `). A node with children is open or
- * closed (`▾`, `▸`); without, a leaf.
+ * A tree as Sonar's tabs draw it, the way the other tabs do: a top node with no branch (`▾ main`), each child under it
+ * with its branch (`├─ `, `└─ `) and the lines of the levels above (`│  `). A node with children is open or closed
+ * (`▾`, `▸`); without, a leaf. With `branchedTop`, the top nodes have a branch too, under a summary row above them, as
+ * a CI tab's builds.
  */
 
 export interface TreeNode<T> {
@@ -15,7 +16,10 @@ export interface TreeNode<T> {
 export interface TreeRow<T> {
   key: string;
   value: T;
-  /** What goes before its marker: the branches of its level and the ones above (`│  ├─ `); empty at the top. */
+  /**
+   * What goes before its marker: the branches of its level and the ones above (`│  ├─ `); at the top, empty unless
+   * `branchedTop`.
+   */
   prefix: string;
   /** Its children's open state: `true`, `false`, or `null` for a leaf. */
   open: boolean | null;

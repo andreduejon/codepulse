@@ -99,7 +99,7 @@ branch, GitHub runs and pull requests (opened, merged, closed), Jenkins builds, 
 scans, and Sonar analyses (how each gate ended, and scans queued or running in Sonar). A row reads by importance: the provider, the branch, what happened, then its commit and time. On the selected row
 the provider is its tab's badge and the branch its badge in the graph (its lane's color); on the others both are muted
 words, in the same place. Only what needs someone keeps its color on every row: a failure, a warning, something still running (`✗` `!` `●`
-`▲`). The rest (a passed run, a pull request opened or merged, a cancelled build, a commit) is muted, its mark too, until
+`▲`). The rest (a passed run, a pull request opened or merged, a cancelled build, a commit, a scan still waiting in Sonar's queue) is muted, its mark too, until
 it is selected. A build that is still running shows as running and turns into how it ended. The branch is the one the provider names (a GitHub run's, a Jenkins multibranch job's, an OpenShift
 build's Git ref), else the branch the commit was made on.
 
@@ -118,7 +118,7 @@ build's Git ref), else the branch the commit was made on.
   every provider. A failed fetch or scan shows in the message box: several share one box, with a line each. A provider
   that is turned off has no events there, also none it cached before.
 - The Dashboard's modes are where the graph's are, and decide what it lists: `most recent` (by time, the default),
-  `problems first` (each day's failures, warnings, builds still running and Snyk scans that found something or could
+  `problems first` (each day's failures, warnings, builds still running, not one still waiting in Sonar's queue, and Snyk scans that found something or could
   not scan everything first, then the rest) and `problems only` (nothing else). A click on one, or `p` for the next, switches; the mode is saved per repository.
 - Each provider has a badge in its color beside the event count. A click on it, or `:hide <provider>` and
   `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`, `sonar`), hides or shows that provider's events:

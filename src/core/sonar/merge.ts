@@ -15,8 +15,16 @@ import { sonarTime } from "./values";
 /**
  * The shape of what the cache keeps. Raised when codepulse starts reading something new of an analysis (a measure):
  * an entry of an older shape is not read, so its analyses are read again from Sonar instead of showing without it.
+ *
+ * Raising it costs what Sonar can't give again: the cache deletes an entry it can't read, and with it the issues kept
+ * for its analyses (Sonar keeps them only for a branch's newest) and the analyses Sonar has since dropped (one a day
+ * after a day). So a new field that may be missing is optional instead, filled in when its branch is listed again,
+ * and an older version whose entries are still whole stays readable (`READABLE_VERSIONS`).
  */
 export const SONAR_CACHE_VERSION = 4;
+
+/** Versions read as they are: 3 lacks only each analysis's `build`, filled in when its branch is listed again. */
+const READABLE_VERSIONS = new Set([3, SONAR_CACHE_VERSION]);
 
 export interface SonarCacheEntry {
   version: number;
@@ -102,7 +110,8 @@ export function isSonarAnalysis(value: unknown): value is SonarAnalysis {
 export function isSonarCacheEntry(value: unknown): value is SonarCacheEntry {
   return (
     isRecord(value) &&
-    value.version === SONAR_CACHE_VERSION &&
+    typeof value.version === "number" &&
+    READABLE_VERSIONS.has(value.version) &&
     typeof value.sha === "string" &&
     Array.isArray(value.analyses) &&
     value.analyses.every(isSonarAnalysis)

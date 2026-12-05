@@ -71,7 +71,9 @@ export interface SonarHistoryPoint {
   gate: SonarGate | null;
 }
 
-/** Sonar's API: the requests the service makes. Each throws on failure, a `ProviderAuthError` for refused credentials. */
+/**
+ * Sonar's API: the requests the service makes. Each throws on failure, a `ProviderAuthError` for refused credentials.
+ */
 export interface SonarApiPort {
   branches: (server: string, token: string, project: string, signal?: AbortSignal) => Promise<SonarBranchInfo[]>;
   /** A branch's newest analyses, newest first. */
@@ -130,7 +132,10 @@ export interface SonarCachePort {
   ) => Promise<number>;
 }
 
-/** What the app gives the provider from outside: its API, a cache with a limit, and the token in an environment variable. */
+/**
+ * What the app gives the provider from outside: its API, a cache with a limit, and the token in an environment
+ * variable.
+ */
 export interface SonarAdapters {
   api: SonarApiPort;
   cache: (maxEntries: ProviderCacheLimit) => SonarCachePort;
@@ -207,7 +212,9 @@ export function createSonarService(ports: SonarServicePorts) {
   const queuedByProject = new Map<string, SonarQueuedScan[]>();
   const queued = () => [...queuedByProject.values()].flat();
   const commitData = new Map<string, SonarCommitData>();
-  /** Each branch's newest analysis date when it was last read (`project\0branch`): an unchanged one isn't read again. */
+  /**
+   * Each branch's newest analysis date when it was last read (`project\0branch`): an unchanged one isn't read again.
+   */
   const branchRead = new Map<string, string | null>();
   /**
    * Every branch Sonar listed this session, shown or not, with its newest analysis's date (`project\0branch`), and the
@@ -279,7 +286,10 @@ export function createSonarService(ports: SonarServicePorts) {
     ports.onDataChange();
   }
 
-  /** One branch read whole: its new analyses, and its newest analysis's date and key (an unchanged one isn't read again). */
+  /**
+   * One branch read whole: its new analyses, and its newest analysis's date and key (an unchanged one isn't read
+   * again).
+   */
   interface BranchRead {
     id: string;
     date: string | null;
@@ -335,6 +345,11 @@ export function createSonarService(ports: SonarServicePorts) {
     const listed = await ports.api.analyses(server, token, project, branch.name, config.fetchDepth + 1, signal);
     const window = listed.slice(0, config.fetchDepth);
     const read: BranchRead = { id, date: branch.analysisDate, latest: listed[0]?.key ?? null, fresh: [] };
+    // A held analysis without the build its pipeline named (kept before codepulse read it) gets it: it is saved again.
+    for (const ref of window) {
+      const held = analyses.get(ref.key);
+      if (held && held.build === undefined && ref.build) read.fresh.push({ ...held, build: ref.build });
+    }
     // Only an analysis of a whole commit hash maps to a commit (a scanner may pass a short one, or none).
     const wanted = window.filter(ref => ref.revision && EXACT_SHA.test(ref.revision) && !analyses.has(ref.key));
     if (wanted.length === 0) return read;
@@ -803,7 +818,8 @@ export function createSonarService(ports: SonarServicePorts) {
   }
 
   /**
-   * Whether the analysis is its branch's newest, as Sonar last listed the project's branches (every fetch, and after each
+   * Whether the analysis is its branch's newest, as Sonar last listed the project's branches (every fetch, and after
+   * each
    * issue read): its date is the branch's newest analysis's. Not when Sonar no longer lists the branch. Null before the
    * project was listed this session.
    */

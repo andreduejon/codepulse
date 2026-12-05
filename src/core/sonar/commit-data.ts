@@ -43,7 +43,9 @@ export function sonarRunName(run: { projectName: string; branch: string | null }
   return severalProjects ? `${run.projectName} · ${run.branch}` : run.branch;
 }
 
-/** The open issues of each software quality (and the hotspots to review) the badges count: only those Sonar measured. */
+/**
+ * The open issues of each software quality (and the hotspots to review) the badges count: only those Sonar measured.
+ */
 export function sonarBadgeCounts(analysis: SonarAnalysis | null): Record<string, number> {
   return Object.fromEntries(
     Object.entries(analysis?.measures.issues ?? {}).filter(

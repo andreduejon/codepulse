@@ -1,9 +1,11 @@
 /**
  * The Sonar view's columns: a commit's quality as badges (its gate's mark, then each software quality's open issues
  * and the hotspots to review, `S0 R16 M80 H3`, each in its rating's color) and its last analysis, or that its scan
- * waits in Sonar's queue. Under the mouse a badge says its rating and its count in words.
+ * waits in Sonar's queue (queued) or Sonar runs it (running). Under the mouse a badge says its rating and its count in
+ * words.
  */
-import type { MouseEvent } from "@opentui/core";
+import type { MouseEvent, Renderable } from "@opentui/core";
+import { createEffect } from "solid-js";
 import type { GraphBadge } from "../../../core/provider-model";
 import { hasSeveralProjects, shownAnalysis, sonarRunName } from "../../../core/sonar/commit-data";
 import { SONAR_ID } from "../../../core/sonar/id";
@@ -38,7 +40,10 @@ const moved = (now: number | undefined, before: number | undefined) => {
   return now > before ? `${now - before} more than before` : `${before - now} fewer than before`;
 };
 
-/** A badge's line in its tooltip: its rating, its count and how that moved (`rated C · 11 open issues · 2 more than before`). */
+/**
+ * A badge's line in its tooltip: its rating, its count and how that moved (`rated C · 11 open issues · 2 more than
+ * before`).
+ */
 export function ratingDetail(analysis: SonarAnalysis, kind: SonarRatingKind): string {
   const rating = analysis.measures.ratings[kind];
   const count = analysis.measures.issues[kind];
@@ -117,7 +122,6 @@ export function qualityChips(theme: Theme, analysis: SonarAnalysis): StatusChip[
 export function SonarQualityColumn(
   props: Readonly<{
     data: SonarCommitData | null;
-    active: boolean;
     dimmed: boolean;
     width: number;
     opens?: () => string | undefined;
@@ -138,7 +142,8 @@ export function SonarQualityColumn(
 
 /**
  * The Last analysis column's tooltip: each scan waiting in the queue on its own line (two pushes before Sonar caught
- * up, a build run again), then when the commit was last analysed. Null without either.
+ * up, a build run again), named by its branch (its project in front with several projects; one alone only then),
+ * then when the commit was last analysed. Null without either.
  */
 export function analysedTip(
   data: SonarCommitData | null,
@@ -153,8 +158,10 @@ export function analysedTip(
   const several = hasSeveralProjects(data, projectCount);
   const one = scans[0];
   if (scans.length === 1 && one) {
+    // With several projects, which one's (`api · main queued since …`, its name as written); else `Queued since …`.
     const words = state(one);
-    return [`${words.charAt(0).toUpperCase()}${words.slice(1)}`, ...last].join("\n");
+    const line = several ? `${sonarRunName(one, true)} ${words}` : `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+    return [line, ...last].join("\n");
   }
   if (scans.length > 1)
     return [
@@ -183,7 +190,8 @@ export function SonarAnalysedColumn(
   const analysis = () => shownAnalysis(props.data);
   const scans = () => props.data?.queued ?? [];
   const running = () => scans().some(scan => scan.startedAt !== null);
-  // A scan in Sonar's queue comes first, also for a commit analysed before (scanned again): its result is still to come.
+  // A scan in Sonar's queue comes first, also for a commit analysed before (scanned again): its result is still to
+  // come.
   const label = () => {
     if (running()) return "running";
     if (scans().length > 0) return "queued";
@@ -194,6 +202,13 @@ export function SonarAnalysedColumn(
     const text = analysedTip(props.data, formatDateTime, props.projectCount);
     return text ? { text } : null;
   };
+  // The text under the mouse, while it is: its tooltip follows what it says (a scan Sonar starts on, a refresh), as the
+  // label does. A plain variable: the mouse is no state to draw from.
+  let hovered: Renderable | null = null;
+  createEffect(() => {
+    const content = tip();
+    if (hovered) hoverTip(hovered, content);
+  });
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
       {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
@@ -204,8 +219,14 @@ export function SonarAnalysedColumn(
         }
         wrapMode="none"
         truncate
-        onMouseOver={(event: MouseEvent) => hoverTip(event.target, tip())}
-        onMouseOut={() => hoverTip(null)}
+        onMouseOver={(event: MouseEvent) => {
+          hovered = event.target;
+          hoverTip(event.target, tip());
+        }}
+        onMouseOut={() => {
+          hovered = null;
+          hoverTip(null);
+        }}
       >
         {label()}
       </text>
@@ -244,7 +265,6 @@ export function sonarGraphColumns(sonar: {
         <SonarQualityColumn
           data={sonar.getCommitData(props.sha)}
           opens={() => props.opens()[0]}
-          active={props.active}
           dimmed={props.dimmed}
           width={props.widths.first}
         />

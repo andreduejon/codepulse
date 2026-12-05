@@ -204,11 +204,43 @@ test("each analysis is its commit's: its gate, ratings, coverage and what change
   expect(h.saved.get(PARENT)?.analyses.map(analysis => analysis.key)).toEqual(["an-parent"]);
   expect(h.saved.get(PARENT)?.version).toBe(SONAR_CACHE_VERSION);
   expect(isSonarCacheEntry(h.saved.get(PARENT))).toBe(true);
-  // An entry of an older shape is not read: its analyses are read again, with what codepulse reads now.
-  expect(isSonarCacheEntry({ ...h.saved.get(PARENT), version: SONAR_CACHE_VERSION - 1 })).toBe(false);
+  // Version 3 lacks only the build, filled in later: it is read. One older is not, its analyses read again.
+  expect(isSonarCacheEntry({ ...h.saved.get(PARENT), version: 3 })).toBe(true);
+  expect(isSonarCacheEntry({ ...h.saved.get(PARENT), version: 2 })).toBe(false);
   const { version: _version, ...unversioned } = h.saved.get(PARENT) ?? {};
   expect(isSonarCacheEntry(unversioned)).toBe(false);
   expect(h.app.status.kind).toBe("idle");
+});
+
+test("the build its pipeline named: read with a new analysis, and filled in on one kept before codepulse read it, its issues kept", async () => {
+  const h = harness();
+  // Kept by a codepulse that didn't read builds (cache version 3), with its issues: Sonar has none for it any more.
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  const kept = h.saved.get(OLD) as SonarCacheEntry;
+  h.saved.set(OLD, { ...kept, version: 3 });
+  h.savedIssues.set(`${OLD}:an-old`, { issues: [], total: 4 });
+  const [newest, older] = h.sonar.analyses.develop as SonarAnalysisRef[];
+  h.sonar.analyses.develop = [
+    { ...(newest as SonarAnalysisRef), build: "jenkins-shop-develop-46" },
+    { ...(older as SonarAnalysisRef), build: "1.4.2" },
+  ];
+  // A new session: what the cache holds, then Sonar's list.
+  const next = harness();
+  for (const [sha, entry] of h.saved) next.saved.set(sha, entry);
+  for (const [key, issues] of h.savedIssues) next.savedIssues.set(key, issues);
+  next.sonar.analyses = h.sonar.analyses;
+  next.saved.delete(PARENT);
+  await next.lifecycle.fetchInitial(undefined, undefined, true);
+  // A new one gets it as it is read; the kept one gets it too, its entry saved again in the current shape.
+  expect(next.service.getCommitData(PARENT)?.analyses[0]?.build).toBe("jenkins-shop-develop-46");
+  expect(next.service.getCommitData(OLD)?.analyses[0]?.build).toBe("1.4.2");
+  expect(next.saved.get(OLD)).toMatchObject({
+    version: SONAR_CACHE_VERSION,
+    analyses: [{ key: "an-old", build: "1.4.2" }],
+  });
+  expect(next.savedIssues.get(`${OLD}:an-old`)?.total).toBe(4);
+  // Nothing else of the kept one is asked again: no gate, no measures.
+  expect(next.api.gate.mock.calls.map(call => call[2])).not.toContain("an-old");
 });
 
 test("a branch without a new analysis isn't read again, and analyses read once aren't asked about again", async () => {
@@ -233,8 +265,15 @@ test("a scan waiting in Sonar's queue is the branch's newest commit from before 
   const h = harness();
   h.sonar.queue = [
     { id: "task-1", branch: "develop", pullRequest: false, submittedAt: "2026-12-02T12:30:00+0000", startedAt: null },
-    // Came before the tip was committed: the commit before it, queued again though analysed (Sonar's word).
-    { id: "task-2", branch: "develop", pullRequest: false, submittedAt: "2026-12-01T11:00:00+0000", startedAt: null },
+    // Came before the tip was committed: the commit before it, queued again though analysed (Sonar's word). Sonar
+    // has started on it: when, kept.
+    {
+      id: "task-2",
+      branch: "develop",
+      pullRequest: false,
+      submittedAt: "2026-12-01T11:00:00+0000",
+      startedAt: "2026-12-02T12:58:00+0000",
+    },
     // A pull request's: no branch the graph has.
     { id: "task-3", branch: null, pullRequest: true, submittedAt: "2026-12-02T12:30:00+0000", startedAt: null },
   ];
@@ -250,7 +289,9 @@ test("a scan waiting in Sonar's queue is the branch's newest commit from before 
       sha: TIP,
     },
   ]);
-  expect(h.service.getCommitData(PARENT)?.queued.map(scan => scan.id)).toEqual(["task-2"]);
+  expect(h.service.getCommitData(PARENT)?.queued.map(scan => [scan.id, scan.startedAt])).toEqual([
+    ["task-2", "2026-12-02T12:58:00+0000"],
+  ]);
   expect(h.app.badges.get(TIP)?.badge).toBe("running");
   expect(h.service.held().queued).toHaveLength(2);
   // Processed: the queue empties, the analysis takes its place.

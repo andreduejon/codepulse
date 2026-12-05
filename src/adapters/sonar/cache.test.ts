@@ -48,6 +48,31 @@ const issues: SonarIssues = {
   counts: { low: 2 },
 };
 
+test("an entry kept by an older codepulse that is still whole (version 3, no build) is read, its issues with it", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "codepulse-sonar-cache-")));
+  roots.push(root);
+  const repo = join(root, "repo");
+  await mkdir(repo);
+  const cache = new SonarCache({ root: join(root, "cache"), maxEntries: 10 });
+  await cache.write(repo, { version: 3, sha: sha(1), analyses: [analysis("an-1", sha(1))] });
+  await cache.writeIssues(repo, sha(1), "an-1", issues);
+  // Read as a fetch reads it: an entry it can't read would be deleted, its issues with it.
+  expect((await cache.read(repo, sha(1)))?.analyses.map(held => held.key)).toEqual(["an-1"]);
+  expect(await cache.readIssues(repo, sha(1), "an-1")).toEqual(issues);
+  // Saved again in the current shape, with the build: the issues stay.
+  await cache.mergeMany(
+    repo,
+    [{ sha: sha(1), incoming: [{ ...analysis("an-1", sha(1)), build: "1.4.2" }] }],
+    (commit, _existing, incoming) => ({
+      version: SONAR_CACHE_VERSION,
+      sha: commit,
+      analyses: incoming,
+    }),
+  );
+  expect((await cache.read(repo, sha(1)))?.analyses[0]?.build).toBe("1.4.2");
+  expect(await cache.readIssues(repo, sha(1), "an-1")).toEqual(issues);
+});
+
 test("an analysis's issues are kept apart: not in the commit's entry, kept when the entry changes, gone with it", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "codepulse-sonar-cache-")));
   roots.push(root);

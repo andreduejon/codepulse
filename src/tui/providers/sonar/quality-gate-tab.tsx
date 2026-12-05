@@ -227,8 +227,11 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         const { analysis } = line;
         const mark = analysis.gate === "failed" ? "✗" : analysis.gate === "passed" ? "✓" : "·";
         return {
-          // As a CI run's: its branch (its project in front when there are several).
+          // As a CI run's: its branch (its project in front when there are several). An earlier one of the commit:
+          // when,
+          // and the build its pipeline named muted after it (what tells a build run again apart).
           label: line.earlier ? formatRelativeDate(analysis.date) : sonarRunName(analysis, several()),
+          tail: line.earlier && analysis.build ? `  ${analysis.build}` : undefined,
           labelColor: props.target === analysis.key && props.targetColor ? props.targetColor : undefined,
           // As a run's: when, then how its gate ended as its mark on the right (the legend names it).
           right: (
@@ -306,12 +309,13 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
           mouseEnabled={props.mouseEnabled}
           rowRef={rowRef(COPY)}
         />
-        {/* As a CI tab's `total builds`: the scans in Sonar's queue and the analyses of the commit, each below. */}
-        <ProviderSummaryRow label="total analyses" count={nodes().length} />
+        {/* As a CI tab's `total builds`: every analysis of the commit, the earlier ones too, not a scan still to come. */}
+        <ProviderSummaryRow label="total analyses" count={data()?.analyses.length ?? 0} />
       </Show>
       <For each={rows()}>
         {row => {
-          // A memo, so the elements it makes are made once, under the row: a label read from a mouse handler makes none.
+          // A memo, so the elements it makes are made once, under the row: a label read from a mouse handler makes
+          // none.
           const view = createMemo(() => parts(row.value, row.key));
           return (
             <SonarTreeRow
@@ -322,6 +326,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
               mouseEnabled={props.mouseEnabled}
               label={view().label}
               labelColor={view().labelColor}
+              tail={"tail" in view() ? view().tail : undefined}
               right={view().right}
             />
           );

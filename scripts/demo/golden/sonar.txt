@@ -45,7 +45,101 @@
                                                             tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate         ✓ passed  ✗ failed  A B C D E rating, best to worst
 
 
-=== shot 2: quality-gate (200x45) ===
+=== shot 2: running (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
+    │                                                                                                                                         Copy analysis as JSON
+    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago            total analyses                                         0
+    │                                                                                                                                         └─ main                                 running 1m ago ●
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday
+    │
+    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago
+    │ │
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago
+    │
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running
+    │
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
+    │ │
+    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······
+    │ │
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                 ·······                    ·······
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings               ·······                    ·······
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search         ·······                    ·······
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore accents                            ·······                    ·······
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                       ·······                    ·······
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                ·······                    ·······
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                 ·······                    ·······
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity               ·······                    ·······
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                                                   ● running
+
+
+=== shot 3: queued (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
+    │                                                                                                                                         Copy analysis as JSON
+    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago            total analyses                                         0
+    │                                                                                                                                         └─ dev                                   queued 1m ago ●
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday
+    │
+    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago
+    │ │
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago
+    │
+    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running
+    │
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
+    │ │
+    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······
+    │ │
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                 ·······                    ·······
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings               ·······                    ·······
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search         ·······                    ·······
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore accents                            ·······                    ·······
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                       ·······                    ·······
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                ·······                    ·······
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                 ·······                    ·······
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity               ·······                    ·······
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                                                    ● queued
+
+
+=== shot 4: quality-gate (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
@@ -92,7 +186,7 @@
                                                                    tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate         ✓ passed  ✗ failed  A B C D E rating, best to worst
 
 
-=== shot 3: issues (200x45) ===
+=== shot 5: issues (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
@@ -139,7 +233,7 @@
                                                                    tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                  ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
 
 
-=== shot 4: older (200x45) ===
+=== shot 6: older (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
@@ -186,7 +280,7 @@
                                                                    tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                  ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
 
 
-=== shot 5: project (200x45) ===
+=== shot 7: project (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────

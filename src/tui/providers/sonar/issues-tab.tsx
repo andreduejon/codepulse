@@ -363,7 +363,8 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       </Show>
       <For each={rows()}>
         {row => {
-          // A memo, so the elements it makes are made once, under the row: a label read from a mouse handler makes none.
+          // A memo, so the elements it makes are made once, under the row: a label read from a mouse handler makes
+          // none.
           const view = createMemo(() => parts(row.value, row.key));
           const value = row.value;
           // An issue's message whole, wrapped: its row is cut.

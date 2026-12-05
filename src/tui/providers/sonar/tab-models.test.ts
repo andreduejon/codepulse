@@ -105,6 +105,41 @@ test("the Quality tree: each project's newest analysis, its build, its condition
   expect(json.earlierAnalyses.map((older: { analysedAt: string }) => older.analysedAt)).toEqual([earlier.date]);
 });
 
+test("Copy analysis as JSON says of each scan still to come whether it waits its turn or Sonar runs it, and since when", () => {
+  const scan = (id: string, startedAt: string | null) => ({
+    id,
+    project: "42_shop:web",
+    projectName: "shop",
+    branch: "main",
+    submittedAt: "2026-12-01T10:00:00+0000",
+    startedAt,
+    sha: "a".repeat(40),
+  });
+  const data: SonarCommitData = {
+    sha: "a".repeat(40),
+    analyses: [],
+    queued: [scan("t1", null), scan("t2", "2026-12-02T09:00:00+0000")],
+  };
+  expect(JSON.parse(qualityGateJson(data.sha, data)).queued).toEqual([
+    {
+      project: "42_shop:web",
+      projectName: "shop",
+      branch: "main",
+      state: "queued",
+      submittedAt: "2026-12-01T10:00:00+0000",
+      startedAt: null,
+    },
+    {
+      project: "42_shop:web",
+      projectName: "shop",
+      branch: "main",
+      state: "running",
+      submittedAt: "2026-12-01T10:00:00+0000",
+      startedAt: "2026-12-02T09:00:00+0000",
+    },
+  ]);
+});
+
 test("the Issues tree: by severity (an empty one a leaf), by quality, by file; an issue opens to one fact a leaf, none its group or row says", () => {
   const one = analysis("an-2", "2026-12-02T10:00:00+0000", "failed");
   const data: SonarCommitData = { sha: one.sha, analyses: [one], queued: [] };

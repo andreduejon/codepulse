@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import type { JSX } from "solid-js";
+import { createSignal, type JSX } from "solid-js";
 import type { GraphBadge } from "../../core/provider-model";
 import type { SnykScanResult } from "../../core/snyk/types";
 import type { SonarCommitData } from "../../core/sonar/types";
 import { testRender } from "../../testing/render";
+import { waitForFrame } from "../../testing/wait";
 import { HoverTipHost } from "../components/hover-tip";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { JENKINS_GRAPH_COLUMNS } from "./jenkins/module";
@@ -213,6 +214,29 @@ test("only the count under the mouse shows a click opens it, lighter: the others
     await hover(" 2 ");
     expect(bgOf(" 2 ")).not.toEqual(failed);
     expect(bgOf(" 4 ")).toEqual(passed);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Sonar's Last analysis tooltip, open under a resting mouse, follows its scan: queued, then running once Sonar starts", async () => {
+  const scan = {
+    id: "task-1",
+    project: "42_shop:web",
+    projectName: "shop",
+    branch: "main",
+    submittedAt: AT,
+    startedAt: null as string | null,
+    sha: SHA,
+  };
+  const [data, setData] = createSignal<SonarCommitData>({ sha: SHA, analyses: [], queued: [scan] });
+  const { setup, hover } = await cells(sonarGraphColumns({ getCommitData: () => data() }), undefined);
+  try {
+    expect(await hover("queued")).toContain("Queued since");
+    // A refresh: Sonar has started on it. The mouse hasn't moved.
+    setData({ sha: SHA, analyses: [], queued: [{ ...scan, startedAt: new Date(2026, 8, 11, 14, 0).toISOString() }] });
+    const frame = await waitForFrame(setup, "Running since");
+    expect(frame).not.toContain("Queued since");
   } finally {
     await setup.dispose();
   }

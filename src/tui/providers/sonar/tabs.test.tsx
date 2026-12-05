@@ -1,4 +1,7 @@
-/** Sonar's Quality and Issues tabs rendered: Reload's busy state, the cursor, and what arrives late or for another commit. */
+/**
+ * Sonar's Quality and Issues tabs rendered: Reload's busy state, the cursor, and what arrives late or for another
+ * commit.
+ */
 import { expect, mock, spyOn, test } from "bun:test";
 import { useKeyboard } from "@opentui/solid";
 import { createSignal, type JSX } from "solid-js";
@@ -77,9 +80,11 @@ async function render(
     pendingJumpDirection: null,
     scrollToFile: () => {},
   };
+  /** What Enter copied, and under which row. */
+  const copies = mock((_text: string, _id: string) => {});
   const clipboardSpy = spyOn(clipboard, "useClipboard").mockImplementation(() => ({
     copiedId: () => null,
-    copyToClipboard: () => {},
+    copyToClipboard: copies,
   }));
   const [sha, setSha] = createSignal(SHA);
   const [loading, setLoading] = createSignal(false);
@@ -134,7 +139,7 @@ async function render(
     }
   };
   await flush();
-  return { ...setup, ...app, navRef, flush, frame, key, setSha, setLoading, dispose };
+  return { ...setup, ...app, navRef, flush, frame, key, setSha, setLoading, dispose, copies };
 }
 
 function issuesTab(
@@ -397,6 +402,82 @@ test("another commit shown while Reload commit runs isn't busy, and its issues a
     await s.flush();
     // No forced read, of either commit's analysis.
     expect(fetchIssues.mock.calls.some(call => call[2] === true)).toBe(false);
+  } finally {
+    await s.dispose();
+  }
+});
+
+test("the Quality tab as a CI tab's builds: queued and running scans, each analysis by its branch, its build Enter copies", async () => {
+  const newest = { ...analysis("an-2"), build: "jenkins-shop-main-46" };
+  const earlier = { ...analysis("an-1"), date: "2026-12-01T10:00:00+0000", build: "jenkins-shop-main-45" };
+  const scan = (id: string, branch: string, startedAt: string | null) => ({
+    id,
+    project: "42_shop:web",
+    projectName: "shop",
+    branch,
+    submittedAt: "2026-12-02T11:00:00+0000",
+    startedAt,
+    sha: SHA,
+  });
+  const data: SonarCommitData = {
+    sha: SHA,
+    analyses: [newest, earlier],
+    queued: [scan("task-1", "develop", null), scan("task-2", "main", "2026-12-02T11:30:00+0000")],
+  };
+  const [projects, setProjects] = createSignal(1);
+  const s = await render(props => (
+    <SonarQualityGateTab
+      sha={props.sha}
+      getCommitData={() => data}
+      fetchCommitData={async () => {}}
+      projectCount={projects}
+      loading={props.loading}
+      navRef={props.navRef}
+      {...props.cursor}
+    />
+  ));
+  try {
+    const line = (text: string) =>
+      s
+        .frame()
+        .split("\n")
+        .find(row => row.includes(text)) ?? "";
+    // Every analysis of the commit, the earlier one too; a scan still to come is none.
+    expect(line("total analyses")).toMatch(/total analyses\s+2\s*$/);
+    // Named by their branch, as CI runs: the project only with several.
+    expect(line("develop")).toMatch(/├─ develop\s+queued .* ●/);
+    expect(line("running")).toMatch(/├─ main\s+running .* ●/);
+    expect(s.frame()).not.toContain("shop ·");
+    // Grey while it waits its turn, in the running color once Sonar runs it.
+    const mark = (text: string) => {
+      const row = s
+        .frame()
+        .split("\n")
+        .findIndex(candidate => candidate.includes(text));
+      return s.captureSpans().lines[row]?.spans.find(span => span.text.includes("●"))?.fg;
+    };
+    expect(mark("queued")).not.toEqual(mark("running"));
+    // The newest analysis's build, first under it; the earlier one's after its date, once its node is open.
+    expect(line("Build")).toContain("Build jenkins-shop-main-46");
+    // Reload, Copy, the two scans, the analysis, then its build: Enter copies it, and the footer says copy.
+    s.actions.setDetailCursorIndex(5);
+    await s.flush();
+    expect(s.state.detailCursorAction()).toBe("copy");
+    await s.key("RETURN");
+    expect(s.copies).toHaveBeenCalledWith("jenkins-shop-main-46", "an-2:build");
+    const earlierNode = s
+      .frame()
+      .split("\n")
+      .findIndex(text => text.includes("Earlier analyses of this commit"));
+    expect(earlierNode).toBeGreaterThan(0);
+    s.actions.setDetailCursorIndex(s.navRef.itemRefs.findIndex(ref => ref?.screenY === earlierNode));
+    await s.flush();
+    await s.key("RETURN");
+    await eventually(() => expect(s.frame()).toContain("jenkins-shop-main-45"));
+    // A second project configured meanwhile: each names its project before its branch.
+    setProjects(2);
+    await eventually(() => expect(s.frame()).toContain("shop · develop"));
+    expect(s.frame()).toContain("shop · main");
   } finally {
     await s.dispose();
   }

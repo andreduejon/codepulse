@@ -194,14 +194,18 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   {
     name: "sonar",
     covers:
-      "Sonar's view (the gate and each quality's badge, a queued scan), its Quality tab with the gate's conditions " +
-      "and the measures, its Issues tab, an older analysis without issues, and the Menu's project key added",
+      "Sonar's view (the gate and each quality's badge, a queued scan), its Quality tab with a running and a queued " +
+      "scan, the gate's conditions, the measures and the build, its Issues tab, an older analysis without issues, " +
+      "and the Menu's project key added",
     args: [
       ...WIDE,
       "--play",
       [
         'click:Sonar wait:"queued" shot:view',
-        'click:64ddc8a enter wait:"Conditions" shot:quality-gate',
+        // A scan Sonar runs, then one waiting its turn: no analysis yet.
+        'click:917f7b3 enter wait:"running" shot:running',
+        'esc click:bf08113 enter wait:"queued" shot:queued',
+        'esc click:64ddc8a enter wait:"Conditions" shot:quality-gate',
         'right wait:"Group by" shot:issues',
         // main's analysis before: Sonar keeps no issues of it.
         'esc click:3447db9 enter right wait:"only for a branch" shot:older',

@@ -22,7 +22,10 @@ import { useProviderFetchLifecycle } from "../shared/use-provider-fetch-lifecycl
 
 export interface UseSonarResult {
   getCommitData: (sha: string) => SonarCommitData | null;
-  /** Every analysis and queued scan it holds for the open repository: the Dashboard's queued ones come from here. Reactive. */
+  /**
+   * Every analysis and queued scan it holds for the open repository: the Dashboard's queued ones come from here.
+   * Reactive.
+   */
   held: () => { analyses: SonarAnalysis[]; queued: SonarQueuedScan[] };
   fetchCommitDataForSHA: (sha: string, force?: boolean) => Promise<void>;
   fetchIssues: SonarService["fetchIssues"];

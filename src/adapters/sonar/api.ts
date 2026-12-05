@@ -1,7 +1,8 @@
 /**
  * SonarQube Server's Web API, as the Sonar service asks it: a project's branches and their analyses, an analysis's
  * quality gate, the measures over time, the background queue, a branch's open issues and a project's name. A token
- * goes as a Bearer header. Refused credentials, and a login page in front of Sonar, throw a `ProviderAuthError`; any other
+ * goes as a Bearer header. Refused credentials, and a login page in front of Sonar, throw a `ProviderAuthError`; any
+ * other
  * failure throws its banner (`forbidden`, `notFound`, `fetchFailed`), what Sonar said going to the debug log.
  */
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";

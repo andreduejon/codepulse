@@ -1,5 +1,6 @@
 /** Sonar's Dashboard events for scans in its queue: waiting its turn, or being analysed. */
 import { expect, test } from "bun:test";
+import { isDashboardProblem } from "../dashboard/events";
 import { sonarEvents } from "./events";
 import type { SonarQueuedScan } from "./types";
 
@@ -20,4 +21,7 @@ test("a scan waiting in Sonar's queue is a waiting event; one Sonar analyses is 
   expect(running).toMatchObject({ status: "running", text: "shop running" });
   expect(running?.waiting).toBeUndefined();
   expect(running?.time).toBe(Date.parse("2026-12-03T09:00:00Z"));
+  // Waiting its turn needs nobody yet: muted as the rest, not in problems first or problems only. Running is.
+  expect(waiting && isDashboardProblem(waiting)).toBe(false);
+  expect(running && isDashboardProblem(running)).toBe(true);
 });

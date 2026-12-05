@@ -43,6 +43,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The selected row's provider chips and dates keep their weight, as its
+  branch badges do: the row's highlight marks it. Bold made some terminals
+  brighten the chips' colors.
 - Every provider's Cache count is now 50, 100, 200, 500 or 1000 commits, and
   200 by default (was 10 to 500, and 20). A count of 10 or 20 a configuration
   saved (earlier versions wrote 20 as the default) reads as 200.

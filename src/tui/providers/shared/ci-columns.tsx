@@ -19,7 +19,10 @@ import type { ProviderGraphColumns } from "../module";
 import { statusColor } from "./status";
 import { type ChipWords, hasStatusCounts, providerTextColor, StatusChips, statusCountChips } from "./status-chips";
 
-/** What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's aborted. */
+/**
+ * What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's
+ * aborted.
+ */
 const runWords = (cancelled: "cancelled" | "aborted"): ChipWords => ({
   fail: "failed",
   running: "running",

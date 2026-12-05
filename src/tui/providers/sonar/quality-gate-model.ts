@@ -1,6 +1,7 @@
 /**
  * The Quality tab's tree and its JSON: each project's and branch's newest analysis of the commit, its gate's
- * conditions and what it measured, and the earlier analyses of the same commit folded below it. A scan still waiting in Sonar's queue comes first.
+ * conditions and what it measured, and the earlier analyses of the same commit folded below it. A scan still waiting in
+ * Sonar's queue comes first.
  */
 
 import { latestAnalyses } from "../../../core/sonar/commit-data";
@@ -60,7 +61,9 @@ const NAMES: Record<SonarRatingKind, string> = {
 export const measureNumber = (line: { count: number | null; rating?: SonarRating; value: string }) =>
   line.count !== null ? String(line.count) : line.rating ? "" : line.value;
 
-/** What an analysis measured over the whole code: each rating with its open issues, the coverage and the duplication. */
+/**
+ * What an analysis measured over the whole code: each rating with its open issues, the coverage and the duplication.
+ */
 export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind: "measure" }>[] {
   const { measures } = analysis;
   const lines: Omit<Extract<GateLine, { kind: "measure" }>, "widths">[] = [];
@@ -94,7 +97,10 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
   return lines.map(line => ({ ...line, widths }));
 }
 
-/** An analysis's node: its build (when its pipeline named one), its conditions and its measures, and the earlier ones of its branch. */
+/**
+ * An analysis's node: its build (when its pipeline named one), its conditions and its measures, and the earlier ones of
+ * its branch.
+ */
 function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]): TreeNode<GateLine> {
   const conditions = analysis.conditions.map(condition => ({
     condition,
@@ -185,10 +191,15 @@ export function qualityGateJson(sha: string, data: SonarCommitData | null): stri
   return JSON.stringify(
     {
       commit: sha,
+      // Each scan Sonar has not processed yet: waiting its turn (queued), or being analysed since `startedAt`
+      // (running).
       queued: (data?.queued ?? []).map(scan => ({
         project: scan.project,
+        projectName: scan.projectName,
         branch: scan.branch,
+        state: scan.startedAt === null ? "queued" : "running",
         submittedAt: scan.submittedAt,
+        startedAt: scan.startedAt,
       })),
       analyses: latest.map(analysisJson),
       earlierAnalyses: (data?.analyses ?? []).filter(analysis => !latest.includes(analysis)).map(analysisJson),
