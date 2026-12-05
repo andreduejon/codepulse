@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupMembersForRepo, nextGroupRepoPath, repoDisplayName } from "../src/tui/utils/group-repos";
+import { groupMembersForRepo, isSameRepo, nextGroupRepoPath, repoDisplayName } from "../src/tui/utils/group-repos";
 
 describe("group repos", () => {
   const repos = [
@@ -33,6 +33,22 @@ describe("group repos", () => {
         appName: "Frontend",
       }).map(repo => repo.path),
     ).toEqual(["/repo/backend", "/repo/frontend"]);
+  });
+
+  test("on Windows, the open repository as Git names it (C:/code/shop) is the configured one (c:\\code\\shop): once", () => {
+    const windows = [
+      { path: "c:\\code\\shop", group: "demo", appName: "shop" },
+      { path: "C:\\code\\shop-web", group: "demo", appName: "shop-web" },
+    ];
+    expect(groupMembersForRepo(windows, "C:/code/shop", undefined, "win32").map(repo => repo.appName)).toEqual([
+      "shop",
+      "shop-web",
+    ]);
+    expect(nextGroupRepoPath(windows, "C:/code/shop", 1, undefined, "win32")).toBe("C:\\code\\shop-web");
+    expect(isSameRepo("C:/code/shop", "c:\\code\\shop", "win32")).toBe(true);
+    // Elsewhere a letter's case is another folder.
+    expect(isSameRepo("/code/Shop", "/code/shop", "linux")).toBe(false);
+    expect(isSameRepo("/code/shop/", "/code/shop", "linux")).toBe(true);
   });
 
   test("falls back display name to basename", () => {

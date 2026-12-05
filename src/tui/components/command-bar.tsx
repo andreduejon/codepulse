@@ -12,7 +12,7 @@ import type { DashboardState } from "../dashboard/use-dashboard";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import { commandBarPlaceholder, commitCountText, filterBadgeLabel, realCommitCount } from "../utils/command-bar-utils";
-import { fitProjectWindow, groupMembersForRepo, repoDisplayName } from "../utils/group-repos";
+import { fitProjectWindow, groupMembersForRepo, isSameRepo, repoDisplayName } from "../utils/group-repos";
 import { cellWidth } from "../utils/terminal-text";
 import { uiName } from "../utils/ui-name";
 import Badge from "./badge";
@@ -200,7 +200,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     const members = projectBadges();
     const currentIdx = Math.max(
       0,
-      members.findIndex(repo => repo.path === props.currentRepo),
+      members.findIndex(repo => isSameRepo(repo.path, props.currentRepo)),
     );
     const manual = projectWindow();
     const manualStart = manual?.members === members && manual.currentRepo === props.currentRepo ? manual.start : null;
@@ -388,10 +388,12 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                       noShrink
                       mouseEnabled={props.mouseEnabled}
                       onClick={() => {
-                        if (repo.path !== props.currentRepo) props.onSelectProject?.(repo.path);
+                        if (!isSameRepo(repo.path, props.currentRepo)) props.onSelectProject?.(repo.path);
                       }}
                       onHover={hoverHint(() =>
-                        repo.path === props.currentRepo ? null : `click to switch to ${uiName(repoDisplayName(repo))}`,
+                        isSameRepo(repo.path, props.currentRepo)
+                          ? null
+                          : `click to switch to ${uiName(repoDisplayName(repo))}`,
                       )}
                     />
                   </>
