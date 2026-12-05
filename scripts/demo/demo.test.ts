@@ -1,6 +1,9 @@
 /**
  * The demo end to end: `bun run demo --play` on every OS the CI runs. It plays, prints the same screens every run,
  * and leaves nothing behind outside its own folder (which it removes).
+ *
+ * Each play is a process of its own with its own folders, so the tests run at once (`test.concurrent`), at most three
+ * (`--max-concurrency` in the test script): more at once timed a play out on a 4-core runner.
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -73,12 +76,13 @@ function contents(root: string): string[] {
 }
 
 describe("bun run demo --play", () => {
-  test(
+  test.concurrent(
     "plays the steps, prints the screens kept for it (the same every run, on every OS), and writes nothing outside its folder",
     async () => {
       const user = userEnv("same");
       // Once: the kept screens (`bun run demo:golden --update` writes them) are what a second run would compare with.
-      const first = await demo(["--size", "160x45", "--play", END_TO_END_PLAY], user.env);
+      // No fake server delay: the screens are the same, the play only waits less.
+      const first = await demo(["--size", "160x45", "--latency", "0", "--play", END_TO_END_PLAY], user.env);
       played(first);
       expect(first.stderr).not.toContain("error");
       const shots = first.stdout.match(/^=== shot \d+: \w+ \(160x45\) ===$/gm);
@@ -100,7 +104,7 @@ describe("bun run demo --play", () => {
     { timeout: 120_000 },
   );
 
-  test(
+  test.concurrent(
     "a step that fails says which and why, prints the screen, and exits with 1",
     async () => {
       const user = userEnv("fail");
@@ -117,7 +121,7 @@ describe("bun run demo --play", () => {
   );
 
   // Windows has no signals to handle: killing the launcher ends it at once, with nothing left to clean up after it.
-  const signalTest = test.skipIf(process.platform === "win32");
+  const signalTest = process.platform === "win32" ? test.skip : test.concurrent;
 
   signalTest(
     "a signal while the world is built still removes the folder, and the demo exits as stopped",
@@ -156,7 +160,7 @@ describe("bun run demo --play", () => {
     { timeout: 120_000 },
   );
 
-  test("a wrong option or step stops before anything is built", async () => {
+  test.concurrent("a wrong option or step stops before anything is built", async () => {
     const user = userEnv("wrong");
     const result = await demo(["--play", "details"], user.env);
     expect(result.code).toBe(2);
@@ -165,7 +169,7 @@ describe("bun run demo --play", () => {
   });
 });
 
-test(
+test.concurrent(
   "on the dashboard, a running build shows as running, and after r it shows as it ended, in its colors",
   async () => {
     const user = userEnv("dashboard-refresh");
@@ -174,6 +178,8 @@ test(
         "--colors",
         "--size",
         "130x30",
+        "--latency",
+        "0",
         "--play",
         'wait:"86 commits" click:Dashboard wait:"CI #814 running" advance r wait:"CI #814 passed" absent:"CI #814 running" shot',
       ],
@@ -188,7 +194,7 @@ test(
   { timeout: 120_000 },
 );
 
-test(
+test.concurrent(
   "the compiled fake CLIs (the Windows way) answer as snyk and npm",
   async () => {
     const bin = join(sandbox, "compiled-bin");
@@ -208,7 +214,7 @@ test(
   { timeout: 120_000 },
 );
 
-test(
+test.concurrent(
   "--live moves the world on by itself without keeping the app running once it quits",
   async () => {
     const world = buildWorld(parseDemoOptions(["--live", "60"]), Date.now());
