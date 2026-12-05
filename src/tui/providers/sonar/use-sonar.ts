@@ -31,6 +31,8 @@ export interface UseSonarResult {
   invalidate: () => void;
   /** The server, for the pages rows open. */
   server: () => string;
+  /** How many projects are configured: with several, a row names its project before its branch. */
+  projectCount: () => number;
 }
 
 export function useSonar(opts: {
@@ -122,5 +124,6 @@ export function useSonar(opts: {
     isAvailable: service.isAvailable,
     invalidate: lifecycle.resetCaches,
     server: () => opts.config().url ?? "",
+    projectCount: () => opts.config().projects?.length ?? 0,
   };
 }

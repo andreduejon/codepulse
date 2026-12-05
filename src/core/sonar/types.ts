@@ -90,6 +90,11 @@ export interface SonarAnalysis {
   sha: string;
   /** When it was analysed (the scanner's time), ISO. */
   date: string;
+  /**
+   * What the pipeline that scanned it named its build (the scanner's `sonar.buildString`): free text, as the pipeline
+   * sent it, missing when it sent none.
+   */
+  build?: string;
   gate: SonarGate;
   conditions: SonarCondition[];
   measures: SonarMeasures;

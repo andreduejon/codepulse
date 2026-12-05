@@ -13,7 +13,9 @@ All notable changes to this project will be documented in this file.
   when it was last analysed. A scan in Sonar's queue shows on the branch's
   newest commit, as queued (grey) while it waits and running (blue) once
   Sonar has started on it. The **Quality** tab has each project's
-  and branch's analysis of the commit, its gate's conditions (`72.5% / 80% ✗`)
+  and branch's analysis of the commit, named by its branch as a CI run (its
+  project in front with several projects), the build its pipeline named
+  (`sonar.buildString`), its gate's conditions (`72.5% / 80% ✗`)
   and its measures (open issues and ratings, coverage, duplication), with
   **Copy analysis as JSON**. The **Issues** tab, shaped as Snyk's
   Vulnerabilities, has the open issues grouped by severity, quality or file,

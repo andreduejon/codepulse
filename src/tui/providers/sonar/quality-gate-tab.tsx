@@ -7,7 +7,7 @@
 
 import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
-import { latestAnalyses } from "../../../core/sonar/commit-data";
+import { hasSeveralProjects, latestAnalyses, sonarRunName } from "../../../core/sonar/commit-data";
 import { sonarConditionName } from "../../../core/sonar/conditions";
 import type { SonarCommitData, SonarGate } from "../../../core/sonar/types";
 import type { DetailMemory } from "../../components/detail-memory";
@@ -31,6 +31,8 @@ export interface SonarQualityGateTabProps {
   sha: string;
   getCommitData: (sha: string) => SonarCommitData | null;
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
+  /** How many projects are configured: with several, a row names its project before its branch. */
+  projectCount?: () => number;
   unavailableReason?: string | null;
   loading?: boolean;
   mouseEnabled?: boolean;
@@ -65,6 +67,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   const t = useT();
   const { copiedId, copyToClipboard } = useClipboard();
   const data = () => props.getCommitData(props.sha);
+  const several = () => hasSeveralProjects(data(), props.projectCount?.() ?? 0);
   const reloadEnabled = () => !props.unavailableReason;
   /** The commit Reload commit runs for: busy until its fetch, queued behind another or not, is done. */
   const [reloadingSha, setReloadingSha] = createSignal<string | null>(null);
@@ -121,6 +124,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     if (row === RELOAD) {
       if (reloadEnabled() && !reloadBusy()) void reload();
     } else if (row === COPY) copyToClipboard(qualityGateJson(props.sha, data()), COPY);
+    else if (row?.value.kind === "build") copyToClipboard(row.value.build, row.key);
     else if (row && row.open !== null) toggle(row.key);
     return false;
   };
@@ -151,7 +155,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     if (!props.detailFocused() || !row) props.setDetailCursorAction(null);
     else if (row === RELOAD)
       props.setDetailCursorAction(reloadEnabled() && !reloadBusy() ? (data() ? "reload" : "load") : null);
-    else if (row === COPY) props.setDetailCursorAction("copy");
+    else if (row === COPY || row.value.kind === "build") props.setDetailCursorAction("copy");
     else props.setDetailCursorAction(row.open === null ? null : row.open ? "collapse" : "expand");
   });
   /** The row of the Dashboard's event: an analysis, a queued scan, or an earlier analysis of the commit (folded). */
@@ -192,12 +196,18 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     </text>
   );
 
+  const copiedMark = () => (
+    <text selectable={!props.mouseEnabled} flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
+      {" ✓ copied "}
+    </text>
+  );
+
   /** A row's label, its color and what stands on its right, by what it is. */
   const parts = (line: GateLine, key: string) => {
     switch (line.kind) {
       case "queued":
         return {
-          label: `${line.scan.projectName} · ${line.scan.branch}`,
+          label: sonarRunName(line.scan, several()),
           labelColor: props.target === line.scan.id && props.targetColor ? props.targetColor : undefined,
           // As a build's: when, then its mark on the right. Grey while it waits its turn, blue while Sonar analyses it.
           right:
@@ -217,11 +227,8 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         const { analysis } = line;
         const mark = analysis.gate === "failed" ? "✗" : analysis.gate === "passed" ? "✓" : "·";
         return {
-          label: line.earlier
-            ? formatRelativeDate(analysis.date)
-            : analysis.branch
-              ? `${analysis.projectName} · ${analysis.branch}`
-              : analysis.projectName,
+          // As a CI run's: its branch (its project in front when there are several).
+          label: line.earlier ? formatRelativeDate(analysis.date) : sonarRunName(analysis, several()),
           labelColor: props.target === analysis.key && props.targetColor ? props.targetColor : undefined,
           // As a run's: when, then how its gate ended as its mark on the right (the legend names it).
           right: (
@@ -232,6 +239,13 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
           ),
         };
       }
+      case "build":
+        // Muted, as an issue's facts; Enter copies it.
+        return {
+          label: `Build ${line.build}`,
+          labelColor: muted(),
+          right: copiedId() === key ? copiedMark() : undefined,
+        };
       case "conditions":
         return { label: "Conditions" };
       case "condition": {

@@ -131,15 +131,19 @@ export async function fetchSonarAnalyses(
   count: number,
   signal?: AbortSignal,
 ): Promise<SonarAnalysisRef[]> {
-  const body = await get<{ analyses?: { key?: string; date?: string; revision?: string }[] }>(
-    server,
-    token,
-    `project_analyses/search?${query({ project, branch, ps: count })}`,
-    signal,
-  );
+  const body = await get<{
+    analyses?: { key?: string; date?: string; revision?: string; buildString?: string }[];
+  }>(server, token, `project_analyses/search?${query({ project, branch, ps: count })}`, signal);
   return (body.analyses ?? []).flatMap(analysis =>
     analysis.key && analysis.date
-      ? [{ key: analysis.key, date: analysis.date, revision: analysis.revision ?? null }]
+      ? [
+          {
+            key: analysis.key,
+            date: analysis.date,
+            revision: analysis.revision ?? null,
+            build: analysis.buildString?.trim() || null,
+          },
+        ]
       : [],
   );
 }

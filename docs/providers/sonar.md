@@ -104,8 +104,13 @@ summary row (`total analyses 2`), then on its branch below it each scan in
 Sonar's queue (`queued 3h ago ●` grey while it waits, `running 1m ago ●` blue
 once Sonar has started on it) and each project's and branch's newest analysis
 of the commit, with when it was analysed and how its gate ended as its mark on
-the right (`1h ago ✗`).
+the right (`1h ago ✗`). A row is named by its branch, as a CI run (`main`), with
+its project in front when Menu → Providers has several projects (`web · main`).
 
+- **Build**, when the pipeline that scanned it named one: the scanner's
+  `sonar.buildString` as the pipeline sent it, whatever its CI (a Jenkins job
+  can send `-Dsonar.buildString=${BUILD_TAG}`). Enter copies it. No row when the
+  pipeline sends none.
 - **Conditions**: each measure the gate asks about on new code, what the
   analysis measured and the gate's threshold (`72.5% / 80%`), and its `✓` or
   `✗` on the right.

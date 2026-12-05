@@ -48,6 +48,8 @@ export interface SonarAnalysisRef {
   key: string;
   date: string;
   revision: string | null;
+  /** The pipeline's name for its build (`sonar.buildString`), when it sent one. */
+  build?: string | null;
 }
 
 /** A scan in a project's queue. */
@@ -368,6 +370,7 @@ export function createSonarService(ports: SonarServicePorts) {
         sonarBranch: branch.name,
         sha: (ref.revision as string).toLowerCase(),
         date: ref.date,
+        ...(ref.build ? { build: ref.build } : {}),
         gate: gates[index]?.gate ?? point?.gate ?? "none",
         conditions: gates[index]?.conditions ?? [],
         measures: point?.measures ?? EMPTY_MEASURES,

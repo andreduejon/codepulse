@@ -29,10 +29,24 @@ test("the Last analysis column's tooltip names each scan waiting in Sonar's queu
       date,
     ),
   ).toBe(
+    ["2 scans in Sonar's queue", "main queued since 2026-12-02T10:00", "main queued since 2026-12-02T11:30"].join("\n"),
+  );
+  // Several projects configured: each names its project before its branch.
+  expect(
+    analysedTip(
+      {
+        sha: "a".repeat(40),
+        analyses: [],
+        queued: [scan("t1", "main", "2026-12-02T10:00:00+0000"), scan("t2", "develop", "2026-12-02T11:30:00+0000")],
+      },
+      date,
+      2,
+    ),
+  ).toBe(
     [
       "2 scans in Sonar's queue",
       "shop · main queued since 2026-12-02T10:00",
-      "shop · main queued since 2026-12-02T11:30",
+      "shop · develop queued since 2026-12-02T11:30",
     ].join("\n"),
   );
   // One Sonar has started on: running, since it started.

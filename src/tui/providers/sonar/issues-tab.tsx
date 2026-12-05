@@ -7,7 +7,7 @@
 
 import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
-import { latestAnalyses } from "../../../core/sonar/commit-data";
+import { hasSeveralProjects, latestAnalyses, sonarRunName } from "../../../core/sonar/commit-data";
 import type { SonarService } from "../../../core/sonar/service";
 import type { SonarAnalysis, SonarCommitData } from "../../../core/sonar/types";
 import { sonarIssuePage } from "../../../core/sonar/values";
@@ -42,6 +42,8 @@ export interface SonarIssuesTabProps {
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   /** The server, for a project's issues page. */
   server: () => string;
+  /** How many projects are configured: with several, an analysis names its project before its branch. */
+  projectCount?: () => number;
   unavailableReason?: string | null;
   loading?: boolean;
   contentWidth?: number;
@@ -284,9 +286,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     switch (line.kind) {
       case "project":
         return {
-          label: line.analysis.branch
-            ? `${line.analysis.projectName} · ${line.analysis.branch}`
-            : line.analysis.projectName,
+          label: sonarRunName(line.analysis, hasSeveralProjects(data(), props.projectCount?.() ?? 0)),
           right: line.total === null ? undefined : text(` ${line.shown}`, muted()),
         };
       case "group":

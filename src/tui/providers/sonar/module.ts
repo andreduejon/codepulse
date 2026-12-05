@@ -21,6 +21,7 @@ export const sonarModule = providerModule({
       fetchCommitData: sonar.fetchCommitDataForSHA,
       fetchIssues: sonar.fetchIssues,
       server: sonar.server,
+      projectCount: sonar.projectCount,
       get status() {
         return state.providerStatusFor(sonarProvider.id);
       },

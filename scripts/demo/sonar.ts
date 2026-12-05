@@ -17,6 +17,8 @@ const sonarDate = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/
 interface DemoAnalysis {
   key: string;
   revision: string;
+  /** What the pipeline named its build (`sonar.buildString`); none on a branch whose pipeline sends none. */
+  buildString?: string;
   agoMin: number;
   gate: "OK" | "ERROR";
   conditions: { metricKey: string; comparator: string; errorThreshold: string; actualValue: string; status: string }[];
@@ -57,6 +59,7 @@ function branches(state: DemoState): Record<string, DemoAnalysis[]> {
     main: [
       {
         key: "AZ-main-41",
+        buildString: "jenkins-shop-multi-branch-pipeline-main-41",
         revision: s.payments,
         agoMin: 95,
         gate: "ERROR",
@@ -75,6 +78,7 @@ function branches(state: DemoState): Record<string, DemoAnalysis[]> {
       },
       {
         key: "AZ-main-40",
+        buildString: "jenkins-shop-multi-branch-pipeline-main-40",
         revision: s.readme,
         agoMin: 60 * 26,
         gate: "OK",
@@ -85,6 +89,7 @@ function branches(state: DemoState): Record<string, DemoAnalysis[]> {
     dev: [
       {
         key: "AZ-dev-6",
+        buildString: "jenkins-shop-multi-branch-pipeline-dev-6",
         revision: s.health,
         agoMin: 40,
         gate: "OK",
@@ -197,6 +202,7 @@ export function sonarAnswer(url: URL, state: DemoState, phase: Phase, empty: boo
           date: dateOf(analysis),
           events: [],
           revision: analysis.revision,
+          ...(analysis.buildString ? { buildString: analysis.buildString } : {}),
           detectedCI: "Jenkins",
         })),
       };

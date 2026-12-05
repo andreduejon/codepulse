@@ -56,8 +56,9 @@ test("a project's branches and a branch's analyses, with a Bearer token", async 
           date: "2026-12-02T12:07:18+0000",
           revision: "2d8f11417167c0a554c987043e5bb58554cf1dec",
           detectedCI: "Jenkins",
+          buildString: "jenkins-shop-main-46",
         },
-        { key: "an-2", date: "2026-12-01T13:11:19+0000" },
+        { key: "an-2", date: "2026-12-01T13:11:19+0000", buildString: "  " },
       ],
     },
   });
@@ -66,8 +67,14 @@ test("a project's branches and a branch's analyses, with a Bearer token", async 
     { name: "refactor%2Fngrx", isMain: false, analysisDate: null },
   ]);
   expect(await fetchSonarAnalyses(SERVER, "squ_token", PROJECT, "refactor%2Fngrx", 20)).toEqual([
-    { key: "an-1", date: "2026-12-02T12:07:18+0000", revision: "2d8f11417167c0a554c987043e5bb58554cf1dec" },
-    { key: "an-2", date: "2026-12-01T13:11:19+0000", revision: null },
+    // The pipeline's build as it sent it, none for an empty one.
+    {
+      key: "an-1",
+      date: "2026-12-02T12:07:18+0000",
+      revision: "2d8f11417167c0a554c987043e5bb58554cf1dec",
+      build: "jenkins-shop-main-46",
+    },
+    { key: "an-2", date: "2026-12-01T13:11:19+0000", revision: null, build: null },
   ]);
   expect(requests[0]?.auth).toBe("Bearer squ_token");
   // The branch as Sonar names it, sent as it is (encoded once more in the query).

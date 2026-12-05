@@ -5,7 +5,7 @@
  */
 import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
-import { shownAnalysis } from "../../../core/sonar/commit-data";
+import { hasSeveralProjects, shownAnalysis, sonarRunName } from "../../../core/sonar/commit-data";
 import { SONAR_ID } from "../../../core/sonar/id";
 import {
   SONAR_RATING_KINDS,
@@ -140,12 +140,17 @@ export function SonarQualityColumn(
  * The Last analysis column's tooltip: each scan waiting in the queue on its own line (two pushes before Sonar caught
  * up, a build run again), then when the commit was last analysed. Null without either.
  */
-export function analysedTip(data: SonarCommitData | null, date: (iso: string) => string): string | null {
+export function analysedTip(
+  data: SonarCommitData | null,
+  date: (iso: string) => string,
+  projectCount = 0,
+): string | null {
   const scans = data?.queued ?? [];
   const shown = shownAnalysis(data);
   const last = shown ? [`Last analysed ${date(shown.date)}`] : [];
   const state = (scan: SonarQueuedScan) =>
     scan.startedAt === null ? `queued since ${date(scan.submittedAt)}` : `running since ${date(scan.startedAt)}`;
+  const several = hasSeveralProjects(data, projectCount);
   const one = scans[0];
   if (scans.length === 1 && one) {
     const words = state(one);
@@ -154,7 +159,7 @@ export function analysedTip(data: SonarCommitData | null, date: (iso: string) =>
   if (scans.length > 1)
     return [
       `${scans.length} scans in Sonar's queue`,
-      ...scans.map(scan => `${scan.projectName} · ${scan.branch} ${state(scan)}`),
+      ...scans.map(scan => `${sonarRunName(scan, several)} ${state(scan)}`),
       ...last,
     ].join("\n");
   return shown ? date(shown.date) : null;
@@ -165,7 +170,13 @@ export function analysedTip(data: SonarCommitData | null, date: (iso: string) =>
  * (muted, as a date), `running` while Sonar processes it (in the running color, as a CI run's).
  */
 export function SonarAnalysedColumn(
-  props: Readonly<{ data: SonarCommitData | null; active: boolean; dimmed: boolean; width: number }>,
+  props: Readonly<{
+    data: SonarCommitData | null;
+    active: boolean;
+    dimmed: boolean;
+    width: number;
+    projectCount?: number;
+  }>,
 ) {
   const t = useT();
   const hoverTip = useHoverTip();
@@ -180,7 +191,7 @@ export function SonarAnalysedColumn(
     return shown ? formatRelativeDate(shown.date) : UNCOMMITTED_PLACEHOLDER;
   };
   const tip = () => {
-    const text = analysedTip(props.data, formatDateTime);
+    const text = analysedTip(props.data, formatDateTime, props.projectCount);
     return text ? { text } : null;
   };
   return (
@@ -221,6 +232,7 @@ export function SonarColumnHeaders(props: Readonly<{ first: number; second: numb
 
 export function sonarGraphColumns(sonar: {
   getCommitData: (sha: string) => SonarCommitData | null;
+  projectCount?: () => number;
 }): ProviderGraphColumns {
   return {
     widths: cachedWidths(badges => ({ first: qualityColumnWidth(badges.values()), second: DATE_COL_WIDTH })),
@@ -241,6 +253,7 @@ export function sonarGraphColumns(sonar: {
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.second}
+          projectCount={sonar.projectCount?.()}
         />
       </>
     ),

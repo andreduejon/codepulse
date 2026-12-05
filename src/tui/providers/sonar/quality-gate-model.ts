@@ -21,6 +21,8 @@ import type { TreeNode } from "./tree";
 export type GateLine =
   | { kind: "queued"; scan: SonarQueuedScan }
   | { kind: "analysis"; analysis: SonarAnalysis; earlier: boolean }
+  /** What the pipeline that scanned it named its build, as it sent it. */
+  | { kind: "build"; build: string }
   | { kind: "conditions" }
   /**
    * A condition: what was measured and the gate's threshold (`72.5% / 80%`), then its mark. `widths`: its group's
@@ -92,7 +94,7 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
   return lines.map(line => ({ ...line, widths }));
 }
 
-/** An analysis's node: its conditions and its measures, and the earlier ones of its branch. */
+/** An analysis's node: its build (when its pipeline named one), its conditions and its measures, and the earlier ones of its branch. */
 function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]): TreeNode<GateLine> {
   const conditions = analysis.conditions.map(condition => ({
     condition,
@@ -105,6 +107,7 @@ function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]
   };
   const measures = measureLines(analysis);
   const children: TreeNode<GateLine>[] = [];
+  if (analysis.build) children.push({ key: `${analysis.key}:build`, value: { kind: "build", build: analysis.build } });
   if (analysis.conditions.length > 0)
     children.push({
       key: `${analysis.key}:conditions`,
@@ -160,6 +163,7 @@ function analysisJson(analysis: SonarAnalysis) {
     project: analysis.project,
     projectName: analysis.projectName,
     branch: analysis.branch,
+    build: analysis.build ?? null,
     analysedAt: analysis.date,
     qualityGate: analysis.gate,
     conditions: analysis.conditions.map(condition => ({

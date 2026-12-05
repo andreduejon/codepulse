@@ -13,6 +13,7 @@ export interface SonarDetailSource extends ProviderDetailSource<SonarCommitData>
   fetchCommitData: (sha: string, force?: boolean) => Promise<void>;
   fetchIssues: SonarService["fetchIssues"];
   server: () => string;
+  projectCount: () => number;
 }
 
 const hasAnalyses = (source: SonarDetailSource, sha: string) => (source.getCommitData(sha)?.analyses.length ?? 0) > 0;
@@ -23,6 +24,7 @@ export const sonarQualityGateDetail = detailEntry<SonarDetailSource>({
       sha={props.context.sha}
       getCommitData={props.source.getCommitData}
       fetchCommitData={props.source.fetchCommitData}
+      projectCount={props.source.projectCount}
       unavailableReason={props.context.unavailable(SONAR_ID, props.source.status)}
       loading={props.source.status?.kind === "loading"}
       mouseEnabled={props.context.mouseEnabled}
@@ -52,6 +54,7 @@ export const sonarIssuesDetail = detailEntry<SonarDetailSource>({
       getCommitData={props.source.getCommitData}
       fetchIssues={props.source.fetchIssues}
       server={props.source.server}
+      projectCount={props.source.projectCount}
       mouseEnabled={props.context.mouseEnabled}
       onMouseFocus={props.context.onMouseFocus}
       fetchCommitData={props.source.fetchCommitData}

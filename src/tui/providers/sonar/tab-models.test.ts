@@ -53,8 +53,8 @@ const issue = (
 const drawn = (rows: ReturnType<typeof treeRows<{ kind: string }>>, text: (value: never) => string) =>
   rows.map(row => `${row.prefix}${treeMarker(row)}${text(row.value as never)}`);
 
-test("the Quality tree: each project's newest analysis, its conditions, its measures, earlier ones folded", () => {
-  const newest = analysis("an-2", "2026-12-02T10:00:00+0000", "failed");
+test("the Quality tree: each project's newest analysis, its build, its conditions, its measures, earlier ones folded", () => {
+  const newest = { ...analysis("an-2", "2026-12-02T10:00:00+0000", "failed"), build: "jenkins-shop-main-46" };
   const earlier = { ...analysis("an-1", "2026-12-01T10:00:00+0000", "passed") };
   const data: SonarCommitData = { sha: newest.sha, analyses: [earlier, newest], queued: [] };
   const rows = treeRows(qualityGateTree(data), new Set());
@@ -76,9 +76,13 @@ test("the Quality tree: each project's newest analysis, its conditions, its meas
                 .join(" ")
             : line.kind === "earlier"
               ? `Earlier ${line.count}`
-              : line.kind;
+              : line.kind === "build"
+                ? `Build ${line.build}`
+                : line.kind;
   expect(drawn(rows, text)).toEqual([
     "▾ an-2 failed",
+    // What its pipeline named its build, as it sent it.
+    "├─ Build jenkins-shop-main-46",
     "├─ ▾ Conditions",
     // Each condition with what was measured, the gate's threshold and its mark.
     "│  ├─ new_coverage 72.5% / 80% ✗",
@@ -92,7 +96,9 @@ test("the Quality tree: each project's newest analysis, its conditions, its meas
     "└─ ▸ Earlier 1",
   ]);
   const json = JSON.parse(qualityGateJson(newest.sha, data));
+  expect(json.earlierAnalyses[0].build).toBeNull();
   expect(json.analyses[0]).toMatchObject({
+    build: "jenkins-shop-main-46",
     qualityGate: "failed",
     conditions: [{ measure: "Coverage on new code", value: "72.5%", asks: "at least 80%", passed: false }, {}],
   });
