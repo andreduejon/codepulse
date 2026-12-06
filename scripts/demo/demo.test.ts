@@ -132,8 +132,9 @@ describe("bun run demo --play", () => {
     async () => {
       const user = userEnv("signal-build");
       const child = spawnDemo(["--play", "shot"], user.env);
-      // Stop it as soon as its folder exists: in the middle of building the repositories.
-      await waitFor(() => contents(user.temp).length > 0);
+      // Stop it as soon as its folder exists: in the middle of building the repositories. A new process starts Bun and
+      // reads the app first: on a loaded macOS Intel runner that took over the default 5 s.
+      await waitFor(() => contents(user.temp).length > 0, { timeoutMs: 60_000, what: "the demo's folder" });
       expect(contents(user.temp).length).toBeGreaterThan(0);
       child.kill("SIGTERM");
       expect(await child.exited).toBe(143);
