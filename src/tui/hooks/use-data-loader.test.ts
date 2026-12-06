@@ -26,6 +26,8 @@ function fakeGit(
   options: { failLogs?: number; fingerprint?: () => Promise<string | null>; slowLog?: () => Promise<void> } = {},
 ) {
   let failures = options.failLogs ?? 0;
+  /** What Git keeps about the repository, as the fingerprint says it: a commit or a fetch changes it. */
+  let state = "one";
   const calls = { logs: 0, fingerprints: 0, watches: 0 };
   const git = {
     getCommits: async () => {
@@ -46,7 +48,7 @@ function fakeGit(
     getLastFetchTime: async () => null,
     repoFingerprint: () => {
       calls.fingerprints++;
-      return options.fingerprint?.() ?? Promise.resolve("same");
+      return options.fingerprint?.() ?? Promise.resolve(state);
     },
     // Watched (once set up, a moment after mounting), and nothing in the working tree changes.
     watchWorkTree: () => {
@@ -60,7 +62,28 @@ function fakeGit(
     failNext: () => {
       failures = 1;
     },
+    /** Something changed in the repository (a commit). */
+    change: () => {
+      state = `${state}+`;
+    },
   };
+}
+
+/**
+ * Until the loader is idle: watched, and several fingerprint checks in a row without a read (what was due is read).
+ * Waited for, not timed: a slow runner reads the first ticks later.
+ */
+async function idle(calls: { logs: number; fingerprints: number; watches: number }) {
+  let logs = calls.logs;
+  let checks = calls.fingerprints;
+  await waitFor(() => {
+    if (calls.watches === 0 || calls.logs !== logs) {
+      logs = calls.logs;
+      checks = calls.fingerprints;
+      return false;
+    }
+    return calls.fingerprints >= checks + 3;
+  });
 }
 
 function mount(git: GitPort, interval = 20) {
@@ -71,37 +94,27 @@ function mount(git: GitPort, interval = 20) {
   });
 }
 
-test("an idle repository is read once, then left alone; a refresh that failed is read again next time", async () => {
-  // The first auto refresh fails (Git busy): the next one reads again instead of taking the repository as read.
-  const { git, calls } = fakeGit({ failLogs: 0 });
+test("an idle repository is left alone; a change is read once, and a read that failed is read again next time", async () => {
+  const { git, calls, change, failNext } = fakeGit();
   const app = mount(git);
   try {
-    // Until the watch is set up every tick reads the working tree; once it is, the next tick reads (its start counts as
-    // a change), then nothing more.
-    await waitFor(() => calls.watches > 0);
-    const watched = calls.logs;
-    await waitFor(() => calls.logs > watched);
+    // Watched and read: then ticks go by without reading.
+    await idle(calls);
     const read = calls.logs;
     // Before checking that nothing more is read: several ticks of 20 ms.
     await pause(150);
     expect(calls.logs).toBe(read);
-    expect(calls.fingerprints).toBeGreaterThan(2);
+    // A commit: read once.
+    change();
+    await idle(calls);
+    expect(calls.logs).toBe(read + 1);
+    // Another, and that read fails (Git busy): the next tick reads again, then nothing more.
+    failNext();
+    change();
+    await idle(calls);
+    expect(calls.logs).toBe(read + 3);
   } finally {
     app.dispose();
-  }
-  const failing = fakeGit();
-  const again = mount(failing.git);
-  try {
-    await waitFor(() => failing.calls.watches > 0);
-    // The read right after the watch starts fails (Git busy): the next tick reads again, then nothing more.
-    failing.failNext();
-    const watched = failing.calls.logs;
-    await waitFor(() => failing.calls.logs >= watched + 2);
-    const read = failing.calls.logs;
-    await pause(150);
-    expect(failing.calls.logs).toBe(read);
-  } finally {
-    again.dispose();
   }
 });
 

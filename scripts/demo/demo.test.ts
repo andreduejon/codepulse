@@ -3,7 +3,8 @@
  * and leaves nothing behind outside its own folder (which it removes).
  *
  * Each play is a process of its own with its own folders, so the tests run at once (`test.concurrent`), at most three
- * (`--max-concurrency` in the test script): more at once timed a play out on a 4-core runner.
+ * (`--max-concurrency` in the test script). Not on Windows: a process starts slowly there, and three apps beside the
+ * other test workers starved a 4-core runner until a play's wait ran out.
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -13,6 +14,9 @@ import { waitFor } from "../../src/testing/wait";
 import { END_TO_END_PLAY, keptScreens, screenDifferences, withoutDemoFolder } from "./golden";
 import { parseDemoOptions } from "./options";
 import { buildWorld, installFakeCli } from "./world";
+
+/** The plays at once, except on Windows (see above). */
+const atOnce = process.platform === "win32" ? test : test.concurrent;
 
 const repoRoot = join(import.meta.dir, "..", "..");
 const sandbox = mkdtempSync(join(tmpdir(), "codepulse-demo-test-"));
@@ -76,7 +80,7 @@ function contents(root: string): string[] {
 }
 
 describe("bun run demo --play", () => {
-  test.concurrent(
+  atOnce(
     "plays the steps, prints the screens kept for it (the same every run, on every OS), and writes nothing outside its folder",
     async () => {
       const user = userEnv("same");
@@ -104,7 +108,7 @@ describe("bun run demo --play", () => {
     { timeout: 120_000 },
   );
 
-  test.concurrent(
+  atOnce(
     "a step that fails says which and why, prints the screen, and exits with 1",
     async () => {
       const user = userEnv("fail");
@@ -160,7 +164,7 @@ describe("bun run demo --play", () => {
     { timeout: 120_000 },
   );
 
-  test.concurrent("a wrong option or step stops before anything is built", async () => {
+  atOnce("a wrong option or step stops before anything is built", async () => {
     const user = userEnv("wrong");
     const result = await demo(["--play", "details"], user.env);
     expect(result.code).toBe(2);
@@ -169,7 +173,7 @@ describe("bun run demo --play", () => {
   });
 });
 
-test.concurrent(
+atOnce(
   "on the dashboard, a running build shows as running, and after r it shows as it ended, in its colors",
   async () => {
     const user = userEnv("dashboard-refresh");
@@ -181,20 +185,20 @@ test.concurrent(
         "--latency",
         "0",
         "--play",
-        'wait:"86 commits" click:Dashboard wait:"CI #814 running" advance r wait:"CI #814 passed" absent:"CI #814 running" shot',
+        'wait:"86 commits" click:Dashboard wait:"CI #814 running" advance r wait:"CI #814 passed" absent:"CI #814 running" click:"CI #814 passed" shot',
       ],
       user.env,
     );
     expect(result.stderr).not.toContain("error");
     expect(result.code).toBe(0);
-    // The run's row: its provider GitHub, its mark the passed one. Its badge is coloured only while it is the selected
-    // row, which depends on when the shot is taken, so the provider is matched either way.
+    // The run's row, selected (a row's marks take their colors only there; the cursor may have stayed on another row
+    // after the refresh): its provider GitHub, its mark the passed one.
     expect(result.stdout).toMatch(/«[^:»]*: GitHub ».*«success[^:»]*:✓ »(«[^:»]*:)?CI #814 passed/);
   },
   { timeout: 120_000 },
 );
 
-test.concurrent(
+atOnce(
   "the compiled fake CLIs (the Windows way) answer as snyk and npm",
   async () => {
     const bin = join(sandbox, "compiled-bin");
@@ -214,7 +218,7 @@ test.concurrent(
   { timeout: 120_000 },
 );
 
-test.concurrent(
+atOnce(
   "--live moves the world on by itself without keeping the app running once it quits",
   async () => {
     const world = buildWorld(parseDemoOptions(["--live", "60"]), Date.now());
