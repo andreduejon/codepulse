@@ -13,6 +13,7 @@ import {
   ProviderCacheRegistry,
   persistMergedSnapshots,
   providerCacheDatabase,
+  providerCacheRegistry,
   ShaSqliteCache,
   TOUCH_EVERY_MS,
 } from "./sha-sqlite-cache";
@@ -563,13 +564,15 @@ describe("ShaSqliteCache", () => {
       expect(second.query("SELECT sha FROM snapshots").all()).toHaveLength(1);
       second.query("UPDATE snapshots SET payload = ?").run(JSON.stringify({ sha, value: "second" }));
       expect((await disk.read("/repo", sha))?.value).toBe("second");
+      // Counted, not timed (a loaded runner stretches the time): a write meeting the lock waits the busy timeout once and
+      // reports it; reads while it's held wait on nothing.
+      const reported = spyOn(providerCacheRegistry, "reportError");
       second.exec("BEGIN IMMEDIATE;");
-      const start = performance.now();
       await disk.write("/repo", { sha: "b".repeat(40), value: "locked" });
-      expect(performance.now() - start).toBeLessThan(1_000);
-      const readStart = performance.now();
+      expect(reported).toHaveBeenCalledTimes(1);
       for (let index = 0; index < 10; index++) expect((await disk.read("/repo", sha))?.value).toBe("second");
-      expect(performance.now() - readStart).toBeLessThan(500);
+      expect(reported).toHaveBeenCalledTimes(1);
+      reported.mockRestore();
       second.exec("ROLLBACK;");
       // Past the 1 s write cooldown without waiting.
       spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + 1_050);
@@ -587,9 +590,11 @@ describe("ShaSqliteCache", () => {
     await disk.write("/repo", { sha, value: "keep" });
     await disk.writeLog("/repo", sha, "job", "keep log");
     const writer = new Database(join(root, "cache.sqlite"));
+    // Each write that meets the lock waits SQLite's busy timeout (100 ms) and reports it: counted, not timed (a loaded
+    // runner stretches the time).
+    const reported = spyOn(providerCacheRegistry, "reportError");
     try {
       writer.exec("BEGIN IMMEDIATE;");
-      const start = performance.now();
       await Promise.all(
         Array.from({ length: 10 }, (_, index) => {
           if (kind === "snapshots")
@@ -598,12 +603,14 @@ describe("ShaSqliteCache", () => {
           return disk.evictForRepo("/repo");
         }),
       );
-      expect(performance.now() - start).toBeLessThan(750);
+      // The first meets the lock; the cooldown keeps the other nine from waiting on it too.
+      expect(reported).toHaveBeenCalledTimes(1);
       expect(await disk.list("/repo")).toEqual([sha]);
       expect(await disk.readLog("/repo", sha, "job")).toBe("keep log");
       expect(providerCacheDatabase(root).query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(1);
       writer.exec("ROLLBACK;");
     } finally {
+      reported.mockRestore();
       writer.close();
     }
   });
