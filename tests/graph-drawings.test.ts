@@ -8,64 +8,24 @@ import { expect, test } from "bun:test";
 import { buildGraph, getMaxGraphColumns } from "../src/core/git/graph";
 import { GRAPH_CHECKPOINT_ROWS, GRAPH_KEPT_DRAWINGS } from "../src/core/git/graph-build";
 import type { Commit, GraphRow } from "../src/core/git/types";
+import { graphFingerprint, history, overlappingHistory } from "./graph-history";
 
-/** A history: merges, octopus merges, roots, branches ended, remote-only tips, and a few rows out of order. */
-function history(total: number, seed: number, wide = 0): Commit[] {
-  let x = seed;
-  const rand = () => {
-    x = (x * 1103515245 + 12345) % 2147483648;
-    return x / 2147483648;
-  };
-  const hash = (n: number) => n.toString(16).padStart(40, "0");
-  const commits: Commit[] = [];
-  const add = (parents: string[]) => {
-    const id = hash(commits.length + 1);
-    commits.push({
-      hash: id,
-      shortHash: id.slice(0, 7),
-      parents,
-      subject: `commit ${commits.length}`,
-      body: "",
-      author: "a",
-      authorEmail: "",
-      authorDate: "",
-      committer: "",
-      committerEmail: "",
-      commitDate: "",
-      refs: [],
-    });
-    return id;
-  };
-  const tips = [add([])];
-  for (let lane = 0; lane < wide; lane++) tips.push(add([tips[0] as string]));
-  const pick = () => tips[Math.floor(rand() * tips.length)] as string;
-  while (commits.length < total) {
-    const r = rand();
-    const at = Math.floor(rand() * tips.length);
-    // A wide history keeps its width: no branch started or ended.
-    if (r < 0.02 && wide === 0) tips.push(add([]));
-    else if (r < 0.12 && wide === 0) tips.push(add([pick()]));
-    else if (r < 0.2) tips[at] = add([tips[at] as string, pick()]);
-    else if (r < 0.21) tips[at] = add([tips[at] as string, pick(), pick()]);
-    else if (r < 0.23 && tips.length > 2 && wide === 0) tips.splice(at, 1);
-    else tips[at] = add([tips[at] as string]);
-  }
-  tips.forEach((tip, index) => {
-    const commit = commits.find(item => item.hash === tip) as Commit;
-    commit.refs.push(
-      index % 3 === 1
-        ? { name: `origin/renovate/${index}`, type: "remote", isCurrent: false }
-        : { name: index === 0 ? "main" : `b${index}`, type: "branch", isCurrent: index === 0 },
-    );
-  });
-  const listed = commits.reverse();
-  // A parent above its child now and then, as a date order lists them.
-  for (let k = 0; k < total / 50; k++) {
-    const i = Math.floor(rand() * (listed.length - 1));
-    [listed[i], listed[i + 1]] = [listed[i + 1] as Commit, listed[i] as Commit];
-  }
-  return listed;
-}
+/**
+ * What the builder before drawings were built on demand (v0.23) made of these histories, every row and its drawing:
+ * the rows read from the bottom up are built again from saved lanes, and must come out the same.
+ */
+const BEFORE = [
+  [() => history(3000, 1), "b3e6222182213619ed2fd7d9d19156dc330c7647f5d880ce1ec42a9909aec586"],
+  [() => history(3000, 2), "a8ce389a9805622e104c0cbf97ab2b21fefd049aefcacfcc38f37c8302301400"],
+  [() => history(2500, 3, 40), "348590a0695edcaad47f381b6df537fc6794d401c90740717826226cf0ef1f7c"],
+  // A stretch listed twice, as overlapping pages give: a commit's latest copy above a row is the one its lines join.
+  [() => overlappingHistory(3000, 4), "bd22b061b1af0b9d80d5fec5aae649827bacfd2ec9748beda0240b2d2d52bdc6"],
+  [() => overlappingHistory(3000, 5), "0c37567b9d8e0d241abbfd594c99a0d3a45b93ba35f9d4132173ca217af86696"],
+] as const;
+
+test("every row, drawn again from its saved lanes, is the row the builder before drew", () => {
+  for (const [make, fingerprint] of BEFORE) expect(graphFingerprint(buildGraph(make()))).toBe(fingerprint);
+});
 
 const drawing = (row: GraphRow) => ({ connectors: row.connectors, fanOutRows: row.fanOutRows });
 

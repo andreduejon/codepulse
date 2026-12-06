@@ -788,16 +788,22 @@ class DrawnAbove implements ProcessedColumns {
   /** The row being built. */
   row = 0;
   constructor(
+    /** Each commit's first row. */
     private readonly rowOf: Map<string, number>,
+    /** The rows of a commit listed more than once (pages that overlapped), in order. */
+    private readonly repeatedAt: Map<string, number[]>,
     private readonly nodeColumns: Int32Array,
   ) {}
   has(hash: string): boolean {
     const at = this.rowOf.get(hash);
     return at !== undefined && at < this.row;
   }
+  /** The column it was drawn in last above the row, as the first pass's map of drawn commits had it. */
   get(hash: string): number | undefined {
-    const at = this.rowOf.get(hash);
-    return at !== undefined && at < this.row ? this.nodeColumns[at] : undefined;
+    let at = this.rowOf.get(hash);
+    if (at === undefined || at >= this.row) return undefined;
+    for (const again of this.repeatedAt.get(hash) ?? []) if (again < this.row) at = again;
+    return this.nodeColumns[at];
   }
 }
 
@@ -961,7 +967,10 @@ class GraphDrawings {
     }
   }
 
-  /** A row's drawing: kept, or built again with the rows before it in its block (each of them kept too). */
+  /**
+   * A row's drawing: kept, or built again with the rest of its block (each of them kept too): rows read one after
+   * another, as a span is, cost one build each.
+   */
   at(row: number): RowDrawing {
     const kept = this.kept.get(row);
     if (kept) {
@@ -974,7 +983,8 @@ class GraphDrawings {
     const saved = this.checkpoints[block];
     if (!saved) return { connectors: [] };
     const ls = copyLanes(saved);
-    for (let r = block * GRAPH_CHECKPOINT_ROWS; r <= row; r++) {
+    const end = Math.min((block + 1) * GRAPH_CHECKPOINT_ROWS, this.commits.length);
+    for (let r = block * GRAPH_CHECKPOINT_ROWS; r < end; r++) {
       this.drawnAbove.row = r;
       const built = buildRow(this.commits[r] as Commit, this.remoteOnlyHashes, this.drawnAbove, ls);
       if (!this.kept.has(r)) this.keep(r, built);
@@ -1051,12 +1061,14 @@ export function buildGraph(commits: Commit[]): GraphRow[] {
   const ls: LaneState = { lanes: [], laneRemoteOnly: [], laneColors: [], nextColorIdx: 0, rootGap: null };
   const nodeColorByHash = new Map<string, number>();
   const rowOf = new Map<string, number>();
+  const repeatedAt = new Map<string, number[]>();
   for (let i = 0; i < commits.length; i++) {
     const hash = (commits[i] as Commit).hash;
     if (!rowOf.has(hash)) rowOf.set(hash, i);
+    else repeatedAt.set(hash, [...(repeatedAt.get(hash) ?? []), i]);
   }
   const nodeColumns = new Int32Array(commits.length);
-  const drawnAbove = new DrawnAbove(rowOf, nodeColumns);
+  const drawnAbove = new DrawnAbove(rowOf, repeatedAt, nodeColumns);
   const checkpoints: LaneState[] = [];
   const drawings = new GraphDrawings(commits, remoteOnlyHashes, drawnAbove, checkpoints);
   const rows: IndexedGraphRow[] = [];

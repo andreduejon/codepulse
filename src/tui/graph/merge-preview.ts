@@ -33,11 +33,34 @@ export interface MergePreviewSpan {
 /** Whether a connector draws in the column: the graph also keeps `empty` ones, which draw nothing. */
 const drawsAt = (connector: Connector, column: number) => connector.column === column && connector.type !== "empty";
 
-/** Whether no line of the row (its own, its connector, its fan-out lines) uses the column. */
+/**
+ * Whether no line of the row (its own, its connector, its fan-out lines) uses the column. A column past the row's width
+ * is free without reading its drawing (built again when read, see buildGraph).
+ */
 const isFree = (row: GraphRow, column: number) =>
-  !row.columns[column]?.active &&
-  !row.connectors.some(connector => drawsAt(connector, column)) &&
-  !(row.fanOutRows ?? []).some(line => line.some(connector => drawsAt(connector, column)));
+  (row.width !== undefined && column >= row.width) ||
+  (!row.columns[column]?.active &&
+    !row.connectors.some(connector => drawsAt(connector, column)) &&
+    !(row.fanOutRows ?? []).some(line => line.some(connector => drawsAt(connector, column))));
+
+/**
+ * Which columns from `from` on any of these rows uses, each row read once (`used[column]`). A row narrower than `from`
+ * uses none of them, and its drawing isn't read.
+ */
+function usedColumns(rows: readonly GraphRow[], from: number, columns: number): Uint8Array {
+  const used = new Uint8Array(Math.max(columns, 0));
+  const mark = (column: number) => {
+    if (column >= from && column < columns) used[column] = 1;
+  };
+  for (const row of rows) {
+    if (row.width !== undefined && row.width <= from) continue;
+    for (const [column, cell] of row.columns.entries()) if (cell.active) mark(column);
+    for (const connector of row.connectors) if (connector.type !== "empty") mark(connector.column);
+    for (const line of row.fanOutRows ?? [])
+      for (const connector of line) if (connector.type !== "empty") mark(connector.column);
+  }
+  return used;
+}
 
 /**
  * The target's row: the commit GitHub names, else the one its branch points at: a remote's (`origin/main`, whatever the
@@ -91,9 +114,10 @@ export function mergePreviewSpan(
     if (headSideFree && isFree(targetRow, headNode) && rows.slice(top + 1, bottom).every(row => isFree(row, headNode)))
       return { ...ends, column: headNode, extra: false, direct: headEnd };
   }
-  const between = rows.slice(top, bottom + 1);
+  // The first column from right of both nodes that no row between them uses: each row read once.
   let column = Math.max(topNode, bottomNode) + 1;
-  while (column < columns && !between.every(row => isFree(row, column))) column++;
+  const used = usedColumns(rows.slice(top, bottom + 1), column, columns);
+  while (column < columns && used[column]) column++;
   const extra = column >= columns;
   if (extra && columns + 1 > maxColumns) return null;
   return { ...ends, column, extra, direct: null };
