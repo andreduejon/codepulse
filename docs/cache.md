@@ -13,8 +13,15 @@ SQLite working files may appear beside the database. **Recent changes**
 (`cache.sqlite-wal`) holds committed changes not yet copied into the main database.
 **Shared access** (`cache.sqlite-shm`) coordinates readers and writers.
 These files consume additional disk space but are not separate rows in the UI.
-SQLite manages them. Do not delete them while Codepulse is running. Eviction
-frees reusable database space but does not necessarily shrink the file.
+SQLite manages them. Do not delete them while Codepulse is running. The recent
+changes file is cut back to 4 MB once its changes are in the database.
+
+Each snapshot and log is stored compressed (zstd) with a checksum: a Snyk scan
+takes about a seventh (npm) to a twenty-fifth (Maven) of its size, and one
+damaged on disk reads as missing, so it is fetched or scanned again. The small
+facts the Dashboard shows of a Snyk scan (its counts, whether it is partial) are
+kept beside it, so the Dashboard doesn't read the scans. Space that eviction
+frees goes back to the system a little at a time, after startup.
 
 ## Global Cache screen
 
@@ -31,7 +38,8 @@ available.
 
 Rows show app names on the left, with muted cache size and cleanup eligibility
 right-aligned. Size is stored snapshot payloads and artifacts (including logs)
-across all providers, in KB (1024 bytes), not physical SQLite file usage.
+across all providers, as stored (compressed), in KB (1024 bytes), not physical
+SQLite file usage.
 Dates use the graph's compact format. Future deadlines use absolute dates,
 not relative ages. Counts, last-access ages, provider breakdowns, and details
 panes are omitted.
@@ -94,6 +102,20 @@ Snyk's override check also stores npm registry answers in a separate table of
 the same database (see [Snyk cache](providers/snyk.md#cache)). They are bounded to
 20,000 entries, are not shown in sizes, and are not removed by eviction or
 inactivity cleanup.
+
+## Upgrading to v0.24.0
+
+The cache moves to a compact layout: snapshots and logs compressed, and the
+Dashboard's Snyk counts kept beside each scan. Nothing is fetched or scanned
+again. About 2 seconds after the first start, Codepulse moves what earlier
+versions stored, a few snapshots at a time (a 56 MB cache took 0.3 s, at most
+10 ms at a time), then shrinks the file once (56 MB came to 5.9 MB). Until then
+it reads them where they are.
+
+The file stays schema version 2, so an earlier Codepulse still opens it. It
+doesn't see what this version stored, only what it stores itself, and fetches
+or scans the rest again. This version reads what an earlier one stored there and
+moves it over on its next start.
 
 ## Upgrading to v0.15.0
 

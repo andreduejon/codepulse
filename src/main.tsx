@@ -31,15 +31,20 @@ export async function startupProps(
   setDefaultProviderModules(providerModules);
   const { settings, git, cacheStore, providers, system, dashboard } = all;
   const cli = parseArgs(argv);
-  // The cache's repositories unused for a long time go: the app runs it once its first frame is drawn (a full pass over
-  // the cache took 44 ms on a cache of 56 MB, all before anything showed).
+  // The cache's repositories unused for a long time go, then what an older codepulse wrote moves into the compact
+  // layout: the app runs it once its first frame is drawn (a full pass over the cache took 44 ms on a cache of 56 MB,
+  // all before anything showed), and the move a few entries at a time.
+  const cleanupFailed = (error: unknown) => {
+    const message = redactDebugValue(error instanceof Error ? error.message : String(error));
+    addDebugEvent({ source: "error", status: "error", message: `Provider cache cleanup: ${message}` });
+  };
   const cleanupCache = () => {
     try {
       cacheStore.cleanupInactive();
     } catch (error) {
-      const message = redactDebugValue(error instanceof Error ? error.message : String(error));
-      addDebugEvent({ source: "error", status: "error", message: `Provider cache cleanup: ${message}` });
+      cleanupFailed(error);
     }
+    cacheStore.tidy?.().catch(cleanupFailed);
   };
   const normalizedCli = {
     ...cli,

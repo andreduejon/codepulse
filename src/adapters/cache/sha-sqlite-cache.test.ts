@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import * as monotonic from "../../core/monotonic";
+import { decodeBody, encodeBody } from "./frames";
 import {
   closeProviderCaches,
   mergeById,
@@ -50,9 +51,15 @@ async function cacheRoot(): Promise<string> {
 function cache(root: string, provider = "test", maxEntries = 20) {
   return new ShaSqliteCache<Entry>({ root, provider, maxEntries, isEntry, invalidMessage: "bad" });
 }
+/** Puts this text in place of every body of `provider`'s entries, as the cache would write it. */
+function setBody(root: string, text: string, provider = "test") {
+  providerCacheDatabase(root)
+    .query("UPDATE entry_bodies SET body = ? WHERE entry_id IN (SELECT id FROM entries WHERE provider = ?)")
+    .run(encodeBody(text), provider);
+}
 function setAccess(root: string, sha: string, accessedAt: number) {
   providerCacheDatabase(root)
-    .query("UPDATE snapshots SET accessed_at = ? WHERE provider = ? AND sha = ?")
+    .query("UPDATE entries SET accessed_at = ? WHERE provider = ? AND sha = ?")
     .run(accessedAt, "test", sha);
 }
 
@@ -196,11 +203,11 @@ describe("ShaSqliteCache", () => {
     expect(await disk.read("/repo", sha)).toEqual({ sha: sha.toLowerCase(), value });
     const db = providerCacheDatabase(root);
     const row = db
-      .query<{ payload: string; repo_path: string; cleanup_reset_at: number }, []>(
-        "SELECT payload, repo_path, cleanup_reset_at FROM snapshots",
+      .query<{ body: Uint8Array; repo_path: string; cleanup_reset_at: number }, []>(
+        "SELECT b.body, e.repo_path, e.cleanup_reset_at FROM entries e JOIN entry_bodies b ON b.entry_id = e.id",
       )
       .get();
-    expect(JSON.parse(row?.payload ?? "")).toEqual({ sha: sha.toLowerCase(), value });
+    expect(JSON.parse(decodeBody(row?.body) ?? "")).toEqual({ sha: sha.toLowerCase(), value });
     expect(row?.repo_path).toBe(resolve("/repo"));
     expect(row?.cleanup_reset_at).toBe(0);
     expect(db.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version).toBe(2);
@@ -227,7 +234,7 @@ describe("ShaSqliteCache", () => {
     expect((await other.read("/repo-a", sha))?.value).toBe("other");
     expect(await disk.read("/repo-c", sha)).toBeNull();
     expect(await disk.list("/repo-c")).toEqual([]);
-    const rows = providerCacheDatabase(root).query<{ id: number }, []>("SELECT id FROM snapshots").all();
+    const rows = providerCacheDatabase(root).query<{ id: number }, []>("SELECT id FROM entries").all();
     expect(new Set(rows.map(row => row.id)).size).toBe(3);
     expect(rows.every(row => Number.isInteger(row.id) && row.id > 0)).toBe(true);
   });
@@ -242,7 +249,7 @@ describe("ShaSqliteCache", () => {
     const disk = cache(root);
     await disk.write(repo, { sha, value: "same" });
     expect((await disk.read(alias, sha))?.value).toBe("same");
-    expect(providerCacheDatabase(root).query("SELECT sha FROM snapshots").all()).toHaveLength(1);
+    expect(providerCacheDatabase(root).query("SELECT sha FROM entries").all()).toHaveLength(1);
   });
 
   test("rejects invalid writes, abbreviated SHAs and missing provider IDs", async () => {
@@ -254,7 +261,7 @@ describe("ShaSqliteCache", () => {
     expect(() => cache(disk.root, "")).toThrow("Provider cache ID is required.");
   });
 
-  test("rejects malformed JSON in SQL and deletes only invalid provider snapshots", async () => {
+  test("deletes only invalid provider snapshots", async () => {
     const root = await cacheRoot();
     const disk = cache(root);
     const sha = "b".repeat(40);
@@ -263,9 +270,7 @@ describe("ShaSqliteCache", () => {
     await other.write("/repo", { sha, value: "keep" });
     await disk.writeLog("/repo", sha, "job", "drop");
     await other.writeLog("/repo", sha, "job", "keep");
-    const db = providerCacheDatabase(root);
-    expect(() => db.query("UPDATE snapshots SET payload = ? WHERE provider = ?").run("not-json", "test")).toThrow();
-    db.query("UPDATE snapshots SET payload = ? WHERE provider = ?").run(JSON.stringify({ sha, value: 1 }), "test");
+    setBody(root, JSON.stringify({ sha, value: 1 }));
     expect(await disk.read("/repo", sha)).toBeNull();
     expect(await disk.list("/repo")).toEqual([]);
     expect((await other.read("/repo", sha))?.value).toBe("keep");
@@ -278,9 +283,7 @@ describe("ShaSqliteCache", () => {
     const disk = cache(root);
     const sha = "b".repeat(40);
     await disk.write("/repo", { sha, value: "ok" });
-    providerCacheDatabase(root)
-      .query("UPDATE snapshots SET payload = ?")
-      .run(JSON.stringify({ sha: "c".repeat(40), value: "wrong SHA" }));
+    setBody(root, JSON.stringify({ sha: "c".repeat(40), value: "wrong SHA" }));
     expect(await disk.read("/repo", sha)).toBeNull();
     expect(await disk.list("/repo")).toEqual([]);
   });
@@ -296,18 +299,14 @@ describe("ShaSqliteCache", () => {
       isEntry: (value): value is Entry => {
         if (refreshDuringValidation) {
           refreshDuringValidation = false;
-          providerCacheDatabase(root)
-            .query("UPDATE snapshots SET payload = ?")
-            .run(JSON.stringify({ sha, value: "refreshed" }));
+          setBody(root, JSON.stringify({ sha, value: "refreshed" }));
         }
         return isEntry(value);
       },
     });
     await disk.write("/repo", { sha, value: "initial" });
     await disk.writeLog("/repo", sha, "job", "keep log");
-    providerCacheDatabase(root)
-      .query("UPDATE snapshots SET payload = ?")
-      .run(JSON.stringify({ sha, value: 1 }));
+    setBody(root, JSON.stringify({ sha, value: 1 }));
     refreshDuringValidation = true;
     expect(await disk.read("/repo", sha)).toBeNull();
     expect((await disk.read("/repo", sha))?.value).toBe("refreshed");
@@ -348,7 +347,7 @@ describe("ShaSqliteCache", () => {
         const sha = index.toString(16).padStart(40, "0");
         await disk.write("/repo", { sha, value: "n" }, { evict: false });
       }
-      providerCacheDatabase(root).query("UPDATE snapshots SET accessed_at = 1").run();
+      providerCacheDatabase(root).query("UPDATE entries SET accessed_at = 1").run();
       await disk.evictForRepo("/repo");
       expect(await disk.list("/repo")).toHaveLength(limit);
       expect(await disk.read("/repo", "0".repeat(40))).toBeNull();
@@ -364,16 +363,15 @@ describe("ShaSqliteCache", () => {
     const sha = "0".repeat(40);
     await disk.write("/repo", { sha, value: "old" });
     await disk.writeLog("/repo", sha, "job", "keep log");
-    const id = providerCacheDatabase(root).query<{ id: number }, []>("SELECT id FROM snapshots").get()?.id;
-    providerCacheDatabase(root).query("UPDATE snapshots SET cleanup_reset_at = 123").run();
+    const id = providerCacheDatabase(root).query<{ id: number }, []>("SELECT id FROM entries").get()?.id;
+    providerCacheDatabase(root).query("UPDATE entries SET cleanup_reset_at = 123").run();
     await disk.write("/repo", { sha, value: "new" });
     expect(
-      providerCacheDatabase(root)
-        .query<{ cleanup_reset_at: number }, []>("SELECT cleanup_reset_at FROM snapshots")
-        .get()?.cleanup_reset_at,
+      providerCacheDatabase(root).query<{ cleanup_reset_at: number }, []>("SELECT cleanup_reset_at FROM entries").get()
+        ?.cleanup_reset_at,
     ).toBe(123);
     expect((await disk.read("/repo", sha))?.value).toBe("new");
-    expect(providerCacheDatabase(root).query<{ id: number }, []>("SELECT id FROM snapshots").get()?.id).toBe(id);
+    expect(providerCacheDatabase(root).query<{ id: number }, []>("SELECT id FROM entries").get()?.id).toBe(id);
     expect(await disk.readLog("/repo", sha, "job")).toBe("keep log");
     await Promise.all(
       Array.from({ length: 11 }, (_, index) =>
@@ -400,7 +398,7 @@ describe("ShaSqliteCache", () => {
     await disk.writeLog("/repo", "0".repeat(40), "job", "keep log");
     setAccess(root, "0".repeat(40), 1);
     providerCacheDatabase(root).exec(
-      "CREATE TRIGGER deny_delete BEFORE DELETE ON artifacts BEGIN SELECT RAISE(ABORT, 'test rollback'); END;",
+      "CREATE TRIGGER deny_delete BEFORE DELETE ON entry_logs BEGIN SELECT RAISE(ABORT, 'test rollback'); END;",
     );
     const sha = "f".repeat(40);
     await disk.write("/repo", { sha, value: "must roll back" });
@@ -409,27 +407,22 @@ describe("ShaSqliteCache", () => {
     expect(await disk.readLog("/repo", "0".repeat(40), "job")).toBe("keep log");
   });
 
-  test("foreign keys reject orphans and cascade all artifact kinds on parent deletion", async () => {
+  test("foreign keys reject orphans and cascade the body and logs on parent deletion", async () => {
     const root = await cacheRoot();
     const disk = cache(root);
     const sha = "a".repeat(40);
     await disk.write("/repo", { sha, value: "parent" });
     await disk.writeLog("/repo", sha, "job", "log text");
     const db = providerCacheDatabase(root);
-    const parent = db.query<{ id: number }, []>("SELECT id FROM snapshots").get();
+    const parent = db.query<{ id: number }, []>("SELECT id FROM entries").get();
     if (!parent) throw new Error("Missing test snapshot");
-    const insert = db.query("INSERT INTO artifacts (snapshot_id, kind, artifact_key, content) VALUES (?, ?, ?, ?)");
-    expect(() => insert.run(parent.id + 1, "log", "orphan", "bad")).toThrow();
-    expect(() => insert.run(parent.id, "json", "response", "not-json")).toThrow();
-    const response = JSON.stringify({ jobs: [{ id: 1 }] });
-    insert.run(parent.id, "json", "job", response);
-    expect(db.query<{ content: string }, []>("SELECT content FROM artifacts WHERE kind = 'json'").get()?.content).toBe(
-      response,
-    );
+    const insert = db.query("INSERT INTO entry_logs (entry_id, log_key, bytes, body) VALUES (?, ?, 1, ?)");
+    expect(() => insert.run(parent.id + 1, "orphan", encodeBody("bad"))).toThrow();
     expect(await disk.readLog("/repo", sha, "job")).toBe("log text");
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(2);
-    db.query("DELETE FROM snapshots WHERE id = ?").run(parent.id);
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toEqual([]);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toHaveLength(1);
+    db.query("DELETE FROM entries WHERE id = ?").run(parent.id);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toEqual([]);
+    expect(db.query("SELECT entry_id FROM entry_bodies").all()).toEqual([]);
     expect(await disk.readLog("/repo", sha, "job")).toBeNull();
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   });
@@ -441,17 +434,17 @@ describe("ShaSqliteCache", () => {
     await disk.writeLog("/repo", sha, "job", "missing parent");
     expect(await disk.list("/repo")).toEqual([]);
     const db = providerCacheDatabase(root);
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toEqual([]);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toEqual([]);
     await disk.write("/repo", { sha, value: "first" });
-    const originalId = db.query<{ id: number }, []>("SELECT id FROM snapshots").get()?.id;
-    db.query("DELETE FROM snapshots").run();
+    const originalId = db.query<{ id: number }, []>("SELECT id FROM entries").get()?.id;
+    db.query("DELETE FROM entries").run();
     const otherSha = "b".repeat(40);
     await disk.write("/repo", { sha: otherSha, value: "new parent" });
-    expect(db.query<{ id: number }, []>("SELECT id FROM snapshots").get()?.id).toBe(originalId);
+    expect(db.query<{ id: number }, []>("SELECT id FROM entries").get()?.id).toBe(originalId);
     await disk.writeLog("/repo", sha, "job", "late old log");
     await disk.writeLog("/other-repo", otherSha, "job", "wrong repository");
     await cache(root, "other").writeLog("/repo", otherSha, "job", "wrong provider");
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toEqual([]);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toEqual([]);
     expect(await disk.list("/repo")).toEqual([otherSha]);
     expect(await disk.readLog("/repo", otherSha, "job")).toBeNull();
   });
@@ -462,19 +455,17 @@ describe("ShaSqliteCache", () => {
     const sha = "a".repeat(40);
     await disk.write("/repo", { sha, value: "parent" });
     const db = providerCacheDatabase(root);
-    db.query("UPDATE snapshots SET accessed_at = 1, cleanup_reset_at = 123").run();
+    db.query("UPDATE entries SET accessed_at = 1, cleanup_reset_at = 123").run();
     const writtenAt = Date.now();
     await disk.writeLog("/repo", sha, "job", "log");
     expect(
-      db.query<{ accessed_at: number }, []>("SELECT accessed_at FROM snapshots").get()?.accessed_at,
+      db.query<{ accessed_at: number }, []>("SELECT accessed_at FROM entries").get()?.accessed_at,
     ).toBeGreaterThanOrEqual(writtenAt);
-    db.query("UPDATE snapshots SET accessed_at = 1").run();
+    db.query("UPDATE entries SET accessed_at = 1").run();
     const readAt = Date.now();
     expect(await disk.readLog("/repo", sha, "job")).toBe("log");
     const row = db
-      .query<{ accessed_at: number; cleanup_reset_at: number }, []>(
-        "SELECT accessed_at, cleanup_reset_at FROM snapshots",
-      )
+      .query<{ accessed_at: number; cleanup_reset_at: number }, []>("SELECT accessed_at, cleanup_reset_at FROM entries")
       .get();
     expect(row?.accessed_at).toBeGreaterThanOrEqual(readAt);
     expect(row?.cleanup_reset_at).toBe(123);
@@ -488,7 +479,7 @@ describe("ShaSqliteCache", () => {
     for (let index = 0; index < 20; index++) await disk.writeLog("/repo", sha, String(index), "log");
     await disk.evictForRepo("/repo");
     expect(await disk.list("/repo")).toEqual([sha]);
-    expect(providerCacheDatabase(root).query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(20);
+    expect(providerCacheDatabase(root).query("SELECT entry_id FROM entry_logs").all()).toHaveLength(20);
   });
 
   test("log upsert and last-access update roll back together", async () => {
@@ -499,11 +490,11 @@ describe("ShaSqliteCache", () => {
     await disk.writeLog("/repo", sha, "job", "original");
     const db = providerCacheDatabase(root);
     db.exec(
-      "CREATE TRIGGER deny_touch BEFORE UPDATE OF accessed_at ON snapshots BEGIN SELECT RAISE(ABORT, 'test log rollback'); END;",
+      "CREATE TRIGGER deny_touch BEFORE UPDATE OF accessed_at ON entries BEGIN SELECT RAISE(ABORT, 'test log rollback'); END;",
     );
     await disk.writeLog("/repo", sha, "job", "must roll back");
     expect(await disk.readLog("/repo", sha, "job")).toBe("original");
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(1);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toHaveLength(1);
   });
 
   test("known development v1 cache rebuilds cold without snapshot migration", async () => {
@@ -523,7 +514,7 @@ describe("ShaSqliteCache", () => {
     old.close();
     const db = providerCacheDatabase(root);
     expect(db.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version).toBe(2);
-    expect(db.query("SELECT id FROM snapshots").all()).toEqual([]);
+    expect(db.query("SELECT id FROM entries").all()).toEqual([]);
     expect(db.query("SELECT snapshot_id FROM artifacts").all()).toEqual([]);
     const disk = cache(root);
     await disk.write("/repo", { sha: "a".repeat(40), value: "new" });
@@ -545,9 +536,12 @@ describe("ShaSqliteCache", () => {
     const db = new Database(join(root, "cache.sqlite"));
     try {
       expect(db.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version).toBe(99);
-      expect(db.query<{ content: string }, []>("SELECT content FROM artifacts").get()?.content).toBe("keep log");
+      expect(decodeBody(db.query<{ body: Uint8Array }, []>("SELECT body FROM entry_logs").get()?.body)).toBe(
+        "keep log",
+      );
       expect(
-        JSON.parse(db.query<{ payload: string }, []>("SELECT payload FROM snapshots").get()?.payload ?? "").value,
+        JSON.parse(decodeBody(db.query<{ body: Uint8Array }, []>("SELECT body FROM entry_bodies").get()?.body) ?? "")
+          .value,
       ).toBe("keep");
     } finally {
       db.close();
@@ -561,8 +555,8 @@ describe("ShaSqliteCache", () => {
     await disk.write("/repo", { sha, value: "first" });
     const second = new Database(join(root, "cache.sqlite"));
     try {
-      expect(second.query("SELECT sha FROM snapshots").all()).toHaveLength(1);
-      second.query("UPDATE snapshots SET payload = ?").run(JSON.stringify({ sha, value: "second" }));
+      expect(second.query("SELECT sha FROM entries").all()).toHaveLength(1);
+      second.query("UPDATE entry_bodies SET body = ?").run(encodeBody(JSON.stringify({ sha, value: "second" })));
       expect((await disk.read("/repo", sha))?.value).toBe("second");
       // Counted, not timed (a loaded runner stretches the time): a write meeting the lock waits the busy timeout once and
       // reports it; reads while it's held wait on nothing.
@@ -607,7 +601,7 @@ describe("ShaSqliteCache", () => {
       expect(reported).toHaveBeenCalledTimes(1);
       expect(await disk.list("/repo")).toEqual([sha]);
       expect(await disk.readLog("/repo", sha, "job")).toBe("keep log");
-      expect(providerCacheDatabase(root).query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(1);
+      expect(providerCacheDatabase(root).query("SELECT entry_id FROM entry_logs").all()).toHaveLength(1);
       writer.exec("ROLLBACK;");
     } finally {
       reported.mockRestore();
@@ -659,7 +653,7 @@ describe("ShaSqliteCache", () => {
     expect(await disk.readLog("/repo", sha, key)).toBe(log);
     await disk.writeLog("/repo", sha, key, "updated");
     expect(await disk.readLog("/repo", sha, key)).toBe("updated");
-    expect(providerCacheDatabase(root).query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(1);
+    expect(providerCacheDatabase(root).query("SELECT entry_id FROM entry_logs").all()).toHaveLength(1);
     closeProviderCaches(root);
     expect(await disk.readLog("/repo", sha, key)).toBe("updated");
     expect(await Bun.file(join(root, "test")).exists()).toBe(false);
@@ -729,7 +723,7 @@ describe("peekAll", () => {
     expect(entries.map(entry => entry.value).sort()).toEqual(["a", "b"]);
     // Eviction order stays as it was: peeking is not a use.
     const accessed = providerCacheDatabase(root)
-      .query<{ accessed_at: number }, []>("SELECT accessed_at FROM snapshots ORDER BY accessed_at")
+      .query<{ accessed_at: number }, []>("SELECT accessed_at FROM entries ORDER BY accessed_at")
       .all()
       .map(row => row.accessed_at);
     expect(accessed).toEqual([1_000, 1_000, 2_000]);
@@ -745,7 +739,7 @@ describe("read without touch", () => {
     setAccess(root, sha, 1_000);
     expect((await disk.read("/repo", sha, { touch: false }))?.value).toBe("c");
     const accessed = () =>
-      providerCacheDatabase(root).query<{ accessed_at: number }, []>("SELECT accessed_at FROM snapshots").get()
+      providerCacheDatabase(root).query<{ accessed_at: number }, []>("SELECT accessed_at FROM entries").get()
         ?.accessed_at;
     expect(accessed()).toBe(1_000);
     await disk.read("/repo", sha);
@@ -774,7 +768,7 @@ describe("merge without touch", () => {
     expect((await disk.read("/repo", sha, { touch: false }))?.value).toBe("new");
     const accessed = (of: string) =>
       providerCacheDatabase(root)
-        .query<{ accessed_at: number }, [string]>("SELECT accessed_at FROM snapshots WHERE sha = ?")
+        .query<{ accessed_at: number }, [string]>("SELECT accessed_at FROM entries WHERE sha = ?")
         .get(of)?.accessed_at;
     expect(accessed(sha)).toBe(1_000);
     // Writing it back would evict another commit's snapshot and logs in its place.
@@ -789,7 +783,7 @@ test("a read counts as a use at most once an hour, so reading again soon writes 
   const accessed = () =>
     (
       providerCacheDatabase(root)
-        .query<{ accessed_at: number }, [string]>("SELECT accessed_at FROM snapshots WHERE sha = ?")
+        .query<{ accessed_at: number }, [string]>("SELECT accessed_at FROM entries WHERE sha = ?")
         .get(sha) as { accessed_at: number }
     ).accessed_at;
   setSystemTime(new Date("2026-01-01T00:00:00.000Z"));

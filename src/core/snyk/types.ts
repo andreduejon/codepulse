@@ -83,6 +83,35 @@ export interface SnykScanResult {
   failureReasons?: Record<string, string>;
 }
 
+/** What the Dashboard shows of a scan: kept beside it in the cache, so the Dashboard reads a few bytes, not the scan. */
+export type SnykScanSummary = Pick<SnykScanResult, "sha" | "scannedAt" | "counts"> &
+  Partial<Pick<SnykScanResult, "partial" | "failedProjects">>;
+
+/** A scan's summary. */
+export const summarizeSnykScan = (scan: SnykScanResult): SnykScanSummary => ({
+  sha: scan.sha,
+  scannedAt: scan.scannedAt,
+  counts: scan.counts,
+  ...(scan.partial === undefined ? {} : { partial: scan.partial }),
+  ...(scan.failedProjects === undefined ? {} : { failedProjects: scan.failedProjects }),
+});
+
+/** Whether a value is a scan's summary as `summarizeSnykScan` makes it. */
+export function isSnykScanSummary(value: unknown): value is SnykScanSummary {
+  if (!value || typeof value !== "object") return false;
+  const summary = value as Record<string, unknown>;
+  const counts = summary.counts as Record<string, unknown> | null | undefined;
+  return (
+    typeof summary.sha === "string" &&
+    typeof summary.scannedAt === "string" &&
+    !!counts &&
+    typeof counts === "object" &&
+    ["critical", "high", "medium", "low"].every(severity => typeof counts[severity] === "number") &&
+    (summary.partial === undefined || typeof summary.partial === "boolean") &&
+    (summary.failedProjects === undefined || typeof summary.failedProjects === "number")
+  );
+}
+
 export type SnykCacheLimit = ProviderCacheLimit;
 
 export interface SnykScanOptions {

@@ -19,7 +19,7 @@ import { buildSnykGraphBadges } from "./badges";
 import { SNYK_BANNER } from "./banner";
 import type { SnykTool } from "./requirements";
 import { shouldReplaceSnykResult } from "./results";
-import type { SnykCacheLimit, SnykScanOptions, SnykScanResult } from "./types";
+import type { SnykCacheLimit, SnykScanOptions, SnykScanResult, SnykScanSummary } from "./types";
 
 export { EXACT_SHA };
 
@@ -62,8 +62,8 @@ export interface SnykAdapters {
   workingTreeFingerprint: SnykServicePorts["workingTreeFingerprint"];
   readCache: SnykServicePorts["readCache"];
   hasToken: (envVar: string) => boolean;
-  /** Every scan its cache holds for an app, for the Dashboard. */
-  storedScans: (app: string) => Promise<SnykScanResult[]>;
+  /** What the Dashboard shows of every scan its cache holds for an app. */
+  storedScans: (app: string) => Promise<SnykScanSummary[]>;
   /** Whether a tool it needs is on this machine and runs, for a repository with these tracked paths (Menu → Providers). */
   checkTool: (tool: SnykTool, files: readonly string[]) => Promise<ToolCheck>;
 }

@@ -1,3 +1,4 @@
+import type { Database } from "bun:sqlite";
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
@@ -28,6 +29,30 @@ function assertTimestamp(now: number): void {
     throw new Error("Cache operation requires a valid timestamp.");
 }
 
+/**
+ * Each entry's sizes, whichever layout holds it: the new one keeps them beside the entry (nothing large is read), the
+ * old one's rows not yet moved over are measured.
+ */
+const ENTRY_SIZES = `
+  SELECT e.provider, e.repo_hash, e.repo_path, e.accessed_at, e.cleanup_reset_at, e.body_bytes AS payload_bytes,
+    (SELECT COUNT(*) FROM entry_logs l WHERE l.entry_id = e.id) AS artifact_count,
+    (SELECT COALESCE(SUM(l.bytes), 0) FROM entry_logs l WHERE l.entry_id = e.id) AS artifact_bytes,
+    (SELECT COUNT(*) FROM entry_logs l WHERE l.entry_id = e.id) AS log_count,
+    (SELECT COALESCE(SUM(l.bytes), 0) FROM entry_logs l WHERE l.entry_id = e.id) AS log_bytes
+  FROM entries e
+  UNION ALL
+  SELECT s.provider, s.repo_hash, s.repo_path, s.accessed_at, s.cleanup_reset_at,
+    length(CAST(s.payload AS BLOB)),
+    (SELECT COUNT(*) FROM artifacts a WHERE a.snapshot_id = s.id),
+    (SELECT COALESCE(SUM(length(CAST(a.content AS BLOB))), 0) FROM artifacts a WHERE a.snapshot_id = s.id),
+    (SELECT COUNT(*) FROM artifacts a WHERE a.snapshot_id = s.id AND a.kind = 'log'),
+    (SELECT COALESCE(SUM(length(CAST(a.content AS BLOB))), 0) FROM artifacts a
+      WHERE a.snapshot_id = s.id AND a.kind = 'log')
+  FROM snapshots s
+  WHERE NOT EXISTS (
+    SELECT 1 FROM entries e WHERE e.provider = s.provider AND e.repo_hash = s.repo_hash AND e.sha = s.sha
+  )`;
+
 export function getProviderCacheSummary(
   root = DEFAULT_PROVIDER_CACHE_ROOT,
   registry: ProviderCacheRegistry = providerCacheRegistry,
@@ -37,25 +62,16 @@ export function getProviderCacheSummary(
     ? registry
         .database(root)
         .query<CacheGroupSummary, [number]>(`
-    WITH artifact_sizes AS (
-      SELECT snapshot_id, COUNT(*) AS artifact_count,
-        SUM(length(CAST(content AS BLOB))) AS artifact_bytes,
-        SUM(kind = 'log') AS log_count,
-        SUM(CASE WHEN kind = 'log' THEN length(CAST(content AS BLOB)) ELSE 0 END) AS log_bytes
-      FROM artifacts GROUP BY snapshot_id
-    ), repository_activity AS (
+    WITH sizes AS (${ENTRY_SIZES}), repository_activity AS (
       SELECT repo_hash, MAX(MAX(accessed_at, cleanup_reset_at)) AS latest
-      FROM snapshots GROUP BY repo_hash
+      FROM sizes GROUP BY repo_hash
     )
     SELECT s.provider, s.repo_hash AS repoHash, MAX(s.repo_path) AS repoPath,
-      COUNT(*) AS snapshotCount, SUM(length(CAST(s.payload AS BLOB))) AS payloadBytes,
-      COALESCE(SUM(a.artifact_count), 0) AS artifactCount,
-      COALESCE(SUM(a.artifact_bytes), 0) AS artifactBytes,
-      COALESCE(SUM(a.log_count), 0) AS logCount,
-      COALESCE(SUM(a.log_bytes), 0) AS logBytes,
+      COUNT(*) AS snapshotCount, SUM(s.payload_bytes) AS payloadBytes,
+      SUM(s.artifact_count) AS artifactCount, SUM(s.artifact_bytes) AS artifactBytes,
+      SUM(s.log_count) AS logCount, SUM(s.log_bytes) AS logBytes,
       MAX(s.accessed_at) AS lastAccessed, r.latest + ? AS cleanupAt
-    FROM snapshots s JOIN repository_activity r ON r.repo_hash = s.repo_hash
-    LEFT JOIN artifact_sizes a ON a.snapshot_id = s.id
+    FROM sizes s JOIN repository_activity r ON r.repo_hash = s.repo_hash
     GROUP BY s.repo_hash, s.provider
     ORDER BY lastAccessed ASC, repoPath, s.provider
   `)
@@ -78,10 +94,15 @@ export function resetRepositoryCacheTimer(
   const hash = assertRepositoryHash(repoHash);
   assertTimestamp(now);
   if (!existsSync(join(resolve(root), "cache.sqlite"))) return 0;
-  return registry.database(root).query("UPDATE snapshots SET cleanup_reset_at = ? WHERE repo_hash = ?").run(now, hash)
-    .changes > 0
-    ? 1
-    : 0;
+  const db = registry.database(root);
+  return db
+    .transaction(() => {
+      const changes =
+        db.query("UPDATE entries SET cleanup_reset_at = ? WHERE repo_hash = ?").run(now, hash).changes +
+        db.query("UPDATE snapshots SET cleanup_reset_at = ? WHERE repo_hash = ?").run(now, hash).changes;
+      return changes > 0 ? 1 : 0;
+    })
+    .immediate();
 }
 
 export function resetAllCacheTimers(
@@ -95,11 +116,30 @@ export function resetAllCacheTimers(
   return db
     .transaction(() => {
       const count =
-        db.query<{ count: number }, []>("SELECT COUNT(DISTINCT repo_hash) AS count FROM snapshots").get()?.count ?? 0;
+        db.query<{ count: number }, []>("SELECT COUNT(DISTINCT repo_hash) AS count FROM cache_rows").get()?.count ?? 0;
+      db.query("UPDATE entries SET cleanup_reset_at = ?").run(now);
       db.query("UPDATE snapshots SET cleanup_reset_at = ?").run(now);
       return count;
     })
     .immediate();
+}
+
+/**
+ * How many entries and logs match, in both layouts: `where` names an entry's columns (no log table has them), its `?`s
+ * are `params`.
+ */
+function countEntries(db: Database, where: string, params: string[]): CacheEvictionResult {
+  const query = <R>(sql: string) => db.query<R, string[]>(sql).get(...params);
+  const count = (sql: string) => query<{ count: number }>(sql)?.count ?? 0;
+  return {
+    snapshotCount: count(`SELECT COUNT(*) AS count FROM cache_rows WHERE ${where}`),
+    artifactCount:
+      count(`SELECT COUNT(*) AS count FROM entry_logs l JOIN entries e ON e.id = l.entry_id WHERE ${where}`) +
+      count(`SELECT COUNT(*) AS count FROM artifacts a JOIN snapshots s ON s.id = a.snapshot_id
+        WHERE ${where}
+        AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.provider = s.provider AND e.repo_hash = s.repo_hash
+          AND e.sha = s.sha)`),
+  };
 }
 
 export function evictProviderCache(
@@ -114,15 +154,10 @@ export function evictProviderCache(
   const db = registry.database(root);
   const result = db
     .transaction(() => {
-      const counts = db
-        .query<CacheEvictionResult, [string, string]>(`
-      SELECT (SELECT COUNT(*) FROM snapshots WHERE repo_hash = ?1 AND provider = ?2) AS snapshotCount,
-        (SELECT COUNT(*) FROM artifacts a JOIN snapshots s ON s.id = a.snapshot_id
-          WHERE s.repo_hash = ?1 AND s.provider = ?2) AS artifactCount
-    `)
-        .get(hash, provider);
+      const counts = countEntries(db, "repo_hash = ? AND provider = ?", [hash, provider]);
+      db.query("DELETE FROM entries WHERE repo_hash = ? AND provider = ?").run(hash, provider);
       db.query("DELETE FROM snapshots WHERE repo_hash = ? AND provider = ?").run(hash, provider);
-      return counts ?? { snapshotCount: 0, artifactCount: 0 };
+      return counts;
     })
     .immediate();
   registry.invalidateWrites(root);
@@ -139,15 +174,10 @@ export function evictRepositoryCache(
   const db = registry.database(root);
   const result = db
     .transaction(() => {
-      const counts = db
-        .query<CacheEvictionResult, [string]>(`
-      SELECT (SELECT COUNT(*) FROM snapshots WHERE repo_hash = ?1) AS snapshotCount,
-        (SELECT COUNT(*) FROM artifacts a JOIN snapshots s ON s.id = a.snapshot_id
-          WHERE s.repo_hash = ?1) AS artifactCount
-    `)
-        .get(hash);
+      const counts = countEntries(db, "repo_hash = ?", [hash]);
+      db.query("DELETE FROM entries WHERE repo_hash = ?").run(hash);
       db.query("DELETE FROM snapshots WHERE repo_hash = ?").run(hash);
-      return counts ?? { snapshotCount: 0, artifactCount: 0 };
+      return counts;
     })
     .immediate();
   registry.invalidateWrites(root);
@@ -167,14 +197,17 @@ export function cleanupInactiveProviderCaches(
     .transaction(() => {
       const expired = db
         .query<{ repo_hash: string }, [number]>(`
-      SELECT repo_hash FROM snapshots GROUP BY repo_hash
+      SELECT repo_hash FROM cache_rows GROUP BY repo_hash
       HAVING MAX(MAX(accessed_at, cleanup_reset_at)) <= ?
     `)
-        .all(cutoff);
-      db.query(`DELETE FROM snapshots WHERE repo_hash IN (
-      SELECT repo_hash FROM snapshots GROUP BY repo_hash
-      HAVING MAX(MAX(accessed_at, cleanup_reset_at)) <= ?
-    )`).run(cutoff);
+        .all(cutoff)
+        .map(row => row.repo_hash);
+      const fromEntries = db.query("DELETE FROM entries WHERE repo_hash = ?");
+      const fromSnapshots = db.query("DELETE FROM snapshots WHERE repo_hash = ?");
+      for (const hash of expired) {
+        fromEntries.run(hash);
+        fromSnapshots.run(hash);
+      }
       return expired.length;
     })
     .immediate();

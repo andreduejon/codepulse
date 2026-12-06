@@ -43,7 +43,7 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
   });
   await jenkins.write(current, { sha });
   const db = providerCacheDatabase(root);
-  db.query("UPDATE snapshots SET accessed_at = ? WHERE repo_path = ?").run(Date.now() - 10_000, current);
+  db.query("UPDATE entries SET accessed_at = ? WHERE repo_path = ?").run(Date.now() - 10_000, current);
   const realSummary = management.getProviderCacheSummary;
   const realReset = management.resetRepositoryCacheTimer;
   const realEvict = management.evictRepositoryCache;
