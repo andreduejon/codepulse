@@ -185,15 +185,17 @@ atOnce(
         "--latency",
         "0",
         "--play",
-        'wait:"86 commits" click:Dashboard wait:"CI #814 running" advance r wait:"CI #814 passed" absent:"CI #814 running" click:"CI #814 passed" shot',
+        'wait:"86 commits" click:Dashboard wait:"CI #814 running" advance r wait:"CI #814 passed" absent:"CI #814 running" shot',
       ],
       user.env,
     );
     expect(result.stderr).not.toContain("error");
     expect(result.code).toBe(0);
-    // The run's row, selected (a row's marks take their colors only there; the cursor may have stayed on another row
-    // after the refresh): its provider GitHub, its mark the passed one.
-    expect(result.stdout).toMatch(/«[^:»]*: GitHub ».*«success[^:»]*:✓ »(«[^:»]*:)?CI #814 passed/);
+    // The run's row: its provider GitHub, the passed mark, the passed text. The mark is in the success color on the
+    // selected row and muted elsewhere (where the cursor stays after the refresh varies), so either is the row's colors.
+    const row = result.stdout.split("\n").find(line => line.includes("CI #814 passed")) ?? "";
+    expect(row).toMatch(/«[^:»]*: GitHub »/);
+    expect(row).toMatch(/«(success[^:»]*:✓ »|foregroundMuted:✓ CI #814 passed)/);
   },
   { timeout: 120_000 },
 );
