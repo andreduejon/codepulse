@@ -104,7 +104,7 @@ the same database (see [Snyk cache](providers/snyk.md#cache)). They are bounded 
 20,000 entries, are not shown in sizes, and are not removed by eviction or
 inactivity cleanup.
 
-## Upgrading to v0.24.0
+## Upgrading to v0.23.0
 
 The cache moves to a compact layout: snapshots and logs compressed, and the
 Dashboard's Snyk counts kept beside each scan. Nothing is fetched or scanned

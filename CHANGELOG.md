@@ -70,7 +70,7 @@ All notable changes to this project will be documented in this file.
   Snyk on the Dashboard 10 ms to under 1). What earlier versions stored moves
   over after the first start, a few entries at a time, then the file shrinks
   once. An earlier codepulse still opens the file (see
-  [Upgrading to v0.24.0](docs/cache.md#upgrading-to-v0240)).
+  [Upgrading to v0.23.0](docs/cache.md#upgrading-to-v0230)).
 - Less memory for long histories: rows showing the same lanes share them, and
   a row's lines are drawn again from saved lanes when it comes into view
   (100,000 commits over 200 branches took 2.3 GB, now under 120 MB). The graph
