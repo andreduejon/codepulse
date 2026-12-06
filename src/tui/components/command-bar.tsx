@@ -47,6 +47,10 @@ const DASHBOARD_MODE_HINTS: Record<(typeof DASHBOARD_MODES)[number], string> = {
   "problems only": "click to list only the problems",
 };
 
+/** The Dashboard's filter badge, under the mouse: what a click does. */
+const dashboardFilterHint = (filtered: boolean) =>
+  filtered ? "click to change the filter" : "click to filter the events";
+
 /** What a click on a graph mode does; the open normal or ancestry says nothing (a click changes nothing). */
 function graphModeHint(mode: "normal" | "search" | "path" | "ancestry", selected: boolean): string | null {
   if (mode === "search") return selected ? "click to change the search" : "click to search the commits";
@@ -125,12 +129,14 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     const total = dashboard.totalCount();
     return `${shown === total ? total : `${shown} / ${total}`} ${total === 1 ? "event" : "events"}`;
   };
+  /** The Dashboard's filter badge: `filter`, or `filter · github fail` (cut) while it filters. */
+  const dashboardFilterLabel = () => filterBadgeLabel("filter", props.dashboard?.filter() ?? "").trim();
   // Each label, its padding and the gap after it.
   const badgesWidth = (labels: readonly string[]) => labels.reduce((width, label) => width + label.length + 3, -1);
   const wide = createMemo(() => {
     const providersWidth = badgesWidth(enabledProviders().map(providerDisplayName));
     const modesWidth = dashboardShown()
-      ? badgesWidth([...DASHBOARD_MODES])
+      ? badgesWidth([...DASHBOARD_MODES, dashboardFilterLabel()])
       : 22 +
         filterBadgeLabel("search", state.searchQuery()).length +
         filterBadgeLabel("path", state.pathFilter()).length;
@@ -156,7 +162,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   /** The modes' badges (the Git view's or the dashboard's), one column between them. */
   const modesWidth = () => {
     const labels = dashboardShown()
-      ? DASHBOARD_MODES.map(mode => ` ${mode} `)
+      ? [...DASHBOARD_MODES.map(mode => ` ${mode} `), ` ${dashboardFilterLabel()} `]
       : [
           " normal ",
           filterBadgeLabel("search", state.searchQuery()),
@@ -310,7 +316,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           <input
             focused
             flexGrow={1}
-            placeholder={commandBarPlaceholder(props.commandBarMode())}
+            placeholder={commandBarPlaceholder(props.commandBarMode(), dashboardShown())}
             value={props.commandBarMode() === "search" ? props.searchInputValue() : props.commandBarValue()}
             onInput={props.onInput}
             textColor={t().foreground}
@@ -479,6 +485,37 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                     />
                   )}
                 </For>
+                {/* Its filter (`/`), as the graph's search: in the accent while it filters or is typed. */}
+                {(() => {
+                  const filter = () => dashboard().filter();
+                  const selected = () => props.commandBarMode() === "search" || filter() !== "";
+                  const hint = () => dashboardFilterHint(filter() !== "");
+                  return (
+                    <Badge
+                      name={dashboardFilterLabel()}
+                      dimmed
+                      noShrink
+                      fg={selected() ? t().accent : undefined}
+                      mouseEnabled={props.mouseEnabled}
+                      onClick={() => props.onSelectMode?.("search")}
+                      onHover={
+                        filter().length > 10
+                          ? hoverBadges(
+                              () => [
+                                {
+                                  name: `filter · ${filter()}`,
+                                  dimmed: true,
+                                  fg: selected() ? t().accent : undefined,
+                                },
+                              ],
+                              () => dimensions().width - 4,
+                              hint,
+                            )
+                          : hoverHint(hint)
+                      }
+                    />
+                  );
+                })()}
               </box>
             )}
           </Show>

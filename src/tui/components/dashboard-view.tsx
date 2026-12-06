@@ -155,10 +155,12 @@ export function DashboardView(
                 {d.loading()
                   ? "reading events…"
                   : d.totalCount() > 0
-                    ? // Only the mode leaves them out: a badge would hide one more, `p` goes on to most recent.
-                      d.hidden().size === 0 && d.mode() === "problems only"
-                      ? `No problems in the last ${days() === 1 ? "day" : `${days()} days`}. p shows every event.`
-                      : "Every event is hidden. Click a provider's badge to show its events."
+                    ? d.filter()
+                      ? `No event matches "${d.filter()}". Esc clears the filter.`
+                      : // Only the mode leaves them out: a badge would hide one more, `p` goes on to most recent.
+                        d.hidden().size === 0 && d.mode() === "problems only"
+                        ? `No problems in the last ${days() === 1 ? "day" : `${days()} days`}. p shows every event.`
+                        : "Every event is hidden. Click a provider's badge to show its events."
                     : days() === 1
                       ? "Nothing happened in the last day."
                       : `Nothing happened in the last ${days()} days.`}

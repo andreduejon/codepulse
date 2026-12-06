@@ -309,6 +309,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
       reloadAll: handleReloadAll,
       toggleDashboardSource: dashboard.toggleSource,
       hiddenDashboardSources: dashboard.hidden,
+      dashboardFilter: dashboard.filter,
       setSearchFocused,
       setSearchInputValue,
       setCommandBarMode,
@@ -338,7 +339,10 @@ export function AppContent(props: Readonly<AppContentProps>) {
     setCommandBarValue,
     onCommandExecute: handleCommandExecute,
     onPathExecute: handlePathExecute,
-    onSearchExecute: applySearch,
+    // On the Dashboard, the search bar filters its events: the graph behind it keeps its search.
+    onSearchExecute: value =>
+      state.activeProviderView() === "dashboard" ? dashboard.setFilter(value) : applySearch(value),
+    dashboardFilter: { value: dashboard.filter, clear: () => dashboard.setFilter("") },
     onClearAncestry: clearAnchor,
     getCommitData: providers.activeCommitData,
     tabLabel: providers.details.label,

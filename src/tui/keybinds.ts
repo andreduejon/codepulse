@@ -23,7 +23,8 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     { kind: "binding", key: "ctrl+f", desc: "Fetch and fast-forward", indent: 1 },
     { kind: "binding", key: "m", desc: "Open menu dialog", indent: 1 },
     { kind: "binding", key: "q", desc: "Quit", indent: 1 },
-    { kind: "binding", key: "tab", desc: "Switch view", indent: 1 },
+    { kind: "binding", key: "tab", desc: "Next view", indent: 1 },
+    { kind: "binding", key: "shift tab", desc: "Previous view", indent: 1 },
     { kind: "spacer" },
     { kind: "section", label: "Graph" },
     { kind: "binding", key: "a", desc: "Enter ancestry mode", indent: 1 },
@@ -37,6 +38,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     { kind: "binding", key: "→  or  l", desc: "Focus details", indent: 1 },
     { kind: "spacer" },
     { kind: "section", label: "Dashboard" },
+    { kind: "binding", key: "/", desc: "Filter the events", indent: 1 },
     {
       kind: "binding",
       key: "enter",

@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `/` on the Dashboard filters its events: only those with every word of the
+  filter in their provider, branch, what happened or commit show
+  (`github fail`, `payments`, `bf08113`), in any case. Enter applies it, and
+  Esc clears it. A `filter` badge beside the modes opens it too, and reads
+  `filter · github fail` while it filters, with the count `17 / 58 events`. The
+  graph's search stays as it was.
+
+### Fixed
+
+- `/` on the Dashboard did nothing, so the letters typed next ran keys: `p`
+  changed the saved mode, `m` opened the Menu.
+- shift+tab moves to the previous view. It moved to the next, as tab does.
+
 ## [0.23.0] - 2026-12-06
 
 ### Added

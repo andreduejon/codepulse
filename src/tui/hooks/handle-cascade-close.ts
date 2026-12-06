@@ -3,7 +3,7 @@
  *
  * Closes the topmost open layer on each Escape press.
  * Order: command bar → dialog → search bar focused → detail focus →
- *        active highlight (search/ancestry/path) → branch view
+ *        active highlight (search/ancestry/path) → branch view; on the Dashboard, its filter after the detail focus
  *
  * Returns true if something was closed, false if there was nothing left.
  */
@@ -25,6 +25,8 @@ export interface CascadeCloseOptions {
   exitCommandBar: () => void;
   onClearAncestry: () => void;
   loadData: (branch?: string, stickyHash?: string, silent?: boolean, preserveLoaded?: boolean) => void;
+  /** The Dashboard's event filter: Esc clears it once nothing else is open there. */
+  dashboardFilter?: { value: () => string; clear: () => void };
 }
 
 export function createCloseOneCascadeStep(opts: CascadeCloseOptions): () => boolean {
@@ -41,6 +43,7 @@ export function createCloseOneCascadeStep(opts: CascadeCloseOptions): () => bool
     exitCommandBar,
     onClearAncestry,
     loadData,
+    dashboardFilter,
   } = opts;
 
   return function closeOneCascadeStep(): boolean {
@@ -56,6 +59,7 @@ export function createCloseOneCascadeStep(opts: CascadeCloseOptions): () => bool
       pathFilter: state.pathFilter(),
       viewingBranch: state.viewingBranch(),
       dashboard: state.activeProviderView() === "dashboard",
+      dashboardFilter: dashboardFilter?.value() ?? "",
     });
 
     switch (target) {
@@ -79,6 +83,9 @@ export function createCloseOneCascadeStep(opts: CascadeCloseOptions): () => bool
         return true;
       case "detail-focused":
         actions.setDetailFocused(false);
+        return true;
+      case "dashboard-filter":
+        dashboardFilter?.clear();
         return true;
       case "search-highlight":
         clearSearch();

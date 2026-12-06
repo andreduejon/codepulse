@@ -181,7 +181,8 @@ export interface ProviderActions {
   setProviderStatus: (view: ProviderView, status: ProviderStatus) => void;
   setProviderLastSuccessfulRefresh: (view: ProviderView, time: Date) => void;
   clearProviderState: () => void;
-  cycleProviderView: () => void;
+  /** tab: the next view; shift+tab (`-1`): the one before. */
+  cycleProviderView: (direction?: 1 | -1) => void;
 }
 
 export type AppActions = RepoActions & NavActions & FilterActions & DetailActions & SettingsActions & ProviderActions;

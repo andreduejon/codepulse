@@ -208,20 +208,20 @@
     │ │                                                          ctrl+f                      Fetch and fast-forward
     │ █─╮                       5245790  Merge branch 'main'     m                           Open menu dialog
     │ │ │                                                        q                           Quit
-    │ █ │                       484821c  feat(i18n): add Ger     tab                         Switch view
-    │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract     Graph
-    │ │ │                                                        a                           Enter ancestry mode
-    █─┼─┼─╮                     fe7db4d  Merge pull request      enter                       Open details
-    │ │ │ │                                                      g                           First commit
-    │ │ │ █                     9d1b361  fix(search): ignore     G                           Last commit
-    │ │ │ │                                                      p                           Enter path mode
-    │ │ │ █                     cce93f9  feat(search): searc     shift ←/→                   Switch repository
-    │ │ │ │                                                      shift ↑/↓                   Jump 10 commits
-    │ │ │ █─╮                   ae57e03  Merge branch 'main'     ↑/↓  or  j/k                Navigate commits
-    │ │ │ │ │                                                    →  or  l                    Focus details
-    │ │ │ █ │                   a89a18f  feat(search): highl
-    │ │ │ │ │                                                    Dashboard
+    │ █ │                       484821c  feat(i18n): add Ger     tab                         Next view
+    │ │ │                                                        shift tab                   Previous view
+    │ █ │                       3ad11a2  feat(i18n): extract
+    │ │ │                                                        Graph
+    █─┼─┼─╮                     fe7db4d  Merge pull request      a                           Enter ancestry mode
+    │ │ │ │                                                      enter                       Open details
+    │ │ │ █                     9d1b361  fix(search): ignore     g                           First commit
+    │ │ │ │                                                      G                           Last commit
+    │ │ │ █                     cce93f9  feat(search): searc     p                           Enter path mode
+    │ │ │ │                                                      shift ←/→                   Switch repository
+    │ │ │ █─╮                   ae57e03  Merge branch 'main'     shift ↑/↓                   Jump 10 commits
+    │ │ │ │ │                                                    ↑/↓  or  j/k                Navigate commits
+    │ │ │ █ │                   a89a18f  feat(search): highl     →  or  l                    Focus details
+    │ │ │ │ │
     │ │ │ █ │                   52defc5  feat(search): rank
                                                                  codepulse v0.23.0                          ←/→ switch tab · ↑/↓ scroll
   │

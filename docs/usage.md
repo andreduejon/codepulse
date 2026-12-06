@@ -15,7 +15,8 @@ the full shortcut and provider setup reference.
 | Key | Action |
 |-----|--------|
 | `esc` | Back / clear current mode |
-| `tab` | Cycle provider view |
+| `tab` | Next view |
+| `shift tab` | Previous view |
 | `:` | Open command mode |
 | `/` | Open search mode |
 | `m` | Open menu dialog |
@@ -113,6 +114,7 @@ build's Git ref), else the branch the commit was made on.
 | `o` | Open the run's or build's page in the browser |
 | `p` | Next mode: `most recent`, `problems first`, `problems only` |
 | `r` | Fetch every provider again and read the events |
+| `/` | Filter the events: Enter applies, `esc` cancels, and `esc` again clears the filter |
 
 - While the Dashboard is shown, each provider fetches and auto refreshes as on its own tab. `f` and `:reload` fetch
   every provider. A failed fetch or scan shows in the message box: several share one box, with a line each. A provider
@@ -124,6 +126,9 @@ build's Git ref), else the branch the commit was made on.
   `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`, `sonar`), hides or shows that provider's events:
   they leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.
   The names are `git`, `github`, `jenkins`, `openshift`, `snyk` and `sonar`.
+- `/` (or a click on the `filter` badge beside the modes) filters the events: only those with every word of it in
+  their provider, branch, what happened or commit show (`github fail`, `payments`, `bf08113`), in any case. The badge
+  reads `filter · github fail` and the count `17 / 58 events`. Esc clears it. The graph's search stays as it was.
 - An event's provider in its row shows it in that provider's view on a click, as `s` does: under the mouse it turns
   lighter (a muted one brighter) and says `click to show it in GitHub`. Its branch opens the event's Info tab (the
   commit and its branches) on a click, beside the events or in the dialog, as a branch badge in the graph does, and says

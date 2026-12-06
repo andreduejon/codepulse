@@ -335,6 +335,22 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "dashboard-keys",
+    covers:
+      "shift+tab back from Git to the Dashboard; / filters its events (p, m and q type), Enter applies, Esc clears; " +
+      "a filter matching nothing says so",
+    args: [
+      ...COMPACT,
+      "--play",
+      [
+        'wait:"86 commits" shift+tab wait:"events" shot:shift-tab',
+        '/ type:"github fail" wait:"github fail" shot:typing enter wait:"filter · github" shot:filtered',
+        'esc wait:"58 events" shot:cleared',
+        '/ type:pmq enter wait:"No event matches" shot:nothing',
+      ].join("\n"),
+    ],
+  },
+  {
     name: "dashboard-compact",
     covers: "the Dashboard's compact dialog and s",
     args: [

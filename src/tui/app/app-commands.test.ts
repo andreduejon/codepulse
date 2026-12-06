@@ -37,6 +37,7 @@ function context(dialog: DialogId = null) {
       if (!hidden.delete(source)) hidden.add(source);
     }),
     hiddenDashboardSources: () => hidden,
+    dashboardFilter: () => "github fail",
   } satisfies AppCommandContext;
   return { ctx, dialog: () => current };
 }
@@ -81,16 +82,33 @@ test("search starts from the active query and path from the active filter", () =
   expect(ctx.setSearchFocused.mock.calls).toEqual([[true], [false]]);
 });
 
-test("on the dashboard, the graph's search, path and ancestry commands do nothing", () => {
+test("on the dashboard, the graph's path and ancestry commands do nothing", () => {
   const { ctx } = context();
   ctx.actions.setActiveProviderView("dashboard");
-  for (const command of ["search", "path", "p", "ancestry", "a"]) runAppCommand(command, ctx);
+  for (const command of ["path", "p", "ancestry", "a"]) runAppCommand(command, ctx);
   expect(ctx.setCommandBarMode).not.toHaveBeenCalled();
   expect(ctx.setSearchFocused).not.toHaveBeenCalled();
   expect(ctx.setAnchor).not.toHaveBeenCalled();
   expect(ctx.clearAnchor).not.toHaveBeenCalled();
   runAppCommand("theme", ctx);
   expect(ctx.setDialog).toHaveBeenCalledWith("theme");
+});
+
+test("on the dashboard, search (`/`) opens the search bar on its event filter, not the graph's search", () => {
+  const { ctx } = context();
+  ctx.actions.setSearchQuery("graph search");
+  ctx.actions.setDetailFocused(true);
+  ctx.actions.setActiveProviderView("dashboard");
+  ctx.actions.setDetailFocused(true);
+  runAppCommand("search", ctx);
+  expect(ctx.setCommandBarMode).toHaveBeenCalledWith("search");
+  expect(ctx.setSearchInputValue).toHaveBeenCalledWith("github fail");
+  // The Dashboard's details give the keyboard to the bar, then to the list it filters.
+  expect(ctx.state.detailFocused()).toBe(false);
+  // The graph behind it stays as it was: its search, and its details with the keyboard.
+  ctx.actions.setActiveProviderView("git");
+  expect(ctx.state.searchQuery()).toBe("graph search");
+  expect(ctx.state.detailFocused()).toBe(true);
 });
 
 test("on the dashboard, :hide and :show hide and show a provider's events, and :show alone shows them all", () => {

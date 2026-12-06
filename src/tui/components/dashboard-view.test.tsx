@@ -217,6 +217,10 @@ test("in problems only without a problem, it says there is none and how to list 
     dashboard.toggleSource("jenkins");
     await settle(setup);
     expect(setup.captureCharFrame()).toContain("Every event is hidden. Click a provider's badge to show its events.");
+    // A filter that matches nothing: Esc is the way back, whatever else hides them.
+    dashboard.setFilter("deploy");
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain('No event matches "deploy". Esc clears the filter.');
   } finally {
     await setup.dispose();
   }

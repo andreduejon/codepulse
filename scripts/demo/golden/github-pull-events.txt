@@ -92,7 +92,7 @@
 
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                                most recent   problems first   problems only
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                       most recent   problems first   problems only   filter
   │
   │   customer-notification-service   shop   shop-web                                                             Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
@@ -194,7 +194,7 @@
 
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                                most recent   problems first   problems only
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                       most recent   problems first   problems only   filter
   │
   │   customer-notification-service   shop   shop-web                                                             Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
@@ -296,7 +296,7 @@
 
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                                most recent   problems first   problems only
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                       most recent   problems first   problems only   filter
   │
   │   customer-notification-service   shop   shop-web                                                             Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │

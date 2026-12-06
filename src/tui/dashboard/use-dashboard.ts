@@ -2,9 +2,11 @@ import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untra
 import {
   type DashboardEvent,
   type DashboardRow,
+  dashboardFilterWords,
   dashboardRows,
   isDashboardProblem,
   keepUnchangedRows,
+  matchesDashboardFilter,
 } from "../../core/dashboard/events";
 import type { ReadOptions } from "../../core/dashboard/load";
 import {
@@ -43,7 +45,11 @@ export interface DashboardState {
   setMode: (mode: DashboardMode) => void;
   /** `p`: the next mode, from the last back to the first. */
   nextMode: () => void;
-  /** The events shown: all but the hidden providers' and, in `problems only`, all but the problems. */
+  /** The filter typed after `/`: only the events with each of its words show. Empty shows all. */
+  filter: Accessor<string>;
+  /** Enter after `/`: lists only the events that match it ("" lists all again). Not saved. */
+  setFilter: (filter: string) => void;
+  /** The events shown: all but the hidden providers', the filtered out and, in `problems only`, all but the problems. */
   eventCount: Accessor<number>;
   /** Every event read, shown or not. */
   totalCount: Accessor<number>;
@@ -91,6 +97,8 @@ export function useDashboard(
     live?: Accessor<DashboardEvent[]>;
     /** The providers turned on: a turned-off one's cached events stay out, so nothing offers to ask it. All without. */
     shownSources?: Accessor<ReadonlySet<EventSource>>;
+    /** A provider's name as the Dashboard shows it, which the filter matches too. Its id without. */
+    sourceName?: (source: EventSource) => string;
   }>,
 ): DashboardState {
   const settings = () => opts.settings?.() ?? DEFAULT_DASHBOARD_SETTINGS;
@@ -105,6 +113,7 @@ export function useDashboard(
   const [loading, setLoading] = createSignal(false);
   const [selectedKey, setSelectedKey] = createSignal<string | null>(null);
   const [hidden, setHidden] = createSignal<ReadonlySet<EventSource>>(new Set());
+  const [filter, setFilter] = createSignal("");
   let controller: AbortController | undefined;
   let reloadTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => {
@@ -197,8 +206,15 @@ export function useDashboard(
   const shown = createMemo(() => {
     const left = hidden();
     const problemsOnly = mode() === "problems only";
-    if (left.size === 0 && !problemsOnly) return all();
-    return all().filter(event => !left.has(event.source) && (!problemsOnly || isDashboardProblem(event)));
+    const words = dashboardFilterWords(filter());
+    if (left.size === 0 && !problemsOnly && words.length === 0) return all();
+    const name = opts.sourceName ?? ((source: EventSource) => source);
+    return all().filter(
+      event =>
+        !left.has(event.source) &&
+        (!problemsOnly || isDashboardProblem(event)) &&
+        matchesDashboardFilter(event, words, name(event.source)),
+    );
   });
   // A row read again unchanged stays the same row, so the view keeps it mounted.
   const rows = createMemo<DashboardRow[]>(
@@ -248,6 +264,8 @@ export function useDashboard(
     mode,
     setMode,
     nextMode: () => setMode(nextDashboardMode(mode())),
+    filter,
+    setFilter: (next: string) => setFilter(next.trim()),
     eventCount: () => shown().length,
     totalCount: () => all().length,
     hidden,

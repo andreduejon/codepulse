@@ -629,8 +629,11 @@ async function renderDashboardBar(knownRepos: KnownRepoInfo[]) {
   const selected: string[] = [];
   const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
   const [mode, setMode] = createSignal<DashboardMode>("most recent");
+  const [filter, setFilter] = createSignal("");
   const dashboard = {
     hidden,
+    filter,
+    setFilter,
     toggleSource: (source: string) =>
       setHidden(current => (current.has(source) ? new Set<string>() : new Set([...current, source]))),
     mode,
@@ -662,6 +665,7 @@ async function renderDashboardBar(knownRepos: KnownRepoInfo[]) {
                   currentGroup={knownRepos.length > 0 ? "demo" : undefined}
                   mouseEnabled={() => true}
                   onSelectProject={path => selected.push(path)}
+                  onSelectMode={mode => selected.push(`mode:${mode}`)}
                   dashboard={dashboard}
                 />
               </HoverTipHost>
@@ -692,7 +696,7 @@ test("on the dashboard: its modes take the Git modes' place, its provider badges
     // The overview comes first, one tab like the others; its modes are where the graph's are, the selected one in the
     // accent, as the graph's `normal`.
     expect(lines[top]).toMatch(
-      /^.*Dashboard {3}Git {3}GitHub {3}Snyk\s{10,}most recent {3}problems first {3}problems only\s*$/,
+      /^.*Dashboard {3}Git {3}GitHub {3}Snyk\s{10,}most recent {3}problems first {3}problems only {3}filter\s*$/,
     );
     expect(lines[top]).not.toContain("normal");
     expect(badge(top, "most recent")?.fg).toEqual(RGBA.fromHex(theme.accent));
@@ -722,13 +726,26 @@ test("on the dashboard: its modes take the Git modes' place, its provider badges
     expect(badge(top + 2, "Snyk")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
     expect(setup.captureCharFrame()).toContain("20 / 23 events");
 
+    // The filter badge opens the search bar on the events' filter (`/`); while it filters, it says what, in the accent.
+    await setup.mockMouse.click(lines[top].indexOf("filter") + 1, top, MouseButtons.LEFT);
+    expect(selected).toEqual(["/repo/web", "mode:search"]);
+    expect(badge(top, "filter")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    dashboard.setFilter("github fail");
+    await setup.flush();
+    expect(setup.captureCharFrame().split("\n")[top]).toMatch(/problems only {3}filter · github fa…\s*$/);
+    expect(badge(top, "filter · github fa…")?.fg).toEqual(RGBA.fromHex(theme.accent));
+    dashboard.setFilter("");
+    await setup.flush();
+
     // Narrow (the app's least, 90 columns), the modes get their own row with the count beside them; the projects
     // stop before the providers instead of running into them.
     setup.resize(90, 12);
     await setup.flush();
     const narrow = setup.captureCharFrame().split("\n");
     const tabs = narrow.findIndex(line => line.includes("Dashboard"));
-    expect(narrow[tabs + 2]).toMatch(/^\W*most recent {3}problems first {3}problems only\s{3,}20 \/ 23 events\s*$/);
+    expect(narrow[tabs + 2]).toMatch(
+      /^\W*most recent {3}problems first {3}problems only {3}filter\s{3,}20 \/ 23 events\s*$/,
+    );
     expect(narrow[tabs + 4]).toMatch(/shop\s.*\s+Git {3}GitHub {3}Snyk\s*$/);
     expect(narrow[tabs + 4]).not.toContain("events");
   } finally {
@@ -1132,6 +1149,7 @@ test("every clickable badge in the bar says what a click does: a view, a project
     // The Dashboard's other modes, each what it lists.
     expect(await tip(top, "problems first")).toContain("click to list each day's problems first");
     expect(await tip(top, "problems only")).toContain("click to list only the problems");
+    expect(await tip(top, "filter")).toContain("click to filter the events");
     // A provider's events, shown: a click hides them.
     expect(await tip(top + 2, "Snyk", "last")).toContain("click to hide Snyk's events");
   } finally {

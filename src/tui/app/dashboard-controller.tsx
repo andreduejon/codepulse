@@ -52,7 +52,7 @@ export function useDashboardController(opts: {
   /** Opens another repository (an event of another app). */
   switchTo: (path: string) => void;
   setGitNotice: (message: UIMessage | null) => void;
-  /** The graph's search and path filter close: they don't work on the Dashboard. */
+  /** Closes the search bar and path input as the view changes: on the Dashboard, the search bar filters its events. */
   closeSearch: () => void;
 }) {
   const { state, actions, layoutMode, providers } = opts;
@@ -94,6 +94,7 @@ export function useDashboardController(opts: {
     active: dashboardShown,
     live: heldDashboardEvents,
     shownSources: dashboardSources,
+    sourceName: source => state.providers.set.displayName(source),
     settings: opts.settings.dashboard,
     onSettingsChange: opts.settings.saveDashboard,
     // The graph read again (a refresh, a fetch, a new commit): its main branch may have moved.
@@ -107,10 +108,11 @@ export function useDashboardController(opts: {
     if (dashboardShown() && event) providers.dashboardSelected(event);
   });
   const dashboardAppName = () => dashboardApp().name;
-  // No graph search beside the dashboard; its compact details dialog leaves with it (its details keep their state).
+  // The search bar is the graph's or the Dashboard's filter: one half typed closes as the view changes. The compact
+  // details dialog leaves with the Dashboard (its details keep their state).
   createEffect(() => {
-    if (dashboardShown()) untrack(opts.closeSearch);
-    else if (untrack(dialog) === "dashboard-event") setDialog(null);
+    if (!dashboardShown() && untrack(dialog) === "dashboard-event") setDialog(null);
+    untrack(opts.closeSearch);
   });
   let dashboardDialogScrollbox: ScrollBoxRenderable | undefined;
 
