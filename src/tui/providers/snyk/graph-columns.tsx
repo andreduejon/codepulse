@@ -1,6 +1,7 @@
 import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
 import { SNYK_ID } from "../../../core/snyk/id";
+import { isOldSnykScan } from "../../../core/snyk/old-scans";
 import type { SnykScanResult, SnykSeverity } from "../../../core/snyk/types";
 import { useHoverTip } from "../../components/hover-tip";
 import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
@@ -21,6 +22,20 @@ export interface SnykGraphColumnProps {
   width: number;
   /** The tab a click on the counts opens (the columns' `opens`). */
   opens?: () => string | undefined;
+  /** A scan older than this many days shows its age in the warning colour (Menu → Providers → Snyk). */
+  oldAfterDays?: number;
+  now?: () => number;
+}
+
+/**
+ * What a scan's time says under the mouse: when it ran, and for an old one that its counts may be out of date. Also
+ * the Dashboard's, for a scan event.
+ */
+export function snykScanTimeTip(scannedAt: string | number, now: number, old: boolean): string {
+  const when = formatDateTime(scannedAt);
+  if (!old) return when;
+  const days = Math.floor((now - new Date(scannedAt).getTime()) / 86_400_000);
+  return `Scanned ${days} ${days === 1 ? "day" : "days"} ago, ${when}. New vulnerabilities may have been published since. Rescan commit in its details.`;
 }
 
 const SEVERITIES: { severity: SnykSeverity; label: string }[] = [
@@ -91,7 +106,17 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
   const label = () => (props.scanning ? BUSY.scanning : snykScanLabel(props.scan));
   const hoverTip = useHoverTip();
   const partial = () => !props.scanning && !!props.scan?.partial;
-  const fg = () => providerTextColor(t(), props.active, props.dimmed);
+  const old = () => {
+    const scan = props.scan;
+    return (
+      !props.scanning &&
+      !!scan &&
+      props.oldAfterDays !== undefined &&
+      isOldSnykScan(scan.scannedAt, (props.now ?? Date.now)(), props.oldAfterDays)
+    );
+  };
+  // An old scan's age in the warning colour, as its partial `?`: the counts beside it may be fewer than today's.
+  const fg = () => (old() && !props.dimmed ? t().warning : providerTextColor(t(), props.active, props.dimmed));
 
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
@@ -103,7 +128,10 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
         flexShrink={1}
         truncate
         onMouseOver={(event: MouseEvent) =>
-          hoverTip(event.target, props.scan ? { text: formatDateTime(props.scan.scannedAt) } : null)
+          hoverTip(
+            event.target,
+            props.scan ? { text: snykScanTimeTip(props.scan.scannedAt, (props.now ?? Date.now)(), old()) } : null,
+          )
         }
         onMouseOut={() => hoverTip(null)}
       >
@@ -138,10 +166,14 @@ export function SnykColumnHeaders(props: Readonly<{ first: number; second: numbe
 }
 
 /** Snyk's columns: each scanned commit's findings by severity, and when it was scanned. */
-export function snykGraphColumns(scans: {
-  getCommitData: (sha: string) => SnykScanResult | null;
-  isScanning: (sha: string) => boolean;
-}): ProviderGraphColumns {
+export function snykGraphColumns(
+  scans: {
+    getCommitData: (sha: string) => SnykScanResult | null;
+    isScanning: (sha: string) => boolean;
+  },
+  /** The setting: how many days a scan stays recent. */
+  oldAfterDays?: () => number,
+): ProviderGraphColumns {
   return {
     widths: cachedWidths(badges => ({ first: severityColumnWidth(badges.values()), second: LAST_SCAN_COL_WIDTH })),
     Headers: SnykColumnHeaders,
@@ -160,6 +192,7 @@ export function snykGraphColumns(scans: {
         <SnykScanColumn
           scan={scans.getCommitData(props.sha)}
           scanning={scans.isScanning(props.sha)}
+          oldAfterDays={oldAfterDays?.()}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.second}

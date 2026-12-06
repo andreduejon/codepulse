@@ -1,7 +1,7 @@
 import { MouseButton, type MouseEvent } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Match, Show, Switch } from "solid-js";
-import { isDashboardProblem } from "../../core/dashboard/events";
+import { type DashboardEvent, isDashboardProblem } from "../../core/dashboard/events";
 import { HASH_COL_WIDTH } from "../constants";
 import { useProviderModules } from "../context/provider-modules";
 import { branchColumnWidth, cutBranch } from "../dashboard/layout";
@@ -44,6 +44,8 @@ export function DashboardView(
     onBranchClick?: () => void;
     /** A branch's lane in the open repository's graph, for its badge's color; null without one (the accent). */
     branchLane?: (name: string) => number | null;
+    /** An event too old to trust as it reads (an old Snyk scan): its time's tooltip. Its time shows in the warning colour. */
+    oldEventTip?: (event: DashboardEvent, now: number) => string | null;
   }>,
 ) {
   const isDoubleClick = doubleClicks();
@@ -226,6 +228,8 @@ export function DashboardView(
                       {eventRow => {
                         const colors = () => providerColors(t(), eventRow().event.source, modules);
                         const name = () => ` ${eventSourceName(eventRow().event, modules)} `;
+                        /** Its time's tooltip when its provider calls it too old to trust (an old scan). */
+                        const oldTip = () => props.oldEventTip?.(eventRow().event, (props.now ?? Date.now)()) ?? null;
                         return (
                           <>
                             {/* Its tab's badge: in its colour while selected, else a muted word (its text where the badge's is).
@@ -333,9 +337,12 @@ export function DashboardView(
                               {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details give the date to the keyboard. */}
                               <text
                                 wrapMode="none"
-                                fg={muted()}
+                                // An old scan's time keeps the warning colour on every row, as a problem's mark does.
+                                fg={oldTip() ? t().warning : muted()}
                                 onMouseOver={(event: MouseEvent) =>
-                                  hoverTip(event.target, { text: formatDateTime(eventRow().event.time) })
+                                  hoverTip(event.target, {
+                                    text: oldTip() ?? formatDateTime(eventRow().event.time),
+                                  })
                                 }
                                 onMouseOut={() => hoverTip(null)}
                               >

@@ -869,3 +869,54 @@ test("only the badge itself reacts: the rest of the Provider and Branch columns 
     await setup.dispose();
   }
 });
+
+test("an event its provider calls too old to trust (an old scan) shows its time in the warning colour, and why under the mouse", async () => {
+  const events: DashboardEvent[] = ["old", "new"].map((id, index) => ({
+    id,
+    app: "/shop",
+    source: "snyk",
+    time: NOW - (index === 0 ? 3 : 1) * 3_600_000,
+    status: "pass",
+    text: `scan ${id}`,
+    sha: SHA,
+  }));
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({ app: () => ({ path: "/shop", name: "shop" }), active, now: () => NOW, load: async () => events }),
+  );
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <DashboardView
+            dashboard={dashboard}
+            now={() => NOW}
+            oldEventTip={(event, now) => (event.id === "old" && now === NOW ? "Scanned long ago" : null)}
+          />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 12, useMouse: true, enableMouseMovement: true },
+  );
+  const theme = createThemeState().theme();
+  const time = (text: string) => {
+    const lines = setup.captureCharFrame().split("\n");
+    const row = lines.findIndex(line => line.includes(text));
+    const clock = lines[row]?.trimEnd().split(" ").at(-1) ?? "";
+    return { row, x: lines[row]?.lastIndexOf(clock) ?? 0, clock };
+  };
+  try {
+    await settle(setup);
+    const old = time("scan old");
+    const recent = time("scan new");
+    const fg = (at: { row: number; clock: string }) =>
+      setup.captureSpans().lines[at.row]?.spans.find(span => span.text.includes(at.clock))?.fg;
+    expect(fg(old)).toEqual(RGBA.fromHex(theme.warning));
+    expect(fg(recent)).not.toEqual(RGBA.fromHex(theme.warning));
+    await setup.mockMouse.moveTo(old.x + 1, old.row);
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("Scanned long ago");
+  } finally {
+    await setup.dispose();
+  }
+});

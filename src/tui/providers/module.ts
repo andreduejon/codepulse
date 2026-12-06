@@ -132,6 +132,11 @@ export interface StartedProvider<Instance, DetailSource> {
   tabNotice?: (sha: string, tab: string) => TabNotice | null;
   /** The Dashboard selected one of its events: it can read what the event's tab will show. */
   onDashboardSelect?: (event: DashboardEvent) => void;
+  /**
+   * An event too old to trust as it reads (an old Snyk scan): what its time says under the mouse, drawn in the warning
+   * colour. Null for one that isn't.
+   */
+  oldEventTip?: (event: DashboardEvent, now: number) => string | null;
 }
 
 /** What its rows in Menu → Providers get. */

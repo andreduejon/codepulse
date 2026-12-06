@@ -14,6 +14,15 @@ All notable changes to this project will be documented in this file.
   `17 / 58 events`. It goes with any mode, as the provider badges do. The
   graph's search stays as it was.
 
+- An old Snyk scan shows its age in the warning colour, in the Snyk view's
+  Last scan and on the Dashboard: new vulnerabilities may have been published
+  since, so a clean result weeks ago may not be one today. Its counts keep
+  their colours. Under the mouse, its time says how old it is and to rescan the
+  commit from its details. **Old scan after** in Menu → Providers → Snyk sets
+  when a scan counts as old: 1, 3, 5, 7, 10 or 14 days, 7 by default.
+- The demo's `later:8d` step moves its clock on at once, to show what an age
+  says days later.
+
 ### Fixed
 
 - `/` on the Dashboard did nothing, so the letters typed next ran keys: `p`

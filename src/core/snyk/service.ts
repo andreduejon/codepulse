@@ -17,6 +17,7 @@ import type { ToolCheck } from "../requirements";
 import { EXACT_SHA } from "../sha-selection";
 import { buildSnykGraphBadges } from "./badges";
 import { SNYK_BANNER } from "./banner";
+import type { SnykOldScanDays } from "./old-scans";
 import type { SnykTool } from "./requirements";
 import { shouldReplaceSnykResult } from "./results";
 import type { SnykCacheLimit, SnykScanOptions, SnykScanResult, SnykScanSummary } from "./types";
@@ -28,6 +29,8 @@ export interface SnykSettings {
   tokenEnvVar: string;
   autoScanBranches: string[];
   maxCachedScans: SnykCacheLimit;
+  /** A scan older than this many days shows its age in the warning colour: new vulnerabilities may be out since. */
+  oldScanAfterDays: SnykOldScanDays;
 }
 
 /** The local branch tips the settings opt in to scanning (each once). */

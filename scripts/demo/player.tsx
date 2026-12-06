@@ -165,6 +165,10 @@ export async function play(config: PlayConfig): Promise<number> {
         for (let i = 0; i < step.repeat; i++) await setup.mockMouse.scroll(x, y, step.direction);
         return settle();
       }
+      case "later":
+        // Only the wall clock: nothing waits, and what the app draws next reads the new time.
+        advanceDemoClock(step.ms);
+        return settle();
       case "sleep": {
         // The wall clock moves on by exactly the sleep, so ages after it are the same every run.
         advanceDemoClock(step.ms);

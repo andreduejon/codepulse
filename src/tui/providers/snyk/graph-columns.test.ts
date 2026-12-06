@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { SNYK_ID } from "../../../core/snyk/id";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
-import { severityColumnWidth, snykGraphColumns, snykScanLabel } from "./graph-columns";
+import { severityColumnWidth, snykGraphColumns, snykScanLabel, snykScanTimeTip } from "./graph-columns";
 
 const scan = (partial = false): SnykScanResult => ({
   sha: "a".repeat(40),
@@ -50,4 +50,15 @@ test("a click on its severities opens the Vulnerabilities tab; on a commit not s
   expect(scanned.opens?.("a".repeat(40), undefined)).toEqual([SNYK_ID, undefined]);
   const none = snykGraphColumns({ getCommitData: () => null, isScanning: () => false });
   expect(none.opens?.("a".repeat(40), undefined)).toEqual([undefined, undefined]);
+});
+
+test("an old scan's time says how old it is and why that matters; a recent one only when it ran", () => {
+  const scannedAt = "2026-08-21T10:00:00.000Z";
+  const now = Date.parse(scannedAt) + 8 * 86_400_000 + 60_000;
+  const recent = snykScanTimeTip(scannedAt, now, false);
+  expect(recent).not.toContain("Scanned");
+  expect(snykScanTimeTip(scannedAt, now, true)).toBe(
+    `Scanned 8 days ago, ${recent}. New vulnerabilities may have been published since. Rescan commit in its details.`,
+  );
+  expect(snykScanTimeTip(scannedAt, Date.parse(scannedAt) + 86_400_000, true)).toStartWith("Scanned 1 day ago, ");
 });

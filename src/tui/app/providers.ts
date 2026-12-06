@@ -105,6 +105,9 @@ export function useProviderHost(opts: {
       byView.get(view)?.provider.tabNotice?.(sha, tab) ?? null,
     /** The Dashboard selected an event: its provider can read what its tab will show. */
     dashboardSelected: (event: DashboardEvent) => byView.get(event.source)?.provider.onDashboardSelect?.(event),
+    /** An event its provider calls too old to trust as it reads: what its time says under the mouse. */
+    oldEventTip: (event: DashboardEvent, now: number): string | null =>
+      byView.get(event.source)?.provider.oldEventTip?.(event, now) ?? null,
   };
 }
 

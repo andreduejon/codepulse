@@ -53,6 +53,7 @@ async function renderMenu(height = 60, configInfo?: ConfigInfo) {
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
     maxCachedScans: 200,
+    oldScanAfterDays: 7,
   });
   const [openshift, setOpenShift] = createSignal<OpenShiftMenuConfig>({
     enabled: false,

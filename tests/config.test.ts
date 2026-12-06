@@ -61,6 +61,7 @@ describe("provider defaults", () => {
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: 200,
+      oldScanAfterDays: 7,
     });
   });
 
@@ -89,6 +90,7 @@ describe("provider defaults", () => {
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: 200,
+      oldScanAfterDays: 7,
     });
   });
 });

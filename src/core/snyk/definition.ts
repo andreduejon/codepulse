@@ -6,6 +6,7 @@ import { definedFields } from "../settings/provider-section";
 import { SNYK_BANNER } from "./banner";
 import { snykEvents } from "./events";
 import { SNYK_ID } from "./id";
+import { DEFAULT_SNYK_OLD_SCAN_DAYS, SNYK_OLD_SCAN_DAYS } from "./old-scans";
 import type { SnykAdapters, SnykSettings } from "./service";
 
 const TEXT_MAX_LENGTH = 255;
@@ -27,6 +28,7 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: DEFAULT_PROVIDER_CACHE_LIMIT,
+      oldScanAfterDays: DEFAULT_SNYK_OLD_SCAN_DAYS,
     },
     // In the section's order, so several wrong values warn in that order.
     read: (raw, reader) => {
@@ -45,6 +47,7 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
           ),
         ],
         maxCachedScans: readProviderCacheLimit(reader, "maxCachedScans", raw.maxCachedScans),
+        oldScanAfterDays: reader.oneOf("oldScanAfterDays", raw.oldScanAfterDays, SNYK_OLD_SCAN_DAYS),
       });
     },
   },

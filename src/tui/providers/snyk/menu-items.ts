@@ -1,6 +1,7 @@
 /** Snyk's section of Menu → Providers. */
 import type { Accessor } from "solid-js";
 import { cycleProviderCacheLimit, PROVIDER_CACHE_LIMIT_OPTIONS } from "../../../core/provider-settings";
+import { SNYK_OLD_SCAN_DAYS, snykOldScanDaysLabel, snykOldScanDaysOf } from "../../../core/snyk/old-scans";
 import type { SnykSettings } from "../../../core/snyk/service";
 import type { SettingItem } from "../../hooks/menu-items-types";
 import { tokenVariableItem } from "../shared/menu-rows";
@@ -47,6 +48,13 @@ export function buildSnykProviderItems(
       options: PROVIDER_CACHE_LIMIT_OPTIONS.map(String),
       get: () => String(cfg.maxCachedScans),
       set: value => update({ ...cfg, maxCachedScans: cycleProviderCacheLimit(value) }),
+    },
+    {
+      kind: "cycle",
+      label: "Old scan after",
+      options: SNYK_OLD_SCAN_DAYS.map(snykOldScanDaysLabel),
+      get: () => snykOldScanDaysLabel(cfg.oldScanAfterDays),
+      set: value => update({ ...cfg, oldScanAfterDays: snykOldScanDaysOf(value) }),
     },
     {
       kind: "editable",

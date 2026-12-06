@@ -72,6 +72,7 @@ async function renderMenu(
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
     maxCachedScans: 200,
+    oldScanAfterDays: 7,
   });
   const off = () => ({ enabled: false });
   const providerSettings = {

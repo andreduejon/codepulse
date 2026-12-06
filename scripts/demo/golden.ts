@@ -230,8 +230,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'right wait:"Group by" shot:issues',
         // main's analysis before: Sonar keeps no issues of it.
         'esc click:3447db9 enter right wait:"only for a branch" shot:older',
-        // Sonar's rows come last, before the requirements: down to them.
-        'esc type::providers enter down*40 wait:"New project" click:"New project" type:7_shop:shop-web-multi-branch-pipeline enter wait:"· 7_shop:shop-web" shot:project',
+        // Sonar's rows come last, before the requirements: down to them, and to the project added below the last.
+        'esc type::providers enter down*40 wait:"New project" click:"New project" type:7_shop:shop-web-multi-branch-pipeline enter down*2 wait:"· 7_shop:shop-web" shot:project',
       ].join("\n"),
     ],
   },
@@ -388,6 +388,23 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...WIDE,
       "--play",
       'shift+right wait:shop-web shot:shop-web ctrl+f wait:"not fast-forwarded" shot:fast-forward shift+left wait:"86 commits" shot:shop',
+    ],
+  },
+  {
+    name: "snyk-old-scans",
+    covers:
+      "a scan older than Old scan after (set to 1 day, 2 days later): its age in the warning colour in the Snyk view " +
+      "and on the Dashboard, and what it says under the mouse",
+    args: [
+      ...COMPACT,
+      "--colors",
+      "--play",
+      [
+        'click:Snyk wait:"just now" m wait:Menu click:Providers wait:"Cache count" scroll:down*40@"Cache count"',
+        'click:"[7 days]" click:"[10 days]" click:"[14 days]" wait:"[1 day]" shot:setting esc',
+        'later:2d click:Git click:Snyk wait:"2d ago" hover:"2d ago" shot:snyk',
+        'click:Dashboard wait:"events" hover:"09:30" shot:dashboard',
+      ].join("\n"),
     ],
   },
   {

@@ -400,6 +400,7 @@ describe("buildSnykProviderItems", () => {
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: 200,
+      oldScanAfterDays: 7,
     };
     let changed = cfg;
     let persisted = cfg;
@@ -422,6 +423,31 @@ describe("buildSnykProviderItems", () => {
       expect(changed.maxCachedScans).toBe(limit);
       expect(persisted).toEqual(changed);
     }
+  });
+
+  it("cycles how old a scan may be before its age shows in yellow, and saves it", () => {
+    const cfg: SnykMenuConfig = {
+      enabled: true,
+      tokenEnvVar: "SNYK_TOKEN",
+      autoScanBranches: [],
+      maxCachedScans: 200,
+      oldScanAfterDays: 7,
+    };
+    let persisted = cfg;
+    const items = buildSnykProviderItems(
+      cfg,
+      () => [],
+      undefined,
+      next => {
+        persisted = next;
+      },
+    );
+    const oldAfter = items.find(item => item.kind === "cycle" && item.label === "Old scan after");
+    if (oldAfter?.kind !== "cycle") throw new Error("expected the old scan row");
+    expect(oldAfter.get()).toBe("7 days");
+    expect(oldAfter.options).toEqual(["1 day", "3 days", "5 days", "7 days", "10 days", "14 days"]);
+    oldAfter.set("1 day");
+    expect(persisted.oldScanAfterDays).toBe(1);
   });
 });
 
@@ -471,7 +497,13 @@ describe("provider menu consistency", () => {
     fetchDepth: 20,
     autoRefreshSeconds: 120,
   };
-  const snyk: SnykMenuConfig = { enabled: true, tokenEnvVar: "SNYK_TOKEN", autoScanBranches: [], maxCachedScans: 200 };
+  const snyk: SnykMenuConfig = {
+    enabled: true,
+    tokenEnvVar: "SNYK_TOKEN",
+    autoScanBranches: [],
+    maxCachedScans: 200,
+    oldScanAfterDays: 7,
+  };
   const editable = (items: ReturnType<typeof buildGitHubProviderItems>, label: string) => {
     const item = items.find(entry => entry.kind === "editable" && entry.label === label);
     if (item?.kind !== "editable") throw new Error(`Missing editable ${label}`);

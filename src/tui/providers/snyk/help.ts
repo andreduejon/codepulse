@@ -29,6 +29,12 @@ export const SNYK_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
+    key: "Old scan after",
+    desc: "A scan older than this shows its age in yellow, in the Snyk view and on the Dashboard: new vulnerabilities may have been published since. Options: 1, 3, 5, 7, 10, 14 days. Default 7 days.",
+    indent: 1,
+  },
+  {
+    kind: "binding",
     key: "New branch",
     desc: "Add a concrete local branch. Its tip auto-scans once, from when the repository loads, when it has no cached scan.",
     indent: 1,

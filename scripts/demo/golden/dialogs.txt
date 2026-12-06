@@ -160,23 +160,23 @@
     │ █                         0166f71  feat(i18n): add French      Last scan                                      0s ago
     │ │                                                              Token                                      SNYK_TOKEN        ✓
     │ █─╮                       5245790  Merge branch 'main' int     Cache count                                     [200]
-    │ │ │                                                            New branch                          Enter new branch…
-    │ █ │                       484821c  feat(i18n): add German      · main
-    │ │ │                                                            · dev
-    │ █ │                       3ad11a2  feat(i18n): extract the
-    │ │ │                                                            Sonar
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Enabled                                          [on]
-    │ │ │ │                                                          Last refresh                                   0s ago
-    │ │ │ █                     9d1b361  fix(search): ignore acc     Server                     https://sonar.demo.invalid        ✓
-    │ │ │ │                                                          Token                                     SONAR_TOKEN        ✓
-    │ │ │ █                     cce93f9  feat(search): search as     Cache count                                     [200]
-    │ │ │ │                                                          Fetch size                                       [20]
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Auto refresh                                     [2m]
-    │ │ │ │ │                                                        New project                        Enter project key…
-    │ │ │ █ │                   a89a18f  feat(search): highlight     · 7_shop:shop-multi-branch-pipeline
-    │ │ │ │ │
+    │ │ │                                                            Old scan after                               [7 days]
+    │ █ │                       484821c  feat(i18n): add German      New branch                          Enter new branch…
+    │ │ │                                                            · main
+    │ █ │                       3ad11a2  feat(i18n): extract the     · dev
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Sonar
+    │ │ │ │                                                          Enabled                                          [on]
+    │ │ │ █                     9d1b361  fix(search): ignore acc     Last refresh                                   0s ago
+    │ │ │ │                                                          Server                     https://sonar.demo.invalid        ✓
+    │ │ │ █                     cce93f9  feat(search): search as     Token                                     SONAR_TOKEN        ✓
+    │ │ │ │                                                          Cache count                                     [200]
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Fetch size                                       [20]
+    │ │ │ │ │                                                        Auto refresh                                     [2m]
+    │ │ │ █ │                   a89a18f  feat(search): highlight     New project                        Enter project key…
+    │ │ │ │ │                                                        · 7_shop:shop-multi-branch-pipeline
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                              enter copy · f forget · ←/→ switch tab · ↑/↓ navigate
+                                                                                         enter edit · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
