@@ -78,8 +78,9 @@ async function fakeSnyk(binPath: string, script: string, local = false): Promise
   };
 }
 
+/** Until a fixture's process wrote the file: two Bun processes started took over 5 s on a loaded Windows ARM64 runner. */
 async function waitForFile(path: string): Promise<string> {
-  const read = await waitFor(async () => ({ text: await readFile(path, "utf8") }), { what: path });
+  const read = await waitFor(async () => ({ text: await readFile(path, "utf8") }), { what: path, timeoutMs: 20_000 });
   return read.text;
 }
 
@@ -1297,7 +1298,7 @@ setInterval(() => {}, 1000);
         } catch {}
       }
     }
-  }, 15000);
+  }, 45_000);
 
   test("aborts an active scan and still removes the worktree", async () => {
     const cacheRoot = await root();

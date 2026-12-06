@@ -231,7 +231,9 @@ atOnce(
         { cwd: repoRoot, env: world.env, stdout: "pipe", stderr: "pipe" },
       );
       expect(await app.exited).toBe(0);
-      expect(performance.now() - started).toBeLessThan(10_000);
+      // Under `--live 60` a timer kept alive would hold it at least 60 s: well under that, it quit on its own. (Not 10 s:
+      // a loaded Windows ARM64 runner took 14 to start Bun and quit.)
+      expect(performance.now() - started).toBeLessThan(45_000);
     } finally {
       rmSync(world.root, { recursive: true, force: true });
     }
