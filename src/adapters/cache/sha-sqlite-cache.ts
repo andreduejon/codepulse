@@ -8,6 +8,9 @@ import { monotonicNow, NEVER } from "../../core/monotonic";
 import { DEFAULT_PROVIDER_CACHE_LIMIT } from "../../core/provider-settings";
 import { storageRoot } from "../system/storage-path";
 
+/** An entry read counts as used again at most this often: eviction order an hour coarse, and reads write nothing. */
+export const TOUCH_EVERY_MS = 60 * 60_000;
+
 export const DEFAULT_PROVIDER_CACHE_ROOT = storageRoot("cache");
 function isCacheBusy(error: unknown): boolean {
   return !!(
@@ -419,7 +422,10 @@ export class ShaSqliteCache<T extends { sha: string }> {
           written++;
         }
         if (written > 0) this.evict(db, hash);
-      })();
+        // It reads, then writes what it read: taking the write lock first means another codepulse can't commit in
+        // between. Deferred, that commit made this write fail at once, and the save was lost (634 of 641 with three
+        // windows saving every few milliseconds).
+      }).immediate();
     } catch (error) {
       if (error instanceof InvalidEntryError) throw new Error(error.message);
       this.registry.reportError(this.root, error);
@@ -459,12 +465,12 @@ export class ShaSqliteCache<T extends { sha: string }> {
     // One locked writer must not impose a busy wait on every snapshot in a hydration batch.
     if (!this.canWrite(epoch)) return;
     try {
-      db.query("UPDATE snapshots SET accessed_at = ? WHERE provider = ? AND repo_hash = ? AND sha = ?").run(
-        Date.now(),
-        this.provider,
-        hash,
-        sha,
-      );
+      // At most once an hour: an entry read again soon keeps its place for eviction, and a read writes nothing (every
+      // read was a write, 400 KB of WAL per provider per start).
+      const now = Date.now();
+      db.query(
+        "UPDATE snapshots SET accessed_at = ? WHERE provider = ? AND repo_hash = ? AND sha = ? AND accessed_at < ?",
+      ).run(now, this.provider, hash, sha, now - TOUCH_EVERY_MS);
     } catch (error) {
       this.registry.reportError(this.root, error);
     }

@@ -28,6 +28,9 @@ import { useProviderHost } from "./providers";
 import { useRepoSession } from "./repo-session";
 import { useRepoSettings } from "./repo-settings";
 
+/** How long after mounting the cache cleanup runs: once the first frame is drawn. */
+export const CACHE_CLEANUP_DELAY_MS = 2_000;
+
 export function AppContent(props: Readonly<AppContentProps>) {
   /** The ports the app runs on: given by startupProps, the registered ones otherwise. */
   const ports = resolvePorts(props);
@@ -57,8 +60,11 @@ export function AppContent(props: Readonly<AppContentProps>) {
   /** The providers' cache, as the cache screen manages it. */
   const cacheStore = ports.cacheStore;
   createEffect(() => cacheStore.setSuspended(cacheScreenVisible()));
+  // After the first frame, not before it: what startup would have waited for.
+  const cleanupTimer = setTimeout(() => props.cleanupCache?.(), CACHE_CLEANUP_DELAY_MS);
   onCleanup(() => {
     disposed = true;
+    clearTimeout(cleanupTimer);
     cacheStore.setSuspended(false);
   });
 

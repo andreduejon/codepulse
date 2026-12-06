@@ -37,6 +37,8 @@ export interface AppProps {
   startupMode: StartupMode;
   /** Each provider's settings as startup read them, by its key. */
   initialProviderSettings?: CodepulseConfig["providers"];
+  /** The cache's cleanup of repositories unused for long, run after the first frame (`CACHE_CLEANUP_DELAY_MS`). */
+  cleanupCache?: () => void;
 }
 
 export interface AppContentProps extends AppProps {

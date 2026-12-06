@@ -28,7 +28,7 @@ test("`codepulse xyz` without a folder xyz opens the project selector saying so,
   }
 });
 
-test("startup cleans the cache of the ports it is given, not the process's default cache", async () => {
+test("startup hands the app the cleanup of the cache of the ports it is given, not the process's default cache", async () => {
   const missing = join(import.meta.dir, "no-such-folder-for-codepulse");
   const own = providerCacheStore(join(import.meta.dir, "no-such-cache-for-codepulse"));
   const cleaned = spyOn(own, "cleanupInactive").mockReturnValue(0);
@@ -39,7 +39,10 @@ test("startup cleans the cache of the ports it is given, not the process's defau
     spyOn(themeFile, "readCustomThemesFile").mockReturnValue(null),
   ];
   try {
-    await startupProps(["bun", "codepulse", missing], { cacheStore: own });
+    const props = await startupProps(["bun", "codepulse", missing], { cacheStore: own });
+    // Not before the first frame: the app runs it once it is drawn.
+    expect(cleaned).not.toHaveBeenCalled();
+    props.cleanupCache?.();
     expect(cleaned).toHaveBeenCalledTimes(1);
     expect(spies[0]).not.toHaveBeenCalled();
   } finally {

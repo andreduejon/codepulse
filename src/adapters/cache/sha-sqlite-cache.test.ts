@@ -14,6 +14,7 @@ import {
   persistMergedSnapshots,
   providerCacheDatabase,
   ShaSqliteCache,
+  TOUCH_EVERY_MS,
 } from "./sha-sqlite-cache";
 
 const roots: string[] = [];
@@ -772,4 +773,27 @@ describe("merge without touch", () => {
     // Writing it back would evict another commit's snapshot and logs in its place.
     expect(accessed(fresh)).toBeUndefined();
   });
+});
+
+test("a read counts as a use at most once an hour, so reading again soon writes nothing", async () => {
+  const root = await cacheRoot();
+  const disk = cache(root);
+  const sha = "a".repeat(40);
+  const accessed = () =>
+    (
+      providerCacheDatabase(root)
+        .query<{ accessed_at: number }, [string]>("SELECT accessed_at FROM snapshots WHERE sha = ?")
+        .get(sha) as { accessed_at: number }
+    ).accessed_at;
+  setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+  await disk.write("/repo", { sha, value: "one" });
+  const written = accessed();
+  // Read again a minute later: still the time it was written.
+  setSystemTime(new Date(written + 60_000));
+  expect((await disk.read("/repo", sha))?.value).toBe("one");
+  expect(accessed()).toBe(written);
+  // An hour on: the read counts.
+  setSystemTime(new Date(written + TOUCH_EVERY_MS + 1));
+  await disk.read("/repo", sha);
+  expect(accessed()).toBe(written + TOUCH_EVERY_MS + 1);
 });
