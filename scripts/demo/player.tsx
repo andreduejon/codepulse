@@ -178,6 +178,16 @@ export async function play(config: PlayConfig): Promise<number> {
   };
 
   let code = 0;
+  // The first read of the history can take longer than a quiet screen lasts on a loaded machine (a graph at 0 commits
+  // holds still): the first key then landed in an empty graph. The demo's repositories are never empty, so 0 commits
+  // means not read yet. Screens without the count (the repository selector, setup) don't wait.
+  const firstReadAt = performance.now() + FIRST_SETTLE_MS;
+  const unread = () => !screen().trim() || /\b0 commits\b/.test(screen());
+  await setup.renderOnce();
+  while (unread() && performance.now() < firstReadAt && !setup.renderer.isDestroyed) {
+    await Bun.sleep(50);
+    await setup.renderOnce();
+  }
   await settle(FIRST_SETTLE_MS);
   for (const [index, { source, step }] of steps.entries()) {
     if (setup.renderer.isDestroyed) {
