@@ -2,6 +2,7 @@ import { type Accessor, batch, createEffect, onCleanup, untrack } from "solid-js
 import { createGitDataService } from "../../core/git/data-service";
 import type { FastForwardResult } from "../../core/git/log";
 import type { GitPort } from "../../core/git/port";
+import { createRefreshGate } from "../../core/git/refresh-gate";
 import type { AppActions, AppState } from "../context/state";
 
 interface UseDataLoaderOptions {
@@ -89,18 +90,43 @@ export function useDataLoader({
   });
 
   // ── Local auto-refresh timer ──────────────────────────────────────
+  // It reads only when something changed: the repository's fingerprint (refs, HEAD, the index…, no Git process) or a
+  // file of the working tree (a watch), with a full read every few minutes as a net. Idle, it starts no Git process.
   let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
+  const gate = createRefreshGate(Date.now);
+  let watch: ReturnType<NonNullable<GitPort["watchWorkTree"]>> = null;
+  const stopWatch = () => {
+    watch?.stop();
+    watch = null;
+  };
+  let reading = false;
   createEffect(() => {
     const interval = state.autoRefreshInterval();
+    const path = repoPath();
     if (autoRefreshTimer) {
       clearInterval(autoRefreshTimer);
       autoRefreshTimer = null;
     }
+    stopWatch();
+    gate.reset();
     if (interval > 0) {
+      watch = git.watchWorkTree?.(path, gate.treeChanged) ?? null;
       autoRefreshTimer = setInterval(() => {
-        if (state.fetching()) return;
-        const stickyHash = state.selectedCommit()?.hash;
-        void loadData(undefined, stickyHash, true, true);
+        if (state.fetching() || reading) return;
+        reading = true;
+        void (async () => {
+          try {
+            const fingerprint = () => git.repoFingerprint?.(path).catch(() => null) ?? Promise.resolve(null);
+            const before = await fingerprint();
+            if (repoPath() !== path || !gate.due(before, watch?.watching() ?? false)) return;
+            gate.begin();
+            const stickyHash = state.selectedCommit()?.hash;
+            await loadData(undefined, stickyHash, true, true);
+            if (repoPath() === path) gate.read(before, await fingerprint());
+          } finally {
+            reading = false;
+          }
+        })();
       }, interval);
     }
   });
@@ -122,6 +148,7 @@ export function useDataLoader({
   onCleanup(() => {
     if (autoRefreshTimer) clearInterval(autoRefreshTimer);
     if (autoFetchTimer) clearInterval(autoFetchTimer);
+    stopWatch();
     // Stop in-flight git work so it cannot write into state after disposal.
     service.dispose();
   });

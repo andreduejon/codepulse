@@ -7,6 +7,7 @@ import * as repo from "./repo";
 import * as repoDashboard from "./repo-dashboard";
 import * as repoDiff from "./repo-diff";
 import * as repoStatus from "./repo-status";
+import * as repoWatch from "./repo-watch";
 
 export function gitCli(): GitPort {
   return {
@@ -22,6 +23,8 @@ export function gitCli(): GitPort {
     getRemoteUrl: (...args) => repo.getRemoteUrl(...args),
     getLastFetchTime: repoPath => repo.getLastFetchTime(repoPath),
     getWorkingTreeStatus: (...args) => repoStatus.getWorkingTreeStatus(...args),
+    repoFingerprint: repoPath => repoWatch.repoFingerprint(repoPath),
+    watchWorkTree: (...args) => repoWatch.watchWorkTree(...args),
     getCommitDetail: (...args) => repo.getCommitDetail(...args),
     getUncommittedDetail: (...args) => repoStatus.getUncommittedDetail(...args),
     getStashFiles: (...args) => repoStatus.getStashFiles(...args),

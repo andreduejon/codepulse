@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createSolidTransformPlugin } from "@opentui/solid/bun-plugin";
-import { plugin } from "bun";
+import { type OnLoadResult, plugin } from "bun";
 
 const root = join(import.meta.dir, "..");
 const dir = process.env.CODEPULSE_SOLID_CACHE ?? join(root, "node_modules", ".cache", "solid-transform");
@@ -44,7 +44,7 @@ const key = Symbol.for("opentui.solid.transform");
 state[key] = { ...state[key], installed: true };
 
 type Args = { path: string };
-type Result = { contents?: string; loader?: string } | undefined;
+type Result = OnLoadResult | undefined;
 const inner = createSolidTransformPlugin();
 plugin({
   name: "codepulse-solid-cache",
@@ -57,10 +57,10 @@ plugin({
         const hash = createHash("sha1").update(salt).update("\0").update(path).update("\0");
         const file = join(dir, `${hash.update(readFileSync(path)).digest("hex")}.js`);
         try {
-          return { contents: readFileSync(file, "utf8"), loader: "js" };
+          return { contents: readFileSync(file, "utf8"), loader: "js" } satisfies OnLoadResult;
         } catch {}
         const result = await handler(args);
-        if (result?.contents !== undefined) {
+        if (result && "contents" in result && typeof result.contents === "string") {
           // Written whole, then renamed: a worker reading at the same moment sees the old state or the new, never half.
           const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
           try {

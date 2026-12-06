@@ -3,7 +3,13 @@
  */
 import { expect, test } from "bun:test";
 import { settle } from "../testing/wait";
-import { FetchLifecycle, type LifecycleProvider, type ProviderFetchArgs } from "./fetch-lifecycle";
+import {
+  FetchLifecycle,
+  FOCUS_STALE_MS,
+  type LifecycleProvider,
+  type ProviderFetchArgs,
+  UNFOCUSED_SLOWDOWN,
+} from "./fetch-lifecycle";
 
 function harness(options: { view?: string; interval?: number; fail?: boolean; hold?: Promise<void> } = {}) {
   const app = {
@@ -12,6 +18,7 @@ function harness(options: { view?: string; interval?: number; fail?: boolean; ho
     rows: [{ commit: { hash: "a".repeat(40) } }],
     interval: options.interval ?? 0,
     suspended: false,
+    unfocused: false,
   };
   let time = 1_000;
   const timers = new Map<number, { run: () => void; ms: number }>();
@@ -45,6 +52,7 @@ function harness(options: { view?: string; interval?: number; fail?: boolean; ho
       repoPath: () => app.repoPath,
       graphRows: () => app.rows,
       autoRefreshInterval: () => app.interval,
+      unfocused: () => app.unfocused,
       suspended: () => app.suspended,
       untracked: fn => fn(),
       now: () => time,
@@ -137,4 +145,44 @@ test("a Reload during a fetch runs after it, and its promise waits until then", 
   await reload;
   expect(reloaded).toBe(true);
   expect(h.calls.map(call => call.kind)).toEqual(["initial", "refresh"]);
+});
+
+test("another window in focus: it polls a quarter as often; back in focus, what is stale fetches at once", async () => {
+  const h = harness({ view: "ci", interval: 120_000 });
+  h.lifecycle.onViewChange();
+  await h.settle();
+  const refreshes = () => h.calls.filter(call => call.kind === "refresh").length;
+  // In focus: every interval.
+  h.later(120_000);
+  await h.settle();
+  expect(refreshes()).toBe(1);
+  // Unfocused: only once the slowdown's time has passed since the last fetch.
+  h.app.unfocused = true;
+  for (let tick = 1; tick < UNFOCUSED_SLOWDOWN; tick++) {
+    h.later(120_000);
+    await h.settle();
+  }
+  expect(refreshes()).toBe(1);
+  h.later(120_000);
+  await h.settle();
+  expect(refreshes()).toBe(2);
+  // Focus back: older than FOCUS_STALE_MS fetches at once; a fresh one doesn't.
+  h.later(FOCUS_STALE_MS / 2);
+  h.app.unfocused = false;
+  h.lifecycle.onFocusChange();
+  await h.settle();
+  expect(refreshes()).toBe(2);
+  h.app.unfocused = true;
+  h.lifecycle.onFocusChange();
+  h.later(FOCUS_STALE_MS);
+  h.app.unfocused = false;
+  h.lifecycle.onFocusChange();
+  await h.settle();
+  expect(refreshes()).toBe(3);
+  // Another view: focus back asks nothing.
+  h.app.view = "git";
+  h.later(FOCUS_STALE_MS * 2);
+  h.lifecycle.onFocusChange();
+  await h.settle();
+  expect(refreshes()).toBe(3);
 });

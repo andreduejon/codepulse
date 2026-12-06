@@ -42,6 +42,17 @@ export interface GitPort extends DashboardGit {
   /** When the repository last fetched, or null. */
   getLastFetchTime: (repoPath: string) => Promise<Date | null>;
   getWorkingTreeStatus: (repoPath: string, signal?: AbortSignal) => Promise<WorkingTreeStatus | null>;
+  /**
+   * A fingerprint of what Git keeps about the repository (HEAD, the index, refs, the last fetch, the stash, an operation
+   * in progress), read without a Git process: the same one means a refresh would read the same. Null when it can't be
+   * read. Optional: without it, every auto refresh reads everything.
+   */
+  repoFingerprint?: (repoPath: string) => Promise<string | null>;
+  /**
+   * Calls `onChange` when a file of the working tree changes (not inside `.git`). Null when it can't be watched, and
+   * `watching()` false once the watch failed. Optional: without it, every auto refresh reads the working tree.
+   */
+  watchWorkTree?: (repoPath: string, onChange: () => void) => { stop: () => void; watching: () => boolean } | null;
   /** A commit with its files; `existingCommit` saves reading what the graph already has. */
   getCommitDetail: (
     repoPath: string,

@@ -15,6 +15,14 @@ import { collectTopSHAs } from "./sha-selection";
 
 export const DEFAULT_INITIAL_SHA_LIMIT = 100;
 
+/**
+ * While another window has the user's focus, automatic fetches come this many times less often: a Dashboard glanced at
+ * now and then stays fresh enough, and a provider isn't asked every two minutes for a screen nobody looks at. Focus back
+ * fetches at once what is older than `FOCUS_STALE_MS`.
+ */
+export const UNFOCUSED_SLOWDOWN = 4;
+export const FOCUS_STALE_MS = 30_000;
+
 export interface ProviderFetchArgs {
   signal?: AbortSignal;
   shas?: string[];
@@ -47,6 +55,8 @@ export interface LifecycleEnvironment {
   graphRows: () => readonly { commit: { hash: string } }[];
   /** The app's auto refresh period (ms; 0 is off), unless the provider has its own. */
   autoRefreshInterval: () => number;
+  /** Whether another window has the user's focus: automatic fetches then come `UNFOCUSED_SLOWDOWN` times less often. */
+  unfocused?: () => boolean;
   suspended: () => boolean;
   /**
    * Runs `fn` without its reads counting as the caller's dependencies (Solid's `untrack`). The adapter's effects call
@@ -306,6 +316,7 @@ export class FetchLifecycle {
     this.autoRefreshTimer = schedule(() => {
       if (!this.watched()) return;
       if (this.fetchInFlight) return;
+      if (this.env.unfocused?.() && this.now() - this.lastFetchedAt < interval * UNFOCUSED_SLOWDOWN) return;
       const ctrl = new AbortController();
       this.fetchAbortCtrl = ctrl;
       void this.fetchRefresh(ctrl.signal);
@@ -435,6 +446,16 @@ export class FetchLifecycle {
     const ctrl = new AbortController();
     this.backgroundFetchAbortCtrl = ctrl;
     this.env.untracked(() => void this.fetchInitial(ctrl.signal, allSHAs, false));
+  };
+
+  /** The terminal's focus changed: back in focus, a watched view older than `FOCUS_STALE_MS` fetches at once. */
+  readonly onFocusChange = () => {
+    if (this.env.unfocused?.() || this.env.suspended() || !this.watched()) return;
+    if (!this.hasFetchedOnce || this.fetchInFlight) return;
+    if (this.now() - this.lastFetchedAt <= FOCUS_STALE_MS) return;
+    const controller = new AbortController();
+    this.fetchAbortCtrl = controller;
+    this.env.untracked(() => void this.fetchRefresh(controller.signal, this.env.view() === this.provider.providerId));
   };
 
   /** The auto refresh period changed: a watched view restarts its timer with it. */

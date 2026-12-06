@@ -42,6 +42,15 @@ export function AppContent(props: Readonly<AppContentProps>) {
   );
   const themeState = props.themeState;
   const renderer = useRenderer();
+  // The terminal's focus (when it reports it): the providers poll less while another window has it.
+  const onFocus = () => actions.setTerminalFocused(true);
+  const onBlur = () => actions.setTerminalFocused(false);
+  renderer.on("focus", onFocus);
+  renderer.on("blur", onBlur);
+  onCleanup(() => {
+    renderer.off("focus", onFocus);
+    renderer.off("blur", onBlur);
+  });
   const [activeRepoPath, setActiveRepoPath] = createSignal(props.repoPath);
   const [cacheScreenVisible, setCacheScreenVisible] = createSignal(false);
   let disposed = false;

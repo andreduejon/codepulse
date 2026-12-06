@@ -28,6 +28,7 @@ export function useProviderFetchLifecycle(
       repoPath: state.repoPath,
       graphRows: state.graphRows,
       autoRefreshInterval: state.autoRefreshInterval,
+      unfocused: () => !state.terminalFocused(),
       suspended,
       untracked: untrack,
       onReset: () => setIdentityVersion(version => version + 1),
@@ -66,6 +67,10 @@ export function useProviderFetchLifecycle(
     lifecycle.onGraphCommits();
   });
   createEffect(() => lifecycle.onIntervalChange());
+  createEffect(() => {
+    state.terminalFocused();
+    untrack(lifecycle.onFocusChange);
+  });
 
   onCleanup(lifecycle.dispose);
 

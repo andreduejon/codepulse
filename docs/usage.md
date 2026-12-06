@@ -189,9 +189,17 @@ are absent. Earlier experimental Windows `.config`/`.cache` files are not migrat
 A value Codepulse can't use is ignored, and Debug (`:debug`) names it and why, as
 it does for a custom theme it skips.
 
-Local auto-refresh reloads repository state from disk. Remote fetching stays
-manual by default (`f` / `:fetch`). Enable auto-fetch separately in repository
-configuration.
+Local auto-refresh reloads repository state from disk, but only when something
+changed: a ref, HEAD, the index, the stash or a file of the working tree (watched
+where the system can). An idle repository starts no Git process, and every 5
+minutes it reads everything anyway. Remote fetching stays manual by default
+(`f` / `:fetch`). Enable auto-fetch separately in repository configuration.
+
+While another window has the terminal's focus, providers auto refresh a quarter
+as often, and back in focus a provider whose data is older than 30 seconds
+fetches at once. A terminal that doesn't report its focus (tmux without
+`focus-events on`) counts as focused. A long subject on the selected row scrolls
+out and back twice, then rests.
 
 A Git command that hangs says `still running` in Debug after 10 seconds and stops
 at a time limit, as a failure: 5 minutes for a fetch and for reading the history
