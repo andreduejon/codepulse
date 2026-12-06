@@ -152,6 +152,12 @@ const github: ContractFixture = {
       })),
     );
     options.onCleanup(() => list.mockRestore());
+    // The pull request lists, beside the runs: none (the contract is the runs').
+    const none = { data: [], complete: true, error: null };
+    for (const name of ["fetchOpenPullRequests", "fetchClosedPullRequests", "fetchUpdatedPullRequests"] as const) {
+      const pulls = spyOn(githubApi, name).mockResolvedValue(none);
+      options.onCleanup(() => pulls.mockRestore());
+    }
     const { provider, mount } = harness(
       { ...options, tokenEnv, remoteUrl: "https://github.com/o/r.git" },
       ({ state, actions, cacheRoot, enabled, suspended }) => {

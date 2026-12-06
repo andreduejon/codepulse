@@ -32,6 +32,15 @@ test("startup hands the app the cleanup of the cache of the ports it is given, n
   const missing = join(import.meta.dir, "no-such-folder-for-codepulse");
   const own = providerCacheStore(join(import.meta.dir, "no-such-cache-for-codepulse"));
   const cleaned = spyOn(own, "cleanupInactive").mockReturnValue(0);
+  const order: string[] = [];
+  cleaned.mockImplementation(() => {
+    order.push("cleanup");
+    return 0;
+  });
+  const tidied = spyOn(own, "tidy").mockImplementation(async () => {
+    order.push("tidy");
+    return 0;
+  });
   const spies = [
     spyOn(cacheManagement, "cleanupInactiveProviderCaches").mockReturnValue(0),
     spyOn(config, "loadConfig").mockReturnValue({ config: {}, warnings: [] }),
@@ -42,8 +51,11 @@ test("startup hands the app the cleanup of the cache of the ports it is given, n
     const props = await startupProps(["bun", "codepulse", missing], { cacheStore: own });
     // Not before the first frame: the app runs it once it is drawn.
     expect(cleaned).not.toHaveBeenCalled();
+    expect(tidied).not.toHaveBeenCalled();
     props.cleanupCache?.();
     expect(cleaned).toHaveBeenCalledTimes(1);
+    // Then what an older codepulse stored moves over.
+    expect(order).toEqual(["cleanup", "tidy"]);
     expect(spies[0]).not.toHaveBeenCalled();
   } finally {
     for (const spy of spies) spy.mockRestore();

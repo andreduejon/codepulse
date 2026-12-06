@@ -87,8 +87,11 @@ async function mountGitHub(
     error: null,
   });
   cleanup.push(() => ci.mockRestore());
-  const pulls = spyOn(api, "fetchOpenPullRequests").mockResolvedValue({ data: [], complete: true, error: null });
-  cleanup.push(() => pulls.mockRestore());
+  // The pull request lists: none, and no request leaves the machine.
+  for (const name of ["fetchOpenPullRequests", "fetchClosedPullRequests", "fetchUpdatedPullRequests"] as const) {
+    const pulls = spyOn(api, name).mockResolvedValue({ data: [], complete: true, error: null });
+    cleanup.push(() => pulls.mockRestore());
+  }
   let mounted!: {
     state: ReturnType<typeof createAppState>["state"];
     actions: ReturnType<typeof createAppState>["actions"];
