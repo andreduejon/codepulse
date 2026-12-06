@@ -703,6 +703,7 @@ async function fetchPullRequestPages(
   const origin = apiBase(repo);
   let url: string | null = `${origin}/pulls?${query}&per_page=${perPage}`;
   const pulls: GitHubPullRequest[] = [];
+  const seen = new Set<number>();
   try {
     for (let page = 0; page < maxPages && url; page++) {
       const res = await fetchWithRetry(url, { headers: createHeaders(token), signal });
@@ -724,7 +725,13 @@ async function fetchPullRequestPages(
         return { data: pulls, complete: false, error: GITHUB_BANNER.fetchFailed };
       }
       const page = json.flatMap(raw => mapApiPullRequest(raw) ?? []);
-      pulls.push(...page);
+      // A list that moved while it was read (one updated meanwhile) can give a pull request again on the next page:
+      // the first copy, the newer, is kept.
+      for (const pull of page) {
+        if (seen.has(pull.number)) continue;
+        seen.add(pull.number);
+        pulls.push(pull);
+      }
       const oldest = page.at(-1)?.updatedAt ?? "";
       url = until && oldest && oldest < until ? null : nextGithubLink(res.headers.get("link"), origin);
     }

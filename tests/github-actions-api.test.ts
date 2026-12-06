@@ -1362,6 +1362,31 @@ describe("fetchOpenPullRequests", () => {
     ]);
   });
 
+  it("a pull request a list gives on two pages (it moved while read) comes once, its first copy", async () => {
+    const pages = [
+      [
+        apiPull({ number: 3, updated_at: "2026-03-02T09:50:00Z" }),
+        apiPull({ number: 2, updated_at: "2026-03-02T09:40:00Z" }),
+      ],
+      [
+        apiPull({ number: 2, updated_at: "2026-03-02T09:40:00Z" }),
+        apiPull({ number: 1, updated_at: "2026-03-02T08:00:00Z" }),
+      ],
+    ];
+    let page = 0;
+    mockFetch(
+      mock(async () => {
+        page++;
+        return new Response(JSON.stringify(pages[page - 1] ?? []), {
+          status: 200,
+          headers: { link: `<https://api.github.com/repos/owner/repo/pulls?state=all&page=${page + 1}>; rel="next"` },
+        });
+      }),
+    );
+    const { data } = await fetchUpdatedPullRequests(TEST_REPO, TEST_TOKEN, "2026-03-02T09:00:00Z");
+    expect(data.map(pr => pr.number)).toEqual([3, 2, 1]);
+  });
+
   it("those updated since a time are not complete when ten pages don't reach back to it", async () => {
     const urls: string[] = [];
     mockFetch(

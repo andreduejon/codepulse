@@ -437,3 +437,29 @@ test("with no pull request held, or only old ones, a refresh asks from the last 
   expect(h.api.fetchOpenPullRequests).toHaveBeenCalledTimes(1);
   expect(h.api.fetchUpdatedPullRequests.mock.calls[0]?.[2]).toBe("2026-03-02T11:50:00.000Z");
 });
+
+test("a pull request listed twice (the list moved while read) is held once, and a late, older answer replaces nothing", async () => {
+  const h = harness();
+  h.api.fetchOpenPullRequests.mockImplementation(async () => ({
+    data: [pull({ number: 5, updatedAt: "2026-03-02T09:00:00Z" })],
+    error: null,
+  }));
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  await settle();
+  h.api.fetchUpdatedPullRequests.mockImplementation(async () => ({
+    data: [
+      pull({ number: 7, updatedAt: "2026-03-02T09:20:00Z" }),
+      pull({ number: 7, updatedAt: "2026-03-02T09:10:00Z", title: "older copy" }),
+      pull({ number: 5, updatedAt: "2026-03-02T08:00:00Z", title: "older than held" }),
+    ],
+    error: null,
+    complete: true,
+  }));
+  h.clock.now = 60_000;
+  await h.lifecycle.fetchRefresh(undefined, true, false);
+  await settle();
+  expect(h.service.pullRequestsAt(SHA).map(pr => [pr.number, pr.title])).toEqual([
+    [5, "feat(payments): retry failed payments"],
+    [7, "feat(payments): retry failed payments"],
+  ]);
+});

@@ -309,7 +309,15 @@ export function createGitHubService(ports: GitHubServicePorts) {
    * its state now (an open one merged moves to the ended ones). The ended list keeps what it held until the next whole
    * read trims it to the Dashboard's window.
    */
-  function mergeUpdatedPullRequests(updated: readonly GitHubPullRequest[]): void {
+  function mergeUpdatedPullRequests(listed: readonly GitHubPullRequest[]): void {
+    // One copy of each, the first (the newest); none older than what is held (a late answer of an earlier list).
+    const held = new Map([...pullRequests, ...closedPullRequests].map(pr => [pr.number, pr]));
+    const firsts = new Map<number, GitHubPullRequest>();
+    for (const pr of listed) if (!firsts.has(pr.number)) firsts.set(pr.number, pr);
+    const updated = [...firsts.values()].filter(pr => {
+      const before = held.get(pr.number);
+      return !before || !(Date.parse(pr.updatedAt) < Date.parse(before.updatedAt));
+    });
     if (updated.length === 0) return;
     const numbers = new Set(updated.map(pr => pr.number));
     const nowOpen = updated.filter(pr => pr.state === "open");

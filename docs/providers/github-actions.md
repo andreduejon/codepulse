@@ -146,12 +146,16 @@ in the first column right of both that no line uses between them. Either way the
 lanes don't move; only when every column is taken does the graph get one more. Where it crosses a lane, the lane shows `┼` in its own colour. It shows when the graph has both commits loaded (the target as GitHub names it,
 else its branch on a remote or the local one); it goes when the tab closes.
 
-The open pull requests are one request (`pulls?state=open`, up to 500), and the ones merged
-or closed most recently another (`pulls?state=closed`, sorted by update, read back as far
-as the Dashboard's longest window, 30 days, up to 500), side by side
-on the first fetch, on each refresh and on a Reload. A list that fails keeps its last one
-and is only recorded in the Debug dialog. Neither is saved: after a restart they come back
-with the first fetch.
+The pull requests are read whole on the first fetch, on a Reload and every 15 minutes:
+the open ones in one request (`pulls?state=open`, up to 500), and the ones merged or closed
+most recently in another (`pulls?state=closed`, sorted by update, read back as far as the
+Dashboard's longest window, 30 days, up to 500), side by side. In between, a refresh asks
+only for those updated since the newest it holds (`pulls?state=all`, sorted by update, ten a
+page): usually one small request. A pull request opened, pushed to, merged or closed shows
+with the next refresh. One deleted, or out of the token's sight, goes with the next whole
+read. More than ten pages of updates, or a list that fails, makes the next read whole. A
+list that fails keeps its last one and is only recorded in the Debug dialog. Neither is
+saved: after a restart they come back with the first fetch.
 
 On the **Dashboard** each pull request is an event when it was opened (`◀ PR #123 opened`,
 muted for a draft), and one when it was merged (`✓ PR #118 merged`) or closed without
