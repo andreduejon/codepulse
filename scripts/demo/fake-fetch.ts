@@ -277,25 +277,38 @@ function github(url: URL, method: string, body: string): Response {
     return run ? json({ total_count: run.jobs.length, jobs: run.jobs.map(restJob) }) : notFound();
   }
   if (path === "/pulls") {
+    // As GitHub lists them: by state (open by default), newest created first unless sorted by update, a page at a time
+    // with a link to the next.
     const ago = (minutes: number) => new Date(started - minutes * 60_000).toISOString();
-    const closed = url.searchParams.get("state") === "closed";
-    return json(
+    const wanted = url.searchParams.get("state") ?? "open";
+    const byUpdate = url.searchParams.get("sort") === "updated";
+    const perPage = Number(url.searchParams.get("per_page") ?? 30);
+    const page = Number(url.searchParams.get("page") ?? 1);
+    const listed =
       repo !== "shop" || isEmpty("github")
         ? []
-        : (closed ? githubClosedPulls() : githubPulls()).map(pull => ({
-            number: pull.number,
-            state: pull.ended ? "closed" : "open",
-            title: pull.title,
-            html_url: `https://github.com/demo/${repo}/pull/${pull.number}`,
-            draft: pull.draft === true,
-            user: { login: pull.author },
-            head: { sha: state.shas[pull.head], ref: pull.headRef },
-            base: { ref: pull.baseRef, sha: state.shas[pull.base] ?? pull.base },
-            created_at: ago(pull.createdAgoMin),
-            updated_at: ago(pull.updatedAgoMin),
-            closed_at: pull.ended ? ago(pull.ended.agoMin) : null,
-            merged_at: pull.ended?.merged ? ago(pull.ended.agoMin) : null,
-          })),
+        : [...(wanted === "closed" ? [] : githubPulls()), ...(wanted === "open" ? [] : githubClosedPulls())].sort(
+            (a, b) => (byUpdate ? a.updatedAgoMin - b.updatedAgoMin : a.createdAgoMin - b.createdAgoMin),
+          );
+    const next = new URL(url);
+    next.searchParams.set("page", String(page + 1));
+    return json(
+      listed.slice((page - 1) * perPage, page * perPage).map(pull => ({
+        number: pull.number,
+        state: pull.ended ? "closed" : "open",
+        title: pull.title,
+        html_url: `https://github.com/demo/${repo}/pull/${pull.number}`,
+        draft: pull.draft === true,
+        user: { login: pull.author },
+        head: { sha: state.shas[pull.head], ref: pull.headRef },
+        base: { ref: pull.baseRef, sha: state.shas[pull.base] ?? pull.base },
+        created_at: ago(pull.createdAgoMin),
+        updated_at: ago(pull.updatedAgoMin),
+        closed_at: pull.ended ? ago(pull.ended.agoMin) : null,
+        merged_at: pull.ended?.merged ? ago(pull.ended.agoMin) : null,
+      })),
+      200,
+      page * perPage < listed.length ? { link: `<${next}>; rel="next"` } : {},
     );
   }
   const allJobs = repoRuns.flatMap(run => run.jobs);

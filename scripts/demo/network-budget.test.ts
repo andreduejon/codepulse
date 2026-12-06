@@ -17,12 +17,13 @@ const BUDGET = {
   // GitHub: the runs of the newest commits and both pull request lists. Jenkins: the branch jobs' listing and each
   // job's builds. Sonar: its branches, analyses, measures, gates and issues. OpenShift: each namespace's resources.
   cold: { github: 3, jenkins: 26, sonar: 18, openshift: 11 },
-  // A Jenkins job whose last build hasn't changed isn't listed again (a job never built neither); Sonar asks only
-  // whether a branch has a newer analysis.
-  refresh: { github: 3, jenkins: 3, sonar: 2, openshift: 11 },
+  // GitHub asks only for the pull requests updated since it read them (one short list); a Jenkins job whose last build
+  // hasn't changed isn't listed again (a job never built neither); Sonar asks only whether a branch has a newer
+  // analysis.
+  refresh: { github: 2, jenkins: 3, sonar: 2, openshift: 11 },
   // From the cache it wrote: Sonar reads only what it doesn't hold.
   "warm restart": { github: 3, jenkins: 26, sonar: 6, openshift: 11 },
-  "warm refresh": { github: 3, jenkins: 3, sonar: 2, openshift: 11 },
+  "warm refresh": { github: 2, jenkins: 3, sonar: 2, openshift: 11 },
 };
 
 test("each provider asks its server no more than its budget: on a cold start, a refresh, a warm restart and after", async () => {

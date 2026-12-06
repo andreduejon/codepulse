@@ -698,9 +698,10 @@ async function fetchPullRequestPages(
   signal?: AbortSignal,
   /** Sorted by update, newest first: stop after the page that reaches back past this time. */
   until?: string,
-): Promise<GitHubResult<GitHubPullRequest[]>> {
+  perPage = 100,
+): Promise<GitHubResult<GitHubPullRequest[]> & { complete: boolean }> {
   const origin = apiBase(repo);
-  let url: string | null = `${origin}/pulls?${query}&per_page=100`;
+  let url: string | null = `${origin}/pulls?${query}&per_page=${perPage}`;
   const pulls: GitHubPullRequest[] = [];
   try {
     for (let page = 0; page < maxPages && url; page++) {
@@ -708,6 +709,7 @@ async function fetchPullRequestPages(
       if (!res.ok)
         return {
           data: pulls,
+          complete: false,
           error: debugGitHubHttp(
             res,
             "fetch",
@@ -719,7 +721,7 @@ async function fetchPullRequestPages(
       const json = (await res.json()) as unknown;
       if (!Array.isArray(json)) {
         debugError("GitHub", `${what}: not a list`);
-        return { data: pulls, error: GITHUB_BANNER.fetchFailed };
+        return { data: pulls, complete: false, error: GITHUB_BANNER.fetchFailed };
       }
       const page = json.flatMap(raw => mapApiPullRequest(raw) ?? []);
       pulls.push(...page);
@@ -727,12 +729,12 @@ async function fetchPullRequestPages(
       url = until && oldest && oldest < until ? null : nextGithubLink(res.headers.get("link"), origin);
     }
     if (url) debugError("GitHub", `${what} truncated after ${maxPages} pages`);
-    return { data: pulls, error: null };
+    return { data: pulls, complete: url === null, error: null };
   } catch (err) {
     if (signal?.aborted) throw err;
     const message = err instanceof Error ? err.message : String(err);
     debugError("GitHub", `${what}: ${message}`);
-    return { data: pulls, error: isBanner(message) ? message : GITHUB_BANNER.fetchFailed };
+    return { data: pulls, complete: false, error: isBanner(message) ? message : GITHUB_BANNER.fetchFailed };
   }
 }
 
@@ -756,4 +758,26 @@ export const fetchClosedPullRequests = (repo: GitHubRepo, token: string, signal?
     MAX_PULL_PAGES,
     signal,
     new Date(Date.now() - CLOSED_PULLS_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+  );
+
+/** The most pages of pull requests updated since a time, before a whole read is cheaper. */
+const MAX_UPDATED_PAGES = 10;
+/** Few per page: most refreshes find none or one updated, and a page of 100 is about 1.5 MB to read past. */
+const UPDATED_PER_PAGE = 10;
+
+/**
+ * The pull requests updated since a time, open or ended, newest update first: what changed since the last read, in a
+ * request of a few. `complete` is false when there were more than 10 pages of them (then a whole read is cheaper) or a
+ * page failed.
+ */
+export const fetchUpdatedPullRequests = (repo: GitHubRepo, token: string, since: string, signal?: AbortSignal) =>
+  fetchPullRequestPages(
+    repo,
+    token,
+    "Updated pull requests",
+    "state=all&sort=updated&direction=desc",
+    MAX_UPDATED_PAGES,
+    signal,
+    since,
+    UPDATED_PER_PAGE,
   );
