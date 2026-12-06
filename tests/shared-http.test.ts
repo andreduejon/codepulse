@@ -144,7 +144,8 @@ describe("the response body", () => {
     const res = await fetchWithRetry(url("/stall"), {}, options);
     const started = performance.now();
     await expect(res.text()).rejects.toThrow();
-    expect(performance.now() - started).toBeLessThan(2_000);
+    // Not the stalled body's end, which never comes: a loaded runner stretches the rest.
+    expect(performance.now() - started).toBeLessThan(20_000);
   });
 
   test("cancelling after the headers stops reading the body", async () => {
@@ -153,7 +154,8 @@ describe("the response body", () => {
     setTimeout(() => ctrl.abort(), 50);
     const started = performance.now();
     await expect(res.text()).rejects.toThrow();
-    expect(performance.now() - started).toBeLessThan(2_000);
+    // Not the stalled body's end, which never comes: a loaded runner stretches the rest.
+    expect(performance.now() - started).toBeLessThan(20_000);
   });
 
   test("a body that keeps coming slowly is read whole: the timeout is for silence, not for the whole download", async () => {

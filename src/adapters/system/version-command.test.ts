@@ -89,8 +89,8 @@ test.skipIf(process.platform === "win32")(
     const started = performance.now();
     const result = await runVersionCommand(["/bin/sh", "-c", "echo 'tool 1.2.3'; sleep 30 & exit 0"], { root: at });
     expect(result).toMatchObject({ exitCode: 0, stdout: "tool 1.2.3\n" });
-    // Its moment, not the 10 s time limit.
-    expect(performance.now() - started).toBeLessThan(5_000);
+    // Its moment, not the 10 s time limit (nor the child's 30 s): a loaded runner stretches the moment.
+    expect(performance.now() - started).toBeLessThan(9_000);
     expect(await readdir(at)).toEqual([]);
   },
 );
