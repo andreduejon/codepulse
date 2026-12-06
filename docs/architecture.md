@@ -59,7 +59,8 @@ src/
   adapters/    git/  github/  jenkins/  openshift/  snyk/  sonar/  cache/  settings/  system/  dashboard/  http.ts
   tui/         app/  components/  context/  dashboard/  debug/  graph/  hooks/  keyboard/  providers/  utils/
   cli/         arguments and help
-  index.tsx    the entry: loads main.tsx
+  index.tsx    the entry for source runs: the Solid preload, then main.tsx
+  binary.tsx   the released binary's entry: main.tsx (the build transforms the JSX and compiles to bytecode)
   main.tsx     startupProps: the ports, the settings, which screen to open
   ports.ts     the terminal app's adapters, in one place
   providers.ts the providers the app runs with: the one list of them

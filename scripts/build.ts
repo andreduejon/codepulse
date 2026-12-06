@@ -33,9 +33,14 @@ const define = target.startsWith("bun-linux-") ? { "process.env.OPENTUI_LIBC": J
 
 rmSync(outdir, { recursive: true, force: true });
 
+// The binary's own entry (without the run-time Solid preload: the plugin transforms here), compiled to bytecode: the
+// runtime then doesn't parse the whole bundle at start (boot 78 → 19 ms). Bytecode needs ESM: OpenTUI awaits at its top
+// level, which a CommonJS build can't hold.
 const result = await Bun.build({
-  entrypoints: ["./src/index.tsx"],
+  entrypoints: ["./src/binary.tsx"],
   target: "bun",
+  format: "esm",
+  bytecode: true,
   plugins: [solidPlugin],
   minify: true,
   define,
