@@ -696,13 +696,14 @@ test("on the dashboard: its modes take the Git modes' place, its provider badges
     // The overview comes first, one tab like the others; its modes are where the graph's are, the selected one in the
     // accent, as the graph's `normal`.
     expect(lines[top]).toMatch(
-      /^.*Dashboard {3}Git {3}GitHub {3}Snyk\s{10,}most recent {3}problems first {3}problems only {3}filter\s*$/,
+      /^.*Dashboard {3}Git {3}GitHub {3}Snyk\s{10,}most recent {3}problems first {3}problems only\s*$/,
     );
     expect(lines[top]).not.toContain("normal");
     expect(badge(top, "most recent")?.fg).toEqual(RGBA.fromHex(theme.accent));
     expect(badge(top, "problems only")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
     // Like the graph's commit count, the event count is on the project row, after the providers in their colors.
-    expect(lines[top + 2]).toMatch(/shop\s+shop-web\s+Git {3}GitHub {3}Snyk {3}23 events\s*$/);
+    // The filter (`/`) narrows the list as the providers do: before the count, with them.
+    expect(lines[top + 2]).toMatch(/shop\s+shop-web\s+Git {3}GitHub {3}Snyk {3}filter {3}23 events\s*$/);
     expect(lines[top + 2]).not.toContain("main");
     expect(badge(top + 2, "GitHub")?.bg).toEqual(RGBA.fromHex(theme.githubActionsBg));
     expect(badge(top + 2, "GitHub")?.fg).toEqual(RGBA.fromHex(theme.githubActionsFg));
@@ -727,13 +728,13 @@ test("on the dashboard: its modes take the Git modes' place, its provider badges
     expect(setup.captureCharFrame()).toContain("20 / 23 events");
 
     // The filter badge opens the search bar on the events' filter (`/`); while it filters, it says what, in the accent.
-    await setup.mockMouse.click(lines[top].indexOf("filter") + 1, top, MouseButtons.LEFT);
+    await setup.mockMouse.click(lines[top + 2].indexOf("filter") + 1, top + 2, MouseButtons.LEFT);
     expect(selected).toEqual(["/repo/web", "mode:search"]);
-    expect(badge(top, "filter")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(badge(top + 2, "filter")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
     dashboard.setFilter("github fail");
     await setup.flush();
-    expect(setup.captureCharFrame().split("\n")[top]).toMatch(/problems only {3}filter · github fa…\s*$/);
-    expect(badge(top, "filter · github fa…")?.fg).toEqual(RGBA.fromHex(theme.accent));
+    expect(setup.captureCharFrame().split("\n")[top + 2]).toMatch(/Snyk {3}filter · github fa… {3}20 \/ 23 events\s*$/);
+    expect(badge(top + 2, "filter · github fa…")?.fg).toEqual(RGBA.fromHex(theme.accent));
     dashboard.setFilter("");
     await setup.flush();
 
@@ -743,8 +744,9 @@ test("on the dashboard: its modes take the Git modes' place, its provider badges
     await setup.flush();
     const narrow = setup.captureCharFrame().split("\n");
     const tabs = narrow.findIndex(line => line.includes("Dashboard"));
+    // The filter goes up with the count while both fit there.
     expect(narrow[tabs + 2]).toMatch(
-      /^\W*most recent {3}problems first {3}problems only {3}filter\s{3,}20 \/ 23 events\s*$/,
+      /^\W*most recent {3}problems first {3}problems only\s{3,}filter {3}20 \/ 23 events\s*$/,
     );
     expect(narrow[tabs + 4]).toMatch(/shop\s.*\s+Git {3}GitHub {3}Snyk\s*$/);
     expect(narrow[tabs + 4]).not.toContain("events");
@@ -1149,7 +1151,7 @@ test("every clickable badge in the bar says what a click does: a view, a project
     // The Dashboard's other modes, each what it lists.
     expect(await tip(top, "problems first")).toContain("click to list each day's problems first");
     expect(await tip(top, "problems only")).toContain("click to list only the problems");
-    expect(await tip(top, "filter")).toContain("click to filter the events");
+    expect(await tip(top + 2, "filter")).toContain("click to filter the events");
     // A provider's events, shown: a click hides them.
     expect(await tip(top + 2, "Snyk", "last")).toContain("click to hide Snyk's events");
   } finally {

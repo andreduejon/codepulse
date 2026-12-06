@@ -136,7 +136,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const wide = createMemo(() => {
     const providersWidth = badgesWidth(enabledProviders().map(providerDisplayName));
     const modesWidth = dashboardShown()
-      ? badgesWidth([...DASHBOARD_MODES, dashboardFilterLabel()])
+      ? badgesWidth([...DASHBOARD_MODES])
       : 22 +
         filterBadgeLabel("search", state.searchQuery()).length +
         filterBadgeLabel("path", state.pathFilter()).length;
@@ -148,7 +148,8 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const rightWidth = () => {
     // The count, unless it went up beside the modes; each branch badge its name + 2, a column after it.
     const count = countBesideModes() ? 0 : countWidth();
-    if (dashboardShown()) return sourceBadgesWidth() + (count === 0 ? 0 : count + 1);
+    if (dashboardShown())
+      return sourceBadgesWidth() + (count === 0 ? 0 : count + 1) + (filterBesideModes() ? 0 : filterWidth());
     const branches = viewingOtherBranch()
       ? [viewingBranch() ?? "", checkedOutBranch()]
       : checkedOutBranch() || viewingBranch()
@@ -162,7 +163,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   /** The modes' badges (the Git view's or the dashboard's), one column between them. */
   const modesWidth = () => {
     const labels = dashboardShown()
-      ? [...DASHBOARD_MODES.map(mode => ` ${mode} `), ` ${dashboardFilterLabel()} `]
+      ? DASHBOARD_MODES.map(mode => ` ${mode} `)
       : [
           " normal ",
           filterBadgeLabel("search", state.searchQuery()),
@@ -175,12 +176,17 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const besideModes = () => contentWidth() - modesWidth() - 2;
   /** The count's badge: the commits, or the dashboard's events. */
   const countWidth = () => (dashboardShown() ? eventCountText().length : countText().length) + 2;
+  /** The Dashboard's filter badge before the count, and the column between them. */
+  const filterWidth = () => (dashboardShown() ? cellWidth(dashboardFilterLabel()) + 3 : 0);
   /**
    * In the narrow layout, the count goes up beside the modes (the Dashboard's providers), right-aligned, when it fits
    * there: it counts what those filters show, and stays in one place between Git and the Dashboard. Its row is left to
    * where you are, the projects and the branch badges.
    */
   const countBesideModes = () => !wide() && besideModes() >= countWidth();
+  /** The Dashboard's filter goes up with the count when both fit there; else it stays before the provider badges' end. */
+  const filterBesideModes = () =>
+    dashboardShown() && countBesideModes() && besideModes() >= countWidth() + filterWidth();
   /** What the branch badges and the count may take of the row: what they need, at most 45%. */
   const rightBudget = () => Math.floor(contentWidth() * 0.45);
   /**
@@ -268,6 +274,34 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       fg={dashboardShown() ? undefined : countColor()}
     />
   );
+  /**
+   * The Dashboard's filter (`/`), before its event count: like the provider badges, it narrows the list and goes with
+   * any mode. In the accent while it filters or is typed.
+   */
+  const DashboardFilterBadge = () => {
+    const filter = () => props.dashboard?.filter() ?? "";
+    const selected = () => props.commandBarMode() === "search" || filter() !== "";
+    const hint = () => dashboardFilterHint(filter() !== "");
+    return (
+      <Badge
+        name={dashboardFilterLabel()}
+        dimmed
+        noShrink
+        fg={selected() ? t().accent : undefined}
+        mouseEnabled={props.mouseEnabled}
+        onClick={() => props.onSelectMode?.("search")}
+        onHover={
+          filter().length > 10
+            ? hoverBadges(
+                () => [{ name: `filter · ${filter()}`, dimmed: true, fg: selected() ? t().accent : undefined }],
+                () => dimensions().width - 4,
+                hint,
+              )
+            : hoverHint(hint)
+        }
+      />
+    );
+  };
   /** A branch badge's color: the graph's lane for it, or the accent when the graph has none. */
   const branchColor = (name: string) => {
     const index = branchColorIndex(name);
@@ -485,37 +519,6 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                     />
                   )}
                 </For>
-                {/* Its filter (`/`), as the graph's search: in the accent while it filters or is typed. */}
-                {(() => {
-                  const filter = () => dashboard().filter();
-                  const selected = () => props.commandBarMode() === "search" || filter() !== "";
-                  const hint = () => dashboardFilterHint(filter() !== "");
-                  return (
-                    <Badge
-                      name={dashboardFilterLabel()}
-                      dimmed
-                      noShrink
-                      fg={selected() ? t().accent : undefined}
-                      mouseEnabled={props.mouseEnabled}
-                      onClick={() => props.onSelectMode?.("search")}
-                      onHover={
-                        filter().length > 10
-                          ? hoverBadges(
-                              () => [
-                                {
-                                  name: `filter · ${filter()}`,
-                                  dimmed: true,
-                                  fg: selected() ? t().accent : undefined,
-                                },
-                              ],
-                              () => dimensions().width - 4,
-                              hint,
-                            )
-                          : hoverHint(hint)
-                      }
-                    />
-                  );
-                })()}
               </box>
             )}
           </Show>
@@ -553,6 +556,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
               </For>
             )}
           </Show>
+          <Show when={dashboardShown() && !filterBesideModes()}>
+            <DashboardFilterBadge />
+          </Show>
           <Show when={dashboardShown() && !countBesideModes()}>
             <CountBadge />
           </Show>
@@ -573,7 +579,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         </box>
         {/* The narrow layout's count: up beside the modes, right-aligned, when it fits there. */}
         <Show when={countBesideModes()}>
-          <box position="absolute" top={2} right={0} flexDirection="row" flexShrink={0}>
+          <box position="absolute" top={2} right={0} flexDirection="row" gap={1} flexShrink={0}>
+            <Show when={filterBesideModes()}>
+              <DashboardFilterBadge />
+            </Show>
             <CountBadge />
           </box>
         </Show>

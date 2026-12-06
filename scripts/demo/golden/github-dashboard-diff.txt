@@ -37,9 +37,9 @@
    OpenShift    main                    ! Fa                                                                                                   64ddc8a  06:12
 
   │                                                                         ◀ open  ◀ draft  ✓ merged  ○ closed
-  │   Dashboard   Git   GitHub   Jenkins   O                                                                        problems first   problems only   filter
+  │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                    s show in GitHub · o open · ↑/↓ navigate
-  │   customer-notification-service   shop                                                                             OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop                                                                          ift   Snyk   Sonar   filter   58 events
   │
 
                                                                                      tab Git · enter files · o open · esc back · ←/→ switch tab · ↑/↓ navigate
@@ -84,9 +84,9 @@
    OpenS                                                                                                                                                06:12
 
   │
-  │   Da                                                                       ← previous file · → next file · b blame · v file · c view · w nowrap     ter
+  │   Da                                                                       ← previous file · → next file · b blame · v file · c view · w nowrap     nly
   │
-  │   customer-notification-service   shop   shop-web                                         Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web                                Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                                                           tab Git · enter view diff · esc back · ←/→ switch tab · ↑/↓ navigate
@@ -131,9 +131,9 @@
    OpenShift    main                    ! Fa                                                                                                   64ddc8a  06:12
 
   │                                                                         ◀ open  ◀ draft  ✓ merged  ○ closed
-  │   Dashboard   Git   GitHub   Jenkins   O                                                                        problems first   problems only   filter
+  │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                    s show in GitHub · o open · ↑/↓ navigate
-  │   customer-notification-service   shop                                                                             OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop                                                                          ift   Snyk   Sonar   filter   58 events
   │
 
                                                                                   tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate

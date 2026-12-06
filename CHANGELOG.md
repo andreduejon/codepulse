@@ -9,8 +9,9 @@ All notable changes to this project will be documented in this file.
 - `/` on the Dashboard filters its events: only those with every word of the
   filter in their provider, branch, what happened or commit show
   (`github fail`, `payments`, `bf08113`), in any case. Enter applies it, and
-  Esc clears it. A `filter` badge beside the modes opens it too, and reads
-  `filter · github fail` while it filters, with the count `17 / 58 events`. The
+  Esc clears it. A `filter` badge before the event count opens it too, and
+  reads `filter · github fail` while it filters, with the count
+  `17 / 58 events`. It goes with any mode, as the provider badges do. The
   graph's search stays as it was.
 
 ### Fixed

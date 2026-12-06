@@ -126,9 +126,10 @@ build's Git ref), else the branch the commit was made on.
   `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`, `sonar`), hides or shows that provider's events:
   they leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.
   The names are `git`, `github`, `jenkins`, `openshift`, `snyk` and `sonar`.
-- `/` (or a click on the `filter` badge beside the modes) filters the events: only those with every word of it in
+- `/` (or a click on the `filter` badge before the event count) filters the events: only those with every word of it in
   their provider, branch, what happened or commit show (`github fail`, `payments`, `bf08113`), in any case. The badge
-  reads `filter · github fail` and the count `17 / 58 events`. Esc clears it. The graph's search stays as it was.
+  reads `filter · github fail` and the count `17 / 58 events`. Like the provider badges, it goes with any mode. Esc
+  clears it. The graph's search stays as it was.
 - An event's provider in its row shows it in that provider's view on a click, as `s` does: under the mouse it turns
   lighter (a muted one brighter) and says `click to show it in GitHub`. Its branch opens the event's Info tab (the
   commit and its branches) on a click, beside the events or in the dialog, as a branch badge in the graph does, and says

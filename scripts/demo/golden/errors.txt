@@ -84,9 +84,9 @@
   │
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar               most recent   problems first   problems only   filter
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   36 events
+  │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   36 events
   │
 
                                                                        tab Git · enter show in Snyk · → details · r refresh · ↑/↓ navigate           ● upgrade  ● override  ● no fix  ! mature exploit

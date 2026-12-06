@@ -37,9 +37,9 @@
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                            64ddc8a  06:12
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   most recent   problems first   problems only   filter
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                            most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                         Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web                                Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                                                                             tab Git · enter details · r refresh · ↑/↓ navigate
@@ -84,9 +84,9 @@
   │
   │  github fail
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   most recent   problems first   problems only   filter
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                            most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                         Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web                                Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                                                                          enter confirm · esc cancel · shift ←/→ switch project
@@ -131,9 +131,9 @@
 
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                      most recent   problems first   problems only   filter · github fa…
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                            most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   3 / 58 events
+  │   customer-notification-service   shop   shop-web               Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter · github fa…   3 / 58 events
   │
 
                                                                                                    tab Git · enter details · o open · r refresh · ↑/↓ navigate
@@ -178,9 +178,9 @@
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                            64ddc8a  06:12
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   most recent   problems first   problems only   filter
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                            most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                         Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web                                Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                                                                             tab Git · enter details · r refresh · ↑/↓ navigate
@@ -225,9 +225,9 @@
 
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                             most recent   problems first   problems only   filter · pmq
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                            most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   0 / 58 events
+  │   customer-notification-service   shop   shop-web                      Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter · pmq   0 / 58 events
   │
 
                                                                                                                             tab Git · r refresh · ↑/↓ navigate

@@ -37,9 +37,9 @@
    OpenShift    main                    ! Fa                                                                                                   64ddc8a  06:12
 
   │                                                       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
-  │   Dashboard   Git   GitHub   Jenkins   O                                                                        problems first   problems only   filter
+  │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                    s show in GitHub · o open · ↑/↓ navigate
-  │   customer-notification-service   shop                                                                             OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop                                                                          ift   Snyk   Sonar   filter   58 events
   │
 
                                                                                   tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate
@@ -84,9 +84,9 @@
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                            64ddc8a  06:12
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   most recent   problems first   problems only   filter
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                            most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                         Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web                                Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                                                                    tab Git · enter details · o open · r refresh · ↑/↓ navigate
