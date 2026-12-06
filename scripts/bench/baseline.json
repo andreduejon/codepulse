@@ -1,12 +1,12 @@
 {
   "machine": "darwin 27.0.0 arm64, Apple M4 Max × 16, Bun 1.4.4",
-  "date": "2026-11-30",
-  "commit": "2da41ea",
+  "date": "2026-12-06",
+  "commit": "e74eeed",
   "measurements": [
     {
       "scenario": "functions",
       "name": "git log, 200 commits",
-      "value": 66,
+      "value": 63.2,
       "unit": "ms"
     },
     {
@@ -18,43 +18,43 @@
     {
       "scenario": "functions",
       "name": "git log, 2000 commits",
-      "value": 64.8,
+      "value": 65.8,
       "unit": "ms"
     },
     {
       "scenario": "functions",
       "name": "graph build, 2000 commits",
-      "value": 6.8,
+      "value": 2.5,
       "unit": "ms"
     },
     {
       "scenario": "functions",
       "name": "git log, 20000 commits",
-      "value": 104.7,
+      "value": 106.8,
       "unit": "ms"
     },
     {
       "scenario": "functions",
       "name": "graph build, 20000 commits",
-      "value": 78.1,
+      "value": 41.8,
       "unit": "ms"
     },
     {
       "scenario": "functions",
       "name": "refresh Git reads, 200 commits loaded",
-      "value": 67.3,
+      "value": 67,
       "unit": "ms"
     },
     {
       "scenario": "functions",
       "name": "refresh Git reads, 2000 commits loaded",
-      "value": 67.2,
+      "value": 67.8,
       "unit": "ms"
     },
     {
       "scenario": "functions",
       "name": "Dashboard read, 7 days",
-      "value": 21.2,
+      "value": 19.5,
       "unit": "ms"
     },
     {
@@ -72,55 +72,55 @@
     {
       "scenario": "functions",
       "name": "SQLite read every entry (200)",
-      "value": 0.2,
+      "value": 0.7,
       "unit": "ms"
     },
     {
       "scenario": "functions",
       "name": "SQLite save of a fetch, 200 commits at once",
-      "value": 1.8,
+      "value": 4.8,
       "unit": "ms"
     },
     {
       "scenario": "graph",
       "name": "graph mount, 200 rows",
-      "value": 25.6,
+      "value": 27.5,
       "unit": "ms"
     },
     {
       "scenario": "graph",
       "name": "graph mount, 200 rows: JavaScript heap per 1,000 rows",
-      "value": 31.4,
+      "value": 30.3,
       "unit": "MB"
     },
     {
       "scenario": "graph",
       "name": "graph mount, 1000 rows",
-      "value": 13.2,
+      "value": 12.2,
       "unit": "ms"
     },
     {
       "scenario": "graph",
       "name": "graph mount, 1000 rows: JavaScript heap per 1,000 rows",
-      "value": 5.2,
+      "value": 4.7,
       "unit": "MB"
     },
     {
       "scenario": "graph",
       "name": "graph mount, 2000 rows",
-      "value": 12.5,
+      "value": 9.8,
       "unit": "ms"
     },
     {
       "scenario": "graph",
       "name": "graph mount, 2000 rows: JavaScript heap per 1,000 rows",
-      "value": 3.5,
+      "value": 2.8,
       "unit": "MB"
     },
     {
       "scenario": "graph",
       "name": "graph refresh with one new commit, 1,000 rows",
-      "value": 9.4,
+      "value": 9.3,
       "unit": "ms"
     },
     {
@@ -132,49 +132,49 @@
     {
       "scenario": "graph",
       "name": "graph, 20 refreshes: JavaScript heap retained",
-      "value": 0.3,
+      "value": 0.9,
       "unit": "MB"
     },
     {
       "scenario": "graph",
       "name": "graph, baseline before rows: JavaScript heap",
-      "value": 26.4,
+      "value": 26,
       "unit": "MB"
     },
     {
       "scenario": "app",
       "name": "app startup until the graph shows",
-      "value": 123.6,
+      "value": 114.9,
       "unit": "ms"
     },
     {
       "scenario": "app",
       "name": "app after startup (200 rows): process memory",
-      "value": 171,
+      "value": 172.7,
       "unit": "MB"
     },
     {
       "scenario": "app",
       "name": "app after startup (200 rows): JavaScript heap",
-      "value": 37.7,
+      "value": 35.1,
       "unit": "MB"
     },
     {
       "scenario": "app",
       "name": "app key j, graph",
-      "value": 0.3,
-      "unit": "ms"
-    },
-    {
-      "scenario": "app",
-      "name": "app key k, graph",
       "value": 0.2,
       "unit": "ms"
     },
     {
       "scenario": "app",
+      "name": "app key k, graph",
+      "value": 0.1,
+      "unit": "ms"
+    },
+    {
+      "scenario": "app",
       "name": "app page of 200 older commits",
-      "value": 88.2,
+      "value": 80.8,
       "unit": "ms"
     },
     {
@@ -186,25 +186,25 @@
     {
       "scenario": "app",
       "name": "app after 5 pages: process memory",
-      "value": 187.7,
+      "value": 167.5,
       "unit": "MB"
     },
     {
       "scenario": "app",
       "name": "app after 5 pages: JavaScript heap",
-      "value": 41.7,
+      "value": 40.8,
       "unit": "MB"
     },
     {
       "scenario": "app",
       "name": "app key k, 1,200 rows",
-      "value": 0.3,
+      "value": 0.2,
       "unit": "ms"
     },
     {
       "scenario": "dashboard",
       "name": "Dashboard open until its events show",
-      "value": 53,
+      "value": 50.3,
       "unit": "ms"
     },
     {
@@ -216,97 +216,97 @@
     {
       "scenario": "dashboard",
       "name": "Dashboard open: process memory",
-      "value": 156.5,
+      "value": 139.6,
       "unit": "MB"
     },
     {
       "scenario": "dashboard",
       "name": "Dashboard open: JavaScript heap",
-      "value": 42.4,
+      "value": 41.9,
       "unit": "MB"
     },
     {
       "scenario": "dashboard",
       "name": "Dashboard open: JavaScript heap added",
-      "value": 4.6,
+      "value": 7,
       "unit": "MB"
     },
     {
       "scenario": "dashboard",
       "name": "app key j, Dashboard",
-      "value": 2.4,
+      "value": 2,
       "unit": "ms"
     },
     {
       "scenario": "switching",
       "name": "app switch to another app of the group",
-      "value": 31.1,
+      "value": 28.3,
       "unit": "ms"
     },
     {
       "scenario": "switching",
       "name": "after 24 switches between 3 apps: process memory",
-      "value": 152.3,
+      "value": 133.7,
       "unit": "MB"
     },
     {
       "scenario": "switching",
       "name": "after 24 switches between 3 apps: JavaScript heap",
-      "value": 39,
+      "value": 38.7,
       "unit": "MB"
     },
     {
       "scenario": "switching",
       "name": "switches 13 to 24: JavaScript heap added",
-      "value": 1.2,
+      "value": -0.6,
       "unit": "MB"
     },
     {
       "scenario": "log",
       "name": "log of 20,000 lines: open until it shows",
-      "value": 19.7,
+      "value": 19.1,
       "unit": "ms"
     },
     {
       "scenario": "log",
       "name": "log of 20,000 lines open: process memory",
-      "value": 120.5,
+      "value": 116.2,
       "unit": "MB"
     },
     {
       "scenario": "log",
       "name": "log of 20,000 lines open: JavaScript heap",
-      "value": 30.3,
+      "value": 30.1,
       "unit": "MB"
     },
     {
       "scenario": "log",
       "name": "log of 20,000 lines open: JavaScript heap added",
-      "value": 6,
+      "value": 5.8,
       "unit": "MB"
     },
     {
       "scenario": "log",
       "name": "log of 20,000 lines: key G",
-      "value": 8.4,
+      "value": 7.5,
       "unit": "ms"
     },
     {
       "scenario": "log",
       "name": "log of 20,000 lines: key w (wrap)",
-      "value": 2.2,
+      "value": 2.4,
       "unit": "ms"
     },
     {
       "scenario": "log",
       "name": "log of 20,000 lines wrapped: process memory",
-      "value": 118.8,
+      "value": 115.6,
       "unit": "MB"
     },
     {
       "scenario": "log",
       "name": "log of 20,000 lines wrapped: JavaScript heap",
-      "value": 30.9,
+      "value": 30.7,
       "unit": "MB"
     },
     {
@@ -318,7 +318,7 @@
     {
       "scenario": "log",
       "name": "log, 10 more opens and closes: JavaScript heap retained",
-      "value": 1.9,
+      "value": 1.8,
       "unit": "MB"
     }
   ]
