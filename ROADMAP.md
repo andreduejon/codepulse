@@ -26,8 +26,9 @@ providers. In this order:
    a command (`gh auth token`, `oc whoami --show-token`) or from Git's own credentials, asked at start and again after a
    401, never stored.
 4. **Onboarding:** a repository opened for the first time shows a short introduction, then each provider with what it
-   shows, what it needs (a token, a command, a URL) and a switch to turn it on there. It can be opened again from the
-   Menu.
+   shows, what it needs (a token, a command, a URL) and a switch to turn it on there. Values already set for another
+   repository (a server's URL, a token's variable or command, jobs) can be taken over from it, so a new repository of
+   a known group or server isn't set up again. It can be opened again from the Menu.
 
 ## v0.25.0 — Open problems on the Dashboard
 
