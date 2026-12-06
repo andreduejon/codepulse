@@ -19,7 +19,10 @@ import type { ProviderGraphColumns } from "../module";
 import { statusColor } from "./status";
 import { type ChipWords, hasStatusCounts, providerTextColor, StatusChips, statusCountChips } from "./status-chips";
 
-/** What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's aborted. */
+/**
+ * What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's
+ * aborted.
+ */
 const runWords = (cancelled: "cancelled" | "aborted"): ChipWords => ({
   fail: "failed",
   running: "running",
@@ -46,7 +49,6 @@ export function ActionsCountsColumn(props: Readonly<ActionsColumnProps>) {
       chips={statusCountChips(t(), ciBadgeCounts(props.badge), props.words ?? runWords("cancelled"))}
       width={props.width}
       paddingRight={2}
-      active={props.active}
       dimmed={props.dimmed}
       opens={props.opens}
     />
@@ -78,7 +80,7 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
         }
         onMouseOut={() => hoverTip(null)}
       >
-        {props.active ? <strong>{label()}</strong> : label()}
+        {label()}
       </text>
     </box>
   );

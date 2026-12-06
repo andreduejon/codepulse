@@ -8,7 +8,11 @@ import type { GitPort } from "./port";
 import type { Commit, CommitDetail, UncommittedDetail } from "./types";
 import { isUncommittedHash } from "./types";
 
-/** How long the cursor rests before the details are read: moving fast through the graph starts no Git. */
+/**
+ * Selections closer together than this are the cursor moving (a held key): only the last one's details are read, once
+ * it rests that long, so moving fast through the graph starts no Git. A selection after a rest reads at once: one key
+ * press shows its details in a frame or two instead of 150 ms later.
+ */
 export const DETAIL_DEBOUNCE_MS = 150;
 
 export interface CommitDetailPorts {
@@ -22,9 +26,10 @@ export interface CommitDetailPorts {
     setDetailLoading: (loading: boolean) => void;
     setError: (error: string | null) => void;
   };
-  /** Timers: the global ones unless a test brings its own. */
+  /** Timers and the time: the global ones unless a test brings its own. */
   setTimeout?: (fn: () => void, ms: number) => unknown;
   clearTimeout?: (timer: unknown) => void;
+  now?: () => number;
 }
 
 export function createCommitDetailService(ports: CommitDetailPorts) {
@@ -32,7 +37,10 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
   const later = ports.setTimeout ?? ((fn: () => void, ms: number) => globalThis.setTimeout(fn, ms));
   const cancelTimer =
     ports.clearTimeout ?? ((timer: unknown) => globalThis.clearTimeout(timer as ReturnType<typeof setTimeout>));
+  const now = ports.now ?? (() => performance.now());
   let timer: unknown = null;
+  /** When the last selection came: the next one within `DETAIL_DEBOUNCE_MS` is the cursor still moving. */
+  let lastSelect = Number.NEGATIVE_INFINITY;
   let controller: AbortController | null = null;
   let workingTreeController: AbortController | null = null;
 
@@ -74,7 +82,7 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
   }
 
   return {
-    /** Another commit is selected (or none): the shown details go, and its own are read once the cursor rests. */
+    /** Another commit is selected (or none): the shown details go, and its own are read: at once, or once it rests. */
     select(commit: Commit | null): void {
       cancel();
       actions.setCommitDetail(null);
@@ -85,12 +93,17 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
       }
       actions.setDetailLoading(true);
       const path = repoPath();
-      timer = later(() => {
+      const start = () => {
         timer = null;
         const ctrl = new AbortController();
         controller = ctrl;
         void read(commit, path, ctrl);
-      }, DETAIL_DEBOUNCE_MS);
+      };
+      const at = now();
+      const moving = at - lastSelect < DETAIL_DEBOUNCE_MS;
+      lastSelect = at;
+      if (moving) timer = later(start, DETAIL_DEBOUNCE_MS);
+      else start();
     },
     /**
      * A refresh read a dirty working tree: the selected Uncommitted row shows its files again, quietly. A failed read

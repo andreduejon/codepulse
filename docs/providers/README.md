@@ -7,15 +7,17 @@ and are never written to Codepulse configuration.
 ## Refresh and fetch
 
 Provider **Auto refresh** controls provider requests while that provider view or
-the Dashboard is shown. On the Dashboard a provider fetches without a loading
+the Dashboard is shown, a quarter as often while another window has the
+terminal's focus (and at once when it comes back, if older than its interval). On the Dashboard a provider fetches without a loading
 status, and a failed fetch shows in the message box. When a repository loads,
-GitHub and Jenkins fetch the newest commits' runs, OpenShift lists its builds
-and Snyk scans its Auto scan branches, once each. Git **Auto refresh** and **Auto fetch** apply only to repository data.
+GitHub and Jenkins fetch the newest commits' runs, OpenShift lists its builds,
+Sonar lists its projects' branches and Snyk scans its Auto scan branches, once each. Git **Auto refresh** and **Auto fetch** apply only to repository data.
 
 **Fetch size** is the graph commit window considered by a provider. It is not a
 cache-retention setting and does not limit resources returned by provider APIs,
-with one exception: Jenkins also inspects only that many recent builds per job
-(see the [Jenkins guide](jenkins.md)).
+with two exceptions: Jenkins also inspects only that many recent builds per job
+(see the [Jenkins guide](jenkins.md)), and Sonar, which answers per branch, reads
+that many analyses of each branch it reads (see the [Sonar guide](sonar.md)).
 Scrolling outside the fetched window does not start a remote request, but
 available disk-cached data may still appear.
 
@@ -24,18 +26,20 @@ Provider-specific guides describe any additional live updates or automatic work.
 
 ## Shared behavior
 
-GitHub Actions, Jenkins, and OpenShift follow the same rules in the graph,
-details, and logs; Snyk shares the busy text, dimming, and action-row rules, and
-differs where noted:
+GitHub Actions, Jenkins, OpenShift and Sonar follow the same rules in the graph
+and details (Sonar has no logs). Snyk shares the busy text, dimming, and
+action-row rules, and differs where noted:
 
 - **Busy text** says what kind of work runs: `fetching` is network (Git remote,
-  GitHub Actions, Jenkins, OpenShift), `reading` is local Git, `scanning` is Snyk.
+  GitHub Actions, Jenkins, OpenShift, Sonar), `reading` is local Git, `scanning` is Snyk.
   The footer names it (`GitHub fetching`, `Snyk scanning`), including auto
   refresh, and cuts the label with `…` before the key hints when space runs out.
 - **Graph columns** use the same chips: fail, running, neutral (grey: cancelled,
   skipped, or unknown), pass (Snyk: four severity chips). Columns widen to fit the
-  counts while the subject keeps room, dim with search, path, and ancestry like the
-  Git columns, and the selected row is bold.
+  counts while the subject keeps room (Sonar: the gate's mark and a chip per
+  software quality in its rating's color), dim with search, path, and ancestry like the
+  Git columns. On the selected row they keep their weight and colors, as the
+  branch badges do: the row's highlight marks it.
 - **Detail tabs** start with **Load commit** / **Reload commit** (Snyk: **Scan** /
   **Rescan commit**). While a provider is unavailable the row is muted and the
   cursor skips it; compact details show the reason above the tabs.
@@ -47,7 +51,8 @@ differs where noted:
   `g` / `G`, space, and shift arrows scroll. A failed log shows its reason; an empty
   one says *No log output.*
 - **`o`** opens the selected detail row in the browser: a CI run or job, a Jenkins build, an OpenShift
-  namespace or resource (with the **Console** setting), or a Snyk finding. The footer shows `o open` only
+  namespace or resource (with the **Console** setting), a Snyk finding, or a Sonar analysis, issue or
+  group of issues. The footer shows `o open` only
   on rows that have a page.
 
 ## Cache
@@ -63,9 +68,10 @@ Configuration remains JSON at `%APPDATA%\codepulse\config.json` on Windows.
 Missing environment variables fall back to the user's `AppData\Local` and
 `AppData\Roaming` folders.
 
-**Cache limit** is the number of commit snapshots retained on disk, not the
-number of runs, builds, jobs, resources, or findings. Supported values are 10,
-20, 50, 100, 200, and 500. The default is 20. Fetch size remains 10, 20, or 50.
+**Cache count** is the number of commit snapshots retained on disk, not the
+number of runs, builds, jobs, resources, findings or analyses. Supported values
+are 50, 100, 200, 500 and 1000. The default is 200. A settings file that still
+says 10 or 20 (the older choices) reads as 200. Fetch size remains 10, 20, or 50.
 Every cached commit shows when a provider loads, also below the fetch size, without
 asking the server about it. Snyk has no fetch size and shows the cached scans of all
 loaded commits. Showing a cached commit does not count as an access for eviction.
@@ -86,8 +92,8 @@ Inspection does not update access times. See the [cache guide](../cache.md).
 Schema version 2 uses the same database path. Known development version 1 databases are reset
 transactionally without importing their contents. Unknown or corrupt databases
 are left untouched. Legacy JSON snapshots and log files are not migrated or
-deleted. Moving a repository changes its cache identity. SQLite reuses space
-freed by eviction, but its file does not necessarily shrink. Database failures
+deleted. Moving a repository changes its cache identity. Space freed by
+eviction goes back to the system after startup (see [the cache](../cache.md)). Database failures
 are recorded in Debug and do not discard usable live provider data.
 
 Cached data can remain visible after its remote object is deleted. Each provider

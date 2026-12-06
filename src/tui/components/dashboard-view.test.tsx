@@ -9,6 +9,7 @@ import { createThemeState, ThemeContext } from "../context/theme";
 import { useDashboard } from "../dashboard/use-dashboard";
 import { getColorForColumn } from "../graph/render";
 import * as dates from "../utils/date";
+import { hoverFill } from "../utils/hover-fill";
 import { DashboardView } from "./dashboard-view";
 import { HoverTipHost } from "./hover-tip";
 
@@ -99,20 +100,25 @@ test("a row reads Provider, Branch, Event, Commit and Time; a day starts with it
       setup.captureSpans().lines[lines.indexOf(line)]?.spans.find(each => each.text.includes(text));
     expect(span(event, "GitHub")?.bg).toEqual(RGBA.fromHex(theme.githubActionsBg));
     expect(span(event, "GitHub")?.fg).toEqual(RGBA.fromHex(theme.githubActionsFg));
+    // The others are muted words where the badge's text is, without a fill: a busy list stays calm.
     expect(span(commit, "Git ")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
-    expect(span(commit, "Git ")?.bg).not.toEqual(RGBA.fromHex(theme.gitBg));
+    for (const fill of [theme.gitBg, theme.backgroundElementActive])
+      expect(span(commit, "Git ")?.bg).not.toEqual(RGBA.fromHex(fill));
     // Its branch too is a badge, as in the graph: in its lane's color, in the accent when the graph has no lane for it.
     expect(span(event, "feature/")?.bg).toEqual(RGBA.fromHex(theme.accent));
     expect(span(event, "feature/")?.fg).toEqual(RGBA.fromHex(theme.background));
     expect(span(commit, "main")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
-    expect(span(commit, "main")?.bg).not.toEqual(RGBA.fromHex(getColorForColumn(2, theme.graphColors)));
+    for (const fill of [getColorForColumn(2, theme.graphColors), theme.backgroundElementActive])
+      expect(span(commit, "main")?.bg).not.toEqual(RGBA.fromHex(fill));
     const y = lines.findIndex(line => line.includes("round totals"));
+    // On the event's text: the provider and branch badges do their own thing on a click.
+    const x = event.indexOf("CI #812");
     await setup.mockMouse.click(
-      30,
+      x,
       lines.findIndex(line => line.includes("CI #812")),
       MouseButtons.LEFT,
     );
-    await setup.mockMouse.click(30, y, MouseButtons.LEFT);
+    await setup.mockMouse.click(x, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
     await setup.flush();
     const main = setup.captureSpans().lines[y]?.spans.find(each => each.text.includes("main"));
@@ -120,7 +126,7 @@ test("a row reads Provider, Branch, Event, Commit and Time; a day starts with it
     // A click on another event than the one before only selects: the details' first row shows the event in the graph.
     expect(opened).toEqual([]);
     // A double click opens it, as Enter: its details in the compact layout, the event in the graph beside the panel.
-    await setup.mockMouse.click(30, y, MouseButtons.LEFT);
+    await setup.mockMouse.click(x, y, MouseButtons.LEFT);
     expect(dashboard.rows()[dashboard.cursor()]).toMatchObject({ kind: "event", event: { id: "b" } });
     expect(opened).toEqual([dashboard.cursor()]);
     // It selects no word in the event's text, as OpenTUI does under a repeated click on text.
@@ -579,6 +585,282 @@ test("an event's mark says what it means, its time the date and year", async () 
     await setup.mockMouse.click((lines[y]?.indexOf("10:59") ?? 0) + 1, y);
     await setup.renderOnce();
     expect(setup.captureCharFrame()).not.toContain("02. Mar 2026 10:59");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("what needs no one is calm: a passed, opened or cancelled event and a commit are muted, mark and text, until selected", async () => {
+  const at = (minutes: number) => NOW - minutes * 60_000;
+  const events: DashboardEvent[] = [
+    { id: "f", app: "/shop", source: "github-actions", time: at(1), status: "fail", text: "CI #812 failed", sha: SHA },
+    { id: "r", app: "/shop", source: "jenkins", time: at(2), status: "running", text: "dev #7 running", sha: SHA },
+    { id: "p", app: "/shop", source: "github-actions", time: at(3), status: "pass", text: "CI #813 passed", sha: SHA },
+    { id: "c", app: "/shop", source: "jenkins", time: at(4), status: "cancelled", text: "dev #6 aborted", sha: SHA },
+    { id: "g", app: "/shop", source: "git", time: at(5), status: null, text: "fix(cart): round totals", sha: SHA },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const themeState = createThemeState();
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={themeState}>
+        <DashboardView dashboard={dashboard} now={() => NOW} />
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 12 },
+  );
+  const theme = themeState.theme();
+  const fg = (row: string, text: string) => {
+    const y = setup
+      .captureCharFrame()
+      .split("\n")
+      .findIndex(line => line.includes(row));
+    return setup.captureSpans().lines[y]?.spans.find(span => span.text.includes(text))?.fg;
+  };
+  try {
+    await settle(setup);
+    // A problem keeps its colours: its mark, and its text in the foreground (the failure is selected: the Dashboard's).
+    expect(fg("dev #7 running", "●")).toEqual(RGBA.fromHex(theme.info));
+    expect(fg("dev #7 running", "dev #7")).toEqual(RGBA.fromHex(theme.foreground));
+    // The rest is muted, its mark too: the eye goes to what needs someone.
+    expect(fg("CI #813 passed", "✓")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(fg("CI #813 passed", "CI #813")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(fg("dev #6 aborted", "dev #6")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    expect(fg("round totals", "fix(cart)")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    // Selected, a calm event takes its colours back, as its provider and branch take their badges.
+    dashboard.move(2);
+    await setup.flush();
+    expect(fg("CI #813 passed", "✓")).toEqual(RGBA.fromHex(theme.success));
+    expect(fg("CI #813 passed", "CI #813")).toEqual(RGBA.fromHex(theme.dashboardBg));
+    expect(fg("round totals", "fix(cart)")).toEqual(RGBA.fromHex(theme.foregroundMuted));
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("an event's provider badge says and does Show in: lighter under the mouse, a click selects the event and shows it", async () => {
+  const events: DashboardEvent[] = [
+    { id: "a", app: "/shop", source: "github-actions", time: NOW - 60_000, status: "fail", text: "CI #812", sha: SHA },
+    { id: "b", app: "/shop", source: "jenkins", time: NOW - 120_000, status: "pass", text: "dev #6", sha: SHA },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const shown: string[] = [];
+  const themeState = createThemeState();
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={themeState}>
+        <HoverTipHost>
+          <DashboardView
+            dashboard={dashboard}
+            now={() => NOW}
+            onShowIn={() => shown.push(dashboard.selected()?.id ?? "")}
+          />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 16, useMouse: true, enableMouseMovement: true },
+  );
+  const theme = themeState.theme();
+  const at = (row: string, text: string) => {
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes(row));
+    return { x: (lines[y]?.indexOf(text) ?? 0) + 1, y };
+  };
+  const span = (y: number, text: string) => setup.captureSpans().lines[y]?.spans.find(each => each.text.includes(text));
+  try {
+    await settle(setup);
+    // The selected row's badge: its colour 20% lighter under the mouse, and what a click does.
+    const selected = at("CI #812", "GitHub");
+    await setup.mockMouse.moveTo(selected.x, selected.y);
+    await settle(setup);
+    expect(span(selected.y, "GitHub")?.bg).toEqual(
+      RGBA.fromHex(hoverFill(theme.githubActionsBg, { foreground: theme.foreground, background: theme.background })),
+    );
+    expect(setup.captureCharFrame()).toContain("click to show it in GitHub");
+    // Another row's muted word turns brighter, as a muted badge's text does. (Off the first one: its tooltip covers it.)
+    await setup.mockMouse.moveTo(0, 15);
+    await settle(setup);
+    expect(span(selected.y, "GitHub")?.bg).toEqual(RGBA.fromHex(theme.githubActionsBg));
+    const other = at("dev #6", "Jenkins");
+    await setup.mockMouse.moveTo(other.x, other.y);
+    await settle(setup);
+    expect(span(other.y, "Jenkins")?.fg).toEqual(RGBA.fromHex(theme.foreground));
+    expect(setup.captureCharFrame()).toContain("click to show it in Jenkins");
+    // A click selects that event and shows it in its provider, as `s` does: one click, not a double click.
+    await setup.mockMouse.click(other.x, other.y);
+    expect(dashboard.selected()?.id).toBe("b");
+    expect(shown).toEqual(["b"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("an event's branch badge opens its Info: lighter under the mouse, saying so, whole there when cut", async () => {
+  const events: DashboardEvent[] = [
+    {
+      id: "a",
+      app: "/shop",
+      source: "github-actions",
+      time: NOW - 60_000,
+      status: "fail",
+      text: "CI #812",
+      sha: SHA,
+      branch: "main",
+    },
+    {
+      id: "b",
+      app: "/shop",
+      source: "jenkins",
+      time: NOW - 120_000,
+      status: "pass",
+      text: "dev #6",
+      sha: SHA,
+      branch: "feature/payments-retry-with-a-really-long-branch-name",
+    },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const opened: string[] = [];
+  const themeState = createThemeState();
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={themeState}>
+        <HoverTipHost>
+          <DashboardView
+            dashboard={dashboard}
+            now={() => NOW}
+            onBranchClick={() => opened.push(dashboard.selected()?.id ?? "")}
+          />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 16, useMouse: true, enableMouseMovement: true },
+  );
+  const theme = themeState.theme();
+  const at = (row: string, text: string) => {
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes(row));
+    return { x: (lines[y]?.indexOf(text) ?? 0) + 1, y };
+  };
+  const span = (y: number, text: string) => setup.captureSpans().lines[y]?.spans.find(each => each.text.includes(text));
+  try {
+    await settle(setup);
+    const main = at("CI #812", "main");
+    await setup.mockMouse.moveTo(main.x, main.y);
+    await settle(setup);
+    expect(span(main.y, "main")?.bg).toEqual(
+      RGBA.fromHex(hoverFill(theme.accent, { foreground: theme.foreground, background: theme.background })),
+    );
+    expect(setup.captureCharFrame()).toContain("click to open the Info tab");
+    await setup.mockMouse.moveTo(0, 15);
+    await settle(setup);
+    // A cut one is whole in its tooltip, above what a click does; a muted one turns brighter.
+    const cut = at("dev #6", "feature/");
+    await setup.mockMouse.moveTo(cut.x, cut.y);
+    await settle(setup);
+    expect(span(cut.y, "feature/")?.fg).toEqual(RGBA.fromHex(theme.foreground));
+    expect(setup.captureCharFrame()).toContain("feature/payments-retry-with-a-really-long-branch-name");
+    expect(setup.captureCharFrame()).toContain("click to open the Info tab");
+    await setup.mockMouse.click(cut.x, cut.y);
+    expect(dashboard.selected()?.id).toBe("b");
+    expect(opened).toEqual(["b"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("only the badge itself reacts: the rest of the Provider and Branch columns is the row's, as everywhere else", async () => {
+  const events: DashboardEvent[] = [
+    {
+      id: "a",
+      app: "/shop",
+      source: "github-actions",
+      time: NOW - 60_000,
+      status: "fail",
+      text: "CI #812",
+      sha: SHA,
+      branch: "feature/a-long-branch",
+    },
+    {
+      id: "b",
+      app: "/shop",
+      source: "git",
+      time: NOW - 120_000,
+      status: null,
+      text: "fix: totals",
+      sha: SHA,
+      branch: "main",
+    },
+  ];
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({
+      app: () => ({ path: "/shop", name: "shop" }),
+      active,
+      now: () => NOW,
+      load: async app => events.filter(event => event.app === app),
+    }),
+  );
+  const shown: string[] = [];
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <DashboardView
+            dashboard={dashboard}
+            now={() => NOW}
+            onShowIn={() => shown.push("show")}
+            onBranchClick={() => shown.push("info")}
+          />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 16, useMouse: true, enableMouseMovement: true },
+  );
+  try {
+    await settle(setup);
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes("fix: totals"));
+    // Past ` Git ` and past ` main `, still in their columns (sized for GitHub and the long branch).
+    const afterGit = (lines[y]?.indexOf("Git ") ?? 0) + 5;
+    const afterMain = (lines[y]?.indexOf("main ") ?? 0) + 7;
+    expect(lines[y]?.slice(afterGit, afterGit + 1)).toBe(" ");
+    expect(lines[y]?.slice(afterMain, afterMain + 1)).toBe(" ");
+    for (const x of [afterGit, afterMain]) {
+      await setup.mockMouse.moveTo(x, y);
+      await settle(setup);
+      expect(setup.captureCharFrame()).not.toContain("click to");
+      // A click there selects the row, as a click on its text does: no Show in, no Info.
+      await setup.mockMouse.click(x, y);
+      expect(dashboard.selected()?.id).toBe("b");
+      expect(shown).toEqual([]);
+      await setup.mockMouse.moveTo(0, 15);
+      dashboard.move(-1);
+      await settle(setup);
+    }
   } finally {
     await setup.dispose();
   }

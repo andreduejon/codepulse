@@ -297,14 +297,17 @@ test("a provider written only in a test joins every part of the app through the 
   await app.setup.mockMouse.click(...point(frame(), "Providers"));
   await app.setup.flush();
   await app.until(() => frame().includes("Snyk"));
-  // Its section is the last: the cursor stops on its Enabled row, under its own header.
+  // Its section is the last provider's (no requirements below it: no provider on here needs a tool), its Enabled row
+  // under its own header.
   for (let row = 0; row < 30; row++) await app.press("ARROW_DOWN");
+  await app.until(() => frame().includes("Fake CI"));
   const lines = frame().split("\n");
   const header = lines.findIndex(line => line.trim() === "Fake CI" || /^\s*│?\s*Fake CI\s*│?\s*$/.test(line));
   expect(header).toBeGreaterThan(0);
+  expect(frame()).not.toContain("Requirements");
   expect(lines[header + 1]).toContain("Enabled");
   expect(lines[header + 1]).toContain("[on]");
-  await app.press("RETURN");
+  await app.setup.mockMouse.click((lines[header + 1]?.indexOf("Enabled") ?? 0) + 1, header + 1);
   await app.until(() => !state.providers.getEnabledViews().includes("fake-ci"));
   expect(state.providers.getEnabledViews()).toEqual(["dashboard", "git"]);
   expect(state.activeProviderView()).toBe("git");
@@ -382,6 +385,7 @@ test("startup builds the app from the same list: its module, its settings and it
     "jenkins",
     "openshift",
     "snyk",
+    "sonar",
     "fake-ci",
   ]);
   expect(props.providers?.views()).toEqual([
@@ -391,6 +395,7 @@ test("startup builds the app from the same list: its module, its settings and it
     "jenkins",
     "openshift",
     "snyk",
+    "sonar",
     "fake-ci",
   ]);
   expect(props.initialProviderSettings?.fake).toEqual({ enabled: true });

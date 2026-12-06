@@ -13,7 +13,13 @@ describe("parseDemoOptions", () => {
     const options = parseDemoOptions([]);
     expect(options.play).toBeNull();
     expect(options.size).toEqual(DEFAULT_SIZE);
-    expect(options.providers).toEqual({ github: "default", jenkins: "default", openshift: "default", snyk: "default" });
+    expect(options.providers).toEqual({
+      github: "default",
+      jenkins: "default",
+      openshift: "default",
+      snyk: "default",
+      sonar: "default",
+    });
     expect(options.live).toBeNull();
   });
 
@@ -43,6 +49,7 @@ describe("parseDemoOptions", () => {
       jenkins: "default",
       openshift: "empty",
       snyk: "off",
+      sonar: "default",
     });
     expect(providerError(options, "github")).toBe("rate-limit");
     expect(providerError(options, "jenkins")).toBeNull();

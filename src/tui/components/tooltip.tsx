@@ -5,6 +5,7 @@ import { monotonicNow } from "../../core/monotonic";
 import { useTooltipSettings } from "../context/tooltips";
 import { useT } from "../hooks/use-t";
 import { cellWidth, truncateCells } from "../utils/terminal-text";
+import { noteParts, plainNote } from "../utils/ui-name";
 import { wrapWords } from "../utils/wrap-words";
 
 /** With a delay: back on something within this long after a tooltip closed (the next badge in a row), it opens at once. */
@@ -116,7 +117,7 @@ export function Tooltip(
         <TooltipBox
           anchor={anchor()}
           onResize={props.onResize}
-          width={Math.max(props.width, ...(props.notes ?? []).map(cellWidth))}
+          width={Math.max(props.width, ...(props.notes ?? []).map(note => cellWidth(plainNote(note))))}
           height={props.height + (props.notes?.length ?? 0)}
         >
           {props.children}
@@ -124,8 +125,25 @@ export function Tooltip(
           <For each={props.notes}>
             {note => (
               <text fg={t().foregroundMuted} wrapMode="none">
-                {/* An empty note is the line between what a tooltip says and what a click opens. */}
-                {truncateCells(note, renderer.width - 4) || " "}
+                {/* An empty note is the line between what a tooltip says and what a click opens. A screen's name in it
+                    reads as UI: in the accent, underlined. Cut, it is plain. */}
+                {cellWidth(plainNote(note)) > renderer.width - 4 ? (
+                  truncateCells(plainNote(note), renderer.width - 4)
+                ) : plainNote(note) === "" ? (
+                  " "
+                ) : (
+                  <For each={noteParts(note)}>
+                    {part =>
+                      part.ui ? (
+                        <u>
+                          <span style={{ fg: t().accent }}>{part.text}</span>
+                        </u>
+                      ) : (
+                        part.text
+                      )
+                    }
+                  </For>
+                )}
               </text>
             )}
           </For>

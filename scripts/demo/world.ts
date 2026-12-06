@@ -15,6 +15,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -49,6 +50,8 @@ import {
   REMOTES_ENV,
 } from "./scenario";
 
+import { SONAR_PROJECT, SONAR_SERVER } from "./sonar";
+
 const here = import.meta.dir;
 
 export const TOKEN_ENV = {
@@ -56,6 +59,7 @@ export const TOKEN_ENV = {
   jenkins: "JENKINS_TOKEN",
   openshift: "OPENSHIFT_TOKEN",
   snyk: "SNYK_TOKEN",
+  sonar: "SONAR_TOKEN",
 } as const;
 
 export interface DemoWorld {
@@ -110,6 +114,9 @@ function compiledFakeCli(): string {
   const executable = join(directory, process.platform === "win32" ? "fake-cli.exe" : "fake-cli");
   if (!existsSync(executable)) {
     mkdirSync(directory, { recursive: true });
+    // Built under a name of its own, then moved into place: plays started at once (the demo's tests) would otherwise
+    // write the same file, and Windows refuses to replace one another process runs (EPERM).
+    const own = join(directory, `build-${process.pid}-${Date.now()}${process.platform === "win32" ? ".exe" : ""}`);
     // It runs inside other folders (a scan's worktree, this repository): their bunfig.toml and .env are not its own.
     const build = Bun.spawnSync([
       process.execPath,
@@ -118,9 +125,16 @@ function compiledFakeCli(): string {
       ...COMPILE_FLAGS,
       join(here, "fake-cli.ts"),
       "--outfile",
-      executable,
+      own,
     ]);
     if (build.exitCode !== 0) throw new Error(`Building the demo's fake CLIs failed: ${build.stderr.toString()}`);
+    try {
+      renameSync(own, executable);
+    } catch (error) {
+      // Another play put the same build there first: it is used, this one goes.
+      rmSync(own, { force: true });
+      if (!existsSync(executable)) throw error;
+    }
   }
   return executable;
 }
@@ -391,6 +405,12 @@ function fillWorld(root: string, options: DemoOptions, now: number): DemoWorld {
     },
     // Branch tips scan by themselves when the Snyk view opens; other commits wait for Scan commit.
     snyk: { enabled: enabled("snyk"), tokenEnvVar: TOKEN_ENV.snyk, autoScanBranches: ["main", "dev"] },
+    sonar: {
+      enabled: enabled("sonar"),
+      url: SONAR_SERVER,
+      tokenEnvVar: TOKEN_ENV.sonar,
+      projects: [{ key: SONAR_PROJECT.key }],
+    },
   };
   const common = { group: "demo", autoFetchSeconds, ...(options.theme ? { theme: options.theme } : {}) };
   // The app looks a repository up under the folder Git names, which on Windows can be spelled other than the one here

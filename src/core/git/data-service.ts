@@ -84,13 +84,24 @@ export function createGitDataService(ports: GitDataPorts) {
   const _loadMoreAbortCtrl: AbortController | null = null;
 
   let loadAbortCtrl: AbortController | null = null;
+  /** Whether the running load shows its loading (not a quiet one). */
+  let loadVisible = false;
   let loadMoreAbortCtrl: AbortController | null = null;
 
-  async function loadData(branch?: string, stickyHash?: string, silent = false, preserveLoaded = false) {
+  async function loadData(
+    branch?: string,
+    stickyHash?: string,
+    silent = false,
+    preserveLoaded = false,
+  ): Promise<boolean> {
     const path = repoPath();
+    // A quiet load that takes over a shown one shows, and ends, its loading: else nothing clears it and the graph stays
+    // hidden.
+    if (loadAbortCtrl && loadVisible) silent = false;
     // Cancel any in-flight load — user-initiated actions take priority. A page of older history belongs to the
     // previous load (another branch or view), so it must not merge into this one.
     if (loadAbortCtrl) loadAbortCtrl.abort();
+    loadVisible = !silent;
     const ctrl = new AbortController();
     loadAbortCtrl = ctrl;
     // Installed first: clearing `fetching` lets the graph ask for a page right away, and `loadAbortCtrl` is what
@@ -135,7 +146,7 @@ export function createGitDataService(ports: GitDataPorts) {
       ]);
 
       // If we were superseded by a newer loadData call, discard results
-      if (ctrl.signal.aborted || repoPath() !== path) return;
+      if (ctrl.signal.aborted || repoPath() !== path) return false;
       const currentBranch = currentBranchOf(branches);
 
       // HEAD can sit past the first page (an old branch checked out while --all shows newer work).
@@ -147,7 +158,7 @@ export function createGitDataService(ports: GitDataPorts) {
       ) {
         count *= 2;
         commits = await git.getCommits(path, { ...logOptions, maxCount: count }, ctrl.signal);
-        if (ctrl.signal.aborted || repoPath() !== path) return;
+        if (ctrl.signal.aborted || repoPath() !== path) return false;
       }
 
       // Detect whether more commits exist beyond this page.
@@ -184,13 +195,17 @@ export function createGitDataService(ports: GitDataPorts) {
           if (statusError) actions.setError(bannerOrFallback(statusError, BANNER.git.statusFailed, "Git"));
           else if (state.error() === BANNER.git.statusFailed) actions.setError(null);
         });
-        return;
+        return !statusError;
       }
 
       const rows = buildGraph(commits);
 
-      // Selection priority: sticky hash > current branch tip > 0
-      const targetIndex = computeTargetIndex(rows, stickyHash);
+      // Selection priority: sticky hash > current branch tip > 0. A quiet load keeps what is selected as it ends: it
+      // took the selection when it began, and the user may have moved since (a refresh read in the background put the
+      // cursor back where it was).
+      const selectedNow = silent ? state.selectedCommit()?.hash : undefined;
+      const keep = selectedNow && rows.some(row => row.commit.hash === selectedNow) ? selectedNow : stickyHash;
+      const targetIndex = computeTargetIndex(rows, keep);
 
       // Batch all signal updates to avoid intermediate reactive cascades
       batch(() => {
@@ -206,9 +221,11 @@ export function createGitDataService(ports: GitDataPorts) {
         actions.setCursorIndex(targetIndex);
         actions.setScrollTargetIndex(targetIndex);
       });
+      return !statusError;
     } catch (err) {
-      if (ctrl.signal.aborted) return; // superseded — ignore
+      if (ctrl.signal.aborted) return false; // superseded — ignore
       actions.setError(bannerOrFallback(err, BANNER.git.logFailed, "Git"));
+      return false;
     } finally {
       // Only clear loading/controller if we're still the active load
       if (loadAbortCtrl === ctrl) {

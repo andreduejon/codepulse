@@ -1,6 +1,6 @@
 # Demo
 
-`bun run demo` starts codepulse on throwaway repositories with made-up GitHub Actions, Jenkins, OpenShift and Snyk
+`bun run demo` starts codepulse on throwaway repositories with made-up GitHub Actions, Jenkins, OpenShift, Snyk and Sonar
 data. It needs a source checkout, Bun and Git, and no accounts. Nothing reaches the network, and your own config,
 cache and Git settings stay untouched: everything the demo writes goes into a fresh folder in the system temp
 directory, which is removed when it ends. The one exception is on Windows, where the fake tools are compiled once
@@ -24,6 +24,7 @@ bun run demo --help                            # options and steps
 | `--jenkins MODE` | both | `default`, `empty`, `off`, or `error:401`, `error:offline`, `error:timeout`, `error:no-token` |
 | `--openshift MODE` | both | `default`, `empty`, `off`, or `error:401`, `error:offline`, `error:timeout`, `error:partial`, `error:watch-denied`, `error:events`, `error:no-token` |
 | `--snyk MODE` | both | `default`, `empty`, `off`, or `error:no-token`, `error:partial`, `error:no-cli` |
+| `--sonar MODE` | both | `default`, `empty`, `off`, or `error:401`, `error:offline`, `error:timeout`, `error:no-token` |
 | `--setup` | both | Starts on a repository the config does not know yet: the welcome screen. |
 | `--dirty` | both | shop has uncommitted changes: axios pinned back to a version with an advisory in `package.json`, an edited and a new file. For the uncommitted node and Snyk's **Scan working tree**. |
 | `--live [SECONDS]` | interactive | The world moves on every SECONDS (default 60, up to 86400). See [Phases](#phases). |
@@ -190,7 +191,8 @@ Everything lives in `scripts/demo/`:
 | `codebase.ts`, `logs.ts`, `random.ts` | The shop's files, the CI and cluster logs, and the seeded randomness they use. |
 | `scenario.ts` | The made-up GitHub, Jenkins and OpenShift data, per phase. |
 | `packages.ts` | The npm world: each commit's `package.json`, the dependency graphs, the findings, the registry. |
-| `fake-fetch.ts` | Preloaded into the app: answers GitHub, Jenkins and OpenShift requests and logs them to `requests.log`. |
+| `fake-fetch.ts` | Preloaded into the app: answers GitHub, Jenkins, OpenShift and Sonar requests as the real servers do (github.com has no `WorkflowRun.jobs`, Jenkins lists each branch job's last build) and logs them to `requests.log`. |
+| `network-budget.ts` | Runs each provider's service against the fakes and counts its requests per stage: `network-budget.test.ts` holds them to a budget. |
 | `fake-cli.ts` | The `snyk`, `npm` and `pnpm` on the app's PATH, and the browser and clipboard commands (compiled into one executable on Windows, cached in `node_modules/.cache/codepulse-demo`). |
 | `fake-ssh.ts` | Lets `git fetch` reach the local remotes. |
 | `play.ts`, `player.tsx`, `steps.ts`, `clock.ts` | The headless mode: steps, the test renderer, the fixed clock. |

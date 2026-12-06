@@ -9,7 +9,7 @@ import {
 } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, Show, untrack } from "solid-js";
-import { computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
+import { commitRowHasConnections, computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
 import type { GraphRow } from "../../core/git/types";
 import type { GraphBadge } from "../../core/provider-model";
 import {
@@ -147,7 +147,7 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
     >
       <box flexDirection="row" width="100%" border={["top"]} borderStyle="single" borderColor={color()}>
         {/* Graph header */}
-        <text flexShrink={0} width={graphWidth()} wrapMode="none" paddingLeft={1} fg={color()}>
+        <text flexShrink={0} width={graphWidth()} wrapMode="none" fg={color()}>
           <strong>{"Graph "}</strong>
         </text>
 
@@ -209,7 +209,7 @@ function ConnectorRow(props: Readonly<{ content: () => StyledText; width?: numbe
 
   return (
     <box flexDirection="row" width="100%">
-      <text ref={textRef} flexShrink={0} wrapMode="none" truncate paddingLeft={1} width={props.width} />
+      <text ref={textRef} flexShrink={0} wrapMode="none" truncate width={props.width} />
     </box>
   );
 }
@@ -506,7 +506,7 @@ function GraphLine(
       {/* Commit row */}
       <box flexDirection="row" width="100%">
         {/* Graph part: styled via ref + StyledText to bypass reconciler stringification */}
-        <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" truncate paddingLeft={1} />
+        <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" truncate />
 
         {/* Short hash */}
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
@@ -613,7 +613,8 @@ function GraphLine(
                 badge={badgeOf(state.graphBadges(), commit().hash)}
                 uncommitted={isUncommitted()}
                 active={props.active}
-                dimmed={isDimmed()}
+                // Not for the working tree: a scan of it (Snyk's) is a result in its colors, as a commit's.
+                dimmed={props.isDimmedByAncestry() || props.isDimmedByHighlight()}
                 widths={columnWidths()}
                 opens={columnOpens}
               />
@@ -631,21 +632,11 @@ function GraphLine(
 }
 
 /**
- * Returns true when the commit row has merge/branch connectors (horizontals,
- * corners, tees). In that case the commit row carries connection info and
- * can't be replaced by a fan-out row.
+ * Returns true when the commit row has merge/branch connectors (horizontals, corners, tees). In that case the commit row
+ * carries connection info and can't be replaced by a fan-out row. Kept with a built row, so its drawing isn't built.
  */
 function rowHasConnections(row: GraphRow): boolean {
-  return row.connectors.some(
-    c =>
-      c.type === "horizontal" ||
-      c.type === "tee-left" ||
-      c.type === "tee-right" ||
-      c.type === "corner-top-right" ||
-      c.type === "corner-top-left" ||
-      c.type === "corner-bottom-right" ||
-      c.type === "corner-bottom-left",
-  );
+  return row.hasConnections ?? commitRowHasConnections(row.connectors);
 }
 
 /**
@@ -653,7 +644,7 @@ function rowHasConnections(row: GraphRow): boolean {
  * has no connections of its own), the commit's line, and the connector below it unless it is the last row.
  */
 export function graphRowHeight(row: GraphRow, isLast: boolean): number {
-  const fanOut = row.fanOutRows?.length ?? 0;
+  const fanOut = row.fanOutCount ?? row.fanOutRows?.length ?? 0;
   const above = fanOut > 0 && !rowHasConnections(row) ? fanOut - 1 : fanOut;
   return above + 1 + (isLast ? 0 : 1);
 }
@@ -891,16 +882,19 @@ export default function GraphView(
           }
         });
       }}
-      viewportOptions={{
-        onMouse: event => {
+    >
+      {/* A row's mouse event passes this box on its way to the scrollbox, which takes the wheel: while the mouse is
+          off (a dialog open) it stops here. */}
+      <box
+        flexDirection="column"
+        flexGrow={1}
+        onMouse={event => {
           if (props.mouseEnabled?.() === false) {
             event.preventDefault();
             event.stopPropagation();
           }
-        },
-      }}
-    >
-      <box flexDirection="column" flexGrow={1}>
+        }}
+      >
         <Show when={!state.loading()}>
           <box height={rowWindow.before()} flexShrink={0} />
           <For each={shownRows()}>

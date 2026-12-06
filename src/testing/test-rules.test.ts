@@ -5,6 +5,7 @@
  *   `src/testing/wait.ts` (settle, waitFor, waitForFrame), or `pause` where a fixed time is meant: a fake's own delay,
  *   time the app must see pass, or before checking that something did not happen. A line that sleeps on purpose in code
  *   under test (a script a test runs) says so: `// not a wait: <why>`.
+ * - It imports no other test file: that file's tests would run again inside it, twice in a run of every file.
  * - It opens a screen with `src/testing/render.ts` and closes it with `await setup.dispose()`, which waits until it is
  *   closed: `renderer.destroy()` only starts closing, and the next test's screen meets the one still closing. A test of
  *   that closing itself says so: `// only destroyed: <why>`.
@@ -71,4 +72,12 @@ test("a test removing a folder waits up to 5 s for Windows to let go of it (maxR
     return retries !== null && Number(retries[1]) < 50;
   });
   expect(short).toEqual([]);
+});
+
+test("no test imports another test file: its tests would run again inside the one importing it", () => {
+  // Any line naming one: Biome wraps a long import over several lines, its `from` on the last.
+  const imports = linesMatching(line =>
+    /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)["'][^"']*\.test(?:\.tsx?)?["']/.test(line),
+  );
+  expect(imports).toEqual([]);
 });

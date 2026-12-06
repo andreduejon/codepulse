@@ -91,6 +91,11 @@ export interface SettingsState {
   maxGraphColumns: Accessor<number>;
   maxCount: Accessor<number>;
   autoRefreshInterval: Accessor<number>;
+  /**
+   * Whether the terminal has the user's focus. True until the terminal says otherwise: one that doesn't report focus
+   * (tmux by default, screen) always counts as focused.
+   */
+  terminalFocused: Accessor<boolean>;
   autoFetchInterval: Accessor<number>;
   lastFetchTime: Accessor<Date | null>;
   fetching: Accessor<boolean>;
@@ -161,6 +166,7 @@ export interface SettingsActions {
   setMaxGraphColumns: (cols: number) => void;
   setMaxCount: (n: number) => void;
   setAutoRefreshInterval: (ms: number) => void;
+  setTerminalFocused: (focused: boolean) => void;
   setAutoFetchInterval: (ms: number) => void;
   setLastFetchTime: (time: Date | null) => void;
   /** `history` marks loading more local history rather than a remote fetch; both block each other. */

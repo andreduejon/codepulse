@@ -21,7 +21,28 @@ interface GoldenPlay {
 const WIDE = ["--size", "200x45"];
 const COMPACT = ["--size", "160x45"];
 
+/**
+ * The play the demo's end-to-end test runs on every OS (`demo.test.ts`): once, against these kept screens, so the same
+ * screens every run and on every machine is one check. Each detail is waited for, not expected at once: its row can
+ * show a frame before it does (Linux ARM64 did).
+ */
+export const END_TO_END_PLAY = [
+  "j j enter",
+  'tab wait:"CI #812" wait:"attempt 2" shot:actions',
+  "tab wait:Unit wait:aborted shot:jenkins",
+  "esc g tab enter wait:pull9 advance sleep:400 shot:openshift",
+  // A followed log: its lines are dated by their number, so they come out the same every run too.
+  "click:shop-api-7d9f8-r2m4p shot:log",
+].join("\n");
+
 export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
+  {
+    name: "end-to-end",
+    covers:
+      "the end-to-end test's play: GitHub's and Jenkins's runs, an OpenShift rollout failing once the world moves on, " +
+      "a followed log",
+    args: [...COMPACT, "--play", END_TO_END_PLAY],
+  },
   {
     name: "graph-wide",
     covers: "graph selection, the side panel's tabs and files, the diff dialog and back",
@@ -42,7 +63,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...COMPACT,
       "--play",
-      'j j enter shot:details tab tab tab tab tab wait:"shop-cache-0" shot:dashboard tab shot:back j shot:after-j',
+      'j j enter shot:details tab tab tab tab tab tab wait:"shop-cache-0" shot:dashboard tab shot:back j shot:after-j',
     ],
   },
   {
@@ -65,6 +86,19 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--dirty",
       "--play",
       'click:Snyk sleep:1500 g wait:"Scan working tree" shot:before l enter wait:"Rescan working tree" shot:scanned',
+    ],
+  },
+  {
+    name: "snyk-working-tree-colors",
+    covers:
+      "the uncommitted row after Scan working tree, colors named: its counts in their severities' colors, as a " +
+      "commit's, while the rest of the row stays dimmed",
+    args: [
+      ...WIDE,
+      "--dirty",
+      "--colors",
+      "--play",
+      'click:Snyk sleep:1500 g wait:"Scan working tree" l enter wait:"Rescan working tree" shot:scanned',
     ],
   },
   {
@@ -179,6 +213,34 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "sonar",
+    covers:
+      "Sonar's view (the gate and each quality's badge, a queued scan), its Quality tab with a running and a queued " +
+      "scan, the gate's conditions, the measures and the build, its Issues tab, an older analysis without issues, " +
+      "and the Menu's project key added",
+    args: [
+      ...WIDE,
+      "--play",
+      [
+        'click:Sonar wait:"queued" shot:view',
+        // A scan Sonar runs, then one waiting its turn: no analysis yet.
+        'click:917f7b3 enter wait:"running" shot:running',
+        'esc click:bf08113 enter wait:"queued" shot:queued',
+        'esc click:64ddc8a enter wait:"Conditions" shot:quality-gate',
+        'right wait:"Group by" shot:issues',
+        // main's analysis before: Sonar keeps no issues of it.
+        'esc click:3447db9 enter right wait:"only for a branch" shot:older',
+        // Sonar's rows come last, before the requirements: down to them.
+        'esc type::providers enter down*40 wait:"New project" click:"New project" type:7_shop:shop-web-multi-branch-pipeline enter wait:"· 7_shop:shop-web" shot:project',
+      ].join("\n"),
+    ],
+  },
+  {
+    name: "sonar-error",
+    covers: "Sonar refusing the token: its banner in the Sonar view",
+    args: [...WIDE, "--sonar", "error:401", "--play", 'click:Sonar wait:"Authentication failed · Sonar" shot:auth'],
+  },
+  {
     name: "openshift-cached",
     covers:
       "the next phases: (cached) in the Events tab (a pruned build, a replaced pod, a deleted event, a build's pod, a " +
@@ -266,9 +328,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...COMPACT,
       "--play",
       [
-        'click:Dashboard wait:"scan" click:"scan" enter wait:"Enter vulnerability filter..." click:"Enter vulnerability filter..." type:mqfs wait:"mqfs" shot:compact',
+        'click:Dashboard wait:"scan" click:"scan" enter wait:"Enter vulnerability filter…" click:"Enter vulnerability filter…" type:mqfs wait:"mqfs" shot:compact',
         // Wide: the side panel's filter, the same keys.
-        'esc esc esc size:230x50 click:"scan" wait:"Enter vulnerability filter..." click:"Enter vulnerability filter..." type:mqfs wait:"mqfs" shot:wide',
+        'esc esc esc size:230x50 click:"scan" wait:"Enter vulnerability filter…" click:"Enter vulnerability filter…" type:mqfs wait:"mqfs" shot:wide',
       ].join("\n"),
     ],
   },
@@ -283,11 +345,11 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   },
   {
     name: "dialogs",
-    covers: "menu tabs, help, the theme dialog",
+    covers: "menu tabs, the requirements at the end of Providers, help, the theme dialog",
     args: [
       ...WIDE,
       "--play",
-      "m shot:menu right shot:branches right shot:providers esc ? shot:help esc : type:theme enter shot:theme esc shot:closed",
+      "m shot:menu right shot:branches right shot:providers down*40 shot:requirements esc ? shot:help esc : type:theme enter shot:theme esc shot:closed",
     ],
   },
   {
@@ -328,6 +390,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
 const here = import.meta.dir;
 const repoRoot = join(here, "..", "..");
 const goldenDir = join(here, "golden");
+
+/** The screens a golden play keeps, as written by `--update`. */
+export const keptScreens = (name: string): string => readFileSync(join(goldenDir, `${name}.txt`), "utf8");
 
 async function playOnce(play: GoldenPlay): Promise<{ code: number; stdout: string; stderr: string }> {
   const child = Bun.spawn([process.execPath, join(here, "run.ts"), ...play.args], {

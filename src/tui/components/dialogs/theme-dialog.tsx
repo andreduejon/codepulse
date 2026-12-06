@@ -39,6 +39,8 @@ const colorLabels: Record<Exclude<keyof Theme, "name" | "graphColors">, string> 
   snykBg: "Snyk background",
   openShiftFg: "OpenShift text",
   openShiftBg: "OpenShift background",
+  sonarFg: "Sonar text",
+  sonarBg: "Sonar background",
   dashboardFg: "Dashboard text",
   dashboardBg: "Dashboard background",
 };

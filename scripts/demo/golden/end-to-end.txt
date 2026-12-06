@@ -1,0 +1,188 @@
+=== shot 1: actions (160x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph                   Commit   Description                                                                                  Status         Last run
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    █                     bf08113   dev   origin/dev   PR #124   PR #125  feat(api): export request metrics                      2             running
+    │
+    █                     e6209dd  feat(api)     Details                                              esc close                  1             45m ago
+    │
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────      cart flo…   2             28m ago
+    │                                                         Actions                         Info
+    │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                  1             4h ago
+    │ │                                          Reload commit
+    █─╯                   64ddc8a  feat(paym     total workflow runs                                          1     g enough t   1             51m ago
+    │                                            └─ ▾ CI #812  attempt 2                              51m ago ✗
+    █                     917f7b3  perf(cart        ├─ build                                                  ✓                 ·······        ·······
+    │                                               ├─ test                                                   ✗
+    █─╮                   1bb16fb  Merge pul        │  ├─ Set up job                                          ✓                 ·······        ·······
+    │ │                                             │  ├─ Checkout                                            ✓
+    │ █                   0166f71   PR #23          │  ├─ Install dependencies                                ✓                 ·······        ·······
+    │ │                                             │  ├─ Run tests                                           ✗
+    │ █─╮                 5245790  Merge bra        │  ├─ Upload coverage                                     –                 ·······        ·······
+    │ │ │                                           │  └─ Annotations
+    │ █ │                 484821c  feat(i18n        │     ├─ ✗ src/payments/retry.test.ts:40  Expected 200, …                   ·······        ·······
+    │ │ │                                           │     ├─ ✗ src/payments/gateway-client-with-a-long-file-…
+    │ █ │                 3ad11a2  feat(i18n        │     ├─ ! src/payments/retry.ts:19  'delay' is assigned…                   ·······        ·······
+    │ │ │                                           │     └─ ✗ Process completed with exit code 1.
+    █─┼─┼─╮               fe7db4d  Merge pul        ├─ deploy                                                 –                 ·······        ·······
+    │ │ │ │                                         └─ ▸ attempt 1                                     2h ago ✗
+    │ │ │ █               9d1b361   PR #9  f                                                                                    ·······        ·······
+    │ │ │ │
+    │ │ │ █               cce93f9  feat(sear                                                                                    ·······        ·······
+    │ │ │ │
+    │ │ │ █─╮             ae57e03  Merge bra                                                                                    ·······        ·······
+    │ │ │ │ │
+    │ │ │ █ │             a89a18f  feat(sear                                                                                    ·······        ·······
+    │ │ │ │ │
+    │ │ │ █ │             52defc5  feat(sear                                                                                    ·······        ·······
+
+  │                                                       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+  │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
+  │                                                     enter view log · o open · ←/→ switch tab · ↑/↓ navigate
+  │   customer-notification-service   shop                                                                                                main   86 commits
+  │
+
+                                                                              tab Jenkins · enter view log · o open · esc back · ←/→ switch tab · ↑/↓ navigate
+
+
+=== shot 2: jenkins (160x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph                   Commit   Description                                                                                  Status         Last run
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    █                     bf08113   dev   origin/dev  feat(api): export request metrics                                          1             running
+    │
+    █                     e6209dd  feat(api)     Details                                              esc close                  1             46m ago
+    │
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     w    and …   1             29m ago
+    │                                                         Builds                          Info
+    │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                  1             5h ago
+    │ │                                          Reload commit
+    █─╯                   64ddc8a  feat(paym     total builds                                                 1     g enough t   1             2h ago
+    │                                            └─ ▾ main #41                                         2h ago ✗
+    █                     917f7b3  perf(cart        ├─ Checkout                                               ✓                 ·······        ·······
+    │                                               ├─ Build                                                  ✓
+    █─╮                   1bb16fb  Merge pul        ├─ Unit tests                                             ✗                 ·······        ·······
+    │ │                                             ├─ Publish image to the internal registry                 –
+    │ █                   0166f71  feat(i18n        └─ Tests                                                  ✗                 ·······        ·······
+    │ │                                                ├─ PaymentServiceTest › refundsTwice
+    │ █─╮                 5245790  Merge bra           ├─ RetryPolicyTest › givesUpAfterThreeRetriesWhenTheG…                   ·······        ·······
+    │ │ │                                              └─ CartTest › roundsDiscountsToCents
+    │ █ │                 484821c  feat(i18n                                                                                    ·······        ·······
+    │ │ │
+    │ █ │                 3ad11a2  feat(i18n                                                                                    ·······        ·······
+    │ │ │
+    █─┼─┼─╮               fe7db4d  Merge pul                                                                                    ·······        ·······
+    │ │ │ │
+    │ │ │ █               9d1b361  fix(searc                                                                                    ·······        ·······
+    │ │ │ │
+    │ │ │ █               cce93f9  feat(sear                                                                                    ·······        ·······
+    │ │ │ │
+    │ │ │ █─╮             ae57e03  Merge bra     │                                                                              ·······        ·······
+    │ │ │ │ │                                    │     Branch jobs · 25 of 30 read                       ✕
+    │ │ │ █ │             a89a18f  feat(sear     │     Branches in the graph come first. Builds on the                          ·······        ·······
+    │ │ │ │ │                                    │     other 5 do not show.
+    │ │ │ █ │             52defc5  feat(sear     │                                                                              ·······        ·······
+
+  │                                                         ✓ passed  ● running  ✗ failed  – skipped  ○ aborted
+  │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
+  │                                                     enter view log · o open · ←/→ switch tab · ↑/↓ navigate
+  │   customer-notification-service   shop                                                                                                main   86 commits
+  │
+
+                                                                            tab OpenShift · enter view log · o open · esc back · ←/→ switch tab · ↑/↓ navigate
+
+
+=== shot 3: openshift (160x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph                   Commit   Description                                                                                  Resources      Events
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    █                     bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics                               2   2          2   2
+    │
+    █                     e6209dd  feat(api)     Details                                              esc close                 ·······        ·······
+    │
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     cart flow…   5             ·······
+    │                                                   Resources               Events              Info
+    │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                 ·······        ·······
+    │ │                                          Reload commit                                             live
+    █─╯                   64ddc8a   shop-tes     total resources                                              4      subject …   4   1   4      6   5   4   4
+    │                                            └─ ▾ shop-dev                                                4
+    █                     917f7b3  perf(cart        ├─ Deployments                                                              ·······        ·······
+    │                                               │  └─ shop-api                                            ✗
+    █─╮                   1bb16fb  Merge pul        ├─ Pods                                                                     ·······        ·······
+    │ │                                             │  ├─ shop-api-7d9f8-r2m4p                                ✓
+    │ █                   0166f71  feat(i18n        │  └─ shop-api-7d9f8-pull9                                ✗                 ·······        ·······
+    │ │                                             └─ Builds
+    │ █─╮                 5245790  Merge bra           └─ shop-api-44                                         ✓                 ·······        ·······
+    │ │ │
+    │ █ │                 484821c  feat(i18n                                                                                    ·······        ·······
+    │ │ │
+    │ █ │                 3ad11a2  feat(i18n                                                                                    ·······        ·······
+    │ │ │
+    █─┼─┼─╮               fe7db4d  Merge pul                                                                                    ·······        ·······
+    │ │ │ │
+    │ │ │ █               9d1b361  fix(searc                                                                                    ·······        ·······
+    │ │ │ │
+    │ │ │ █               cce93f9  feat(sear                                                                                    ·······        ·······
+    │ │ │ │
+    │ │ │ █─╮             ae57e03  Merge bra                                                                                    ·······        ·······
+    │ │ │ │ │
+    │ │ │ █ │             a89a18f  feat(sear                                                                                    ·······        ·······
+    │ │ │ │ │
+    │ │ │ █ │             52defc5  feat(sear                                                                                    ·······        ·······
+
+  │                                                                 ✓ ok  ● in progress  ✗ failing  ○ cancelled
+  │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
+  │                                                                enter reload · ←/→ switch tab · ↑/↓ navigate
+  │   customer-notification-service   shop                                                                                                main   86 commits
+  │
+
+                                                                                            tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate
+
+
+=== shot 4: log (160x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph                   Commit   Description                                                                                  Resources      Events
+  ──────                                                                                                                                                ──────
+    █        OpenShift · Pod · shop-dev · shop-api-7d9f8-r2m4p · log                                                                      esc close
+    │
+    █        183  2026-03-02T09:30:00.540+00:00  INFO 1 --- [shop-api] [nio-8080-exec-1] c.d.shop.web.RequestLog                  : GET /cart 200 0
+    │        184  2026-03-02T09:30:00.546+00:00  INFO 1 --- [shop-api] [nio-8080-exec-2] c.d.shop.web.RequestLog                  : GET /cart/lines
+    █        185  2026-03-02T09:30:00.552+00:00  INFO 1 --- [shop-api] [nio-8080-exec-3] c.d.shop.web.RequestLog                  : GET /search?q=s
+    │        186  2026-03-02T09:30:00.558+00:00  INFO 1 --- [shop-api] [nio-8080-exec-4] c.d.shop.web.RequestLog                  : POST /health/re
+    │ █      187  2026-03-02T09:30:00.564+00:00  INFO 1 --- [shop-api] [nio-8080-exec-5] c.d.shop.web.RequestLog                  : GET /checkout 2
+    │ │      188  2026-03-02T09:30:00.570+00:00  INFO 1 --- [shop-api] [nio-8080-exec-6] c.d.shop.web.RequestLog                  : GET /metrics 20
+    █─╯      189  2026-03-02T09:30:00.576+00:00  INFO 1 --- [shop-api] [nio-8080-exec-7] c.d.shop.web.RequestLog                  : GET /cart 200 4     4   4
+    │        190  2026-03-02T09:30:00.582+00:00  INFO 1 --- [shop-api] [nio-8080-exec-8] c.d.shop.web.RequestLog                  : POST /cart/line
+    █        191  2026-03-02T09:30:00.588+00:00  INFO 1 --- [shop-api] [nio-8080-exec-9] c.d.shop.web.RequestLog                  : GET /search?q=s
+    │        192  2026-03-02T09:30:00.594+00:00  INFO 1 --- [shop-api] [nio-8080-exec-10] c.d.shop.web.RequestLog                  : GET /health/re
+    █─╮      193  2026-03-02T09:30:00.600+00:00  WARN 1 --- [shop-api] [nio-8080-exec-1] c.d.shop.web.RequestLog                  : GET /checkout 2
+    │ │      194  2026-03-02T09:30:00.606+00:00  INFO 1 --- [shop-api] [nio-8080-exec-2] c.d.shop.web.RequestLog                  : POST /metrics 2
+    │ █      195  2026-03-02T09:30:00.612+00:00  INFO 1 --- [shop-api] [nio-8080-exec-3] c.d.shop.web.RequestLog                  : GET /cart 200 8
+    │ │      196  2026-03-02T09:30:00.618+00:00  INFO 1 --- [shop-api] [nio-8080-exec-4] c.d.shop.web.RequestLog                  : GET /cart/lines
+    │ █─     197  2026-03-02T09:30:00.624+00:00  INFO 1 --- [shop-api] [nio-8080-exec-5] c.d.shop.web.RequestLog                  : GET /search?q=s
+    │ │      198  2026-03-02T09:30:00.630+00:00  INFO 1 --- [shop-api] [nio-8080-exec-6] c.d.shop.web.RequestLog                  : POST /health/re
+    │ █      199  2026-03-02T09:30:00.636+00:00  INFO 1 --- [shop-api] [nio-8080-exec-7] c.d.shop.web.RequestLog                  : GET /checkout 2
+    │ │      200  2026-03-02T09:30:00.642+00:00  INFO 1 --- [shop-api] [nio-8080-exec-8] c.d.shop.web.RequestLog                  : GET /metrics 20
+    │ █      201  2026-03-02T09:30:00.648+00:00  INFO 1 --- [shop-api] [nio-8080-exec-9] c.d.shop.web.RequestLog                  : GET /cart 200 3
+    │ │      202  2026-03-02T09:30:00.654+00:00  INFO 1 --- [shop-api] [nio-8080-exec-10] c.d.shop.web.RequestLog                  : POST /cart/lin
+    █─┼─     203  2026-03-02T09:30:00.660+00:00  INFO 1 --- [shop-api] [nio-8080-exec-1] c.d.shop.web.RequestLog                  : GET /search?q=s
+    │ │      204  2026-03-02T09:30:00.666+00:00  WARN 1 --- [shop-api] [nio-8080-exec-2] c.d.shop.web.RequestLog                  : GET /health/rea
+    │ │      205  2026-03-02T09:30:00.672+00:00  INFO 1 --- [shop-api] [nio-8080-exec-3] c.d.shop.web.RequestLog                  : GET /checkout 2
+    │ │      206  2026-03-02T09:30:00.678+00:00  INFO 1 --- [shop-api] [nio-8080-exec-4] c.d.shop.web.RequestLog                  : POST /metrics 2
+    │ │      207  2026-03-02T09:30:00.684+00:00  INFO 1 --- [shop-api] [nio-8080-exec-5] c.d.shop.web.RequestLog                  : GET /cart 200 7
+    │ │      208  2026-03-02T09:30:00.690+00:00  INFO 1 --- [shop-api] [nio-8080-exec-6] c.d.shop.web.RequestLog                  : GET /cart/lines
+    │ │      209  2026-03-02T09:30:00.696+00:00  INFO 1 --- [shop-api] [nio-8080-exec-7] c.d.shop.web.RequestLog                  : GET /search?q=s
+    │ │      210  2026-03-02T09:30:00.702+00:00  INFO 1 --- [shop-api] [nio-8080-exec-8] c.d.shop.web.RequestLog                  : POST /health/re
+    │ │      211  2026-03-02T09:30:00.708+00:00  INFO 1 --- [shop-api] [nio-8080-exec-9] c.d.shop.web.RequestLog                  : GET /checkout 2
+    │ │      212  2026-03-02T09:30:00.714+00:00  INFO 1 --- [shop-api] [nio-8080-exec-10] c.d.shop.web.RequestLog                  : GET /metrics 2
+    │ │      213  2026-03-02T09:30:00.720+00:00  INFO 1 --- [shop-api] [nio-8080-exec-1] c.d.shop.web.RequestLog                  : GET /cart 200 3
+             214
+  │
+  │   Da                                                                                            / search · c view · w wrap · r refresh · o open     try
+  │
+  │   customer-notification-service   shop   shop-web                                                                                     main   86 commits
+  │
+
+                                                                                     tab Snyk · enter open · o open · esc back · ←/→ switch tab · ↑/↓ navigate
+
+

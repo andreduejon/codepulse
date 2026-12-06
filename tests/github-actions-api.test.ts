@@ -6,6 +6,7 @@ import {
   fetchJobLog,
   fetchOpenPullRequests,
   fetchRunJobs,
+  fetchUpdatedPullRequests,
   getGitHubToken,
   isGitHubJobsFieldSchemaError,
   MAX_CHECK_SUITE_PAGES,
@@ -726,7 +727,7 @@ describe("fetchCIDataForSHAs", () => {
         return new Response(JSON.stringify(retryResponse), { status: 200 });
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
     expect(result.error).toBeNull();
     expect(result.jobsUnsupported).toBe(true);
     expect(result.data).toHaveLength(1);
@@ -773,7 +774,7 @@ describe("fetchCIDataForSHAs", () => {
         );
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
     expect(result.error).toBeNull();
     expect(result.jobsUnsupported).toBe(true);
     expect(result.data).toHaveLength(1);
@@ -794,7 +795,7 @@ describe("fetchCIDataForSHAs", () => {
         return new Response(JSON.stringify(response), { status: 200 });
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
     expect(calls).toBe(1);
     expect(result.error).toBeNull();
     expect(result.jobsUnsupported).toBe(true);
@@ -824,7 +825,7 @@ describe("fetchCIDataForSHAs", () => {
         );
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
     expect(result.error).toBeNull();
     expect(result.jobsUnsupported).toBe(true);
     expect(result.data.map(run => run.id)).toEqual([1, 2, 3]);
@@ -848,7 +849,7 @@ describe("fetchCIDataForSHAs", () => {
         return new Response(JSON.stringify(response), { status: 200 });
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
     expect(result.error).toBeNull();
     expect(result.data).toHaveLength(MAX_CHECK_SUITE_PAGES);
     expect(page).toBe(MAX_CHECK_SUITE_PAGES);
@@ -1325,8 +1326,81 @@ describe("fetchOpenPullRequests", () => {
     mockFetch(mock(async () => new Response(null, { status: 401 })));
     expect(await fetchOpenPullRequests(TEST_REPO, TEST_TOKEN)).toEqual({
       data: [],
+      complete: false,
       error: GITHUB_BANNER.tokenExpired,
       failure: "auth",
     });
+  });
+
+  it("those updated since a time: open and ended, ten a page, page by page until one reaches back past it", async () => {
+    const at = (minute: number) => `2026-03-02T09:${String(minute).padStart(2, "0")}:00Z`;
+    const pages = [
+      [apiPull({ number: 5, updated_at: at(50) }), apiPull({ number: 4, updated_at: at(40) })],
+      [apiPull({ number: 3, state: "closed", merged_at: at(30), closed_at: at(30), updated_at: at(30) })],
+      [apiPull({ number: 2, updated_at: at(10) })],
+    ];
+    const urls: string[] = [];
+    mockFetch(
+      mock(async (input: RequestInfo | URL) => {
+        const page = urls.push(String(input));
+        return new Response(JSON.stringify(pages[page - 1] ?? []), {
+          status: 200,
+          headers: { link: `<https://api.github.com/repos/owner/repo/pulls?state=all&page=${page + 1}>; rel="next"` },
+        });
+      }),
+    );
+    const { data, error, complete } = await fetchUpdatedPullRequests(TEST_REPO, TEST_TOKEN, at(35));
+    expect(error).toBeNull();
+    expect(complete).toBe(true);
+    expect(urls[0]).toContain("/pulls?state=all&sort=updated&direction=desc&per_page=10");
+    // The second page reaches back past 09:35: the third is not asked for.
+    expect(urls).toHaveLength(2);
+    expect(data.map(pr => [pr.number, pr.state])).toEqual([
+      [5, "open"],
+      [4, "open"],
+      [3, "merged"],
+    ]);
+  });
+
+  it("a pull request a list gives on two pages (it moved while read) comes once, its first copy", async () => {
+    const pages = [
+      [
+        apiPull({ number: 3, updated_at: "2026-03-02T09:50:00Z" }),
+        apiPull({ number: 2, updated_at: "2026-03-02T09:40:00Z" }),
+      ],
+      [
+        apiPull({ number: 2, updated_at: "2026-03-02T09:40:00Z" }),
+        apiPull({ number: 1, updated_at: "2026-03-02T08:00:00Z" }),
+      ],
+    ];
+    let page = 0;
+    mockFetch(
+      mock(async () => {
+        page++;
+        return new Response(JSON.stringify(pages[page - 1] ?? []), {
+          status: 200,
+          headers: { link: `<https://api.github.com/repos/owner/repo/pulls?state=all&page=${page + 1}>; rel="next"` },
+        });
+      }),
+    );
+    const { data } = await fetchUpdatedPullRequests(TEST_REPO, TEST_TOKEN, "2026-03-02T09:00:00Z");
+    expect(data.map(pr => pr.number)).toEqual([3, 2, 1]);
+  });
+
+  it("those updated since a time are not complete when ten pages don't reach back to it", async () => {
+    const urls: string[] = [];
+    mockFetch(
+      mock(async (input: RequestInfo | URL) => {
+        const page = urls.push(String(input));
+        return new Response(JSON.stringify([apiPull({ number: 100 - page, updated_at: "2026-03-02T09:50:00Z" })]), {
+          status: 200,
+          headers: { link: `<https://api.github.com/repos/owner/repo/pulls?state=all&page=${page + 1}>; rel="next"` },
+        });
+      }),
+    );
+    const { complete, error } = await fetchUpdatedPullRequests(TEST_REPO, TEST_TOKEN, "2026-03-02T09:00:00Z");
+    expect(error).toBeNull();
+    expect(complete).toBe(false);
+    expect(urls).toHaveLength(10);
   });
 });

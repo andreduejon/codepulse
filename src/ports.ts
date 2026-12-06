@@ -14,15 +14,16 @@ import type { AppPorts } from "./core/app-ports";
 import type { DashboardReader } from "./core/dashboard/load";
 import type { GitPort } from "./core/git/port";
 import type { ProviderSet } from "./core/provider-set";
+import type { SettingsPort } from "./core/settings/port";
 import { builtInProviders, type CacheOptions, type ProviderPlugin, providerSetOf } from "./providers";
 
 export type { CacheOptions } from "./providers";
 
 /** The Dashboard's reads: Git through the app's Git port, and each provider's stored events (through the module, for
  * tests' spies). */
-export function terminalDashboard(git: GitPort, providers: ProviderSet): DashboardReader {
+export function terminalDashboard(git: GitPort, providers: ProviderSet, settings?: SettingsPort): DashboardReader {
   return {
-    readEvents: (app, options) => dashboardLoad.loadAppEvents(app, options, providers, git),
+    readEvents: (app, options) => dashboardLoad.loadAppEvents(app, options, providers, git, settings),
   };
 }
 
@@ -42,13 +43,14 @@ export function portsFrom(
 ): AppPorts {
   const git = given.git ?? gitCli();
   const providers = given.providers ?? providerSetOf(plugins, caches);
+  const settings = given.settings ?? fileSettings(providers.definitions);
   return {
-    settings: given.settings ?? fileSettings(providers.definitions),
+    settings,
     git,
     cacheStore:
       given.cacheStore ?? providerCacheStore(caches.cacheRoot ?? DEFAULT_PROVIDER_CACHE_ROOT, caches.registry),
     providers,
     system: given.system ?? terminalSystem(),
-    dashboard: given.dashboard ?? terminalDashboard(git, providers),
+    dashboard: given.dashboard ?? terminalDashboard(git, providers, settings),
   };
 }

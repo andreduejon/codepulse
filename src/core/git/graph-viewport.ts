@@ -7,6 +7,11 @@ import type { GraphRow } from "./types";
 export function getMaxGraphColumns(rows: GraphRow[]): number {
   let max = 0;
   for (const row of rows) {
+    // Kept with the row: reading its drawing would build it again.
+    if (row.width !== undefined) {
+      if (row.width > max) max = row.width;
+      continue;
+    }
     let maxCol = 0;
     for (const c of row.connectors) {
       if (c.column + 1 > maxCol) maxCol = c.column + 1;

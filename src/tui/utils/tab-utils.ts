@@ -4,6 +4,7 @@ import { isUncommittedHash } from "../../core/git/types";
 import type { ProviderView } from "../../core/provider-model";
 import type { ProviderSet } from "../../core/provider-set";
 import type { DetailTab } from "../context/state";
+import { uiName } from "./ui-name";
 
 interface TabAvailabilityInput {
   commit: Commit | null;
@@ -103,6 +104,6 @@ export function detailTabName(providers: ProviderSet, tab: string): string {
  * picked, `click to open it in the Pull requests tab`.
  */
 export function opensHint(providers: ProviderSet, opens: Readonly<{ tab: string; entry?: string }>): string {
-  const name = detailTabName(providers, opens.tab);
+  const name = uiName(detailTabName(providers, opens.tab));
   return opens.entry ? `click to open it in the ${name} tab` : `click to open the ${name} tab`;
 }

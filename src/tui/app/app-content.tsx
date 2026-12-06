@@ -14,12 +14,14 @@ import { TooltipSettingsContext } from "../context/tooltips";
 import { graphLaneLimit } from "../graph/viewport";
 import { useAncestry } from "../hooks/use-ancestry";
 import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
+import { useKeyWatch } from "../keyboard/dispatcher";
 import { providerAccent } from "../providers/colors";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
 import { runAppCommand } from "./app-commands";
 import type { AppContentProps } from "./app-types";
 import { useCommandBar } from "./command-bar";
 import { useDashboardController } from "./dashboard-controller";
+import { deferredCleanup } from "./deferred-cleanup";
 import { useDialogHost } from "./dialogs";
 import { useGraphController } from "./graph-controller";
 import { AppLayout } from "./layout";
@@ -27,6 +29,9 @@ import { useMessageCenter } from "./messages";
 import { useProviderHost } from "./providers";
 import { useRepoSession } from "./repo-session";
 import { useRepoSettings } from "./repo-settings";
+
+/** How long after mounting the cache cleanup runs: once the first frame is drawn. */
+export const CACHE_CLEANUP_DELAY_MS = 2_000;
 
 export function AppContent(props: Readonly<AppContentProps>) {
   /** The ports the app runs on: given by startupProps, the registered ones otherwise. */
@@ -42,14 +47,33 @@ export function AppContent(props: Readonly<AppContentProps>) {
   );
   const themeState = props.themeState;
   const renderer = useRenderer();
+  // The terminal's focus (when it reports it): the providers poll less while another window has it.
+  const onFocus = () => actions.setTerminalFocused(true);
+  const onBlur = () => actions.setTerminalFocused(false);
+  renderer.on("focus", onFocus);
+  renderer.on("blur", onBlur);
+  // A key pressed is the user here, whatever the terminal said (a focus report lost, or none sent before it started).
+  useKeyWatch(onFocus);
+  onCleanup(() => {
+    renderer.off("focus", onFocus);
+    renderer.off("blur", onBlur);
+  });
   const [activeRepoPath, setActiveRepoPath] = createSignal(props.repoPath);
   const [cacheScreenVisible, setCacheScreenVisible] = createSignal(false);
   let disposed = false;
   /** The providers' cache, as the cache screen manages it. */
   const cacheStore = ports.cacheStore;
   createEffect(() => cacheStore.setSuspended(cacheScreenVisible()));
+  // After the first frame, not before it: what startup would have waited for. Never under the cache screen, which shows
+  // what the cache held when it opened: then once it closes.
+  const cleanup = deferredCleanup(() => props.cleanupCache?.(), cacheScreenVisible);
+  const cleanupTimer = setTimeout(cleanup.due, props.cleanupDelayMs ?? CACHE_CLEANUP_DELAY_MS);
+  createEffect(() => {
+    if (!cacheScreenVisible()) cleanup.check();
+  });
   onCleanup(() => {
     disposed = true;
+    clearTimeout(cleanupTimer);
     cacheStore.setSuspended(false);
   });
 

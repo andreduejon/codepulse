@@ -1,6 +1,6 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
-import { CliRenderer } from "@opentui/core";
+import { CliRenderer, TextAttributes } from "@opentui/core";
 import * as dashboardLoad from "../../adapters/dashboard/load";
 import * as repoDashboard from "../../adapters/git/repo-dashboard";
 import * as config from "../../adapters/settings/config";
@@ -558,5 +558,98 @@ test("in the compact layout, the Dashboard's details dialog opens again when it 
     expect(d.state.detailFocused()).toBe(true);
   } finally {
     await d.dispose();
+  }
+});
+
+test("a click on an event's branch badge selects the event and opens its Info: beside the events, or in the dialog", async () => {
+  const sha = "d".repeat(40);
+  const commits = [
+    {
+      hash: sha,
+      shortHash: sha.slice(0, 7),
+      parents: [],
+      subject: "built commit",
+      body: "",
+      author: "Author",
+      authorEmail: "author@example.com",
+      authorDate: "2026-10-13T10:00:00Z",
+      committer: "Author",
+      committerEmail: "author@example.com",
+      commitDate: "2026-10-13T10:00:00Z",
+      refs: [],
+    },
+  ];
+  for (const width of [200, 110]) {
+    const repo = resolve(`/repo/branch-badge-${width}`);
+    let app: { state: AppState; actions: AppActions } | undefined;
+    const event = (id: string, minutes: number, branch: string): DashboardEvent => ({
+      id,
+      app: repo,
+      source: "github-actions",
+      time: Date.now() - minutes * 60_000,
+      status: "fail",
+      text: `CI #${id} failed`,
+      sha,
+      branch,
+    });
+    const spies = [
+      spyOn(configWrite, "backfillRepoConfig").mockImplementation(() => {}),
+      spyOn(config, "loadConfig").mockReturnValue({ config: PROVIDERS_ON, warnings: [] }),
+      spyOn(config, "getRepoDisplayConfig").mockReturnValue({}),
+      spyOn(config, "getKnownRepoInfos").mockReturnValue([{ path: repo }]),
+      spyOn(detailLoader, "useDetailLoader").mockImplementation(() => {}),
+      spyOn(CliRenderer.prototype, "setTerminalTitle").mockImplementation(() => {}),
+      spyOn(dashboardLoad, "loadAppEvents").mockResolvedValue([event("1", 1, "main"), event("2", 2, "feature/flags")]),
+      spyOn(repoDashboard, "getCommitInfo").mockResolvedValue(null),
+      spyOn(dataLoader, "useDataLoader").mockImplementation(options => {
+        app = { state: options.state, actions: options.actions };
+        options.actions.setRepoPath(repo);
+        options.actions.setCommits(commits);
+        options.actions.setGraphRows(buildGraph(commits));
+        options.actions.setCurrentBranch("main");
+        options.actions.setLoading(false);
+        return { loadData: async () => {}, loadMoreData: async () => {}, handleFetch: async () => {} };
+      }),
+    ];
+    let setup: Awaited<ReturnType<typeof testRender>> | undefined;
+    try {
+      setup = await testRender(
+        () => (
+          <AppContent
+            repoPath={repo}
+            startupMode={{ kind: "graph" }}
+            themeState={createThemeState()}
+            autoRefreshInterval={0}
+            autoFetchInterval={0}
+          />
+        ),
+        { width, height: 40, kittyKeyboard: true, useMouse: true },
+      );
+      await setup.flush();
+      if (!app) throw new Error("App fixture did not initialize");
+      app.actions.setActiveProviderView("dashboard");
+      const frame = await waitForFrame(setup, "CI #2 failed");
+      const lines = frame.split("\n");
+      const y = lines.findIndex(line => line.includes("CI #2 failed"));
+      await setup.mockMouse.click((lines[y]?.indexOf("feature/flags") ?? 0) + 2, y);
+      await setup.flush();
+      // One click: that event, on its Info tab, which has the keyboard; the Dashboard stays.
+      expect(app.state.activeProviderView()).toBe("dashboard");
+      expect(app.state.detailActiveTab()).toBe("info");
+      expect(app.state.detailFocused()).toBe(true);
+      const shown = await waitForFrame(setup, "built commit");
+      // Below 180 columns there is no side panel: the details open as the dialog, as Enter opens them (over the row).
+      if (width < 180) expect(shown).toContain("esc close");
+      else {
+        expect(shown).not.toContain("esc close");
+        // Beside the events: the clicked one is selected, its row in the Dashboard's colour.
+        const row = shown.split("\n").findIndex(line => line.includes("CI #2 failed"));
+        const bold = setup.captureSpans().lines[row]?.spans.find(span => span.text.includes("CI #2"))?.attributes ?? 0;
+        expect(bold & TextAttributes.BOLD).toBe(TextAttributes.BOLD);
+      }
+    } finally {
+      await setup?.dispose();
+      for (const spy of spies) spy.mockRestore();
+    }
   }
 });

@@ -1,6 +1,7 @@
 import type { ProviderFailure } from "../provider-failure";
 import {
   DEFAULT_PROVIDER_AUTO_REFRESH_SECONDS,
+  DEFAULT_PROVIDER_CACHE_LIMIT,
   type ProviderAutoRefreshSeconds,
   type ProviderCacheLimit,
   type ProviderLimit,
@@ -36,7 +37,7 @@ export const DEFAULT_OPENSHIFT_CONFIG: OpenShiftProviderConfig = {
   tokenEnvVar: "OPENSHIFT_TOKEN",
   namespaces: [],
   commitShaAnnotation: "dev/commit-sha",
-  cacheLimit: 20,
+  cacheLimit: DEFAULT_PROVIDER_CACHE_LIMIT,
   fetchDepth: 20,
   autoRefreshSeconds: DEFAULT_OPENSHIFT_AUTO_REFRESH_SECONDS,
 };

@@ -44,21 +44,22 @@ creating or modifying a GitHub Release; publication requires a pushed version ta
    mouse, resize, clipboard/browser actions, repo switching, and terminal restoration.
    Manually check wide/compact resizing, mouse and keyboard navigation, dialog
    return paths, and repository switching before tagging.
-3. Merge the release changes through `develop` and then `main`. Before `main`, run the flake hunt on `develop`: the
-   whole suite five times on Windows ARM64, then every test that failed at least once, with how often
-   (`scripts/flake-hunt.ts`, in the run's summary). It must list none; a test it lists is fixed before the release,
-   not re-run.
+3. Before the pull requests, run the flake hunt on the release's feature branch, pushed, once CI passed on its last
+   commit (the version bump included): the whole suite five times on Windows ARM64, then every test that failed at
+   least once, with how often (`scripts/flake-hunt.ts`, in the run's summary). It must list none. A test it lists is
+   fixed on the feature branch, not re-run, and the hunt runs again; a later commit that changes a test or the code
+   it tests runs it again too. A flake found here costs a commit on the branch, not a fix pull request into
+   `develop` and another into `main`.
 
    ```sh
-   gh workflow run flake-hunt.yml --ref develop     # -f runner=ubuntu-24.04-arm -f runs=10 for another
+   gh workflow run flake-hunt.yml --ref "$(git branch --show-current)"  # -f runner=ubuntu-24.04-arm -f runs=10
    gh run watch          # pick the Flake hunt run: the newest listed right after dispatching may still be the last
    ```
 
-   GitHub starts a workflow by hand only once it is on the default branch (`main`). The first release that has
-   `flake-hunt.yml` (v0.22.0) can't run it on `develop` yet: merge into `main`, run the hunt there with
-   `--ref main` on the exact commit to be tagged, and tag only once it lists none. A test it lists is fixed through
-   `develop` as usual, and the hunt runs again on the new `main` commit.
-4. Confirm CI passes for the exact `main` commit being released, on all six
+   GitHub starts a workflow by hand only when it is on the default branch (`main`), and runs the copy on the branch
+   given with `--ref`.
+4. Merge the release changes through `develop` and then `main`.
+5. Confirm CI passes for the exact `main` commit being released, on all six
    runners. Verify the commit shown by the workflow run, not only the branch name.
    A check that failed by a flake is re-run there (`gh run rerun <id> --failed`):
    the Release counts each check's latest attempt.

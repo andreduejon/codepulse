@@ -1,7 +1,7 @@
 /** Snyk as core knows it: its names, its second detail tab and its settings. */
 
 import type { ProviderDefinition } from "../provider-set";
-import { PROVIDER_CACHE_LIMIT_OPTIONS } from "../provider-settings";
+import { DEFAULT_PROVIDER_CACHE_LIMIT, readProviderCacheLimit } from "../provider-settings";
 import { definedFields } from "../settings/provider-section";
 import { SNYK_BANNER } from "./banner";
 import { snykEvents } from "./events";
@@ -22,7 +22,12 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
   workingTree: true,
   storedEvents: async (adapters, app) => snykEvents(app, await adapters.storedScans(app)),
   settings: {
-    defaults: { enabled: false, tokenEnvVar: "SNYK_TOKEN", autoScanBranches: [], maxCachedScans: 20 },
+    defaults: {
+      enabled: false,
+      tokenEnvVar: "SNYK_TOKEN",
+      autoScanBranches: [],
+      maxCachedScans: DEFAULT_PROVIDER_CACHE_LIMIT,
+    },
     // In the section's order, so several wrong values warn in that order.
     read: (raw, reader) => {
       const enabled = reader.boolean("enabled", raw.enabled);
@@ -39,7 +44,7 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
             }),
           ),
         ],
-        maxCachedScans: reader.oneOf("maxCachedScans", raw.maxCachedScans, PROVIDER_CACHE_LIMIT_OPTIONS),
+        maxCachedScans: readProviderCacheLimit(reader, "maxCachedScans", raw.maxCachedScans),
       });
     },
   },

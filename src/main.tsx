@@ -5,6 +5,7 @@ import { readCustomThemesFile } from "./adapters/settings/theme-file";
 import { parseArgs } from "./cli/parse-args";
 import type { AppPorts } from "./core/app-ports";
 import { addDebugEvent, redactDebugValue } from "./core/debug-events";
+import { gitProblem } from "./core/requirements";
 import { mergeOptions, reportConfigWarnings } from "./core/settings/config";
 import { portsFrom } from "./ports";
 import { builtInProviders, modulesOf, type ProviderPlugin } from "./providers";
@@ -30,12 +31,21 @@ export async function startupProps(
   setDefaultProviderModules(providerModules);
   const { settings, git, cacheStore, providers, system, dashboard } = all;
   const cli = parseArgs(argv);
-  try {
-    cacheStore.cleanupInactive();
-  } catch (error) {
+  // The cache's repositories unused for a long time go, then what an older codepulse wrote moves into the compact
+  // layout: the app runs it once its first frame is drawn (a full pass over the cache took 44 ms on a cache of 56 MB,
+  // all before anything showed), and the move a few entries at a time.
+  const cleanupFailed = (error: unknown) => {
     const message = redactDebugValue(error instanceof Error ? error.message : String(error));
     addDebugEvent({ source: "error", status: "error", message: `Provider cache cleanup: ${message}` });
-  }
+  };
+  const cleanupCache = () => {
+    try {
+      cacheStore.cleanupInactive();
+    } catch (error) {
+      cleanupFailed(error);
+    }
+    cacheStore.tidy?.().catch(cleanupFailed);
+  };
   const normalizedCli = {
     ...cli,
     repoPath: (await git.getRepoRoot(cli.repoPath)) ?? cli.repoPath,
@@ -49,9 +59,10 @@ export async function startupProps(
 
   let startupMode: StartupMode;
 
-  if (!(await git.isGitAvailable())) {
-    // Fatal — can't do anything without git
-    startupMode = { kind: "error", message: "Git is not installed or not on PATH." };
+  const gitTrouble = gitProblem(await git.gitVersion());
+  if (gitTrouble) {
+    // Fatal — can't do anything without git, or with one too old for what codepulse asks of it
+    startupMode = { kind: "error", message: gitTrouble };
   } else if (!existsSync(opts.repoPath)) {
     // Path doesn't exist — show project selector with message
     startupMode = {
@@ -103,6 +114,7 @@ export async function startupProps(
     providerModules,
     startupMode,
     initialProviderSettings: config.providers,
+    cleanupCache,
   };
 }
 

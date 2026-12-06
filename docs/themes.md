@@ -11,8 +11,8 @@ Open `:theme` to browse the Predefined and Custom sections.
 
 | Name | ID |
 |------|----|
-| Catppuccin Mocha (default) | `catppuccin-mocha` |
-| OpenCode Original | `open-code-original` |
+| Codepulse Original (default) | `codepulse-original` |
+| Catppuccin Mocha | `catppuccin-mocha` |
 | Tokyo Night | `tokyo-night` |
 | Dracula | `dracula` |
 | Nord | `nord` |
@@ -23,6 +23,9 @@ Open `:theme` to browse the Predefined and Custom sections.
 | Synthwave '84 | `synthwave` |
 | Rosé Pine | `rose-pine` |
 | Olive Garden | `olive-garden` |
+
+Codepulse Original was called OpenCode Original (`open-code-original`): a setting or a custom theme's `base` that
+names the old ID gets it. A new setup starts with it; one that saved a theme keeps it.
 
 ## Custom themes
 
@@ -77,8 +80,22 @@ info, error, warning, success,
 severityCritical, severityHigh, severityMedium, severityLow,
 graphColors, diffAdded, diffRemoved, diffAddedBg, diffRemovedBg,
 githubActionsFg, githubActionsBg, jenkinsFg, jenkinsBg,
-snykFg, snykBg, openShiftFg, openShiftBg, dashboardFg, dashboardBg
+snykFg, snykBg, openShiftFg, openShiftBg, sonarFg, sonarBg, dashboardFg, dashboardBg
 ```
+
+The providers' pairs (`githubActionsFg`/`Bg`, `jenkins…`, `snyk…`, `openShift…`, `sonar…`) may be left out: a provider
+without its pair shows in the `accent`, its text in the `background`, so a theme made before a provider still loads.
+
+### What every predefined theme passes
+
+`src/testing/theme-palette.ts` checks each predefined theme, and the test suite fails on one that falls short. The
+measures are WCAG 2's contrast ratio and CIEDE2000, the standard colour difference:
+
+- text: 7 on the background, 4.5 on a hovered row; muted text and a dimmed badge's text: 3
+- the accent as text, every badge's text on its fill, a selected row's text in its view's colour, a branch badge on
+  each lane colour, and diff text: 4.5
+- marks (`✓ ✗ ● !`, the severities' `▲`) and lane lines on the background: 3
+- the providers' colours, the statuses' and the severities' each apart by 10, and each lane from the next two
 
 ## Loading and diagnostics
 

@@ -2,13 +2,9 @@
 import { type DashboardEvent, fact, timeOf } from "../dashboard/events";
 import type { StatusCategory } from "../status";
 import { SNYK_ID } from "./id";
-import type { SnykScanResult } from "./types";
+import type { SnykScanSummary } from "./types";
 
-export function snykEvents(
-  app: string,
-  scans: readonly (Pick<SnykScanResult, "sha" | "scannedAt" | "counts"> &
-    Partial<Pick<SnykScanResult, "partial" | "failedProjects">>)[],
-): DashboardEvent[] {
+export function snykEvents(app: string, scans: readonly SnykScanSummary[]): DashboardEvent[] {
   return scans.flatMap(scan => {
     const time = timeOf(scan.scannedAt);
     if (time === null) return [];

@@ -13,8 +13,16 @@ SQLite working files may appear beside the database. **Recent changes**
 (`cache.sqlite-wal`) holds committed changes not yet copied into the main database.
 **Shared access** (`cache.sqlite-shm`) coordinates readers and writers.
 These files consume additional disk space but are not separate rows in the UI.
-SQLite manages them. Do not delete them while Codepulse is running. Eviction
-frees reusable database space but does not necessarily shrink the file.
+SQLite manages them. Do not delete them while Codepulse is running. The recent
+changes file is cut back to 4 MB once its changes are in the database.
+
+Each snapshot and log is stored compressed (zstd) with a checksum: a Snyk scan
+takes about a seventh (npm) to a twenty-fifth (Maven) of its size, and one
+damaged on disk reads as missing, so it is fetched or scanned again. The small
+facts the Dashboard shows of a Snyk scan (its counts, whether it is partial) are
+kept beside it, so the Dashboard doesn't read the scans. About 2 seconds after
+startup, once over a quarter of the file is free space (and over 1 MB), the
+file gives it back, 1 MB at a time.
 
 ## Global Cache screen
 
@@ -31,7 +39,8 @@ available.
 
 Rows show app names on the left, with muted cache size and cleanup eligibility
 right-aligned. Size is stored snapshot payloads and artifacts (including logs)
-across all providers, in KB (1024 bytes), not physical SQLite file usage.
+across all providers, as stored (compressed), in KB (1024 bytes), not physical
+SQLite file usage.
 Dates use the graph's compact format. Future deadlines use absolute dates,
 not relative ages. Counts, last-access ages, provider breakdowns, and details
 panes are omitted.
@@ -65,17 +74,19 @@ themes, and Git files remain untouched.
 
 ## Retention
 
-Cache limits are `10`, `20`, `50`, `100`, `200`, or `500` snapshots per provider
-and repository. Default is `20`. Runs, jobs, findings, and logs do not count as
-separate snapshots. Raising retention does not increase fetch depth or API requests.
+Cache counts are `50`, `100`, `200`, `500`, or `1000` snapshots per provider
+and repository. Default is `200`. A section that saved `10` or `20` (earlier
+versions offered them, and wrote `20` as the default) reads as the default. Runs, jobs, findings, and logs do not count as
+separate snapshots. Raising retention does not increase fetch depth or API requests. Reading a snapshot counts as an
+access at most once an hour, so reads soon after another write nothing.
 
-At startup, Codepulse removes repositories whose latest cache access or manual
+About 2 seconds after startup (after the first screen, and never while the cache screen is open), Codepulse removes repositories whose latest cache access or manual
 timer reset, across all providers, is at least 90 days old. Snapshot deletion
 cascades to associated artifacts. One recently accessed provider keeps that
 repository's other provider caches eligible for retention.
 
 `Cleanup eligible` is latest repository activity plus 90 days. It is not a
-promise of deletion at that instant. Cleanup runs at startup. A screen left open
+promise of deletion at that instant. Cleanup runs about 2 seconds after startup. A screen left open
 past the deadline may show `Due now`. Count-limit or manual eviction can remove
 snapshots sooner.
 
@@ -92,6 +103,22 @@ Snyk's override check also stores npm registry answers in a separate table of
 the same database (see [Snyk cache](providers/snyk.md#cache)). They are bounded to
 20,000 entries, are not shown in sizes, and are not removed by eviction or
 inactivity cleanup.
+
+## Upgrading to v0.23.0
+
+The cache moves to a compact layout: snapshots and logs compressed, and the
+Dashboard's Snyk counts kept beside each scan. Nothing is fetched or scanned
+again. About 2 seconds after the first start, Codepulse moves what earlier
+versions stored, up to 1 MB at a time (a 56 MB cache took 0.3 s, a few
+milliseconds at a time), then shrinks the file once (56 MB came to 5.9 MB).
+Until then it reads them where they are.
+
+The file stays schema version 2, so an earlier Codepulse still opens it. It
+doesn't see what this version stored, only what it stores itself, and fetches
+or scans the rest again. This version reads what an earlier one stored there,
+also for a commit it holds itself (what the earlier one stored is the newer),
+and moves it over on its next start. Entries a later version stores in a form
+this one doesn't know are left as they are.
 
 ## Upgrading to v0.15.0
 

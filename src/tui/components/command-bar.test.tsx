@@ -6,6 +6,7 @@ import type { DashboardMode } from "../../core/dashboard-settings";
 import { buildGraph } from "../../core/git/graph";
 import { UNCOMMITTED_HASH } from "../../core/git/types";
 import type { KnownRepoInfo } from "../../core/settings/config";
+import { DEFAULT_THEME } from "../../core/settings/config";
 import { testRender } from "../../testing/render";
 import type { CommandBarMode } from "../app/ui-state";
 import { AppStateContext, createAppState } from "../context/state";
@@ -76,7 +77,7 @@ test("provider badges switch directly; panel width switches between two and thre
     await setup.mockMouse.moveTo(x, providersLine);
     await setup.flush();
     expect(providerSpan()?.fg).not.toEqual(muted?.fg);
-    expect(providerSpan()?.fg).toEqual(RGBA.fromHex(themes["catppuccin-mocha"].foreground));
+    expect(providerSpan()?.fg).toEqual(RGBA.fromHex(themes[DEFAULT_THEME].foreground));
     expect(providerSpan()?.bg).toEqual(muted?.bg);
     expect(app.state.activeProviderView()).toBe("git");
     await setup.mockMouse.click(x, providersLine, MouseButtons.RIGHT);
@@ -85,8 +86,8 @@ test("provider badges switch directly; panel width switches between two and thre
     expect(app.state.activeProviderView()).toBe("github-actions");
     await setup.flush();
     // The selected provider is filled in its own color, like the selected project: it decides the whole view.
-    expect(providerSpan()?.fg).toEqual(RGBA.fromHex(themes["catppuccin-mocha"].githubActionsFg));
-    expect(providerSpan()?.bg).toEqual(RGBA.fromHex(themes["catppuccin-mocha"].githubActionsBg));
+    expect(providerSpan()?.fg).toEqual(RGBA.fromHex(themes[DEFAULT_THEME].githubActionsFg));
+    expect(providerSpan()?.bg).toEqual(RGBA.fromHex(themes[DEFAULT_THEME].githubActionsBg));
     setMouseEnabled(false);
     await setup.mockMouse.click(lines()[providersLine].indexOf("Jenkins") + 2, providersLine);
     expect(app.state.activeProviderView()).toBe("github-actions");
@@ -499,7 +500,7 @@ test("all non-idle modes add a focused inline input above the spaced rows; group
     await setup.flush();
     expect(inputs()).toHaveLength(1);
     expect(inputs()[0]?.focused).toBe(true);
-    expect(lineWith("Enter command...")).toBe(1);
+    expect(lineWith("Enter command…")).toBe(1);
     expect(lines()[1]).toContain(":");
     expect(lineWith("Git")).toBe(3);
     expect(lineWith("normal")).toBe(5);
@@ -681,7 +682,7 @@ test("on the dashboard: its modes take the Git modes' place, its provider badges
     { path: "/repo/shop", group: "demo", appName: "shop" },
     { path: "/repo/web", group: "demo", appName: "shop-web" },
   ]);
-  const theme = themes["catppuccin-mocha"];
+  const theme = themes[DEFAULT_THEME];
   const badge = (line: number, label: string) =>
     setup
       .captureSpans()
@@ -835,7 +836,9 @@ test("a hidden-project count names the projects it hides under the mouse, in a b
     await setup.flush();
     const shown = lines();
     // The hidden ones as the row's badges, in its order, side by side.
-    expect(shown[y + 2]).toContain(`│  ${hidden.join("   ")}  │`);
+    expect(shown[y + 2]).toMatch(new RegExp(`│  ${hidden.join("   ")} *│`));
+    // And what a click does, below them.
+    expect(shown.some(line => line.includes("click to show the next project"))).toBe(true);
     await setup.mockMouse.moveTo(1, 1);
     await setup.flush();
     expect(setup.captureCharFrame()).not.toContain(`│  ${hidden[0]}`);
@@ -885,7 +888,7 @@ test("at the screen's bottom, as in the app, the hidden projects open above thei
     expect(hidden.length).toBeGreaterThan(0);
     await setup.mockMouse.moveTo(lines()[y]?.search(/\d▸/) ?? -1, y);
     await setup.flush();
-    expect(lines()[y - 2]).toContain(`│  ${hidden.join("   ")}  │`);
+    expect(lines().some(line => new RegExp(`│  ${hidden.join("   ")} *│`).test(line))).toBe(true);
     expect(lines()[y]).toContain("e-ant-backend-service");
   } finally {
     await setup.dispose();
@@ -945,10 +948,14 @@ test("many hidden projects wrap into lines of badges, in their order, a line bet
     const inBox = lines()
       .slice(top + 1, bottom)
       .map(line => line.slice(left + 1, line.indexOf("│", left + 1)));
-    // More than one line of badges, a blank one between, and every hidden one in the row's order (by name).
-    const badgeLines = inBox.filter(line => line.trim() !== "");
+    // More than one line of badges, a blank one between, and every hidden one in the row's order (by name); then, after
+    // a blank line, what a click does.
+    expect(inBox.at(-1)?.trim()).toBe("click to show the next project");
+    expect(inBox.at(-2)?.trim()).toBe("");
+    const badges = inBox.slice(0, -2);
+    const badgeLines = badges.filter(line => line.trim() !== "");
     expect(badgeLines.length).toBeGreaterThan(1);
-    expect(inBox.length).toBe(badgeLines.length * 2 - 1);
+    expect(badges.length).toBe(badgeLines.length * 2 - 1);
     const shown = badgeLines.flatMap(line => line.trim().split(/ {3}/));
     expect(shown).toEqual([...names].sort().filter(name => !lines()[y]?.includes(name)));
   } finally {
@@ -1097,6 +1104,36 @@ test("a cut search or path term shows whole under the mouse; one that fits has n
     await setup.flush();
     const frame = await hover("search · retry");
     expect(frame.split("search · retry").length - 1).toBe(1);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("every clickable badge in the bar says what a click does: a view, a project, a mode, a provider's events", async () => {
+  const { setup, lines, top } = await renderDashboardBar([
+    { path: "/repo/shop", group: "demo", appName: "shop" },
+    { path: "/repo/web", group: "demo", appName: "shop-web" },
+  ]);
+  const tip = async (y: number, label: string, at: "first" | "last" = "first") => {
+    await setup.mockMouse.moveTo(0, 0);
+    await setup.flush();
+    const x = at === "first" ? lines[y].indexOf(label) : lines[y].lastIndexOf(label);
+    await setup.mockMouse.moveTo(x + 1, y);
+    await setup.flush();
+    return setup.captureCharFrame();
+  };
+  try {
+    // Another view; the open one says nothing: a click on it does nothing.
+    expect(await tip(top, "GitHub")).toContain("click to open the GitHub view");
+    expect(await tip(top, "Dashboard")).not.toContain("click to");
+    // Another project of the group; the open one says nothing.
+    expect(await tip(top + 2, "shop-web")).toContain("click to switch to shop-web");
+    expect(await tip(top + 2, "shop ")).not.toContain("click to");
+    // The Dashboard's other modes, each what it lists.
+    expect(await tip(top, "problems first")).toContain("click to list each day's problems first");
+    expect(await tip(top, "problems only")).toContain("click to list only the problems");
+    // A provider's events, shown: a click hides them.
+    expect(await tip(top + 2, "Snyk", "last")).toContain("click to hide Snyk's events");
   } finally {
     await setup.dispose();
   }

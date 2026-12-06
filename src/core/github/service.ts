@@ -1,5 +1,4 @@
 import { bannerOrFallback, debugError } from "../banner";
-import { addDebugEvent } from "../debug-events";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
 import { failureOf, type ProviderFailure } from "../provider-failure";
 import type { ProviderAppPort, ProviderLifecycle } from "../provider-ports";
@@ -54,6 +53,16 @@ export interface GitHubApiPort {
     token: string,
     signal?: AbortSignal,
   ) => Promise<GitHubResult<GitHubPullRequest[]>>;
+  /**
+   * The pull requests updated since a time (an ISO date), open or ended. `complete` is false when GitHub had more than
+   * the list reads: then the service reads both lists whole.
+   */
+  fetchUpdatedPullRequests: (
+    repo: GitHubRepo,
+    token: string,
+    since: string,
+    signal?: AbortSignal,
+  ) => Promise<GitHubResult<GitHubPullRequest[]> & { complete: boolean }>;
 }
 
 /** The cache: finished runs and their jobs per commit, and job logs. */
@@ -97,7 +106,27 @@ export interface GitHubServicePorts {
   lifecycle: () => GitHubLifecycle;
   /** Runs or jobs changed: what shows them reads again. */
   onDataChange: () => void;
+  /** The time, in milliseconds since 1970 (`Date.now`): when the pull requests were last read whole. */
+  now?: () => number;
 }
+
+/**
+ * The pull requests are read whole (the open ones and those ended lately, two lists) on the first fetch, on a Reload
+ * and at least this often; in between a refresh asks only for those updated since the newest one held, one request.
+ * The whole read is what notices one that went out of sight without an update (deleted, or the token lost access).
+ */
+export const PULLS_FULL_EVERY_MS = 15 * 60_000;
+/**
+ * GitHub's update times are to the second, and two can share one: the list of updated ones reaches this far back past
+ * the newest held, so one updated in the same second as it is not missed. What it reads again is the same.
+ */
+export const PULLS_OVERLAP_MS = 60_000;
+/**
+ * How far this machine's clock may be ahead of GitHub's: the list of updated ones reaches at least this far back past
+ * the last whole read. Without it a repository whose newest pull request is old (or with none) would list every one
+ * updated since, ended long ago included.
+ */
+export const PULLS_CLOCK_SKEW_MS = 10 * 60_000;
 
 export function createGitHubService(ports: GitHubServicePorts) {
   const { app } = ports;
@@ -129,12 +158,17 @@ export function createGitHubService(ports: GitHubServicePorts) {
   /** Whether a list was read for this repository: the first fetch reads one, refreshes and Reloads read it again. */
   let pullsRead = false;
   /**
+   * When both lists were last read whole (null before, and after a list failed), and the newest update held since: a
+   * refresh asks for those updated after the later of the two (each less a margin).
+   */
+  let pullsWholeAt: number | null = null;
+  let pullsNewest = Number.NEGATIVE_INFINITY;
+  const now = () => (ports.now ?? Date.now)();
+  /**
    * The pull request lists on their way: a newer read stops them (an older answer never overwrites a newer one), and
    * so does a reset. They run beside the fetch of the runs, outside the lifecycle's own requests.
    */
   let pullsRequest: AbortController | null = null;
-  /** Skip unsupported WorkflowRun.jobs after the first retry. */
-  let jobsUnsupported = false;
 
   function rememberAuthError(failure: ProviderFailure | undefined): void {
     if (failure === "auth") authFrozen = true;
@@ -169,18 +203,11 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const batches: string[][] = [];
     for (let i = 0; i < shas.length; i += GQL_BATCH_SIZE) batches.push(shas.slice(i, i + GQL_BATCH_SIZE));
     const results = await Promise.all(
-      batches.map(batch => ports.api.fetchCIDataForSHAs(repo, token, batch, { signal, includeJobs: !jobsUnsupported })),
+      // Without the runs' jobs: github.com's schema has no WorkflowRun.jobs (nor GitHub Enterprise Server 3.16 to 3.22),
+      // so asking cost every session a rejected query and a second round trip. A run's jobs come from REST when it opens.
+      batches.map(batch => ports.api.fetchCIDataForSHAs(repo, token, batch, { signal, includeJobs: false })),
     );
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { firstError: null, failedSHAs: [] };
-
-    if (!jobsUnsupported && results.some(result => result.jobsUnsupported)) {
-      jobsUnsupported = true;
-      addDebugEvent({
-        source: "GitHub",
-        status: "info",
-        message: "GraphQL workflow jobs unavailable. Using REST on expand.",
-      });
-    }
     const failed = results.find(r => r.error);
     const firstError = failed?.error ?? null;
     const failedSHAs: string[] = [];
@@ -210,11 +237,12 @@ export function createGitHubService(ports: GitHubServicePorts) {
   }
 
   /**
-   * The open pull requests and the ones merged or closed most recently, read with each fetch of the window (two
-   * requests side by side). A list that fails keeps its last one and only goes to Debug (the API port says why, once):
-   * the runs say what is wrong with the token or the host.
+   * The open pull requests and the ones merged or closed most recently, read with each fetch of the window. Read whole
+   * (two requests side by side) the first time, on a Reload (`whole`) and every 15 minutes; else only those updated
+   * since the newest held, merged into what is held. A list that fails keeps its last one and only goes to Debug (the
+   * API port says why, once): the runs say what is wrong with the token or the host.
    */
-  async function fetchPullRequests(signal?: AbortSignal): Promise<void> {
+  async function fetchPullRequests(signal?: AbortSignal, whole = false): Promise<void> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
     const repo = ports.repo();
@@ -225,27 +253,78 @@ export function createGitHubService(ports: GitHubServicePorts) {
     pullsRequest = request;
     const stop = () => request.abort();
     signal?.addEventListener("abort", stop, { once: true });
+    const wholeAt = pullsWholeAt;
+    // A clock moved back counts as time gone by too.
+    const updatedOnly = !whole && wholeAt !== null && Math.abs(now() - wholeAt) < PULLS_FULL_EVERY_MS;
     // Aborted (with the fetch they run beside, by a newer read, by a reset, by the lifecycle's own stop: suspended or
     // disposed, as its requests are): nothing to say.
-    const [open, closed] = await lifecycle()
-      .runRequest(
-        listSignal =>
-          Promise.all([
-            ports.api.fetchOpenPullRequests(repo, token, listSignal).catch(() => null),
-            ports.api.fetchClosedPullRequests(repo, token, listSignal).catch(() => null),
-          ]),
-        request.signal,
-      )
-      .catch(() => [null, null] as const);
+    const read = await lifecycle()
+      .runRequest(async listSignal => {
+        if (updatedOnly) {
+          const from = new Date(Math.max(pullsNewest - PULLS_OVERLAP_MS, wholeAt - PULLS_CLOCK_SKEW_MS)).toISOString();
+          const updated = await ports.api.fetchUpdatedPullRequests(repo, token, from, listSignal).catch(() => null);
+          // More changed than the short list reads: both lists whole, at once.
+          if (!updated || updated.error || updated.complete) return { updated } as const;
+        }
+        const startedAt = now();
+        const [open, closed] = await Promise.all([
+          ports.api.fetchOpenPullRequests(repo, token, listSignal).catch(() => null),
+          ports.api.fetchClosedPullRequests(repo, token, listSignal).catch(() => null),
+        ]);
+        return { open, closed, startedAt } as const;
+      }, request.signal)
+      .catch(() => null);
     signal?.removeEventListener("abort", stop);
     if (pullsRequest === request) pullsRequest = null;
-    if (request.signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
-    if (open && !open.error) {
-      pullRequests = open.data;
-      pullsRead = true;
+    if (!read || request.signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+    if ("updated" in read) {
+      const { updated } = read;
+      if (!updated || updated.error) return;
+      mergeUpdatedPullRequests(updated.data);
+    } else {
+      const { open, closed, startedAt } = read;
+      const openRead = !!open && !open.error;
+      const closedRead = !!closed && !closed.error;
+      if (openRead) {
+        pullRequests = open.data;
+        pullsRead = true;
+      }
+      if (closedRead) closedPullRequests = closed.data;
+      // Only both lists read whole make a starting point: else the next refresh reads them whole again.
+      pullsWholeAt = openRead && closedRead ? startedAt : null;
+      pullsNewest = openRead && closedRead ? newestUpdate([...open.data, ...closed.data]) : Number.NEGATIVE_INFINITY;
     }
-    if (closed && !closed.error) closedPullRequests = closed.data;
     ports.onDataChange();
+  }
+
+  /** The newest update among these, in milliseconds (-Infinity when none says). */
+  const newestUpdate = (pulls: readonly GitHubPullRequest[]) =>
+    pulls.reduce(
+      (newest, pr) => Math.max(newest, Date.parse(pr.updatedAt) || Number.NEGATIVE_INFINITY),
+      Number.NEGATIVE_INFINITY,
+    );
+
+  /**
+   * Pull requests updated since the last read, into what is held: each replaces the one of its number, in the list of
+   * its state now (an open one merged moves to the ended ones). The ended list keeps what it held until the next whole
+   * read trims it to the Dashboard's window.
+   */
+  function mergeUpdatedPullRequests(listed: readonly GitHubPullRequest[]): void {
+    // One copy of each, the first (the newest); none older than what is held (a late answer of an earlier list).
+    const held = new Map([...pullRequests, ...closedPullRequests].map(pr => [pr.number, pr]));
+    const firsts = new Map<number, GitHubPullRequest>();
+    for (const pr of listed) if (!firsts.has(pr.number)) firsts.set(pr.number, pr);
+    const updated = [...firsts.values()].filter(pr => {
+      const before = held.get(pr.number);
+      return !before || !(Date.parse(pr.updatedAt) < Date.parse(before.updatedAt));
+    });
+    if (updated.length === 0) return;
+    const numbers = new Set(updated.map(pr => pr.number));
+    const nowOpen = updated.filter(pr => pr.state === "open");
+    const nowEnded = updated.filter(pr => pr.state !== "open");
+    pullRequests = [...nowOpen, ...pullRequests.filter(pr => !numbers.has(pr.number))];
+    closedPullRequests = [...nowEnded, ...closedPullRequests.filter(pr => !numbers.has(pr.number))];
+    pullsNewest = Math.max(pullsNewest, newestUpdate(updated));
   }
 
   /**
@@ -339,7 +418,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     lifecycle().noteFetchStarted();
     // The pull requests on the first fetch and on a Reload (a refresh reads them again too), beside the runs: they
     // never hold up what the runs say.
-    if (!pullsRead || retry) void fetchPullRequests(signal);
+    if (!pullsRead || retry) void fetchPullRequests(signal, true);
     if (unqueried.length === 0) return;
     if (showStatus) app.setStatus(providerLoading());
     try {
@@ -374,7 +453,8 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const shas = [...new Set([...runningSHAs, ...collectTopSHAs(app.graphRows(), ports.config().fetchDepth)])];
     if (shas.length === 0) return;
     try {
-      void fetchPullRequests(signal);
+      // A Reload reads them whole: what an update since doesn't tell (one deleted, or out of the token's sight) shows.
+      void fetchPullRequests(signal, retry);
       const { firstError, failure } = await fetchForSHAs(shas, signal);
       if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
       rememberAuthError(failure);
@@ -401,8 +481,9 @@ export function createGitHubService(ports: GitHubServicePorts) {
     pullRequests = [];
     closedPullRequests = [];
     pullsRead = false;
+    pullsWholeAt = null;
+    pullsNewest = Number.NEGATIVE_INFINITY;
     authFrozen = false;
-    jobsUnsupported = false;
     ports.onDataChange();
     app.setBadges(new Map());
     app.setStatus(providerIdle());

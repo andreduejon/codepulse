@@ -18,7 +18,7 @@ export function tokenVariableItem(opts: {
   return {
     kind: "editable",
     label: "Token",
-    placeholder: "Enter variable name...",
+    placeholder: "Enter variable name…",
     get: () => opts.current,
     set: value => opts.save(value.trim() || opts.fallback),
     valid: () => isValidEnvVarName(opts.current) && opts.isSet(),

@@ -4,6 +4,139 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-06
+
+### Added
+
+- A Sonar provider for SonarQube Server. Each analysis shows on its commit:
+  in the Sonar view, the gate's mark and, for each software quality, its open
+  issues as badges in its rating's color (`✓ S0 R16 M80 H3`), each saying under
+  the mouse its rating and how it moved since the branch's analysis before, and
+  when it was last analysed. A scan in Sonar's queue shows on the branch's
+  newest commit, as queued (grey) while it waits and running (blue) once
+  Sonar has started on it. The **Quality** tab has each project's
+  and branch's analysis of the commit, named by its branch as a CI run (its
+  project in front with several projects), the build its pipeline named
+  (`sonar.buildString`), its gate's conditions (`72.5% / 80% ✗`)
+  and its measures (open issues and ratings, coverage, duplication), with
+  **Copy analysis as JSON**. The **Issues** tab, shaped as Snyk's
+  Vulnerabilities, has the open issues grouped by severity, quality or file,
+  a filter and **Copy issues as JSON**. Sonar keeps issues only for a branch's
+  newest analysis: codepulse keeps them, so an analysis keeps its issues after
+  a newer one comes. Projects are added by their exact key in Menu → Providers.
+  See [the Sonar guide](docs/providers/sonar.md).
+
+- codepulse needs Git 2.17 or newer and says so at startup, with the version
+  it found and the fix, instead of starting and failing to list the branches
+  (RHEL 7 ships Git 1.8) or to remove a scan's worktree (Git 2.17).
+- Menu → Providers ends with what the providers need on this machine: for
+  Snyk (when it is on) its CLI and the tools this repository's projects
+  need (Java with Maven or Gradle, Bun, Go, pnpm and npm for the override
+  hints, each on its own row), each ✓ with its version or ✗ not on PATH (or
+  doesn't run). Under the mouse a row says who needs it for which files, or
+  what happens without it and the fix. Enter checks it again. The tools are
+  checked once the Providers tab is shown, each in a folder of its own under
+  codepulse's cache, so no project's settings (Maven's `.mvn/jvm.config`, a
+  Go toolchain a `go.mod` names) apply. A broken pnpm leaves the override
+  hints to npm. A `JAVA_HOME` without a Java doesn't run, as Maven and Gradle
+  refuse it, even with a Java on PATH.
+- On Windows the override hints work with Node's `npm.cmd` and with pnpm from
+  corepack or a global npm install: the shim is started through its Node.
+
+### Changed
+
+- An idle codepulse does nothing. Git's auto refresh reads only when the
+  repository changed: its refs, HEAD, the index, the stash or a file of the
+  working tree (watched on macOS and Windows). An idle repository starts no
+  Git process there, and every 5 minutes it reads everything anyway. Providers
+  poll a quarter as often while another window has the terminal's focus, and
+  fetch what is older than their interval when it comes back. A long subject on the
+  selected row scrolls out and back twice, then rests.
+- Faster: the binary starts in about 20 ms instead of 80 (compiled to
+  bytecode, without the run-time JSX transform). One key press shows the
+  commit's details at once instead of after 150 ms. A graph with many branches
+  builds much faster (100,000 commits and 1,000 branches: 3 s to 0.2 s). The
+  cache's cleanup of repositories unused for long runs after the first frame.
+- Fewer requests: GitHub no longer asks for the runs' jobs, which github.com
+  rejects (a second query every session), and a Jenkins branch job that was
+  never built isn't listed again on every refresh (27 requests to 3). A
+  refresh asks GitHub only for the pull requests updated since it last read
+  them, ten a page (a busy repository's 5 requests and 460 KB every 2 minutes
+  were one request of a few KB). It reads them all on the first fetch, on a
+  Reload and every 15 minutes, which also drops one deleted or out of the
+  token's sight.
+- A smaller cache: snapshots and logs are stored compressed, and the Dashboard
+  reads each Snyk scan's counts, not the scan (a cache of 56 MB came to 5.9 MB,
+  Snyk on the Dashboard 10 ms to under 1). What earlier versions stored moves
+  over after the first start, a few entries at a time, then the file shrinks
+  once. An earlier codepulse still opens the file (see
+  [Upgrading to v0.23.0](docs/cache.md#upgrading-to-v0230)).
+- Less memory for long histories: rows showing the same lanes share them, and
+  a row's lines are drawn again from saved lanes when it comes into view
+  (100,000 commits over 200 branches took 2.3 GB, now under 120 MB). The graph
+  draws as before.
+- The selected row's provider chips and dates keep their weight, as its
+  branch badges do: the row's highlight marks it. Bold made some terminals
+  brighten the chips' colors.
+- Every provider's Cache count is now 50, 100, 200, 500 or 1000 commits, and
+  200 by default (was 10 to 500, and 20). A count of 10 or 20 a configuration
+  saved (earlier versions wrote 20 as the default) reads as 200.
+- A provider's count in the graph (GitHub's and Jenkins' runs, OpenShift's
+  resources and events, Snyk's severities, Sonar's gate and ratings) says what
+  it counts on its own under the mouse, not with the rest of the row's, and
+  only that count shows a click opens it, lighter. A `…` of counts the column
+  had no room for lists those.
+- Tooltips open after 500ms by default, not 250ms, so moving the mouse across
+  the screen opens fewer of them. Menu → Repository → Preferences → Tooltip
+  delay still offers 250ms.
+- The Dashboard's provider and branch names stand under their headers, and
+  each day's divider starts where the header's rule does, one column left.
+- One ellipsis everywhere: busy text and placeholders end in `…` like cut
+  text, not `...` (`fetching runs…`, `Enter namespace…`).
+- A calmer Dashboard: only what needs someone keeps its color on every row (a
+  failure, a warning, something still running). A passed run, an opened or
+  merged pull request, a cancelled build and a commit are muted, their marks
+  too, until selected.
+- A Dashboard event's provider and branch are badges you can click: the
+  provider shows the event in its provider's view, as `s` does; the branch opens
+  the event's Info tab. Both turn lighter under the mouse and say what a click
+  does.
+- A tooltip's `click to open the Info tab` names the screen it goes to in the
+  accent, underlined, so it reads as part of the interface.
+- The bar's clickable badges say what a click does under the mouse: views,
+  projects, modes, the Dashboard's providers and the hidden projects' counts.
+- The theme OpenCode Original is now Codepulse Original, and the default for a
+  new setup. Its old ID still names it; a setup that saved a theme keeps it.
+- Every predefined theme is readable and tells apart what it must, checked by
+  a test (WCAG 2 contrast, CIEDE2000 colour difference): providers that shared a
+  colour (Git and Snyk in six themes) have their own, unreadable badges and
+  selected rows read, dimmed badges show, neighbouring graph lanes differ. Each
+  keeps its palette: a colour only got lighter or darker, or another of the
+  theme's own. A Sonar colour pair is ready for the Sonar provider.
+
+- OpenTUI 0.9.12 (from 0.6.1) and Solid 1.9.20: about 10 to 18% less process
+  memory. Centred labels (side panel tabs, the menu's and help's tabs) can sit
+  one column to the other side, as OpenTUI's layout now rounds the other way.
+  Solid 2 waits for OpenTUI's Solid bindings, which still need Solid 1.
+- Bun 1.4.5 (from 1.4.3) builds and tests the release; its SQLite is 3.54.1.
+
+- The flake hunt runs on the release's feature branch before its pull
+  requests, so a flaky test is fixed there instead of in extra pull requests
+  into `develop` and `main`.
+
+### Fixed
+
+- A move made while the graph was read again in the background stays: the
+  cursor went back to the commit selected when the read began.
+
+- With several codepulse windows open, provider results saved at the same
+  moment no longer get lost. A cached result read again soon no longer writes
+  to the cache.
+- Snyk: the working tree's scan counts on the uncommitted row take their
+  severities' colors, as a commit's do, instead of the row's muted one.
+- A job's or build's log keeps its lines and the place in them on `r`, until
+  the newer log replaces them: it no longer jumps to the top.
+
 ## [0.22.0] - 2026-12-01
 
 ### Added

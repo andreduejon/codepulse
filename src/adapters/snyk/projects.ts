@@ -1,5 +1,6 @@
 import { lstat, readFile } from "node:fs/promises";
 import { join, posix, resolve } from "node:path";
+import { NPM_LOCKFILES as LOCKFILES, wrapperCovers } from "../../core/snyk/requirements";
 import type { SnykDependencyPackageManager } from "../../core/snyk/types";
 
 export interface SnykDependencyProjectInput {
@@ -11,14 +12,6 @@ export interface SnykDependencyProjectInput {
   mavenWrapper?: boolean;
 }
 
-// npm first: Snyk scans package-lock.json over other lockfiles in the same directory.
-const LOCKFILES = [
-  ["package-lock.json", "npm"],
-  ["npm-shrinkwrap.json", "npm"],
-  ["pnpm-lock.yaml", "pnpm"],
-  ["bun.lock", "bun"],
-  ["yarn.lock", "yarn"],
-] as const;
 const DISCOVERY_ERROR =
   "Unable to inspect this dependency project. Check that tracked package.json contains valid JSON and manifests and lockfiles are readable regular files without symlinks.";
 const MAVEN_DISCOVERY_ERROR =
@@ -133,8 +126,5 @@ export async function discoverSnykDependencyProjects(
 }
 
 function hasMavenWrapper(tracked: ReadonlySet<string>, directory: string): boolean {
-  for (let current = directory; ; current = posix.dirname(current)) {
-    if (tracked.has(posix.join(current, MAVEN_WRAPPER))) return true;
-    if (current === ".") return false;
-  }
+  return wrapperCovers(tracked, [posix.join(directory, "pom.xml")], MAVEN_WRAPPER);
 }

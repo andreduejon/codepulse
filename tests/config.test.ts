@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { getKnownRepoInfos, loadConfig, resolveConfigInfo } from "../src/adapters/settings/config";
@@ -20,7 +20,8 @@ import { BUILT_IN_PROVIDERS } from "./test-helpers";
 /** The built-in providers: the settings read and backfill their sections. */
 const PROVIDERS = BUILT_IN_PROVIDERS.definitions;
 
-const TEST_ROOT = join(tmpdir(), `codepulse-config-test-${Date.now()}`);
+// A folder of its own: two runs started in the same millisecond (two checkouts) would share a name.
+const TEST_ROOT = mkdtempSync(join(tmpdir(), "codepulse-config-test-"));
 
 function makeTempDir(name: string): string {
   const dir = join(TEST_ROOT, name);
@@ -52,14 +53,14 @@ describe("provider defaults", () => {
     expect(providers.github?.enabled).toBe(false);
     expect(providers.jenkins?.enabled).toBe(false);
     expect(providers.openshift?.enabled).toBe(false);
-    expect(providers.github?.cacheLimit).toBe(20);
-    expect(providers.jenkins?.cacheLimit).toBe(20);
-    expect(providers.openshift?.cacheLimit).toBe(20);
+    expect(providers.github?.cacheLimit).toBe(200);
+    expect(providers.jenkins?.cacheLimit).toBe(200);
+    expect(providers.openshift?.cacheLimit).toBe(200);
     expect(providers.snyk).toEqual({
       enabled: false,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
-      maxCachedScans: 20,
+      maxCachedScans: 200,
     });
   });
 
@@ -77,9 +78,9 @@ describe("provider defaults", () => {
     backfillRepoConfig(repoPath, configPath, PROVIDERS);
 
     const providers = loadConfig(repoPath, configPath, PROVIDERS).config.providers;
-    expect(providers?.github?.cacheLimit).toBe(20);
-    expect(providers?.jenkins?.cacheLimit).toBe(20);
-    expect(providers?.openshift?.cacheLimit).toBe(20);
+    expect(providers?.github?.cacheLimit).toBe(200);
+    expect(providers?.jenkins?.cacheLimit).toBe(200);
+    expect(providers?.openshift?.cacheLimit).toBe(200);
     expect(providers?.github?.enabled).toBe(true);
     expect(providers?.jenkins?.enabled).toBe(true);
     expect(providers?.openshift?.enabled).toBe(true);
@@ -87,7 +88,7 @@ describe("provider defaults", () => {
       enabled: true,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
-      maxCachedScans: 20,
+      maxCachedScans: 200,
     });
   });
 });
@@ -148,7 +149,7 @@ describe("loadConfig", () => {
 
   test("rejects invalid cache limits with cache-specific options in warnings", () => {
     const repoPath = "/tmp/repo";
-    for (const limit of [0, 30, 501, "100"]) {
+    for (const limit of [0, 30, 501, 2000, "100"]) {
       const configPath = makeRepoConfig(`invalid-cache-limit-${limit}`, repoPath, {
         providers: {
           github: { cacheLimit: limit },
@@ -162,7 +163,7 @@ describe("loadConfig", () => {
       expect(warnings).toHaveLength(4);
       for (const field of ["github.cacheLimit", "jenkins.cacheLimit", "openshift.cacheLimit", "snyk.maxCachedScans"]) {
         expect(warnings).toContain(
-          `${configPath} [repos]: "providers.${field}" must be one of 10, 20, 50, 100, 200, 500, ignoring`,
+          `${configPath} [repos]: "providers.${field}" must be one of 50, 100, 200, 500, 1000, ignoring`,
         );
       }
     }
@@ -647,7 +648,7 @@ describe("mergeOptions", () => {
       branch: undefined,
       all: true,
       maxCount: DEFAULT_MAX_COUNT,
-      themeName: "catppuccin-mocha",
+      themeName: "codepulse-original",
       autoRefreshInterval: DEFAULT_AUTO_REFRESH_INTERVAL,
       autoFetchInterval: 0,
     });
@@ -717,9 +718,9 @@ describe("mergeOptions", () => {
     expect(result.autoFetchInterval).toBe(0);
   });
 
-  test("default theme is catppuccin-mocha", () => {
+  test("default theme is codepulse-original", () => {
     const result = mergeOptions({ repoPath: "/repo" }, {});
-    expect(result.themeName).toBe("catppuccin-mocha");
+    expect(result.themeName).toBe("codepulse-original");
   });
 
   test("default maxCount is DEFAULT_MAX_COUNT", () => {
@@ -1117,7 +1118,7 @@ describe("writeConfig", () => {
           enabled: true,
           tokenEnvVar: "SNYK_API_TOKEN",
           autoScanBranches: ["main", "develop"],
-          maxCachedScans: 10,
+          maxCachedScans: 50,
         },
       },
     };
@@ -1160,9 +1161,9 @@ describe("auto fast-forward", () => {
 });
 
 describe("tooltips", () => {
-  test("are on with a 250 ms delay by default, round-trip per repository, and a wrong value is ignored with a warning", () => {
+  test("are on with a 500 ms delay by default, round-trip per repository, and a wrong value is ignored with a warning", () => {
     expect(defaultConfig(PROVIDERS).tooltips).toBe(true);
-    expect(defaultConfig(PROVIDERS).tooltipDelayMs).toBe(250);
+    expect(defaultConfig(PROVIDERS).tooltipDelayMs).toBe(500);
     const repoPath = "/tmp/repo";
     const configPath = makeRepoConfig("tooltips", repoPath, {});
     expect(writeConfig({ tooltips: false, tooltipDelayMs: 0 }, repoPath, configPath)).toBe(true);

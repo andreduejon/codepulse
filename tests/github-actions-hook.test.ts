@@ -1,15 +1,16 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRoot } from "solid-js";
 import { closeProviderCaches } from "../src/adapters/cache/sha-sqlite-cache";
 import { githubAdapters } from "../src/adapters/github/adapters";
 import { clearDebugEvents, getDebugEvents } from "../src/core/debug-events";
+import { removeFolder } from "../src/testing/remove-folder";
 import { createAppState } from "../src/tui/context/state";
 import { useGitHubCI } from "../src/tui/providers/github-actions/use-github-ci";
 
-test("unsupported GraphQL jobs stay disabled while runs and REST expansion still work", async () => {
+test("runs are read without their jobs (github.com has none in GraphQL), and a run's jobs come from REST when it opens", async () => {
   const approvedTemp = join(tmpdir(), "opencode");
   const cacheRoot = mkdtempSync(join(existsSync(approvedTemp) ? approvedTemp : tmpdir(), "codepulse-github-hook-"));
   const tokenEnvVar = "CODEPULSE_GITHUB_HOOK_TEST_TOKEN";
@@ -29,7 +30,8 @@ test("unsupported GraphQL jobs stay disabled while runs and REST expansion still
       if (url === "https://api.github.com/graphql") {
         const { query } = JSON.parse(String(init?.body));
         queries.push(query);
-        if (queries.length === 1) {
+        // As github.com answers a query for the runs' jobs: it has none.
+        if (query.includes("jobs(")) {
           return Response.json({ errors: Array.from({ length: 10 }, () => ({ message: schemaError })) });
         }
         const index = query.includes(shas[0]) ? 0 : 1;
@@ -84,16 +86,14 @@ test("unsupported GraphQL jobs stay disabled while runs and REST expansion still
       return { ci, state };
     });
     expect(ci.isAvailable()).toBe(true);
+    // One query per fetch, never one rejected and sent again.
     await ci.fetchCommitDataForSHA(shas[0], true);
-    expect(queries).toHaveLength(2);
-    expect(queries[0]).toContain("jobs(first:");
-    expect(queries[1]).not.toContain("jobs(");
+    expect(queries).toHaveLength(1);
     expect(queries[0]).toContain(shas[0]);
-    expect(queries[1]).toContain(shas[0]);
     await ci.fetchCommitDataForSHA(shas[1], true);
-    expect(queries).toHaveLength(3);
-    expect(queries[2]).not.toContain("jobs(");
-    expect(queries[2]).toContain(shas[1]);
+    expect(queries).toHaveLength(2);
+    expect(queries[1]).toContain(shas[1]);
+    expect(queries.some(query => query.includes("jobs("))).toBe(false);
     for (const [index, sha] of shas.entries()) {
       expect(ci.getCommitData(sha)?.runs).toHaveLength(1);
       expect(ci.getCommitData(sha)?.runs[0]).toMatchObject({
@@ -112,17 +112,11 @@ test("unsupported GraphQL jobs stay disabled while runs and REST expansion still
       error: null,
     });
     expect(urls.filter(url => !url.includes("/pulls?"))).toEqual([
-      ...Array(3).fill("https://api.github.com/graphql"),
+      ...Array(2).fill("https://api.github.com/graphql"),
       "https://api.github.com/repos/owner/repo/actions/runs/1/jobs?per_page=100&filter=all",
     ]);
     const events = getDebugEvents();
-    expect(events.filter(event => event.status === "info")).toEqual([
-      expect.objectContaining({
-        source: "GitHub",
-        status: "info",
-        message: "GraphQL workflow jobs unavailable. Using REST on expand.",
-      }),
-    ]);
+    expect(events.filter(event => event.status === "info")).toEqual([]);
     expect(events.filter(event => event.source === "error" || event.status === "error")).toEqual([]);
     expect(events.some(event => event.message.includes(schemaError))).toBe(false);
   } finally {
@@ -131,7 +125,6 @@ test("unsupported GraphQL jobs stay disabled while runs and REST expansion still
     if (originalToken === undefined) delete process.env[tokenEnvVar];
     else process.env[tokenEnvVar] = originalToken;
     clearDebugEvents();
-    closeProviderCaches(cacheRoot); // Windows cannot delete an open SQLite file
-    rmSync(cacheRoot, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(cacheRoot, () => closeProviderCaches(cacheRoot));
   }
 });

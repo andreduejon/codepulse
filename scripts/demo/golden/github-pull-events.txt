@@ -1,72 +1,72 @@
 === shot 1: log (240x100) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-   Provider     Branch                  Event                                                                                                                      Commit   Time          Vulnerabilities        Dependencies         Info
+   Provider     Branch                  Event                                                                                                                      Commit   Time          Vulnerabilities         Dependencies        Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-   ──────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    Show in Snyk
-    Snyk         main                   ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        3447db9  09:30     Rescan commit
-    Snyk         dev                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        bf08113  09:30     Copy scan as JSON
-    GitHub       dev                    ● Deploy preview #78 running                                                                                               bf08113  09:30
-    GitHub       dev                    ● CI #814 running                                                                                                          bf08113  09:30     Group by                                      [severity]
-    Jenkins      dev                    ● dev #7 running                                                                                                           bf08113  09:28     Enter vulnerability filter...                          4
-    OpenShift    dev                    ✓ build shop-api-44 complete in shop-dev                                                                                   bf08113  09:27
-    GitHub       main                   ✓ Deploy to shop-prod with a long workflow name #77 passed                                                                 3447db9  09:01     ▾ CRITICAL                                             1
-    Jenkins      main                   ✓ main #42 passed                                                                                                          3447db9  09:00     └─ ▸ CVE-2022-23540                                9.1 ●
-    OpenShift    main                   ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                                               64ddc8a  09:00     ▾ HIGH                                                 3
-    GitHub       docs/readme            ✓ PR #122 merged · docs: rewrite the README for the new cart flow                                                          3447db9  09:00     ├─ ▸ CVE-2026-10001                                8.2 ●
-    OpenShift    main                   ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                                             64ddc8a  08:59     ├─ ▸ CVE-2020-8203                                 7.5 ●
-    GitHub       main                   ✓ CI #813 passed                                                                                                           3447db9  08:55     └─ ▸ CVE-2024-4068                                 7.5 ●
-    GitHub       dev                    ○ CI #811 cancelled                                                                                                        e6209dd  08:44     · MEDIUM                                               0
-    Jenkins      dev                    ○ dev #6 aborted                                                                                                           e6209dd  08:43     · LOW                                                  0
-    OpenShift    main                   ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                                                                       64ddc8a  08:42
-    OpenShift    main                   ✓ build shop-api-43 complete in shop-dev                                                                                   3447db9  08:40
-    GitHub       dev                    ◀ PR #124 opened · release: dev into main                                                                                  bf08113  08:40
-    GitHub       dev                    ◀ PR #125 opened · release: dev into release/1.x                                                                           bf08113  08:40
-    GitHub       main                   ✗ CI #812 failed                                                                                                           64ddc8a  08:38
-    OpenShift    main                   ! BackOff · pod shop-cache-0 in shop-test · 3 times                                                                        64ddc8a  08:35
-    Git          main                   docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded                                    3447db9  08:30
-    OpenShift    main                   ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                                                         64ddc8a  08:30
-    OpenShift    main                   ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                                              64ddc8a  08:20
-    GitHub       docs/readme            ◀ PR #122 opened · docs: rewrite the README for the new cart flow                                                          3447db9  07:30
-    Jenkins      main                   ✗ main #41 failed                                                                                                          64ddc8a  06:45
-    GitHub       feature/dark-mode      ◀ PR #119 opened · feat(theme): dark mode                                                                                  69ddc1f  06:30
-    OpenShift    main                   ! BuildFailed · build shop-api-41 in shop-dev                                                                              64ddc8a  06:15
-    OpenShift    main                   ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                                                64ddc8a  06:12
-    GitHub       experiment/graph-la…   ○ PR #116 closed · experiment: compare both graph layouts                                                                  1b1b130  05:30
-    GitHub       feature/payments-re…   ✗ CI #815 failed                                                                                                           6adc455  04:31
-    GitHub       feature/payments-re…   ◀ PR #123 opened · feat(payments): retry failed payments with exponential backoff                                          6adc455  04:30
-    Jenkins      feature/payments-re…   ✗ feature/payments-retry-with-a-really-long-branch-name #3 failed                                                          6adc455  03:54
-    OpenShift    main                   ✓ build shop-api-42 complete in shop-dev                                                                                   64ddc8a  03:10
-    OpenShift    main                   ✗ build shop-api-41 failed in shop-dev                                                                                     64ddc8a  02:54
-    OpenShift    main                   ○ build shop-api-39 cancelled in shop-dev                                                                                  64ddc8a  02:49
-    Git          main                   feat(payments): retry failed payments with exponential backoff, and a subject long enough to need cutting                  64ddc8a  02:30
-   ──────────────────────────────────── Yesterday · Sun, Mar 1 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   perf(cart): cache price lookups                                                                                            917f7b3  13:30
-   ──────────────────────────────────── Sat, Feb 28 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Merge pull request #23 from demo/feature/i18n                                                                              1bb16fb  01:30
-    GitHub       feature/i18n           ✓ PR #23 merged · feat(i18n): German and French checkout                                                                   0166f71  01:30
-   ──────────────────────────────────── Fri, Feb 27 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Merge pull request #9 from demo/feature/search                                                                             fe7db4d  21:30
-    GitHub       feature/search         ✓ PR #9 merged · feat(search): search as you type                                                                          9d1b361  21:30
-    Git          main                   Merge pull request #20 from demo/feature/a11y                                                                              179f8b7  15:30
-    Git          main                   Merge pull request #22 from demo/chore/eslint-9                                                                            0d02d96  11:30
-    Git          main                   Merge pull request #21 from demo/bugfix/cart-badge                                                                         bd35bdd  05:30
-   ──────────────────────────────────── Thu, Feb 26 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    GitHub       feature/i18n           ◀ PR #23 opened · feat(i18n): German and French checkout                                                                   0166f71  09:30
-    Git          main                   Merge branch 'release/1.x'                                                                                                 95f9e6a  03:30
-   ──────────────────────────────────── Wed, Feb 25 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Revert "feat(cart): free shipping over 50"                                                                                 2ca8640  17:30
-    Git          main                   feat(cart): free shipping over 50                                                                                          f0f9926  13:30
-    Git          main                   Merge branch 'import/legacy-scripts'                                                                                       525816f  07:30
-    Git          main                   Merge branches 'deps/lodash', 'deps/axios', 'deps/jest' and 'deps/typescript'                                              82e5a6f  03:30
-   ──────────────────────────────────── Tue, Feb 24 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Merge pull request #16 from demo/feature/pricing                                                                           3e157f9  13:30
-    Git          main                   Merge pull request #15 from demo/feature/inventory                                                                         455b7cd  11:30
-
-
-
-
-
-
+  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    Show in Snyk
+   Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        3447db9  09:30     Rescan commit
+   Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        bf08113  09:30     Copy scan as JSON
+   GitHub       dev                     ● Deploy preview #78 running                                                                                               bf08113  09:30
+   GitHub       dev                     ● CI #814 running                                                                                                          bf08113  09:30     Group by                                      [severity]
+   Sonar        dev                     ● shop queued                                                                                                              bf08113  09:29     Enter vulnerability filter…                            4
+   Sonar        main                    ● shop running                                                                                                             917f7b3  09:29
+   Jenkins      dev                     ● dev #7 running                                                                                                           bf08113  09:28     ▾ CRITICAL                                             1
+   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                                                                   bf08113  09:27     └─ ▸ CVE-2022-23540                                9.1 ●
+   GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                                                                 3447db9  09:01     ▾ HIGH                                                 3
+   Jenkins      main                    ✓ main #42 passed                                                                                                          3447db9  09:00     ├─ ▸ CVE-2026-10001                                8.2 ●
+   OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                                               64ddc8a  09:00     ├─ ▸ CVE-2020-8203                                 7.5 ●
+   GitHub       docs/readme             ✓ PR #122 merged · docs: rewrite the README for the new cart flow                                                          3447db9  09:00     └─ ▸ CVE-2024-4068                                 7.5 ●
+   OpenShift    main                    ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                                             64ddc8a  08:59     · MEDIUM                                               0
+   GitHub       main                    ✓ CI #813 passed                                                                                                           3447db9  08:55     · LOW                                                  0
+   Sonar        dev                     ✓ shop quality gate passed                                                                                                 e6209dd  08:50
+   GitHub       dev                     ○ CI #811 cancelled                                                                                                        e6209dd  08:44
+   Jenkins      dev                     ○ dev #6 aborted                                                                                                           e6209dd  08:43
+   OpenShift    main                    ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                                                                       64ddc8a  08:42
+   OpenShift    main                    ✓ build shop-api-43 complete in shop-dev                                                                                   3447db9  08:40
+   GitHub       dev                     ◀ PR #124 opened · release: dev into main                                                                                  bf08113  08:40
+   GitHub       dev                     ◀ PR #125 opened · release: dev into release/1.x                                                                           bf08113  08:40
+   GitHub       main                    ✗ CI #812 failed                                                                                                           64ddc8a  08:38
+   OpenShift    main                    ! BackOff · pod shop-cache-0 in shop-test · 3 times                                                                        64ddc8a  08:35
+   Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded                                    3447db9  08:30
+   OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                                                         64ddc8a  08:30
+   OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                                              64ddc8a  08:20
+   Sonar        main                    ✗ shop quality gate failed                                                                                                 64ddc8a  07:55
+   GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                                                          3447db9  07:30
+   Jenkins      main                    ✗ main #41 failed                                                                                                          64ddc8a  06:45
+   GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                                                                  69ddc1f  06:30
+   OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                                                              64ddc8a  06:15
+   OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                                                64ddc8a  06:12
+   GitHub       experiment/graph-la…    ○ PR #116 closed · experiment: compare both graph layouts                                                                  1b1b130  05:30
+   GitHub       feature/payments-re…    ✗ CI #815 failed                                                                                                           6adc455  04:31
+   GitHub       feature/payments-re…    ◀ PR #123 opened · feat(payments): retry failed payments with exponential backoff                                          6adc455  04:30
+   Sonar        feature/payments-re…    ✓ shop quality gate passed                                                                                                 6adc455  04:00
+   Jenkins      feature/payments-re…    ✗ feature/payments-retry-with-a-really-long-branch-name #3 failed                                                          6adc455  03:54
+   OpenShift    main                    ✓ build shop-api-42 complete in shop-dev                                                                                   64ddc8a  03:10
+   OpenShift    main                    ✗ build shop-api-41 failed in shop-dev                                                                                     64ddc8a  02:54
+   OpenShift    main                    ○ build shop-api-39 cancelled in shop-dev                                                                                  64ddc8a  02:49
+   Git          main                    feat(payments): retry failed payments with exponential backoff, and a subject long enough to need cutting                  64ddc8a  02:30
+  ───────────────────────────────────── Yesterday · Sun, Mar 1 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    perf(cart): cache price lookups                                                                                            917f7b3  13:30
+   Sonar        main                    ✓ shop quality gate passed                                                                                                 3447db9  07:30
+  ───────────────────────────────────── Sat, Feb 28 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Merge pull request #23 from demo/feature/i18n                                                                              1bb16fb  01:30
+   GitHub       feature/i18n            ✓ PR #23 merged · feat(i18n): German and French checkout                                                                   0166f71  01:30
+  ───────────────────────────────────── Fri, Feb 27 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Merge pull request #9 from demo/feature/search                                                                             fe7db4d  21:30
+   GitHub       feature/search          ✓ PR #9 merged · feat(search): search as you type                                                                          9d1b361  21:30
+   Git          main                    Merge pull request #20 from demo/feature/a11y                                                                              179f8b7  15:30
+   Git          main                    Merge pull request #22 from demo/chore/eslint-9                                                                            0d02d96  11:30
+   Git          main                    Merge pull request #21 from demo/bugfix/cart-badge                                                                         bd35bdd  05:30
+  ───────────────────────────────────── Thu, Feb 26 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   GitHub       feature/i18n            ◀ PR #23 opened · feat(i18n): German and French checkout                                                                   0166f71  09:30
+   Git          main                    Merge branch 'release/1.x'                                                                                                 95f9e6a  03:30
+  ───────────────────────────────────── Wed, Feb 25 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Revert "feat(cart): free shipping over 50"                                                                                 2ca8640  17:30
+   Git          main                    feat(cart): free shipping over 50                                                                                          f0f9926  13:30
+   Git          main                    Merge branch 'import/legacy-scripts'                                                                                       525816f  07:30
+   Git          main                    Merge branches 'deps/lodash', 'deps/axios', 'deps/jest' and 'deps/typescript'                                              82e5a6f  03:30
+  ───────────────────────────────────── Tue, Feb 24 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Merge pull request #16 from demo/feature/pricing                                                                           3e157f9  13:30
+   Git          main                    Merge pull request #15 from demo/feature/inventory                                                                         455b7cd  11:30
 
 
 
@@ -92,9 +92,9 @@
 
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                                                        most recent   problems first   problems only
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                                most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                                                     Git   GitHub   Jenkins   OpenShift   Snyk   52 events
+  │   customer-notification-service   shop   shop-web                                                             Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
 
                                                                                                                tab Git · enter show in Snyk · → details · r refresh · ↑/↓ navigate           ● upgrade  ● override  ● no fix  ! mature exploit
@@ -102,73 +102,73 @@
 
 === shot 2: merged (240x100) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-   Provider     Branch                  Event                                                                                                                      Commit   Time           Actions           Pull requests          Info
+   Provider     Branch                  Event                                                                                                                      Commit   Time           Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-   ──────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    Show in GitHub
-    Snyk         main                   ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        3447db9  09:30     Reload commit
-    Snyk         dev                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        bf08113  09:30     total pull requests                                    1
-    GitHub       dev                    ● Deploy preview #78 running                                                                                               bf08113  09:30     └─ PR #23 feat(i18n): German and French check…  2d ago ✓
-    GitHub       dev                    ● CI #814 running                                                                                                          bf08113  09:30
-    Jenkins      dev                    ● dev #7 running                                                                                                           bf08113  09:28
-    OpenShift    dev                    ✓ build shop-api-44 complete in shop-dev                                                                                   bf08113  09:27
-    GitHub       main                   ✓ Deploy to shop-prod with a long workflow name #77 passed                                                                 3447db9  09:01
-    Jenkins      main                   ✓ main #42 passed                                                                                                          3447db9  09:00
-    OpenShift    main                   ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                                               64ddc8a  09:00
-    GitHub       docs/readme            ✓ PR #122 merged · docs: rewrite the README for the new cart flow                                                          3447db9  09:00
-    OpenShift    main                   ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                                             64ddc8a  08:59
-    GitHub       main                   ✓ CI #813 passed                                                                                                           3447db9  08:55
-    GitHub       dev                    ○ CI #811 cancelled                                                                                                        e6209dd  08:44
-    Jenkins      dev                    ○ dev #6 aborted                                                                                                           e6209dd  08:43
-    OpenShift    main                   ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                                                                       64ddc8a  08:42
-    OpenShift    main                   ✓ build shop-api-43 complete in shop-dev                                                                                   3447db9  08:40
-    GitHub       dev                    ◀ PR #124 opened · release: dev into main                                                                                  bf08113  08:40
-    GitHub       dev                    ◀ PR #125 opened · release: dev into release/1.x                                                                           bf08113  08:40
-    GitHub       main                   ✗ CI #812 failed                                                                                                           64ddc8a  08:38
-    OpenShift    main                   ! BackOff · pod shop-cache-0 in shop-test · 3 times                                                                        64ddc8a  08:35
-    Git          main                   docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded                                    3447db9  08:30
-    OpenShift    main                   ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                                                         64ddc8a  08:30
-    OpenShift    main                   ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                                              64ddc8a  08:20
-    GitHub       docs/readme            ◀ PR #122 opened · docs: rewrite the README for the new cart flow                                                          3447db9  07:30
-    Jenkins      main                   ✗ main #41 failed                                                                                                          64ddc8a  06:45
-    GitHub       feature/dark-mode      ◀ PR #119 opened · feat(theme): dark mode                                                                                  69ddc1f  06:30
-    OpenShift    main                   ! BuildFailed · build shop-api-41 in shop-dev                                                                              64ddc8a  06:15
-    OpenShift    main                   ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                                                64ddc8a  06:12
-    GitHub       experiment/graph-la…   ○ PR #116 closed · experiment: compare both graph layouts                                                                  1b1b130  05:30
-    GitHub       feature/payments-re…   ✗ CI #815 failed                                                                                                           6adc455  04:31
-    GitHub       feature/payments-re…   ◀ PR #123 opened · feat(payments): retry failed payments with exponential backoff                                          6adc455  04:30
-    Jenkins      feature/payments-re…   ✗ feature/payments-retry-with-a-really-long-branch-name #3 failed                                                          6adc455  03:54
-    OpenShift    main                   ✓ build shop-api-42 complete in shop-dev                                                                                   64ddc8a  03:10
-    OpenShift    main                   ✗ build shop-api-41 failed in shop-dev                                                                                     64ddc8a  02:54
-    OpenShift    main                   ○ build shop-api-39 cancelled in shop-dev                                                                                  64ddc8a  02:49
-    Git          main                   feat(payments): retry failed payments with exponential backoff, and a subject long enough to need cutting                  64ddc8a  02:30
-   ──────────────────────────────────── Yesterday · Sun, Mar 1 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   perf(cart): cache price lookups                                                                                            917f7b3  13:30
-   ──────────────────────────────────── Sat, Feb 28 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Merge pull request #23 from demo/feature/i18n                                                                              1bb16fb  01:30
-    GitHub       feature/i18n           ✓ PR #23 merged · feat(i18n): German and French checkout                                                                   0166f71  01:30
-   ──────────────────────────────────── Fri, Feb 27 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Merge pull request #9 from demo/feature/search                                                                             fe7db4d  21:30
-    GitHub       feature/search         ✓ PR #9 merged · feat(search): search as you type                                                                          9d1b361  21:30
-    Git          main                   Merge pull request #20 from demo/feature/a11y                                                                              179f8b7  15:30
-    Git          main                   Merge pull request #22 from demo/chore/eslint-9                                                                            0d02d96  11:30
-    Git          main                   Merge pull request #21 from demo/bugfix/cart-badge                                                                         bd35bdd  05:30
-   ──────────────────────────────────── Thu, Feb 26 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    GitHub       feature/i18n           ◀ PR #23 opened · feat(i18n): German and French checkout                                                                   0166f71  09:30
-    Git          main                   Merge branch 'release/1.x'                                                                                                 95f9e6a  03:30
-   ──────────────────────────────────── Wed, Feb 25 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Revert "feat(cart): free shipping over 50"                                                                                 2ca8640  17:30
-    Git          main                   feat(cart): free shipping over 50                                                                                          f0f9926  13:30
-    Git          main                   Merge branch 'import/legacy-scripts'                                                                                       525816f  07:30
-    Git          main                   Merge branches 'deps/lodash', 'deps/axios', 'deps/jest' and 'deps/typescript'                                              82e5a6f  03:30
-   ──────────────────────────────────── Tue, Feb 24 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Merge pull request #16 from demo/feature/pricing                                                                           3e157f9  13:30
-    Git          main                   Merge pull request #15 from demo/feature/inventory                                                                         455b7cd  11:30
-
-
-
-
-
-
+  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    Show in GitHub
+   Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        3447db9  09:30     Reload commit
+   Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        bf08113  09:30     total pull requests                                    1
+   GitHub       dev                     ● Deploy preview #78 running                                                                                               bf08113  09:30     └─ PR #23 feat(i18n): German and French check…  2d ago ✓
+   GitHub       dev                     ● CI #814 running                                                                                                          bf08113  09:30
+   Sonar        dev                     ● shop queued                                                                                                              bf08113  09:29
+   Sonar        main                    ● shop running                                                                                                             917f7b3  09:29
+   Jenkins      dev                     ● dev #7 running                                                                                                           bf08113  09:28
+   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                                                                   bf08113  09:27
+   GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                                                                 3447db9  09:01
+   Jenkins      main                    ✓ main #42 passed                                                                                                          3447db9  09:00
+   OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                                               64ddc8a  09:00
+   GitHub       docs/readme             ✓ PR #122 merged · docs: rewrite the README for the new cart flow                                                          3447db9  09:00
+   OpenShift    main                    ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                                             64ddc8a  08:59
+   GitHub       main                    ✓ CI #813 passed                                                                                                           3447db9  08:55
+   Sonar        dev                     ✓ shop quality gate passed                                                                                                 e6209dd  08:50
+   GitHub       dev                     ○ CI #811 cancelled                                                                                                        e6209dd  08:44
+   Jenkins      dev                     ○ dev #6 aborted                                                                                                           e6209dd  08:43
+   OpenShift    main                    ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                                                                       64ddc8a  08:42
+   OpenShift    main                    ✓ build shop-api-43 complete in shop-dev                                                                                   3447db9  08:40
+   GitHub       dev                     ◀ PR #124 opened · release: dev into main                                                                                  bf08113  08:40
+   GitHub       dev                     ◀ PR #125 opened · release: dev into release/1.x                                                                           bf08113  08:40
+   GitHub       main                    ✗ CI #812 failed                                                                                                           64ddc8a  08:38
+   OpenShift    main                    ! BackOff · pod shop-cache-0 in shop-test · 3 times                                                                        64ddc8a  08:35
+   Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded                                    3447db9  08:30
+   OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                                                         64ddc8a  08:30
+   OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                                              64ddc8a  08:20
+   Sonar        main                    ✗ shop quality gate failed                                                                                                 64ddc8a  07:55
+   GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                                                          3447db9  07:30
+   Jenkins      main                    ✗ main #41 failed                                                                                                          64ddc8a  06:45
+   GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                                                                  69ddc1f  06:30
+   OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                                                              64ddc8a  06:15
+   OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                                                64ddc8a  06:12
+   GitHub       experiment/graph-la…    ○ PR #116 closed · experiment: compare both graph layouts                                                                  1b1b130  05:30
+   GitHub       feature/payments-re…    ✗ CI #815 failed                                                                                                           6adc455  04:31
+   GitHub       feature/payments-re…    ◀ PR #123 opened · feat(payments): retry failed payments with exponential backoff                                          6adc455  04:30
+   Sonar        feature/payments-re…    ✓ shop quality gate passed                                                                                                 6adc455  04:00
+   Jenkins      feature/payments-re…    ✗ feature/payments-retry-with-a-really-long-branch-name #3 failed                                                          6adc455  03:54
+   OpenShift    main                    ✓ build shop-api-42 complete in shop-dev                                                                                   64ddc8a  03:10
+   OpenShift    main                    ✗ build shop-api-41 failed in shop-dev                                                                                     64ddc8a  02:54
+   OpenShift    main                    ○ build shop-api-39 cancelled in shop-dev                                                                                  64ddc8a  02:49
+   Git          main                    feat(payments): retry failed payments with exponential backoff, and a subject long enough to need cutting                  64ddc8a  02:30
+  ───────────────────────────────────── Yesterday · Sun, Mar 1 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    perf(cart): cache price lookups                                                                                            917f7b3  13:30
+   Sonar        main                    ✓ shop quality gate passed                                                                                                 3447db9  07:30
+  ───────────────────────────────────── Sat, Feb 28 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Merge pull request #23 from demo/feature/i18n                                                                              1bb16fb  01:30
+   GitHub       feature/i18n            ✓ PR #23 merged · feat(i18n): German and French checkout                                                                   0166f71  01:30
+  ───────────────────────────────────── Fri, Feb 27 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Merge pull request #9 from demo/feature/search                                                                             fe7db4d  21:30
+   GitHub       feature/search          ✓ PR #9 merged · feat(search): search as you type                                                                          9d1b361  21:30
+   Git          main                    Merge pull request #20 from demo/feature/a11y                                                                              179f8b7  15:30
+   Git          main                    Merge pull request #22 from demo/chore/eslint-9                                                                            0d02d96  11:30
+   Git          main                    Merge pull request #21 from demo/bugfix/cart-badge                                                                         bd35bdd  05:30
+  ───────────────────────────────────── Thu, Feb 26 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   GitHub       feature/i18n            ◀ PR #23 opened · feat(i18n): German and French checkout                                                                   0166f71  09:30
+   Git          main                    Merge branch 'release/1.x'                                                                                                 95f9e6a  03:30
+  ───────────────────────────────────── Wed, Feb 25 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Revert "feat(cart): free shipping over 50"                                                                                 2ca8640  17:30
+   Git          main                    feat(cart): free shipping over 50                                                                                          f0f9926  13:30
+   Git          main                    Merge branch 'import/legacy-scripts'                                                                                       525816f  07:30
+   Git          main                    Merge branches 'deps/lodash', 'deps/axios', 'deps/jest' and 'deps/typescript'                                              82e5a6f  03:30
+  ───────────────────────────────────── Tue, Feb 24 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Merge pull request #16 from demo/feature/pricing                                                                           3e157f9  13:30
+   Git          main                    Merge pull request #15 from demo/feature/inventory                                                                         455b7cd  11:30
 
 
 
@@ -194,9 +194,9 @@
 
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                                                        most recent   problems first   problems only
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                                most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                                                     Git   GitHub   Jenkins   OpenShift   Snyk   52 events
+  │   customer-notification-service   shop   shop-web                                                             Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
 
                                                                                                     tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate                         ◀ open  ◀ draft  ✓ merged  ○ closed
@@ -204,73 +204,73 @@
 
 === shot 3: draft (240x100) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-   Provider     Branch                  Event                                                                                                                      Commit   Time           Actions           Pull requests          Info
+   Provider     Branch                  Event                                                                                                                      Commit   Time           Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-   ──────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    Show in GitHub
-    Snyk         main                   ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        3447db9  09:30     Reload commit
-    Snyk         dev                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        bf08113  09:30     total pull requests                                    1
-    GitHub       dev                    ● Deploy preview #78 running                                                                                               bf08113  09:30     └─ ▸ PR #119 feat(theme): dark mode             2h ago ◀
-    GitHub       dev                    ● CI #814 running                                                                                                          bf08113  09:30
-    Jenkins      dev                    ● dev #7 running                                                                                                           bf08113  09:28
-    OpenShift    dev                    ✓ build shop-api-44 complete in shop-dev                                                                                   bf08113  09:27
-    GitHub       main                   ✓ Deploy to shop-prod with a long workflow name #77 passed                                                                 3447db9  09:01
-    Jenkins      main                   ✓ main #42 passed                                                                                                          3447db9  09:00
-    OpenShift    main                   ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                                               64ddc8a  09:00
-    GitHub       docs/readme            ✓ PR #122 merged · docs: rewrite the README for the new cart flow                                                          3447db9  09:00
-    OpenShift    main                   ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                                             64ddc8a  08:59
-    GitHub       main                   ✓ CI #813 passed                                                                                                           3447db9  08:55
-    GitHub       dev                    ○ CI #811 cancelled                                                                                                        e6209dd  08:44
-    Jenkins      dev                    ○ dev #6 aborted                                                                                                           e6209dd  08:43
-    OpenShift    main                   ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                                                                       64ddc8a  08:42
-    OpenShift    main                   ✓ build shop-api-43 complete in shop-dev                                                                                   3447db9  08:40
-    GitHub       dev                    ◀ PR #124 opened · release: dev into main                                                                                  bf08113  08:40
-    GitHub       dev                    ◀ PR #125 opened · release: dev into release/1.x                                                                           bf08113  08:40
-    GitHub       main                   ✗ CI #812 failed                                                                                                           64ddc8a  08:38
-    OpenShift    main                   ! BackOff · pod shop-cache-0 in shop-test · 3 times                                                                        64ddc8a  08:35
-    Git          main                   docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded                                    3447db9  08:30
-    OpenShift    main                   ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                                                         64ddc8a  08:30
-    OpenShift    main                   ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                                              64ddc8a  08:20
-    GitHub       docs/readme            ◀ PR #122 opened · docs: rewrite the README for the new cart flow                                                          3447db9  07:30
-    Jenkins      main                   ✗ main #41 failed                                                                                                          64ddc8a  06:45
-    GitHub       feature/dark-mode      ◀ PR #119 opened · feat(theme): dark mode                                                                                  69ddc1f  06:30
-    OpenShift    main                   ! BuildFailed · build shop-api-41 in shop-dev                                                                              64ddc8a  06:15
-    OpenShift    main                   ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                                                64ddc8a  06:12
-    GitHub       experiment/graph-la…   ○ PR #116 closed · experiment: compare both graph layouts                                                                  1b1b130  05:30
-    GitHub       feature/payments-re…   ✗ CI #815 failed                                                                                                           6adc455  04:31
-    GitHub       feature/payments-re…   ◀ PR #123 opened · feat(payments): retry failed payments with exponential backoff                                          6adc455  04:30
-    Jenkins      feature/payments-re…   ✗ feature/payments-retry-with-a-really-long-branch-name #3 failed                                                          6adc455  03:54
-    OpenShift    main                   ✓ build shop-api-42 complete in shop-dev                                                                                   64ddc8a  03:10
-    OpenShift    main                   ✗ build shop-api-41 failed in shop-dev                                                                                     64ddc8a  02:54
-    OpenShift    main                   ○ build shop-api-39 cancelled in shop-dev                                                                                  64ddc8a  02:49
-    Git          main                   feat(payments): retry failed payments with exponential backoff, and a subject long enough to need cutting                  64ddc8a  02:30
-   ──────────────────────────────────── Yesterday · Sun, Mar 1 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   perf(cart): cache price lookups                                                                                            917f7b3  13:30
-   ──────────────────────────────────── Sat, Feb 28 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Merge pull request #23 from demo/feature/i18n                                                                              1bb16fb  01:30
-    GitHub       feature/i18n           ✓ PR #23 merged · feat(i18n): German and French checkout                                                                   0166f71  01:30
-   ──────────────────────────────────── Fri, Feb 27 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Merge pull request #9 from demo/feature/search                                                                             fe7db4d  21:30
-    GitHub       feature/search         ✓ PR #9 merged · feat(search): search as you type                                                                          9d1b361  21:30
-    Git          main                   Merge pull request #20 from demo/feature/a11y                                                                              179f8b7  15:30
-    Git          main                   Merge pull request #22 from demo/chore/eslint-9                                                                            0d02d96  11:30
-    Git          main                   Merge pull request #21 from demo/bugfix/cart-badge                                                                         bd35bdd  05:30
-   ──────────────────────────────────── Thu, Feb 26 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    GitHub       feature/i18n           ◀ PR #23 opened · feat(i18n): German and French checkout                                                                   0166f71  09:30
-    Git          main                   Merge branch 'release/1.x'                                                                                                 95f9e6a  03:30
-   ──────────────────────────────────── Wed, Feb 25 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Revert "feat(cart): free shipping over 50"                                                                                 2ca8640  17:30
-    Git          main                   feat(cart): free shipping over 50                                                                                          f0f9926  13:30
-    Git          main                   Merge branch 'import/legacy-scripts'                                                                                       525816f  07:30
-    Git          main                   Merge branches 'deps/lodash', 'deps/axios', 'deps/jest' and 'deps/typescript'                                              82e5a6f  03:30
-   ──────────────────────────────────── Tue, Feb 24 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    Git          main                   Merge pull request #16 from demo/feature/pricing                                                                           3e157f9  13:30
-    Git          main                   Merge pull request #15 from demo/feature/inventory                                                                         455b7cd  11:30
-
-
-
-
-
-
+  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    Show in GitHub
+   Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        3447db9  09:30     Reload commit
+   Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                                                        bf08113  09:30     total pull requests                                    1
+   GitHub       dev                     ● Deploy preview #78 running                                                                                               bf08113  09:30     └─ ▸ PR #119 feat(theme): dark mode             2h ago ◀
+   GitHub       dev                     ● CI #814 running                                                                                                          bf08113  09:30
+   Sonar        dev                     ● shop queued                                                                                                              bf08113  09:29
+   Sonar        main                    ● shop running                                                                                                             917f7b3  09:29
+   Jenkins      dev                     ● dev #7 running                                                                                                           bf08113  09:28
+   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                                                                   bf08113  09:27
+   GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                                                                 3447db9  09:01
+   Jenkins      main                    ✓ main #42 passed                                                                                                          3447db9  09:00
+   OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                                                               64ddc8a  09:00
+   GitHub       docs/readme             ✓ PR #122 merged · docs: rewrite the README for the new cart flow                                                          3447db9  09:00
+   OpenShift    main                    ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                                                             64ddc8a  08:59
+   GitHub       main                    ✓ CI #813 passed                                                                                                           3447db9  08:55
+   Sonar        dev                     ✓ shop quality gate passed                                                                                                 e6209dd  08:50
+   GitHub       dev                     ○ CI #811 cancelled                                                                                                        e6209dd  08:44
+   Jenkins      dev                     ○ dev #6 aborted                                                                                                           e6209dd  08:43
+   OpenShift    main                    ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                                                                       64ddc8a  08:42
+   OpenShift    main                    ✓ build shop-api-43 complete in shop-dev                                                                                   3447db9  08:40
+   GitHub       dev                     ◀ PR #124 opened · release: dev into main                                                                                  bf08113  08:40
+   GitHub       dev                     ◀ PR #125 opened · release: dev into release/1.x                                                                           bf08113  08:40
+   GitHub       main                    ✗ CI #812 failed                                                                                                           64ddc8a  08:38
+   OpenShift    main                    ! BackOff · pod shop-cache-0 in shop-test · 3 times                                                                        64ddc8a  08:35
+   Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded                                    3447db9  08:30
+   OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                                                         64ddc8a  08:30
+   OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                                              64ddc8a  08:20
+   Sonar        main                    ✗ shop quality gate failed                                                                                                 64ddc8a  07:55
+   GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                                                          3447db9  07:30
+   Jenkins      main                    ✗ main #41 failed                                                                                                          64ddc8a  06:45
+   GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                                                                  69ddc1f  06:30
+   OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                                                              64ddc8a  06:15
+   OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                                                                64ddc8a  06:12
+   GitHub       experiment/graph-la…    ○ PR #116 closed · experiment: compare both graph layouts                                                                  1b1b130  05:30
+   GitHub       feature/payments-re…    ✗ CI #815 failed                                                                                                           6adc455  04:31
+   GitHub       feature/payments-re…    ◀ PR #123 opened · feat(payments): retry failed payments with exponential backoff                                          6adc455  04:30
+   Sonar        feature/payments-re…    ✓ shop quality gate passed                                                                                                 6adc455  04:00
+   Jenkins      feature/payments-re…    ✗ feature/payments-retry-with-a-really-long-branch-name #3 failed                                                          6adc455  03:54
+   OpenShift    main                    ✓ build shop-api-42 complete in shop-dev                                                                                   64ddc8a  03:10
+   OpenShift    main                    ✗ build shop-api-41 failed in shop-dev                                                                                     64ddc8a  02:54
+   OpenShift    main                    ○ build shop-api-39 cancelled in shop-dev                                                                                  64ddc8a  02:49
+   Git          main                    feat(payments): retry failed payments with exponential backoff, and a subject long enough to need cutting                  64ddc8a  02:30
+  ───────────────────────────────────── Yesterday · Sun, Mar 1 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    perf(cart): cache price lookups                                                                                            917f7b3  13:30
+   Sonar        main                    ✓ shop quality gate passed                                                                                                 3447db9  07:30
+  ───────────────────────────────────── Sat, Feb 28 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Merge pull request #23 from demo/feature/i18n                                                                              1bb16fb  01:30
+   GitHub       feature/i18n            ✓ PR #23 merged · feat(i18n): German and French checkout                                                                   0166f71  01:30
+  ───────────────────────────────────── Fri, Feb 27 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Merge pull request #9 from demo/feature/search                                                                             fe7db4d  21:30
+   GitHub       feature/search          ✓ PR #9 merged · feat(search): search as you type                                                                          9d1b361  21:30
+   Git          main                    Merge pull request #20 from demo/feature/a11y                                                                              179f8b7  15:30
+   Git          main                    Merge pull request #22 from demo/chore/eslint-9                                                                            0d02d96  11:30
+   Git          main                    Merge pull request #21 from demo/bugfix/cart-badge                                                                         bd35bdd  05:30
+  ───────────────────────────────────── Thu, Feb 26 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   GitHub       feature/i18n            ◀ PR #23 opened · feat(i18n): German and French checkout                                                                   0166f71  09:30
+   Git          main                    Merge branch 'release/1.x'                                                                                                 95f9e6a  03:30
+  ───────────────────────────────────── Wed, Feb 25 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Revert "feat(cart): free shipping over 50"                                                                                 2ca8640  17:30
+   Git          main                    feat(cart): free shipping over 50                                                                                          f0f9926  13:30
+   Git          main                    Merge branch 'import/legacy-scripts'                                                                                       525816f  07:30
+   Git          main                    Merge branches 'deps/lodash', 'deps/axios', 'deps/jest' and 'deps/typescript'                                              82e5a6f  03:30
+  ───────────────────────────────────── Tue, Feb 24 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Git          main                    Merge pull request #16 from demo/feature/pricing                                                                           3e157f9  13:30
+   Git          main                    Merge pull request #15 from demo/feature/inventory                                                                         455b7cd  11:30
 
 
 
@@ -296,9 +296,9 @@
 
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                                                        most recent   problems first   problems only
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                                most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                                                     Git   GitHub   Jenkins   OpenShift   Snyk   52 events
+  │   customer-notification-service   shop   shop-web                                                             Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
   │
 
                                                                                                     tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate                         ◀ open  ◀ draft  ✓ merged  ○ closed
@@ -306,7 +306,7 @@
 
 === shot 4: show-in-github (240x100) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                                                                Status         Last run                Actions           Pull requests          Info
+  Graph                         Commit   Description                                                                                                Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █─╮                         bf08113   dev   origin/dev   PR #124   PR #125  feat(api): export request metrics                                    2             running            Reload commit
     │ │                                                                                                                                                                               total pull requests                                    2
@@ -398,7 +398,7 @@
     █ │ │ │ │                   2ca8640  Revert "feat(cart): free shipping over 50"                                                                 ·······        ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                                                                   normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                                           normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                                                         main   86 commits
   │

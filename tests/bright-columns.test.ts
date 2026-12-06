@@ -10,6 +10,10 @@ import { describe, expect, test } from "bun:test";
 import { buildGraph, computeBrightColumns } from "../src/core/git/graph";
 import { assertDefined, findRow, makeCommit, printGraph } from "./test-helpers";
 
+/** Each row's bright columns, as plain arrays: a check of the whole result, not only that a row has some. */
+const brightByRow = (result: ReturnType<typeof computeBrightColumns>) =>
+  Object.fromEntries([...result.vertical].map(([hash, columns]) => [hash, [...columns].sort()]));
+
 describe("computeBrightColumns", () => {
   test("same-column ancestry pair — vertical only, no fanOutHorizontal", () => {
     // Linear chain: a → b → c, all in column 0
@@ -568,10 +572,8 @@ describe("computeBrightColumns", () => {
     const result = computeBrightColumns(ancestrySet, rows);
 
     // c is the last ancestry node and has no first parent → no trailing rows
-    // All three should have vertical entries from the normal seed logic
-    expect(result.vertical.get("a")).toBeDefined();
-    expect(result.vertical.get("b")).toBeDefined();
-    expect(result.vertical.get("c")).toBeDefined();
+    // Each of the three is bright in its own column (0), from the normal seed logic, and nothing else is
+    expect(brightByRow(result)).toEqual({ a: [0], b: [0], c: [0] });
   });
 
   test("a lane above the first ancestry commit is not its ancestry: commits merging it stay dim", () => {
@@ -602,9 +604,8 @@ describe("computeBrightColumns", () => {
     const ancestrySet = new Set(["a", "b"]);
     const result = computeBrightColumns(ancestrySet, rows);
 
-    // Both should have vertical entries from normal seed logic, no leading rows
-    expect(result.vertical.get("a")).toBeDefined();
-    expect(result.vertical.get("b")).toBeDefined();
+    // Both are bright in their column (0) from the normal seed logic, and no row above gets any
+    expect(brightByRow(result)).toEqual({ a: [0], b: [0] });
   });
 
   test("leading rows — no extension when lane is inactive above first ancestry node", () => {
@@ -632,8 +633,9 @@ describe("computeBrightColumns", () => {
     const aRow = findRow(rows, "a");
     const aCol = aRow.nodeColumn;
 
-    // s1 should NOT have aCol brightened — the lane isn't active above a
-    expect(result.vertical.get("s1")?.has(aCol)).toBeFalsy();
+    // s1 gets nothing bright: the lane isn't active above a. a is bright in its column, b in its own
+    expect(aCol).toBe(1);
+    expect(brightByRow(result)).toEqual({ a: [1], b: [0] });
   });
 
   describe("a commit's fan-out lines (its children's lanes joining it, above its own line)", () => {

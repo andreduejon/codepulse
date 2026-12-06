@@ -41,7 +41,7 @@ test("startup error uses the selected custom theme passed to App", async () => {
 test("startup selector and fatal errors respect minimum dimensions and recover after resizing", async () => {
   const modes: (Extract<StartupMode, { kind: "selector" | "error" }> & { message: string })[] = [
     { kind: "selector", message: "Doesn't look like a git repo", knownRepos: [] },
-    { kind: "error", message: "Git is not installed or not on PATH." },
+    { kind: "error", message: "Git is not installed or not on PATH.\nInstall Git, or add it to PATH." },
   ];
   for (const startupMode of modes) {
     const setup = await testRender(() => <App repoPath="/not-a-repo" startupMode={startupMode} />, {
@@ -51,10 +51,12 @@ test("startup selector and fatal errors respect minimum dimensions and recover a
     try {
       await setup.flush();
       expect(setup.captureCharFrame()).toContain("Terminal too small");
-      expect(setup.captureCharFrame()).not.toContain(startupMode.message);
+      // The message one sentence a line, as the screen shows it.
+      const lines = startupMode.message.split("\n");
+      for (const line of lines) expect(setup.captureCharFrame()).not.toContain(line);
       setup.resize(MIN_TERMINAL_WIDTH, MIN_TERMINAL_HEIGHT);
       await setup.flush();
-      expect(setup.captureCharFrame()).toContain(startupMode.message);
+      for (const line of lines) expect(setup.captureCharFrame()).toContain(line);
       expect(setup.captureCharFrame()).not.toContain("Terminal too small");
       setup.resize(MIN_TERMINAL_WIDTH, MIN_TERMINAL_HEIGHT - 1);
       await setup.flush();

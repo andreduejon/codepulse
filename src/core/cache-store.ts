@@ -52,4 +52,9 @@ export interface CacheStorePort {
   setSuspended: (suspended: boolean) => void;
   /** Removes the repositories nothing read for the inactivity time; how many. Startup calls it once. */
   cleanupInactive: () => number;
+  /**
+   * Moves what an older codepulse wrote into the compact layout, a few entries at a time, and gives the file's free
+   * space back; how many entries it moved. Startup calls it once, after `cleanupInactive`.
+   */
+  tidy?: () => Promise<number>;
 }

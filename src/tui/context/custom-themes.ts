@@ -1,8 +1,9 @@
 import { addDebugEvent } from "../../core/debug-events";
-import { type CustomTheme, PROVIDER_THEME_COLORS, type Theme, themes } from "./theme";
+import { DEFAULT_THEME } from "../../core/settings/config";
+import { type CustomTheme, currentThemeId, PROVIDER_THEME_COLORS, type Theme, themes } from "./theme";
 
 type ColorKey = Exclude<keyof Theme, "name">;
-const colorKeys = Object.keys(themes["catppuccin-mocha"]).filter(key => key !== "name") as ColorKey[];
+const colorKeys = Object.keys(themes[DEFAULT_THEME] as Theme).filter(key => key !== "name") as ColorKey[];
 // Unlike $, this end assertion also rejects a trailing newline.
 const validId = /^[a-z0-9]+(?:-[a-z0-9]+)*(?![\s\S])/;
 const validHex = /^#[0-9a-fA-F]{6}(?![\s\S])/;
@@ -25,10 +26,11 @@ function parseTheme(id: string, value: unknown): CustomTheme {
   }
   let base: string | undefined;
   if (Object.hasOwn(value, "base")) {
-    if (typeof value.base !== "string" || !Object.hasOwn(themes, value.base)) {
+    const named = typeof value.base === "string" ? currentThemeId(value.base) : undefined;
+    if (named === undefined || !Object.hasOwn(themes, named)) {
       throw new Error("base must be a predefined theme ID");
     }
-    base = value.base;
+    base = named;
   }
   if (!isObject(value.colors)) throw new Error("colors must be an object");
   const suppliedKeys = Object.keys(value.colors);

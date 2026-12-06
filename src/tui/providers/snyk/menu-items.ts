@@ -51,7 +51,7 @@ export function buildSnykProviderItems(
     {
       kind: "editable",
       label: "New branch",
-      placeholder: "Enter new branch...",
+      placeholder: "Enter new branch…",
       get: () => "",
       set: value => {
         const branch = value.trim();

@@ -35,8 +35,11 @@ export interface ProviderDefinition<Adapters = unknown, Settings extends Setting
   messages?: Readonly<Record<string, unknown>>;
   /** Its settings: their defaults, how they are read from the file, what a backfill writes. */
   settings: ProviderSettingsDefinition<Settings>;
-  /** The Dashboard events it stored for an app (finished runs, builds, scans), read through its adapters. */
-  storedEvents?(adapters: Adapters, app: string): Promise<DashboardEvent[]>;
+  /**
+   * The Dashboard events it stored for an app (finished runs, builds, scans), read through its adapters. `settings`:
+   * the app's section of it, when known, so what it no longer follows (a project forgotten) stays out.
+   */
+  storedEvents?(adapters: Adapters, app: string, settings?: Partial<Settings>): Promise<DashboardEvent[]>;
   /**
    * Never set: it only carries the adapters' type, so the set hands a provider's adapters back typed
    * (`providers.adapters(githubProvider)`).
@@ -80,8 +83,13 @@ export interface ProviderSet {
   isProvider: (view: string) => boolean;
   /** Whether a provider's tabs show for the uncommitted node too. */
   hasWorkingTree: (view: string) => boolean;
-  /** Each provider's stored Dashboard events for an app: the Dashboard's sources. */
-  storedEvents: () => readonly ((app: string) => Promise<DashboardEvent[]>)[];
+  /**
+   * Each provider's stored Dashboard events for an app: the Dashboard's sources. `sectionOf` gives an app's section of a
+   * provider (by its key), when the caller knows the settings.
+   */
+  storedEvents: (
+    sectionOf?: (app: string, key: string) => unknown,
+  ) => readonly ((app: string) => Promise<DashboardEvent[]>)[];
   /** A provider's adapters, typed by its definition. */
   adapters: <Adapters, Settings extends SettingsSection>(
     definition: ProviderDefinition<Adapters, Settings>,
@@ -131,10 +139,17 @@ export function createProviderSet(entries: readonly ProviderEntry[]): ProviderSe
     },
     isProvider: view => byId.has(view),
     hasWorkingTree: view => get(view)?.workingTree === true,
-    storedEvents: () =>
+    storedEvents: sectionOf =>
       entries.flatMap(({ definition, adapters }) =>
         definition.storedEvents
-          ? [(app: string) => definition.storedEvents?.(adapters, app) ?? Promise.resolve([])]
+          ? [
+              (app: string) =>
+                definition.storedEvents?.(
+                  adapters,
+                  app,
+                  sectionOf?.(app, definition.key) as Partial<SettingsSection> | undefined,
+                ) ?? Promise.resolve([]),
+            ]
           : [],
       ),
     providerOfTab: tab =>

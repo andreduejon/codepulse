@@ -1,7 +1,8 @@
 name: Flake hunt
 
-# Run by hand before a release: the whole suite several times on one runner (Windows ARM64, the slowest, by default),
-# then every test that failed at least once, with how often (scripts/flake-hunt.ts). Before a release it lists none.
+# Run by hand on a release's feature branch before its pull requests (docs/RELEASING.md): the whole suite several
+# times on one runner (Windows ARM64, the slowest, by default), then every test that failed at least once, with how
+# often (scripts/flake-hunt.ts). Before a release it lists none.
 on:
   workflow_dispatch:
     inputs:
@@ -16,7 +17,7 @@ on:
         default: 5
 
 env:
-  BUN_VERSION: "1.4.3"
+  BUN_VERSION: "1.4.5"
 
 permissions:
   contents: read

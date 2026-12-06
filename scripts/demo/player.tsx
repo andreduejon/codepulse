@@ -6,6 +6,7 @@
  */
 import { CliRenderer } from "@opentui/core";
 import { testRender } from "@opentui/solid";
+import { DEFAULT_TOOLTIP_DELAY_MS } from "../../src/core/settings/config";
 import { startupProps } from "../../src/main";
 import App from "../../src/tui/app/app";
 import { themes } from "../../src/tui/context/theme";
@@ -50,8 +51,8 @@ export async function play(config: PlayConfig): Promise<number> {
   const print = (title: string, body: string[]) =>
     process.stdout.write(`=== ${title} (${size.width}x${size.height}) ===\n${body.join("\n")}\n`);
 
-  /** Renders until the screen stops changing, or `limit` passes (a spinner never stops). */
-  const settle = async (limit = SETTLE_MS) => {
+  /** Renders until the screen stops changing for `quiet` ms, or `limit` passes (a spinner never stops). */
+  const settle = async (limit = SETTLE_MS, quiet = quietMs) => {
     const deadline = performance.now() + limit;
     let last = "";
     let since = performance.now();
@@ -62,7 +63,7 @@ export async function play(config: PlayConfig): Promise<number> {
       if (current !== last) {
         last = current;
         since = performance.now();
-      } else if (performance.now() - since >= quietMs) return;
+      } else if (performance.now() - since >= quiet) return;
     }
   };
 
@@ -154,7 +155,8 @@ export async function play(config: PlayConfig): Promise<number> {
       case "hover": {
         const { x, y } = locate(step.target);
         await setup.mockMouse.moveTo(x, y);
-        return settle();
+        // A tooltip opens once the mouse has rested its delay (the demo keeps the default): the screen is still until then.
+        return settle(SETTLE_MS, Math.max(quietMs, DEFAULT_TOOLTIP_DELAY_MS + 100));
       }
       case "scroll": {
         const { x, y } = step.target
@@ -176,6 +178,16 @@ export async function play(config: PlayConfig): Promise<number> {
   };
 
   let code = 0;
+  // The first read of the history can take longer than a quiet screen lasts on a loaded machine (a graph at 0 commits
+  // holds still): the first key then landed in an empty graph. The demo's repositories are never empty, so 0 commits
+  // means not read yet. Screens without the count (the repository selector, setup) don't wait.
+  const firstReadAt = performance.now() + FIRST_SETTLE_MS;
+  const unread = () => !screen().trim() || /\b0 commits\b/.test(screen());
+  await setup.renderOnce();
+  while (unread() && performance.now() < firstReadAt && !setup.renderer.isDestroyed) {
+    await Bun.sleep(50);
+    await setup.renderOnce();
+  }
   await settle(FIRST_SETTLE_MS);
   for (const [index, { source, step }] of steps.entries()) {
     if (setup.renderer.isDestroyed) {

@@ -1,4 +1,6 @@
+# Source runs (`bun run`, scripts, the installer checks without node_modules): OpenTUI's Solid transform.
 preload = ["@opentui/solid/preload"]
 
 [test]
-preload = ["@opentui/solid/preload", "./tests/isolate-home.ts", "./tests/fetch-guard.ts", "./tests/renderer-guard.ts", "./tests/key-presses.ts"]
+# The same transform with its output kept on disk (tests/solid-cache.ts): every test worker would transform the app again.
+preload = ["./tests/solid-cache.ts", "./tests/isolate-home.ts", "./tests/fetch-guard.ts", "./tests/renderer-guard.ts", "./tests/key-presses.ts"]

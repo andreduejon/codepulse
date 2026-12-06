@@ -1,14 +1,22 @@
 /**
  * The demo end to end: `bun run demo --play` on every OS the CI runs. It plays, prints the same screens every run,
  * and leaves nothing behind outside its own folder (which it removes).
+ *
+ * Each play is a process of its own with its own folders, so the tests run at once (`test.concurrent`), at most three
+ * (`--max-concurrency` in the test script). Not on Windows: a process starts slowly there, and three apps beside the
+ * other test workers starved a 4-core runner until a play's wait ran out.
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { waitFor } from "../../src/testing/wait";
+import { END_TO_END_PLAY, keptScreens, screenDifferences, withoutDemoFolder } from "./golden";
 import { parseDemoOptions } from "./options";
 import { buildWorld, installFakeCli } from "./world";
+
+/** The plays at once, except on Windows (see above). */
+const atOnce = process.platform === "win32" ? test : test.concurrent;
 
 const repoRoot = join(import.meta.dir, "..", "..");
 const sandbox = mkdtempSync(join(tmpdir(), "codepulse-demo-test-"));
@@ -71,22 +79,14 @@ function contents(root: string): string[] {
   );
 }
 
-// Each detail is waited for, not expected at once: its row can show a frame before it does (Linux ARM64 did).
-const PLAY = [
-  "j j enter",
-  'tab wait:"CI #812" wait:"attempt 2" shot:actions',
-  "tab wait:Unit wait:aborted shot:jenkins",
-  "esc g tab enter wait:pull9 advance sleep:400 shot:openshift",
-  // A followed log: its lines are dated by their number, so they come out the same every run too.
-  "click:shop-api-7d9f8-r2m4p shot:log",
-].join("\n");
-
 describe("bun run demo --play", () => {
-  test(
-    "plays the steps, prints the same screens every run, and writes nothing outside its folder",
+  atOnce(
+    "plays the steps, prints the screens kept for it (the same every run, on every OS), and writes nothing outside its folder",
     async () => {
       const user = userEnv("same");
-      const first = await demo(["--play", PLAY], user.env);
+      // Once: the kept screens (`bun run demo:golden --update` writes them) are what a second run would compare with.
+      // No fake server delay: the screens are the same, the play only waits less.
+      const first = await demo(["--size", "160x45", "--latency", "0", "--play", END_TO_END_PLAY], user.env);
       played(first);
       expect(first.stderr).not.toContain("error");
       const shots = first.stdout.match(/^=== shot \d+: \w+ \(160x45\) ===$/gm);
@@ -100,18 +100,15 @@ describe("bun run demo --play", () => {
       const openshift = first.stdout.slice(first.stdout.indexOf("=== shot 3"), first.stdout.indexOf("=== shot 4"));
       expect(openshift).toMatch(/shop-api-7d9f8-pull9\s+✗/);
       expect(first.stdout.slice(first.stdout.indexOf("=== shot 4"))).toMatch(/RequestLog/);
-
-      const second = await demo(["--play", PLAY], user.env);
-      played(second);
-      expect(second.stdout).toBe(first.stdout);
+      expect(screenDifferences(keptScreens("end-to-end"), withoutDemoFolder(first.stdout))).toEqual([]);
 
       expect(contents(user.home)).toEqual([]);
       expect(contents(user.temp)).toEqual([]);
     },
-    { timeout: 180_000 },
+    { timeout: 120_000 },
   );
 
-  test(
+  atOnce(
     "a step that fails says which and why, prints the screen, and exits with 1",
     async () => {
       const user = userEnv("fail");
@@ -128,15 +125,16 @@ describe("bun run demo --play", () => {
   );
 
   // Windows has no signals to handle: killing the launcher ends it at once, with nothing left to clean up after it.
-  const signalTest = test.skipIf(process.platform === "win32");
+  const signalTest = process.platform === "win32" ? test.skip : test.concurrent;
 
   signalTest(
     "a signal while the world is built still removes the folder, and the demo exits as stopped",
     async () => {
       const user = userEnv("signal-build");
       const child = spawnDemo(["--play", "shot"], user.env);
-      // Stop it as soon as its folder exists: in the middle of building the repositories.
-      await waitFor(() => contents(user.temp).length > 0);
+      // Stop it as soon as its folder exists: in the middle of building the repositories. A new process starts Bun and
+      // reads the app first: on a loaded macOS Intel runner that took over the default 5 s.
+      await waitFor(() => contents(user.temp).length > 0, { timeoutMs: 60_000, what: "the demo's folder" });
       expect(contents(user.temp).length).toBeGreaterThan(0);
       child.kill("SIGTERM");
       expect(await child.exited).toBe(143);
@@ -167,7 +165,7 @@ describe("bun run demo --play", () => {
     { timeout: 120_000 },
   );
 
-  test("a wrong option or step stops before anything is built", async () => {
+  atOnce("a wrong option or step stops before anything is built", async () => {
     const user = userEnv("wrong");
     const result = await demo(["--play", "details"], user.env);
     expect(result.code).toBe(2);
@@ -176,7 +174,7 @@ describe("bun run demo --play", () => {
   });
 });
 
-test(
+atOnce(
   "on the dashboard, a running build shows as running, and after r it shows as it ended, in its colors",
   async () => {
     const user = userEnv("dashboard-refresh");
@@ -185,6 +183,8 @@ test(
         "--colors",
         "--size",
         "130x30",
+        "--latency",
+        "0",
         "--play",
         'wait:"86 commits" click:Dashboard wait:"CI #814 running" advance r wait:"CI #814 passed" absent:"CI #814 running" shot',
       ],
@@ -192,14 +192,16 @@ test(
     );
     expect(result.stderr).not.toContain("error");
     expect(result.code).toBe(0);
-    // The run's row: its provider GitHub, its mark the passed one. Its badge is coloured only while it is the selected
-    // row, which depends on when the shot is taken, so the provider is matched either way.
-    expect(result.stdout).toMatch(/«[^:»]*: GitHub ».*«success[^:»]*:✓ »(«[^:»]*:)?CI #814 passed/);
+    // The run's row: its provider GitHub, the passed mark, the passed text. The mark is in the success color on the
+    // selected row and muted elsewhere (where the cursor stays after the refresh varies), so either is the row's colors.
+    const row = result.stdout.split("\n").find(line => line.includes("CI #814 passed")) ?? "";
+    expect(row).toMatch(/«[^:»]*: GitHub »/);
+    expect(row).toMatch(/«(success[^:»]*:✓ »|foregroundMuted:✓ CI #814 passed)/);
   },
   { timeout: 120_000 },
 );
 
-test(
+atOnce(
   "the compiled fake CLIs (the Windows way) answer as snyk and npm",
   async () => {
     const bin = join(sandbox, "compiled-bin");
@@ -219,7 +221,7 @@ test(
   { timeout: 120_000 },
 );
 
-test(
+atOnce(
   "--live moves the world on by itself without keeping the app running once it quits",
   async () => {
     const world = buildWorld(parseDemoOptions(["--live", "60"]), Date.now());
@@ -230,7 +232,9 @@ test(
         { cwd: repoRoot, env: world.env, stdout: "pipe", stderr: "pipe" },
       );
       expect(await app.exited).toBe(0);
-      expect(performance.now() - started).toBeLessThan(10_000);
+      // Under `--live 60` a timer kept alive would hold it at least 60 s: well under that, it quit on its own. (Not 10 s:
+      // a loaded Windows ARM64 runner took 14 to start Bun and quit.)
+      expect(performance.now() - started).toBeLessThan(45_000);
     } finally {
       rmSync(world.root, { recursive: true, force: true });
     }

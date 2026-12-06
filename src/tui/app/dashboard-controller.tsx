@@ -217,6 +217,15 @@ export function useDashboardController(opts: {
       });
     });
   });
+  /** A click on an event's branch badge: its Info (the commit and its branches), beside the events or in the dialog. */
+  const openSelectedInfo = () => {
+    const event = dashboard.selected();
+    if (!event) return;
+    // Shown now: the effect above would put the event's own tab back.
+    shownEvent.key = event.id;
+    if (layoutMode() === "compact") setDialog("dashboard-event");
+    focusDashboardTab("info");
+  };
   /** The tab's notices closed with `✕` or `:clear`, by key: a new one (another namespace) shows again. */
   const [dismissedNotices, setDismissedNotices] = createSignal<ReadonlySet<string>>(new Set());
   /** The provider's notice under its tab, as in its view (the namespaces whose events it lacks). */
@@ -453,6 +462,7 @@ export function useDashboardController(opts: {
     dashboardShown,
     dashboardAppName,
     showSelectedInGraph,
+    openSelectedInfo,
     /** Enter on the event list (and a double click on an event). */
     activateDashboard,
     dashboardTabProps,

@@ -37,12 +37,12 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight matching words                       ·······              ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                                tab Sonar · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
 
 
 === shot 2: scanned (200x45) ===
@@ -53,7 +53,7 @@
     │                                                                                                                                         Copy scan as JSON
     │ █                         bf08113   dev   origin/dev  feat(api): export request metrics          C1   H3   M0   L0   just now
     │ │                                                                                                                                       Group by                                      [severity]
-    │ █                         e6209dd  feat(api): add a health endpoint                             ·······              ·······            Enter vulnerability filter...                          5
+    │ █                         e6209dd  feat(api): add a health endpoint                             ·······              ·······            Enter vulnerability filter…                            5
     │ │
     █─╯                         3447db9   v0.42.0   main   +2  docs: rewrite the README for the new…   C1   H3   M0   L0   just now           ▾ CRITICAL                                             1
     │                                                                                                                                         └─ ▸ CVE-2022-23540                                9.1 ●
@@ -84,11 +84,11 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight matching words                       ·······              ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                                   tab Dashboard · enter rescan · esc back · ←/→ switch tab · ↑/↓ navigate           ● upgrade  ● override  ● no fix  ! mature exploit
+                                                                       tab Sonar · enter rescan · esc back · ←/→ switch tab · ↑/↓ navigate           ● upgrade  ● override  ● no fix  ! mature exploit
 
 

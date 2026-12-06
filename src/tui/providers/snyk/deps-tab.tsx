@@ -119,7 +119,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
     const row = navRows()[props.detailCursorIndex() - rowBase()];
     return row?.kind === "dependency" ? Math.max(0, label(row, true).length - labelWidth(row)) : 0;
   });
-  const bannerOffset = useBannerScroll(bannerOverflow);
+  const bannerOffset = useBannerScroll(bannerOverflow, { key: props.detailCursorIndex });
   /** Flat packages per project as the view sees them (scope and filter applied); graphs stay out — they are large. */
   const dependenciesJson = () => {
     const scan = props.scan;
@@ -368,7 +368,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
           selected={cursored(filterIndex())}
           mouseEnabled={props.mouseEnabled}
           rowRef={rowRef("filter")}
-          placeholder="Enter dependency filter..."
+          placeholder="Enter dependency filter…"
         >
           <text flexShrink={0} selectable={false} fg={t().foregroundMuted} wrapMode="none">
             {filtering() ? `${packageTotals().count}/${packageTotals().total}` : packageTotals().total}
@@ -419,7 +419,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
         </Show>
         <Show when={tree().filterIncomplete}>
           <text fg={t().warning} wrapMode="word">
-            {`${tree().matchCount} packages match; matching-path search is incomplete. Narrow the filter.`}
+            {`${tree().matchCount} packages match. Matching-path search is incomplete. Narrow the filter.`}
           </text>
         </Show>
       </Show>

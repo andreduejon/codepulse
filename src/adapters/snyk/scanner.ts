@@ -1,6 +1,6 @@
 import { lstat, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, posix, relative } from "node:path";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { UNCOMMITTED_HASH } from "../../core/git/types";
 import { monotonicNow } from "../../core/monotonic";
@@ -22,6 +22,7 @@ import type {
   SnykScanResult,
 } from "../../core/snyk/types";
 import { type ProviderCacheRegistry, repositoryIdentity } from "../cache/sha-sqlite-cache";
+import { NODE_TOOLS, nodeToolCommand } from "../system/launch";
 import { SnykCache } from "./cache";
 import { PomIndex } from "./maven-managed";
 import { LocalRepositoryPoms, mavenLocalRepository } from "./maven-removable";
@@ -92,41 +93,35 @@ export async function killSnykProcessGroup(pid: number | undefined, signal: Node
   }
 }
 
+/** How long a killed process group may take to be gone before the scan goes on anyway. */
+const SNYK_GROUP_GONE_MS = 1_000;
+
+/**
+ * Until no process of a group is left. A kill is sent, not waited for: a descendant can still run (and write into the
+ * scan's worktree) a few milliseconds after its leader has exited.
+ */
+async function processGroupGone(pid: number | undefined): Promise<void> {
+  if (!pid || process.platform === "win32") return;
+  const deadline = performance.now() + SNYK_GROUP_GONE_MS;
+  while (performance.now() < deadline) {
+    try {
+      process.kill(-pid, 0);
+    } catch {
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+}
+
 async function snykSpawnCommand(command: string[], options: Parameters<SnykCommandRunner>[1]): Promise<string[]> {
   if (process.platform === "win32" && command[0] === "bun") {
     const executable = Bun.which("bun.exe", { cwd: options.cwd, PATH: options.env?.PATH });
     if (!executable) throw new Error("Bun executable not found on PATH. Install Bun to scan bun.lock.");
     return [executable, ...command.slice(1)];
   }
-  if (process.platform !== "win32" || command[0] !== "snyk") return command;
-  const executable =
-    Bun.which("snyk.exe", { cwd: options.cwd, PATH: options.env?.PATH }) ??
-    Bun.which("snyk.cmd", { cwd: options.cwd, PATH: options.env?.PATH }) ??
-    Bun.which("snyk", { cwd: options.cwd, PATH: options.env?.PATH });
-  if (!executable) return command;
-  if (!/\.cmd$/i.test(executable)) return [executable, ...command.slice(1)];
-
-  // Resolve known npm/Yarn shim layouts directly rather than interpolating arguments through cmd.exe.
-  const binDirectory = dirname(executable);
-  for (const packagePath of [
-    join(binDirectory, "node_modules", "snyk", "package.json"),
-    join(binDirectory, "..", "snyk", "package.json"),
-    join(binDirectory, "..", "Data", "global", "node_modules", "snyk", "package.json"),
-  ]) {
-    let metadata: { bin?: string | { snyk?: string } };
-    try {
-      metadata = JSON.parse(await readFile(packagePath, "utf8"));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw error;
-    }
-    const entry = typeof metadata.bin === "string" ? metadata.bin : metadata.bin?.snyk;
-    const node =
-      Bun.which(join(binDirectory, "node.exe")) ?? Bun.which("node.exe", { cwd: options.cwd, PATH: options.env?.PATH });
-    if (!entry || !node) throw new Error("Unable to resolve the Snyk npm entrypoint or Node.js runtime.");
-    return [node, resolve(dirname(packagePath), entry), ...command.slice(1)];
-  }
-  throw new Error("Unable to resolve the Snyk npm entrypoint for snyk.cmd.");
+  // The Snyk CLI, and pnpm or npm for the override hints: a `.cmd` shim through its Node, never through cmd.exe.
+  if (process.platform !== "win32" || !NODE_TOOLS.has(command[0] ?? "")) return command;
+  return nodeToolCommand(command, name => Bun.which(name, { cwd: options.cwd, PATH: options.env?.PATH }));
 }
 
 function outputError(stdout: string, stderr: string | undefined): string {
@@ -214,6 +209,8 @@ export const runSnykCommand: SnykCommandRunner = async (command, options) => {
         child.kill("SIGKILL");
       }
       await child.exited;
+      // Its descendants too, before the worktree they run in is removed.
+      if (isolateGroup) await processGroupGone(child.pid);
     })();
     return cleanup;
   };

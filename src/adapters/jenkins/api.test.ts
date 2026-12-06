@@ -18,6 +18,7 @@ import {
   mapStatus,
   normalizeJenkinsJobUrl,
   resolveJenkinsJobs,
+  settledNumber,
 } from "./api";
 
 // ---------------------------------------------------------------------------
@@ -1329,4 +1330,15 @@ describe("Jenkins test reports", () => {
       expect(calls.some(url => url.includes("/testReport/"))).toBe(false);
     });
   });
+});
+
+test("a job's last build as a probe compares it: finished by its number, never built as 0, else unknown", () => {
+  expect(settledNumber({ number: 5 })).toBe(5);
+  // Still building: listed again next time.
+  expect(settledNumber({ number: 6, building: true })).toBeNull();
+  // Never built: a known state, skipped until its first build.
+  expect(settledNumber(null)).toBe(0);
+  // A listing without the field says nothing: the job is read.
+  expect(settledNumber(undefined)).toBeNull();
+  expect(settledNumber({})).toBeNull();
 });

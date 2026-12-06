@@ -191,6 +191,7 @@ export function createAppState(
   const [autoRefreshInterval, setAutoRefreshInterval] = createSignal(
     initialAutoRefreshInterval ?? DEFAULT_AUTO_REFRESH_INTERVAL,
   );
+  const [terminalFocused, setTerminalFocused] = createSignal(true);
   const [autoFetchInterval, setAutoFetchInterval] = createSignal(
     initialAutoFetchInterval ?? DEFAULT_AUTO_FETCH_INTERVAL,
   );
@@ -303,6 +304,7 @@ export function createAppState(
     graphLaneLimit,
     maxCount,
     autoRefreshInterval,
+    terminalFocused,
     autoFetchInterval,
     detailFocused: () => shownDetail().state.detailFocused(),
     detailCursorIndex: () => shownDetail().state.detailCursorIndex(),
@@ -363,6 +365,7 @@ export function createAppState(
     setGraphLaneLimit,
     setMaxCount,
     setAutoRefreshInterval,
+    setTerminalFocused,
     setAutoFetchInterval,
     setLastFetchTime,
     setFetching,

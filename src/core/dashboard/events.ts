@@ -31,6 +31,8 @@ export interface DashboardEvent {
   partial?: boolean;
   /** A warning (OpenShift's): not how something ended, but a problem all the same. */
   warning?: boolean;
+  /** Still to start (a scan waiting in a queue), not running yet: its provider marks it apart from a running one. */
+  waiting?: boolean;
   /** What happened, without the commit (shown beside it). */
   text: string;
   /** The branch it happened on: the provider's own (GitHub), else the one Git finds holding the commit. */
@@ -94,6 +96,8 @@ export function runEvents<T extends { id: string | number; updatedAt: string; he
   runs: readonly T[],
   describe: (run: T) => {
     status: StatusCategory;
+    /** Still to start: see `DashboardEvent.waiting`. */
+    waiting?: boolean;
     text: string;
     url?: string;
     branch?: string;
@@ -124,9 +128,12 @@ export interface DashboardRowOptions {
 const DAY = 86_400_000;
 const localOffset = (time: number) => -new Date(time).getTimezoneOffset() * 60_000;
 
-/** What needs someone: a failure, a warning, or something still running. */
+/**
+ * What needs someone: a failure, a warning, or something still running. A scan still waiting its turn in a queue
+ * (hours in Sonar's) needs nobody yet: it is muted as the rest, and a problem once it runs.
+ */
 export const isDashboardProblem = (event: DashboardEvent): boolean =>
-  event.status === "fail" || event.status === "running" || event.warning === true;
+  event.status === "fail" || (event.status === "running" && !event.waiting) || event.warning === true;
 
 /** The rows of the dashboard: each day's events newest first (its problems first, when asked), under its date. */
 export function dashboardRows(events: readonly DashboardEvent[], options: DashboardRowOptions = {}): DashboardRow[] {

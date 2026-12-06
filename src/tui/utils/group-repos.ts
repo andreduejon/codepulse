@@ -1,5 +1,16 @@
-import { basename } from "node:path";
+import { basename, posix, win32 } from "node:path";
 import type { KnownRepoInfo } from "../../core/settings/config";
+
+/**
+ * Whether two paths name one repository folder. On Windows, Git names the open one `C:/code/shop` while the
+ * configuration has `C:\code\shop`, and a letter's case doesn't matter there: compared as strings, the open project
+ * would show twice in its group and the arrows would lose it.
+ */
+export function isSameRepo(a: string, b: string, platform: NodeJS.Platform = process.platform): boolean {
+  if (a === b) return true;
+  if (platform !== "win32") return posix.resolve(a) === posix.resolve(b);
+  return win32.resolve(a).toLowerCase() === win32.resolve(b).toLowerCase();
+}
 
 export function repoDisplayName(repo: KnownRepoInfo): string {
   return repo.appName?.trim() || basename(repo.path);
@@ -9,11 +20,13 @@ export function groupMembersForRepo(
   repos: KnownRepoInfo[],
   currentPath: string,
   currentRepoInfo?: Pick<KnownRepoInfo, "group" | "appName">,
+  platform: NodeJS.Platform = process.platform,
 ): KnownRepoInfo[] {
-  const current = repos.find(repo => repo.path === currentPath) ?? { path: currentPath, ...currentRepoInfo };
+  const known = repos.find(repo => isSameRepo(repo.path, currentPath, platform));
+  const current = known ?? { path: currentPath, ...currentRepoInfo };
   const group = current?.group?.trim();
   if (!group) return [];
-  const withCurrent = repos.some(repo => repo.path === currentPath) ? repos : [...repos, current];
+  const withCurrent = known ? repos : [...repos, current];
   return withCurrent
     .filter(repo => repo.group?.trim() === group)
     .sort((a, b) => repoDisplayName(a).localeCompare(repoDisplayName(b)));
@@ -24,10 +37,11 @@ export function nextGroupRepoPath(
   currentPath: string,
   direction: 1 | -1,
   currentRepoInfo?: Pick<KnownRepoInfo, "group" | "appName">,
+  platform: NodeJS.Platform = process.platform,
 ): string | null {
-  const members = groupMembersForRepo(repos, currentPath, currentRepoInfo);
+  const members = groupMembersForRepo(repos, currentPath, currentRepoInfo, platform);
   if (members.length < 2) return null;
-  const idx = members.findIndex(repo => repo.path === currentPath);
+  const idx = members.findIndex(repo => isSameRepo(repo.path, currentPath, platform));
   if (idx < 0) return null;
   const nextIdx = idx + direction;
   if (nextIdx < 0 || nextIdx >= members.length) return null;
