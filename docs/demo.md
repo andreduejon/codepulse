@@ -71,7 +71,7 @@ Steps are separated by spaces or new lines. Quote text with spaces: `wait:"full 
 | `shot` / `shot:NAME` | Prints the screen. Without any shot, the play prints the last screen. |
 | `size:WxH` | Resizes, for minimum widths and compact layouts. |
 | `advance` | Moves the world to its next phase. |
-| `later:8d` / `later:3h` / `later:30m` | Moves the clock on at once, without waiting: what an age says days later (an old Snyk scan). What the app draws next reads the new time. |
+| `later:8d` / `later:3h` / `later:30m` | Moves the clock on at once, without waiting: what an age says days later (a stale Snyk scan). What the app draws next reads the new time. |
 | `click:TEXT` / `click:TEXT#2` / `click:X,Y` | Clicks the middle of the first (or second, up to the 1000th) place the text shows, or a cell (from `0,0`). A `#` inside quotes is part of the text: `click:"CI #812"`. |
 | `dblclick:TEXT` | Double-clicks it: two clicks at once, as `click:` points at it. Two `click:` steps are never one, as each step waits for the screen to settle. |
 | `hover:TEXT` | Moves the mouse over the text. |

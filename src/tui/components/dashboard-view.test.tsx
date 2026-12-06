@@ -891,7 +891,14 @@ test("an event its provider calls too old to trust (an old scan) shows its time 
           <DashboardView
             dashboard={dashboard}
             now={() => NOW}
-            oldEventTip={(event, now) => (event.id === "old" && now === NOW ? "Scanned long ago" : null)}
+            staleEventTip={(event, now) =>
+              event.id === "old" && now === NOW
+                ? {
+                    text: "Scanned long ago\n\nRescan commit.",
+                    marked: { part: "long ago", color: theme => theme.warning },
+                  }
+                : null
+            }
           />
         </HoverTipHost>
       </ThemeContext.Provider>
@@ -915,7 +922,14 @@ test("an event its provider calls too old to trust (an old scan) shows its time 
     expect(fg(recent)).not.toEqual(RGBA.fromHex(theme.warning));
     await setup.mockMouse.moveTo(old.x + 1, old.row);
     await settle(setup);
-    expect(setup.captureCharFrame()).toContain("Scanned long ago");
+    // Its own tooltip, a blank line between its parts, the age in the warning colour as on the row.
+    const frame = setup.captureCharFrame().split("\n");
+    const tip = frame.findIndex(line => line.includes("Scanned long ago"));
+    expect(frame[tip + 1]).toMatch(/│\s+│/);
+    expect(frame[tip + 2]).toContain("Rescan commit.");
+    const span = setup.captureSpans().lines[tip]?.spans.find(each => each.text.includes("long ago"));
+    expect(span?.text).toBe("long ago");
+    expect(span?.fg).toEqual(RGBA.fromHex(theme.warning));
   } finally {
     await setup.dispose();
   }

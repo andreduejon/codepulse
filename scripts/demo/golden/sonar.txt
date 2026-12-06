@@ -299,7 +299,7 @@
     █─╮                         1bb16fb  Merge pull request #23      Last scan                                      0s ago
     │ │                                                              Token                                      SNYK_TOKEN        ✓
     │ █                         0166f71  feat(i18n): add French      Cache count                                     [200]
-    │ │                                                              Old scan after                               [7 days]
+    │ │                                                              Stale after                                  [7 days]
     │ █─╮                       5245790  Merge branch 'main' int     New branch                          Enter new branch…
     │ │ │                                                            · main
     │ █ │                       484821c  feat(i18n): add German      · dev

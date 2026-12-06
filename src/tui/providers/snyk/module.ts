@@ -1,8 +1,8 @@
 /** Snyk as a provider module: it scans branch tips on its own, so it has nothing to fetch again on Reload. */
 
 import { snykProvider } from "../../../core/snyk/definition";
-import { isOldSnykScan } from "../../../core/snyk/old-scans";
 import { snykRequirements } from "../../../core/snyk/requirements";
+import { isStaleSnykScan } from "../../../core/snyk/stale-scans";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import type { TabNotice } from "../../app/app-tab-notice";
 import { severityColor } from "../../utils/severity";
@@ -46,7 +46,7 @@ export const snykModule = providerModule({
       getCommitData: snyk.getCommitData,
       invalidate: snyk.invalidate,
       detailSource,
-      graphColumns: snykGraphColumns(snyk, () => settings().oldScanAfterDays),
+      graphColumns: snykGraphColumns(snyk, () => settings().staleAfterDays),
       // A scan that failed in another view must not pass silently.
       backgroundError: () => {
         const message = snyk.backgroundError();
@@ -56,8 +56,8 @@ export const snykModule = providerModule({
       // Its tab shows the event's scan: read it from the cache when the graph holds it not.
       onDashboardSelect: event => void snyk.readCachedScan(event.sha),
       // A scan older than the setting: its time in the warning colour, as in the Snyk view.
-      oldEventTip: (event, now) =>
-        isOldSnykScan(event.time, now, settings().oldScanAfterDays) ? snykScanTimeTip(event.time, now, true) : null,
+      staleEventTip: (event, now) =>
+        isStaleSnykScan(event.time, now, settings().staleAfterDays) ? snykScanTimeTip(event.time, now, true) : null,
     };
   },
   colors: theme => ({ bg: theme.snykBg, fg: theme.snykFg }),

@@ -56,7 +56,7 @@ function harness(view = "snyk") {
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: 50,
-      oldScanAfterDays: 7,
+      staleAfterDays: 7,
     }),
     hasToken: () => true,
     scan: scan as unknown as SnykServicePorts["scan"],

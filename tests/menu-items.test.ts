@@ -400,7 +400,7 @@ describe("buildSnykProviderItems", () => {
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: 200,
-      oldScanAfterDays: 7,
+      staleAfterDays: 7,
     };
     let changed = cfg;
     let persisted = cfg;
@@ -431,7 +431,7 @@ describe("buildSnykProviderItems", () => {
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: 200,
-      oldScanAfterDays: 7,
+      staleAfterDays: 7,
     };
     let persisted = cfg;
     const items = buildSnykProviderItems(
@@ -442,12 +442,12 @@ describe("buildSnykProviderItems", () => {
         persisted = next;
       },
     );
-    const oldAfter = items.find(item => item.kind === "cycle" && item.label === "Old scan after");
-    if (oldAfter?.kind !== "cycle") throw new Error("expected the old scan row");
-    expect(oldAfter.get()).toBe("7 days");
-    expect(oldAfter.options).toEqual(["1 day", "3 days", "5 days", "7 days", "10 days", "14 days"]);
-    oldAfter.set("1 day");
-    expect(persisted.oldScanAfterDays).toBe(1);
+    const staleAfter = items.find(item => item.kind === "cycle" && item.label === "Stale after");
+    if (staleAfter?.kind !== "cycle") throw new Error("expected the Stale after row");
+    expect(staleAfter.get()).toBe("7 days");
+    expect(staleAfter.options).toEqual(["1 day", "3 days", "5 days", "7 days", "10 days", "14 days"]);
+    staleAfter.set("1 day");
+    expect(persisted.staleAfterDays).toBe(1);
   });
 });
 
@@ -502,7 +502,7 @@ describe("provider menu consistency", () => {
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
     maxCachedScans: 200,
-    oldScanAfterDays: 7,
+    staleAfterDays: 7,
   };
   const editable = (items: ReturnType<typeof buildGitHubProviderItems>, label: string) => {
     const item = items.find(entry => entry.kind === "editable" && entry.label === label);

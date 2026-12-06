@@ -1,9 +1,9 @@
 import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
 import { SNYK_ID } from "../../../core/snyk/id";
-import { isOldSnykScan } from "../../../core/snyk/old-scans";
+import { isStaleSnykScan } from "../../../core/snyk/stale-scans";
 import type { SnykScanResult, SnykSeverity } from "../../../core/snyk/types";
-import { useHoverTip } from "../../components/hover-tip";
+import { type HoverTipContent, useHoverTip } from "../../components/hover-tip";
 import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
@@ -23,19 +23,23 @@ export interface SnykGraphColumnProps {
   /** The tab a click on the counts opens (the columns' `opens`). */
   opens?: () => string | undefined;
   /** A scan older than this many days shows its age in the warning colour (Menu → Providers → Snyk). */
-  oldAfterDays?: number;
+  staleAfterDays?: number;
   now?: () => number;
 }
 
 /**
- * What a scan's time says under the mouse: when it ran, and for an old one that its counts may be out of date. Also
- * the Dashboard's, for a scan event.
+ * What a scan's time says under the mouse: when it ran, and for a stale one, after a blank line, that its counts may be
+ * out of date. Its age and date in the warning colour, as on its row. Also the Dashboard's, for a scan event.
  */
-export function snykScanTimeTip(scannedAt: string | number, now: number, old: boolean): string {
+export function snykScanTimeTip(scannedAt: string | number, now: number, stale: boolean): HoverTipContent {
   const when = formatDateTime(scannedAt);
-  if (!old) return when;
+  if (!stale) return { text: when };
   const days = Math.floor((now - new Date(scannedAt).getTime()) / 86_400_000);
-  return `Scanned ${days} ${days === 1 ? "day" : "days"} ago, ${when}. New vulnerabilities may have been published since. Rescan commit in its details.`;
+  const age = `${days} ${days === 1 ? "day" : "days"} ago, ${when}`;
+  return {
+    text: `Scanned ${age}\n\nNew vulnerabilities may have been published since last scan. Rescan commit.`,
+    marked: { part: age, color: theme => theme.warning },
+  };
 }
 
 const SEVERITIES: { severity: SnykSeverity; label: string }[] = [
@@ -106,17 +110,17 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
   const label = () => (props.scanning ? BUSY.scanning : snykScanLabel(props.scan));
   const hoverTip = useHoverTip();
   const partial = () => !props.scanning && !!props.scan?.partial;
-  const old = () => {
+  const stale = () => {
     const scan = props.scan;
     return (
       !props.scanning &&
       !!scan &&
-      props.oldAfterDays !== undefined &&
-      isOldSnykScan(scan.scannedAt, (props.now ?? Date.now)(), props.oldAfterDays)
+      props.staleAfterDays !== undefined &&
+      isStaleSnykScan(scan.scannedAt, (props.now ?? Date.now)(), props.staleAfterDays)
     );
   };
-  // An old scan's age in the warning colour, as its partial `?`: the counts beside it may be fewer than today's.
-  const fg = () => (old() && !props.dimmed ? t().warning : providerTextColor(t(), props.active, props.dimmed));
+  // A stale scan's age in the warning colour, as its partial `?`: the counts beside it may be fewer than today's.
+  const fg = () => (stale() && !props.dimmed ? t().warning : providerTextColor(t(), props.active, props.dimmed));
 
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
@@ -130,7 +134,7 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
         onMouseOver={(event: MouseEvent) =>
           hoverTip(
             event.target,
-            props.scan ? { text: snykScanTimeTip(props.scan.scannedAt, (props.now ?? Date.now)(), old()) } : null,
+            props.scan ? snykScanTimeTip(props.scan.scannedAt, (props.now ?? Date.now)(), stale()) : null,
           )
         }
         onMouseOut={() => hoverTip(null)}
@@ -172,7 +176,7 @@ export function snykGraphColumns(
     isScanning: (sha: string) => boolean;
   },
   /** The setting: how many days a scan stays recent. */
-  oldAfterDays?: () => number,
+  staleAfterDays?: () => number,
 ): ProviderGraphColumns {
   return {
     widths: cachedWidths(badges => ({ first: severityColumnWidth(badges.values()), second: LAST_SCAN_COL_WIDTH })),
@@ -192,7 +196,7 @@ export function snykGraphColumns(
         <SnykScanColumn
           scan={scans.getCommitData(props.sha)}
           scanning={scans.isScanning(props.sha)}
-          oldAfterDays={oldAfterDays?.()}
+          staleAfterDays={staleAfterDays?.()}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.second}

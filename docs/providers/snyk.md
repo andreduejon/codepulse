@@ -122,11 +122,11 @@ node_modules folder* says the project needs a lockfile: scans run on a clean
 checkout, so `npm install` would not help. Without a reason, Dependencies falls
 back to *Snyk returned no dependency graph*.
 
-### Old scans
+### Stale scans
 
 A scan says what was known when it ran. Snyk publishes new vulnerabilities every
-day, so a scan older than **Old scan after** (Menu → Providers → Snyk: `1`, `3`,
-`5`, `7`, `10` or `14` days, `7` by default, `oldScanAfterDays` in the settings
+day, so a scan older than **Stale after** (Menu → Providers → Snyk: `1`, `3`,
+`5`, `7`, `10` or `14` days, `7` by default, `staleAfterDays` in the settings
 file) shows its scan time in the warning colour, in the Snyk view and on the
 Dashboard. Its counts keep their colours: what it found is still there, and
 there may be more now. Under the mouse, its time says how old it is and that new
@@ -134,7 +134,7 @@ vulnerabilities may have been published since. **Rescan commit** in its details
 scans it again. Nothing is rescanned on its own.
 
 The Dashboard reads 7 days back by default, as long as a scan stays recent by
-default: an old scan shows there with a shorter **Old scan after** or a longer
+default: a stale scan shows there with a shorter **Stale after** or a longer
 Dashboard window.
 
 Snyk Open Source only scans supported manifests and lockfiles. Unsupported ecosystems or lockfiles produce no usable project result. Add a lockfile Snyk supports, then scan again.

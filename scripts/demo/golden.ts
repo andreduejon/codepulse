@@ -391,9 +391,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
-    name: "snyk-old-scans",
+    name: "snyk-stale-scans",
     covers:
-      "a scan older than Old scan after (set to 1 day, 2 days later): its age in the warning colour in the Snyk view " +
+      "a scan older than Stale after (set to 1 day, 2 days later): its age in the warning colour in the Snyk view " +
       "and on the Dashboard, and what it says under the mouse",
     args: [
       ...COMPACT,

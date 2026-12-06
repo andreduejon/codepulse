@@ -12,14 +12,15 @@ import {
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { cellWidth } from "../utils/terminal-text";
 import { BadgeTooltip, type TipBadge, type TitledBadge, TitledBadgeTooltip } from "./badge-tooltip";
-import { anchorOf, newTooltipClock, TextTooltip, type TooltipAnchor } from "./tooltip";
+import { anchorOf, type MarkedPart, newTooltipClock, TextTooltip, type TooltipAnchor } from "./tooltip";
 
 /**
  * What a hovered thing explains: a line of text (wrapped), badges in their colors, or badges and what they stand for;
  * `hint`, muted below, what a click on it opens (`click to open the Info tab`).
  */
+export type { MarkedPart } from "./tooltip";
 export type HoverTipContent = (
-  | { text: string }
+  | { text: string; marked?: MarkedPart }
   | { badges: readonly TipBadge[]; room?: number }
   | { titled: readonly TitledBadge[] }
 ) & { hint?: string };
@@ -77,6 +78,10 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
     const content = shown()?.content;
     return content && "text" in content ? content.text : null;
   };
+  const marked = () => {
+    const content = shown()?.content;
+    return content && "text" in content ? content.marked : undefined;
+  };
   const badges = () => {
     const current = shown();
     return current && "badges" in current.content
@@ -101,6 +106,7 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
       <TextTooltip
         anchor={text() === null ? null : (shown()?.anchor ?? null)}
         text={text() ?? ""}
+        marked={marked()}
         hint={hint()}
         clock={clock}
         onResize={close}

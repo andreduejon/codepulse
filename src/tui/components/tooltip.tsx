@@ -2,6 +2,7 @@ import type { BoxRenderable, Renderable } from "@opentui/core";
 import { Portal, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, Show, untrack } from "solid-js";
 import { monotonicNow } from "../../core/monotonic";
+import type { Theme } from "../context/theme";
 import { useTooltipSettings } from "../context/tooltips";
 import { useT } from "../hooks/use-t";
 import { cellWidth, truncateCells } from "../utils/terminal-text";
@@ -158,10 +159,18 @@ export function Tooltip(
  * screen holds inside the frame and its padding. More lines than the screen holds at its anchor: those that fit, then
  * `and N more lines`. `hint` says, muted below, what a click opens.
  */
+/** A part of a tooltip's text in a colour of its own (a stale scan's age, in the warning colour, as on its row). */
+export interface MarkedPart {
+  part: string;
+  color: (theme: Theme) => string;
+}
+
 export function TextTooltip(
   props: Readonly<{
     anchor: TooltipAnchor | null;
     text: string;
+    /** Drawn in its colour on the line that holds it whole. */
+    marked?: MarkedPart;
     room?: number;
     hint?: string;
     clock?: TooltipClock;
@@ -192,11 +201,23 @@ export function TextTooltip(
     >
       <box flexDirection="column">
         <For each={layout().lines}>
-          {line => (
-            <text fg={t().foreground} wrapMode="none">
-              {line}
-            </text>
-          )}
+          {line => {
+            const marked = props.marked;
+            const at = marked ? line.indexOf(marked.part) : -1;
+            return (
+              <text fg={t().foreground} wrapMode="none">
+                {marked && at >= 0 ? (
+                  <>
+                    {line.slice(0, at)}
+                    <span style={{ fg: marked.color(t()) }}>{marked.part}</span>
+                    {line.slice(at + marked.part.length)}
+                  </>
+                ) : (
+                  line
+                )}
+              </text>
+            );
+          }}
         </For>
       </box>
     </Tooltip>

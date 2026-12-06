@@ -85,7 +85,7 @@ describe("help reference", () => {
         autoRefreshSeconds: 120,
       }),
       buildSnykProviderItems(
-        { enabled: true, tokenEnvVar: "SNYK_TOKEN", autoScanBranches: [], maxCachedScans: 200, oldScanAfterDays: 7 },
+        { enabled: true, tokenEnvVar: "SNYK_TOKEN", autoScanBranches: [], maxCachedScans: 200, staleAfterDays: 7 },
         () => [],
       ),
     ];

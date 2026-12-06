@@ -13,6 +13,7 @@ import type { Requirement } from "../../core/requirements";
 import type { SettingsSection } from "../../core/settings/provider-section";
 import type { TabNotice } from "../app/app-tab-notice";
 import type { RepoSettings } from "../app/repo-settings";
+import type { HoverTipContent } from "../components/hover-tip";
 import type { AppActions, AppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import type { MergePreview } from "../graph/merge-preview";
@@ -133,10 +134,10 @@ export interface StartedProvider<Instance, DetailSource> {
   /** The Dashboard selected one of its events: it can read what the event's tab will show. */
   onDashboardSelect?: (event: DashboardEvent) => void;
   /**
-   * An event too old to trust as it reads (an old Snyk scan): what its time says under the mouse, drawn in the warning
+   * An event too old to trust as it reads (a stale Snyk scan): what its time says under the mouse, drawn in the warning
    * colour. Null for one that isn't.
    */
-  oldEventTip?: (event: DashboardEvent, now: number) => string | null;
+  staleEventTip?: (event: DashboardEvent, now: number) => HoverTipContent | null;
 }
 
 /** What its rows in Menu → Providers get. */

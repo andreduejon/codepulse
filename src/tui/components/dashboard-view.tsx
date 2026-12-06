@@ -17,7 +17,7 @@ import { hoverFill } from "../utils/hover-fill";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { uiName } from "../utils/ui-name";
 import { DashboardEventText } from "./dashboard-event-text";
-import { useHoverTip } from "./hover-tip";
+import { type HoverTipContent, useHoverTip } from "./hover-tip";
 
 /** Width of the Time column: `09:05` and its padding. */
 const TIME_COL_WIDTH = 7;
@@ -44,8 +44,8 @@ export function DashboardView(
     onBranchClick?: () => void;
     /** A branch's lane in the open repository's graph, for its badge's color; null without one (the accent). */
     branchLane?: (name: string) => number | null;
-    /** An event too old to trust as it reads (an old Snyk scan): its time's tooltip. Its time shows in the warning colour. */
-    oldEventTip?: (event: DashboardEvent, now: number) => string | null;
+    /** An event too old to trust as it reads (a stale Snyk scan): its time's tooltip. Its time shows in the warning colour. */
+    staleEventTip?: (event: DashboardEvent, now: number) => HoverTipContent | null;
   }>,
 ) {
   const isDoubleClick = doubleClicks();
@@ -228,8 +228,8 @@ export function DashboardView(
                       {eventRow => {
                         const colors = () => providerColors(t(), eventRow().event.source, modules);
                         const name = () => ` ${eventSourceName(eventRow().event, modules)} `;
-                        /** Its time's tooltip when its provider calls it too old to trust (an old scan). */
-                        const oldTip = () => props.oldEventTip?.(eventRow().event, (props.now ?? Date.now)()) ?? null;
+                        /** Its time's tooltip when its provider calls it too old to trust (a stale scan). */
+                        const oldTip = () => props.staleEventTip?.(eventRow().event, (props.now ?? Date.now)()) ?? null;
                         return (
                           <>
                             {/* Its tab's badge: in its colour while selected, else a muted word (its text where the badge's is).
@@ -337,12 +337,10 @@ export function DashboardView(
                               {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details give the date to the keyboard. */}
                               <text
                                 wrapMode="none"
-                                // An old scan's time keeps the warning colour on every row, as a problem's mark does.
+                                // A stale scan's time keeps the warning colour on every row, as a problem's mark does.
                                 fg={oldTip() ? t().warning : muted()}
                                 onMouseOver={(event: MouseEvent) =>
-                                  hoverTip(event.target, {
-                                    text: oldTip() ?? formatDateTime(eventRow().event.time),
-                                  })
+                                  hoverTip(event.target, oldTip() ?? { text: formatDateTime(eventRow().event.time) })
                                 }
                                 onMouseOut={() => hoverTip(null)}
                               >
