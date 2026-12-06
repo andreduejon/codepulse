@@ -200,8 +200,12 @@ export function createGitDataService(ports: GitDataPorts) {
 
       const rows = buildGraph(commits);
 
-      // Selection priority: sticky hash > current branch tip > 0
-      const targetIndex = computeTargetIndex(rows, stickyHash);
+      // Selection priority: sticky hash > current branch tip > 0. A quiet load keeps what is selected as it ends: it
+      // took the selection when it began, and the user may have moved since (a refresh read in the background put the
+      // cursor back where it was).
+      const selectedNow = silent ? state.selectedCommit()?.hash : undefined;
+      const keep = selectedNow && rows.some(row => row.commit.hash === selectedNow) ? selectedNow : stickyHash;
+      const targetIndex = computeTargetIndex(rows, keep);
 
       // Batch all signal updates to avoid intermediate reactive cascades
       batch(() => {

@@ -126,6 +126,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- A move made while the graph was read again in the background stays: the
+  cursor went back to the commit selected when the read began.
+
 - With several codepulse windows open, provider results saved at the same
   moment no longer get lost. A cached result read again soon no longer writes
   to the cache.
