@@ -1,22 +1,7 @@
 import { expect, test } from "bun:test";
 import type { SnykFinding, SnykScanResult } from "../../../core/snyk/types";
 import { compareSnykScans, diffSnykScans, findSnykBaseline, snykBaselineNote } from "./scan-diff";
-
-export const finding = (id: string, dependency: string, installedVersion: string, extra: Partial<SnykFinding> = {}) =>
-  ({
-    id,
-    title: `${id} title`,
-    severity: "high",
-    dependency,
-    installedVersion,
-    fixedVersion: null,
-    fixedIn: [],
-    exploit: null,
-    cvssScore: 7.5,
-    project: null,
-    targetFile: "package.json",
-    ...extra,
-  }) as SnykFinding;
+import { finding } from "./test-findings";
 
 test("new findings are the ones the parent did not have; fixed ones the parent had and this commit has not", () => {
   const kept = finding("SNYK-JS-MINIMIST-1", "minimist", "1.2.5");

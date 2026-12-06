@@ -3,7 +3,13 @@
  */
 import { expect, test } from "bun:test";
 import { settle } from "../testing/wait";
-import { FetchLifecycle, type LifecycleProvider, type ProviderFetchArgs } from "./fetch-lifecycle";
+import {
+  FetchLifecycle,
+  FOCUS_STALE_MS,
+  type LifecycleProvider,
+  type ProviderFetchArgs,
+  UNFOCUSED_SLOWDOWN,
+} from "./fetch-lifecycle";
 
 function harness(options: { view?: string; interval?: number; fail?: boolean; hold?: Promise<void> } = {}) {
   const app = {
@@ -12,6 +18,7 @@ function harness(options: { view?: string; interval?: number; fail?: boolean; ho
     rows: [{ commit: { hash: "a".repeat(40) } }],
     interval: options.interval ?? 0,
     suspended: false,
+    unfocused: false,
   };
   let time = 1_000;
   const timers = new Map<number, { run: () => void; ms: number }>();
@@ -45,6 +52,7 @@ function harness(options: { view?: string; interval?: number; fail?: boolean; ho
       repoPath: () => app.repoPath,
       graphRows: () => app.rows,
       autoRefreshInterval: () => app.interval,
+      unfocused: () => app.unfocused,
       suspended: () => app.suspended,
       untracked: fn => fn(),
       now: () => time,
@@ -137,4 +145,83 @@ test("a Reload during a fetch runs after it, and its promise waits until then", 
   await reload;
   expect(reloaded).toBe(true);
   expect(h.calls.map(call => call.kind)).toEqual(["initial", "refresh"]);
+});
+
+test("another window in focus: it polls a quarter as often; back in focus, what is stale fetches at once", async () => {
+  const h = harness({ view: "ci", interval: 120_000 });
+  h.lifecycle.onViewChange();
+  await h.settle();
+  const refreshes = () => h.calls.filter(call => call.kind === "refresh").length;
+  // In focus: every interval.
+  h.later(120_000);
+  await h.settle();
+  expect(refreshes()).toBe(1);
+  // Unfocused: only once the slowdown's time has passed since the last fetch.
+  h.app.unfocused = true;
+  for (let tick = 1; tick < UNFOCUSED_SLOWDOWN; tick++) {
+    h.later(120_000);
+    await h.settle();
+  }
+  expect(refreshes()).toBe(1);
+  h.later(120_000);
+  await h.settle();
+  expect(refreshes()).toBe(2);
+  // Focus back: older than its interval fetches at once (auto refresh would have); a fresh one doesn't.
+  h.later(60_000);
+  h.app.unfocused = false;
+  h.lifecycle.onFocusChange();
+  await h.settle();
+  expect(refreshes()).toBe(2);
+  h.app.unfocused = true;
+  h.lifecycle.onFocusChange();
+  h.later(90_000);
+  h.app.unfocused = false;
+  h.lifecycle.onFocusChange();
+  await h.settle();
+  expect(refreshes()).toBe(3);
+  // Another view: focus back asks nothing.
+  h.app.view = "git";
+  h.later(FOCUS_STALE_MS * 10);
+  h.lifecycle.onFocusChange();
+  await h.settle();
+  expect(refreshes()).toBe(3);
+});
+
+test("focus back during a backoff after failures asks nothing, also on the provider's own tab: it waits as the polling does", async () => {
+  const h = harness({ view: "ci", interval: 120_000 });
+  h.lifecycle.onViewChange();
+  await h.settle();
+  // Then two failures in a row: a backoff of a minute.
+  h.setFail(true);
+  h.later(120_000);
+  await h.settle();
+  h.later(120_000);
+  await h.settle();
+  const asked = h.calls.length;
+  expect(asked).toBe(3);
+  h.later(FOCUS_STALE_MS + 1);
+  h.app.unfocused = true;
+  h.lifecycle.onFocusChange();
+  h.app.unfocused = false;
+  h.lifecycle.onFocusChange();
+  await h.settle();
+  expect(h.calls).toHaveLength(asked);
+});
+
+test("focus back fetches only what auto refresh would have by now: never with it off, not before its interval", async () => {
+  const off = harness({ view: "ci", interval: 0 });
+  off.lifecycle.onViewChange();
+  await off.settle();
+  off.later(10 * 60_000);
+  off.app.unfocused = false;
+  off.lifecycle.onFocusChange();
+  await off.settle();
+  expect(off.calls.filter(call => call.kind === "refresh")).toHaveLength(0);
+  const slow = harness({ view: "ci", interval: 10 * 60_000 });
+  slow.lifecycle.onViewChange();
+  await slow.settle();
+  slow.later(FOCUS_STALE_MS * 2);
+  slow.lifecycle.onFocusChange();
+  await slow.settle();
+  expect(slow.calls.filter(call => call.kind === "refresh")).toHaveLength(0);
 });

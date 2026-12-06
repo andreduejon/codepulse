@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeProviderCaches } from "../src/adapters/cache/sha-sqlite-cache";
 import { createRegistryLookup, RegistryCache } from "../src/adapters/snyk/registry";
 import type { SnykCommandRunner } from "../src/adapters/snyk/scanner";
+import { removeFolder } from "../src/testing/remove-folder";
 
 const roots: string[] = [];
 async function cacheRoot() {
@@ -14,14 +15,18 @@ async function cacheRoot() {
 }
 afterEach(async () => {
   for (const root of roots.splice(0)) {
-    closeProviderCaches(root);
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root, () => closeProviderCaches(root));
   }
 });
 
-function runner(outputs: Record<string, string>) {
+/** pnpm and npm answering `outputs` to `view`; each runs (`--version`) unless named in `broken`. */
+function runner(outputs: Record<string, string>, broken: string[] = []) {
   const calls: string[][] = [];
   const run: SnykCommandRunner = async command => {
+    if (command[1] === "--version") {
+      if (broken.includes(command[0] ?? "")) throw new Error("Unable to resolve the pnpm entrypoint for pnpm.cmd.");
+      return { stdout: "10.12.1\n", exitCode: 0 };
+    }
     calls.push(command);
     const stdout = outputs[command.slice(2, -1).join(" ")];
     return stdout === undefined ? { stdout: "", stderr: "E404", exitCode: 1 } : { stdout, exitCode: 0 };
@@ -102,12 +107,25 @@ describe("registry lookup", () => {
     expect(await make("first", ["3.0.0"])?.versions("shared")).toEqual(["1.0.0"]);
   });
 
-  test("falls back to npm, and skips tools that need a shell", async () => {
+  test("a pnpm on PATH that doesn't run leaves the lookups to npm", async () => {
+    const { run, calls } = runner({ "left-pad versions": JSON.stringify(["1.3.0"]) }, ["pnpm"]);
+    const lookup = createRegistryLookup({
+      runCommand: run,
+      cwd: "/repo",
+      scope: "repo",
+      which: () => "/usr/bin/tool",
+      cache: new RegistryCache(await cacheRoot()),
+    });
+    expect(await lookup?.versions("left-pad")).toEqual(["1.3.0"]);
+    expect(calls.map(command => command[0])).toEqual(["npm"]);
+  });
+
+  test("falls back to npm, and takes a Windows shim (the runner starts it through its Node)", async () => {
     const { run } = runner({});
     const which = (paths: Record<string, string>) => (name: string) => paths[name] ?? null;
     const options = { runCommand: run, cwd: "/repo", scope: "repo", cache: new RegistryCache(await cacheRoot()) };
     expect(createRegistryLookup({ ...options, which: which({ npm: "/usr/bin/npm" }) })).not.toBeNull();
-    expect(createRegistryLookup({ ...options, which: which({ pnpm: "C:\\pnpm.cmd", npm: "C:\\npm.cmd" }) })).toBeNull();
+    expect(createRegistryLookup({ ...options, which: which({ npm: "C:\\nodejs\\npm.cmd" }) })).not.toBeNull();
     expect(createRegistryLookup({ ...options, which: which({}) })).toBeNull();
   });
 });

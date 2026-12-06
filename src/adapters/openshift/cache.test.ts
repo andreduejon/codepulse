@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { decodeBody, encodeBody } from "../cache/frames";
 import { closeProviderCaches, providerCacheDatabase } from "../cache/sha-sqlite-cache";
 import { mergeById, OpenShiftCache, type OpenShiftCacheEntry } from "./cache";
 
@@ -62,8 +63,10 @@ describe("OpenShiftCache", () => {
     await cache.write("/repo", snapshot);
 
     expect(await cache.read("/repo", snapshot.sha)).toEqual({ ...snapshot, sha: snapshot.sha.toLowerCase() });
-    const row = providerCacheDatabase(cache.root).query<{ payload: string }, []>("SELECT payload FROM snapshots").get();
-    const stored = JSON.parse(row?.payload ?? "");
+    const row = providerCacheDatabase(cache.root)
+      .query<{ body: Uint8Array }, []>("SELECT body FROM entry_bodies")
+      .get();
+    const stored = JSON.parse(decodeBody(row?.body) ?? "");
     expect(Object.keys(stored)).toEqual(["sha", "builds"]);
     expect(stored.builds[0].object).toEqual({ kind: "Build", metadata: { name: "build-1" } });
   });
@@ -72,7 +75,9 @@ describe("OpenShiftCache", () => {
     const cache = new OpenShiftCache({ root: await cacheRoot() });
     const sha = "b".repeat(40);
     await cache.write("/repo", entry(sha));
-    providerCacheDatabase(cache.root).query("UPDATE snapshots SET payload = ?").run(JSON.stringify({ sha }));
+    providerCacheDatabase(cache.root)
+      .query("UPDATE entry_bodies SET body = ?")
+      .run(encodeBody(JSON.stringify({ sha })));
 
     expect(await cache.read("/repo", sha)).toBeNull();
     expect(await cache.list("/repo")).toEqual([]);
@@ -85,7 +90,7 @@ describe("OpenShiftCache", () => {
       await cache.write("/repo", entry(sha));
       await cache.writeLog("/repo", sha, "ns", "build-1", "log");
       providerCacheDatabase(cache.root)
-        .query("UPDATE snapshots SET accessed_at = ? WHERE sha = ?")
+        .query("UPDATE entries SET accessed_at = ? WHERE sha = ?")
         .run(1_700_000_000_000 + index * 1_000, sha);
     }
     await cache.read("/repo", shas[0]);

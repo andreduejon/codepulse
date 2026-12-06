@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isSnykScanResult } from "../../core/snyk/parser";
 import type { SnykDependencyGraph, SnykScanResult } from "../../core/snyk/types";
+import { decodeBody, encodeBody } from "../cache/frames";
 import { closeProviderCaches, providerCacheDatabase } from "../cache/sha-sqlite-cache";
 import { SnykCache } from "./cache";
 
@@ -64,9 +65,9 @@ describe("SnykCache", () => {
 
     expect(await cache.read("/repo", scan.sha)).toEqual(scan);
     const stored = providerCacheDatabase(cache.root)
-      .query<{ payload: string }, []>("SELECT payload FROM snapshots")
+      .query<{ body: Uint8Array }, []>("SELECT body FROM entry_bodies")
       .get();
-    expect(Object.keys(JSON.parse(stored?.payload ?? ""))).toEqual([
+    expect(Object.keys(JSON.parse(decodeBody(stored?.body) ?? ""))).toEqual([
       "sha",
       "scannedAt",
       "includesDev",
@@ -125,7 +126,7 @@ describe("SnykCache", () => {
 
     expect(await cache.read("/repo", scan.sha)).toEqual(scan);
     expect(
-      providerCacheDatabase(cache.root).query<{ count: number }, []>("SELECT COUNT(*) AS count FROM snapshots").get()
+      providerCacheDatabase(cache.root).query<{ count: number }, []>("SELECT COUNT(*) AS count FROM entries").get()
         ?.count,
     ).toBe(1);
   });
@@ -139,7 +140,9 @@ describe("SnykCache", () => {
       const old: Record<string, unknown> = { ...scan };
       if (missing !== "dependencyProjects") delete old.includesDev;
       if (missing !== "includesDev") delete old.dependencyProjects;
-      providerCacheDatabase(cache.root).query("UPDATE snapshots SET payload = ?").run(JSON.stringify(old));
+      providerCacheDatabase(cache.root)
+        .query("UPDATE entry_bodies SET body = ?")
+        .run(encodeBody(JSON.stringify(old)));
 
       expect(await cache.read("/repo", scan.sha)).toBeNull();
       expect(await cache.list("/repo")).toEqual([]);
@@ -154,7 +157,9 @@ describe("SnykCache", () => {
     ];
     await cache.write("/repo", scan);
     scan.dependencyProjects[0].graphs[0].nodes[1].deps = ["missing"];
-    providerCacheDatabase(cache.root).query("UPDATE snapshots SET payload = ?").run(JSON.stringify(scan));
+    providerCacheDatabase(cache.root)
+      .query("UPDATE entry_bodies SET body = ?")
+      .run(encodeBody(JSON.stringify(scan)));
 
     await expect(cache.write("/repo", scan)).rejects.toThrow("Cannot cache an invalid Snyk scan result.");
     expect(await cache.read("/repo", scan.sha)).toBeNull();
@@ -165,7 +170,9 @@ describe("SnykCache", () => {
     const cache = new SnykCache({ root: await cacheRoot() });
     const sha = "b".repeat(40);
     await cache.write("/repo", result(sha));
-    providerCacheDatabase(cache.root).query("UPDATE snapshots SET payload = ?").run(JSON.stringify({ sha }));
+    providerCacheDatabase(cache.root)
+      .query("UPDATE entry_bodies SET body = ?")
+      .run(encodeBody(JSON.stringify({ sha })));
 
     expect(await cache.read("/repo", sha)).toBeNull();
     expect(await cache.list("/repo")).toEqual([]);
@@ -177,7 +184,7 @@ describe("SnykCache", () => {
     for (const [index, sha] of shas.entries()) {
       await cache.write("/repo", result(sha));
       providerCacheDatabase(cache.root)
-        .query("UPDATE snapshots SET accessed_at = ? WHERE sha = ?")
+        .query("UPDATE entries SET accessed_at = ? WHERE sha = ?")
         .run(1_700_000_000_000 + index * 1_000, sha);
     }
     await cache.read("/repo", shas[0]);

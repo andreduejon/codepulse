@@ -4,11 +4,11 @@ import type { ProviderDefinition } from "../provider-set";
 import {
   DEFAULT_PROVIDER_CACHE_LIMIT,
   PROVIDER_AUTO_REFRESH_SECONDS,
-  PROVIDER_CACHE_LIMIT_OPTIONS,
   PROVIDER_LIMIT_OPTIONS,
   type ProviderAutoRefreshSeconds,
   type ProviderCacheLimit,
   type ProviderLimit,
+  readProviderCacheLimit,
 } from "../provider-settings";
 import { definedFields, type SettingsSection } from "../settings/provider-section";
 import { GITHUB_BANNER } from "./banner";
@@ -67,7 +67,7 @@ export const githubProvider: ProviderDefinition<GitHubAdapters, GitHubSettings> 
         enabled,
         tokenEnvVar,
         trustedEnterpriseHost,
-        cacheLimit: reader.oneOf("cacheLimit", raw.cacheLimit, PROVIDER_CACHE_LIMIT_OPTIONS),
+        cacheLimit: readProviderCacheLimit(reader, "cacheLimit", raw.cacheLimit),
         fetchDepth: reader.oneOf("fetchDepth", raw.fetchDepth, PROVIDER_LIMIT_OPTIONS),
         autoRefreshSeconds: reader.oneOf("autoRefreshSeconds", raw.autoRefreshSeconds, PROVIDER_AUTO_REFRESH_SECONDS),
       });

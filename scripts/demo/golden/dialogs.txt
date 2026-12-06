@@ -1,6 +1,6 @@
 === shot 1: menu (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -10,7 +10,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f          Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Origin
     │                                                                git@github.com:demo/shop.git
@@ -29,7 +29,7 @@
     │ │ │ █                     9d1b361  fix(search): ignore acc     Inspect cache
     │ │ │ │
     │ │ │ █                     cce93f9  feat(search): search as     Preferences
-    │ │ │ │                                                          Color theme                          Catppuccin Mocha
+    │ │ │ │                                                          Color theme                        Codepulse Original
     │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Start in                                        [Git]
     │ │ │ │ │                                                        Page size                                       [200]
     │ │ │ █ │                   a89a18f  feat(search): highlight     Show all branches                                [on]
@@ -37,7 +37,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank resu
                                                                                          enter copy · ←/→ switch tab · ↑/↓ navigate
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -47,7 +47,7 @@
 
 === shot 2: branches (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -57,7 +57,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f          Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Checked out
     │                                                                 main
@@ -84,7 +84,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank resu
                                                                                      enter collapse · ←/→ switch tab · ↑/↓ navigate
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -94,7 +94,7 @@
 
 === shot 3: providers (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -104,7 +104,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f          Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Dashboard
     │                                                                Enabled                                          [on]
@@ -116,7 +116,7 @@
     │ │ │                                                            Token                                    GITHUB_TOKEN        ✓
     │ █ │                       484821c  feat(i18n): add German      Host                                       github.com        ✓
     │ │ │                                                            Allow host                                       [on]
-    │ █ │                       3ad11a2  feat(i18n): extract the     Cache count                                      [20]
+    │ █ │                       3ad11a2  feat(i18n): extract the     Cache count                                     [200]
     │ │ │                                                            Fetch size                                       [20]
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Auto refresh                                     [2m]
     │ │ │ │
@@ -125,13 +125,13 @@
     │ │ │ █                     cce93f9  feat(search): search as     Last refresh                                   0s ago
     │ │ │ │                                                          Username                                         demo        ✓
     │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Token                                   JENKINS_TOKEN        ✓
-    │ │ │ │ │                                                        Cache count                                      [20]
+    │ │ │ │ │                                                        Cache count                                     [200]
     │ │ │ █ │                   a89a18f  feat(search): highlight     Fetch size                                       [20]
     │ │ │ │ │                                                        Auto refresh                                     [2m]
     │ │ │ █ │                   52defc5  feat(search): rank resu
                                                                                        enter toggle · ←/→ switch tab · ↑/↓ navigate
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -139,9 +139,56 @@
                                                                tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
 
 
-=== shot 4: help (200x45) ===
+=== shot 4: requirements (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
+    │                                                                                                                                         └─ README.md                                    M +35 -2
+    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
+    │
+    █                           3447db9   v0.42.0   main   +2
+    │                                                                Menu                                                 esc close
+    │ █                         6adc455   feature/paym…   origin
+    │ │                                                              ──────────────────────────────────────────────────────────────
+    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
+    │                                                                ──────────────────────────────────────────────────────────────
+    █                           917f7b3  perf(cart): cache price     · shop-prod
+    │
+    █─╮                         1bb16fb  Merge pull request #23      Snyk
+    │ │                                                              Enabled                                          [on]
+    │ █                         0166f71  feat(i18n): add French      Last scan                                      0s ago
+    │ │                                                              Token                                      SNYK_TOKEN        ✓
+    │ █─╮                       5245790  Merge branch 'main' int     Cache count                                     [200]
+    │ │ │                                                            New branch                          Enter new branch…
+    │ █ │                       484821c  feat(i18n): add German      · main
+    │ │ │                                                            · dev
+    │ █ │                       3ad11a2  feat(i18n): extract the
+    │ │ │                                                            Sonar
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Enabled                                          [on]
+    │ │ │ │                                                          Last refresh                                   0s ago
+    │ │ │ █                     9d1b361  fix(search): ignore acc     Server                     https://sonar.demo.invalid        ✓
+    │ │ │ │                                                          Token                                     SONAR_TOKEN        ✓
+    │ │ │ █                     cce93f9  feat(search): search as     Cache count                                     [200]
+    │ │ │ │                                                          Fetch size                                       [20]
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Auto refresh                                     [2m]
+    │ │ │ │ │                                                        New project                        Enter project key…
+    │ │ │ █ │                   a89a18f  feat(search): highlight     · 7_shop:shop-multi-branch-pipeline
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank resu
+                                                                              enter copy · f forget · ←/→ switch tab · ↑/↓ navigate
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
+
+=== shot 5: help (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -151,7 +198,7 @@
     │                                                            Help                                                         esc close
     │ █                         6adc455   feature/paym…   or
     │ │                                                          ──────────────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): ret             General                Commands               Providers
+    █─╯                         64ddc8a  feat(payments): ret              General                Commands              Providers
     │                                                            ──────────────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache p     /                           Open search mode
     │                                                            :                           Open command mode
@@ -176,9 +223,9 @@
     │ │ │ █ │                   a89a18f  feat(search): highl
     │ │ │ │ │                                                    Dashboard
     │ │ │ █ │                   52defc5  feat(search): rank
-                                                                 codepulse v0.22.0                          ←/→ switch tab · ↑/↓ scroll
+                                                                 codepulse v0.23.0                          ←/→ switch tab · ↑/↓ scroll
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -186,9 +233,9 @@
                                                                tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
 
 
-=== shot 5: theme (200x45) ===
+=== shot 6: theme (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -198,8 +245,8 @@
     │                                                                Color theme                                          esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              Predefined
-    █─╯                         64ddc8a  feat(payments): retry f     OpenCode Original
-    │                                                                Catppuccin Mocha                                             ✓
+    █─╯                         64ddc8a  feat(payments): retry f     Codepulse Original                                           ✓
+    │                                                                Catppuccin Mocha
     █                           917f7b3  perf(cart): cache price     Tokyo Night
     │                                                                Dracula
     █─╮                         1bb16fb  Merge pull request #23      Nord
@@ -225,7 +272,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank resu
 
   │                                                                                         enter select · ↑/↓ navigate · d details
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   So
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -233,9 +280,9 @@
                                                                tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
 
 
-=== shot 6: closed (200x45) ===
+=== shot 7: closed (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -272,7 +319,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           Mei Chen       20. Feb 13:30
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │

@@ -1,6 +1,6 @@
 === shot 1: left-on-actions (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests          Info
+  Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    2             running            Reload commit
     │                                                                                                                                         total workflow runs                                    2
@@ -37,7 +37,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -47,7 +47,7 @@
 
 === shot 2: back (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests          Info
+  Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █─╮                         bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    2             running            Reload commit
     │ │                                                                                                                                       total pull requests                                    2
@@ -84,7 +84,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -94,7 +94,7 @@
 
 === shot 3: run-back (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests          Info
+  Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    2             running            Reload commit
     │                                                                                                                                         total workflow runs                                    2
@@ -131,7 +131,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │

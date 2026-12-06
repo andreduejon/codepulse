@@ -1,7 +1,8 @@
 import type { OpenShiftCacheLimit } from "../../core/openshift/types";
+import { DEFAULT_PROVIDER_CACHE_LIMIT } from "../../core/provider-settings";
 import { type CacheLocation, DEFAULT_PROVIDER_CACHE_ROOT, ShaSqliteCache } from "../cache/sha-sqlite-cache";
 
-export const DEFAULT_OPENSHIFT_CACHE_LIMIT: OpenShiftCacheLimit = 20;
+export const DEFAULT_OPENSHIFT_CACHE_LIMIT: OpenShiftCacheLimit = DEFAULT_PROVIDER_CACHE_LIMIT;
 export const DEFAULT_OPENSHIFT_CACHE_ROOT = DEFAULT_PROVIDER_CACHE_ROOT;
 
 export {

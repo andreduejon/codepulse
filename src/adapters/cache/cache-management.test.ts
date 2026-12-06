@@ -11,6 +11,7 @@ import {
   resetAllCacheTimers,
   resetRepositoryCacheTimer,
 } from "./cache-management";
+import { encodeBody } from "./frames";
 import {
   closeProviderCaches,
   providerCacheDatabase,
@@ -47,7 +48,7 @@ async function seed(path: string, repoPath: string, provider: string, accessedAt
   await disk.writeLog(repoPath, sha, "job", "雪 log");
   const { hash } = await repositoryIdentity(repoPath);
   providerCacheDatabase(path)
-    .query("UPDATE snapshots SET accessed_at = ? WHERE repo_hash = ? AND provider = ? AND sha = ?")
+    .query("UPDATE entries SET accessed_at = ? WHERE repo_hash = ? AND provider = ? AND sha = ?")
     .run(accessedAt, hash, provider, sha);
   return { disk, hash };
 }
@@ -82,18 +83,7 @@ describe("provider cache management", () => {
     await seed(path, "/repo-a", "jenkins", NOW - DAY);
     await seed(path, "/repo-b", "github-actions", NOW - 2 * DAY);
     const db = providerCacheDatabase(path);
-    const id = db
-      .query<{ id: number }, [string, string]>(
-        "SELECT id FROM snapshots WHERE repo_hash = ? AND provider = ? ORDER BY sha",
-      )
-      .get(first.hash, "github-actions")?.id;
-    if (id === undefined) throw new Error("Missing test snapshot");
-    const response = JSON.stringify({ result: "雪" });
-    db.query("INSERT INTO artifacts (snapshot_id, kind, artifact_key, content) VALUES (?, 'json', 'response', ?)").run(
-      id,
-      response,
-    );
-    const before = db.query("SELECT id, accessed_at, cleanup_reset_at FROM snapshots ORDER BY id").all();
+    const before = db.query("SELECT id, accessed_at, cleanup_reset_at FROM entries ORDER BY id").all();
     const summary = getProviderCacheSummary(path);
     expect(summary.groups.map(group => [group.repoHash, group.provider])).toEqual([
       [first.hash, "github-actions"],
@@ -102,17 +92,18 @@ describe("provider cache management", () => {
     ]);
     const github = summary.groups[0];
     expect(github.snapshotCount).toBe(2);
-    expect(github.payloadBytes).toBe(Buffer.byteLength(JSON.stringify({ sha: SHA, value: "雪 'cache'" })) * 2);
-    expect(github.artifactCount).toBe(3);
+    // As stored: a frame of 8 bytes before each (texts this short aren't compressed).
+    expect(github.payloadBytes).toBe((Buffer.byteLength(JSON.stringify({ sha: SHA, value: "雪 'cache'" })) + 8) * 2);
+    expect(github.artifactCount).toBe(2);
     expect(github.logCount).toBe(2);
-    expect(github.logBytes).toBe(Buffer.byteLength("雪 log") * 2);
-    expect(github.artifactBytes).toBe(github.logBytes + Buffer.byteLength(response));
+    expect(github.logBytes).toBe((Buffer.byteLength("雪 log") + 8) * 2);
+    expect(github.artifactBytes).toBe(github.logBytes);
     expect(github.lastAccessed).toBe(NOW - 60 * DAY);
     expect(github.cleanupAt).toBe(NOW - DAY + CACHE_INACTIVITY_MS);
     expect(summary.groups[2].cleanupAt).toBe(github.cleanupAt);
     expect(summary.databaseBytes).toBeGreaterThan(0);
     expect(summary.journalBytes).toBeGreaterThan(0);
-    expect(db.query("SELECT id, accessed_at, cleanup_reset_at FROM snapshots ORDER BY id").all()).toEqual(before);
+    expect(db.query("SELECT id, accessed_at, cleanup_reset_at FROM entries ORDER BY id").all()).toEqual(before);
   });
 
   test("single reset covers repository providers without changing LRU or neighbours", async () => {
@@ -121,7 +112,7 @@ describe("provider cache management", () => {
     await seed(path, "/repo-a", "jenkins", NOW - 100 * DAY);
     await seed(path, "/repo-b", "github-actions", NOW - 110 * DAY);
     const db = providerCacheDatabase(path);
-    const before = db.query("SELECT id, accessed_at FROM snapshots ORDER BY id").all();
+    const before = db.query("SELECT id, accessed_at FROM entries ORDER BY id").all();
     expect(resetRepositoryCacheTimer(selected.hash.toUpperCase(), path, NOW)).toBe(1);
     const groups = getProviderCacheSummary(path).groups;
     expect(
@@ -132,8 +123,8 @@ describe("provider cache management", () => {
     expect(groups.find(group => group.repoHash !== selected.hash)?.cleanupAt).toBe(
       NOW - 110 * DAY + CACHE_INACTIVITY_MS,
     );
-    expect(db.query("SELECT id, accessed_at FROM snapshots ORDER BY id").all()).toEqual(before);
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(3);
+    expect(db.query("SELECT id, accessed_at FROM entries ORDER BY id").all()).toEqual(before);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toHaveLength(3);
     expect(cleanupInactiveProviderCaches(path, NOW)).toBe(1);
     expect(getProviderCacheSummary(path).groups).toHaveLength(2);
   });
@@ -144,13 +135,21 @@ describe("provider cache management", () => {
     await seed(path, "/repo-a", "jenkins", NOW - 120 * DAY);
     await seed(path, "/repo-b", "github-actions", NOW - 130 * DAY);
     const db = providerCacheDatabase(path);
-    const before = db.query("SELECT id, accessed_at, payload FROM snapshots ORDER BY id").all();
+    const before = db
+      .query("SELECT e.id, e.accessed_at, b.body FROM entries e JOIN entry_bodies b ON b.entry_id = e.id ORDER BY e.id")
+      .all();
     expect(resetAllCacheTimers(path, NOW)).toBe(2);
     expect(getProviderCacheSummary(path).groups.every(group => group.cleanupAt === NOW + CACHE_INACTIVITY_MS)).toBe(
       true,
     );
-    expect(db.query("SELECT id, accessed_at, payload FROM snapshots ORDER BY id").all()).toEqual(before);
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(3);
+    expect(
+      db
+        .query(
+          "SELECT e.id, e.accessed_at, b.body FROM entries e JOIN entry_bodies b ON b.entry_id = e.id ORDER BY e.id",
+        )
+        .all(),
+    ).toEqual(before);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toHaveLength(3);
     expect(cleanupInactiveProviderCaches(path, NOW)).toBe(0);
   });
 
@@ -168,7 +167,7 @@ describe("provider cache management", () => {
     expect(summary.groups.some(group => group.repoHash === expired.hash)).toBe(false);
     expect(summary.groups.filter(group => group.repoHash === active.hash)).toHaveLength(2);
     expect(summary.groups).toHaveLength(4);
-    expect(providerCacheDatabase(path).query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(4);
+    expect(providerCacheDatabase(path).query("SELECT entry_id FROM entry_logs").all()).toHaveLength(4);
     expect(providerCacheDatabase(path).query("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(cleanupInactiveProviderCaches(path, NOW)).toBe(0);
   });
@@ -183,7 +182,7 @@ describe("provider cache management", () => {
     const groups = getProviderCacheSummary(path).groups;
     expect(groups).toHaveLength(2);
     expect(groups.find(group => group.repoHash === selected.hash)?.provider).toBe("jenkins");
-    expect(providerCacheDatabase(path).query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(2);
+    expect(providerCacheDatabase(path).query("SELECT entry_id FROM entry_logs").all()).toHaveLength(2);
     expect(evictProviderCache(selected.hash, "github-actions", path)).toEqual({ snapshotCount: 0, artifactCount: 0 });
   });
 
@@ -205,7 +204,7 @@ describe("provider cache management", () => {
     const before = getProviderCacheSummary(path).groups.filter(group => group.repoHash !== selected.hash);
     expect(evictRepositoryCache(selected.hash, path)).toEqual({ snapshotCount: 2, artifactCount: 2 });
     expect(getProviderCacheSummary(path).groups).toEqual(before);
-    expect(providerCacheDatabase(path).query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(2);
+    expect(providerCacheDatabase(path).query("SELECT entry_id FROM entry_logs").all()).toHaveLength(2);
     expect(evictRepositoryCache(selected.hash, path)).toEqual({ snapshotCount: 0, artifactCount: 0 });
   });
 
@@ -217,11 +216,11 @@ describe("provider cache management", () => {
     }
     const db = providerCacheDatabase(path);
     db.exec(
-      "CREATE TRIGGER deny_delete BEFORE DELETE ON artifacts BEGIN SELECT RAISE(ABORT, 'blocked repository eviction'); END;",
+      "CREATE TRIGGER deny_delete BEFORE DELETE ON entry_logs BEGIN SELECT RAISE(ABORT, 'blocked repository eviction'); END;",
     );
     expect(() => evictRepositoryCache(selected.hash, path)).toThrow("blocked repository eviction");
     expect(getProviderCacheSummary(path).groups).toHaveLength(1);
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(1);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toHaveLength(1);
   });
 
   test("repository eviction fences already-started writes across its providers", async () => {
@@ -243,12 +242,12 @@ describe("provider cache management", () => {
     const selected = await seed(path, "/expired", "github-actions", NOW - 120 * DAY);
     const db = providerCacheDatabase(path);
     db.exec(
-      "CREATE TRIGGER deny_artifact_delete BEFORE DELETE ON artifacts BEGIN SELECT RAISE(ABORT, 'blocked test eviction'); END;",
+      "CREATE TRIGGER deny_artifact_delete BEFORE DELETE ON entry_logs BEGIN SELECT RAISE(ABORT, 'blocked test eviction'); END;",
     );
     expect(() => evictProviderCache(selected.hash, "github-actions", path)).toThrow("blocked test eviction");
     expect(() => cleanupInactiveProviderCaches(path, NOW)).toThrow("blocked test eviction");
     expect(getProviderCacheSummary(path).groups).toHaveLength(1);
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(1);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toHaveLength(1);
   });
 
   test("bulk timer reset rolls back if any update fails", async () => {
@@ -257,12 +256,12 @@ describe("provider cache management", () => {
     await seed(path, "/repo-b", "jenkins", NOW);
     const db = providerCacheDatabase(path);
     db.exec(
-      "CREATE TRIGGER deny_reset BEFORE UPDATE OF cleanup_reset_at ON snapshots WHEN OLD.provider = 'jenkins' BEGIN SELECT RAISE(ABORT, 'blocked reset'); END;",
+      "CREATE TRIGGER deny_reset BEFORE UPDATE OF cleanup_reset_at ON entries WHEN OLD.provider = 'jenkins' BEGIN SELECT RAISE(ABORT, 'blocked reset'); END;",
     );
     expect(() => resetAllCacheTimers(path, NOW)).toThrow("blocked reset");
     expect(
       db
-        .query<{ cleanup_reset_at: number }, []>("SELECT cleanup_reset_at FROM snapshots")
+        .query<{ cleanup_reset_at: number }, []>("SELECT cleanup_reset_at FROM entries")
         .all()
         .every(row => row.cleanup_reset_at === 0),
     ).toBe(true);
@@ -323,7 +322,7 @@ describe("provider cache management", () => {
     expect(evictProviderCache(selected.hash, "github-actions", path)).toEqual({ snapshotCount: 1, artifactCount: 1 });
     await Promise.all([writing, logWriting]);
     expect(getProviderCacheSummary(path).groups).toEqual([]);
-    expect(providerCacheDatabase(path).query("SELECT snapshot_id FROM artifacts").all()).toEqual([]);
+    expect(providerCacheDatabase(path).query("SELECT entry_id FROM entry_logs").all()).toEqual([]);
   });
 
   test("startup cleanup also invalidates pending writes for removed cache", async () => {
@@ -339,18 +338,18 @@ describe("provider cache management", () => {
     const path = await root();
     const selected = await seed(path, "/repo", "github-actions", NOW);
     const db = providerCacheDatabase(path);
-    db.query("UPDATE snapshots SET payload = ?").run(JSON.stringify({ sha: SHA, value: 1 }));
+    db.query("UPDATE entry_bodies SET body = ?").run(encodeBody(JSON.stringify({ sha: SHA, value: 1 })));
     setProviderCacheSuspended(true, path);
     expect(await selected.disk.read("/repo", SHA)).toBeNull();
-    expect(db.query("SELECT id FROM snapshots").all()).toHaveLength(1);
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toHaveLength(1);
+    expect(db.query("SELECT id FROM entries").all()).toHaveLength(1);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toHaveLength(1);
     setProviderCacheSuspended(false, path);
     const pending = selected.disk.read("/repo", SHA);
     setProviderCacheSuspended(true, path);
     setProviderCacheSuspended(false, path);
     expect(await pending).toBeNull();
-    expect(db.query("SELECT id FROM snapshots").all()).toHaveLength(1);
+    expect(db.query("SELECT id FROM entries").all()).toHaveLength(1);
     expect(await selected.disk.read("/repo", SHA)).toBeNull();
-    expect(db.query("SELECT snapshot_id FROM artifacts").all()).toEqual([]);
+    expect(db.query("SELECT entry_id FROM entry_logs").all()).toEqual([]);
   });
 });

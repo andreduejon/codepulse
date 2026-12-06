@@ -58,7 +58,7 @@ Configure the provider per repository from `:providers`:
 - Set the environment variable containing an API token. Default:
   `OPENSHIFT_TOKEN`. Prefer a long-lived service-account token over
   `oc whoami -t` (env is fixed until Codepulse restarts).
-- Cache limit (`10`, `20`, `50`, `100`, `200`, `500`): maximum commit snapshots kept on disk.
+- Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are candidates. Only
   those commits that also have a Build or ImageStreamTag seed are matched.
 - Auto refresh (`off`, `2m`, `5m`, `10m`): poll Builds and ImageStreamTags
@@ -92,7 +92,7 @@ commit snapshot and keyed by namespace and Build name. Log caching is best
 effort. Without a parent snapshot, the fetched log still appears but is not
 persisted and does not recreate the snapshot.
 
-Each snapshot is one commit SHA. Limits `10`, `20`, `50`, `100`, `200`, and `500`
+Each snapshot is one commit SHA. Limits `50`, `100`, `200`, `500`, and `1000`
 count snapshots, not Builds. Live terminal Builds merge into the existing
 snapshot by Build id, preserving its snapshot ID and logs. OpenShift history
 prune does not drop Builds already cached. Every cached commit shows its Builds,
@@ -217,7 +217,7 @@ resource that is gone says `(cached)` until the cluster's list drops it).
   the commit's oldest pod there); an earlier one was the previous commit's and is left
   out. A warning about a resource no commit has is not kept.
 - Warnings are saved in the commit's snapshot (see Cache), so they outlast the cluster's
-  copy and are evicted with the snapshot by the cache limit. A new warning about a commit
+  copy and are evicted with the snapshot by Cache count. A new warning about a commit
   in the fetch window counts as a use, as a new build does: a snapshot the limit dropped
   comes back whole, with everything codepulse holds of the commit (its finished builds,
   also pruned ones, and its warnings); an older commit only shown from the cache is

@@ -34,7 +34,7 @@ test("each color is named by its theme key; the default text and the screen's ba
   expect(colorLines(frame, theme)).toEqual([
     // One color can be several keys: each is named, a graph lane only when nothing else has its color.
     "scan · «error|severityCritical|diffRemoved:1 critical» · «foregroundMuted:0 medium»«warning|severityMedium: ?»",
-    "«background|githubActionsFg|jenkinsFg|+3/snykBg: Snyk » «#123456:x»",
+    "«background|githubActionsFg|jenkinsFg|+4/snykBg: Snyk » «#123456:x»",
   ]);
 });
 

@@ -19,7 +19,7 @@ test("a wrapped log mounts only the lines near the screen, each as tall as its w
           title={() => [{ text: "Wrap" }]}
           lines={() => lines}
           state={() => null}
-          searchPlaceholder={() => "Search..."}
+          searchPlaceholder={() => "Search…"}
           onClose={() => {}}
         />
       </ThemeContext.Provider>
@@ -67,7 +67,7 @@ test("wrapped wide lines: G reaches the last line and a search shows its hit", a
           title={() => [{ text: "Wide" }]}
           lines={() => lines}
           state={() => null}
-          searchPlaceholder={() => "Search..."}
+          searchPlaceholder={() => "Search…"}
           onClose={() => {}}
         />
       </ThemeContext.Provider>

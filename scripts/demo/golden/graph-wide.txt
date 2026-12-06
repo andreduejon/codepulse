@@ -1,6 +1,6 @@
 === shot 1: start (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)          Info
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
     │                                                                                                                                         └─ README.md                                    M +35 -2
@@ -37,7 +37,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           Mei Chen       20. Feb 13:30
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -47,7 +47,7 @@
 
 === shot 2: selected (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                         Files (6)                      Info
+  Graph                         Commit   Description                                                        Author         Date                          Files (6)                     Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                              +267 -5
     │                                                                                                                                         ├─ ▾ src/payments/
@@ -84,7 +84,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           Mei Chen       20. Feb 13:30
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -94,7 +94,7 @@
 
 === shot 3: files (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                         Files (6)                      Info
+  Graph                         Commit   Description                                                        Author         Date                          Files (6)                     Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                              +267 -5
     │                                                                                                                                         ├─ ▾ src/payments/
@@ -131,7 +131,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           Mei Chen       20. Feb 13:30
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -141,7 +141,7 @@
 
 === shot 4: diff (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                         Files (6)                      Info
+  Graph                         Commit   Description                                                        Author         Date                          Files (6)                     Info
   ──────────────────                                                                                                                                                                ──────────────────
     █                    Diff · [5/6] · 64ddc8a · src/payments/retry.test.ts · unified                                                                                esc close                +267 -5
     │
@@ -188,7 +188,7 @@
 
 === shot 5: back (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                         Files (6)                      Info
+  Graph                         Commit   Description                                                        Author         Date                          Files (6)                     Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                              +267 -5
     │                                                                                                                                         ├─ ▾ src/payments/
@@ -225,7 +225,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           Mei Chen       20. Feb 13:30
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -235,7 +235,7 @@
 
 === shot 6: info (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                         Files (6)                      Info
+  Graph                         Commit   Description                                                        Author         Date                          Files (6)                     Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             Branch
     │                                                                                                                                          main                                              ↑0 ↓0
@@ -272,7 +272,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           Mei Chen       20. Feb 13:30
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -282,7 +282,7 @@
 
 === shot 7: graph (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Author         Date                         Files (6)                      Info
+  Graph                         Commit   Description                                                        Author         Date                          Files (6)                     Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                              +267 -5
     │                                                                                                                                         ├─ ▾ src/payments/
@@ -319,7 +319,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           Mei Chen       20. Feb 13:30
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │

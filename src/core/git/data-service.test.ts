@@ -199,3 +199,22 @@ test("a load takes the checked-out branch from the branch list, so it asks Git o
   await h.service.loadData(undefined, undefined, true, true);
   expect(h.app.currentBranch).toBe("");
 });
+
+test("a quiet reload keeps the commit selected when it ends: a move made while it read stays", async () => {
+  const h = harness(5);
+  await h.service.loadData();
+  // The refresh begins with the first commit selected, and Git answers slowly.
+  let answer!: () => void;
+  const slow = new Promise<void>(resolve => (answer = resolve));
+  (h.git.getCommits as unknown as ReturnType<typeof mock>).mockImplementationOnce(async () => {
+    await slow;
+    return history.slice(1, 5);
+  });
+  const reading = h.service.loadData(undefined, h.app.rows[0]?.commit.hash, true, true);
+  // Meanwhile the user moves down two rows.
+  h.app.cursor = 2;
+  const selected = h.app.rows[2]?.commit.hash;
+  answer();
+  await reading;
+  expect(h.app.rows[h.app.cursor]?.commit.hash).toBe(selected);
+});

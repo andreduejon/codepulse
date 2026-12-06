@@ -78,8 +78,9 @@ async function fakeSnyk(binPath: string, script: string, local = false): Promise
   };
 }
 
+/** Until a fixture's process wrote the file: two Bun processes started took over 5 s on a loaded Windows ARM64 runner. */
 async function waitForFile(path: string): Promise<string> {
-  const read = await waitFor(async () => ({ text: await readFile(path, "utf8") }), { what: path });
+  const read = await waitFor(async () => ({ text: await readFile(path, "utf8") }), { what: path, timeoutMs: 20_000 });
   return read.text;
 }
 
@@ -503,6 +504,8 @@ process.exit(1);
     const views: string[] = [];
     const runner: SnykCommandRunner = async (command, options) => {
       if (command[0] !== "pnpm") return f.runner(command, options);
+      // It runs: the lookups use it.
+      if (command[1] === "--version") return { stdout: "10.0.0\n", exitCode: 0 };
       views.push(command.join(" "));
       return { stdout: JSON.stringify(["0.9.0", "1.0.0"]), exitCode: 0 };
     };
@@ -535,6 +538,8 @@ process.exit(1);
     const views: string[] = [];
     const runner: SnykCommandRunner = async (command, options) => {
       if (command[0] !== "npm") return f.runner(command, options);
+      // It runs: the lookups use it.
+      if (command[1] === "--version") return { stdout: "10.0.0\n", exitCode: 0 };
       views.push(command.join(" "));
       return { stdout: JSON.stringify(["1.0.0"]), exitCode: 0 };
     };
@@ -1293,7 +1298,7 @@ setInterval(() => {}, 1000);
         } catch {}
       }
     }
-  }, 15000);
+  }, 45_000);
 
   test("aborts an active scan and still removes the worktree", async () => {
     const cacheRoot = await root();

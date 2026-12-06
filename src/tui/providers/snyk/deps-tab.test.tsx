@@ -215,7 +215,7 @@ test("dependency browser has an inline filter, folded file root, right-aligned d
     expect(lines[scanLine + 2].trim()).toBe("");
     expect(lines[scanLine + 3]).toMatch(/^Group by\s+\[tree\]\s*$/);
     expect(lines[scanLine + 4]).toMatch(/^Scope\s+\[all\]\s*$/);
-    expect(lines[scanLine + 5]).toContain("Enter dependency filter...");
+    expect(lines[scanLine + 5]).toContain("Enter dependency filter…");
     expect(d.frame()).not.toContain("Filter:");
     expect(d.frame()).not.toContain("supported projects scanned");
     expect(d.frame()).not.toContain("Snapshot:");
@@ -588,7 +588,7 @@ test("collapse clamps cursors, scan identity resets filter/expansion to Scan, an
     d.setScan({ ...snapshot, scannedAt: "2026-10-19T14:00:00Z" });
     await d.flush();
     expect(d.input()?.focused).toBe(false);
-    expect(d.frame()).toContain("Enter dependency filter...");
+    expect(d.frame()).toContain("Enter dependency filter…");
     expect(d.state.detailCursorIndex()).toBe(0);
     expect(d.state.detailCursorAction()).toBe("rescan");
     expect(d.navRef.itemCount).toBe(9);
@@ -635,7 +635,7 @@ test("unscanned commits and snapshots with no supported projects have clear Scan
     await d.key("RETURN");
     expect(d.onScan).toHaveBeenCalledTimes(1);
     expect(d.input()).toBeUndefined();
-    expect(d.frame()).not.toContain("Enter dependency filter...");
+    expect(d.frame()).not.toContain("Enter dependency filter…");
     await d.click("Scan commit");
     expect(d.input()).toBeUndefined();
     expect(d.state.detailCursorIndex()).toBe(0);
@@ -650,7 +650,7 @@ test("unscanned commits and snapshots with no supported projects have clear Scan
     expect(d.state.detailCursorAction()).toBe("rescan");
     // Nothing to browse: Rescan only, no Copy, Group by, Scope or filter (like Vulnerabilities without findings).
     expect(d.navRef.itemCount).toBe(1);
-    for (const hidden of ["Copy dependencies as JSON", "Group by", "Scope", "Enter dependency filter..."])
+    for (const hidden of ["Copy dependencies as JSON", "Group by", "Scope", "Enter dependency filter…"])
       expect(d.frame()).not.toContain(hidden);
     expect(d.input()).toBeUndefined();
     for (let step = 0; step < 3; step++) await d.key("ARROW_DOWN");
@@ -720,7 +720,7 @@ test("headers count packages like severity headers; short Maven names, full name
       return column > header.x;
     });
     expect(((span?.attributes ?? 0) & TextAttributes.BOLD) !== 0).toBe(true);
-    expect(row("Enter dependency filter...")).toMatch(/Enter dependency filter\.\.\.\s+5\s*$/);
+    expect(row("Enter dependency filter…")).toMatch(/Enter dependency filter…\s+5\s*$/);
     // Maven coordinates: short label, full coordinates in the Path line and in the copied text.
     expect(d.frame()).toContain("mystery@3.0.0");
     expect(d.frame()).not.toContain("org.fixture");

@@ -1,0 +1,114 @@
+/**
+ * A tool's version command, run where no project's settings apply: in a new folder of its own under codepulse's cache
+ * (never the repository, never the shared temporary folder, whose parents anyone can write to), removed afterwards.
+ * Maven and Go look further up for settings of their own: `MAVEN_BASEDIR` stops Maven's search (`.mvn/jvm.config`)
+ * at the folder, and `GOTOOLCHAIN=local` keeps Go from starting another toolchain a `go.mod` above it names.
+ */
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { DEFAULT_PROVIDER_CACHE_ROOT } from "../cache/sha-sqlite-cache";
+import { batchCommand, isBatch, NODE_TOOLS, nodeToolCommand } from "./launch";
+
+const TIMEOUT_MS = 10_000;
+/** How long its output may go on after it ended (a child still holding the pipes): then what was read is the answer. */
+const OUTPUT_GRACE_MS = 1_000;
+
+export interface VersionResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
+export interface VersionCommandOptions {
+  /** Where its folder is made: codepulse's cache unless given. */
+  root?: string;
+  platform?: NodeJS.Platform;
+  env?: Record<string, string | undefined>;
+  which?: (name: string) => string | null;
+}
+
+/** A pipe read as it comes: what was read so far stays readable when the reading is given up. */
+function collect(stream: ReadableStream<Uint8Array> | null | undefined) {
+  let text = "";
+  const reader = stream?.getReader();
+  const decoder = new TextDecoder();
+  const done = (async () => {
+    if (!reader) return;
+    for (;;) {
+      const { value, done: ended } = await reader.read();
+      if (ended) break;
+      text += decoder.decode(value, { stream: true });
+    }
+  })().catch(() => {});
+  return { done, text: () => text, cancel: () => void reader?.cancel().catch(() => {}) };
+}
+
+/** Stops the command and what it started: its process group on POSIX, its tree on Windows. */
+function killTree(pid: number | undefined, platform: NodeJS.Platform): void {
+  if (!pid || !Number.isSafeInteger(pid) || pid < 1) return;
+  try {
+    if (platform === "win32")
+      Bun.spawn(["taskkill.exe", "/PID", String(pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore" });
+    else process.kill(-pid, "SIGKILL");
+  } catch {
+    // Already gone.
+  }
+}
+
+/**
+ * Runs `command`: a tool by its path (`/usr/bin/mvn`), or a Node tool by its name (`["npm", "--version"]`), which on
+ * Windows starts as scans start it. Out of time it is killed and ends with a failing exit code. Once it has ended, what
+ * it printed is its answer: a process it started that still holds its output (a launcher's child) gets a moment, then
+ * it and the rest of the command's processes are stopped. Throws only when it doesn't start.
+ */
+export async function runVersionCommand(
+  command: string[],
+  options: VersionCommandOptions = {},
+): Promise<VersionResult> {
+  const platform = options.platform ?? process.platform;
+  const env = options.env ?? process.env;
+  const which = options.which ?? ((name: string) => Bun.which(name, { PATH: env.PATH }));
+  const root = options.root ?? DEFAULT_PROVIDER_CACHE_ROOT;
+  await mkdir(root, { recursive: true });
+  const folder = await mkdtemp(join(root, "check-"));
+  try {
+    const [first = "", ...args] = command;
+    let spawned = command;
+    let verbatim = false;
+    if (platform === "win32" && NODE_TOOLS.has(first)) spawned = await nodeToolCommand(command, which);
+    else if (platform === "win32" && isBatch(first)) {
+      spawned = batchCommand(first, args, env.ComSpec ?? env.COMSPEC ?? "cmd.exe");
+      verbatim = true;
+    }
+    const proc = Bun.spawn(spawned, {
+      cwd: folder,
+      env: { ...env, MAVEN_BASEDIR: folder, GOTOOLCHAIN: "local" },
+      stdout: "pipe",
+      stderr: "pipe",
+      stdin: "ignore",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      windowsVerbatimArguments: verbatim,
+      // Its own process group on POSIX, so what it started can be stopped with it.
+      detached: platform !== "win32",
+    });
+    const stdout = collect(proc.stdout as ReadableStream<Uint8Array>);
+    const stderr = collect(proc.stderr as ReadableStream<Uint8Array>);
+    const exitCode = await proc.exited;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ended = await Promise.race([
+      Promise.all([stdout.done, stderr.done]).then(() => true),
+      new Promise<false>(resolve => {
+        timer = setTimeout(() => resolve(false), OUTPUT_GRACE_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    if (!ended) {
+      killTree(proc.pid, platform);
+      stdout.cancel();
+      stderr.cancel();
+    }
+    return { exitCode, stdout: stdout.text(), stderr: stderr.text() };
+  } finally {
+    await rm(folder, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+  }
+}

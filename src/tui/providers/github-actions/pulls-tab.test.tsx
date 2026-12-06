@@ -176,7 +176,7 @@ test("Enter opens a pull request: its branch, target and author, then its files 
     });
     // Git hasn't the other one's commits: fetching them, then what if they still aren't there.
     await enterOn(5);
-    expect(lines().slice(-1)).toEqual(["└─ fetching its commits..."]);
+    expect(lines().slice(-1)).toEqual(["└─ fetching its commits…"]);
     fetchDone();
     for (let i = 0; i < 4; i++) {
       await settle();

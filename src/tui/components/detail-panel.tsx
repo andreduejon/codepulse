@@ -251,44 +251,49 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
         scrollY
         scrollX={false}
         verticalScrollbarOptions={{ visible: false }}
-        viewportOptions={{
-          onMouse: event => {
+      >
+        {/* A row's mouse event passes this box on its way to the scrollbox, which takes the wheel: while the mouse is
+            off (a dialog open) it stops here. */}
+        <box
+          flexDirection="column"
+          flexGrow={1}
+          onMouse={event => {
             if (props.mouseEnabled === false) {
               event.preventDefault();
               event.stopPropagation();
             }
-          },
-        }}
-      >
-        {/* The working tree in the view of a provider that scans it (Snyk): its tabs, as a commit's are. */}
-        <Show
-          when={
-            !isUncommittedHash(state.selectedCommit()?.hash ?? "") ||
-            state.providers.set.hasWorkingTree(state.activeProviderView())
-          }
-          fallback={
-            <UncommittedDetailView
+          }}
+        >
+          {/* The working tree in the view of a provider that scans it (Snyk): its tabs, as a commit's are. */}
+          <Show
+            when={
+              !isUncommittedHash(state.selectedCommit()?.hash ?? "") ||
+              state.providers.set.hasWorkingTree(state.activeProviderView())
+            }
+            fallback={
+              <UncommittedDetailView
+                contentWidth={props.contentWidth}
+                mouseEnabled={props.mouseEnabled}
+                onMouseFocus={props.onMouseFocus}
+                onJumpToCommit={props.onJumpToCommit}
+                onOpenDiff={props.onOpenDiff}
+                navRef={props.navRef}
+                memory={props.memory}
+              />
+            }
+          >
+            <CommitDetailView
               contentWidth={props.contentWidth}
               mouseEnabled={props.mouseEnabled}
               onMouseFocus={props.onMouseFocus}
               onJumpToCommit={props.onJumpToCommit}
               onOpenDiff={props.onOpenDiff}
               navRef={props.navRef}
+              providers={props.providers}
               memory={props.memory}
             />
-          }
-        >
-          <CommitDetailView
-            contentWidth={props.contentWidth}
-            mouseEnabled={props.mouseEnabled}
-            onMouseFocus={props.onMouseFocus}
-            onJumpToCommit={props.onJumpToCommit}
-            onOpenDiff={props.onOpenDiff}
-            navRef={props.navRef}
-            providers={props.providers}
-            memory={props.memory}
-          />
-        </Show>
+          </Show>
+        </box>
       </scrollbox>
       <Show when={props.tabNotice}>
         {notice => (

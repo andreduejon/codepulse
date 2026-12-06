@@ -21,5 +21,6 @@ export function providerCacheStore(
     onWrite: listener => registry.onWrite(listener),
     setSuspended: suspended => registry.setSuspended(suspended, root),
     cleanupInactive: () => management.cleanupInactiveProviderCaches(root, Date.now(), registry),
+    tidy: () => sqlite.tidyProviderCache(root, registry),
   };
 }

@@ -5,3 +5,5 @@ dist/
 .idea
 .opencode
 .planning
+# A provider cache a test or a run left behind
+cache.sqlite*

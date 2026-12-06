@@ -1,5 +1,5 @@
 import { isJenkinsCacheEntry, type JenkinsCacheEntry } from "../../core/jenkins/merge";
-import { DEFAULT_PROVIDER_CACHE_LIMIT, type ProviderCacheLimit } from "../../core/provider-settings";
+import { DEFAULT_PROVIDER_CACHE_LIMIT } from "../../core/provider-settings";
 import { type CacheLocation, DEFAULT_PROVIDER_CACHE_ROOT, ShaSqliteCache } from "../cache/sha-sqlite-cache";
 
 export const DEFAULT_JENKINS_CACHE_ROOT = DEFAULT_PROVIDER_CACHE_ROOT;
@@ -16,7 +16,7 @@ export {
 import { jenkinsProvider } from "../../core/jenkins/definition";
 
 export class JenkinsCache extends ShaSqliteCache<JenkinsCacheEntry> {
-  constructor(options: CacheLocation & { maxEntries?: ProviderCacheLimit } = {}) {
+  constructor(options: CacheLocation & { maxEntries?: number } = {}) {
     super({
       // Its rows are its provider's: the cache screen and evictions group them by its id.
       provider: jenkinsProvider.id,

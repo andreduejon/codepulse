@@ -1,6 +1,6 @@
 === shot 1: events (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                      Resources        Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                      Resources        Events                   Resources             Events            Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics   2   2            2   2   2         Reload commit                                       live
     │                                                                                                                                         total events                                          20
@@ -37,7 +37,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                         ·······          ·······               ├─ ▾ ProgressDeadlineExceeded                       1
                                                                                                                                                  │  └─ shop-api                                40m ago
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
@@ -47,7 +47,7 @@
 
 === shot 2: dialog (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                      Resources        Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                      Resources        Events                   Resources             Events            Info
   ──────────────────                                                                                                                                                                ──────────────────
     █                    OpenShift · Build · shop-dev · shop-api-41 · events · 1 warning                                                                              esc close                   live
     │                                                                                                                                                                                               20
@@ -94,13 +94,13 @@
 
 === shot 3: no-saved-log (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                      Resources        Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                      Resources        Events                   Resources             Events            Info
   ──────────────────                                                                                                                                                                ──────────────────
     █                    OpenShift · Build · shop-dev · shop-api-41 · log · 1 warning                                                                                 esc close                   live
     │                                                                                                                                                                                               20
     █                                                                                                                                                                                                4
     │                                                                                                                                                                                                1
-    █                                                             No saved log. OpenShift pruned the build before its log was opened.                                                           Failed
+    █                                                              No saved log. OpenShift pruned the build before its log was opened.                                                          Failed
     │                                                                                                                                                                                                1
     │ █                                                                                                                                                                                         2h ago
     │ │                                                                                                                                                                                              1
@@ -141,7 +141,7 @@
 
 === shot 4: replicaset (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                      Resources        Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                      Resources        Events                   Resources             Events            Info
   ──────────────────                                                                                                                                                                ──────────────────
     █                    OpenShift · ReplicaSet · shop-test · shop-api-7d9f8 · events · 1 warning                                                                     esc close                   live
     │                                                                                                                                                                                               20
@@ -188,7 +188,7 @@
 
 === shot 5: recreated (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                      Resources        Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                      Resources        Events                   Resources             Events            Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics   2   2            2   2   2         Reload commit                                       live
     │                                                                                                                                         total events                                          21
@@ -225,7 +225,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                         ·······          ·······               │  └─ shop-api-7d9f8                          30m ago
                                                                                                                                                  ├─ ▾ ProgressDeadlineExceeded                       1
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │

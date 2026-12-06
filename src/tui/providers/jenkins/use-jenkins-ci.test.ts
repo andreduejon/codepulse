@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRoot } from "solid-js";
@@ -13,6 +13,7 @@ import { JENKINS_BANNER } from "../../../core/jenkins/banner";
 import type { JenkinsRun } from "../../../core/jenkins/types";
 import * as monotonic from "../../../core/monotonic";
 import type { ProviderFailure } from "../../../core/provider-failure";
+import { removeFolder } from "../../../testing/remove-folder";
 import { settle, waitFor } from "../../../testing/wait";
 import { tabNoticeFor } from "../../app/app-tab-notice";
 import { createAppState } from "../../context/state";
@@ -85,8 +86,7 @@ async function mountJenkins(
   });
   const root = await mkdtemp(join(tmpdir(), "codepulse-jenkins-hook-"));
   cleanup.push(async () => {
-    closeProviderCaches();
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root, () => closeProviderCaches());
   });
   await options.seed?.(root);
   const answer = options.truncated

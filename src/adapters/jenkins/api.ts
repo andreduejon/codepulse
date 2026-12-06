@@ -324,8 +324,9 @@ export async function resolveJenkinsJobs(
     // Jenkins names a branch job after its branch; a pull request's job (`PR-12`, `MR-3`) builds no branch.
     const branch = child.name ? safeDecode(child.name).trim() : "";
     resolved.set(url, { url, label: childLabel, ...(branch && !/^(PR|MR)-\d+$/.test(branch) ? { branch } : {}) });
-    // Its last build, from the project's one listing: a probe skips the branch job when it is unchanged.
-    branchLastBuilds.set(url, child.lastBuild ?? null);
+    // Its last build, from the project's one listing: a probe skips the branch job when it is unchanged. Kept as listed:
+    // `null` is a job never built, a listing without the field says nothing (and the job is read).
+    branchLastBuilds.set(url, child.lastBuild);
     discoveredCount++;
   }
 
@@ -616,8 +617,12 @@ export async function fetchJenkinsDataForSHAs(
   };
 }
 
-/** A last build's number once it has finished; null while it builds (or without one). */
-function settledNumber(build: { number?: number; building?: boolean } | null | undefined): number | null {
+/**
+ * A last build's number once it has finished; 0 for a job with no build at all (a branch discovered but never built: a
+ * known state too, so it isn't listed again until its first build); null while it builds, or when not known.
+ */
+export function settledNumber(build: { number?: number; building?: boolean } | null | undefined): number | null {
+  if (build === null) return 0;
   return typeof build?.number === "number" && !build.building ? build.number : null;
 }
 

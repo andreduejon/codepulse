@@ -449,7 +449,7 @@ for (const provider of ["github-actions", "jenkins"] as const) {
     try {
       d.setLoading(true);
       await d.flush();
-      expect(d.frame()).toContain(provider === "jenkins" ? "fetching builds..." : "fetching runs...");
+      expect(d.frame()).toContain(provider === "jenkins" ? "fetching builds…" : "fetching runs…");
       await d.click("Reload commit");
       expect(d.reload).not.toHaveBeenCalled();
       d.setLoading(false);
@@ -459,7 +459,7 @@ for (const provider of ["github-actions", "jenkins"] as const) {
       expect(d.reload).not.toHaveBeenCalled();
       d.setUnavailable(false);
       await d.click(runs[0].name);
-      expect(d.frame()).toContain(provider === "jenkins" ? "fetching stages..." : "fetching jobs...");
+      expect(d.frame()).toContain(provider === "jenkins" ? "fetching stages…" : "fetching jobs…");
       expect(d.navRef.itemCount).toBe(3);
       expect(fetchJobs).toHaveBeenCalledTimes(1);
       d.resolveJobs();
@@ -721,7 +721,7 @@ test("Snyk severity/finding/scan actions ignore empty severities and loading sca
     d.setHasData(false);
     await d.flush();
     expect(d.navRef.itemCount).toBe(1);
-    expect(d.frame()).not.toContain("Enter vulnerability filter...");
+    expect(d.frame()).not.toContain("Enter vulnerability filter…");
     await d.click("Scan commit");
     expect(d.scanCommit).toHaveBeenLastCalledWith(sha, false);
   } finally {
@@ -732,7 +732,7 @@ test("Snyk severity/finding/scan actions ignore empty severities and loading sca
 test("Snyk filter keeps severity rows and expansion choices, filtering only findings with original/current counts", async () => {
   const d = await renderProvider("snyk");
   try {
-    expect(d.point("Enter vulnerability filter...").y).toBe(d.point("Rescan commit").y + 4);
+    expect(d.point("Enter vulnerability filter…").y).toBe(d.point("Rescan commit").y + 4);
     expect(d.frame()).not.toContain("Filter:");
     expect(d.frame()).not.toContain("total vulnerabilities");
     const rows = d.frame().split("\n");
@@ -1007,7 +1007,7 @@ test("Group by cycles severity → dependency; groups list targets and CVEs unde
         .find(line => line.includes("Group by")) ?? "";
     expect(groupRow()).toMatch(/Group by\s+\[severity\]/);
     expect(d.point("Group by").y).toBe(d.point("Rescan commit").y + 3);
-    expect(d.point("Enter vulnerability filter...").y).toBe(d.point("Group by").y + 1);
+    expect(d.point("Enter vulnerability filter…").y).toBe(d.point("Group by").y + 1);
     await d.click("Group by");
     expect(groupRow()).toMatch(/Group by\s+\[dependency\]/);
     expect(d.state.detailCursorAction()).toBe("switch");
@@ -1118,7 +1118,7 @@ test("Snyk scan without vulnerabilities hides copy, group by, and filter rows", 
   try {
     d.setSnykScan({ ...scan, counts: { critical: 0, high: 0, medium: 0, low: 0 }, findings: [] });
     await d.flush();
-    for (const hidden of ["Copy scan as JSON", "Group by", "Enter vulnerability filter..."])
+    for (const hidden of ["Copy scan as JSON", "Group by", "Enter vulnerability filter…"])
       expect(d.frame()).not.toContain(hidden);
     expect(d.navRef.itemCount).toBe(1);
     expect(d.frame()).not.toContain("mature exploit");
@@ -1250,7 +1250,7 @@ test("Snyk tabs keep their view across tab switches for the same scan, and start
     await d.flush();
     await d.click("Group by");
     await d.click("Scope");
-    await d.click("Enter dependency filter...");
+    await d.click("Enter dependency filter…");
     await d.mockInput.typeText("high");
     d.mockInput.pressKey("ESCAPE");
     await d.flush();
@@ -1294,7 +1294,7 @@ test("Snyk tabs keep their view across tab switches for the same scan, and start
     expect(d.frame()).toContain("[severity]");
     d.mockInput.pressKey("ARROW_RIGHT");
     await d.flush();
-    for (const text of ["[tree]", "[all]", "Enter dependency filter..."]) expect(d.frame()).toContain(text);
+    for (const text of ["[tree]", "[all]", "Enter dependency filter…"]) expect(d.frame()).toContain(text);
     expect(d.state.detailCursorIndex()).toBe(0);
   } finally {
     await d.dispose();

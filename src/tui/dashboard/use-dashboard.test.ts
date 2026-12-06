@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRoot, createSignal } from "solid-js";
@@ -7,6 +7,7 @@ import { closeProviderCaches, onProviderCacheWrite } from "../../adapters/cache/
 import { GitHubCache } from "../../adapters/github/cache";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { DashboardSettings } from "../../core/dashboard-settings";
+import { removeFolder } from "../../testing/remove-folder";
 import { pause, settle, waitFor } from "../../testing/wait";
 import { RECENT_APPS } from "../constants";
 import { type DashboardApp, useDashboard } from "./use-dashboard";
@@ -162,8 +163,7 @@ test("the cursor stays on its event when the mode lays it elsewhere; one the mod
 test("while shown, a provider's cache write or a new graph reads the events again, once for many; hidden, neither does", async () => {
   const root = await mkdtemp(join(tmpdir(), "codepulse-dashboard-live-"));
   cleanup.push(async () => {
-    closeProviderCaches();
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root, () => closeProviderCaches());
   });
   const cache = new GitHubCache({ root, maxEntries: 200 });
   const write = (sha: string) => cache.write("/shop", { sha, runs: [] });

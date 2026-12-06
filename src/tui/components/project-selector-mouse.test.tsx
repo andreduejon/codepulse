@@ -78,7 +78,7 @@ test("repo selector hover, mouse selection, path draft, Escape and keyboard shar
     expect(selected).toEqual([]);
     await move();
     expect(span("Beta")?.bg).not.toEqual(highlight);
-    await move("Enter custom path...");
+    await move("Enter custom path…");
     expect((input.parent as BoxRenderable).backgroundColor).toEqual(highlight);
     expect(input.focused).toBe(false);
     await move();
@@ -109,9 +109,9 @@ test("repo selector hover, mouse selection, path draft, Escape and keyboard shar
     await key("ESCAPE");
     expect(input.focused).toBe(false);
 
-    await click("Enter custom path...", MouseButtons.RIGHT);
+    await click("Enter custom path…", MouseButtons.RIGHT);
     expect(input.focused).toBe(false);
-    await click("Enter custom path...");
+    await click("Enter custom path…");
     expect(input.focused).toBe(true);
     await setup.mockInput.typeText("/repo/draft-jkq");
     await setup.flush();
@@ -137,12 +137,12 @@ test("repo selector hover, mouse selection, path draft, Escape and keyboard shar
     expect(input.focused).toBe(false);
     expect(input.value).toBe("");
     expect(cancelled).toBe(0);
-    await click("Enter custom path...");
+    await click("Enter custom path…");
     await setup.mockInput.typeText("/repo/keyboard-draft");
     await key("ESCAPE");
     expect(input.value).toBe("");
     expect(input.focused).toBe(false);
-    await click("Enter custom path...");
+    await click("Enter custom path…");
     await setup.mockInput.typeText("/repo/mouse-custom");
     await setup.flush();
     const selections = selected.length;
@@ -274,7 +274,7 @@ test("repo selector wheel scrolls and keyboard reaches the path row", async () =
     }
     expect(input.focused).toBe(true);
     expect(scrollbox.scrollTop).toBeGreaterThan(0);
-    expect(setup.captureCharFrame()).toContain("Enter custom path...");
+    expect(setup.captureCharFrame()).toContain("Enter custom path…");
     setup.mockInput.pressKey("ESCAPE");
     await setup.flush();
     expect(input.focused).toBe(false);

@@ -69,7 +69,7 @@ const scan = (partial: boolean): SnykScanResult => ({
   partial,
 });
 
-test("a partial Snyk scan adds a warning ? after its time; a scan in progress says scanning...", async () => {
+test("a partial Snyk scan adds a warning ? after its time; a scan in progress says scanning…", async () => {
   const partial = await render(() => (
     <SnykScanColumn scan={scan(true)} scanning={false} active={false} dimmed={false} width={11} />
   ));
@@ -88,7 +88,7 @@ test("a partial Snyk scan adds a warning ? after its time; a scan in progress sa
   }
   const scanning = await render(() => <SnykScanColumn scan={null} scanning active={false} dimmed={false} width={11} />);
   try {
-    expect(scanning.captureCharFrame()).toContain("scanning...");
+    expect(scanning.captureCharFrame()).toContain("scanning…");
   } finally {
     await scanning.dispose();
   }

@@ -8,7 +8,7 @@ import type { DetailNavRef } from "../../components/detail-types";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import * as clipboard from "../../hooks/use-clipboard";
 import { SnykDetailTab } from "./detail-tab";
-import { finding } from "./scan-diff.test";
+import { finding } from "./test-findings";
 
 const scanOf = (sha: string, findings: SnykFinding[]): SnykScanResult => ({
   sha,

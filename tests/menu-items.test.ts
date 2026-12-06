@@ -75,7 +75,7 @@ describe("buildGitHubProviderItems", () => {
     tokenEnvVar: "GITHUB_TOKEN",
     trustedEnterpriseHost: undefined,
     fetchDepth: 20,
-    cacheLimit: 20,
+    cacheLimit: 200,
     autoRefreshSeconds: 120,
   };
 
@@ -175,8 +175,8 @@ describe("buildGitHubProviderItems", () => {
     fetchSize.set("10");
     expect(changed.fetchDepth).toBe(10);
     expect(fetchSize.options).toEqual(["10", "20", "50"]);
-    expect(cacheCount.options).toEqual(["10", "20", "50", "100", "200", "500"]);
-    for (const limit of [10, 20, 50, 100, 200, 500] as const) {
+    expect(cacheCount.options).toEqual(["50", "100", "200", "500", "1000"]);
+    for (const limit of [50, 100, 200, 500, 1000] as const) {
       cacheCount.set(String(limit));
       expect(changed.cacheLimit).toBe(limit);
       expect(persisted).toEqual(changed);
@@ -196,7 +196,7 @@ describe("buildOpenShiftProviderItems", () => {
       tokenEnvVar: "OPENSHIFT_TOKEN",
       namespaces: [],
       commitShaAnnotation: "dev/commit-sha",
-      cacheLimit: 20,
+      cacheLimit: 200,
       fetchDepth: 20,
       autoRefreshSeconds: 120,
     };
@@ -230,7 +230,7 @@ describe("buildOpenShiftProviderItems", () => {
       tokenEnvVar: "OPENSHIFT_TOKEN",
       namespaces: [],
       commitShaAnnotation: "dev/commit-sha",
-      cacheLimit: 20,
+      cacheLimit: 200,
       fetchDepth: 20,
       autoRefreshSeconds: 120,
     };
@@ -260,7 +260,7 @@ describe("buildOpenShiftProviderItems", () => {
       tokenEnvVar: "OPENSHIFT_TOKEN",
       namespaces: ["ns"],
       commitShaAnnotation: "dev/commit-sha",
-      cacheLimit: 20,
+      cacheLimit: 200,
       fetchDepth: 20,
       autoRefreshSeconds: 120,
     };
@@ -287,7 +287,7 @@ describe("buildOpenShiftProviderItems", () => {
       tokenEnvVar: "OPENSHIFT_TOKEN",
       namespaces: [],
       commitShaAnnotation: "dev/commit-sha",
-      cacheLimit: 20,
+      cacheLimit: 200,
       fetchDepth: 20,
       autoRefreshSeconds: 120,
     };
@@ -305,9 +305,9 @@ describe("buildOpenShiftProviderItems", () => {
     const cacheCount = items.find(item => item.kind === "cycle" && item.label === "Cache count");
     const fetchSize = items.find(item => item.kind === "cycle" && item.label === "Fetch size");
     if (cacheCount?.kind !== "cycle" || fetchSize?.kind !== "cycle") throw new Error("expected limit rows");
-    expect(cacheCount.options).toEqual(["10", "20", "50", "100", "200", "500"]);
+    expect(cacheCount.options).toEqual(["50", "100", "200", "500", "1000"]);
     expect(fetchSize.options).toEqual(["10", "20", "50"]);
-    for (const limit of [10, 20, 50, 100, 200, 500] as const) {
+    for (const limit of [50, 100, 200, 500, 1000] as const) {
       cacheCount.set(String(limit));
       expect(changed.cacheLimit).toBe(limit);
       expect(persisted).toEqual(changed);
@@ -323,7 +323,7 @@ describe("buildJenkinsProviderItems", () => {
       username: "user",
       tokenEnvVar: "JENKINS_TOKEN",
       fetchDepth: 20,
-      cacheLimit: 20,
+      cacheLimit: 200,
       autoRefreshSeconds: 120,
       jobs: [],
     };
@@ -350,7 +350,7 @@ describe("buildJenkinsProviderItems", () => {
       username: "user",
       tokenEnvVar: "JENKINS_TOKEN",
       fetchDepth: 20,
-      cacheLimit: 20,
+      cacheLimit: 200,
       autoRefreshSeconds: 120,
       jobs: [],
     };
@@ -378,8 +378,8 @@ describe("buildJenkinsProviderItems", () => {
     expect(changed.fetchDepth).toBe(10);
     fetchSize.set("50");
     expect(changed.fetchDepth).toBe(50);
-    expect(cacheCount.options).toEqual(["10", "20", "50", "100", "200", "500"]);
-    for (const limit of [10, 20, 50, 100, 200, 500] as const) {
+    expect(cacheCount.options).toEqual(["50", "100", "200", "500", "1000"]);
+    for (const limit of [50, 100, 200, 500, 1000] as const) {
       cacheCount.set(String(limit));
       expect(changed.cacheLimit).toBe(limit);
       expect(persisted).toEqual(changed);
@@ -399,7 +399,7 @@ describe("buildSnykProviderItems", () => {
       enabled: true,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
-      maxCachedScans: 20,
+      maxCachedScans: 200,
     };
     let changed = cfg;
     let persisted = cfg;
@@ -415,9 +415,9 @@ describe("buildSnykProviderItems", () => {
     );
     const cacheCount = items.find(item => item.kind === "cycle" && item.label === "Cache count");
     if (cacheCount?.kind !== "cycle") throw new Error("expected cache row");
-    expect(cacheCount.get()).toBe("20");
-    expect(cacheCount.options).toEqual(["10", "20", "50", "100", "200", "500"]);
-    for (const limit of [10, 20, 50, 100, 200, 500] as const) {
+    expect(cacheCount.get()).toBe("200");
+    expect(cacheCount.options).toEqual(["50", "100", "200", "500", "1000"]);
+    for (const limit of [50, 100, 200, 500, 1000] as const) {
       cacheCount.set(String(limit));
       expect(changed.maxCachedScans).toBe(limit);
       expect(persisted).toEqual(changed);
@@ -449,14 +449,14 @@ describe("provider menu consistency", () => {
     tokenEnvVar: "GITHUB_TOKEN",
     trustedEnterpriseHost: undefined,
     fetchDepth: 20,
-    cacheLimit: 20,
+    cacheLimit: 200,
     autoRefreshSeconds: 120,
   };
   const jenkins: JenkinsMenuConfig = {
     enabled: true,
     tokenEnvVar: "JENKINS_TOKEN",
     fetchDepth: 20,
-    cacheLimit: 20,
+    cacheLimit: 200,
     autoRefreshSeconds: 120,
     jobs: [{ url: "https://jenkins.example.com/job/app/" }],
   };
@@ -467,11 +467,11 @@ describe("provider menu consistency", () => {
     tokenEnvVar: "OPENSHIFT_TOKEN",
     namespaces: ["team-a"],
     commitShaAnnotation: "dev/commit-sha",
-    cacheLimit: 20,
+    cacheLimit: 200,
     fetchDepth: 20,
     autoRefreshSeconds: 120,
   };
-  const snyk: SnykMenuConfig = { enabled: true, tokenEnvVar: "SNYK_TOKEN", autoScanBranches: [], maxCachedScans: 20 };
+  const snyk: SnykMenuConfig = { enabled: true, tokenEnvVar: "SNYK_TOKEN", autoScanBranches: [], maxCachedScans: 200 };
   const editable = (items: ReturnType<typeof buildGitHubProviderItems>, label: string) => {
     const item = items.find(entry => entry.kind === "editable" && entry.label === label);
     if (item?.kind !== "editable") throw new Error(`Missing editable ${label}`);
@@ -498,7 +498,7 @@ describe("provider menu consistency", () => {
     ] as const;
     for (const [items, fallback] of cases) {
       const token = editable(items, "Token");
-      expect(token.placeholder).toBe("Enter variable name...");
+      expect(token.placeholder).toBe("Enter variable name…");
       expect(token.isDraftValid?.("MY TOKEN")).toBe(false);
       expect(token.isDraftValid?.("MY_TOKEN")).toBe(true);
       token.set("  ");
@@ -535,7 +535,7 @@ test("a last fetch the clock puts in the future reads as just now, not a negativ
   expect(relativeAgeLabel(new Date(now - 3 * 3_600_000))).toBe("3h ago");
 });
 
-test("every text field in Menu → Providers has the same placeholder style, Enter … with three dots", () => {
+test("every text field in Menu → Providers has the same placeholder style: Enter …, ending in the one ellipsis", () => {
   const openShift = buildOpenShiftProviderItems({
     enabled: true,
     serverUrl: "",
@@ -543,7 +543,7 @@ test("every text field in Menu → Providers has the same placeholder style, Ent
     tokenEnvVar: "OPENSHIFT_TOKEN",
     namespaces: [],
     commitShaAnnotation: "dev/commit-sha",
-    cacheLimit: 20,
+    cacheLimit: 200,
     fetchDepth: 20,
     autoRefreshSeconds: 120,
   });
@@ -551,8 +551,8 @@ test("every text field in Menu → Providers has the same placeholder style, Ent
     item.kind === "editable" ? [[item.label, item.placeholder ?? ""] as const] : [],
   );
   expect(Object.fromEntries(placeholders)).toMatchObject({
-    Server: "Enter server URL...",
-    Console: "Enter console URL...",
+    Server: "Enter server URL…",
+    Console: "Enter console URL…",
   });
-  for (const [, placeholder] of placeholders) if (placeholder) expect(placeholder).toMatch(/^Enter [^.]+\.\.\.$/);
+  for (const [, placeholder] of placeholders) if (placeholder) expect(placeholder).toMatch(/^Enter [^.…]+…$/);
 });

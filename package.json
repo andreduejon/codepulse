@@ -1,6 +1,6 @@
 {
 	"name": "@andreduejon/codepulse",
-	"version": "0.22.0",
+	"version": "0.23.0",
 	"private": true,
 	"description": "A terminal git graph visualizer that is read-only by default",
 	"license": "MIT",
@@ -24,7 +24,7 @@
 		"demo:golden": "bun run scripts/demo/golden.ts",
 		"bench": "bun run scripts/bench/run.ts",
 		"build": "bun run scripts/build.ts",
-		"test": "bun test --timeout 30000",
+		"test": "bun test --timeout 30000 --parallel=4 --max-concurrency=3",
 		"lint": "biome lint src/ tests/ scripts/",
 		"format": "biome format src/ tests/ scripts/",
 		"check": "biome check src/ tests/ scripts/",
@@ -32,16 +32,16 @@
 		"check:fix": "biome check --write src/ tests/ scripts/"
 	},
 	"dependencies": {
-		"@opentui/core": "0.6.1",
-		"@opentui/solid": "0.6.1",
-		"solid-js": "1.9.12"
+		"@opentui/core": "0.9.12",
+		"@opentui/solid": "0.9.12",
+		"solid-js": "1.9.20"
 	},
 	"overrides": {
 		"seroval": "1.6.11"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.9",
-		"@types/bun": "1.4.3",
+		"@types/bun": "1.4.5",
 		"typescript": "7.0.2"
 	}
 }

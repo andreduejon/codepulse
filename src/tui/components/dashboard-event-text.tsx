@@ -13,10 +13,11 @@ const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 /**
  * What happened: its mark (a commit has none), then its text, in a dashboard row (one line, cut) or the details'
  * headline (`wrap`, bold). A scan's counts take their severity's color, muted without findings, and a partial scan
- * ends in Snyk's warning `?`. `color` is the text's own (the selected row's); marks and counts keep theirs.
+ * ends in Snyk's warning `?`. `color` is the text's own (the selected row's); marks and counts keep theirs, unless
+ * the event is `muted` (a calm row: nothing in it needs anyone), which draws all of it muted.
  */
 export function DashboardEventText(
-  props: Readonly<{ event: DashboardEvent; color?: string; wrap?: boolean; bold?: boolean }>,
+  props: Readonly<{ event: DashboardEvent; color?: string; wrap?: boolean; bold?: boolean; muted?: boolean }>,
 ) {
   const t = useT();
   const modules = useProviderModules();
@@ -48,7 +49,15 @@ export function DashboardEventText(
       )}
     </Show>
   );
-  const mark = () => eventMark(event(), modules);
+  const found = () => eventMark(event(), modules);
+  /** The mark, muted with the rest of a calm row. */
+  const mark = () => {
+    const own = found();
+    return own && props.muted ? { ...own, color: () => t().foregroundMuted } : own;
+  };
+  /** A piece's own color (a count's severity), or the muted one of a calm row. */
+  const pieceFg = (fg: string | undefined) => (fg && props.muted ? t().foregroundMuted : fg);
+  const textColor = () => (props.muted ? t().foregroundMuted : (props.color ?? t().foreground));
   /** A row's text in pieces, each in its own color (a scan's counts in their severity's), to cut together. */
   const rowPieces = (): { text: string; fg?: string }[] => {
     const found = counts();
@@ -163,7 +172,7 @@ export function DashboardEventText(
             top={0}
             width={Math.max(1, width())}
             wrapMode="none"
-            fg={props.color ?? t().foreground}
+            fg={textColor()}
             onMouseOver={(over: MouseEvent) => {
               if (width() > 0 && cellWidth(full()) > width()) hoverTip(over.target, { text: full() });
             }}
@@ -172,7 +181,9 @@ export function DashboardEventText(
             {/* Bold around the pieces, not in each: a piece is drawn once, and the cursor moves on. */}
             {strong(
               <For each={shown()}>
-                {piece => (piece.fg ? <span style={{ fg: piece.fg }}>{piece.text}</span> : piece.text)}
+                {piece =>
+                  pieceFg(piece.fg) ? <span style={{ fg: pieceFg(piece.fg) }}>{piece.text}</span> : piece.text
+                }
               </For>,
             )}
           </text>

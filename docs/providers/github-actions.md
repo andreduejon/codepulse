@@ -14,7 +14,7 @@ Configure the provider per repository from `:providers`:
 - Set the environment variable containing a personal access token. Default:
   `GITHUB_TOKEN`.
 - Allow the detected host when using GitHub Enterprise.
-- Cache limit (`10`, `20`, `50`, `100`, `200`, `500`): maximum commit snapshots kept on disk.
+- Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are queried for
   workflow runs.
 - Auto refresh (`off`, `2m`, `5m`, `10m`): re-query running workflows and the
@@ -36,7 +36,7 @@ One informational Debug event records this fallback instead of repeated schema
 errors. Job logs are fetched on first open. Completed-run logs are cached as
 `log` artifacts in the same database when their commit snapshot exists.
 Without that parent snapshot, the fetched log still appears but is not persisted
-and does not recreate the snapshot. The cache limit caps commit snapshots.
+and does not recreate the snapshot. Cache count caps commit snapshots.
 Deleting or evicting a snapshot cascades to its logs. Snapshot updates preserve
 existing logs.
 A run deleted on GitHub stays in the local cache. Running runs and the newest
@@ -119,7 +119,7 @@ its status and `+`/`-` lines: what its branch changed since it left the target b
 target did since. Git reads them, so both branches' commits must be fetched: the target
 as GitHub names it, else its branch on a remote (`origin/<target>` first, any other
 remote's name works too), else the local branch. When Git hasn't them, opening the pull
-request fetches them, this one's alone (`fetching its commits...`): its head from
+request fetches them, this one's alone (`fetching its commits…`): its head from
 `refs/pull/<number>/head`, which GitHub keeps for every pull request, a fork's too, and its
 target branch into the remote's (`origin/staging`). No local branch moves. When that fails
 (offline), the row says so, and Reload commit or the next refresh tries again. Enter on a file opens the diff dialog on that change
@@ -146,12 +146,16 @@ in the first column right of both that no line uses between them. Either way the
 lanes don't move; only when every column is taken does the graph get one more. Where it crosses a lane, the lane shows `┼` in its own colour. It shows when the graph has both commits loaded (the target as GitHub names it,
 else its branch on a remote or the local one); it goes when the tab closes.
 
-The open pull requests are one request (`pulls?state=open`, up to 500), and the ones merged
-or closed most recently another (`pulls?state=closed`, sorted by update, read back as far
-as the Dashboard's longest window, 30 days, up to 500), side by side
-on the first fetch, on each refresh and on a Reload. A list that fails keeps its last one
-and is only recorded in the Debug dialog. Neither is saved: after a restart they come back
-with the first fetch.
+The pull requests are read whole on the first fetch, on a Reload and every 15 minutes:
+the open ones in one request (`pulls?state=open`, up to 500), and the ones merged or closed
+most recently in another (`pulls?state=closed`, sorted by update, read back as far as the
+Dashboard's longest window, 30 days, up to 500), side by side. In between, a refresh asks
+only for those updated since the newest it holds (`pulls?state=all`, sorted by update, ten a
+page): usually one small request. A pull request opened, pushed to, merged or closed shows
+with the next refresh. One deleted, or out of the token's sight, goes with the next whole
+read. More than ten pages of updates, or a list that fails, makes the next read whole. A
+list that fails keeps its last one and is only recorded in the Debug dialog. Neither is
+saved: after a restart they come back with the first fetch.
 
 On the **Dashboard** each pull request is an event when it was opened (`◀ PR #123 opened`,
 muted for a draft), and one when it was merged (`✓ PR #118 merged`) or closed without

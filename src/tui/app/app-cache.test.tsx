@@ -1,5 +1,5 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { CliRenderer } from "@opentui/core";
@@ -10,6 +10,7 @@ import * as config from "../../adapters/settings/config";
 import * as configWrite from "../../adapters/settings/config-write";
 import { CACHE_INACTIVITY_MS } from "../../core/cache-store";
 import { buildGraph } from "../../core/git/graph";
+import { removeFolder } from "../../testing/remove-folder";
 import { testRender } from "../../testing/render";
 import { pause, waitFor } from "../../testing/wait";
 import type { AppActions, AppState } from "../context/state";
@@ -42,7 +43,7 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
   });
   await jenkins.write(current, { sha });
   const db = providerCacheDatabase(root);
-  db.query("UPDATE snapshots SET accessed_at = ? WHERE repo_path = ?").run(Date.now() - 10_000, current);
+  db.query("UPDATE entries SET accessed_at = ? WHERE repo_path = ?").run(Date.now() - 10_000, current);
   const realSummary = management.getProviderCacheSummary;
   const realReset = management.resetRepositoryCacheTimer;
   const realEvict = management.evictRepositoryCache;
@@ -101,6 +102,7 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
     return { loadData: async () => {}, loadMoreData: async () => {}, handleFetch: async () => {} };
   });
   let setup: Awaited<ReturnType<typeof testRender>> | undefined;
+  let cleanups = 0;
   try {
     setup = await testRender(
       () => (
@@ -110,6 +112,8 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
           themeState={createThemeState()}
           autoRefreshInterval={0}
           autoFetchInterval={0}
+          cleanupCache={() => cleanups++}
+          cleanupDelayMs={0}
         />
       ),
       {
@@ -121,6 +125,8 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
     );
     await setup.flush();
     if (!app) throw new Error("App fixture did not initialize");
+    // The cache's cleanup runs once the app is up.
+    await waitFor(() => cleanups === 1);
     app.actions.setSearchQuery("selected");
     app.state.providers.register({ id: "jenkins", displayName: "Jenkins", isAvailable: () => true });
     await setup.flush();
@@ -259,7 +265,6 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
       loader,
     ])
       spy.mockRestore();
-    closeProviderCaches(root);
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root, () => closeProviderCaches(root));
   }
 });

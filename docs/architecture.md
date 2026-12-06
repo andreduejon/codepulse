@@ -17,14 +17,14 @@ flowchart LR
     State["app state (Solid signals)"]
   end
   subgraph Core["src/core"]
-    Services["services: Git data, details, path mode, Dashboard, GitHub, Jenkins, OpenShift, Snyk"]
+    Services["services: Git data, details, path mode, Dashboard, GitHub, Jenkins, OpenShift, Snyk, Sonar"]
     Commands["commands: graph navigation, highlights"]
     Model["model: Git, graph, provider runs and badges, settings, Dashboard events, app state's rules"]
     Ports["ports: AppPorts (Git, settings, cache store, system, Dashboard, providers' API, cache and token)"]
   end
   subgraph Adapters["src/adapters"]
     Git["git: the Git command line"]
-    Http["github, jenkins, openshift: HTTP clients and caches"]
+    Http["github, jenkins, openshift, sonar: HTTP clients and caches"]
     Snyk["snyk: the Snyk CLI"]
     Cache["cache: SQLite"]
     Settings["settings: the settings and themes files"]
@@ -55,11 +55,12 @@ refuses the same by folder name as the import is written, and refuses Solid, Ope
 ```
 src/
   core/        model, services, commands, ports
-    git/  github/  jenkins/  openshift/  snyk/  dashboard/  settings/
-  adapters/    git/  github/  jenkins/  openshift/  snyk/  cache/  settings/  system/  dashboard/  http.ts
+    git/  github/  jenkins/  openshift/  snyk/  sonar/  dashboard/  settings/
+  adapters/    git/  github/  jenkins/  openshift/  snyk/  sonar/  cache/  settings/  system/  dashboard/  http.ts
   tui/         app/  components/  context/  dashboard/  debug/  graph/  hooks/  keyboard/  providers/  utils/
   cli/         arguments and help
-  index.tsx    the entry: loads main.tsx
+  index.tsx    the entry for source runs: the Solid preload, then main.tsx
+  binary.tsx   the released binary's entry: main.tsx (the build transforms the JSX and compiles to bytecode)
   main.tsx     startupProps: the ports, the settings, which screen to open
   ports.ts     the terminal app's adapters, in one place
   providers.ts the providers the app runs with: the one list of them
@@ -97,7 +98,7 @@ Each service is a plain function or class in core with its ports as parameters, 
 | path mode | `core/git/path-filter.ts` | `tui/hooks/use-path-filter.ts` |
 | the Dashboard's events | `core/dashboard/load.ts` | `tui/dashboard/use-dashboard.ts` |
 | a provider's fetch lifecycle (when, how often, backoff) | `core/fetch-lifecycle.ts` | `tui/providers/shared/use-provider-fetch-lifecycle.ts` |
-| GitHub, Jenkins, OpenShift, Snyk | `core/<provider>/service.ts` | `tui/providers/<provider>/use-*.ts` |
+| GitHub, Jenkins, OpenShift, Snyk, Sonar | `core/<provider>/service.ts` | `tui/providers/<provider>/use-*.ts` |
 | which rows a long list mounts | `core/scroll-window.ts` | `tui/hooks/use-scroll-window.ts` |
 
 ## Providers
@@ -108,7 +109,7 @@ A provider is its own files, one folder per layer, joined by its id:
 |-------|--------|---------------|
 | core | `core/<provider>/` | `definition.ts`: its id (`id.ts`), settings key, names and tabs, its messages (`banner.ts`), its settings (defaults, how the file's section is read and checked, what a backfill writes) and the Dashboard events it stored (`events.ts`); its service and model |
 | adapters | `adapters/<provider>/` | `adapters.ts`: its API, cache (named by its id) and token |
-| terminal | `tui/providers/<provider>/` | `module.ts`: `start` (the provider itself, with its settings and adapters), its colors, Menu rows (`menu-items.ts`), help (`help.ts`), detail tabs, graph columns, legend (`legend.ts`) and what it does on its own (a background error, a tab notice, a dialog) |
+| terminal | `tui/providers/<provider>/` | `module.ts`: `start` (the provider itself, with its settings and adapters), its colors, Menu rows (`menu-items.ts`), help (`help.ts`), detail tabs, graph columns, legend (`legend.ts`), the tools it needs on this machine (`requirements`, each checked through its own adapters, as Snyk's `core/snyk/requirements.ts` and `adapters/snyk/requirements.ts`) and what it does on its own (a background error, a tab notice, a dialog) |
 
 `src/providers.ts` lists them once: each provider's module (which carries its definition) and its adapters' factory,
 which the compiler checks fit together. The ports build a provider set from the list (`AppPorts.providers`: the

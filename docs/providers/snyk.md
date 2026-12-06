@@ -12,6 +12,16 @@ conventions.
 - Snyk CLI available on `PATH`
 - Auth token in `SNYK_TOKEN`, or another configured environment variable
 - Supported dependency manifests in the repository
+- For the repository's projects, as Snyk resolves them: Java with Maven (`mvn`, or a committed `mvnw` beside each
+  `pom.xml` or in a folder above it, `mvnw.cmd` on Windows) for `pom.xml`, Java with Gradle (`gradle`, or a committed
+  `gradlew`, `gradlew.bat` on Windows) for `build.gradle`, Bun for `bun.lock`, Go for `go.mod`. npm, pnpm and Yarn
+  lockfiles need nothing: Snyk reads them. pnpm or npm on `PATH` gives the override hints.
+
+**Menu → Providers → Requirements** lists the CLI and each of these this repository needs, found as scans find the
+projects (a `package.json` beside its lockfile, nothing under `node_modules`), with its version, `not on PATH` or `doesn't
+run`. pnpm and npm each have a row, and one found is enough, so the other missing isn't listed. Under the mouse a row
+says what needs it, or, when it is missing, what happens without it and how to fix it; `enter` on its row checks it
+again.
 
 Enable Snyk in **Menu → Providers**. Configure concrete local branch names for automatic branch-tip scans. Patterns and remote branch names are not supported.
 
@@ -98,7 +108,7 @@ C0 H2 M0 L4
 Zero counts remain visible in muted color. Unscanned commits show placeholders.
 A click on a commit's counts opens its **Vulnerabilities** tab.
 A partial scan adds a `?` in the warning colour after its scan time (zero findings
-there is not a clean result), and a commit being scanned says `scanning...`. The **Vulnerabilities** tab lists findings by severity, dependency, installed version, and fixed version when available. Stashes appear only in the Git view.
+there is not a clean result), and a commit being scanned says `scanning…`. The **Vulnerabilities** tab lists findings by severity, dependency, installed version, and fixed version when available. Stashes appear only in the Git view.
 
 For multi-project repositories, Codepulse keeps successful project results when
 another project fails and labels the result with the failed project count. Snyk
@@ -252,8 +262,9 @@ bar.
   credentials apply; answers are cached per repository (a version's dependencies for
   good, version lists for a day). Aliases (`npm:`), `workspace:` and other non-range
   versions, or an unreachable registry keep the override without **removable**. Type
-  `removable` in the filter to list them. On Windows, where pnpm and npm are `.cmd`
-  shims, the check is skipped.
+  `removable` in the filter to list them. On Windows a `.cmd` shim (Node's npm, pnpm
+  from corepack or a global npm install) is started through its Node, never through
+  `cmd.exe`.
 - Maven packages pulled in through another dependency carry a muted **managed**
   keyword when the POM's effective `<dependencyManagement>` pins them: its own
   entries, then those of its parents found in the repository (at `relativePath`,
@@ -294,7 +305,7 @@ bar.
 Below the scan action, each tab shows its Copy, Group by (and Scope) and filter
 rows only when it has something to browse: Dependencies when a supported project
 was found, Vulnerabilities when the scan has findings. Otherwise only the scan
-action remains. Both filters use a placeholder-only input: **Enter dependency filter...** or **Enter vulnerability filter...**.
+action remains. Both filters use a placeholder-only input: **Enter dependency filter…** or **Enter vulnerability filter…**.
 Unscanned commits do not show a filter. Click the input or select its row with
 **Up/Down** to type immediately. **Enter/Esc** stops editing without clearing the
 filter; **Esc** again clears it. Leaving and reselecting the row automatically
@@ -398,7 +409,7 @@ isolated from other providers' snapshots and log artifacts:
 ~/.cache/codepulse/cache.sqlite
 ```
 
-Cache limit can be `10`, `20`, `50`, `100`, `200`, or `500`. Default is `20`. It limits commit scan
+Cache count can be `50`, `100`, `200`, `500`, or `1000`. Default is `200`. It limits commit scan
 snapshots per repository. Least-recently-accessed snapshots are removed when the
 limit is exceeded. Repository-wide 90-day inactivity cleanup also applies.
 Snyk stores normalized

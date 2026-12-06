@@ -72,7 +72,6 @@ export function SnykCountsColumn(props: Readonly<SnykGraphColumnProps>) {
       opens={props.opens}
       width={props.width}
       paddingRight={2}
-      active={props.active}
       dimmed={props.dimmed}
     />
   );
@@ -85,7 +84,7 @@ export function snykScanLabel(scan: SnykScanResult | null): string {
 
 /**
  * Relative scan time in the date column. A partial scan adds a `?` in the warning colour (some projects failed, so
- * zero findings is not a clean result); a scan in progress for this commit says `scanning...`.
+ * zero findings is not a clean result); a scan in progress for this commit says `scanning…`.
  */
 export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning: boolean }>) {
   const t = useT();
@@ -108,11 +107,11 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
         }
         onMouseOut={() => hoverTip(null)}
       >
-        {props.active ? <strong>{label()}</strong> : label()}
+        {label()}
       </text>
       {partial() ? (
         <text flexShrink={0} wrapMode="none" fg={props.dimmed ? t().foregroundMuted : t().warning}>
-          {props.active ? <strong>{" ?"}</strong> : " ?"}
+          {" ?"}
         </text>
       ) : null}
     </box>

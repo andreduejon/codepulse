@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
+import { RGBA, TextAttributes } from "@opentui/core";
 import { createSignal } from "solid-js";
 import { testRender } from "../../testing/render";
 import { pause, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
 import { cellWidth } from "../utils/terminal-text";
+import { uiName } from "../utils/ui-name";
 import { TextTooltip, Tooltip, type TooltipAnchor } from "./tooltip";
 
 /** A tooltip under the given settings (none: the app's are not there, as in a component's own test). */
@@ -171,6 +173,37 @@ test("a closed text tooltip does not listen to the screen either: the app's one 
   try {
     await setup.flush();
     expect(setup.renderer.listenerCount("resize")).toBeLessThan(count);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("what a click opens names the screen it goes to as UI: the name in the accent, underlined, the rest muted", async () => {
+  const themeState = createThemeState();
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={themeState}>
+        <box width={50} height={8}>
+          <TextTooltip anchor={{ x: 1, y: 1, width: 4 }} text="" hint={`click to open the ${uiName("Info")} tab`} />
+        </box>
+      </ThemeContext.Provider>
+    ),
+    { width: 50, height: 8 },
+  );
+  try {
+    await setup.flush();
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes("click to open the Info tab"));
+    // Its width is the words', not the markers'.
+    expect(lines[y]).toContain("│ click to open the Info tab │");
+    const theme = themeState.theme();
+    const spans = setup.captureSpans().lines[y]?.spans ?? [];
+    const info = spans.find(span => span.text === "Info");
+    expect(info?.fg).toEqual(RGBA.fromHex(theme.accent));
+    expect((info?.attributes ?? 0) & TextAttributes.UNDERLINE).toBe(TextAttributes.UNDERLINE);
+    expect(spans.find(span => span.text.includes("click to open the"))?.fg).toEqual(
+      RGBA.fromHex(theme.foregroundMuted),
+    );
   } finally {
     await setup.dispose();
   }

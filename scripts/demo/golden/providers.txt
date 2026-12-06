@@ -37,7 +37,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -47,7 +47,7 @@
 
 === shot 2: jenkins (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Status         Last run                      Builds                       Info
+  Graph                         Commit   Description                                                        Status         Last run                       Builds                       Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics                1             running            Reload commit
     │                                                                                                                                         total builds                                           1
@@ -84,7 +84,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
 
   │                                                                                                                                           │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │     Branch jobs · 25 of 30 read                 ✕
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │     Branch jobs · 25 of 30 read                 ✕
   │                                                                                                                                           │     Branches in the graph come first. Builds on
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     the other 5 do not show.
   │                                                                                                                                           │
@@ -94,7 +94,7 @@
 
 === shot 3: openshift (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics     2   2          2                 Reload commit                                       live
     │                                                                                                                                         total resources                                        4
@@ -131,7 +131,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
@@ -141,7 +141,7 @@
 
 === shot 4: openshift-events (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources            Events             Info
+  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics     2   2          2                 Reload commit                                       live
     │                                                                                                                                         total events                                          21
@@ -178,7 +178,7 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······               │  └─ shop-api-7d9f8-oom7k                    18m ago
                                                                                                                                                  ├─ ▾ FailedCreate                                   1
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry       │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
@@ -188,7 +188,7 @@
 
 === shot 5: snyk (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                  Severity             Last scan              Vulnerabilities        Dependencies         Info
+  Graph                         Commit   Description                                                  Severity             Last scan              Vulnerabilities         Dependencies        Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics          C1   H3   M0   L0   just now           Scan commit
     │
@@ -225,11 +225,11 @@
     │ │ │ █ │                   52defc5  feat(search): rank results by popularity                     ·······              ·······
 
   │
-  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk                                           normal   search   path   ancestry
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                                tab Sonar · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
 
 

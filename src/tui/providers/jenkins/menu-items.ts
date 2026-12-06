@@ -44,7 +44,7 @@ export function buildJenkinsProviderItems(
     {
       kind: "editable",
       label: "Username",
-      placeholder: "Enter username...",
+      placeholder: "Enter username…",
       get: () => jenkinsCfg.username ?? "",
       set: v => {
         const username = v.trim() || undefined;
@@ -100,7 +100,7 @@ export function buildJenkinsProviderItems(
     {
       kind: "editable",
       label: "New job",
-      placeholder: "Enter job URL...",
+      placeholder: "Enter job URL…",
       get: () => "",
       set: v => {
         const url = v.trim();

@@ -7,6 +7,9 @@ import { jenkinsProvider } from "../../core/jenkins/definition";
 import { openShiftProvider } from "../../core/openshift/definition";
 import { createProviderSet, providerEntry } from "../../core/provider-set";
 import { snykProvider } from "../../core/snyk/definition";
+import { sonarProvider } from "../../core/sonar/definition";
+import { SONAR_CACHE_VERSION } from "../../core/sonar/merge";
+import type { SonarAnalysis } from "../../core/sonar/types";
 import { closeProviderCaches } from "../cache/sha-sqlite-cache";
 import { githubAdapters } from "../github/adapters";
 import { GitHubCache } from "../github/cache";
@@ -14,6 +17,8 @@ import { jenkinsAdapters } from "../jenkins/adapters";
 import { openShiftAdapters } from "../openshift/adapters";
 import { snykAdapters } from "../snyk/adapters";
 import { SnykCache } from "../snyk/cache";
+import { sonarAdapters } from "../sonar/adapters";
+import { SonarCache } from "../sonar/cache";
 import { loadAppEvents, loadCommitInfo } from "./load";
 
 /** The providers with their adapters on this cache folder: the Dashboard reads their stored events. */
@@ -221,3 +226,51 @@ test(
   },
   GIT_TIMEOUT,
 );
+
+test("with the app's settings, a provider's stored events leave out what it no longer follows: a Sonar project forgotten, another server", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "codepulse-dashboard-")));
+  roots.push(root);
+  const repo = join(root, "repo");
+  await Bun.write(join(repo, ".keep"), "");
+  await git(repo, "init", "-q");
+  const cacheRoot = join(root, "cache");
+  const analysis = (key: string, project: string, server: string): SonarAnalysis => ({
+    key,
+    project,
+    projectName: project,
+    branch: "main",
+    sonarBranch: "main",
+    sha: "a".repeat(40),
+    date: new Date().toISOString(),
+    gate: "passed",
+    conditions: [],
+    measures: { ratings: {}, coverage: null, duplication: null, issues: {} },
+    url: `${server}/dashboard?id=${encodeURIComponent(project)}`,
+  });
+  await new SonarCache({ root: cacheRoot }).write(repo, {
+    version: SONAR_CACHE_VERSION,
+    sha: "a".repeat(40),
+    analyses: [
+      analysis("kept", "shop:web", "https://sonar.example.com"),
+      analysis("forgotten", "shop:old", "https://sonar.example.com"),
+      analysis("legacy", "shop:web", "https://sonar.example.com/legacy"),
+    ],
+  });
+  const providers = createProviderSet([providerEntry(sonarProvider, sonarAdapters(cacheRoot))]);
+  const options = { since: Date.now() - 86_400_000 };
+  const settings = (sonar: unknown) => ({
+    load: () => ({ config: { providers: sonar === undefined ? {} : { sonar } }, warnings: [] }),
+  });
+  const entries = async (port?: ReturnType<typeof settings>) =>
+    (await loadAppEvents(repo, options, providers, undefined, port as never))
+      .filter(event => event.source === "sonar")
+      .map(event => event.entry)
+      .sort();
+  expect(await entries(settings({ url: "https://sonar.example.com", projects: [{ key: "shop:web" }] }))).toEqual([
+    "kept",
+  ]);
+  // Known settings without a Sonar section: it follows nothing.
+  expect(await entries(settings(undefined))).toEqual([]);
+  // A caller without settings: what the cache holds.
+  expect(await entries()).toEqual(["forgotten", "kept", "legacy"]);
+});

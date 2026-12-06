@@ -4,7 +4,7 @@
  */
 
 import { buildStatus } from "./resources";
-import type { OpenShiftCacheLimit, OpenShiftResource, OpenShiftStatus } from "./types";
+import type { OpenShiftResource, OpenShiftStatus } from "./types";
 import type { OpenShiftWarning } from "./warnings";
 
 export interface OpenShiftCachedBuild {
@@ -45,7 +45,8 @@ function isOpenShiftWarning(value: unknown): value is OpenShiftWarning {
 
 export interface OpenShiftCacheOptions {
   root?: string;
-  maxEntries?: OpenShiftCacheLimit;
+  /** How many commits it keeps: a provider passes its setting, a test a small number. */
+  maxEntries?: number;
 }
 
 const STATUSES = new Set<OpenShiftStatus>(["pass", "fail", "running", "cancelled", "unknown"]);

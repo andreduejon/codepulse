@@ -9,6 +9,8 @@ import type { JenkinsSettings as JenkinsMenuConfig } from "../../../core/jenkins
 import type { OpenShiftSettings as OpenShiftMenuConfig } from "../../../core/openshift/definition";
 import type { ConfigInfo } from "../../../core/settings/config";
 import type { SnykSettings as SnykMenuConfig } from "../../../core/snyk/service";
+import type { SonarSettings } from "../../../core/sonar/definition";
+import { DEFAULT_SONAR_CONFIG } from "../../../core/sonar/types";
 import { testRender } from "../../../testing/render";
 import type { RepoSettings } from "../../app/repo-settings";
 import { AppStateContext, createAppState } from "../../context/state";
@@ -34,7 +36,7 @@ async function renderMenu(height = 60, configInfo?: ConfigInfo) {
     tokenEnvVar: "GITHUB_TOKEN",
     trustedEnterpriseHost: undefined,
     fetchDepth: 20,
-    cacheLimit: 20,
+    cacheLimit: 200,
     autoRefreshSeconds: 120,
   });
   const close = mock(() => setOpen(false));
@@ -42,7 +44,7 @@ async function renderMenu(height = 60, configInfo?: ConfigInfo) {
     enabled: true,
     tokenEnvVar: "JENKINS_TOKEN",
     fetchDepth: 20,
-    cacheLimit: 20,
+    cacheLimit: 200,
     autoRefreshSeconds: 120,
     jobs: [],
   });
@@ -50,7 +52,7 @@ async function renderMenu(height = 60, configInfo?: ConfigInfo) {
     enabled: false,
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
-    maxCachedScans: 20,
+    maxCachedScans: 200,
   });
   const [openshift, setOpenShift] = createSignal<OpenShiftMenuConfig>({
     enabled: false,
@@ -59,16 +61,18 @@ async function renderMenu(height = 60, configInfo?: ConfigInfo) {
     tokenEnvVar: "OPENSHIFT_TOKEN",
     namespaces: [],
     commitShaAnnotation: "dev/commit-sha",
-    cacheLimit: 20,
+    cacheLimit: 200,
     fetchDepth: 20,
     autoRefreshSeconds: 120,
   });
+  const [sonar, setSonar] = createSignal<SonarSettings>({ ...DEFAULT_SONAR_CONFIG });
   /** Each provider's settings, as the app's repository settings hold them: by its settings key. */
   const signals: Record<string, [() => unknown, (next: never) => void]> = {
     github: [github, setGithub],
     jenkins: [jenkins, setJenkins],
     snyk: [snyk, setSnyk],
     openshift: [openshift, setOpenShift],
+    sonar: [sonar, setSonar],
   };
   const providerSettings = {
     of: (definition: { key: string }) => signals[definition.key]?.[0],
@@ -291,7 +295,7 @@ test("menu row hover never selects; clicks share copy, action, dialog, toggle, c
       expect(m.write).toHaveBeenCalledTimes(2);
     }
     await m.click("Cache count");
-    expect(m.github().cacheLimit).toBe(50);
+    expect(m.github().cacheLimit).toBe(500);
     // GitHub's own Enabled, the row below its header: the Dashboard's comes first.
     await m.click("GitHub", MouseButtons.LEFT, 1);
     expect(m.github().enabled).toBe(false);
@@ -323,8 +327,8 @@ test("menu mouse and keyboard cycle large cache limits while fetch size remains 
   try {
     await m.click("Providers");
     await m.click("Cache count");
-    expect(m.github().cacheLimit).toBe(50);
-    for (const limit of [100, 200, 500, 10, 20] as const) {
+    expect(m.github().cacheLimit).toBe(500);
+    for (const limit of [1000, 50, 100, 200] as const) {
       await m.key("RETURN");
       expect(m.github().cacheLimit).toBe(limit);
       expect(m.github().fetchDepth).toBe(20);
@@ -333,7 +337,7 @@ test("menu mouse and keyboard cycle large cache limits while fetch size remains 
         "/repo/menu-mouse",
       );
     }
-    for (const limit of [50, 100, 200, 500, 10, 20] as const) {
+    for (const limit of [500, 1000, 50, 100, 200] as const) {
       await m.click("Cache count");
       expect(m.github().cacheLimit).toBe(limit);
     }
@@ -343,7 +347,7 @@ test("menu mouse and keyboard cycle large cache limits while fetch size remains 
     expect(m.github().fetchDepth).toBe(10);
     await m.key("RETURN");
     expect(m.github().fetchDepth).toBe(20);
-    expect(m.github().cacheLimit).toBe(20);
+    expect(m.github().cacheLimit).toBe(200);
   } finally {
     await m.dispose();
   }
@@ -661,10 +665,10 @@ test("Last fetch says fetching only during a remote fetch, not while paging in h
   try {
     m.app.actions.setFetching(true, true);
     await m.flush();
-    expect(m.captureCharFrame()).not.toContain("fetching...");
+    expect(m.captureCharFrame()).not.toContain("fetching…");
     m.app.actions.setFetching(true);
     await m.flush();
-    expect(m.captureCharFrame()).toContain("fetching...");
+    expect(m.captureCharFrame()).toContain("fetching…");
   } finally {
     await m.dispose();
   }

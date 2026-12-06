@@ -46,7 +46,7 @@ test("history reads and network commands get the long time limit, other local co
 
 test("a Git stopped at its time limit takes what it started along (an ssh, a helper), and returns at the limit", async () => {
   if (process.platform === "win32") return;
-  const marker = "7.3141592";
+  const marker = "60.3141592";
   const running = () =>
     Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`])
       .stdout.toString()
@@ -63,16 +63,17 @@ test("a Git stopped at its time limit takes what it started along (an ssh, a hel
       { slowMs: 10_000, timeoutMs: 400 },
     );
     expect(result.stderr).toContain("timed out");
-    expect(performance.now() - started).toBeLessThan(3_000);
-    await waitFor(() => running() === "", { what: "the helper to stop" });
+    // Not the helper's minute: a loaded runner stretches the rest (a bound of 3 s met 7 s on macOS).
+    expect(performance.now() - started).toBeLessThan(30_000);
+    await waitFor(() => running() === "", { what: "the helper to stop", timeoutMs: 30_000 });
   } finally {
     Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
   }
-}, 15_000);
+}, 90_000);
 
 test("a stopped Git is stopped without blocking: its helpers are looked up while the app goes on drawing", async () => {
   if (process.platform === "win32") return;
-  const marker = "7.2718281";
+  const marker = "60.2718281";
   const running = () =>
     Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`])
       .stdout.toString()
@@ -94,18 +95,21 @@ test("a stopped Git is stopped without blocking: its helpers are looked up while
     expect(blocking).not.toHaveBeenCalled();
     const started = performance.now();
     await call;
-    expect(performance.now() - started).toBeLessThan(3_000);
+    // Not the helper's minute: a loaded runner stretches the rest (a bound of 3 s met 7 s on macOS).
+    expect(performance.now() - started).toBeLessThan(30_000);
   } finally {
     blocking.mockRestore();
-    const stopped = await waitFor(() => running() === "", { what: "the helper to stop" }).catch(() => false);
+    const stopped = await waitFor(() => running() === "", { what: "the helper to stop", timeoutMs: 30_000 }).catch(
+      () => false,
+    );
     Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
     expect(stopped).toBe(true);
   }
-}, 15_000);
+}, 90_000);
 
 test("a helper that ignores SIGTERM (an ssh waiting on a prompt) gets SIGKILL, and the call still returns", async () => {
   if (process.platform === "win32") return;
-  const marker = "7.1414213";
+  const marker = "60.1414213";
   try {
     const started = performance.now();
     const result = await runGit(
@@ -116,22 +120,23 @@ test("a helper that ignores SIGTERM (an ssh waiting on a prompt) gets SIGKILL, a
       { slowMs: 10_000, timeoutMs: 400 },
     );
     expect(result.stderr).toContain("timed out");
-    expect(performance.now() - started).toBeLessThan(4_000);
+    // Not the helper's minute: a loaded runner stretches the rest.
+    expect(performance.now() - started).toBeLessThan(30_000);
     await waitFor(
       () =>
         Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`])
           .stdout.toString()
           .trim() === "",
-      { what: "the helper to be killed" },
+      { what: "the helper to be killed", timeoutMs: 30_000 },
     );
   } finally {
     Bun.spawnSync(["pkill", "-9", "-f", `sleep ${marker}`]);
   }
-}, 15_000);
+}, 90_000);
 
 test("helpers that went on SIGTERM get no SIGKILL later: their process ids may be another's by then", async () => {
   if (process.platform === "win32") return;
-  const marker = "7.1732050";
+  const marker = "60.1732050";
   const kills = spyOn(process, "kill");
   try {
     await runGit(process.cwd(), ["-c", `alias.slow=!sh -c 'sleep ${marker}; true'`, "slow"], undefined, undefined, {
@@ -144,4 +149,4 @@ test("helpers that went on SIGTERM get no SIGKILL later: their process ids may b
     kills.mockRestore();
     Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
   }
-}, 15_000);
+}, 90_000);

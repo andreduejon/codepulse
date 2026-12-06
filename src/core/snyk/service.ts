@@ -13,12 +13,15 @@ import { UNCOMMITTED_HASH } from "../git/types";
 import { failureOf } from "../provider-failure";
 import type { ProviderAppPort } from "../provider-ports";
 import { providerError, providerIdle, providerLoading, providerUnavailable, providerWarning } from "../provider-status";
+import type { ToolCheck } from "../requirements";
+import { EXACT_SHA } from "../sha-selection";
 import { buildSnykGraphBadges } from "./badges";
 import { SNYK_BANNER } from "./banner";
+import type { SnykTool } from "./requirements";
 import { shouldReplaceSnykResult } from "./results";
-import type { SnykCacheLimit, SnykScanOptions, SnykScanResult } from "./types";
+import type { SnykCacheLimit, SnykScanOptions, SnykScanResult, SnykScanSummary } from "./types";
 
-export const EXACT_SHA = /^[0-9a-f]{40,64}$/i;
+export { EXACT_SHA };
 
 export interface SnykSettings {
   enabled: boolean;
@@ -59,8 +62,10 @@ export interface SnykAdapters {
   workingTreeFingerprint: SnykServicePorts["workingTreeFingerprint"];
   readCache: SnykServicePorts["readCache"];
   hasToken: (envVar: string) => boolean;
-  /** Every scan its cache holds for an app, for the Dashboard. */
-  storedScans: (app: string) => Promise<SnykScanResult[]>;
+  /** What the Dashboard shows of every scan its cache holds for an app. */
+  storedScans: (app: string) => Promise<SnykScanSummary[]>;
+  /** Whether a tool it needs is on this machine and runs, for a repository with these tracked paths (Menu → Providers). */
+  checkTool: (tool: SnykTool, files: readonly string[]) => Promise<ToolCheck>;
 }
 
 export interface SnykServicePorts {

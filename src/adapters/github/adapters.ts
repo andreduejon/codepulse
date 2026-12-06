@@ -16,6 +16,7 @@ export function githubAdapters(cacheRoot?: string, registry?: ProviderCacheRegis
       fetchJobLog: (...args) => api.fetchJobLog(...args),
       fetchOpenPullRequests: (...args) => api.fetchOpenPullRequests(...args),
       fetchClosedPullRequests: (...args) => api.fetchClosedPullRequests(...args),
+      fetchUpdatedPullRequests: (...args) => api.fetchUpdatedPullRequests(...args),
     },
     cache: maxEntries => new GitHubCache({ root: cacheRoot, maxEntries, registry }),
     token: envVar => api.getGitHubToken(envVar),

@@ -1,5 +1,5 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -14,6 +14,7 @@ import { createSignal, Show } from "solid-js";
 import packageJson from "../../../package.json";
 import * as management from "../../adapters/cache/cache-management";
 import { providerCacheStore } from "../../adapters/cache/cache-store";
+import { encodeBody } from "../../adapters/cache/frames";
 import {
   closeProviderCaches,
   DEFAULT_PROVIDER_CACHE_ROOT,
@@ -23,6 +24,7 @@ import {
 } from "../../adapters/cache/sha-sqlite-cache";
 import * as config from "../../adapters/settings/config";
 import { CACHE_INACTIVITY_MS, type CacheEvictionResult, type CacheRepositorySummary } from "../../core/cache-store";
+import { removeFolder } from "../../testing/remove-folder";
 import { testRender } from "../../testing/render";
 import { createThemeState, ThemeContext } from "../context/theme";
 import * as clipboard from "../hooks/use-clipboard";
@@ -52,26 +54,23 @@ async function fixture(prefix = "codepulse-cache-screen-") {
     await store.write(path, { sha });
     await store.writeLog(path, sha, "job", "offline log");
     const updated = providerCacheDatabase(root)
-      .query("UPDATE snapshots SET accessed_at = ? WHERE provider = ? AND repo_hash = ?")
+      .query("UPDATE entries SET accessed_at = ? WHERE provider = ? AND repo_hash = ?")
       .run(accessedAt, provider, hash);
     expect(updated.changes).toBeGreaterThan(0);
     return path;
   };
   const contents = () => ({
     snapshots: providerCacheDatabase(root)
-      .query<Record<string, string | number>, []>("SELECT * FROM snapshots ORDER BY id")
+      .query<Record<string, string | number>, []>("SELECT * FROM entries ORDER BY id")
       .all(),
-    artifacts: providerCacheDatabase(root)
-      .query("SELECT * FROM artifacts ORDER BY snapshot_id, kind, artifact_key")
-      .all(),
+    artifacts: providerCacheDatabase(root).query("SELECT * FROM entry_logs ORDER BY entry_id, log_key").all(),
   });
   return {
     root,
     seed,
     contents,
     dispose: async () => {
-      closeProviderCaches(root);
-      await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+      await removeFolder(root, () => closeProviderCaches(root));
     },
   };
 }
@@ -305,13 +304,15 @@ test("repo info is muted and right-aligned; KB includes all provider payloads an
   await data.seed(ALPHA, "github-actions", now - 6000);
   await data.seed(ALPHA, "jenkins", now - 4000);
   await data.seed(BETA, "jenkins", now - 2000);
+  const log = encodeBody("界".repeat(400));
   providerCacheDatabase(data.root)
-    .query("UPDATE artifacts SET content = ? WHERE snapshot_id IN (SELECT id FROM snapshots WHERE repo_path = ?)")
-    .run("界".repeat(400), ALPHA);
+    .query("UPDATE entry_logs SET body = ?, bytes = ? WHERE entry_id IN (SELECT id FROM entries WHERE repo_path = ?)")
+    .run(log, log.length, ALPHA);
   const before = data.contents();
+  // As stored: each payload's and log's frame.
   const bytes = before.snapshots
     .filter(snapshot => snapshot.repo_path === ALPHA)
-    .reduce((total, snapshot) => total + Buffer.byteLength(String(snapshot.payload)), 2400);
+    .reduce((total, snapshot) => total + Number(snapshot.body_bytes), 2 * log.length);
   const deadline = management
     .getProviderCacheSummary(data.root)
     .groups.find(group => group.repoPath === ALPHA)?.cleanupAt;

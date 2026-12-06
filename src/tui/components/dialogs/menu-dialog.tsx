@@ -15,6 +15,7 @@ import { useClipboard } from "../../hooks/use-clipboard";
 import { useMenuItems } from "../../hooks/use-menu-items";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";
+import { useHoverTip } from "../hover-tip";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import { DialogFooter, DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 import { type MenuKeyAction, routeMenuKey } from "./menu-keymap";
@@ -118,7 +119,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   // ── Banner scroll for selected copyable rows ──────────────────────
   /** Usable width for copyable text: dialog=70 - 2(paddingX=1) - 8(paddingX=4) = 60 */
-  const bannerOffset = useBannerScroll(bannerOverflow);
+  const bannerOffset = useBannerScroll(bannerOverflow, { key: selectedItemIndex });
 
   /** Returns the visible slice of a copyable value, applying banner offset when selected. */
   const copyableBannerText = (text: string, isSelected: boolean, width = COPYABLE_VISIBLE_WIDTH): string => {
@@ -185,14 +186,14 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   const close = () => (editingIdx() == null ? props.onClose() : cancelEdit());
 
-  const rowMouse = (item: SettingItem, idx: number) => ({
+  const rowMouse = (item: SettingItem, idx: () => number) => ({
     onMouseOver: () => setHoveredItem(item),
     onMouseOut: () => setHoveredItem(null),
     onMouseDown: (event: MouseEvent) => {
       if (event.button !== MouseButton.LEFT) return;
       event.stopPropagation();
       // Let the native input position its caret without restarting the draft.
-      if (editingIdx() === idx) return;
+      if (editingIdx() === idx()) return;
       event.preventDefault();
       batch(() => {
         // Saving a provider draft can rebuild/insert rows before the clicked target.
@@ -201,7 +202,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           (candidate.kind === "branch" && item.kind === "branch"
             ? candidate.name === item.name
             : "label" in candidate && "label" in item && candidate.label === item.label);
-        const occurrence = activeItems().slice(0, idx).filter(matches).length;
+        const occurrence = activeItems().slice(0, idx()).filter(matches).length;
         if (!saveEdit()) return;
         setPendingSelectionLabel(null);
         const target = activeItems()
@@ -343,6 +344,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   });
 
   // ── Rows ──────────────────────────────────────────────────────────
+  const hoverTip = useHoverTip();
   const rowsView: MenuRowsView = {
     t,
     selectedIndex: selectedItemIndex,
@@ -358,6 +360,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     editingIdx,
     editDraft,
     setEditDraft,
+    hoverTip: (target, text) => hoverTip(target, target && text ? { text } : null),
   };
 
   return (
@@ -430,11 +433,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         >
           <box flexDirection="column">
             <For each={activeItems()}>
-              {(item, itemIndex) => {
-                // The index is read once per row, as the rows were rendered before.
-                const index = itemIndex();
-                return <MenuRow view={rowsView} item={item} index={index} />;
-              }}
+              {(item, itemIndex) => <MenuRow view={rowsView} item={item} index={itemIndex} />}
             </For>
           </box>
         </scrollbox>

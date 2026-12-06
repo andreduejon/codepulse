@@ -10,12 +10,12 @@ Built with [Bun](https://bun.sh), [SolidJS](https://solidjs.com), and [@opentui/
 
 `codepulse` is a git-first, read-only-by-default codebase dashboard. Git history
 is the primary navigation surface, with optional CI/CD, runtime, and vulnerability
-signals from GitHub Actions, Jenkins, OpenShift, and Snyk layered onto the same
-commit and branch context.
+signals from GitHub Actions, Jenkins, OpenShift, Snyk and SonarQube layered onto the
+same commit and branch context.
 
 ## Prerequisites
 
-- Git installed and available on path.
+- Git 2.17 or newer, available on path.
 - An interactive terminal with at least **90 columns and 30 rows**, true color, mouse input and Unicode box
   drawing.
 
@@ -90,6 +90,10 @@ diagnostic conventions.
   details, and a dependency browser for Bun, npm, pnpm, Yarn, and Maven projects
   that marks overridden and `<dependencyManagement>`-pinned packages.
   See [Snyk provider](docs/providers/snyk.md).
+- **Sonar** — SonarQube Server's analyses matched to graph commits: each one's
+  quality gate, ratings and coverage, what changed since the branch's analysis
+  before, scans still waiting in Sonar's queue, and a branch's open issues.
+  See [Sonar provider](docs/providers/sonar.md).
 
 ## Cache
 

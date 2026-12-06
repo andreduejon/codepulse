@@ -19,7 +19,7 @@ test("counts that change under a resting mouse (a run polled) keep their tooltip
     () => (
       <ThemeContext.Provider value={createThemeState()}>
         <HoverTipHost>
-          <StatusChips chips={chips()} width={12} active={false} dimmed={false} />
+          <StatusChips chips={chips()} width={12} dimmed={false} />
         </HoverTipHost>
       </ThemeContext.Provider>
     ),

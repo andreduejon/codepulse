@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { defaultConfigPath } from "../../adapters/settings/config";
 import { defaultCustomThemesPath, readCustomThemesFile } from "../../adapters/settings/theme-file";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
+import { defaultConfig } from "../../core/settings/config";
 import { providerColors } from "../providers/colors";
 import { parseCustomThemes } from "./custom-themes";
 import { defaultProviderModules } from "./provider-modules";
@@ -209,8 +210,8 @@ test("registry resolves custom startup IDs and falls back for missing IDs withou
   for (const missing of ["removed-theme", "constructor", "__proto__"]) {
     clearDebugEvents();
     const fallback = createThemeState(missing, customThemes);
-    expect(fallback.themeName()).toBe("catppuccin-mocha");
-    expect(fallback.theme()).toBe(themes["catppuccin-mocha"]);
+    expect(fallback.themeName()).toBe("codepulse-original");
+    expect(fallback.theme()).toBe(themes["codepulse-original"]);
     expect(getDebugEvents()).toHaveLength(1);
     expect(getDebugEvents()[0].source).toBe("error");
   }
@@ -230,4 +231,22 @@ test("a standalone theme made before a provider still loads: that provider's col
     bg: themes.dracula.accent,
     fg: themes.dracula.background,
   });
+});
+
+test("Codepulse Original is the default; its old id, from saved settings or as a custom theme's base, still names it", () => {
+  const state = createThemeState();
+  expect(state.themeName()).toBe("codepulse-original");
+  expect(state.theme().name).toBe("Codepulse Original");
+  expect(defaultConfig().theme).toBe("codepulse-original");
+  clearDebugEvents();
+  const saved = createThemeState("open-code-original");
+  expect(saved.themeName()).toBe("codepulse-original");
+  expect(getDebugEvents()).toEqual([]);
+  saved.setTheme("nord");
+  saved.setTheme("open-code-original");
+  expect(saved.themeName()).toBe("codepulse-original");
+  writeThemes({ old: { name: "Old base", base: "open-code-original", colors: { primary: "#ABCDEF" } } });
+  const [custom] = loadCustomThemes(path);
+  expect(custom?.base).toBe("codepulse-original");
+  expect(custom?.theme.accent).toBe(themes["codepulse-original"]?.accent);
 });

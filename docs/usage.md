@@ -73,7 +73,7 @@ Normal clears highlighting without changing branch perspective.
 | `shift ↑` / `shift ↓` | Jump 10 items |
 | `←` / `h` | Previous tab / exit details on the first tab (wide layout) |
 | `→` / `l` | Next tab |
-| `o` | Open the selected row in the browser: a CI run, job or build, an OpenShift namespace or resource, a Snyk finding |
+| `o` | Open the selected row in the browser: a CI run, job or build, an OpenShift namespace or resource, a Snyk finding, a Sonar analysis or issue |
 | `v` | Snyk Dependencies: show a vulnerable package's findings |
 | `g` / `G` | Top / bottom |
 | `enter` | Activate selected item |
@@ -95,10 +95,12 @@ Normal clears highlighting without changing branch perspective.
 ### Dashboard
 
 The Dashboard is the first tab: everything that happened to the open app, by day, newest first: commits on the main
-branch, GitHub runs and pull requests (opened, merged, closed), Jenkins builds, OpenShift builds and warnings, and Snyk
-scans. A row reads by importance: the provider, the branch, what happened, then its commit and time. On the selected row
+branch, GitHub runs and pull requests (opened, merged, closed), Jenkins builds, OpenShift builds and warnings, Snyk
+scans, and Sonar analyses (how each gate ended, and scans queued or running in Sonar). A row reads by importance: the provider, the branch, what happened, then its commit and time. On the selected row
 the provider is its tab's badge and the branch its badge in the graph (its lane's color); on the others both are muted
-words, so the marks (`✗` `!` `●` `▲`) are the list's only other color. A build that is still running shows as running and turns into how it ended. The branch is the one the provider names (a GitHub run's, a Jenkins multibranch job's, an OpenShift
+words, in the same place. Only what needs someone keeps its color on every row: a failure, a warning, something still running (`✗` `!` `●`
+`▲`). The rest (a passed run, a pull request opened or merged, a cancelled build, a commit, a scan still waiting in Sonar's queue) is muted, its mark too, until
+it is selected. A build that is still running shows as running and turns into how it ended. The branch is the one the provider names (a GitHub run's, a Jenkins multibranch job's, an OpenShift
 build's Git ref), else the branch the commit was made on.
 
 | Key | Action |
@@ -116,12 +118,16 @@ build's Git ref), else the branch the commit was made on.
   every provider. A failed fetch or scan shows in the message box: several share one box, with a line each. A provider
   that is turned off has no events there, also none it cached before.
 - The Dashboard's modes are where the graph's are, and decide what it lists: `most recent` (by time, the default),
-  `problems first` (each day's failures, warnings, builds still running and Snyk scans that found something or could
+  `problems first` (each day's failures, warnings, builds still running, not one still waiting in Sonar's queue, and Snyk scans that found something or could
   not scan everything first, then the rest) and `problems only` (nothing else). A click on one, or `p` for the next, switches; the mode is saved per repository.
 - Each provider has a badge in its color beside the event count. A click on it, or `:hide <provider>` and
-  `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`), hides or shows that provider's events: they
-  leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.
-  The names are `git`, `github`, `jenkins`, `openshift` and `snyk`.
+  `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`, `sonar`), hides or shows that provider's events:
+  they leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.
+  The names are `git`, `github`, `jenkins`, `openshift`, `snyk` and `sonar`.
+- An event's provider in its row shows it in that provider's view on a click, as `s` does: under the mouse it turns
+  lighter (a muted one brighter) and says `click to show it in GitHub`. Its branch opens the event's Info tab (the
+  commit and its branches) on a click, beside the events or in the dialog, as a branch badge in the graph does, and says
+  `click to open the Info tab`.
 - A scan shows its total and every severity in order (`1 critical · 3 high · 0 medium · 0 low`), each count in its
   severity's color. A partial scan ends in Snyk's `?`.
 - From 180 columns a side panel shows the selected event in its provider's own tab for the event's commit, as
@@ -166,6 +172,16 @@ Theme controls and custom configuration are in the [theme guide](themes.md).
 | macOS / Linux | `~/.config/codepulse/config.json` | `~/.cache/codepulse` |
 | Windows | `%APPDATA%\codepulse\config.json` | `%LOCALAPPDATA%\codepulse\Cache` |
 
+**Menu → Providers** ends with *Requirements*: for each provider that is on, the tools this repository needs on this
+machine (Snyk: see its [requirements](providers/snyk.md#requirements)), each with its version and ✓, or ✗ with `not on
+PATH` (or `doesn't run`: on PATH, but its version command fails). A provider that is off lists none, and with none
+listing any there is no section. Under the mouse a row says who needs the tool and for which files, or, when it is
+missing, what happens without it and how to fix it (and for one that doesn't run, that it is on PATH). They are checked
+once, when the Providers tab is first shown, each in a new folder under codepulse's cache, removed afterwards: never in
+the repository, whose own settings would apply (Maven's `.mvn/jvm.config`, a Go toolchain a `go.mod` names). `enter` (or
+a click) on a row checks that tool again, after you installed it or committed a wrapper. Git isn't listed: codepulse checks it at
+startup and doesn't start without Git 2.17 or newer.
+
 Settings are saved per repository. Menu → Repository → Configuration shows the
 full config path. Click it or press Enter to copy. Windows AppData locations
 fall back to the corresponding folders under your home if environment variables
@@ -173,9 +189,20 @@ are absent. Earlier experimental Windows `.config`/`.cache` files are not migrat
 A value Codepulse can't use is ignored, and Debug (`:debug`) names it and why, as
 it does for a custom theme it skips.
 
-Local auto-refresh reloads repository state from disk. Remote fetching stays
-manual by default (`f` / `:fetch`). Enable auto-fetch separately in repository
-configuration.
+Local auto-refresh reloads repository state from disk, but only when something
+changed: a ref, HEAD, the index, the stash or a file of the working tree. On
+macOS and Windows the working tree is watched, and an idle repository starts no
+Git process. On Linux (WSL too) it isn't watched, as that takes one file watch
+per folder: every refresh reads it, as before. Every 5 minutes it reads
+everything anyway. Remote fetching stays manual by default
+(`f` / `:fetch`). Enable auto-fetch separately in repository configuration.
+
+While another window has the terminal's focus, providers auto refresh a quarter
+as often, and back in focus a provider whose data is older than its auto
+refresh interval fetches at once (not while it backs off after failures). A key
+press counts as focus, and a terminal that doesn't report its focus (tmux
+without `focus-events on`) counts as focused. A long subject on the selected row scrolls
+out and back twice, then rests.
 
 A Git command that hangs says `still running` in Debug after 10 seconds and stops
 at a time limit, as a failure: 5 minutes for a fetch and for reading the history
@@ -201,15 +228,21 @@ job or step, a resource, an event, a pull request's title, a file, a finding or 
 their name and email. A mark in the details (a run's, job's or step's `✓ ✗ ● ○ –`, a resource's and OpenShift's `!`,
 a pull request's) says what it means, in the words of the tab's legend, and so does an event's mark on the Dashboard
 (`failed`, `aborted`, `highest severity: critical`). A date (`5m ago`, `11. Sep 13:26`) shows its date and time with the year (`11. Sep 2026 13:26`), as the details write it, and a
-provider's counts in the graph say what they count (`2 failed`, `3 high`). A pull request's chip in the graph
+provider's count in the graph says what it counts (`2 failed`, `3 high`, Sonar's `Reliability` with `rated C · 11 open
+issues` below it), each its own
+under the mouse, and a `…` of counts the column had no room for lists them. A pull request's chip in the graph
 shows its target and branch (`main ◀ feature/x`), then its state and title (`merged · Retry failed payments`); a `+N`
 of them lists each that way. Where a click opens something (a badge, a `+N`, a provider's counts), the tooltip's last
-line, muted and after an empty line, names it: `click to open the Info tab`, `click to open it in the Pull requests tab`; a badge shown
-whole says only that. A tooltip holds what the screen has room for above or below what it explains; the rest it counts
+line, muted and after an empty line, names it: `click to open the Info tab`, `click to open it in the Pull requests tab`, the
+tab's (or provider's) name in the accent and underlined, as the screen it goes to; a badge shown whole says only that.
+The bar's badges say what a click does too: another view (`click to open the GitHub view`), another project of the
+group (`click to switch to shop-web`), a mode (`click to search the commits`, `click to list only the problems`), the
+Dashboard's providers (`click to hide Snyk's events`) and the hidden projects' counts (`click to show the next
+project`). A tooltip holds what the screen has room for above or below what it explains; the rest it counts
 (`and 12 more`). A key, or a click that opens something, closes it; the next thing the mouse moves onto opens one
 again.
 **Menu → Repository → Preferences → Tooltips** turns them off (on by default, saved per repository as `tooltips`),
-and **Tooltip delay** sets how long the mouse rests first: 250ms (the default), 500ms, 750ms or 1000ms, saved as
+and **Tooltip delay** sets how long the mouse rests first: 250ms, 500ms (the default), 750ms or 1000ms, saved as
 `tooltipDelayMs`. Both apply at once.
 
 A copy (Enter on a copyable value) uses the platform's tool: `pbcopy` on macOS, `clip.exe` on Windows, `wl-copy` or

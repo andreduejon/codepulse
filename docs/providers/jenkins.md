@@ -15,7 +15,7 @@ Configure the provider per repository from `:providers`:
 - Set the environment variable containing an API token. Default:
   `JENKINS_TOKEN`.
 - Add HTTPS job or multibranch pipeline URLs without embedded credentials.
-- Cache limit (`10`, `20`, `50`, `100`, `200`, `500`): maximum commit snapshots kept on disk.
+- Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are queried, and how
   many recent builds to inspect per job.
 - Auto refresh (`off`, `2m`, `5m`, `10m`): re-query running builds and look
@@ -57,7 +57,7 @@ and stages are stored in `~/.cache/codepulse/cache.sqlite` under provider `jenki
 Console logs are fetched on first open. Completed-build logs are cached as
 `log` artifacts in the same database when their commit snapshot exists.
 Without that parent snapshot, the fetched log still appears but is not persisted
-and does not recreate the snapshot. The cache limit caps commit snapshots.
+and does not recreate the snapshot. Cache count caps commit snapshots.
 Deleting or evicting a snapshot cascades to its logs. Snapshot updates preserve
 existing logs.
 A build deleted in Jenkins stays in the local cache.

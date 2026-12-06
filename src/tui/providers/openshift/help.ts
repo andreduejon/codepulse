@@ -36,7 +36,7 @@ export const OPENSHIFT_HELP: readonly HelpRow[] = [
   {
     kind: "binding",
     key: "Cache count",
-    desc: "Maximum cached commit build snapshots per repository. Options: 10, 20, 50, 100, 200, 500. Default 20.",
+    desc: "Maximum cached commit build snapshots per repository. Options: 50, 100, 200, 500, 1000. Default 200.",
     indent: 1,
   },
   {

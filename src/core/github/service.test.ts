@@ -10,7 +10,7 @@ import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
 import { GITHUB_BANNER } from "./banner";
 import type { GitHubCacheEntry } from "./merge";
-import { createGitHubService, type GitHubApiPort, type GitHubCachePort } from "./service";
+import { createGitHubService, type GitHubApiPort, type GitHubCachePort, PULLS_FULL_EVERY_MS } from "./service";
 import type { GitHubJob, GitHubJobFetchResult, GitHubPullRequest, GitHubRepo, GitHubWorkflowRun } from "./types";
 import { DEFAULT_GITHUB_CONFIG } from "./types";
 
@@ -86,7 +86,25 @@ function harness() {
         error: null,
       }),
     ),
+    fetchUpdatedPullRequests: mock(
+      async (
+        _repo?: GitHubRepo,
+        _token?: string,
+        _since?: string,
+        _signal?: AbortSignal,
+      ): Promise<{
+        data: GitHubPullRequest[];
+        error: string | null;
+        complete: boolean;
+        failure?: ProviderFailure;
+      }> => ({
+        data: [],
+        error: null,
+        complete: true,
+      }),
+    ),
   };
+  const clock = { now: 0 };
   let lifecycle!: FetchLifecycle;
   const service = createGitHubService({
     app: {
@@ -112,6 +130,7 @@ function harness() {
     token: () => "token",
     lifecycle: () => lifecycle,
     onDataChange: () => {},
+    now: () => clock.now,
   });
   lifecycle = new FetchLifecycle(
     {
@@ -132,6 +151,7 @@ function harness() {
     api,
     service,
     lifecycle,
+    clock,
     answer: (next: typeof answer) => {
       answer = next;
     },
@@ -308,4 +328,138 @@ test("the pull request lists stop with the lifecycle's requests, also once the r
   expect(aborted).toBe(false);
   h.lifecycle.dispose();
   expect(aborted).toBe(true);
+});
+
+test("between whole reads a refresh asks only for the pull requests updated since the newest held, and merges them", async () => {
+  const h = harness();
+  const open = pull({ number: 123, updatedAt: "2026-03-02T09:00:00Z" });
+  const other = pull({ number: 124, updatedAt: "2026-03-02T08:00:00Z", headSha: "b".repeat(40) });
+  const ended = pull({
+    number: 118,
+    state: "merged",
+    closedAt: "2026-03-02T07:00:00Z",
+    updatedAt: "2026-03-02T07:00:00Z",
+  });
+  h.api.fetchOpenPullRequests.mockImplementation(async () => ({ data: [open, other], error: null }));
+  h.api.fetchClosedPullRequests.mockImplementation(async () => ({ data: [ended], error: null }));
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  await settle();
+  // #123 merged since, and #130 opened: only those come back.
+  const merged = pull({
+    number: 123,
+    state: "merged",
+    closedAt: "2026-03-02T09:10:00Z",
+    updatedAt: "2026-03-02T09:10:00Z",
+  });
+  const opened = pull({ number: 130, updatedAt: "2026-03-02T09:11:00Z" });
+  h.api.fetchUpdatedPullRequests.mockImplementation(async () => ({
+    data: [opened, merged],
+    error: null,
+    complete: true,
+  }));
+  h.clock.now = 60_000;
+  await h.lifecycle.fetchRefresh(undefined, true, false);
+  await settle();
+  expect(h.api.fetchOpenPullRequests).toHaveBeenCalledTimes(1);
+  expect(h.api.fetchClosedPullRequests).toHaveBeenCalledTimes(1);
+  // From the newest held, a minute back: one updated in the same second is not missed.
+  expect(h.api.fetchUpdatedPullRequests.mock.calls[0]?.[2]).toBe("2026-03-02T08:59:00.000Z");
+  expect(h.service.pullRequestsAt(SHA).map(pr => pr.number)).toEqual([130]);
+  expect(h.service.pullRequestsAt("b".repeat(40)).map(pr => pr.number)).toEqual([124]);
+  expect(h.service.closedPullRequestsAt(SHA).map(pr => pr.number)).toEqual([123, 118]);
+  // The next one starts from the newest it merged.
+  h.api.fetchUpdatedPullRequests.mockImplementation(async () => ({ data: [], error: null, complete: true }));
+  await h.lifecycle.fetchRefresh(undefined, true, false);
+  await settle();
+  expect(h.api.fetchUpdatedPullRequests.mock.calls[1]?.[2]).toBe("2026-03-02T09:10:00.000Z");
+  expect(h.service.pullRequestsAt(SHA).map(pr => pr.number)).toEqual([130]);
+});
+
+test("the pull requests are read whole again every 15 minutes, on a Reload, after a list failed, and when too many changed", async () => {
+  const h = harness();
+  const wholeReads = () => h.api.fetchOpenPullRequests.mock.calls.length;
+  const refresh = async (retry = false) => {
+    await h.lifecycle.fetchRefresh(undefined, true, retry);
+    await settle();
+  };
+  h.api.fetchOpenPullRequests.mockImplementation(async () => ({ data: [pull()], error: null }));
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  await settle();
+  expect(wholeReads()).toBe(1);
+  await refresh();
+  expect(wholeReads()).toBe(1);
+  // 15 minutes on: one deleted meanwhile (no update says so) is gone.
+  h.api.fetchOpenPullRequests.mockImplementation(async () => ({ data: [], error: null }));
+  h.clock.now = PULLS_FULL_EVERY_MS;
+  await refresh();
+  expect(wholeReads()).toBe(2);
+  expect(h.service.pullRequestsAt(SHA)).toEqual([]);
+  // A Reload.
+  await refresh(true);
+  expect(wholeReads()).toBe(3);
+  // A list that fails: no starting point, so the next refresh reads them whole too.
+  h.api.fetchClosedPullRequests.mockImplementationOnce(async () => ({ data: [], error: GITHUB_BANNER.fetchFailed }));
+  await refresh(true);
+  expect(wholeReads()).toBe(4);
+  await refresh();
+  expect(wholeReads()).toBe(5);
+  // More updated than the short list reads: whole, in the same refresh.
+  const updatedCalls = h.api.fetchUpdatedPullRequests.mock.calls.length;
+  h.api.fetchUpdatedPullRequests.mockImplementationOnce(async () => ({ data: [], error: null, complete: false }));
+  await refresh();
+  expect(h.api.fetchUpdatedPullRequests.mock.calls.length).toBe(updatedCalls + 1);
+  expect(wholeReads()).toBe(6);
+  // The short list failing keeps what is held, and asks the same again next time.
+  h.api.fetchOpenPullRequests.mockImplementation(async () => ({ data: [pull()], error: null }));
+  await refresh(true);
+  h.api.fetchUpdatedPullRequests.mockImplementationOnce(async () => ({
+    data: [],
+    error: GITHUB_BANNER.fetchFailed,
+    complete: false,
+  }));
+  await refresh();
+  expect(wholeReads()).toBe(7);
+  expect(h.service.pullRequestsAt(SHA).map(pr => pr.number)).toEqual([123]);
+  // A reset forgets the starting point: another repository starts whole.
+  h.lifecycle.resetCaches();
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  await settle();
+  expect(wholeReads()).toBe(8);
+});
+
+test("with no pull request held, or only old ones, a refresh asks from the last whole read on, less the clock's margin", async () => {
+  const h = harness();
+  h.clock.now = Date.parse("2026-03-02T12:00:00Z");
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  await settle();
+  await h.lifecycle.fetchRefresh(undefined, true, false);
+  await settle();
+  expect(h.api.fetchOpenPullRequests).toHaveBeenCalledTimes(1);
+  expect(h.api.fetchUpdatedPullRequests.mock.calls[0]?.[2]).toBe("2026-03-02T11:50:00.000Z");
+});
+
+test("a pull request listed twice (the list moved while read) is held once, and a late, older answer replaces nothing", async () => {
+  const h = harness();
+  h.api.fetchOpenPullRequests.mockImplementation(async () => ({
+    data: [pull({ number: 5, updatedAt: "2026-03-02T09:00:00Z" })],
+    error: null,
+  }));
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  await settle();
+  h.api.fetchUpdatedPullRequests.mockImplementation(async () => ({
+    data: [
+      pull({ number: 7, updatedAt: "2026-03-02T09:20:00Z" }),
+      pull({ number: 7, updatedAt: "2026-03-02T09:10:00Z", title: "older copy" }),
+      pull({ number: 5, updatedAt: "2026-03-02T08:00:00Z", title: "older than held" }),
+    ],
+    error: null,
+    complete: true,
+  }));
+  h.clock.now = 60_000;
+  await h.lifecycle.fetchRefresh(undefined, true, false);
+  await settle();
+  expect(h.service.pullRequestsAt(SHA).map(pr => [pr.number, pr.title])).toEqual([
+    [5, "feat(payments): retry failed payments"],
+    [7, "feat(payments): retry failed payments"],
+  ]);
 });

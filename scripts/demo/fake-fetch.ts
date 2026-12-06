@@ -32,6 +32,7 @@ import {
   openShiftWorld,
   resourceVersion,
 } from "./scenario";
+import { SONAR_SERVER, sonarAnswer } from "./sonar";
 
 const state = loadDemoState();
 let phase = currentPhase();
@@ -170,26 +171,6 @@ function runUpdatedAt(run: FakeRun): string {
 const stepStatus = (job: FakeJob, step: FakeJob["steps"][number]) =>
   step.conclusion ? "completed" : job.status === "queued" ? "queued" : "in_progress";
 
-function gqlJob(job: FakeJob) {
-  const times = githubTimes(started, job);
-  return {
-    databaseId: job.id,
-    name: job.name,
-    status: upper(job.status),
-    conclusion: upper(job.conclusion),
-    startedAt: job.status === "queued" ? null : times.started,
-    completedAt: job.status === "completed" ? times.completed : null,
-    steps: job.steps.map((step, index) => ({
-      name: step.name,
-      number: index + 1,
-      status: upper(stepStatus(job, step)),
-      conclusion: upper(step.conclusion),
-      startedAt: stepTime(job, index),
-      completedAt: stepEnd(job, step, index),
-    })),
-  };
-}
-
 function restJob(job: FakeJob) {
   const times = githubTimes(started, job);
   return {
@@ -254,7 +235,9 @@ function graphql(body: string): Response {
   const parsed = JSON.parse(body) as { query: string; variables?: Record<string, string> };
   const repoRuns = runsOf(parsed.variables?.repo ?? "");
   const repository: Record<string, unknown> = {};
-  const withJobs = parsed.query.includes("jobs(first");
+  // As github.com answers: its schema has no WorkflowRun.jobs.
+  if (parsed.query.includes("jobs(first"))
+    return json({ errors: [{ message: "Field 'jobs' doesn't exist on type 'WorkflowRun'" }] });
   const aliases = [...parsed.query.matchAll(/c(\d+): object\(oid: (?:"([0-9a-f]+)"|\$oid\d+)\)/g)];
   for (const [, index, literal] of aliases) {
     const oid = literal ?? parsed.variables?.[`oid${index}`] ?? "";
@@ -274,10 +257,6 @@ function graphql(body: string): Response {
             updatedAt: runUpdatedAt(run),
             url: `https://github.com/demo/${run.repo}/actions/runs/${run.id}`,
             workflow: { name: run.name },
-            // GraphQL has no attempts: it lists the latest attempt's jobs, so the first expand asks REST once.
-            ...(withJobs
-              ? { jobs: { nodes: run.jobs.filter(job => job.attempt === latestAttempt(run)).map(gqlJob) } }
-              : {}),
           },
         };
       });
@@ -298,25 +277,38 @@ function github(url: URL, method: string, body: string): Response {
     return run ? json({ total_count: run.jobs.length, jobs: run.jobs.map(restJob) }) : notFound();
   }
   if (path === "/pulls") {
+    // As GitHub lists them: by state (open by default), newest created first unless sorted by update, a page at a time
+    // with a link to the next.
     const ago = (minutes: number) => new Date(started - minutes * 60_000).toISOString();
-    const closed = url.searchParams.get("state") === "closed";
-    return json(
+    const wanted = url.searchParams.get("state") ?? "open";
+    const byUpdate = url.searchParams.get("sort") === "updated";
+    const perPage = Number(url.searchParams.get("per_page") ?? 30);
+    const page = Number(url.searchParams.get("page") ?? 1);
+    const listed =
       repo !== "shop" || isEmpty("github")
         ? []
-        : (closed ? githubClosedPulls() : githubPulls()).map(pull => ({
-            number: pull.number,
-            state: pull.ended ? "closed" : "open",
-            title: pull.title,
-            html_url: `https://github.com/demo/${repo}/pull/${pull.number}`,
-            draft: pull.draft === true,
-            user: { login: pull.author },
-            head: { sha: state.shas[pull.head], ref: pull.headRef },
-            base: { ref: pull.baseRef, sha: state.shas[pull.base] ?? pull.base },
-            created_at: ago(pull.createdAgoMin),
-            updated_at: ago(pull.updatedAgoMin),
-            closed_at: pull.ended ? ago(pull.ended.agoMin) : null,
-            merged_at: pull.ended?.merged ? ago(pull.ended.agoMin) : null,
-          })),
+        : [...(wanted === "closed" ? [] : githubPulls()), ...(wanted === "open" ? [] : githubClosedPulls())].sort(
+            (a, b) => (byUpdate ? a.updatedAgoMin - b.updatedAgoMin : a.createdAgoMin - b.createdAgoMin),
+          );
+    const next = new URL(url);
+    next.searchParams.set("page", String(page + 1));
+    return json(
+      listed.slice((page - 1) * perPage, page * perPage).map(pull => ({
+        number: pull.number,
+        state: pull.ended ? "closed" : "open",
+        title: pull.title,
+        html_url: `https://github.com/demo/${repo}/pull/${pull.number}`,
+        draft: pull.draft === true,
+        user: { login: pull.author },
+        head: { sha: state.shas[pull.head], ref: pull.headRef },
+        base: { ref: pull.baseRef, sha: state.shas[pull.base] ?? pull.base },
+        created_at: ago(pull.createdAgoMin),
+        updated_at: ago(pull.updatedAgoMin),
+        closed_at: pull.ended ? ago(pull.ended.agoMin) : null,
+        merged_at: pull.ended?.merged ? ago(pull.ended.agoMin) : null,
+      })),
+      200,
+      page * perPage < listed.length ? { link: `<${next}>; rel="next"` } : {},
     );
   }
   const allJobs = repoRuns.flatMap(run => run.jobs);
@@ -368,7 +360,12 @@ function jenkins(url: URL): Response {
         displayName: name,
         url: branchUrl(name),
         buildable: true,
-        lastBuild: isEmpty("jenkins") ? null : { timestamp: built },
+        // As Jenkins lists a branch job: its last build's number and whether it still builds, or null before its first.
+        lastBuild: (() => {
+          if (isEmpty("jenkins")) return null;
+          const newest = builds.filter(build => build.branch === name).sort((a, b) => b.number - a.number)[0];
+          return newest ? { number: newest.number, timestamp: built, building: newest.result === null } : null;
+        })(),
       })),
     });
   }
@@ -384,7 +381,9 @@ function jenkins(url: URL): Response {
     if (tail !== "api/json") return notFound();
     return json({
       _class: WORKFLOW_JOB,
-      lastBuild: ofBranch[0] ? { number: ofBranch[0].number, url: jenkinsBuild(ofBranch[0]).url } : null,
+      lastBuild: ofBranch[0]
+        ? { number: ofBranch[0].number, url: jenkinsBuild(ofBranch[0]).url, building: ofBranch[0].result === null }
+        : null,
       builds: ofBranch.map(jenkinsBuild),
     });
   }
@@ -680,12 +679,18 @@ async function route(url: URL, method: string, body: string, signal: AbortSignal
         ? "jenkins"
         : origin === new URL(OPENSHIFT_SERVER).origin
           ? "openshift"
-          : null;
+          : origin === SONAR_SERVER
+            ? "sonar"
+            : null;
   if (!provider) return notFound();
   const failed = failure(provider, signal);
   if (failed) return failed;
   if (provider === "github") return github(url, method, body);
   if (provider === "jenkins") return jenkins(url);
+  if (provider === "sonar") {
+    const answer = sonarAnswer(url, state, phase, isEmpty("sonar"));
+    return answer === null ? json({ errors: [{ msg: "Not found" }] }, 404) : json(answer);
+  }
   return openshift(url, signal);
 }
 

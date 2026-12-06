@@ -90,7 +90,7 @@ test("on the dashboard, / opens no graph search and Esc keeps the graph's search
   try {
     setup.mockInput.pressKey("/");
     await setup.flush();
-    expect(setup.captureCharFrame()).not.toContain("Search commits...");
+    expect(setup.captureCharFrame()).not.toContain("Search commits…");
     app.actions.setSearchQuery("fix");
     await setup.flush();
     setup.mockInput.pressKey("ESCAPE");
@@ -109,11 +109,11 @@ test("the graph's search bar closes when the dashboard shows", async () => {
     await setup.flush();
     setup.mockInput.pressKey("/");
     await setup.flush();
-    expect(setup.captureCharFrame()).toContain("Search commits...");
+    expect(setup.captureCharFrame()).toContain("Search commits…");
     // A click on the Dashboard tab, while the search bar is open.
     app.actions.setActiveProviderView("dashboard");
     await setup.flush();
-    expect(setup.captureCharFrame()).not.toContain("Search commits...");
+    expect(setup.captureCharFrame()).not.toContain("Search commits…");
   } finally {
     await dispose();
   }

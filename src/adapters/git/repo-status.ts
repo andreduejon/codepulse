@@ -12,6 +12,13 @@ function succeeded(result: { stdout: string; exitCode: number; stderr: string },
   return result.stdout;
 }
 
+/** Every tracked path, NUL-separated as Git prints them; null when Git can't list them (logged by `runGit`). */
+export async function getTrackedFiles(repoPath: string, signal?: AbortSignal): Promise<string[] | null> {
+  const result = await runGit(repoPath, ["ls-files", "-z"], signal);
+  if (result.exitCode !== 0) return null;
+  return result.stdout.split("\0").filter(Boolean);
+}
+
 /**
  * Check if the working tree has uncommitted changes.
  * Returns null if the tree is clean (no staged, unstaged, or untracked files).

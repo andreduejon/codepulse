@@ -4,7 +4,7 @@
  */
 import { themeNames } from "../../src/tui/context/theme";
 
-export const PROVIDERS = ["github", "jenkins", "openshift", "snyk"] as const;
+export const PROVIDERS = ["github", "jenkins", "openshift", "snyk", "sonar"] as const;
 export type ProviderName = (typeof PROVIDERS)[number];
 
 /** The failures each provider can be started with, one per message the app has for it. */
@@ -13,6 +13,7 @@ export const PROVIDER_ERRORS = {
   jenkins: ["401", "offline", "timeout", "no-token"],
   openshift: ["401", "offline", "timeout", "partial", "watch-denied", "events", "no-token"],
   snyk: ["no-token", "partial", "no-cli"],
+  sonar: ["401", "offline", "timeout", "no-token"],
 } as const satisfies Record<ProviderName, readonly string[]>;
 export type ProviderError<P extends ProviderName = ProviderName> = (typeof PROVIDER_ERRORS)[P][number];
 
@@ -47,7 +48,7 @@ export class DemoOptionError extends Error {}
 
 export const DEMO_HELP = `Usage: bun run demo [options]
 
-codepulse on a throwaway repository with made-up GitHub Actions, Jenkins, OpenShift and Snyk data.
+codepulse on a throwaway repository with made-up GitHub Actions, Jenkins, OpenShift, Snyk and Sonar data.
 Nothing reaches the network, and your own config and cache stay untouched.
 
 Options
@@ -57,6 +58,7 @@ Options
   --jenkins MODE          default, empty, off, or error:401|offline|timeout|no-token
   --openshift MODE        default, empty, off, or error:401|offline|timeout|partial|watch-denied|events|no-token
   --snyk MODE             default, empty, off, or error:no-token|partial|no-cli
+  --sonar MODE            default, empty, off, or error:401|offline|timeout|no-token
   --setup                 start on a repository the config does not know yet
   --dirty                 shop has uncommitted changes: axios pinned back in package.json, an edited and a new file
   --live [SECONDS]        interactive: the world moves on every SECONDS (default ${DEFAULT_LIVE_SECONDS}, up to 86400)
@@ -127,7 +129,7 @@ export function parseDemoOptions(args: readonly string[]): DemoOptions {
   const options: DemoOptions = {
     play: null,
     size: DEFAULT_SIZE,
-    providers: { github: "default", jenkins: "default", openshift: "default", snyk: "default" },
+    providers: { github: "default", jenkins: "default", openshift: "default", snyk: "default", sonar: "default" },
     setup: false,
     dirty: false,
     live: null,

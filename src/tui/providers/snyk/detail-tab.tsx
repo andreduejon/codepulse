@@ -227,7 +227,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
     return 0;
   });
   const scanIdentity = createMemo(() => snykScanIdentity(props.scan));
-  const bannerOffset = useBannerScroll(bannerOverflow);
+  const bannerOffset = useBannerScroll(bannerOverflow, { key: props.detailCursorIndex });
   const scrolled = (text: string, active: boolean, width: number) => {
     if (!active || bannerOverflow() === 0) return text;
     return text.substring(bannerOffset(), bannerOffset() + width);

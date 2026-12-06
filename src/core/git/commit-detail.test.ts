@@ -1,7 +1,7 @@
 /** The selected commit's details without Solid: Git is a fake, the timer runs when the test says. */
 import { expect, test } from "bun:test";
 import { settle } from "../../testing/wait";
-import { createCommitDetailService } from "./commit-detail";
+import { createCommitDetailService, DETAIL_DEBOUNCE_MS } from "./commit-detail";
 import type { GitPort } from "./port";
 import type { Commit, CommitDetail, UncommittedDetail } from "./types";
 import { UNCOMMITTED_HASH } from "./types";
@@ -12,10 +12,14 @@ const commit = (hash: string): Commit =>
 function harness() {
   const shown = { detail: null as CommitDetail | null, uncommitted: null as UncommittedDetail | null, loading: false };
   const timers: (() => void)[] = [];
+  let time = 0;
+  const reads: string[] = [];
   const answers = new Map<string, (detail: CommitDetail) => void>();
   const git = {
-    getCommitDetail: (_repo: string, hash: string, existing: Commit) =>
-      new Promise<CommitDetail>(resolve => answers.set(hash, () => resolve({ ...existing, files: [] }))),
+    getCommitDetail: (_repo: string, hash: string, existing: Commit) => {
+      reads.push(hash);
+      return new Promise<CommitDetail>(resolve => answers.set(hash, () => resolve({ ...existing, files: [] })));
+    },
     getUncommittedDetail: async () => ({
       staged: [{ path: "a.ts" }],
       unstaged: [],
@@ -41,6 +45,7 @@ function harness() {
     },
     setTimeout: fn => timers.push(fn),
     clearTimeout: () => timers.pop(),
+    now: () => time,
   });
   const select = (hash: string | null) => {
     selected = hash ?? undefined;
@@ -49,7 +54,18 @@ function harness() {
   const rest = () => {
     for (const run of timers.splice(0)) run();
   };
-  return { shown, select, rest, answer: (hash: string) => answers.get(hash)?.({} as CommitDetail), service };
+  const later = (ms: number) => {
+    time += ms;
+  };
+  return {
+    shown,
+    select,
+    rest,
+    later,
+    reads,
+    answer: (hash: string) => answers.get(hash)?.({} as CommitDetail),
+    service,
+  };
 }
 
 test("the details are read once the cursor rests, and a newer selection drops the older read", async () => {
@@ -84,4 +100,28 @@ test("no selection shows no details", () => {
   h.select(null);
   expect(h.shown.detail).toBeNull();
   expect(h.shown.loading).toBe(false);
+});
+
+test("one key press reads its details at once; while the cursor moves, only where it rests is read", async () => {
+  const h = harness();
+  // A key after a rest: no wait.
+  h.later(1_000);
+  h.select("a");
+  expect(h.reads).toEqual(["a"]);
+  // A held key: each next selection comes before the last one rested, so none is read until it rests.
+  for (const hash of ["b", "c", "d"]) {
+    h.later(40);
+    h.select(hash);
+  }
+  expect(h.reads).toEqual(["a"]);
+  h.rest();
+  expect(h.reads).toEqual(["a", "d"]);
+  h.answer("a");
+  h.answer("d");
+  await settle();
+  expect(h.shown.detail?.hash).toBe("d");
+  // A rest, then one key again: at once.
+  h.later(DETAIL_DEBOUNCE_MS);
+  h.select("e");
+  expect(h.reads).toEqual(["a", "d", "e"]);
 });

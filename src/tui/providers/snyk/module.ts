@@ -1,5 +1,7 @@
 /** Snyk as a provider module: it scans branch tips on its own, so it has nothing to fetch again on Reload. */
+
 import { snykProvider } from "../../../core/snyk/definition";
+import { snykRequirements } from "../../../core/snyk/requirements";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import type { TabNotice } from "../../app/app-tab-notice";
 import { severityColor } from "../../utils/severity";
@@ -64,6 +66,7 @@ export const snykModule = providerModule({
       menu.lastRefresh,
       menu.tokenIsSet,
     ),
+  requirements: (files, adapters) => snykRequirements(files, tool => adapters.checkTool(tool, files)),
   detailEntries: { [snykProvider.id]: snykVulnerabilitiesDetail, [DEPENDENCIES_TAB]: snykDependenciesDetail },
   help: SNYK_HELP,
   legend: SNYK_SEVERITY_LEGEND,
