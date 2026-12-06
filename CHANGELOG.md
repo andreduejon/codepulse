@@ -43,6 +43,21 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- An idle codepulse does nothing. Git's auto refresh reads only when the
+  repository changed: its refs, HEAD, the index, the stash or a file of the
+  working tree (watched where the system can). An idle repository starts no
+  Git process, and every 5 minutes it reads everything anyway. Providers poll a
+  quarter as often while another window has the terminal's focus, and fetch
+  what is older than 30 seconds when it comes back. A long subject on the
+  selected row scrolls out and back twice, then rests.
+- Faster: the binary starts in about 20 ms instead of 80 (compiled to
+  bytecode, without the run-time JSX transform). One key press shows the
+  commit's details at once instead of after 150 ms. A graph with many branches
+  builds much faster (100,000 commits and 1,000 branches: 3 s to 0.2 s). The
+  cache's cleanup of repositories unused for long runs after the first frame.
+- Fewer requests: GitHub no longer asks for the runs' jobs, which github.com
+  rejects (a second query every session), and a Jenkins branch job that was
+  never built isn't listed again on every refresh (27 requests to 3).
 - The selected row's provider chips and dates keep their weight, as its
   branch badges do: the row's highlight marks it. Bold made some terminals
   brighten the chips' colors.
@@ -94,6 +109,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- With several codepulse windows open, provider results saved at the same
+  moment no longer get lost. A cached result read again soon no longer writes
+  to the cache.
 - Snyk: the working tree's scan counts on the uncommitted row take their
   severities' colors, as a commit's do, instead of the row's muted one.
 - A job's or build's log keeps its lines and the place in them on `r`, until
