@@ -93,6 +93,26 @@ export async function killSnykProcessGroup(pid: number | undefined, signal: Node
   }
 }
 
+/** How long a killed process group may take to be gone before the scan goes on anyway. */
+const SNYK_GROUP_GONE_MS = 1_000;
+
+/**
+ * Until no process of a group is left. A kill is sent, not waited for: a descendant can still run (and write into the
+ * scan's worktree) a few milliseconds after its leader has exited.
+ */
+async function processGroupGone(pid: number | undefined): Promise<void> {
+  if (!pid || process.platform === "win32") return;
+  const deadline = performance.now() + SNYK_GROUP_GONE_MS;
+  while (performance.now() < deadline) {
+    try {
+      process.kill(-pid, 0);
+    } catch {
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+}
+
 async function snykSpawnCommand(command: string[], options: Parameters<SnykCommandRunner>[1]): Promise<string[]> {
   if (process.platform === "win32" && command[0] === "bun") {
     const executable = Bun.which("bun.exe", { cwd: options.cwd, PATH: options.env?.PATH });
@@ -189,6 +209,8 @@ export const runSnykCommand: SnykCommandRunner = async (command, options) => {
         child.kill("SIGKILL");
       }
       await child.exited;
+      // Its descendants too, before the worktree they run in is removed.
+      if (isolateGroup) await processGroupGone(child.pid);
     })();
     return cleanup;
   };
