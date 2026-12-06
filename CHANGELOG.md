@@ -20,6 +20,14 @@ All notable changes to this project will be documented in this file.
   their colours. Under the mouse, its date is in the warning colour too, and
   says to rescan the commit. **Stale after** in Menu → Providers → Snyk sets
   when a scan counts as stale: 1d, 3d, 5d, 7d, 10d or 14d, 7d by default.
+- **Token from** in each provider's section of Menu → Providers takes its
+  token from a command instead of an environment variable: `gh auth token`
+  (`--user` for one of several accounts), `oc whoami --show-token`, or a
+  password manager's command line, for a company that allows no personal
+  tokens. The command runs without a shell, once, when the token is first
+  needed, and again after a server refuses it. Its token stays in memory
+  only. A banner says why a command gave none, and Requirements lists each
+  command's program.
 - The demo's `later:8d` step moves its clock on at once, to show what an age
   says days later.
 

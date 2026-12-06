@@ -11,6 +11,8 @@ import {
   readProviderCacheLimit,
 } from "../provider-settings";
 import { definedFields, type SettingsReader, type SettingsSection } from "../settings/provider-section";
+import type { TokenFrom } from "../token";
+import { readTokenSource } from "../token";
 import { OPENSHIFT_BANNER } from "./banner";
 import { openShiftEvents } from "./events";
 import { OPENSHIFT_EVENTS_TAB, OPENSHIFT_ID } from "./id";
@@ -30,6 +32,10 @@ export interface OpenShiftSettings extends SettingsSection {
   /** Web console, for opening resources in the browser (`o`); empty when not set. */
   consoleUrl: string;
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
+  tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
+  tokenCommand?: string;
   namespaces: string[];
   commitShaAnnotation: string;
   cacheLimit: ProviderCacheLimit;
@@ -60,6 +66,7 @@ export const openShiftProvider: ProviderDefinition<OpenShiftAdapters, OpenShiftS
     defaults: DEFAULT_OPENSHIFT_CONFIG,
     read: (raw, reader) =>
       definedFields({
+        ...readTokenSource(raw, reader),
         enabled: reader.boolean("enabled", raw.enabled),
         serverUrl: httpsUrl(reader, "serverUrl", raw.serverUrl),
         consoleUrl: httpsUrl(reader, "consoleUrl", raw.consoleUrl),

@@ -1,5 +1,11 @@
 /** Rows every provider's Menu section can use. */
+import { splitCommand, TOKEN_FROM, type TokenFrom, type TokenPort, type TokenSettings } from "../../../core/token";
 import type { SettingItem } from "../../hooks/menu-items-types";
+
+/** What the Menu asks of the app's tokens: whether one is set up, and why a command gave none. */
+export type TokenChecks = Pick<TokenPort, "isSet" | "failure">;
+/** No token anywhere: what a section built without the app's tokens (a test) shows. */
+export const NO_TOKENS: TokenChecks = { isSet: () => false, failure: () => null };
 
 const isValidEnvVarName = (value: string): boolean => /^[A-Za-z_][A-Za-z0-9_]*$/.test(value);
 
@@ -24,4 +30,48 @@ export function tokenVariableItem(opts: {
     valid: () => isValidEnvVarName(opts.current) && opts.isSet(),
     isDraftValid: value => isValidEnvVarName(value.trim() || opts.fallback),
   };
+}
+
+/**
+ * A provider's token rows: Token from (a variable, or a command where a company allows no personal tokens), then the
+ * variable's name (Token) or the command (Command). Each keeps its value when the other is chosen. A command row is valid
+ * once its command is entered and didn't fail the last time it ran.
+ */
+export function tokenItems(opts: {
+  settings: TokenSettings;
+  /** The provider's variable when none is entered: `GITHUB_TOKEN`. */
+  fallback: string;
+  save: (changes: Partial<TokenSettings>) => void;
+  tokens: TokenChecks;
+}): SettingItem[] {
+  const from: TokenFrom = opts.settings.tokenFrom ?? "variable";
+  const fromRow: SettingItem = {
+    kind: "cycle",
+    label: "Token from",
+    options: [...TOKEN_FROM],
+    get: () => from,
+    set: value => opts.save({ tokenFrom: value === "command" ? "command" : "variable" }),
+  };
+  if (from === "variable")
+    return [
+      fromRow,
+      tokenVariableItem({
+        current: opts.settings.tokenEnvVar,
+        fallback: opts.fallback,
+        isSet: () => opts.tokens.isSet(opts.settings),
+        save: tokenEnvVar => opts.save({ tokenEnvVar }),
+      }),
+    ];
+  return [
+    fromRow,
+    {
+      kind: "editable",
+      label: "Command",
+      placeholder: "Enter command…",
+      get: () => opts.settings.tokenCommand ?? "",
+      set: value => opts.save({ tokenCommand: value.trim() }),
+      valid: () => opts.tokens.isSet(opts.settings) && opts.tokens.failure(opts.settings) === null,
+      isDraftValid: value => splitCommand(value) !== null,
+    },
+  ];
 }

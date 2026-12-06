@@ -231,7 +231,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         // main's analysis before: Sonar keeps no issues of it.
         'esc click:3447db9 enter right wait:"only for a branch" shot:older',
         // Sonar's rows come last, before the requirements: down to them, and to the project added below the last.
-        'esc type::providers enter down*40 wait:"New project" click:"New project" type:7_shop:shop-web-multi-branch-pipeline enter down*2 wait:"· 7_shop:shop-web" shot:project',
+        'esc type::providers enter down*45 wait:"New project" click:"New project" type:7_shop:shop-web-multi-branch-pipeline enter down*2 wait:"· 7_shop:shop-web" shot:project',
       ].join("\n"),
     ],
   },
@@ -365,7 +365,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...WIDE,
       "--play",
-      "m shot:menu right shot:branches right shot:providers down*40 shot:requirements esc ? shot:help esc : type:theme enter shot:theme esc shot:closed",
+      "m shot:menu right shot:branches right shot:providers down*60 shot:requirements esc ? shot:help esc : type:theme enter shot:theme esc shot:closed",
     ],
   },
   {

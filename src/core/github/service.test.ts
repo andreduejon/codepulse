@@ -1,7 +1,9 @@
 /**
  * The GitHub service with its lifecycle, without Solid: the app is a plain object, GitHub and the cache are fakes.
  */
+
 import { expect, mock, test } from "bun:test";
+import { fixedTokens } from "../../testing/tokens";
 import { settle } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
@@ -127,7 +129,7 @@ function harness() {
     config: () => ({ ...DEFAULT_GITHUB_CONFIG, enabled: true }),
     repo: () => REPO,
     parsedRepo: () => REPO,
-    token: () => "token",
+    token: fixedTokens(),
     lifecycle: () => lifecycle,
     onDataChange: () => {},
     now: () => clock.now,

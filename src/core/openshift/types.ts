@@ -6,6 +6,7 @@ import {
   type ProviderCacheLimit,
   type ProviderLimit,
 } from "../provider-settings";
+import type { TokenFrom } from "../token";
 import type { OpenShiftFailure } from "./failures";
 import type { OpenShiftWarning } from "./warnings";
 
@@ -22,6 +23,10 @@ export interface OpenShiftProviderConfig {
   /** Web console, for `o`. Not part of the fetch identity: it changes no data. */
   consoleUrl: string;
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
+  tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
+  tokenCommand?: string;
   namespaces: string[];
   commitShaAnnotation: string;
   cacheLimit: OpenShiftCacheLimit;

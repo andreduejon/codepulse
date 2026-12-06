@@ -17,17 +17,6 @@ import { fetchWithRetry as fetchWithRetryPolicy } from "../http";
 
 // ── Remote URL parsing ────────────────────────────────────────────────────
 
-// ── Authentication ────────────────────────────────────────────────────────
-
-/**
- * Read a GitHub Personal Access Token from the environment variable.
- * Returns `null` when the env var is not set or empty.
- */
-export function getGitHubToken(envVarName: string): string | null {
-  const val = process.env[envVarName];
-  return val?.trim() ? val.trim() : null;
-}
-
 // ── HTTP helpers ──────────────────────────────────────────────────────────
 
 const GITHUB_REQUEST_TIMEOUT_MS = 20_000;

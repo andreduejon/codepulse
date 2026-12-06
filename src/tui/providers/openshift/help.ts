@@ -29,8 +29,20 @@ export const OPENSHIFT_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
+    key: "Token from",
+    desc: "Where the token comes from: variable (an environment variable) or command (where personal tokens aren't allowed).",
+    indent: 1,
+  },
+  {
+    kind: "binding",
     key: "Token",
     desc: "Environment variable holding an OpenShift API token. Default is OPENSHIFT_TOKEN.",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Command",
+    desc: "With Token from command: what prints the token, like oc whoami --show-token. It runs without a shell, once, and again after the server refused the token. The token stays in memory only.",
     indent: 1,
   },
   {

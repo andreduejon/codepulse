@@ -15,6 +15,7 @@ import type { ProviderAppPort } from "../provider-ports";
 import { providerError, providerIdle, providerLoading, providerUnavailable, providerWarning } from "../provider-status";
 import type { ToolCheck } from "../requirements";
 import { EXACT_SHA } from "../sha-selection";
+import type { TokenFrom, TokenPort } from "../token";
 import { buildSnykGraphBadges } from "./badges";
 import { SNYK_BANNER } from "./banner";
 import type { SnykTool } from "./requirements";
@@ -27,6 +28,10 @@ export { EXACT_SHA };
 export interface SnykSettings {
   enabled: boolean;
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
+  tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
+  tokenCommand?: string;
   autoScanBranches: string[];
   maxCachedScans: SnykCacheLimit;
   /** A scan older than this many days shows its age in the warning colour: new vulnerabilities may be out since. */
@@ -64,7 +69,7 @@ export interface SnykAdapters {
   scanWorkingTree: SnykServicePorts["scanWorkingTree"];
   workingTreeFingerprint: SnykServicePorts["workingTreeFingerprint"];
   readCache: SnykServicePorts["readCache"];
-  hasToken: (envVar: string) => boolean;
+  token: TokenPort;
   /** What the Dashboard shows of every scan its cache holds for an app. */
   storedScans: (app: string) => Promise<SnykScanSummary[]>;
   /** Whether a tool it needs is on this machine and runs, for a repository with these tracked paths (Menu → Providers). */
@@ -74,11 +79,11 @@ export interface SnykAdapters {
 export interface SnykServicePorts {
   app: ProviderAppPort;
   config: () => SnykSettings;
-  hasToken: (envVar: string) => boolean;
+  token: TokenPort;
   /** Scans a commit (or reads its cached scan unless `force`). */
   scan: (options: SnykScanOptions) => Promise<SnykScanResult>;
   /** Scans the working tree as it is now, for the uncommitted node: never cached. */
-  scanWorkingTree: (options: Pick<SnykScanOptions, "repoPath" | "tokenEnvVar" | "signal">) => Promise<SnykScanResult>;
+  scanWorkingTree: (options: Pick<SnykScanOptions, "repoPath" | "token" | "signal">) => Promise<SnykScanResult>;
   /** What a working tree scan is of: HEAD and the contents of the changed dependency files, as one string. */
   workingTreeFingerprint: (repoPath: string, signal?: AbortSignal) => Promise<string>;
   /** A commit's cached scan, or null; `touch: false` leaves the eviction order alone. */
@@ -110,7 +115,15 @@ export function createSnykService(ports: SnykServicePorts) {
   const { app } = ports;
   const isAvailable = (): boolean => {
     const current = ports.config();
-    return current.enabled && ports.hasToken(current.tokenEnvVar);
+    return current.enabled && ports.token.isSet(current);
+  };
+  /** Why there is no token: its variable missing, or what its command said. */
+  const missingToken = () => SNYK_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
+  /** The token as a scan asks for it, when Snyk runs: why there is none, thrown. */
+  const scanToken = async (): Promise<string> => {
+    const token = await ports.token.get(ports.config());
+    if (!token) throw new Error(missingToken());
+    return token;
   };
 
   let results = new Map<string, SnykScanResult>();
@@ -178,9 +191,7 @@ export function createSnykService(ports: SnykServicePorts) {
     publishResults();
     const settings = ports.config();
     app.setStatus(
-      settings.enabled && !ports.hasToken(settings.tokenEnvVar)
-        ? providerUnavailable(SNYK_BANNER.missingToken(settings.tokenEnvVar))
-        : providerIdle(),
+      settings.enabled && !ports.token.isSet(settings) ? providerUnavailable(missingToken()) : providerIdle(),
     );
     ports.onWorkChange();
   }
@@ -213,7 +224,7 @@ export function createSnykService(ports: SnykServicePorts) {
         basis = await ports.workingTreeFingerprint(entry.repoPath, controller.signal);
         scanResult = await ports.scanWorkingTree({
           repoPath: entry.repoPath,
-          tokenEnvVar: settings.tokenEnvVar,
+          token: scanToken,
           signal: controller.signal,
         });
         // Its dependencies changed while it scanned: what it found may be of files that are gone.
@@ -222,7 +233,7 @@ export function createSnykService(ports: SnykServicePorts) {
         scanResult = await ports.scan({
           repoPath: entry.repoPath,
           sha: entry.sha,
-          tokenEnvVar: settings.tokenEnvVar,
+          token: scanToken,
           signal: controller.signal,
           force: entry.force,
           maxCachedScans: settings.maxCachedScans,
@@ -283,9 +294,7 @@ export function createSnykService(ports: SnykServicePorts) {
     }
     if (!isAvailable()) {
       const settings = ports.config();
-      app.setStatus(
-        providerUnavailable(settings.enabled ? SNYK_BANNER.missingToken(settings.tokenEnvVar) : SNYK_BANNER.disabled),
-      );
+      app.setStatus(providerUnavailable(settings.enabled ? missingToken() : SNYK_BANNER.disabled));
       return Promise.resolve(null);
     }
     if (activeEntry?.epoch === epoch && activeEntry.sha === normalizedSHA) {

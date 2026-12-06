@@ -3,6 +3,7 @@
 import type { ProviderDefinition } from "../provider-set";
 import { DEFAULT_PROVIDER_CACHE_LIMIT, readProviderCacheLimit } from "../provider-settings";
 import { definedFields } from "../settings/provider-section";
+import { readTokenSource } from "../token";
 import { SNYK_BANNER } from "./banner";
 import { snykEvents } from "./events";
 import { SNYK_ID } from "./id";
@@ -36,6 +37,7 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
       const tokenEnvVar = reader.text("tokenEnvVar", raw.tokenEnvVar, TEXT_MAX_LENGTH);
       const branches = reader.list("autoScanBranches", raw.autoScanBranches);
       return definedFields({
+        ...readTokenSource(raw, reader),
         enabled,
         tokenEnvVar,
         autoScanBranches: branches && [

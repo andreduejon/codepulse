@@ -1,8 +1,33 @@
 # Provider behavior
 
 Provider integrations are configured per repository from `:providers` and are
-disabled by default. Credentials are read from configured environment variables
-and are never written to Codepulse configuration.
+disabled by default. Each provider's token comes from an environment variable or
+from a command (see [Tokens](#tokens)), and is never written to Codepulse
+configuration or its cache.
+
+## Tokens
+
+**Token from** in each provider's section of Menu → Providers chooses where its
+token comes from:
+
+- **variable** (the default): **Token** names an environment variable
+  (`GITHUB_TOKEN`), read each time a provider asks.
+- **command**: **Command** is a program and its arguments whose output is the
+  token, for a company that allows no personal tokens, or a token kept in a
+  password manager. For example `gh auth token`, `gh auth token --user work`
+  with several GitHub accounts, `gh auth token --hostname github.example.com`
+  for GitHub Enterprise, `oc whoami --show-token`, or a vault's or password
+  manager's command line.
+
+A command runs without a shell: quotes keep spaces in one argument, and pipes,
+variables and `~` mean nothing. It runs from the home folder, at most 10 seconds,
+when a provider first needs its token. Its first line of output is the token, kept
+in memory only, and shared by every provider and repository with the same command.
+It runs again after a server refuses the token (401), and after it failed, so
+signing in to the tool and pressing Reload is enough. When it gives no token, the
+provider's banner says why: `GitHub unavailable. No token from gh auth token: gh
+not found.` **Requirements** at the end of Menu → Providers lists each command's
+program, and whether it is installed.
 
 ## Refresh and fetch
 

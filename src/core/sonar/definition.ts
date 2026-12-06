@@ -8,6 +8,7 @@ import {
   readProviderCacheLimit,
 } from "../provider-settings";
 import { definedFields, type SettingsSection } from "../settings/provider-section";
+import { readTokenSource } from "../token";
 import { SONAR_BANNER } from "./banner";
 import { sonarEvents } from "./events";
 import { SONAR_ID, SONAR_ISSUES_TAB } from "./id";
@@ -66,7 +67,16 @@ export const sonarProvider: ProviderDefinition<SonarAdapters, SonarSettings> = {
         const key = reader.text(`projects[${index}].key`, rawProject.key, TEXT_MAX_LENGTH);
         return key ? [{ key }] : [];
       });
-      return definedFields({ enabled, url, tokenEnvVar, fetchDepth, cacheLimit, autoRefreshSeconds, projects });
+      return definedFields({
+        ...readTokenSource(raw, reader),
+        enabled,
+        url,
+        tokenEnvVar,
+        fetchDepth,
+        cacheLimit,
+        autoRefreshSeconds,
+        projects,
+      });
     },
   },
 };

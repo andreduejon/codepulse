@@ -6,6 +6,9 @@ import { buildOpenShiftProviderItems } from "../src/tui/providers/openshift/menu
 import { buildSnykProviderItems } from "../src/tui/providers/snyk/menu-items";
 import { BUILT_IN_MODULES } from "./test-helpers";
 
+/** The app's tokens with this provider's set up. */
+const TOKENS_SET = { isSet: () => true, failure: () => null };
+
 /** Help → Providers: each provider's section from its module. */
 const PROVIDER_HELP = helpRows("providers", BUILT_IN_MODULES);
 
@@ -63,7 +66,7 @@ describe("help reference", () => {
           autoRefreshSeconds: 120,
         },
         "https://github.com/o/r.git",
-        "env",
+        TOKENS_SET,
       ),
       buildJenkinsProviderItems({
         enabled: true,

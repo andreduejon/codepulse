@@ -10,12 +10,13 @@ import {
   PROVIDER_MS_TO_LABEL,
 } from "../../../core/provider-settings";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { tokenVariableItem } from "../shared/menu-rows";
+import { type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildGitHubProviderItems(
   ghCfg: GitHubSettings,
   remoteUrl: string,
-  tokenSource: "env" | null,
+  /** The app's tokens: whether this one is set up. */
+  tokens: TokenChecks,
   onChange?: (cfg: GitHubSettings) => void,
   persist?: (cfg: GitHubSettings) => void,
   lastRefresh: () => string = () => "never",
@@ -42,15 +43,15 @@ export function buildGitHubProviderItems(
   if (!ghCfg.enabled) return items;
 
   items.push(
-    tokenVariableItem({
-      current: ghCfg.tokenEnvVar,
+    ...tokenItems({
+      settings: ghCfg,
       fallback: "GITHUB_TOKEN",
-      save: tokenEnvVar => {
-        const newCfg = { ...ghCfg, tokenEnvVar };
+      tokens,
+      save: changes => {
+        const newCfg = { ...ghCfg, ...changes };
         onChange?.(newCfg);
         persist?.(newCfg);
       },
-      isSet: () => tokenSource === "env",
     }),
     {
       kind: "info",

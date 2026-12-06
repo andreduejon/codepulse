@@ -12,7 +12,9 @@ Configure the provider per repository from `:providers`:
 
 - Enable the provider.
 - Set the environment variable containing a personal access token. Default:
-  `GITHUB_TOKEN`.
+  `GITHUB_TOKEN`. Or set **Token from** to `command` and enter one, such as
+  `gh auth token` (`--user` picks one of several accounts, `--hostname` a GitHub
+  Enterprise host). See [Tokens](README.md#tokens).
 - Allow the detected host when using GitHub Enterprise.
 - Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are queried for

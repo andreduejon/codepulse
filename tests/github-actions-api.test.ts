@@ -7,14 +7,12 @@ import {
   fetchOpenPullRequests,
   fetchRunJobs,
   fetchUpdatedPullRequests,
-  getGitHubToken,
   isGitHubJobsFieldSchemaError,
   MAX_CHECK_SUITE_PAGES,
   MAX_JOB_PAGES,
   mapApiPullRequest,
   nextGithubLink,
 } from "../src/adapters/github/api";
-import { getTokenSource } from "../src/adapters/system/token-env";
 import { clearDebugEvents, getDebugEvents } from "../src/core/debug-events";
 import { GITHUB_BANNER } from "../src/core/github/banner";
 import {
@@ -154,53 +152,6 @@ describe("isTrustedGitHubHost", () => {
     ["rejects unconfigured hosts", "gitlab.com", "ghe.example.com", false],
   ])("%s", (_label, host, trustedHost, expected) => {
     expect(isTrustedGitHubHost(host, trustedHost)).toBe(expected);
-  });
-});
-
-// ── getGitHubToken ────────────────────────────────────────────────────────
-
-describe("getGitHubToken", () => {
-  afterEach(() => {
-    delete process.env.TEST_GH_TOKEN;
-    delete process.env.GITHUB_TOKEN;
-  });
-
-  it.each([
-    ["returns the token when env var is set", "TEST_GH_TOKEN", "ghp_abc123", "ghp_abc123"],
-    ["trims whitespace from the token", "TEST_GH_TOKEN", "  ghp_abc123  ", "ghp_abc123"],
-    ["returns null when env var is empty string", "TEST_GH_TOKEN", "", null],
-    ["returns null when env var is whitespace only", "TEST_GH_TOKEN", "   ", null],
-    ["reads from GITHUB_TOKEN by default name", "GITHUB_TOKEN", "ghp_default", "ghp_default"],
-  ])("%s", (_label, envVarName, value, expected) => {
-    process.env[envVarName] = value;
-    expect(getGitHubToken(envVarName)).toBe(expected);
-  });
-
-  it("returns null when env var is missing", () => {
-    expect(getGitHubToken("TEST_GH_TOKEN")).toBeNull();
-  });
-});
-
-// ── getTokenSource ────────────────────────────────────────────────────────
-
-describe("getTokenSource", () => {
-  afterEach(() => {
-    delete process.env.TEST_TOKEN_SRC;
-  });
-
-  it('returns "env" when env var is set', () => {
-    process.env.TEST_TOKEN_SRC = "ghp_env";
-    expect(getTokenSource("TEST_TOKEN_SRC")).toBe("env");
-  });
-
-  it("returns null when env var is unset", () => {
-    delete process.env.TEST_TOKEN_SRC;
-    expect(getTokenSource("TEST_TOKEN_SRC")).toBeNull();
-  });
-
-  it("returns null when env var is whitespace only", () => {
-    process.env.TEST_TOKEN_SRC = "   ";
-    expect(getTokenSource("TEST_TOKEN_SRC")).toBeNull();
   });
 });
 

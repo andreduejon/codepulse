@@ -2,8 +2,10 @@
  * Sonar's adapters for its service: the HTTP API, the SQLite cache and the token from the environment. Calls go
  * through the modules at call time, so a test's spy on one of their functions sees them.
  */
+
 import type { SonarAdapters } from "../../core/sonar/service";
 import type { ProviderCacheRegistry } from "../cache/sha-sqlite-cache";
+import { terminalTokens } from "../system/token";
 import * as api from "./api";
 import { SonarCache } from "./cache";
 
@@ -19,6 +21,6 @@ export function sonarAdapters(cacheRoot?: string, registry?: ProviderCacheRegist
       projectName: (...args) => api.fetchSonarProjectName(...args),
     },
     cache: maxEntries => new SonarCache({ root: cacheRoot, maxEntries, registry }),
-    token: envVar => api.getSonarToken(envVar),
+    token: terminalTokens,
   };
 }

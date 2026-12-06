@@ -55,7 +55,7 @@ export const githubModule = providerModule({
     buildGitHubProviderItems(
       menu.settings,
       menu.state.remoteUrl(),
-      menu.tokenIsSet(menu.settings.tokenEnvVar) ? "env" : null,
+      menu.tokens,
       undefined,
       menu.update,
       menu.lastRefresh,

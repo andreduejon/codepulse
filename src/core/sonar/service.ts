@@ -17,6 +17,7 @@ import type { ProviderAppPort, ProviderLifecycle } from "../provider-ports";
 import type { ProviderCacheLimit } from "../provider-settings";
 import { providerError, providerIdle, providerLoading, providerUnavailable } from "../provider-status";
 import { collectTopSHAs, EXACT_SHA } from "../sha-selection";
+import type { TokenPort } from "../token";
 import { SONAR_BANNER } from "./banner";
 import { latestAnalyses, shownAnalysis, sonarBadgeCounts } from "./commit-data";
 import { mergeSonarAnalyses, SONAR_CACHE_VERSION, type SonarCacheEntry } from "./merge";
@@ -139,7 +140,7 @@ export interface SonarCachePort {
 export interface SonarAdapters {
   api: SonarApiPort;
   cache: (maxEntries: ProviderCacheLimit) => SonarCachePort;
-  token: (envVar: string) => string | null;
+  token: TokenPort;
 }
 
 export interface SonarServicePorts {
@@ -147,7 +148,7 @@ export interface SonarServicePorts {
   api: SonarApiPort;
   cache: () => SonarCachePort;
   config: () => SonarProviderConfig;
-  token: (envVar: string) => string | null;
+  token: TokenPort;
   lifecycle: () => ProviderLifecycle;
   onDataChange: () => void;
 }
@@ -241,15 +242,19 @@ export function createSonarService(ports: SonarServicePorts) {
   const isAvailable = () => {
     const config = ports.config();
     if (!config.enabled || !config.url.trim() || config.projects.length === 0) return false;
-    return ports.token(config.tokenEnvVar) !== null;
+    return ports.token.isSet(config);
   };
 
   function rememberAuthError(error: string | null, failure: ProviderFailure | undefined): void {
     if (failure === "auth") {
       authFrozen = true;
       authError = error;
+      // A command's token runs the command again on the Reload that ends the freeze: signed in again since.
+      ports.token.refused(ports.config());
     }
   }
+  /** Why there is no token: its variable missing, or what its command said. */
+  const missingToken = () => SONAR_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
 
   function rebuild(): void {
     commitData.clear();
@@ -511,8 +516,10 @@ export function createSonarService(ports: SonarServicePorts) {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
     const config = ports.config();
-    const token = ports.token(config.tokenEnvVar);
-    if (!token) return { error: null, failure: undefined, stale: false };
+    const token = await ports.token.get(config);
+    if (!lifecycle().isCurrent(epoch, repoPath)) return { error: null, failure: undefined, stale: true };
+    // A command that gave no token (not signed in): say so, and ask again on the next fetch.
+    if (!token) return { error: missingToken(), failure: undefined, stale: false };
     const reads: [string, ProjectRead][] = [];
     let error: string | null = null;
     let failure: ProviderFailure | undefined;
@@ -730,7 +737,7 @@ export function createSonarService(ports: SonarServicePorts) {
     const config = ports.config();
     if (!config.url.trim()) app.setStatus(providerUnavailable(SONAR_BANNER.noUrl));
     else if (config.projects.length === 0) app.setStatus(providerUnavailable(SONAR_BANNER.noProjects));
-    else app.setStatus(providerUnavailable(SONAR_BANNER.missingToken(config.tokenEnvVar)));
+    else app.setStatus(providerUnavailable(missingToken()));
   };
 
   const onCancelledStatus = () => {
@@ -861,8 +868,8 @@ export function createSonarService(ports: SonarServicePorts) {
     if (newest === false) return kept({ kind: "older" });
     if (newest === null) return kept({ kind: "unknown" });
     const config = ports.config();
-    const token = ports.token(config.tokenEnvVar);
-    if (!token) return kept({ kind: "error", message: SONAR_BANNER.missingToken(config.tokenEnvVar) });
+    const token = await ports.token.get(config);
+    if (!token) return kept({ kind: "error", message: missingToken() });
     let read: IssuesRead;
     try {
       read = await lifecycle().runRequest(

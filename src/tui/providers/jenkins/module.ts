@@ -44,8 +44,7 @@ export const jenkinsModule = providerModule({
     };
   },
   colors: theme => ({ bg: theme.jenkinsBg, fg: theme.jenkinsFg }),
-  menuItems: menu =>
-    buildJenkinsProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokenIsSet),
+  menuItems: menu => buildJenkinsProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [jenkinsProvider.id]: jenkinsDetail },
   help: JENKINS_HELP,
   legend: JENKINS_LEGEND,

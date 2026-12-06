@@ -23,6 +23,7 @@ import type { GraphColumnWidths } from "./graph-column-widths";
 import type { DetailEntry } from "./shared/detail-entry";
 import type { EventMark, LegendItem } from "./shared/detail-legend";
 import type { JobLogTarget } from "./shared/job-log-dialog";
+import type { TokenChecks } from "./shared/menu-rows";
 
 /** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */
 export interface ProviderContext<Adapters, Settings extends SettingsSection> {
@@ -147,8 +148,8 @@ export interface ProviderMenuContext<Settings extends SettingsSection> {
   update: (next: Settings) => void;
   /** When it last fetched or scanned, as its rows show it. */
   lastRefresh: () => string;
-  /** Whether a token variable is set (the system port answers; the menu never reads the environment). */
-  tokenIsSet: (envVar: string) => boolean;
+  /** The app's tokens (the system port's): whether one is set up, and why a command gave none. */
+  tokens: TokenChecks;
   state: AppState;
 }
 

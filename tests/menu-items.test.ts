@@ -16,6 +16,9 @@ import { buildOpenShiftProviderItems } from "../src/tui/providers/openshift/menu
 import { buildSnykProviderItems } from "../src/tui/providers/snyk/menu-items";
 import { BUILT_IN_PROVIDERS } from "./test-helpers";
 
+/** The app's tokens with this provider's set up. */
+const TOKENS_SET = { isSet: () => true, failure: () => null };
+
 describe("buildDashboardItems, turned off", () => {
   it("is on by default; turned off it shows only Enabled, like a provider", () => {
     const saved: unknown[] = [];
@@ -80,7 +83,7 @@ describe("buildGitHubProviderItems", () => {
   };
 
   it("shows host info and disabled allow-host toggle for github.com", () => {
-    const items = buildGitHubProviderItems(baseCfg, "https://github.com/owner/repo.git", "env");
+    const items = buildGitHubProviderItems(baseCfg, "https://github.com/owner/repo.git", TOKENS_SET);
     const host = items.find(item => item.kind === "info" && item.label === "Host");
     const allowHost = items.find(item => item.kind === "toggle" && item.label === "Allow host");
 
@@ -95,7 +98,7 @@ describe("buildGitHubProviderItems", () => {
   });
 
   it("shows off + enabled toggle for untrusted enterprise host", () => {
-    const items = buildGitHubProviderItems(baseCfg, "https://ghe.example.com/owner/repo.git", "env");
+    const items = buildGitHubProviderItems(baseCfg, "https://ghe.example.com/owner/repo.git", TOKENS_SET);
     const allowHost = items.find(item => item.kind === "toggle" && item.label === "Allow host");
 
     expect(allowHost?.kind).toBe("toggle");
@@ -109,7 +112,7 @@ describe("buildGitHubProviderItems", () => {
     const items = buildGitHubProviderItems(
       { ...baseCfg, trustedEnterpriseHost: "ghe.example.com" },
       "https://ghe.example.com/owner/repo.git",
-      "env",
+      TOKENS_SET,
     );
     const allowHost = items.find(item => item.kind === "toggle" && item.label === "Allow host");
 
@@ -129,7 +132,7 @@ describe("buildGitHubProviderItems", () => {
     const items = buildGitHubProviderItems(
       baseCfg,
       "https://ghe.example.com/owner/repo.git",
-      "env",
+      TOKENS_SET,
       cfg => {
         capture.changed = cfg;
       },
@@ -157,7 +160,7 @@ describe("buildGitHubProviderItems", () => {
     const items = buildGitHubProviderItems(
       baseCfg,
       "https://github.com/owner/repo.git",
-      "env",
+      TOKENS_SET,
       cfg => {
         changed = cfg;
       },
@@ -514,7 +517,7 @@ describe("provider menu consistency", () => {
     const saved: string[] = [];
     const cases = [
       [
-        buildGitHubProviderItems(github, "https://github.com/o/r.git", "env", c => saved.push(c.tokenEnvVar)),
+        buildGitHubProviderItems(github, "https://github.com/o/r.git", TOKENS_SET, c => saved.push(c.tokenEnvVar)),
         "GITHUB_TOKEN",
       ],
       [buildJenkinsProviderItems(jenkins, c => saved.push(c.tokenEnvVar)), "JENKINS_TOKEN"],

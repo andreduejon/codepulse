@@ -14,6 +14,7 @@ import type { ProviderCacheLimit } from "../provider-settings";
 import { providerError, providerIdle, providerLoading, providerUnavailable, providerWarning } from "../provider-status";
 import { collectRunningSHAs, collectTopSHAs } from "../sha-selection";
 import { jobsSettled } from "../status";
+import type { TokenPort } from "../token";
 import { JENKINS_BANNER } from "./banner";
 import { buildJenkinsCommitDataMap, buildJenkinsGraphBadges } from "./commit-data";
 import {
@@ -97,7 +98,7 @@ export interface JenkinsCachePort {
 export interface JenkinsAdapters {
   api: JenkinsApiPort;
   cache: (maxEntries: ProviderCacheLimit) => JenkinsCachePort;
-  token: (envVar: string) => string | null;
+  token: TokenPort;
 }
 
 export interface JenkinsServicePorts {
@@ -105,7 +106,7 @@ export interface JenkinsServicePorts {
   api: JenkinsApiPort;
   cache: () => JenkinsCachePort;
   config: () => JenkinsProviderConfig;
-  token: (envVar: string) => string | null;
+  token: TokenPort;
   lifecycle: () => ProviderLifecycle;
   onDataChange: () => void;
 }
@@ -137,7 +138,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     if (!config.enabled) return false;
     if (config.jobs.length === 0) return false;
     if (!config.username?.trim()) return false;
-    return ports.token(config.tokenEnvVar) !== null;
+    return ports.token.isSet(config);
   };
 
   const settledStatus = () =>
@@ -160,8 +161,12 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     if (failure === "auth") {
       authFrozen = true;
       authError = error;
+      // A command's token runs the command again on the Reload that ends the freeze: signed in again since.
+      ports.token.refused(ports.config());
     }
   }
+  /** Why there is no token: its variable missing, or what its command said. */
+  const missingToken = () => JENKINS_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
 
   function rebuildCaches() {
     const allRuns = [...runCache.values()];
@@ -208,8 +213,11 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     const repoPath = app.repoPath();
     if (!lifecycle().isCurrent(epoch, repoPath)) return { firstError: null, failure: undefined, stale: true };
     const config = ports.config();
-    const token = ports.token(config.tokenEnvVar);
-    if (!token || shas.length === 0) return { firstError: null, failure: undefined };
+    if (shas.length === 0) return { firstError: null, failure: undefined };
+    const token = await ports.token.get(config);
+    if (!lifecycle().isCurrent(epoch, repoPath)) return { firstError: null, failure: undefined, stale: true };
+    // A command that gave no token (not signed in): say so, and ask again on the next fetch.
+    if (!token) return { firstError: missingToken(), failure: undefined };
     const jobs = config.jobs;
     const shortcuts = !thorough && shas.every(sha => queriedSHAs.has(sha));
     const result =
@@ -318,7 +326,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     const config = ports.config();
     if (config.jobs.length === 0) app.setStatus(providerUnavailable(JENKINS_BANNER.noJobs));
     else if (!config.username?.trim()) app.setStatus(providerUnavailable(JENKINS_BANNER.noUsername));
-    else app.setStatus(providerUnavailable(JENKINS_BANNER.missingToken(config.tokenEnvVar)));
+    else app.setStatus(providerUnavailable(missingToken()));
   };
 
   const onCancelledStatus = () => {
@@ -366,7 +374,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     let runningFailure: ProviderFailure | undefined;
     if (runningRuns.length > 0) {
       const config = ports.config();
-      const token = ports.token(config.tokenEnvVar);
+      const token = await ports.token.get(config);
       if (!token) return;
       const { data, error, failure } = await ports.api.fetchJenkinsRunsForBuilds(
         runningRuns,
@@ -431,8 +439,9 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     // Frozen after an auth failure: no requests until Reload; say why instead of asking Jenkins again.
     if (authFrozen) return { jobs: [], error: authError ?? JENKINS_BANNER.tokenExpired };
     const config = ports.config();
-    const token = ports.token(config.tokenEnvVar);
-    if (!token) return { jobs: [], error: JENKINS_BANNER.missingToken(config.tokenEnvVar) };
+    const token = await ports.token.get(config);
+    if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    if (!token) return { jobs: [], error: missingToken() };
     const result = await lifecycle().runRequest(
       signal => ports.api.fetchJenkinsRunJobs(run, config.username, token, signal),
       signal,
@@ -465,8 +474,9 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
       if (diskLog) return diskLog;
     }
     const config = ports.config();
-    const token = ports.token(config.tokenEnvVar);
-    if (!token) throw new Error(JENKINS_BANNER.missingToken(config.tokenEnvVar));
+    const token = await ports.token.get(config);
+    if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+    if (!token) throw new Error(missingToken());
     const log = await lifecycle().runRequest(
       signal => ports.api.fetchJenkinsConsoleLog(run, config.username, token, signal),
       signal,

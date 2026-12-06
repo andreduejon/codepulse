@@ -1,5 +1,7 @@
 /** The Jenkins service with its lifecycle, without Solid: the app is a plain object, Jenkins and the cache are fakes. */
+
 import { expect, mock, test } from "bun:test";
+import { fixedTokens } from "../../testing/tokens";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import type { GraphBadge } from "../provider-model";
@@ -89,7 +91,7 @@ function harness() {
     api: api as unknown as JenkinsApiPort,
     cache: () => cache,
     config: () => config,
-    token: () => "token",
+    token: fixedTokens(),
     lifecycle: () => lifecycle,
     onDataChange: () => {},
   });

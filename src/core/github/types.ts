@@ -15,6 +15,7 @@ import {
   type ProviderCacheLimit,
   type ProviderLimit,
 } from "../provider-settings";
+import type { TokenFrom } from "../token";
 
 // ── GitHub API response shapes ────────────────────────────────────────────/** Raw job as returned by GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs */
 export interface GitHubApiJob {
@@ -158,6 +159,10 @@ export interface GitHubProviderConfig {
   /** Name of the environment variable holding the Personal Access Token.
    *  Defaults to "GITHUB_TOKEN". */
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
+  tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
+  tokenCommand?: string;
   /** Trusted GitHub Enterprise host for this repo. github.com is always trusted. */
   trustedEnterpriseHost: string | null;
   /** Graph SHA window queried from Actions. */

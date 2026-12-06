@@ -89,8 +89,7 @@ export const openShiftModule = providerModule({
     };
   },
   colors: theme => ({ bg: theme.openShiftBg, fg: theme.openShiftFg }),
-  menuItems: menu =>
-    buildOpenShiftProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokenIsSet),
+  menuItems: menu => buildOpenShiftProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [openShiftProvider.id]: openshiftDetail, [OPENSHIFT_EVENTS_TAB]: openshiftEventsDetail },
   help: OPENSHIFT_HELP,
   legend: [...OPENSHIFT_LEGEND, OPENSHIFT_WARNING_LEGEND],

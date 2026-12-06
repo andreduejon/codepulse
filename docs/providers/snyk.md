@@ -10,7 +10,8 @@ conventions.
 ## Requirements
 
 - Snyk CLI available on `PATH`
-- Auth token in `SNYK_TOKEN`, or another configured environment variable
+- Auth token in `SNYK_TOKEN`, another configured environment variable, or from a command (**Token from**, see
+  [Tokens](README.md#tokens)): it is asked for only when a scan runs
 - Supported dependency manifests in the repository
 - For the repository's projects, as Snyk resolves them: Java with Maven (`mvn`, or a committed `mvnw` beside each
   `pom.xml` or in a folder above it, `mvnw.cmd` on Windows) for `pom.xml`, Java with Gradle (`gradle`, or a committed

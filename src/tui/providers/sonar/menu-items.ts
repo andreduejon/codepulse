@@ -14,13 +14,14 @@ import {
 import type { SonarSettings } from "../../../core/sonar/definition";
 import { isValidSonarUrl } from "../../../core/sonar/values";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { tokenVariableItem } from "../shared/menu-rows";
+import { NO_TOKENS, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildSonarProviderItems(
   settings: SonarSettings,
   save: (next: SonarSettings) => void,
   lastRefresh: () => string = () => "never",
-  tokenIsSet: (envVar: string) => boolean = () => false,
+  /** The app's tokens: whether this one is set up. */
+  tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
   const update = (changes: Partial<SonarSettings>) => save({ ...settings, ...changes });
   const items: SettingItem[] = [
@@ -45,11 +46,11 @@ export function buildSonarProviderItems(
       valid: () => isValidSonarUrl(settings.url),
       isDraftValid: value => value.trim() === "" || isValidSonarUrl(value),
     },
-    tokenVariableItem({
-      current: settings.tokenEnvVar,
+    ...tokenItems({
+      settings: settings,
       fallback: "SONAR_TOKEN",
-      isSet: () => tokenIsSet(settings.tokenEnvVar),
-      save: tokenEnvVar => update({ tokenEnvVar }),
+      tokens,
+      save: changes => update(changes),
     }),
     {
       kind: "cycle",

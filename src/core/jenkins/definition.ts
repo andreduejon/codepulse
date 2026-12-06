@@ -11,6 +11,8 @@ import {
   readProviderCacheLimit,
 } from "../provider-settings";
 import { definedFields, type SettingsSection } from "../settings/provider-section";
+import type { TokenFrom } from "../token";
+import { readTokenSource } from "../token";
 import { JENKINS_BANNER } from "./banner";
 import { jenkinsEvents } from "./events";
 import { JENKINS_ID } from "./id";
@@ -24,6 +26,10 @@ export interface JenkinsSettings extends SettingsSection {
   enabled: boolean;
   username?: string;
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
+  tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
+  tokenCommand?: string;
   /** @deprecated Prefer fetchDepth. Still read as its fallback. */
   graphBuildLimit?: ProviderLimit;
   fetchDepth: ProviderLimit;
@@ -72,6 +78,7 @@ export const jenkinsProvider: ProviderDefinition<JenkinsAdapters, JenkinsSetting
         return [{ url, ...(label === undefined ? {} : { label }) }];
       });
       return definedFields({
+        ...readTokenSource(raw, reader),
         enabled,
         username,
         tokenEnvVar,

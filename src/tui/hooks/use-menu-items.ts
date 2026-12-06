@@ -10,6 +10,7 @@ import {
   DEFAULT_TOOLTIP_DELAY_MS,
 } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
+import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
 import type { RepoSettings } from "../app/repo-settings";
 import {
   AUTO_REFRESH_MS,
@@ -475,7 +476,6 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   // ── Provider tab items ────────────────────────────────────────────
   const providerItems = createMemo<SettingItem[]>(() => {
     const repoSettings = opts.providerSettings?.();
-    const tokenIsSet = (envVar: string) => system.tokenSource(envVar) === "env";
     const dashboard = buildDashboardItems(opts.dashboardConfig?.() ?? DEFAULT_DASHBOARD_SETTINGS, next => {
       opts.onDashboardConfigChange?.(next);
       persistFullConfig({ dashboard: next });
@@ -494,7 +494,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
             persistFullConfig({ providers: { [definition.key]: changes as ProviderSection } });
           },
           lastRefresh: () => providerRefreshLabel(definition.id),
-          tokenIsSet,
+          tokens: system.tokens,
           state,
         });
         return own;
@@ -527,6 +527,14 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         ? module.requirements(files, providers.adapters(module.definition))
         : [],
     );
+    // The programs the providers that are on take their tokens from (`gh auth token`): one row each.
+    const commands = providerModules.flatMap(module => {
+      const settings = repoSettings.of(module.definition)() as Partial<TokenSettings> & { enabled?: boolean };
+      const command =
+        settings.enabled && settings.tokenEnvVar !== undefined ? tokenCommandOf(settings as TokenSettings) : null;
+      return command ? [{ provider: module.definition.displayName, command }] : [];
+    });
+    all.push(...tokenCommandRequirements(commands, program => system.tokens.checkProgram(program)));
     return all.filter((need, index) => all.findIndex(other => other.id === need.id) === index);
   });
 

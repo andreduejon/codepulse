@@ -17,8 +17,20 @@ export const SNYK_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
+    key: "Token from",
+    desc: "Where the token comes from: variable (an environment variable) or command (where personal tokens aren't allowed).",
+    indent: 1,
+  },
+  {
+    kind: "binding",
     key: "Token",
     desc: "Environment variable holding a Snyk API token. Default is SNYK_TOKEN.",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Command",
+    desc: "With Token from command: what prints the token, like a password manager's command. It runs without a shell, once, and again after the server refused the token. The token stays in memory only.",
     indent: 1,
   },
   {

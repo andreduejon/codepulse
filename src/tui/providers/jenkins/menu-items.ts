@@ -10,15 +10,15 @@ import {
   PROVIDER_MS_TO_LABEL,
 } from "../../../core/provider-settings";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { tokenVariableItem } from "../shared/menu-rows";
+import { NO_TOKENS, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildJenkinsProviderItems(
   jenkinsCfg: JenkinsSettings,
   onChange?: (cfg: JenkinsSettings) => void,
   persist?: (cfg: JenkinsSettings) => void,
   lastRefresh: () => string = () => "never",
-  /** Whether a token variable is set. */
-  tokenIsSet: (envVar: string) => boolean = () => false,
+  /** The app's tokens: whether this one is set up. */
+  tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
   const sameJob = (url: string) => url.trim().replace(/\/+$/, "");
   const isNewJob = (value: string) =>
@@ -54,12 +54,12 @@ export function buildJenkinsProviderItems(
       },
       valid: () => !!jenkinsCfg.username?.trim(),
     },
-    tokenVariableItem({
-      current: jenkinsCfg.tokenEnvVar,
+    ...tokenItems({
+      settings: jenkinsCfg,
       fallback: "JENKINS_TOKEN",
-      isSet: () => tokenIsSet(jenkinsCfg.tokenEnvVar),
-      save: tokenEnvVar => {
-        const newCfg = { ...jenkinsCfg, tokenEnvVar };
+      tokens,
+      save: changes => {
+        const newCfg = { ...jenkinsCfg, ...changes };
         onChange?.(newCfg);
         persist?.(newCfg);
       },

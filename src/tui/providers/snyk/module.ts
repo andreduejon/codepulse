@@ -62,14 +62,7 @@ export const snykModule = providerModule({
   },
   colors: theme => ({ bg: theme.snykBg, fg: theme.snykFg }),
   menuItems: menu =>
-    buildSnykProviderItems(
-      menu.settings,
-      menu.state.branches,
-      undefined,
-      menu.update,
-      menu.lastRefresh,
-      menu.tokenIsSet,
-    ),
+    buildSnykProviderItems(menu.settings, menu.state.branches, undefined, menu.update, menu.lastRefresh, menu.tokens),
   requirements: (files, adapters) => snykRequirements(files, tool => adapters.checkTool(tool, files)),
   detailEntries: { [snykProvider.id]: snykVulnerabilitiesDetail, [DEPENDENCIES_TAB]: snykDependenciesDetail },
   help: SNYK_HELP,

@@ -14,15 +14,15 @@ import {
   PROVIDER_MS_TO_LABEL,
 } from "../../../core/provider-settings";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { tokenVariableItem } from "../shared/menu-rows";
+import { NO_TOKENS, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildOpenShiftProviderItems(
   cfg: OpenShiftSettings,
   onChange?: (cfg: OpenShiftSettings) => void,
   persist?: (cfg: OpenShiftSettings) => void,
   lastRefresh: () => string = () => "never",
-  /** Whether a token variable is set. */
-  tokenIsSet: (envVar: string) => boolean = () => false,
+  /** The app's tokens: whether this one is set up. */
+  tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
   const update = (next: OpenShiftSettings) => {
     onChange?.(next);
@@ -55,11 +55,11 @@ export function buildOpenShiftProviderItems(
       valid: () => !cfg.consoleUrl || isValidOpenShiftServerUrl(cfg.consoleUrl),
       isDraftValid: value => !value.trim() || isValidOpenShiftServerUrl(value),
     },
-    tokenVariableItem({
-      current: cfg.tokenEnvVar,
+    ...tokenItems({
+      settings: cfg,
       fallback: "OPENSHIFT_TOKEN",
-      isSet: () => tokenIsSet(cfg.tokenEnvVar),
-      save: tokenEnvVar => update({ ...cfg, tokenEnvVar }),
+      tokens,
+      save: changes => update({ ...cfg, ...changes }),
     }),
     {
       kind: "cycle",

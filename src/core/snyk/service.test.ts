@@ -1,5 +1,7 @@
 /** The Snyk service without Solid: the app is a plain object, the scanner and the cache are fakes. */
+
 import { expect, mock, test } from "bun:test";
+import { fixedTokens } from "../../testing/tokens";
 import { type GraphRow, UNCOMMITTED_HASH } from "../git/types";
 import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
@@ -58,7 +60,7 @@ function harness(view = "snyk") {
       maxCachedScans: 50,
       staleAfterDays: 7,
     }),
-    hasToken: () => true,
+    token: fixedTokens(),
     scan: scan as unknown as SnykServicePorts["scan"],
     scanWorkingTree: scanWorkingTree as unknown as SnykServicePorts["scanWorkingTree"],
     workingTreeFingerprint: async () => tree.dependencies,

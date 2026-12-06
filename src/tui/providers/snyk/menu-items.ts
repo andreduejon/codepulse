@@ -4,7 +4,7 @@ import { cycleProviderCacheLimit, PROVIDER_CACHE_LIMIT_OPTIONS } from "../../../
 import type { SnykSettings } from "../../../core/snyk/service";
 import { SNYK_STALE_DAYS, snykStaleDaysLabel, snykStaleDaysOf } from "../../../core/snyk/stale-scans";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { tokenVariableItem } from "../shared/menu-rows";
+import { NO_TOKENS, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildSnykProviderItems(
   cfg: SnykSettings,
@@ -12,8 +12,8 @@ export function buildSnykProviderItems(
   onChange?: (cfg: SnykSettings) => void,
   persist?: (cfg: SnykSettings) => void,
   lastScan: () => string = () => "never",
-  /** Whether a token variable is set. */
-  tokenIsSet: (envVar: string) => boolean = () => false,
+  /** The app's tokens: whether this one is set up. */
+  tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
   const update = (next: SnykSettings) => {
     onChange?.(next);
@@ -36,11 +36,11 @@ export function buildSnykProviderItems(
   if (!cfg.enabled) return items;
 
   items.push(
-    tokenVariableItem({
-      current: cfg.tokenEnvVar,
+    ...tokenItems({
+      settings: cfg,
       fallback: "SNYK_TOKEN",
-      isSet: () => tokenIsSet(cfg.tokenEnvVar),
-      save: tokenEnvVar => update({ ...cfg, tokenEnvVar }),
+      tokens,
+      save: changes => update({ ...cfg, ...changes }),
     }),
     {
       kind: "cycle",

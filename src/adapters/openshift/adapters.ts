@@ -2,8 +2,10 @@
  * OpenShift's adapters for its service: the HTTP API and watches, the SQLite cache and the token from the
  * environment. Calls go through the modules at call time, so a test's spy on one of their functions sees them.
  */
+
 import type { OpenShiftAdapters } from "../../core/openshift/service";
 import type { ProviderCacheRegistry } from "../cache/sha-sqlite-cache";
+import { terminalTokens } from "../system/token";
 import * as api from "./api";
 import { OpenShiftCache } from "./cache";
 
@@ -21,6 +23,6 @@ export function openShiftAdapters(cacheRoot?: string, registry?: ProviderCacheRe
       fetchOpenShiftWarnings: (...args) => api.fetchOpenShiftWarnings(...args),
     },
     cache: maxEntries => new OpenShiftCache({ root: cacheRoot, maxEntries, registry }),
-    token: envVar => api.getOpenShiftToken(envVar),
+    token: terminalTokens,
   };
 }

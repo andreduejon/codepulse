@@ -684,7 +684,7 @@ export async function scanSnykCommit(
  * uncommitted node's, under its hash.
  */
 export async function scanSnykWorkingTree(
-  options: Pick<SnykScanOptions, "repoPath" | "tokenEnvVar" | "signal">,
+  options: Pick<SnykScanOptions, "repoPath" | "token" | "signal">,
   dependencies: SnykScannerDependencies = {},
 ): Promise<SnykScanResult> {
   const runCommand = dependencies.runCommand ?? runSnykCommand;
@@ -696,11 +696,14 @@ export async function scanSnykWorkingTree(
 
 /** A commit's files scanned, in a worktree of their own that goes again after: the result, not cached. */
 async function scanCommitFiles(
-  options: Pick<SnykScanOptions, "repoPath" | "tokenEnvVar" | "signal">,
+  options: Pick<SnykScanOptions, "repoPath" | "token" | "signal">,
   sha: string,
   dependencies: SnykScannerDependencies,
 ): Promise<SnykScanResult> {
   const runCommand = dependencies.runCommand ?? runSnykCommand;
+  throwIfAborted(options.signal);
+  // Before anything is checked out: a command that gives no token (not signed in) says so at once.
+  const token = options.token ? await options.token() : process.env.SNYK_TOKEN;
   throwIfAborted(options.signal);
   await removeOrphanedScanWorktrees(options.repoPath, runCommand, options.signal);
   throwIfAborted(options.signal);
@@ -722,11 +725,10 @@ async function scanCommitFiles(
     const projects = await discoverSnykDependencyProjects(worktreePath, trackedFiles);
     const unavailable = await prepareDependencyProjects(projects, worktreePath, options, dependencies);
     const unavailableBunReason = [...unavailable.values()].find(project => project.packageManager === "bun")?.reason;
-    const tokenEnvVar = options.tokenEnvVar ?? "SNYK_TOKEN";
     const commandOptions = {
       cwd: worktreePath,
       signal: options.signal,
-      env: { ...process.env, SNYK_TOKEN: process.env[tokenEnvVar] },
+      env: { ...process.env, SNYK_TOKEN: token },
     };
     const scan = await runCommand(["snyk", "test", "--json", "--all-projects", "--dev"], commandOptions);
     throwIfAborted(options.signal);

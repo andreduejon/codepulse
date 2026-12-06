@@ -194,7 +194,7 @@ process.exit(1);
       process.env.CODEPULSE_TEST_SNYK_TOKEN = "custom-token-value";
       process.env.FAKE_SNYK_CAPTURE = capturePath;
       result = await scanSnykCommit(
-        { repoPath, sha: targetSha, tokenEnvVar: "CODEPULSE_TEST_SNYK_TOKEN" },
+        { repoPath, sha: targetSha, token: async () => process.env.CODEPULSE_TEST_SNYK_TOKEN ?? "" },
         { cacheRoot },
       );
     } finally {

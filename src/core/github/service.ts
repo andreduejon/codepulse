@@ -6,6 +6,7 @@ import type { ProviderCacheLimit } from "../provider-settings";
 import { providerError, providerIdle, providerLoading, providerUnavailable } from "../provider-status";
 import { collectRunningSHAs, collectTopSHAs } from "../sha-selection";
 import { jobsSettled } from "../status";
+import type { TokenPort } from "../token";
 import { GITHUB_BANNER } from "./banner";
 import { buildCommitDataMap, buildGraphBadges, GQL_BATCH_SIZE } from "./commit-data";
 import { type GitHubCacheEntry, isTerminalGitHubRun, mergeGitHubEntry, mergeGitHubRuns } from "./merge";
@@ -88,7 +89,7 @@ export type GitHubLifecycle = ProviderLifecycle;
 export interface GitHubAdapters {
   api: GitHubApiPort;
   cache: (maxEntries: ProviderCacheLimit) => GitHubCachePort;
-  token: (envVar: string) => string | null;
+  token: TokenPort;
 }
 
 export interface GitHubServicePorts {
@@ -102,7 +103,8 @@ export interface GitHubServicePorts {
   repo: () => GitHubRepo | null;
   /** The remote read as a GitHub repository, trusted or not (to say why it is unavailable). */
   parsedRepo: () => GitHubRepo | null;
-  token: (envVar: string) => string | null;
+  /** The token, from its variable or its command. */
+  token: TokenPort;
   lifecycle: () => GitHubLifecycle;
   /** Runs or jobs changed: what shows them reads again. */
   onDataChange: () => void;
@@ -171,14 +173,19 @@ export function createGitHubService(ports: GitHubServicePorts) {
   let pullsRequest: AbortController | null = null;
 
   function rememberAuthError(failure: ProviderFailure | undefined): void {
-    if (failure === "auth") authFrozen = true;
+    if (failure !== "auth") return;
+    authFrozen = true;
+    // A command's token runs the command again on the Reload that ends the freeze: signed in again since.
+    ports.token.refused(ports.config());
   }
+  /** Why there is no token: its variable missing, or what its command said. */
+  const missingToken = () => GITHUB_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
 
   const isAvailable = (): boolean => {
     const config = ports.config();
     if (!config.enabled) return false;
     if (!ports.repo()) return false;
-    return ports.token(config.tokenEnvVar) !== null;
+    return ports.token.isSet(config);
   };
 
   function publishBadges() {
@@ -196,8 +203,11 @@ export function createGitHubService(ports: GitHubServicePorts) {
     if (!lifecycle().isCurrent(epoch, repoPath)) return { firstError: null, failedSHAs: [] };
     if (shas.length === 0) return { firstError: null, failedSHAs: [] };
     const repo = ports.repo();
-    const token = ports.token(ports.config().tokenEnvVar);
-    if (!repo || !token) return { firstError: null, failedSHAs: [] };
+    const token = await ports.token.get(ports.config());
+    if (!lifecycle().isCurrent(epoch, repoPath)) return { firstError: null, failedSHAs: [] };
+    // A command that gave no token (not signed in): say so, and ask again on the next fetch.
+    if (!token) return { firstError: missingToken(), failedSHAs: shas };
+    if (!repo) return { firstError: null, failedSHAs: [] };
 
     // Split into batches of GQL_BATCH_SIZE and fire in parallel
     const batches: string[][] = [];
@@ -246,8 +256,8 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
     const repo = ports.repo();
-    const token = ports.token(ports.config().tokenEnvVar);
-    if (!repo || !token) return;
+    const token = await ports.token.get(ports.config());
+    if (!repo || !token || !lifecycle().isCurrent(epoch, repoPath)) return;
     pullsRequest?.abort();
     const request = new AbortController();
     pullsRequest = request;
@@ -396,14 +406,13 @@ export function createGitHubService(ports: GitHubServicePorts) {
   const reportUnavailable = (showStatus: boolean) => {
     if (!showStatus) return;
     const config = ports.config();
-    const token = ports.token(config.tokenEnvVar);
     if (!config.enabled) app.setStatus(providerUnavailable(GITHUB_BANNER.disabled));
     else if (!ports.parsedRepo()) app.setStatus(providerUnavailable(GITHUB_BANNER.noRemote));
     else if (!ports.repo()) {
       const host = ports.parsedRepo()?.hostname;
       if (host) debugError("GitHub", `Untrusted host: ${host}`);
       app.setStatus(providerUnavailable(GITHUB_BANNER.untrustedHost));
-    } else if (!token) app.setStatus(providerUnavailable(GITHUB_BANNER.missingToken(config.tokenEnvVar)));
+    } else if (!ports.token.isSet(config)) app.setStatus(providerUnavailable(missingToken()));
   };
 
   const runInitialFetch = async ({ signal, shas, showStatus, retry, epoch }: ProviderFetchArgs) => {
@@ -522,7 +531,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const needsAnnotations = annotationsMissing(jobs);
     if (!jobs.some(needsAnnotations)) return jobs;
     const repo = ports.repo();
-    const token = ports.token(ports.config().tokenEnvVar);
+    const token = await ports.token.get(ports.config());
     if (!repo || !token || authFrozen) return jobs;
     return Promise.all(
       jobs.map(async job => {
@@ -562,8 +571,10 @@ export function createGitHubService(ports: GitHubServicePorts) {
     if (authFrozen) return fallback ?? { jobs: [], error: GITHUB_BANNER.tokenExpired };
 
     const repo = ports.repo();
-    const token = ports.token(ports.config().tokenEnvVar);
-    if (!repo || !token) return fallback ?? { jobs: [], error: GITHUB_BANNER.unavailable };
+    const token = await ports.token.get(ports.config());
+    if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    if (!token) return fallback ?? { jobs: [], error: missingToken() };
+    if (!repo) return fallback ?? { jobs: [], error: GITHUB_BANNER.unavailable };
 
     const fetched = await lifecycle().runRequest(signal => ports.api.fetchRunJobs(repo, token, run.id, signal), signal);
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
@@ -603,10 +614,9 @@ export function createGitHubService(ports: GitHubServicePorts) {
       if (diskLog) return diskLog;
     }
     const repo = ports.repo();
-    const config = ports.config();
-    const token = ports.token(config.tokenEnvVar);
-    if (!repo || !token)
-      throw new Error(token ? GITHUB_BANNER.noRemote : GITHUB_BANNER.missingToken(config.tokenEnvVar));
+    const token = await ports.token.get(ports.config());
+    if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+    if (!repo || !token) throw new Error(token ? GITHUB_BANNER.noRemote : missingToken());
     const log = await lifecycle().runRequest(signal => ports.api.fetchJobLog(repo, token, jobId, signal), signal);
     if (!lifecycle().isCurrent(epoch, repoPath)) return "";
     if (isTerminalGitHubRun(run) && log && lifecycle().isCurrent(epoch, repoPath))

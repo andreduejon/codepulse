@@ -136,6 +136,8 @@ export function useOpenShift(opts: {
         enabled: partial.enabled ?? DEFAULT_OPENSHIFT_CONFIG.enabled,
         serverUrl: partial.serverUrl ?? "",
         tokenEnvVar: partial.tokenEnvVar ?? DEFAULT_OPENSHIFT_CONFIG.tokenEnvVar,
+        tokenFrom: partial.tokenFrom ?? null,
+        tokenCommand: partial.tokenCommand ?? null,
         namespaces: partial.namespaces ?? [],
         commitShaAnnotation: partial.commitShaAnnotation ?? DEFAULT_OPENSHIFT_CONFIG.commitShaAnnotation,
         cacheLimit: partial.cacheLimit ?? DEFAULT_OPENSHIFT_CONFIG.cacheLimit,

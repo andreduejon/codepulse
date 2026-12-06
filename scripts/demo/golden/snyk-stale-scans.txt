@@ -12,28 +12,28 @@
     «#211a2d:│» «#141c2c:│»                                          «backgroundElementActive|border:──────────────────────────────────────────»«snykBg:────────────────────»
     «#211a2d:█»«#141c2c:─╯»                   «#181a1c:64ddc8a»  «#303030:feat(paym»           «foregroundMuted:Repository»            «foregroundMuted:Branches»            «snykBg:Providers»          «#303030:g» «#303030:e…»  «#181a1c:·······»              «#181a1c:·······»
     «#211a2d:│»                                            «backgroundElementActive|border:──────────────────────────────────────────────────────────────»
-    «#211a2d:█»                     «#181a1c:917f7b3»  «#303030:perf(cart»     «snykBg:Snyk»                                                                     «#181a1c:·······»              «#181a1c:·······»
-    «#211a2d:│»                                            Enabled                                          [on]
-    «#211a2d:█»«#112427:─╮»                   «#181a1c:1bb16fb»  «#303030:Merge» «#303030:pul»     «foregroundMuted:Last scan»          «foregroundMuted:                            0s ago»                    «#181a1c:·······»              «#181a1c:·······»
-    «#211a2d:│» «#112427:│»                                          Token                                      SNYK_TOKEN«success:        ✓»
-    «#211a2d:│» «#112427:█»                   «#181a1c:0166f71»  «#303030:feat(i18n»     Cache count                                     [200]                    «#181a1c:·······»              «#181a1c:·······»
-    «#211a2d:│» «#112427:│»                                      «/backgroundElement:    »«snykBg/backgroundElement:Stale after»«/backgroundElement:                                      [1d]             »
-    «#211a2d:│» «#112427:█»«#1f2d1f:─╮»                 «#181a1c:5245790»  «#303030:Merge» «#303030:bra»     New branch                          «foregroundMuted:Enter new branch…»                    «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:█»                     «#181a1c:917f7b3»  «#303030:perf(cart»     «foregroundMuted:· »shop-test                                                              «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:│»                                            «foregroundMuted:· »shop-prod
+    «#211a2d:█»«#112427:─╮»                   «#181a1c:1bb16fb»  «#303030:Merge» «#303030:pul»                                                                              «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:│» «#112427:│»                                          «snykBg:Snyk»
+    «#211a2d:│» «#112427:█»                   «#181a1c:0166f71»  «#303030:feat(i18n»     Enabled                                          [on]                    «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:│» «#112427:│»                                          «foregroundMuted:Last scan»          «foregroundMuted:                            0s ago»
+    «#211a2d:│» «#112427:█»«#1f2d1f:─╮»                 «#181a1c:5245790»  «#303030:Merge» «#303030:bra»     Token from                                 [variable]                    «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:│» «#112427:│» «#1f2d1f:│»                                        Token                                      SNYK_TOKEN«success:        ✓»
+    «#211a2d:│» «#112427:█» «#1f2d1f:│»                 «#181a1c:484821c»  «#303030:feat(i18n»     Cache count                                     [200]                    «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:│» «#112427:│» «#1f2d1f:│»                                    «/backgroundElement:    »«snykBg/backgroundElement:Stale after»«/backgroundElement:                                      [1d]             »
+    «#211a2d:│» «#112427:█» «#1f2d1f:│»                 «#181a1c:3ad11a2»  «#303030:feat(i18n»     New branch                          «foregroundMuted:Enter new branch…»                    «#181a1c:·······»              «#181a1c:·······»
     «#211a2d:│» «#112427:│» «#1f2d1f:│»                                        «foregroundMuted:· »main
-    «#211a2d:│» «#112427:█» «#1f2d1f:│»                 «#181a1c:484821c»  «#303030:feat(i18n»     «foregroundMuted:· »dev                                                                    «#181a1c:·······»              «#181a1c:·······»
-    «#211a2d:│» «#112427:│» «#1f2d1f:│»
-    «#211a2d:│» «#112427:█» «#1f2d1f:│»                 «#181a1c:3ad11a2»  «#303030:feat(i18n»     «snykBg:Sonar»                                                                    «#181a1c:·······»              «#181a1c:·······»
-    «#211a2d:│» «#112427:│» «#1f2d1f:│»                                        Enabled                                          [on]
-    «#211a2d:█»«#2e2415:─»«#112427:┼»«#2e2415:─»«#1f2d1f:┼»«#2e2415:─╮»               «#181a1c:fe7db4d»  «#303030:Merge» «#303030:pul»     «foregroundMuted:Last refresh»       «foregroundMuted:                            0s ago»                    «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:█»«#2e2415:─»«#112427:┼»«#2e2415:─»«#1f2d1f:┼»«#2e2415:─╮»               «#181a1c:fe7db4d»  «#303030:Merge» «#303030:pul»     «foregroundMuted:· »dev                                                                    «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:│»
+    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:█»               «#181a1c:9d1b361»  «#303030:fix(searc»     «snykBg:Sonar»                                                                    «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:│»                                      Enabled                                          [on]
+    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:█»               «#181a1c:cce93f9»  «#303030:feat(sear»     «foregroundMuted:Last refresh»       «foregroundMuted:                            0s ago»                    «#181a1c:·······»              «#181a1c:·······»
     «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:│»                                      Server                     https://sonar.demo.invalid«success:        ✓»
-    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:█»               «#181a1c:9d1b361»  «#303030:fix(searc»     Token                                     SONAR_TOKEN«success:        ✓»           «#181a1c:·······»              «#181a1c:·······»
-    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:│»                                      Cache count                                     [200]
-    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:█»               «#181a1c:cce93f9»  «#303030:feat(sear»     Fetch size                                       [20]                    «#181a1c:·······»              «#181a1c:·······»
-    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:│»                                      Auto refresh                                     [2m]
-    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:█»«#32241b:─╮»             «#181a1c:ae57e03»  «#303030:Merge» «#303030:bra»     New project                        «foregroundMuted:Enter project key…»                    «#181a1c:·······»              «#181a1c:·······»
-    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:│» «#32241b:│»                                    «foregroundMuted:· »7_shop:shop-multi-branch-pipeline
-    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:█» «#32241b:│»             «#181a1c:a89a18f»  «#303030:feat(sear»                                                                              «#181a1c:·······»              «#181a1c:·······»
-    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:│» «#32241b:│»                                    «snykBg:Requirements»
+    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:█»«#32241b:─╮»             «#181a1c:ae57e03»  «#303030:Merge» «#303030:bra»     Token from                                 [variable]                    «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:│» «#32241b:│»                                    Token                                     SONAR_TOKEN«success:        ✓»
+    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:█» «#32241b:│»             «#181a1c:a89a18f»  «#303030:feat(sear»     Cache count                                     [200]                    «#181a1c:·······»              «#181a1c:·······»
+    «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:│» «#32241b:│»                                    Fetch size                                       [20]
     «#211a2d:│» «#112427:│» «#1f2d1f:│» «#2e2415:█» «#32241b:│»             «#181a1c:52defc5»  «#303030:feat(sear»                                                                              «#181a1c:·······»              «#181a1c:·······»
                                                                     enter«foregroundMuted: cycle · »←/→«foregroundMuted: switch tab · »↑/↓«foregroundMuted: navigate»
   «#211a2d/#060606:│»«/#060606:                                         »                                                                        «/#060606:                                          »
