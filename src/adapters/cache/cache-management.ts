@@ -31,7 +31,7 @@ function assertTimestamp(now: number): void {
 
 /**
  * Each entry's sizes, whichever layout holds it: the new one keeps them beside the entry (nothing large is read), the
- * old one's rows not yet moved over are measured.
+ * old one's rows not yet moved over are measured. Where both hold a commit, the old row counts (it is the newer).
  */
 const ENTRY_SIZES = `
   SELECT e.provider, e.repo_hash, e.repo_path, e.accessed_at, e.cleanup_reset_at, e.body_bytes AS payload_bytes,
@@ -40,6 +40,9 @@ const ENTRY_SIZES = `
     (SELECT COUNT(*) FROM entry_logs l WHERE l.entry_id = e.id) AS log_count,
     (SELECT COALESCE(SUM(l.bytes), 0) FROM entry_logs l WHERE l.entry_id = e.id) AS log_bytes
   FROM entries e
+  WHERE NOT EXISTS (
+    SELECT 1 FROM snapshots s WHERE s.provider = e.provider AND s.repo_hash = e.repo_hash AND s.sha = e.sha
+  )
   UNION ALL
   SELECT s.provider, s.repo_hash, s.repo_path, s.accessed_at, s.cleanup_reset_at,
     length(CAST(s.payload AS BLOB)),
@@ -48,10 +51,7 @@ const ENTRY_SIZES = `
     (SELECT COUNT(*) FROM artifacts a WHERE a.snapshot_id = s.id AND a.kind = 'log'),
     (SELECT COALESCE(SUM(length(CAST(a.content AS BLOB))), 0) FROM artifacts a
       WHERE a.snapshot_id = s.id AND a.kind = 'log')
-  FROM snapshots s
-  WHERE NOT EXISTS (
-    SELECT 1 FROM entries e WHERE e.provider = s.provider AND e.repo_hash = s.repo_hash AND e.sha = s.sha
-  )`;
+  FROM snapshots s`;
 
 export function getProviderCacheSummary(
   root = DEFAULT_PROVIDER_CACHE_ROOT,
@@ -135,10 +135,8 @@ function countEntries(db: Database, where: string, params: string[]): CacheEvict
     snapshotCount: count(`SELECT COUNT(*) AS count FROM cache_rows WHERE ${where}`),
     artifactCount:
       count(`SELECT COUNT(*) AS count FROM entry_logs l JOIN entries e ON e.id = l.entry_id WHERE ${where}`) +
-      count(`SELECT COUNT(*) AS count FROM artifacts a JOIN snapshots s ON s.id = a.snapshot_id
-        WHERE ${where}
-        AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.provider = s.provider AND e.repo_hash = s.repo_hash
-          AND e.sha = s.sha)`),
+      // Both layouts' logs: an eviction removes the commit from both.
+      count(`SELECT COUNT(*) AS count FROM artifacts a JOIN snapshots s ON s.id = a.snapshot_id WHERE ${where}`),
   };
 }
 

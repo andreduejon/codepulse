@@ -1,13 +1,13 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { monotonicNow, NEVER } from "../../core/monotonic";
 import { DEFAULT_PROVIDER_CACHE_LIMIT } from "../../core/provider-settings";
 import { storageRoot } from "../system/storage-path";
-import { decodeBody, encodeBody } from "./frames";
+import { decodeBody, encodeBody, isForeignFrame } from "./frames";
 
 /** An entry read counts as used again at most this often: eviction order an hour coarse, and reads write nothing. */
 export const TOUCH_EVERY_MS = 60 * 60_000;
@@ -167,17 +167,19 @@ export class ProviderCacheRegistry {
           PRAGMA user_version = 2;
         `);
       }).immediate();
-      // Every entry, whichever layout holds it: the new one's, and the old one's not yet moved over (where both have a
-      // commit, the new one's). Per connection, so nothing an older codepulse would meet is kept in the file.
+      // Every entry, whichever layout holds it: the old one's not yet moved over, and the new one's. Where both have a
+      // commit, the old one's: this version moves a commit's old row over whenever it writes the commit, so an old row
+      // beside a new one was written later, by an older codepulse. Per connection, so nothing an older codepulse would
+      // meet is kept in the file.
       db.exec(`
         CREATE TEMP VIEW IF NOT EXISTS cache_rows AS
-          SELECT id, 0 AS legacy, provider, repo_hash, repo_path, sha, accessed_at, cleanup_reset_at FROM main.entries
-          UNION ALL
-          SELECT s.id, 1, s.provider, s.repo_hash, s.repo_path, s.sha, s.accessed_at, s.cleanup_reset_at
-          FROM main.snapshots s
+          SELECT e.id, 0 AS legacy, e.provider, e.repo_hash, e.repo_path, e.sha, e.accessed_at, e.cleanup_reset_at
+          FROM main.entries e
           WHERE NOT EXISTS (
-            SELECT 1 FROM main.entries e WHERE e.provider = s.provider AND e.repo_hash = s.repo_hash AND e.sha = s.sha
-          );
+            SELECT 1 FROM main.snapshots s WHERE s.provider = e.provider AND s.repo_hash = e.repo_hash AND s.sha = e.sha
+          )
+          UNION ALL
+          SELECT id, 1, provider, repo_hash, repo_path, sha, accessed_at, cleanup_reset_at FROM main.snapshots;
       `);
       this.databases.set(directory, db);
       return db;
@@ -269,6 +271,10 @@ export async function persistMergedSnapshots<T extends { sha: string }, I>(
 /** A merge that made an entry the cache can't keep: a programming error, not a cache failure, so it is thrown. */
 class InvalidEntryError extends Error {}
 
+/** An `entries e` row whose commit the old layout doesn't hold (where it does, that row is the newer). */
+const WITHOUT_LEGACY =
+  "NOT EXISTS (SELECT 1 FROM snapshots s WHERE s.provider = e.provider AND s.repo_hash = e.repo_hash AND s.sha = e.sha)";
+
 const bySha = (a: { sha: string }, b: { sha: string }) => (a.sha < b.sha ? -1 : a.sha > b.sha ? 1 : 0);
 
 /** A row of the layout up to v0.23, with what it holds. */
@@ -284,34 +290,37 @@ interface LegacyRow {
 }
 
 /**
- * Moves a row of the old layout, its logs with it, into the new one (compressed), unless the new one has its commit
- * already (then that one is newer). Runs inside the caller's transaction.
+ * Moves a row of the old layout, its logs with it, into the new one (compressed). Where the new layout has the commit
+ * too, the old row is the newer (see `cache_rows`): it replaces the entry, its logs replace those of the same key, and
+ * the entry's other logs stay. Runs inside the caller's transaction.
  */
 function adoptLegacy(db: Database, row: LegacyRow): void {
-  const held = db
-    .query<{ id: number }, [string, string, string]>(
-      "SELECT id FROM entries WHERE provider = ? AND repo_hash = ? AND sha = ?",
-    )
-    .get(row.provider, row.repo_hash, row.sha);
-  if (!held) {
-    const body = encodeBody(row.payload);
-    const entry = db
-      .query<{ id: number }, [string, string, string, string, number, number, number]>(`
-        INSERT INTO entries (provider, repo_hash, repo_path, sha, accessed_at, cleanup_reset_at, body_bytes)
-        VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-      .get(row.provider, row.repo_hash, row.repo_path, row.sha, row.accessed_at, row.cleanup_reset_at, body.length);
-    if (entry) {
-      db.query("INSERT INTO entry_bodies (entry_id, body) VALUES (?, ?)").run(entry.id, body);
-      const logs = db
-        .query<{ artifact_key: string; content: string }, [number]>(
-          "SELECT artifact_key, content FROM artifacts WHERE snapshot_id = ? AND kind = 'log'",
-        )
-        .all(row.id);
-      const insertLog = db.query("INSERT INTO entry_logs (entry_id, log_key, bytes, body) VALUES (?, ?, ?, ?)");
-      for (const log of logs) {
-        const frame = encodeBody(log.content);
-        insertLog.run(entry.id, log.artifact_key, frame.length, frame);
-      }
+  const body = encodeBody(row.payload);
+  const entry = db
+    .query<{ id: number }, [string, string, string, string, number, number, number]>(`
+      INSERT INTO entries (provider, repo_hash, repo_path, sha, accessed_at, cleanup_reset_at, body_bytes)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (provider, repo_hash, sha) DO UPDATE SET
+        repo_path = excluded.repo_path, accessed_at = MAX(accessed_at, excluded.accessed_at),
+        cleanup_reset_at = MAX(cleanup_reset_at, excluded.cleanup_reset_at), summary = NULL,
+        body_bytes = excluded.body_bytes
+      RETURNING id`)
+    .get(row.provider, row.repo_hash, row.repo_path, row.sha, row.accessed_at, row.cleanup_reset_at, body.length);
+  if (entry) {
+    db.query(
+      "INSERT INTO entry_bodies (entry_id, body) VALUES (?, ?) ON CONFLICT (entry_id) DO UPDATE SET body = excluded.body",
+    ).run(entry.id, body);
+    const logs = db
+      .query<{ artifact_key: string; content: string }, [number]>(
+        "SELECT artifact_key, content FROM artifacts WHERE snapshot_id = ? AND kind = 'log'",
+      )
+      .all(row.id);
+    const insertLog = db.query(`
+      INSERT INTO entry_logs (entry_id, log_key, bytes, body) VALUES (?, ?, ?, ?)
+      ON CONFLICT (entry_id, log_key) DO UPDATE SET bytes = excluded.bytes, body = excluded.body`);
+    for (const log of logs) {
+      const frame = encodeBody(log.content);
+      insertLog.run(entry.id, log.artifact_key, frame.length, frame);
     }
   }
   db.query("DELETE FROM snapshots WHERE id = ?").run(row.id);
@@ -327,16 +336,23 @@ function adoptLegacyKey(db: Database, provider: string, hash: string, sha: strin
   if (row) adoptLegacy(db, row);
 }
 
-/** How many old rows `tidyProviderCache` moves in one transaction: a few milliseconds of the write lock each. */
+/**
+ * What `tidyProviderCache` moves in one transaction: up to 8 old rows, fewer when they are large (a Snyk scan can be
+ * 4 MB), so the write lock is held a few milliseconds at a time.
+ */
 const TIDY_SLICE_ROWS = 8;
+const TIDY_SLICE_BYTES = 1024 * 1024;
 /** Free pages worth giving back: over 1 MB, and over a quarter of the file. */
 const TIDY_FREE_BYTES = 1024 * 1024;
+/** Free pages given back at a time, with a pause between. */
+const TIDY_VACUUM_PAGES = 256;
 
 /**
  * Moves the rows an older codepulse wrote into the compact layout, a few at a time with a pause between (the app runs it
  * after its first frame), then gives the file's free space back: once with a VACUUM, which also turns on giving it back
- * a few pages at a time, and after that so. A user's 56 MB cache came to 5.5 MB. It stops when the cache is suspended
- * (the cache screen) or busy, and the next start goes on from there. Returns how many rows it moved.
+ * a few pages at a time, and after that so. A user's 56 MB cache came to 5.9 MB. It stops when the cache is suspended
+ * (the cache screen), when another codepulse holds the write lock, or when there is no cache file; the next start goes
+ * on from there. Returns how many rows it moved.
  */
 export async function tidyProviderCache(
   root = DEFAULT_PROVIDER_CACHE_ROOT,
@@ -344,28 +360,54 @@ export async function tidyProviderCache(
   pause: () => Promise<void> = () => new Promise(resolve => setTimeout(resolve, 0)),
 ): Promise<number> {
   const directory = resolve(root);
+  // Nothing to tidy: no cache is made for it.
+  if (!existsSync(join(directory, "cache.sqlite"))) return 0;
   let moved = 0;
+  const mayWrite = () => registry.canWrite(directory, registry.writeEpoch(directory));
   try {
     for (;;) {
-      if (!registry.canWrite(directory, registry.writeEpoch(directory))) return moved;
+      if (!mayWrite()) return moved;
       const db = registry.database(directory);
-      const rows = db.query<LegacyRow, [number]>("SELECT * FROM snapshots ORDER BY id LIMIT ?").all(TIDY_SLICE_ROWS);
-      if (rows.length === 0) break;
-      db.transaction(() => {
-        for (const row of rows) adoptLegacy(db, row);
-      }).immediate();
-      moved += rows.length;
+      // Read under the write lock: a row another codepulse changes meanwhile is moved as it is now.
+      const count = db
+        .transaction(() => {
+          const sizes = db
+            .query<{ id: number; bytes: number }, [number]>(
+              "SELECT id, length(CAST(payload AS BLOB)) AS bytes FROM snapshots ORDER BY id LIMIT ?",
+            )
+            .all(TIDY_SLICE_ROWS);
+          let bytes = 0;
+          const slice = sizes.filter((row, index) => {
+            bytes += row.bytes;
+            return index === 0 || bytes <= TIDY_SLICE_BYTES;
+          });
+          const select = db.query<LegacyRow, [number]>("SELECT * FROM snapshots WHERE id = ?");
+          for (const { id } of slice) {
+            const row = select.get(id);
+            if (row) adoptLegacy(db, row);
+          }
+          return slice.length;
+        })
+        .immediate();
+      if (count === 0) break;
+      moved += count;
       await pause();
     }
-    if (!registry.canWrite(directory, registry.writeEpoch(directory))) return moved;
-    const db = registry.database(directory);
-    const pragma = (name: string) => db.query<Record<string, number>, []>(`PRAGMA ${name}`).get()?.[name] ?? 0;
+    const pragma = (name: string) =>
+      registry.database(directory).query<Record<string, number>, []>(`PRAGMA ${name}`).get()?.[name] ?? 0;
     const free = pragma("freelist_count");
-    if (free * pragma("page_size") < TIDY_FREE_BYTES || free * 4 < pragma("page_count")) return moved;
-    if (pragma("auto_vacuum") === 2) db.exec("PRAGMA incremental_vacuum;");
-    else db.exec("PRAGMA auto_vacuum = INCREMENTAL; VACUUM;");
+    if (!mayWrite() || free * pragma("page_size") < TIDY_FREE_BYTES || free * 4 < pragma("page_count")) return moved;
+    if (pragma("auto_vacuum") !== 2) {
+      registry.database(directory).exec("PRAGMA auto_vacuum = INCREMENTAL; VACUUM;");
+      return moved;
+    }
+    while (pragma("freelist_count") > 0 && mayWrite()) {
+      registry.database(directory).exec(`PRAGMA incremental_vacuum(${TIDY_VACUUM_PAGES});`);
+      await pause();
+    }
   } catch (error) {
-    registry.reportError(directory, error);
+    // Another codepulse writing: tried again next start, without pausing this one's own writes.
+    if (!isCacheBusy(error)) registry.reportError(directory, error);
   }
   return moved;
 }
@@ -461,23 +503,26 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     return this.isEntry(value) && value.sha.toLowerCase() === sha ? value : null;
   }
 
-  /** One commit's entry as stored, in the new layout or else the old one: its body not decoded. */
+  /**
+   * One commit's entry as stored, its body not decoded: the old layout's row when there is one (it is the newer, see
+   * `cache_rows`), else the new layout's.
+   */
   private locate(db: Database, hash: string, sha: string): Located | null {
-    const row = db
-      .query<{ id: number; accessed_at: number; body: Uint8Array | null }, [string, string, string]>(`
-        SELECT e.id, e.accessed_at, b.body FROM entries e LEFT JOIN entry_bodies b ON b.entry_id = e.id
-        WHERE e.provider = ? AND e.repo_hash = ? AND e.sha = ?`)
-      .get(this.provider, hash, sha);
-    if (row) return { id: row.id, legacy: false, accessedAt: row.accessed_at, stored: row.body };
     const legacy = db
       .query<{ id: number; accessed_at: number; payload: string }, [string, string, string]>(
         "SELECT id, accessed_at, payload FROM snapshots WHERE provider = ? AND repo_hash = ? AND sha = ?",
       )
       .get(this.provider, hash, sha);
-    return legacy ? { id: legacy.id, legacy: true, accessedAt: legacy.accessed_at, stored: legacy.payload } : null;
+    if (legacy) return { id: legacy.id, legacy: true, accessedAt: legacy.accessed_at, stored: legacy.payload };
+    const row = db
+      .query<{ id: number; accessed_at: number; body: Uint8Array | null }, [string, string, string]>(`
+        SELECT e.id, e.accessed_at, b.body FROM entries e LEFT JOIN entry_bodies b ON b.entry_id = e.id
+        WHERE e.provider = ? AND e.repo_hash = ? AND e.sha = ?`)
+      .get(this.provider, hash, sha);
+    return row ? { id: row.id, legacy: false, accessedAt: row.accessed_at, stored: row.body } : null;
   }
 
-  /** One commit's entry, in the new layout or else the old one. */
+  /** One commit's entry, decoded (see `locate`). */
   private find(db: Database, hash: string, sha: string): Found | null {
     const located = this.locate(db, hash, sha);
     return (
@@ -511,7 +556,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
       const held = db
         .query<{ sha: string; body: Uint8Array }, [string, string]>(`
           SELECT e.sha, b.body FROM entries e JOIN entry_bodies b ON b.entry_id = e.id
-          WHERE e.provider = ? AND e.repo_hash = ?`)
+          WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`)
         .all(this.provider, hash)
         .map(row => ({ sha: row.sha, text: decodeBody(row.body) }));
       // By commit, as the old layout's index gave them: events of one time keep their order.
@@ -522,14 +567,12 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     }
   }
 
-  /** The old layout's rows of one repository that the new one doesn't have. */
+  /** The old layout's rows of one repository (where the new one has the commit too, these are the newer). */
   private legacyRows(db: Database, hash: string): { id: number; sha: string; text: string }[] {
     return db
-      .query<{ id: number; sha: string; text: string }, [string, string]>(`
-        SELECT s.id, s.sha, s.payload AS text FROM snapshots s
-        WHERE s.provider = ? AND s.repo_hash = ? AND NOT EXISTS (
-          SELECT 1 FROM entries e WHERE e.provider = s.provider AND e.repo_hash = s.repo_hash AND e.sha = s.sha
-        )`)
+      .query<{ id: number; sha: string; text: string }, [string, string]>(
+        "SELECT id, sha, payload AS text FROM snapshots WHERE provider = ? AND repo_hash = ?",
+      )
       .all(this.provider, hash);
   }
 
@@ -547,11 +590,12 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
       const db = this.registry.database(this.root);
       const rows = db
         .query<{ id: number; sha: string; summary: string | null }, [string, string]>(
-          "SELECT id, sha, summary FROM entries WHERE provider = ? AND repo_hash = ?",
+          `SELECT e.id, e.sha, e.summary FROM entries e WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`,
         )
         .all(this.provider, hash);
       const summaries: { sha: string; summary: S }[] = [];
-      const filled: { id: number; text: string }[] = [];
+      /** Summaries made here, written back for next time: each as read (its commit, old summary and body). */
+      const filled: { id: number; sha: string; was: string | null; body: Uint8Array; text: string }[] = [];
       const ofEntry = (sha: string, text: string | null) => {
         const entry = this.parse(text, sha);
         return entry ? summary.of(entry) : null;
@@ -569,9 +613,9 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
           .query<{ body: Uint8Array }, [number]>("SELECT body FROM entry_bodies WHERE entry_id = ?")
           .get(row.id);
         const made = ofEntry(row.sha, decodeBody(body?.body));
-        if (made === null) continue;
+        if (made === null || !body) continue;
         summaries.push({ sha: row.sha, summary: made });
-        filled.push({ id: row.id, text: JSON.stringify(made) });
+        filled.push({ id: row.id, sha: row.sha, was: row.summary, body: body.body, text: JSON.stringify(made) });
       }
       for (const row of this.legacyRows(db, hash)) {
         const made = ofEntry(row.sha, row.text);
@@ -579,9 +623,13 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
       }
       if (filled.length > 0 && this.canWrite(epoch)) {
         try {
-          const update = db.query("UPDATE entries SET summary = ? WHERE id = ? AND summary IS NULL");
+          // Only onto the entry it was made from: the same commit, summary and body as read (an id can be another
+          // commit's by now, and a summary another version made is replaced).
+          const update = db.query(`
+            UPDATE entries SET summary = ? WHERE id = ? AND sha = ? AND summary IS ?
+            AND (SELECT body FROM entry_bodies WHERE entry_id = ?) = ?`);
           db.transaction(() => {
-            for (const { id, text } of filled) update.run(text, id);
+            for (const item of filled) update.run(item.text, item.id, item.sha, item.was, item.id, item.body);
           }).immediate();
         } catch (error) {
           // Busy: it is made again next time.
@@ -609,7 +657,8 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
       if (!found) return null;
       const value = this.parse(found.text, sha);
       if (value === null) {
-        if (this.canWrite(epoch)) this.drop(db, found);
+        // A later codepulse's entry is left as it is.
+        if (this.canWrite(epoch) && !isForeignFrame(found.body)) this.drop(db, found);
         return null;
       }
       if (options?.touch !== false) this.touch(db, found, epoch);
@@ -709,6 +758,8 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
       const mergedInto = (item: (typeof items)[number], located: Located | null) => {
         const sha = assertExactSha(item.sha);
         if (!located && options?.touch === false) return null;
+        // A later codepulse's entry: merging into nothing would replace what it knows with less.
+        if (located && typeof located.stored !== "string" && isForeignFrame(located.stored)) return null;
         const before = located ? textOf(located) : null;
         const existing = before === null ? null : this.parse(before, sha);
         const entry = merge(sha, existing, [...item.incoming]);
@@ -768,16 +819,20 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     }
   }
 
-  /** The commits past the limit go, least recently used first, from whichever layout holds them. */
+  /** The commits past the limit go, least recently used first, from both layouts. */
   private evict(db: Database, hash: string): void {
     const doomed = db
-      .query<{ id: number; legacy: number }, [string, string, number]>(`
-        SELECT id, legacy FROM cache_rows WHERE provider = ? AND repo_hash = ?
+      .query<{ sha: string }, [string, string, number]>(`
+        SELECT sha FROM cache_rows WHERE provider = ? AND repo_hash = ?
         ORDER BY accessed_at DESC, sha DESC LIMIT -1 OFFSET ?`)
       .all(this.provider, hash, this.maxEntries);
-    const fromEntries = db.query("DELETE FROM entries WHERE id = ?");
-    const fromSnapshots = db.query("DELETE FROM snapshots WHERE id = ?");
-    for (const row of doomed) (row.legacy ? fromSnapshots : fromEntries).run(row.id);
+    // The commit goes from both layouts: a copy left in the other would show again.
+    const fromEntries = db.query("DELETE FROM entries WHERE provider = ? AND repo_hash = ? AND sha = ?");
+    const fromSnapshots = db.query("DELETE FROM snapshots WHERE provider = ? AND repo_hash = ? AND sha = ?");
+    for (const { sha } of doomed) {
+      fromEntries.run(this.provider, hash, sha);
+      fromSnapshots.run(this.provider, hash, sha);
+    }
   }
 
   private canWrite(epoch: number): boolean {
@@ -807,26 +862,26 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
       const sha = assertExactSha(revision);
       const { hash } = await repositoryIdentity(repoPath);
       const db = this.registry.database(this.root);
-      const row = db
-        .query<{ id: number; accessed_at: number; body: Uint8Array | null }, [string, string, string, string]>(`
-          SELECT e.id, e.accessed_at, l.body FROM entries e
-          LEFT JOIN entry_logs l ON l.entry_id = e.id AND l.log_key = ?
-          WHERE e.provider = ? AND e.repo_hash = ? AND e.sha = ?`)
-        .get(key, this.provider, hash, sha);
-      if (row) {
-        const log = decodeBody(row.body);
-        if (log === null) return null;
-        this.touch(db, { id: row.id, legacy: false, accessedAt: row.accessed_at }, epoch);
-        return log;
-      }
+      // The old layout's log first: where both layouts hold the commit, its row is the newer. Its other logs are the
+      // new layout's until it moves over (then they are one entry's).
       const legacy = db
         .query<{ id: number; content: string; accessed_at: number }, [string, string, string, string]>(`
           SELECT s.id, a.content, s.accessed_at FROM artifacts a JOIN snapshots s ON s.id = a.snapshot_id
           WHERE s.provider = ? AND s.repo_hash = ? AND s.sha = ? AND a.kind = 'log' AND a.artifact_key = ?`)
         .get(this.provider, hash, sha, key);
-      if (!legacy) return null;
-      this.touch(db, { id: legacy.id, legacy: true, accessedAt: legacy.accessed_at }, epoch);
-      return legacy.content;
+      if (legacy) {
+        this.touch(db, { id: legacy.id, legacy: true, accessedAt: legacy.accessed_at }, epoch);
+        return legacy.content;
+      }
+      const row = db
+        .query<{ id: number; accessed_at: number; body: Uint8Array }, [string, string, string, string]>(`
+          SELECT e.id, e.accessed_at, l.body FROM entries e JOIN entry_logs l ON l.entry_id = e.id AND l.log_key = ?
+          WHERE e.provider = ? AND e.repo_hash = ? AND e.sha = ?`)
+        .get(key, this.provider, hash, sha);
+      const log = decodeBody(row?.body);
+      if (!row || log === null) return null;
+      this.touch(db, { id: row.id, legacy: false, accessedAt: row.accessed_at }, epoch);
+      return log;
     } catch (error) {
       this.registry.reportError(this.root, error);
       return null;

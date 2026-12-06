@@ -141,7 +141,31 @@ try {
   assert.equal(cleanupInactiveProviderCaches(cacheRoot, now), 1);
   assert.equal(getProviderCacheSummary(cacheRoot).groups.length, 0);
   assert.equal(db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM entry_logs").get()?.count, 0);
-  console.log("SQLite provider cache smoke test passed (four providers, log artifacts, upsert, reopen, cascade)");
+
+  // A large scan and log are stored compressed (zstd, built into the binary) and read back whole.
+  const large: SnykScanResult = {
+    ...scan,
+    sha: "c".repeat(40),
+    partial: true,
+    failedProjects: 400,
+    failedTargets: Array.from({ length: 400 }, (_, index) => `services/service-${index}/pom.xml`),
+  };
+  await snyk.write(cacheRoot, large);
+  await github.write(cacheRoot, { sha: large.sha, runs: [] });
+  const longLog = "step 1: compiling the service\n".repeat(500);
+  await github.writeLog(cacheRoot, large.sha, "job-2", longLog);
+  assert.deepEqual(await snyk.read(cacheRoot, large.sha), large);
+  assert.equal(await github.readLog(cacheRoot, large.sha, "job-2"), longLog);
+  const codecs = db
+    .query<{ codec: number }, []>(
+      "SELECT unicode(substr(body, 4, 1)) AS codec FROM entry_bodies UNION ALL SELECT unicode(substr(body, 4, 1)) FROM entry_logs",
+    )
+    .all();
+  assert.ok(
+    codecs.some(row => row.codec === 1),
+    "a large body is stored compressed",
+  );
+  console.log("SQLite provider cache smoke test passed (four providers, log artifacts, upsert, reopen, cascade, zstd)");
   console.log(
     "Cache management smoke passed (summary, timer resets, targeted provider/repository eviction, 90-day cleanup)",
   );

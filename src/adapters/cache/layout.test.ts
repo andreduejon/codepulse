@@ -183,8 +183,8 @@ test("the move-over takes every row and its logs, keeps when each was used, then
       pauses++;
     }),
   ).toBe(30);
-  // A few at a time: the write lock is held for a few rows, then let go.
-  expect(pauses).toBe(4);
+  // A few at a time: the write lock is held for at most 1 MB of rows (five of these), then let go.
+  expect(pauses).toBe(6);
   expect(count(root, "snapshots")).toBe(0);
   expect(count(root, "artifacts")).toBe(0);
   expect(count(root, "entries")).toBe(30);
@@ -293,4 +293,132 @@ test("the cache screen and the cleanup see both layouts", async () => {
   expect(cleanupInactiveProviderCaches(root, now + 200 * DAY)).toBe(1);
   expect(count(root, "snapshots")).toBe(0);
   expect(count(root, "entries")).toBe(0);
+});
+
+/** What a v0.23 window on the same file writes: a commit's row and a log, in its own tables. */
+async function olderWrites(root: string, entry: { sha: string; value: string; log?: string }, repoPath = "/repo") {
+  const { hash, path } = await repositoryIdentity(repoPath);
+  const older = new Database(join(root, "cache.sqlite"));
+  try {
+    const row = older
+      .query<{ id: number }, [string, string, string, string, number]>(
+        "INSERT INTO snapshots (provider, repo_hash, repo_path, sha, payload, accessed_at) VALUES ('test', ?, ?, ?, ?, ?) RETURNING id",
+      )
+      .get(hash, path, entry.sha, JSON.stringify({ sha: entry.sha, value: entry.value }), Date.now()) as { id: number };
+    if (entry.log)
+      older
+        .query("INSERT INTO artifacts (snapshot_id, kind, artifact_key, content) VALUES (?, 'log', 'job', ?)")
+        .run(row.id, entry.log);
+  } finally {
+    older.close();
+  }
+}
+
+test("a commit an older codepulse wrote after this one did is read as it wrote it, and moved over so, logs merged", async () => {
+  const root = await cacheRoot();
+  await olderCache(root, []);
+  const disk = cache(root);
+  await disk.write("/repo", { sha: sha(1), value: "ours, older" });
+  await disk.writeLog("/repo", sha(1), "job", "our log");
+  await disk.writeLog("/repo", sha(1), "other", "our other log");
+  // v0.23 in another window: it can't see ours, so it writes its own, newer.
+  await olderWrites(root, { sha: sha(1), value: "theirs, newer", log: "their log" });
+  expect((await disk.read("/repo", sha(1)))?.value).toBe("theirs, newer");
+  expect((await disk.peekAll("/repo")).map(entry => entry.value)).toEqual(["theirs, newer"]);
+  expect(await disk.list("/repo")).toEqual([sha(1)]);
+  expect(await disk.readLog("/repo", sha(1), "job")).toBe("their log");
+  expect(await disk.readLog("/repo", sha(1), "other")).toBe("our other log");
+  expect(await tidyProviderCache(root)).toBe(1);
+  expect(count(root, "snapshots")).toBe(0);
+  expect((await disk.read("/repo", sha(1)))?.value).toBe("theirs, newer");
+  expect(await disk.readLog("/repo", sha(1), "job")).toBe("their log");
+  expect(await disk.readLog("/repo", sha(1), "other")).toBe("our other log");
+});
+
+test("an evicted commit goes from both layouts: no older copy shows again", async () => {
+  const root = await cacheRoot();
+  await olderCache(root, []);
+  const disk = cache(root, 1);
+  await disk.write("/repo", { sha: sha(1), value: "ours" });
+  await olderWrites(root, { sha: sha(1), value: "theirs" });
+  await disk.write("/repo", { sha: sha(2), value: "next" });
+  expect(await disk.list("/repo")).toEqual([sha(2)]);
+  expect(count(root, "snapshots")).toBe(0);
+});
+
+test("an entry a later codepulse stored in a form this one doesn't know is left as it is, not removed as damaged", async () => {
+  const root = await cacheRoot();
+  const disk = cache(root);
+  await disk.write("/repo", { sha: sha(1), value: "later" });
+  await disk.writeLog("/repo", sha(1), "job", "later log");
+  const db = providerCacheDatabase(root);
+  const later = encodeBody(JSON.stringify({ sha: sha(1), value: "later" }));
+  later[2] = 2;
+  db.query("UPDATE entry_bodies SET body = ?").run(later);
+  expect(await disk.read("/repo", sha(1))).toBeNull();
+  await disk.mergeMany("/repo", [{ sha: sha(1), incoming: ["mine"] }], (entrySha, _existing, incoming) => ({
+    sha: entrySha,
+    value: incoming.join(),
+  }));
+  expect(count(root, "entries")).toBe(1);
+  expect(db.query<{ body: Uint8Array }, []>("SELECT body FROM entry_bodies").get()?.body[2]).toBe(2);
+  expect(count(root, "entry_logs")).toBe(1);
+  // One damaged on disk is removed (it is read again from its provider).
+  db.query("UPDATE entry_bodies SET body = ?").run(new Uint8Array([0x43, 0x50, 1, 0, 0, 0, 0, 0, 0x7b]));
+  expect(await disk.read("/repo", sha(1))).toBeNull();
+  expect(count(root, "entries")).toBe(0);
+});
+
+test("a summary is written back only onto the entry it was made from, and one another version made is replaced", async () => {
+  const root = await cacheRoot();
+  await olderCache(root, []);
+  let reuse: (() => void) | null = null;
+  const disk = new ShaSqliteCache<Entry, { count: number }>({
+    root,
+    provider: "test",
+    isEntry,
+    invalidMessage: "bad",
+    summary: {
+      of: entry => {
+        // Between reading the entry and writing its summary, its row becomes another commit's.
+        reuse?.();
+        reuse = null;
+        return { count: entry.count ?? 0 };
+      },
+      is: isCount,
+    },
+  });
+  await disk.write("/repo", { sha: sha(1), value: "one", count: 1 });
+  const db = providerCacheDatabase(root);
+  const summaryOf = (of: string) =>
+    db.query<{ summary: string | null }, [string]>("SELECT summary FROM entries WHERE sha = ?").get(of)?.summary;
+  // Another version's shape: not this one's, so it is made again and written back.
+  db.query("UPDATE entries SET summary = ?").run(JSON.stringify({ other: true }));
+  expect((await disk.peekSummaries("/repo")).map(item => item.count)).toEqual([1]);
+  expect(summaryOf(sha(1))).toBe(JSON.stringify({ count: 1 }));
+  db.query("UPDATE entries SET summary = NULL").run();
+  reuse = () => db.query("UPDATE entries SET sha = ?").run(sha(2));
+  expect((await disk.peekSummaries("/repo")).map(item => item.count)).toEqual([1]);
+  expect(summaryOf(sha(2))).toBeNull();
+});
+
+test("the move-over makes no cache where there is none, and gives up without pausing writes when another holds the lock", async () => {
+  const root = await cacheRoot();
+  expect(await tidyProviderCache(root)).toBe(0);
+  expect(await Bun.file(join(root, "cache.sqlite")).exists()).toBe(false);
+  await olderCache(root, [{ sha: sha(1), value: "old" }]);
+  const disk = cache(root);
+  await disk.write("/repo", { sha: sha(2), value: "new" });
+  const writer = new Database(join(root, "cache.sqlite"));
+  try {
+    writer.exec("BEGIN IMMEDIATE;");
+    expect(await tidyProviderCache(root)).toBe(0);
+    writer.exec("ROLLBACK;");
+  } finally {
+    writer.close();
+  }
+  // This window's own write right after goes through.
+  await disk.write("/repo", { sha: sha(3), value: "right after" });
+  expect((await disk.read("/repo", sha(3)))?.value).toBe("right after");
+  expect(await tidyProviderCache(root)).toBe(1);
 });

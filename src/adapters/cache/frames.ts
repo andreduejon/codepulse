@@ -30,7 +30,21 @@ export function encodeBody(text: string): Uint8Array {
   return frame;
 }
 
-/** The text a frame holds, or null when it isn't one or doesn't match its checksum. */
+/**
+ * Whether a body is a frame of a later codepulse: a version or codec this one doesn't know. Such an entry is not this
+ * version's to read, nor to remove as damaged: the file is shared with other versions.
+ */
+export function isForeignFrame(frame: Uint8Array | null | undefined): boolean {
+  return (
+    !!frame &&
+    frame.length >= HEADER_BYTES &&
+    frame[0] === 0x43 &&
+    frame[1] === 0x50 &&
+    (frame[2] !== VERSION || (frame[3] !== AS_IS && frame[3] !== ZSTD))
+  );
+}
+
+/** The text a frame holds, or null when it isn't one, is a later version's (see isForeignFrame) or is damaged. */
 export function decodeBody(frame: Uint8Array | null | undefined): string | null {
   if (!frame || frame.length < HEADER_BYTES || frame[0] !== 0x43 || frame[1] !== 0x50 || frame[2] !== VERSION)
     return null;

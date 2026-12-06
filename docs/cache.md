@@ -20,8 +20,9 @@ Each snapshot and log is stored compressed (zstd) with a checksum: a Snyk scan
 takes about a seventh (npm) to a twenty-fifth (Maven) of its size, and one
 damaged on disk reads as missing, so it is fetched or scanned again. The small
 facts the Dashboard shows of a Snyk scan (its counts, whether it is partial) are
-kept beside it, so the Dashboard doesn't read the scans. Space that eviction
-frees goes back to the system a little at a time, after startup.
+kept beside it, so the Dashboard doesn't read the scans. About 2 seconds after
+startup, once over a quarter of the file is free space (and over 1 MB), the
+file gives it back, 1 MB at a time.
 
 ## Global Cache screen
 
@@ -108,14 +109,16 @@ inactivity cleanup.
 The cache moves to a compact layout: snapshots and logs compressed, and the
 Dashboard's Snyk counts kept beside each scan. Nothing is fetched or scanned
 again. About 2 seconds after the first start, Codepulse moves what earlier
-versions stored, a few snapshots at a time (a 56 MB cache took 0.3 s, at most
-10 ms at a time), then shrinks the file once (56 MB came to 5.9 MB). Until then
-it reads them where they are.
+versions stored, up to 1 MB at a time (a 56 MB cache took 0.3 s, a few
+milliseconds at a time), then shrinks the file once (56 MB came to 5.9 MB).
+Until then it reads them where they are.
 
 The file stays schema version 2, so an earlier Codepulse still opens it. It
 doesn't see what this version stored, only what it stores itself, and fetches
-or scans the rest again. This version reads what an earlier one stored there and
-moves it over on its next start.
+or scans the rest again. This version reads what an earlier one stored there,
+also for a commit it holds itself (what the earlier one stored is the newer),
+and moves it over on its next start. Entries a later version stores in a form
+this one doesn't know are left as they are.
 
 ## Upgrading to v0.15.0
 

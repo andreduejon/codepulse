@@ -92,8 +92,8 @@ Inspection does not update access times. See the [cache guide](../cache.md).
 Schema version 2 uses the same database path. Known development version 1 databases are reset
 transactionally without importing their contents. Unknown or corrupt databases
 are left untouched. Legacy JSON snapshots and log files are not migrated or
-deleted. Moving a repository changes its cache identity. SQLite reuses space
-freed by eviction, but its file does not necessarily shrink. Database failures
+deleted. Moving a repository changes its cache identity. Space freed by
+eviction goes back to the system after startup (see [the cache](../cache.md)). Database failures
 are recorded in Debug and do not discard usable live provider data.
 
 Cached data can remain visible after its remote object is deleted. Each provider
