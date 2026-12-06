@@ -798,3 +798,32 @@ test("a read counts as a use at most once an hour, so reading again soon writes 
   await disk.read("/repo", sha);
   expect(accessed()).toBe(written + TOUCH_EVERY_MS + 1);
 });
+
+test("a merge prepared before the write lock is merged again when another codepulse wrote the entry meanwhile", async () => {
+  const root = await cacheRoot();
+  const disk = cache(root);
+  const sha = "a".repeat(40);
+  await disk.write("/repo", { sha, value: "first" });
+  const other = new Database(join(root, "cache.sqlite"));
+  const merged: string[] = [];
+  try {
+    await disk.mergeMany("/repo", [{ sha, incoming: ["mine"] }], (entrySha, existing, incoming) => {
+      merged.push(existing?.value ?? "");
+      // Another window saves its own result between this merge and the write.
+      if (merged.length === 1)
+        other.query("UPDATE entry_bodies SET body = ?").run(encodeBody(JSON.stringify({ sha, value: "first+theirs" })));
+      return { sha: entrySha, value: [existing?.value, ...incoming].join("+") };
+    });
+  } finally {
+    other.close();
+  }
+  expect(merged).toEqual(["first", "first+theirs"]);
+  expect((await disk.read("/repo", sha))?.value).toBe("first+theirs+mine");
+  // Nobody in between: merged once, the write lock held only to write it.
+  merged.length = 0;
+  await disk.mergeMany("/repo", [{ sha, incoming: ["again"] }], (entrySha, existing, incoming) => {
+    merged.push(existing?.value ?? "");
+    return { sha: entrySha, value: [existing?.value, ...incoming].join("+") };
+  });
+  expect(merged).toEqual(["first+theirs+mine"]);
+});

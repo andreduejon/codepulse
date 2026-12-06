@@ -57,7 +57,22 @@ All notable changes to this project will be documented in this file.
   cache's cleanup of repositories unused for long runs after the first frame.
 - Fewer requests: GitHub no longer asks for the runs' jobs, which github.com
   rejects (a second query every session), and a Jenkins branch job that was
-  never built isn't listed again on every refresh (27 requests to 3).
+  never built isn't listed again on every refresh (27 requests to 3). A
+  refresh asks GitHub only for the pull requests updated since it last read
+  them, ten a page (a busy repository's 5 requests and 460 KB every 2 minutes
+  were one request of a few KB). It reads them all on the first fetch, on a
+  Reload and every 15 minutes, which also drops one deleted or out of the
+  token's sight.
+- A smaller cache: snapshots and logs are stored compressed, and the Dashboard
+  reads each Snyk scan's counts, not the scan (a cache of 56 MB came to 5.9 MB,
+  Snyk on the Dashboard 10 ms to under 1). What earlier versions stored moves
+  over after the first start, a few entries at a time, then the file shrinks
+  once. An earlier codepulse still opens the file (see
+  [Upgrading to v0.24.0](docs/cache.md#upgrading-to-v0240)).
+- Less memory for long histories: rows showing the same lanes share them, and
+  a row's lines are drawn again from saved lanes when it comes into view
+  (100,000 commits over 200 branches took 2.3 GB, now under 120 MB). The graph
+  draws as before.
 - The selected row's provider chips and dates keep their weight, as its
   branch badges do: the row's highlight marks it. Bold made some terminals
   brighten the chips' colors.

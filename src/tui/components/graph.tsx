@@ -9,7 +9,7 @@ import {
 } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, Show, untrack } from "solid-js";
-import { computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
+import { commitRowHasConnections, computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
 import type { GraphRow } from "../../core/git/types";
 import type { GraphBadge } from "../../core/provider-model";
 import {
@@ -632,21 +632,11 @@ function GraphLine(
 }
 
 /**
- * Returns true when the commit row has merge/branch connectors (horizontals,
- * corners, tees). In that case the commit row carries connection info and
- * can't be replaced by a fan-out row.
+ * Returns true when the commit row has merge/branch connectors (horizontals, corners, tees). In that case the commit row
+ * carries connection info and can't be replaced by a fan-out row. Kept with a built row, so its drawing isn't built.
  */
 function rowHasConnections(row: GraphRow): boolean {
-  return row.connectors.some(
-    c =>
-      c.type === "horizontal" ||
-      c.type === "tee-left" ||
-      c.type === "tee-right" ||
-      c.type === "corner-top-right" ||
-      c.type === "corner-top-left" ||
-      c.type === "corner-bottom-right" ||
-      c.type === "corner-bottom-left",
-  );
+  return row.hasConnections ?? commitRowHasConnections(row.connectors);
 }
 
 /**
@@ -654,7 +644,7 @@ function rowHasConnections(row: GraphRow): boolean {
  * has no connections of its own), the commit's line, and the connector below it unless it is the last row.
  */
 export function graphRowHeight(row: GraphRow, isLast: boolean): number {
-  const fanOut = row.fanOutRows?.length ?? 0;
+  const fanOut = row.fanOutCount ?? row.fanOutRows?.length ?? 0;
   const above = fanOut > 0 && !rowHasConnections(row) ? fanOut - 1 : fanOut;
   return above + 1 + (isLast ? 0 : 1);
 }

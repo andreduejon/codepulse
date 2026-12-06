@@ -386,6 +386,25 @@ export interface ShaSqliteCacheOptions<T, S = never> {
   summary?: { of: (entry: T) => S; is: (value: unknown) => value is S };
 }
 
+/** An entry as stored: in which layout, its id there, when it was last used, and its body (the old layout's JSON). */
+interface Located {
+  id: number;
+  legacy: boolean;
+  accessedAt: number;
+  stored: Uint8Array | string | null;
+}
+
+/** The JSON an entry holds (null when damaged). */
+const textOf = (located: Located) => (typeof located.stored === "string" ? located.stored : decodeBody(located.stored));
+
+/** Whether two entries as stored are the same bytes (both absent included). */
+function sameStored(a: Located | null, b: Located | null): boolean {
+  if (a === null || b === null) return a === b;
+  if (typeof a.stored === "string" || typeof b.stored === "string") return a.stored === b.stored;
+  if (a.stored === null || b.stored === null) return a.stored === b.stored;
+  return a.stored.length === b.stored.length && Buffer.compare(a.stored, b.stored) === 0;
+}
+
 /** An entry as found: in which layout, its id there, when it was last used, and its JSON (null when damaged). */
 interface Found {
   id: number;
@@ -442,27 +461,32 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     return this.isEntry(value) && value.sha.toLowerCase() === sha ? value : null;
   }
 
-  /** One commit's entry, in the new layout or else the old one. */
-  private find(db: Database, hash: string, sha: string): Found | null {
+  /** One commit's entry as stored, in the new layout or else the old one: its body not decoded. */
+  private locate(db: Database, hash: string, sha: string): Located | null {
     const row = db
       .query<{ id: number; accessed_at: number; body: Uint8Array | null }, [string, string, string]>(`
         SELECT e.id, e.accessed_at, b.body FROM entries e LEFT JOIN entry_bodies b ON b.entry_id = e.id
         WHERE e.provider = ? AND e.repo_hash = ? AND e.sha = ?`)
       .get(this.provider, hash, sha);
-    if (row)
-      return {
-        id: row.id,
-        legacy: false,
-        accessedAt: row.accessed_at,
-        text: decodeBody(row.body),
-        body: row.body ?? undefined,
-      };
+    if (row) return { id: row.id, legacy: false, accessedAt: row.accessed_at, stored: row.body };
     const legacy = db
       .query<{ id: number; accessed_at: number; payload: string }, [string, string, string]>(
         "SELECT id, accessed_at, payload FROM snapshots WHERE provider = ? AND repo_hash = ? AND sha = ?",
       )
       .get(this.provider, hash, sha);
-    return legacy ? { id: legacy.id, legacy: true, accessedAt: legacy.accessed_at, text: legacy.payload } : null;
+    return legacy ? { id: legacy.id, legacy: true, accessedAt: legacy.accessed_at, stored: legacy.payload } : null;
+  }
+
+  /** One commit's entry, in the new layout or else the old one. */
+  private find(db: Database, hash: string, sha: string): Found | null {
+    const located = this.locate(db, hash, sha);
+    return (
+      located && {
+        ...located,
+        text: textOf(located),
+        body: located.legacy ? undefined : ((located.stored as Uint8Array | null) ?? undefined),
+      }
+    );
   }
 
   /** Removes an entry that can't be read, unless it was written again meanwhile. */
@@ -609,8 +633,10 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     db: Database,
     item: { hash: string; path: string; sha: string; body: Uint8Array; summary: string | null },
     accessedAt: number | null,
+    /** Whether the old layout may hold this commit (unknown, or found there). */
+    adopt = true,
   ): boolean {
-    adoptLegacyKey(db, this.provider, item.hash, item.sha);
+    if (adopt) adoptLegacyKey(db, this.provider, item.hash, item.sha);
     const entry =
       accessedAt === null
         ? db
@@ -679,35 +705,40 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     try {
       const db = this.registry.database(this.root);
       const now = Date.now();
-      /** An item's entry merged with what the cache holds now: null when there is nothing to write. */
-      const merged = (item: (typeof items)[number]) => {
+      /** An item's entry merged with what the cache holds (`located`): null when there is nothing to write. */
+      const mergedInto = (item: (typeof items)[number], located: Located | null) => {
         const sha = assertExactSha(item.sha);
-        const found = this.find(db, hash, sha);
-        if (!found && options?.touch === false) return null;
-        const existing = found ? this.parse(found.text, sha) : null;
+        if (!located && options?.touch === false) return null;
+        const before = located ? textOf(located) : null;
+        const existing = before === null ? null : this.parse(before, sha);
         const entry = merge(sha, existing, [...item.incoming]);
         if (!this.isEntry(entry)) throw new InvalidEntryError(this.invalidMessage);
         const text = JSON.stringify({ ...entry, sha });
-        return found?.text === text ? null : { sha, text, entry };
+        return before === text ? null : { sha, text, entry };
       };
-      // Most merges change nothing (a refresh's finished runs): those ask for no lock at all. The others are
+      // Most merges change nothing (a refresh's finished runs): those ask for no lock at all. The others are merged and
       // compressed here, before the lock.
-      const prepared = new Map<string, { text: string; body: Uint8Array }>();
+      const prepared = new Map<
+        (typeof items)[number],
+        { write: NonNullable<ReturnType<typeof mergedInto>>; body: Uint8Array; seen: Located | null }
+      >();
       for (const item of items) {
-        const write = merged(item);
-        if (write) prepared.set(write.sha, { text: write.text, body: encodeBody(write.text) });
+        const seen = this.locate(db, hash, assertExactSha(item.sha));
+        const write = mergedInto(item, seen);
+        if (write) prepared.set(item, { write, body: encodeBody(write.text), seen });
       }
       if (prepared.size === 0) return 0;
       db.transaction(() => {
-        // Merged again under the lock: another codepulse may have written meanwhile.
-        for (const item of items) {
-          if (!prepared.has(item.sha.toLowerCase())) continue;
-          const write = merged(item);
+        for (const [item, ready] of prepared) {
+          // Merged again under the lock when another codepulse wrote the entry meanwhile; else as merged before.
+          const located = this.locate(db, hash, ready.write.sha);
+          const unchanged = sameStored(located, ready.seen);
+          const write = unchanged ? ready.write : mergedInto(item, located);
           if (!write) continue;
-          const ready = prepared.get(write.sha);
-          const body = ready?.text === write.text ? ready.body : encodeBody(write.text);
+          const body = unchanged ? ready.body : encodeBody(write.text);
           const summary = this.summaryText(write.entry);
-          if (this.store(db, { hash, path, sha: write.sha, body, summary }, options?.touch === false ? null : now))
+          const accessedAt = options?.touch === false ? null : now;
+          if (this.store(db, { hash, path, sha: write.sha, body, summary }, accessedAt, located?.legacy === true))
             written++;
         }
         if (written > 0) this.evict(db, hash);

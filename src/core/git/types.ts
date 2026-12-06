@@ -172,6 +172,12 @@ export interface GraphRow {
    * children are above, parent is below, fan-out connects them going up).
    */
   fanOutRows?: Connector[][];
+  /** How many fan-out rows it has: `fanOutRows`'s length, kept so what reads every row doesn't build its drawing. */
+  fanOutCount?: number;
+  /** Whether its own line joins other lanes (see commitRowHasConnections), kept likewise. */
+  hasConnections?: boolean;
+  /** How many columns its drawing takes, kept likewise. */
+  width?: number;
 }
 
 export interface GraphColumn {
