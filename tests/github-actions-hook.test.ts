@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRoot } from "solid-js";
 import { closeProviderCaches } from "../src/adapters/cache/sha-sqlite-cache";
 import { githubAdapters } from "../src/adapters/github/adapters";
 import { clearDebugEvents, getDebugEvents } from "../src/core/debug-events";
+import { removeFolder } from "../src/testing/remove-folder";
 import { createAppState } from "../src/tui/context/state";
 import { useGitHubCI } from "../src/tui/providers/github-actions/use-github-ci";
 
@@ -124,7 +125,6 @@ test("runs are read without their jobs (github.com has none in GraphQL), and a r
     if (originalToken === undefined) delete process.env[tokenEnvVar];
     else process.env[tokenEnvVar] = originalToken;
     clearDebugEvents();
-    closeProviderCaches(cacheRoot); // Windows cannot delete an open SQLite file
-    rmSync(cacheRoot, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(cacheRoot, () => closeProviderCaches(cacheRoot));
   }
 });

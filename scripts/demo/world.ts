@@ -15,6 +15,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -113,6 +114,9 @@ function compiledFakeCli(): string {
   const executable = join(directory, process.platform === "win32" ? "fake-cli.exe" : "fake-cli");
   if (!existsSync(executable)) {
     mkdirSync(directory, { recursive: true });
+    // Built under a name of its own, then moved into place: plays started at once (the demo's tests) would otherwise
+    // write the same file, and Windows refuses to replace one another process runs (EPERM).
+    const own = join(directory, `build-${process.pid}-${Date.now()}${process.platform === "win32" ? ".exe" : ""}`);
     // It runs inside other folders (a scan's worktree, this repository): their bunfig.toml and .env are not its own.
     const build = Bun.spawnSync([
       process.execPath,
@@ -121,9 +125,16 @@ function compiledFakeCli(): string {
       ...COMPILE_FLAGS,
       join(here, "fake-cli.ts"),
       "--outfile",
-      executable,
+      own,
     ]);
     if (build.exitCode !== 0) throw new Error(`Building the demo's fake CLIs failed: ${build.stderr.toString()}`);
+    try {
+      renameSync(own, executable);
+    } catch (error) {
+      // Another play put the same build there first: it is used, this one goes.
+      rmSync(own, { force: true });
+      if (!existsSync(executable)) throw error;
+    }
   }
   return executable;
 }

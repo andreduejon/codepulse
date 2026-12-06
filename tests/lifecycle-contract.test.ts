@@ -4,7 +4,7 @@
  */
 
 import { spyOn } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { batch, createRoot, createSignal, untrack } from "solid-js";
@@ -23,6 +23,7 @@ import { JENKINS_BANNER } from "../src/core/jenkins/banner";
 import type { JenkinsRun } from "../src/core/jenkins/types";
 import { OPENSHIFT_BANNER } from "../src/core/openshift/banner";
 import type { OpenShiftWatchResult } from "../src/core/openshift/types";
+import { removeFolder } from "../src/testing/remove-folder";
 import { settle } from "../src/testing/wait";
 import { createAppState } from "../src/tui/context/state";
 import { useGitHubCI } from "../src/tui/providers/github-actions/use-github-ci";
@@ -73,8 +74,7 @@ function harness<T>(
   options.onCleanup(async () => {
     options.backend.release();
     await settle();
-    closeProviderCaches(cacheRoot);
-    rmSync(cacheRoot, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(cacheRoot, () => closeProviderCaches(cacheRoot));
     if (original === undefined) delete process.env[options.tokenEnv];
     else process.env[options.tokenEnv] = original;
   });

@@ -1,5 +1,5 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -23,6 +23,7 @@ import {
 } from "../../adapters/cache/sha-sqlite-cache";
 import * as config from "../../adapters/settings/config";
 import { CACHE_INACTIVITY_MS, type CacheEvictionResult, type CacheRepositorySummary } from "../../core/cache-store";
+import { removeFolder } from "../../testing/remove-folder";
 import { testRender } from "../../testing/render";
 import { createThemeState, ThemeContext } from "../context/theme";
 import * as clipboard from "../hooks/use-clipboard";
@@ -70,8 +71,7 @@ async function fixture(prefix = "codepulse-cache-screen-") {
     seed,
     contents,
     dispose: async () => {
-      closeProviderCaches(root);
-      await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+      await removeFolder(root, () => closeProviderCaches(root));
     },
   };
 }

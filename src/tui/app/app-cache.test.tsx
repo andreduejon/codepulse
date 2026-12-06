@@ -1,5 +1,5 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { CliRenderer } from "@opentui/core";
@@ -10,6 +10,7 @@ import * as config from "../../adapters/settings/config";
 import * as configWrite from "../../adapters/settings/config-write";
 import { CACHE_INACTIVITY_MS } from "../../core/cache-store";
 import { buildGraph } from "../../core/git/graph";
+import { removeFolder } from "../../testing/remove-folder";
 import { testRender } from "../../testing/render";
 import { pause, waitFor } from "../../testing/wait";
 import type { AppActions, AppState } from "../context/state";
@@ -259,7 +260,6 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
       loader,
     ])
       spy.mockRestore();
-    closeProviderCaches(root);
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root, () => closeProviderCaches(root));
   }
 });

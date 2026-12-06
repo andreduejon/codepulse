@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeProviderCaches } from "../src/adapters/cache/sha-sqlite-cache";
 import { createRegistryLookup, RegistryCache } from "../src/adapters/snyk/registry";
 import type { SnykCommandRunner } from "../src/adapters/snyk/scanner";
+import { removeFolder } from "../src/testing/remove-folder";
 
 const roots: string[] = [];
 async function cacheRoot() {
@@ -14,8 +15,7 @@ async function cacheRoot() {
 }
 afterEach(async () => {
   for (const root of roots.splice(0)) {
-    closeProviderCaches(root);
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root, () => closeProviderCaches(root));
   }
 });
 

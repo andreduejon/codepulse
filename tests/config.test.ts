@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { getKnownRepoInfos, loadConfig, resolveConfigInfo } from "../src/adapters/settings/config";
@@ -20,7 +20,8 @@ import { BUILT_IN_PROVIDERS } from "./test-helpers";
 /** The built-in providers: the settings read and backfill their sections. */
 const PROVIDERS = BUILT_IN_PROVIDERS.definitions;
 
-const TEST_ROOT = join(tmpdir(), `codepulse-config-test-${Date.now()}`);
+// A folder of its own: two runs started in the same millisecond (two checkouts) would share a name.
+const TEST_ROOT = mkdtempSync(join(tmpdir(), "codepulse-config-test-"));
 
 function makeTempDir(name: string): string {
   const dir = join(TEST_ROOT, name);

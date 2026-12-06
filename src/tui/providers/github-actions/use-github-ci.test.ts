@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRoot } from "solid-js";
@@ -11,6 +11,7 @@ import { buildGraph } from "../../../core/git/graph";
 import { GITHUB_BANNER } from "../../../core/github/banner";
 import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
 import * as monotonic from "../../../core/monotonic";
+import { removeFolder } from "../../../testing/remove-folder";
 import { settle, waitFor } from "../../../testing/wait";
 import { createAppState } from "../../context/state";
 import { useGitHubCI } from "./use-github-ci";
@@ -77,8 +78,7 @@ async function mountGitHub(
   });
   const root = await mkdtemp(join(tmpdir(), "codepulse-github-hook-"));
   cleanup.push(async () => {
-    closeProviderCaches();
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root, () => closeProviderCaches());
   });
   await options.seed?.(root);
   const ci = spyOn(api, "fetchCIDataForSHAs").mockResolvedValue({
