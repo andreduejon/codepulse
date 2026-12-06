@@ -23,8 +23,10 @@ test("a long label scrolls out and back twice, then rests at its start until its
     expect(offsets.slice(settled).every(value => value === 0)).toBe(true);
     expect(changes().filter(value => value === 2)).toHaveLength(BANNER_PASSES);
     // Another row: it scrolls again.
+    const before = offsets.length;
     setOverflow(3);
-    await waitFor(() => offsets.at(-1) === 3);
+    // It reaches the new end (recorded as it happens: the end lasts only a moment).
+    await waitFor(() => offsets.slice(before).includes(3));
   } finally {
     dispose();
   }
