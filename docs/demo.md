@@ -191,7 +191,8 @@ Everything lives in `scripts/demo/`:
 | `codebase.ts`, `logs.ts`, `random.ts` | The shop's files, the CI and cluster logs, and the seeded randomness they use. |
 | `scenario.ts` | The made-up GitHub, Jenkins and OpenShift data, per phase. |
 | `packages.ts` | The npm world: each commit's `package.json`, the dependency graphs, the findings, the registry. |
-| `fake-fetch.ts` | Preloaded into the app: answers GitHub, Jenkins and OpenShift requests and logs them to `requests.log`. |
+| `fake-fetch.ts` | Preloaded into the app: answers GitHub, Jenkins, OpenShift and Sonar requests as the real servers do (github.com has no `WorkflowRun.jobs`, Jenkins lists each branch job's last build) and logs them to `requests.log`. |
+| `network-budget.ts` | Runs each provider's service against the fakes and counts its requests per stage: `network-budget.test.ts` holds them to a budget. |
 | `fake-cli.ts` | The `snyk`, `npm` and `pnpm` on the app's PATH, and the browser and clipboard commands (compiled into one executable on Windows, cached in `node_modules/.cache/codepulse-demo`). |
 | `fake-ssh.ts` | Lets `git fetch` reach the local remotes. |
 | `play.ts`, `player.tsx`, `steps.ts`, `clock.ts` | The headless mode: steps, the test renderer, the fixed clock. |

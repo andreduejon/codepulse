@@ -171,26 +171,6 @@ function runUpdatedAt(run: FakeRun): string {
 const stepStatus = (job: FakeJob, step: FakeJob["steps"][number]) =>
   step.conclusion ? "completed" : job.status === "queued" ? "queued" : "in_progress";
 
-function gqlJob(job: FakeJob) {
-  const times = githubTimes(started, job);
-  return {
-    databaseId: job.id,
-    name: job.name,
-    status: upper(job.status),
-    conclusion: upper(job.conclusion),
-    startedAt: job.status === "queued" ? null : times.started,
-    completedAt: job.status === "completed" ? times.completed : null,
-    steps: job.steps.map((step, index) => ({
-      name: step.name,
-      number: index + 1,
-      status: upper(stepStatus(job, step)),
-      conclusion: upper(step.conclusion),
-      startedAt: stepTime(job, index),
-      completedAt: stepEnd(job, step, index),
-    })),
-  };
-}
-
 function restJob(job: FakeJob) {
   const times = githubTimes(started, job);
   return {
@@ -255,7 +235,9 @@ function graphql(body: string): Response {
   const parsed = JSON.parse(body) as { query: string; variables?: Record<string, string> };
   const repoRuns = runsOf(parsed.variables?.repo ?? "");
   const repository: Record<string, unknown> = {};
-  const withJobs = parsed.query.includes("jobs(first");
+  // As github.com answers: its schema has no WorkflowRun.jobs.
+  if (parsed.query.includes("jobs(first"))
+    return json({ errors: [{ message: "Field 'jobs' doesn't exist on type 'WorkflowRun'" }] });
   const aliases = [...parsed.query.matchAll(/c(\d+): object\(oid: (?:"([0-9a-f]+)"|\$oid\d+)\)/g)];
   for (const [, index, literal] of aliases) {
     const oid = literal ?? parsed.variables?.[`oid${index}`] ?? "";
@@ -275,10 +257,6 @@ function graphql(body: string): Response {
             updatedAt: runUpdatedAt(run),
             url: `https://github.com/demo/${run.repo}/actions/runs/${run.id}`,
             workflow: { name: run.name },
-            // GraphQL has no attempts: it lists the latest attempt's jobs, so the first expand asks REST once.
-            ...(withJobs
-              ? { jobs: { nodes: run.jobs.filter(job => job.attempt === latestAttempt(run)).map(gqlJob) } }
-              : {}),
           },
         };
       });
@@ -369,7 +347,12 @@ function jenkins(url: URL): Response {
         displayName: name,
         url: branchUrl(name),
         buildable: true,
-        lastBuild: isEmpty("jenkins") ? null : { timestamp: built },
+        // As Jenkins lists a branch job: its last build's number and whether it still builds, or null before its first.
+        lastBuild: (() => {
+          if (isEmpty("jenkins")) return null;
+          const newest = builds.filter(build => build.branch === name).sort((a, b) => b.number - a.number)[0];
+          return newest ? { number: newest.number, timestamp: built, building: newest.result === null } : null;
+        })(),
       })),
     });
   }
@@ -385,7 +368,9 @@ function jenkins(url: URL): Response {
     if (tail !== "api/json") return notFound();
     return json({
       _class: WORKFLOW_JOB,
-      lastBuild: ofBranch[0] ? { number: ofBranch[0].number, url: jenkinsBuild(ofBranch[0]).url } : null,
+      lastBuild: ofBranch[0]
+        ? { number: ofBranch[0].number, url: jenkinsBuild(ofBranch[0]).url, building: ofBranch[0].result === null }
+        : null,
       builds: ofBranch.map(jenkinsBuild),
     });
   }

@@ -1,5 +1,4 @@
 import { bannerOrFallback, debugError } from "../banner";
-import { addDebugEvent } from "../debug-events";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
 import { failureOf, type ProviderFailure } from "../provider-failure";
 import type { ProviderAppPort, ProviderLifecycle } from "../provider-ports";
@@ -133,8 +132,6 @@ export function createGitHubService(ports: GitHubServicePorts) {
    * so does a reset. They run beside the fetch of the runs, outside the lifecycle's own requests.
    */
   let pullsRequest: AbortController | null = null;
-  /** Skip unsupported WorkflowRun.jobs after the first retry. */
-  let jobsUnsupported = false;
 
   function rememberAuthError(failure: ProviderFailure | undefined): void {
     if (failure === "auth") authFrozen = true;
@@ -169,18 +166,11 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const batches: string[][] = [];
     for (let i = 0; i < shas.length; i += GQL_BATCH_SIZE) batches.push(shas.slice(i, i + GQL_BATCH_SIZE));
     const results = await Promise.all(
-      batches.map(batch => ports.api.fetchCIDataForSHAs(repo, token, batch, { signal, includeJobs: !jobsUnsupported })),
+      // Without the runs' jobs: github.com's schema has no WorkflowRun.jobs (nor GitHub Enterprise Server 3.16 to 3.22),
+      // so asking cost every session a rejected query and a second round trip. A run's jobs come from REST when it opens.
+      batches.map(batch => ports.api.fetchCIDataForSHAs(repo, token, batch, { signal, includeJobs: false })),
     );
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { firstError: null, failedSHAs: [] };
-
-    if (!jobsUnsupported && results.some(result => result.jobsUnsupported)) {
-      jobsUnsupported = true;
-      addDebugEvent({
-        source: "GitHub",
-        status: "info",
-        message: "GraphQL workflow jobs unavailable. Using REST on expand.",
-      });
-    }
     const failed = results.find(r => r.error);
     const firstError = failed?.error ?? null;
     const failedSHAs: string[] = [];
@@ -402,7 +392,6 @@ export function createGitHubService(ports: GitHubServicePorts) {
     closedPullRequests = [];
     pullsRead = false;
     authFrozen = false;
-    jobsUnsupported = false;
     ports.onDataChange();
     app.setBadges(new Map());
     app.setStatus(providerIdle());
