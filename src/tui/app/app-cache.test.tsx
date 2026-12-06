@@ -102,6 +102,7 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
     return { loadData: async () => {}, loadMoreData: async () => {}, handleFetch: async () => {} };
   });
   let setup: Awaited<ReturnType<typeof testRender>> | undefined;
+  let cleanups = 0;
   try {
     setup = await testRender(
       () => (
@@ -111,6 +112,8 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
           themeState={createThemeState()}
           autoRefreshInterval={0}
           autoFetchInterval={0}
+          cleanupCache={() => cleanups++}
+          cleanupDelayMs={0}
         />
       ),
       {
@@ -122,6 +125,8 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
     );
     await setup.flush();
     if (!app) throw new Error("App fixture did not initialize");
+    // The cache's cleanup runs once the app is up.
+    await waitFor(() => cleanups === 1);
     app.actions.setSearchQuery("selected");
     app.state.providers.register({ id: "jenkins", displayName: "Jenkins", isAvailable: () => true });
     await setup.flush();

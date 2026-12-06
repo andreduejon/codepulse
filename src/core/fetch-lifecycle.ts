@@ -451,13 +451,16 @@ export class FetchLifecycle {
   };
 
   /**
-   * The terminal's focus changed: back in focus, a watched view older than `FOCUS_STALE_MS` fetches at once. Not during
-   * a backoff after failures: focus is no retry (a failing or rate-limited server isn't asked on every focus).
+   * The terminal's focus changed: back in focus, a watched view older than its interval (`FOCUS_STALE_MS` at least)
+   * fetches at once, as auto refresh would have while it was away. Not with auto refresh off, and not during a backoff
+   * after failures: focus is no retry (a failing or rate-limited server isn't asked on every focus).
    */
   readonly onFocusChange = () => {
     if (this.env.unfocused?.() || this.env.suspended() || !this.watched()) return;
     if (!this.hasFetchedOnce || this.fetchInFlight || this.inBackoff()) return;
-    if (this.now() - this.lastFetchedAt <= FOCUS_STALE_MS) return;
+    // Only what auto refresh would have fetched by now: none with it off, and not before its own interval.
+    const interval = this.currentInterval();
+    if (interval <= 0 || this.now() - this.lastFetchedAt <= Math.max(FOCUS_STALE_MS, interval)) return;
     const controller = new AbortController();
     this.fetchAbortCtrl = controller;
     this.env.untracked(() => void this.fetchRefresh(controller.signal, this.env.view() === this.provider.providerId));

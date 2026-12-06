@@ -128,7 +128,8 @@ export function useDataLoader({
         gate.treeChanged();
       }, WATCH_DELAY_MS);
       autoRefreshTimer = setInterval(() => {
-        if (state.fetching() || reading) return;
+        // Not over a load that runs (the first, an `r`): it would cancel it.
+        if (state.fetching() || state.loading() || reading) return;
         reading = true;
         void (async () => {
           try {

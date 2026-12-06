@@ -84,6 +84,8 @@ export function createGitDataService(ports: GitDataPorts) {
   const _loadMoreAbortCtrl: AbortController | null = null;
 
   let loadAbortCtrl: AbortController | null = null;
+  /** Whether the running load shows its loading (not a quiet one). */
+  let loadVisible = false;
   let loadMoreAbortCtrl: AbortController | null = null;
 
   async function loadData(
@@ -93,9 +95,13 @@ export function createGitDataService(ports: GitDataPorts) {
     preserveLoaded = false,
   ): Promise<boolean> {
     const path = repoPath();
+    // A quiet load that takes over a shown one shows, and ends, its loading: else nothing clears it and the graph stays
+    // hidden.
+    if (loadAbortCtrl && loadVisible) silent = false;
     // Cancel any in-flight load — user-initiated actions take priority. A page of older history belongs to the
     // previous load (another branch or view), so it must not merge into this one.
     if (loadAbortCtrl) loadAbortCtrl.abort();
+    loadVisible = !silent;
     const ctrl = new AbortController();
     loadAbortCtrl = ctrl;
     // Installed first: clearing `fetching` lets the graph ask for a page right away, and `loadAbortCtrl` is what

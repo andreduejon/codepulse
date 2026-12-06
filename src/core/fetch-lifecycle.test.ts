@@ -166,22 +166,22 @@ test("another window in focus: it polls a quarter as often; back in focus, what 
   h.later(120_000);
   await h.settle();
   expect(refreshes()).toBe(2);
-  // Focus back: older than FOCUS_STALE_MS fetches at once; a fresh one doesn't.
-  h.later(FOCUS_STALE_MS / 2);
+  // Focus back: older than its interval fetches at once (auto refresh would have); a fresh one doesn't.
+  h.later(60_000);
   h.app.unfocused = false;
   h.lifecycle.onFocusChange();
   await h.settle();
   expect(refreshes()).toBe(2);
   h.app.unfocused = true;
   h.lifecycle.onFocusChange();
-  h.later(FOCUS_STALE_MS);
+  h.later(90_000);
   h.app.unfocused = false;
   h.lifecycle.onFocusChange();
   await h.settle();
   expect(refreshes()).toBe(3);
   // Another view: focus back asks nothing.
   h.app.view = "git";
-  h.later(FOCUS_STALE_MS * 2);
+  h.later(FOCUS_STALE_MS * 10);
   h.lifecycle.onFocusChange();
   await h.settle();
   expect(refreshes()).toBe(3);
@@ -206,4 +206,22 @@ test("focus back during a backoff after failures asks nothing, also on the provi
   h.lifecycle.onFocusChange();
   await h.settle();
   expect(h.calls).toHaveLength(asked);
+});
+
+test("focus back fetches only what auto refresh would have by now: never with it off, not before its interval", async () => {
+  const off = harness({ view: "ci", interval: 0 });
+  off.lifecycle.onViewChange();
+  await off.settle();
+  off.later(10 * 60_000);
+  off.app.unfocused = false;
+  off.lifecycle.onFocusChange();
+  await off.settle();
+  expect(off.calls.filter(call => call.kind === "refresh")).toHaveLength(0);
+  const slow = harness({ view: "ci", interval: 10 * 60_000 });
+  slow.lifecycle.onViewChange();
+  await slow.settle();
+  slow.later(FOCUS_STALE_MS * 2);
+  slow.lifecycle.onFocusChange();
+  await slow.settle();
+  expect(slow.calls.filter(call => call.kind === "refresh")).toHaveLength(0);
 });

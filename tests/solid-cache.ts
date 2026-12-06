@@ -17,7 +17,15 @@ import { type OnLoadResult, plugin } from "bun";
 
 const root = join(import.meta.dir, "..");
 const dir = process.env.CODEPULSE_SOLID_CACHE ?? join(root, "node_modules", ".cache", "solid-transform");
-mkdirSync(dir, { recursive: true });
+/** Whether the cache can be kept (a read-only checkout can't): without it, the transform runs as OpenTUI's own. */
+const cacheable = (() => {
+  try {
+    mkdirSync(dir, { recursive: true });
+    return true;
+  } catch {
+    return false;
+  }
+})();
 
 const version = (name: string) => {
   try {
@@ -75,7 +83,7 @@ plugin({
       build.onLoad(options, async (args: Args) => {
         const path = args.path.replace(/[?#].*$/, "");
         // Only the transform of a source file is worth keeping: the redirects only read a file.
-        if (!/\.[cm]?[jt]sx$/.test(path)) return handler(args);
+        if (!cacheable || !/\.[cm]?[jt]sx$/.test(path)) return handler(args);
         const keyOf = (contents: Buffer) =>
           createHash("sha1").update(salt).update("\0").update(path).update("\0").update(contents).digest("hex");
         const key = keyOf(readFileSync(path));
@@ -98,7 +106,11 @@ plugin({
             renameSync(tmp, file);
           } catch {
             // Another worker won the rename (Windows refuses to replace an open file): its entry is the same.
-            rmSync(tmp, { force: true });
+            try {
+              rmSync(tmp, { force: true });
+            } catch {
+              // A scanner holding it: it stays behind, under a name no key reads.
+            }
           }
         }
         return result;

@@ -39,6 +39,8 @@ export interface AppProps {
   initialProviderSettings?: CodepulseConfig["providers"];
   /** The cache's cleanup of repositories unused for long, run after the first frame (`CACHE_CLEANUP_DELAY_MS`). */
   cleanupCache?: () => void;
+  /** When it runs, for tests: `CACHE_CLEANUP_DELAY_MS` after mounting unless given. */
+  cleanupDelayMs?: number;
 }
 
 export interface AppContentProps extends AppProps {

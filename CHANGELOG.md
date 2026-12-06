@@ -45,10 +45,10 @@ All notable changes to this project will be documented in this file.
 
 - An idle codepulse does nothing. Git's auto refresh reads only when the
   repository changed: its refs, HEAD, the index, the stash or a file of the
-  working tree (watched where the system can). An idle repository starts no
-  Git process, and every 5 minutes it reads everything anyway. Providers poll a
-  quarter as often while another window has the terminal's focus, and fetch
-  what is older than 30 seconds when it comes back. A long subject on the
+  working tree (watched on macOS and Windows). An idle repository starts no
+  Git process there, and every 5 minutes it reads everything anyway. Providers
+  poll a quarter as often while another window has the terminal's focus, and
+  fetch what is older than their interval when it comes back. A long subject on the
   selected row scrolls out and back twice, then rests.
 - Faster: the binary starts in about 20 ms instead of 80 (compiled to
   bytecode, without the run-time JSX transform). One key press shows the

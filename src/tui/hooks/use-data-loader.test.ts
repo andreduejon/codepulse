@@ -22,12 +22,15 @@ const commit: Commit = {
   refs: [{ name: "main", type: "branch", isCurrent: true }],
 };
 
-function fakeGit(options: { failLogs?: number; fingerprint?: () => Promise<string | null> } = {}) {
+function fakeGit(
+  options: { failLogs?: number; fingerprint?: () => Promise<string | null>; slowLog?: () => Promise<void> } = {},
+) {
   let failures = options.failLogs ?? 0;
   const calls = { logs: 0, fingerprints: 0, watches: 0 };
   const git = {
     getCommits: async () => {
       calls.logs++;
+      await options.slowLog?.();
       if (failures > 0) {
         failures--;
         throw new Error("fatal: unable to read");
@@ -60,11 +63,11 @@ function fakeGit(options: { failLogs?: number; fingerprint?: () => Promise<strin
   };
 }
 
-function mount(git: GitPort) {
+function mount(git: GitPort, interval = 20) {
   return createRoot(dispose => {
-    const { state, actions } = createAppState(100, 20, 0);
-    useDataLoader({ repoPath: () => "/repo", git, state, actions });
-    return { state, dispose };
+    const { state, actions } = createAppState(100, interval, 0);
+    const loader = useDataLoader({ repoPath: () => "/repo", git, state, actions });
+    return { state, dispose, loader };
   });
 }
 
@@ -113,4 +116,28 @@ test("a fingerprint that answers after the app closed starts no Git", async () =
   // Before checking that nothing was read.
   await pause(50);
   expect(calls.logs).toBe(read);
+});
+
+test("a quiet reload that takes over a shown one ends its loading: the graph doesn't stay hidden", async () => {
+  let release: () => void = () => {};
+  const held = new Promise<void>(resolve => (release = resolve));
+  let first = true;
+  const { git } = fakeGit({
+    // The load on mount takes long (a large repository); the quiet one after it doesn't.
+    slowLog: () => {
+      if (!first) return Promise.resolve();
+      first = false;
+      return held;
+    },
+  });
+  const app = mount(git, 0);
+  try {
+    await waitFor(() => app.state.loading());
+    await app.loader.loadData(undefined, undefined, true, true);
+    release();
+    await waitFor(() => !app.state.loading());
+    expect(app.state.commits()).toHaveLength(1);
+  } finally {
+    app.dispose();
+  }
 });

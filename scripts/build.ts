@@ -62,9 +62,12 @@ console.log(`Built ${outfile} (${target})`);
 
 if (process.env.CODEPULSE_BUILD_ASSET_SMOKE === "1") {
   const smokeOutfile = `${outdir}/smoke-opentui-assets${extension}`;
+  // Built as the release is (ESM, bytecode), so it checks the embedded assets the way the binary loads them.
   const smokeResult = await Bun.build({
     entrypoints: ["./scripts/smoke-opentui-assets.ts"],
     target: "bun",
+    format: "esm",
+    bytecode: true,
     minify: true,
     define,
     compile: {

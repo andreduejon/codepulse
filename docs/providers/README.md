@@ -8,7 +8,7 @@ and are never written to Codepulse configuration.
 
 Provider **Auto refresh** controls provider requests while that provider view or
 the Dashboard is shown, a quarter as often while another window has the
-terminal's focus (and at once when it comes back, if older than 30 seconds). On the Dashboard a provider fetches without a loading
+terminal's focus (and at once when it comes back, if older than its interval). On the Dashboard a provider fetches without a loading
 status, and a failed fetch shows in the message box. When a repository loads,
 GitHub and Jenkins fetch the newest commits' runs, OpenShift lists its builds,
 Sonar lists its projects' branches and Snyk scans its Auto scan branches, once each. Git **Auto refresh** and **Auto fetch** apply only to repository data.

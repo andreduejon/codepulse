@@ -14,12 +14,14 @@ import { TooltipSettingsContext } from "../context/tooltips";
 import { graphLaneLimit } from "../graph/viewport";
 import { useAncestry } from "../hooks/use-ancestry";
 import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
+import { useKeyWatch } from "../keyboard/dispatcher";
 import { providerAccent } from "../providers/colors";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
 import { runAppCommand } from "./app-commands";
 import type { AppContentProps } from "./app-types";
 import { useCommandBar } from "./command-bar";
 import { useDashboardController } from "./dashboard-controller";
+import { deferredCleanup } from "./deferred-cleanup";
 import { useDialogHost } from "./dialogs";
 import { useGraphController } from "./graph-controller";
 import { AppLayout } from "./layout";
@@ -50,6 +52,8 @@ export function AppContent(props: Readonly<AppContentProps>) {
   const onBlur = () => actions.setTerminalFocused(false);
   renderer.on("focus", onFocus);
   renderer.on("blur", onBlur);
+  // A key pressed is the user here, whatever the terminal said (a focus report lost, or none sent before it started).
+  useKeyWatch(onFocus);
   onCleanup(() => {
     renderer.off("focus", onFocus);
     renderer.off("blur", onBlur);
@@ -62,18 +66,10 @@ export function AppContent(props: Readonly<AppContentProps>) {
   createEffect(() => cacheStore.setSuspended(cacheScreenVisible()));
   // After the first frame, not before it: what startup would have waited for. Never under the cache screen, which shows
   // what the cache held when it opened: then once it closes.
-  let cleanupDue = false;
-  const cleanup = () => {
-    if (!cleanupDue || cacheScreenVisible()) return;
-    cleanupDue = false;
-    props.cleanupCache?.();
-  };
-  const cleanupTimer = setTimeout(() => {
-    cleanupDue = true;
-    cleanup();
-  }, CACHE_CLEANUP_DELAY_MS);
+  const cleanup = deferredCleanup(() => props.cleanupCache?.(), cacheScreenVisible);
+  const cleanupTimer = setTimeout(cleanup.due, props.cleanupDelayMs ?? CACHE_CLEANUP_DELAY_MS);
   createEffect(() => {
-    if (!cacheScreenVisible()) cleanup();
+    if (!cacheScreenVisible()) cleanup.check();
   });
   onCleanup(() => {
     disposed = true;
