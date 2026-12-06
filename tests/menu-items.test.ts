@@ -444,9 +444,9 @@ describe("buildSnykProviderItems", () => {
     );
     const staleAfter = items.find(item => item.kind === "cycle" && item.label === "Stale after");
     if (staleAfter?.kind !== "cycle") throw new Error("expected the Stale after row");
-    expect(staleAfter.get()).toBe("7 days");
-    expect(staleAfter.options).toEqual(["1 day", "3 days", "5 days", "7 days", "10 days", "14 days"]);
-    staleAfter.set("1 day");
+    expect(staleAfter.get()).toBe("7d");
+    expect(staleAfter.options).toEqual(["1d", "3d", "5d", "7d", "10d", "14d"]);
+    staleAfter.set("1d");
     expect(persisted.staleAfterDays).toBe(1);
   });
 });

@@ -401,7 +401,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--play",
       [
         'click:Snyk wait:"just now" m wait:Menu click:Providers wait:"Cache count" scroll:down*40@"Cache count"',
-        'click:"[7 days]" click:"[10 days]" click:"[14 days]" wait:"[1 day]" shot:setting esc',
+        'click:"[7d]" click:"[10d]" click:"[14d]" wait:"[1d]" shot:setting esc',
         'later:2d click:Git click:Snyk wait:"2d ago" hover:"2d ago" shot:snyk',
         'click:Dashboard wait:"events" hover:"09:30" shot:dashboard',
       ].join("\n"),

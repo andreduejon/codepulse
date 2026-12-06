@@ -16,10 +16,10 @@ export function isStaleSnykScan(scannedAt: string | number, now: number, days: n
   return Number.isFinite(time) && now - time > days * DAY_MS;
 }
 
-/** A menu value (`7 days`) as days; one it doesn't know is the default. */
+/** A menu value (`7d`) as days; one it doesn't know is the default. */
 export function snykStaleDaysOf(label: string): SnykStaleDays {
   return SNYK_STALE_DAYS.find(days => snykStaleDaysLabel(days) === label) ?? DEFAULT_SNYK_STALE_DAYS;
 }
 
-/** How the menu shows the days: `1 day`, `7 days`. */
-export const snykStaleDaysLabel = (days: number): string => `${days} ${days === 1 ? "day" : "days"}`;
+/** How the menu shows the days, as the Dashboard's Time window does: `7d`. */
+export const snykStaleDaysLabel = (days: number): string => `${days}d`;

@@ -28,17 +28,15 @@ export interface SnykGraphColumnProps {
 }
 
 /**
- * What a scan's time says under the mouse: when it ran, and for a stale one, after a blank line, that its counts may be
- * out of date. Its age and date in the warning colour, as on its row. Also the Dashboard's, for a scan event.
+ * What a scan's time says under the mouse: when it ran, as other times do. A stale one's date is in the warning colour,
+ * as on its row, and after a blank line it says its counts may be out of date. Also the Dashboard's, for a scan event.
  */
-export function snykScanTimeTip(scannedAt: string | number, now: number, stale: boolean): HoverTipContent {
+export function snykScanTimeTip(scannedAt: string | number, stale: boolean): HoverTipContent {
   const when = formatDateTime(scannedAt);
   if (!stale) return { text: when };
-  const days = Math.floor((now - new Date(scannedAt).getTime()) / 86_400_000);
-  const age = `${days} ${days === 1 ? "day" : "days"} ago, ${when}`;
   return {
-    text: `Scanned ${age}\n\nNew vulnerabilities may have been published since last scan. Rescan commit.`,
-    marked: { part: age, color: theme => theme.warning },
+    text: `${when}\n\nNew vulnerabilities may have been published since last scan. Rescan commit.`,
+    marked: { part: when, color: theme => theme.warning },
   };
 }
 
@@ -132,10 +130,7 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
         flexShrink={1}
         truncate
         onMouseOver={(event: MouseEvent) =>
-          hoverTip(
-            event.target,
-            props.scan ? snykScanTimeTip(props.scan.scannedAt, (props.now ?? Date.now)(), stale()) : null,
-          )
+          hoverTip(event.target, props.scan ? snykScanTimeTip(props.scan.scannedAt, stale()) : null)
         }
         onMouseOut={() => hoverTip(null)}
       >

@@ -125,12 +125,12 @@ back to *Snyk returned no dependency graph*.
 ### Stale scans
 
 A scan says what was known when it ran. Snyk publishes new vulnerabilities every
-day, so a scan older than **Stale after** (Menu → Providers → Snyk: `1`, `3`,
-`5`, `7`, `10` or `14` days, `7` by default, `staleAfterDays` in the settings
-file) shows its scan time in the warning colour, in the Snyk view and on the
+day, so a scan older than **Stale after** (Menu → Providers → Snyk: `1d`, `3d`,
+`5d`, `7d`, `10d` or `14d`, `7d` by default, `staleAfterDays` in days in the
+settings file) shows its scan time in the warning colour, in the Snyk view and on the
 Dashboard. Its counts keep their colours: what it found is still there, and
-there may be more now. Under the mouse, its time says how old it is and that new
-vulnerabilities may have been published since. **Rescan commit** in its details
+there may be more now. Under the mouse, its date is in the warning colour too,
+and it says that new vulnerabilities may have been published since. **Rescan commit** in its details
 scans it again. Nothing is rescanned on its own.
 
 The Dashboard reads 7 days back by default, as long as a scan stays recent by

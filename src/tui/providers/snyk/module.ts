@@ -57,7 +57,7 @@ export const snykModule = providerModule({
       onDashboardSelect: event => void snyk.readCachedScan(event.sha),
       // A scan older than the setting: its time in the warning colour, as in the Snyk view.
       staleEventTip: (event, now) =>
-        isStaleSnykScan(event.time, now, settings().staleAfterDays) ? snykScanTimeTip(event.time, now, true) : null,
+        isStaleSnykScan(event.time, now, settings().staleAfterDays) ? snykScanTimeTip(event.time, true) : null,
     };
   },
   colors: theme => ({ bg: theme.snykBg, fg: theme.snykFg }),

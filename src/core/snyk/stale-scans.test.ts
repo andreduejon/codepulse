@@ -15,15 +15,8 @@ describe("stale Snyk scans", () => {
   });
 
   test("the menu's values read back as their days; one it doesn't know is the default", () => {
-    expect(SNYK_STALE_DAYS.map(snykStaleDaysLabel)).toEqual([
-      "1 day",
-      "3 days",
-      "5 days",
-      "7 days",
-      "10 days",
-      "14 days",
-    ]);
+    expect(SNYK_STALE_DAYS.map(snykStaleDaysLabel)).toEqual(["1d", "3d", "5d", "7d", "10d", "14d"]);
     for (const days of SNYK_STALE_DAYS) expect(snykStaleDaysOf(snykStaleDaysLabel(days))).toBe(days);
-    expect(snykStaleDaysOf("2 days")).toBe(7);
+    expect(snykStaleDaysOf("2d")).toBe(7);
   });
 });

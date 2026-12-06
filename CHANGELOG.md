@@ -17,9 +17,9 @@ All notable changes to this project will be documented in this file.
 - A stale Snyk scan shows its age in the warning colour, in the Snyk view's
   Last scan and on the Dashboard: new vulnerabilities may have been published
   since, so a clean result weeks ago may not be one today. Its counts keep
-  their colours. Under the mouse, its time says how old it is and to rescan the
-  commit from its details. **Stale after** in Menu → Providers → Snyk sets
-  when a scan counts as stale: 1, 3, 5, 7, 10 or 14 days, 7 by default.
+  their colours. Under the mouse, its date is in the warning colour too, and
+  says to rescan the commit. **Stale after** in Menu → Providers → Snyk sets
+  when a scan counts as stale: 1d, 3d, 5d, 7d, 10d or 14d, 7d by default.
 - The demo's `later:8d` step moves its clock on at once, to show what an age
   says days later.
 

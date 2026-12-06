@@ -52,18 +52,13 @@ test("a click on its severities opens the Vulnerabilities tab; on a commit not s
   expect(none.opens?.("a".repeat(40), undefined)).toEqual([undefined, undefined]);
 });
 
-test("a stale scan's time says how old it is, then after a blank line why that matters; a recent one only when it ran", () => {
+test("a stale scan's time is its date, in the warning colour, then after a blank line why that matters", () => {
   const scannedAt = "2026-08-21T10:00:00.000Z";
-  const now = Date.parse(scannedAt) + 8 * 86_400_000 + 60_000;
-  const recent = snykScanTimeTip(scannedAt, now, false);
-  expect(recent).toEqual({ text: expect.not.stringContaining("Scanned") });
+  const recent = snykScanTimeTip(scannedAt, false);
   const when = "text" in recent ? recent.text : "";
-  const stale = snykScanTimeTip(scannedAt, now, true);
-  expect(stale).toMatchObject({
-    text: `Scanned 8 days ago, ${when}\n\nNew vulnerabilities may have been published since last scan. Rescan commit.`,
-    marked: { part: `8 days ago, ${when}` },
-  });
-  expect(snykScanTimeTip(scannedAt, Date.parse(scannedAt) + 86_400_000, true)).toMatchObject({
-    text: expect.stringMatching(/^Scanned 1 day ago, /),
+  expect(when).not.toBe("");
+  expect(snykScanTimeTip(scannedAt, true)).toMatchObject({
+    text: `${when}\n\nNew vulnerabilities may have been published since last scan. Rescan commit.`,
+    marked: { part: when },
   });
 });
