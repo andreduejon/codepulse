@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-06
+
 ### Added
 
 - A Sonar provider for SonarQube Server. Each analysis shows on its commit:
