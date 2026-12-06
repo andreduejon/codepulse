@@ -1,5 +1,6 @@
 /** What lets the auto refresh skip: the repository's fingerprint, read without Git, and a watch on the working tree. */
 import { afterEach, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -59,6 +60,9 @@ test(
       await git("stash", "-q");
     });
     await moves(() => git("pack-refs", "--all"));
+    // Which untracked files show, and the settings (a remote).
+    await moves(() => writeFile(join(root, ".git", "info", "exclude"), "*.log\n"));
+    await moves(() => git("remote", "add", "origin", "https://example.test/repo.git"));
     // Not a repository: no fingerprint, so nothing is skipped.
     const plain = await mkdtemp(join(tmpdir(), "codepulse-watch-plain-"));
     roots.push(plain);
@@ -72,13 +76,19 @@ test(
   async () => {
     const { root } = await repo();
     let changes = 0;
-    const watch = watchWorkTree(root, () => changes++);
+    // Linux watches no tree (one watch per folder, a walk on the main thread): every refresh reads it there.
+    expect(watchWorkTree(root, () => {}, "linux")).toBeNull();
+    const watch = watchWorkTree(root, () => changes++, process.platform === "linux" ? "darwin" : process.platform);
     // A system that can't watch says so, and every refresh reads the working tree as before.
     if (!watch) return;
     stops.push(watch.stop);
     expect(watch.watching()).toBe(true);
-    await writeFile(join(root, "new.txt"), "new\n");
-    await waitFor(() => changes > 0);
+    // The watch starts on its own time (macOS: a moment after it is set up): the file changes until it is seen.
+    let edits = 0;
+    await waitFor(() => {
+      writeFileSync(join(root, "new.txt"), `edit ${++edits}\n`);
+      return changes > 0;
+    });
     expect(isInsideGitFolder(".git")).toBe(true);
     expect(isInsideGitFolder(join(".git", "refs", "heads", "main"))).toBe(true);
     expect(isInsideGitFolder(".github/workflows/ci.yml")).toBe(false);

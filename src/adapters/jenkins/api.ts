@@ -324,8 +324,9 @@ export async function resolveJenkinsJobs(
     // Jenkins names a branch job after its branch; a pull request's job (`PR-12`, `MR-3`) builds no branch.
     const branch = child.name ? safeDecode(child.name).trim() : "";
     resolved.set(url, { url, label: childLabel, ...(branch && !/^(PR|MR)-\d+$/.test(branch) ? { branch } : {}) });
-    // Its last build, from the project's one listing: a probe skips the branch job when it is unchanged.
-    branchLastBuilds.set(url, child.lastBuild ?? null);
+    // Its last build, from the project's one listing: a probe skips the branch job when it is unchanged. Kept as listed:
+    // `null` is a job never built, a listing without the field says nothing (and the job is read).
+    branchLastBuilds.set(url, child.lastBuild);
     discoveredCount++;
   }
 

@@ -316,7 +316,9 @@ export class FetchLifecycle {
     this.autoRefreshTimer = schedule(() => {
       if (!this.watched()) return;
       if (this.fetchInFlight) return;
-      if (this.env.unfocused?.() && this.now() - this.lastFetchedAt < interval * UNFOCUSED_SLOWDOWN) return;
+      // Half an interval short of the slowdown: a provider notes its fetch when its request returns, so the fetch
+      // `UNFOCUSED_SLOWDOWN` ticks on is a little less than that many intervals after it (and was skipped).
+      if (this.env.unfocused?.() && this.now() - this.lastFetchedAt < interval * (UNFOCUSED_SLOWDOWN - 0.5)) return;
       const ctrl = new AbortController();
       this.fetchAbortCtrl = ctrl;
       void this.fetchRefresh(ctrl.signal);
@@ -448,10 +450,13 @@ export class FetchLifecycle {
     this.env.untracked(() => void this.fetchInitial(ctrl.signal, allSHAs, false));
   };
 
-  /** The terminal's focus changed: back in focus, a watched view older than `FOCUS_STALE_MS` fetches at once. */
+  /**
+   * The terminal's focus changed: back in focus, a watched view older than `FOCUS_STALE_MS` fetches at once. Not during
+   * a backoff after failures: focus is no retry (a failing or rate-limited server isn't asked on every focus).
+   */
   readonly onFocusChange = () => {
     if (this.env.unfocused?.() || this.env.suspended() || !this.watched()) return;
-    if (!this.hasFetchedOnce || this.fetchInFlight) return;
+    if (!this.hasFetchedOnce || this.fetchInFlight || this.inBackoff()) return;
     if (this.now() - this.lastFetchedAt <= FOCUS_STALE_MS) return;
     const controller = new AbortController();
     this.fetchAbortCtrl = controller;

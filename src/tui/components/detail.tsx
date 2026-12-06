@@ -201,7 +201,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
     if (!info) return 0;
     return Math.max(0, info.text.length - info.visibleWidth);
   });
-  const bannerOffset = useBannerScroll(bannerOverflow);
+  const bannerOffset = useBannerScroll(bannerOverflow, { key: () => cursoredTextInfo()?.text });
 
   // Highlight helpers — thin wrappers binding local state/theme
   const itemHighlightBg = (itemIndex: number) => _itemHighlightBg(state, t(), itemIndex);

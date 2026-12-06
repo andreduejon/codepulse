@@ -306,8 +306,8 @@ export class ShaSqliteCache<T extends { sha: string }> {
     try {
       const db = this.registry.database(this.root);
       const row = db
-        .query<{ payload: string }, [string, string, string]>(
-          "SELECT payload FROM snapshots WHERE provider = ? AND repo_hash = ? AND sha = ?",
+        .query<{ payload: string; accessed_at: number }, [string, string, string]>(
+          "SELECT payload, accessed_at FROM snapshots WHERE provider = ? AND repo_hash = ? AND sha = ?",
         )
         .get(this.provider, hash, sha);
       if (!row) return null;
@@ -328,7 +328,7 @@ export class ShaSqliteCache<T extends { sha: string }> {
         }
         return null;
       }
-      if (options?.touch !== false) this.touch(db, hash, sha, epoch);
+      if (options?.touch !== false) this.touch(db, hash, sha, epoch, row.accessed_at);
       return value;
     } catch (error) {
       this.registry.reportError(this.root, error);
@@ -399,26 +399,35 @@ export class ShaSqliteCache<T extends { sha: string }> {
         "UPDATE snapshots SET repo_path = ?, payload = ? WHERE provider = ? AND repo_hash = ? AND sha = ?",
       );
       const now = Date.now();
-      db.transaction(() => {
-        for (const item of items) {
-          const sha = assertExactSha(item.sha);
-          const row = select.get(this.provider, hash, sha);
-          if (!row && options?.touch === false) continue;
-          let existing: T | null = null;
-          if (row) {
-            try {
-              const value: unknown = JSON.parse(row.payload);
-              if (this.isEntry(value) && value.sha.toLowerCase() === sha) existing = value;
-            } catch {
-              // An unreadable entry is replaced by the merge.
-            }
+      /** An item's entry merged with what the cache holds now: null when there is nothing to write. */
+      const merged = (item: (typeof items)[number]) => {
+        const sha = assertExactSha(item.sha);
+        const row = select.get(this.provider, hash, sha);
+        if (!row && options?.touch === false) return null;
+        let existing: T | null = null;
+        if (row) {
+          try {
+            const value: unknown = JSON.parse(row.payload);
+            if (this.isEntry(value) && value.sha.toLowerCase() === sha) existing = value;
+          } catch {
+            // An unreadable entry is replaced by the merge.
           }
-          const merged = merge(sha, existing, [...item.incoming]);
-          if (!this.isEntry(merged)) throw new InvalidEntryError(this.invalidMessage);
-          const payload = JSON.stringify({ ...merged, sha });
-          if (row?.payload === payload) continue;
-          if (options?.touch === false) update.run(path, payload, this.provider, hash, sha);
-          else upsert.run(this.provider, hash, path, sha, payload, now);
+        }
+        const entry = merge(sha, existing, [...item.incoming]);
+        if (!this.isEntry(entry)) throw new InvalidEntryError(this.invalidMessage);
+        const payload = JSON.stringify({ ...entry, sha });
+        return row?.payload === payload ? null : { sha, payload };
+      };
+      // Most merges change nothing (a refresh's finished runs): those ask for no lock at all.
+      const changed = items.filter(item => merged(item) !== null);
+      if (changed.length === 0) return 0;
+      db.transaction(() => {
+        // Merged again under the lock: another codepulse may have written meanwhile.
+        for (const item of changed) {
+          const write = merged(item);
+          if (!write) continue;
+          if (options?.touch === false) update.run(path, write.payload, this.provider, hash, write.sha);
+          else upsert.run(this.provider, hash, path, write.sha, write.payload, now);
           written++;
         }
         if (written > 0) this.evict(db, hash);
@@ -461,7 +470,9 @@ export class ShaSqliteCache<T extends { sha: string }> {
     return this.registry.canWrite(this.root, epoch);
   }
 
-  private touch(db: Database, hash: string, sha: string, epoch: number): void {
+  private touch(db: Database, hash: string, sha: string, epoch: number, accessedAt: number): void {
+    // Used within the hour: nothing to write, and no write lock asked for (another window may hold it).
+    if (Date.now() - accessedAt < TOUCH_EVERY_MS) return;
     // One locked writer must not impose a busy wait on every snapshot in a hydration batch.
     if (!this.canWrite(epoch)) return;
     try {
@@ -483,13 +494,13 @@ export class ShaSqliteCache<T extends { sha: string }> {
       const { hash } = await repositoryIdentity(repoPath);
       const db = this.registry.database(this.root);
       const row = db
-        .query<{ content: string }, [string, string, string, string]>(`
-        SELECT a.content FROM artifacts a JOIN snapshots s ON s.id = a.snapshot_id
+        .query<{ content: string; accessed_at: number }, [string, string, string, string]>(`
+        SELECT a.content, s.accessed_at FROM artifacts a JOIN snapshots s ON s.id = a.snapshot_id
         WHERE s.provider = ? AND s.repo_hash = ? AND s.sha = ? AND a.kind = 'log' AND a.artifact_key = ?
       `)
         .get(this.provider, hash, sha, key);
       if (!row) return null;
-      this.touch(db, hash, sha, epoch);
+      this.touch(db, hash, sha, epoch, row.accessed_at);
       return row.content;
     } catch (error) {
       this.registry.reportError(this.root, error);

@@ -3,6 +3,11 @@ import { createGitDataService } from "../../core/git/data-service";
 import type { FastForwardResult } from "../../core/git/log";
 import type { GitPort } from "../../core/git/port";
 import { createRefreshGate } from "../../core/git/refresh-gate";
+import { monotonicNow } from "../../core/monotonic";
+
+/** How long after mounting (or a switch) the working tree's watch is set up: off the first frame. */
+const WATCH_DELAY_MS = 1_000;
+
 import type { AppActions, AppState } from "../context/state";
 
 interface UseDataLoaderOptions {
@@ -93,13 +98,19 @@ export function useDataLoader({
   // It reads only when something changed: the repository's fingerprint (refs, HEAD, the index…, no Git process) or a
   // file of the working tree (a watch), with a full read every few minutes as a net. Idle, it starts no Git process.
   let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
-  const gate = createRefreshGate(Date.now);
+  // The monotonic clock: the wall clock jumping back (a sleep, a time sync) would put off the full read.
+  const gate = createRefreshGate(monotonicNow);
   let watch: ReturnType<NonNullable<GitPort["watchWorkTree"]>> = null;
+  let watchTimer: ReturnType<typeof setTimeout> | null = null;
   const stopWatch = () => {
+    if (watchTimer) clearTimeout(watchTimer);
+    watchTimer = null;
     watch?.stop();
     watch = null;
   };
   let reading = false;
+  /** The hook's owner is gone: a tick whose fingerprint answers now starts nothing. */
+  let disposed = false;
   createEffect(() => {
     const interval = state.autoRefreshInterval();
     const path = repoPath();
@@ -110,7 +121,12 @@ export function useDataLoader({
     stopWatch();
     gate.reset();
     if (interval > 0) {
-      watch = git.watchWorkTree?.(path, gate.treeChanged) ?? null;
+      // Set up off the first frame. What changed before it watched is read: its start counts as a change.
+      watchTimer = setTimeout(() => {
+        watchTimer = null;
+        watch = git.watchWorkTree?.(path, gate.treeChanged) ?? null;
+        gate.treeChanged();
+      }, WATCH_DELAY_MS);
       autoRefreshTimer = setInterval(() => {
         if (state.fetching() || reading) return;
         reading = true;
@@ -118,11 +134,14 @@ export function useDataLoader({
           try {
             const fingerprint = () => git.repoFingerprint?.(path).catch(() => null) ?? Promise.resolve(null);
             const before = await fingerprint();
-            if (repoPath() !== path || !gate.due(before, watch?.watching() ?? false)) return;
+            if (disposed || repoPath() !== path || !gate.due(before, watch?.watching() ?? false)) return;
             gate.begin();
             const stickyHash = state.selectedCommit()?.hash;
-            await loadData(undefined, stickyHash, true, true);
-            if (repoPath() === path) gate.read(before, await fingerprint());
+            const read = await loadData(undefined, stickyHash, true, true);
+            if (disposed || repoPath() !== path) return;
+            // A failed read (Git busy, the working tree unreadable) is read again next time.
+            if (read) gate.read(before, await fingerprint());
+            else gate.reset();
           } finally {
             reading = false;
           }
@@ -146,6 +165,7 @@ export function useDataLoader({
     }
   });
   onCleanup(() => {
+    disposed = true;
     if (autoRefreshTimer) clearInterval(autoRefreshTimer);
     if (autoFetchTimer) clearInterval(autoFetchTimer);
     stopWatch();
@@ -153,5 +173,11 @@ export function useDataLoader({
     service.dispose();
   });
 
-  return { loadData, loadMoreData: service.loadMoreData, handleFetch };
+  return {
+    loadData: async (...args: Parameters<typeof loadData>) => {
+      await loadData(...args);
+    },
+    loadMoreData: service.loadMoreData,
+    handleFetch,
+  };
 }

@@ -86,7 +86,12 @@ export function createGitDataService(ports: GitDataPorts) {
   let loadAbortCtrl: AbortController | null = null;
   let loadMoreAbortCtrl: AbortController | null = null;
 
-  async function loadData(branch?: string, stickyHash?: string, silent = false, preserveLoaded = false) {
+  async function loadData(
+    branch?: string,
+    stickyHash?: string,
+    silent = false,
+    preserveLoaded = false,
+  ): Promise<boolean> {
     const path = repoPath();
     // Cancel any in-flight load — user-initiated actions take priority. A page of older history belongs to the
     // previous load (another branch or view), so it must not merge into this one.
@@ -135,7 +140,7 @@ export function createGitDataService(ports: GitDataPorts) {
       ]);
 
       // If we were superseded by a newer loadData call, discard results
-      if (ctrl.signal.aborted || repoPath() !== path) return;
+      if (ctrl.signal.aborted || repoPath() !== path) return false;
       const currentBranch = currentBranchOf(branches);
 
       // HEAD can sit past the first page (an old branch checked out while --all shows newer work).
@@ -147,7 +152,7 @@ export function createGitDataService(ports: GitDataPorts) {
       ) {
         count *= 2;
         commits = await git.getCommits(path, { ...logOptions, maxCount: count }, ctrl.signal);
-        if (ctrl.signal.aborted || repoPath() !== path) return;
+        if (ctrl.signal.aborted || repoPath() !== path) return false;
       }
 
       // Detect whether more commits exist beyond this page.
@@ -184,7 +189,7 @@ export function createGitDataService(ports: GitDataPorts) {
           if (statusError) actions.setError(bannerOrFallback(statusError, BANNER.git.statusFailed, "Git"));
           else if (state.error() === BANNER.git.statusFailed) actions.setError(null);
         });
-        return;
+        return !statusError;
       }
 
       const rows = buildGraph(commits);
@@ -206,9 +211,11 @@ export function createGitDataService(ports: GitDataPorts) {
         actions.setCursorIndex(targetIndex);
         actions.setScrollTargetIndex(targetIndex);
       });
+      return !statusError;
     } catch (err) {
-      if (ctrl.signal.aborted) return; // superseded — ignore
+      if (ctrl.signal.aborted) return false; // superseded — ignore
       actions.setError(bannerOrFallback(err, BANNER.git.logFailed, "Git"));
+      return false;
     } finally {
       // Only clear loading/controller if we're still the active load
       if (loadAbortCtrl === ctrl) {

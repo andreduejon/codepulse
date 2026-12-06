@@ -84,10 +84,13 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
     const row = item ? fileTreeRows()[item.index] : undefined;
     return row ? fileRowOverflow(row, detailUsableWidth(props.contentWidth, dimensions().width), fileWidths()) : null;
   });
-  const bannerOffset = useBannerScroll(() => {
-    const info = cursoredOverflow();
-    return info ? info.text.length - info.visibleWidth : 0;
-  });
+  const bannerOffset = useBannerScroll(
+    () => {
+      const info = cursoredOverflow();
+      return info ? info.text.length - info.visibleWidth : 0;
+    },
+    { key: () => cursoredOverflow()?.text },
+  );
 
   // Cursor helpers
   const isCursored = (itemIndex: number) => _isCursored(state, itemIndex);

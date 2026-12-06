@@ -7,8 +7,9 @@ import { BANNER_PASSES, useBannerScroll } from "./use-banner-scroll";
 test("a long label scrolls out and back twice, then rests at its start until its overflow changes", async () => {
   const offsets: number[] = [];
   const [overflow, setOverflow] = createSignal(2);
+  const [selected, setSelected] = createSignal("first");
   const dispose = createRoot(dispose => {
-    const offset = useBannerScroll(overflow, { tickMs: 1, pauseMs: 1 });
+    const offset = useBannerScroll(overflow, { key: selected, timing: { tickMs: 1, pauseMs: 1 } });
     // Every offset the label is drawn at, in order: each change, as it happens.
     createComputed(() => offsets.push(offset()));
     return dispose;
@@ -27,6 +28,11 @@ test("a long label scrolls out and back twice, then rests at its start until its
     setOverflow(3);
     // It reaches the new end (recorded as it happens: the end lasts only a moment).
     await waitFor(() => offsets.slice(before).includes(3));
+    // Another row overflowing by as much: it scrolls too.
+    await waitFor(() => changes().at(-1) === 0 && changes().filter(value => value === 3).length === 2);
+    const again = offsets.length;
+    setSelected("second");
+    await waitFor(() => offsets.slice(again).includes(3));
   } finally {
     dispose();
   }

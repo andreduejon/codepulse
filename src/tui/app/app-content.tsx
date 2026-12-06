@@ -60,8 +60,21 @@ export function AppContent(props: Readonly<AppContentProps>) {
   /** The providers' cache, as the cache screen manages it. */
   const cacheStore = ports.cacheStore;
   createEffect(() => cacheStore.setSuspended(cacheScreenVisible()));
-  // After the first frame, not before it: what startup would have waited for.
-  const cleanupTimer = setTimeout(() => props.cleanupCache?.(), CACHE_CLEANUP_DELAY_MS);
+  // After the first frame, not before it: what startup would have waited for. Never under the cache screen, which shows
+  // what the cache held when it opened: then once it closes.
+  let cleanupDue = false;
+  const cleanup = () => {
+    if (!cleanupDue || cacheScreenVisible()) return;
+    cleanupDue = false;
+    props.cleanupCache?.();
+  };
+  const cleanupTimer = setTimeout(() => {
+    cleanupDue = true;
+    cleanup();
+  }, CACHE_CLEANUP_DELAY_MS);
+  createEffect(() => {
+    if (!cacheScreenVisible()) cleanup();
+  });
   onCleanup(() => {
     disposed = true;
     clearTimeout(cleanupTimer);

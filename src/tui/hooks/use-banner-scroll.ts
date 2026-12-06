@@ -27,9 +27,17 @@ export const BANNER_PASSES = 2;
  */
 export function useBannerScroll(
   overflow: Accessor<number>,
-  /** Its timing, for tests: a shift every `tickMs`, a rest of `pauseMs` at each end. */
-  timing: { tickMs: number; pauseMs: number } = { tickMs: BANNER_TICK_MS, pauseMs: BANNER_PAUSE_MS },
+  options: {
+    /**
+     * What is scrolled (the selected row): another one starts again, also when it overflows by as much as the last.
+     * Without it, a text read in `overflow` itself does the same.
+     */
+    key?: Accessor<unknown>;
+    /** Its timing, for tests: a shift every `tickMs`, a rest of `pauseMs` at each end. */
+    timing?: { tickMs: number; pauseMs: number };
+  } = {},
 ): Accessor<number> {
+  const timing = options.timing ?? { tickMs: BANNER_TICK_MS, pauseMs: BANNER_PAUSE_MS };
   const [bannerOffset, setBannerOffset] = createSignal(0);
   const [bannerDirection, setBannerDirection] = createSignal<1 | -1>(1);
   let bannerTimer: ReturnType<typeof setInterval> | undefined;
@@ -86,6 +94,7 @@ export function useBannerScroll(
   // Restart when overflow changes (cursor moved, focus changed, etc.)
   createEffect(() => {
     const ov = overflow();
+    options.key?.();
     stop();
     if (ov > 0) {
       bannerPauseTimer = setTimeout(() => start(ov), timing.pauseMs);

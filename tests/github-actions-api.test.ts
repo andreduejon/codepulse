@@ -726,7 +726,7 @@ describe("fetchCIDataForSHAs", () => {
         return new Response(JSON.stringify(retryResponse), { status: 200 });
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
     expect(result.error).toBeNull();
     expect(result.jobsUnsupported).toBe(true);
     expect(result.data).toHaveLength(1);
@@ -773,7 +773,7 @@ describe("fetchCIDataForSHAs", () => {
         );
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
     expect(result.error).toBeNull();
     expect(result.jobsUnsupported).toBe(true);
     expect(result.data).toHaveLength(1);
@@ -794,7 +794,7 @@ describe("fetchCIDataForSHAs", () => {
         return new Response(JSON.stringify(response), { status: 200 });
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
     expect(calls).toBe(1);
     expect(result.error).toBeNull();
     expect(result.jobsUnsupported).toBe(true);
@@ -824,7 +824,7 @@ describe("fetchCIDataForSHAs", () => {
         );
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
     expect(result.error).toBeNull();
     expect(result.jobsUnsupported).toBe(true);
     expect(result.data.map(run => run.id)).toEqual([1, 2, 3]);
@@ -848,7 +848,7 @@ describe("fetchCIDataForSHAs", () => {
         return new Response(JSON.stringify(response), { status: 200 });
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
     expect(result.error).toBeNull();
     expect(result.data).toHaveLength(MAX_CHECK_SUITE_PAGES);
     expect(page).toBe(MAX_CHECK_SUITE_PAGES);

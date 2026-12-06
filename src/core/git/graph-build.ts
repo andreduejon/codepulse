@@ -150,7 +150,7 @@ function computeBranchOwnership(
   // Walk first-parent chains: a commit is the branch's whose tip comes last in that order (the highest priority).
   // Walked from that end, the first to reach a commit keeps it, and a walk stops where an earlier one already ran: that
   // one walked the rest of the chain. Each commit is visited once, not once per branch reaching it (1,000 branches on
-  // 100,000 commits: 3.3 s, now 35 ms).
+  // 100,000 commits: the whole graph build 3.0 s, now 0.2 s).
   const branchNameMap = new Map<string, string>();
   for (let i = tips.length - 1; i >= 0; i--) {
     const tip = tips[i] as (typeof tips)[number];

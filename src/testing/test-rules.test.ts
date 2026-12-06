@@ -75,6 +75,7 @@ test("a test removing a folder waits up to 5 s for Windows to let go of it (maxR
 });
 
 test("no test imports another test file: its tests would run again inside the one importing it", () => {
-  const imports = linesMatching(line => /^\s*(?:import|export)\b.*from\s*"[^"]*\.test(?:\.tsx?)?"/.test(line));
+  // Any line naming one: Biome wraps a long import over several lines, its `from` on the last.
+  const imports = linesMatching(line => /\bfrom\s*"[^"]*\.test(?:\.tsx?)?"/.test(line));
   expect(imports).toEqual([]);
 });

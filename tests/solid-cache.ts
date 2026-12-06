@@ -10,7 +10,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createSolidTransformPlugin } from "@opentui/solid/bun-plugin";
 import { type OnLoadResult, plugin } from "bun";
@@ -27,8 +27,19 @@ const version = (name: string) => {
     return "none";
   }
 };
+/** The lockfile: every installed package's version, those that shape the transform included. */
+const lockfile = (() => {
+  try {
+    return createHash("sha1")
+      .update(readFileSync(join(root, "bun.lock")))
+      .digest("hex");
+  } catch {
+    return "none";
+  }
+})();
 const salt = [
   `bun@${Bun.version}`,
+  `bun.lock@${lockfile}`,
   ...[
     "@opentui/solid",
     "@babel/core",
@@ -37,6 +48,17 @@ const salt = [
     "babel-plugin-jsx-dom-expressions",
   ].map(name => `${name}@${version(name)}`),
 ].join(" ");
+
+// Entries unused for a month go: each edit of a file leaves its old entry behind.
+const MONTH_MS = 30 * 24 * 60 * 60_000;
+try {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (Date.now() - statSync(path).mtimeMs > MONTH_MS) rmSync(path, { force: true });
+  }
+} catch {
+  // Another worker removed it first: nothing to do.
+}
 
 // OpenTUI's own preload installs its plugin unless this says one is there.
 const state = globalThis as Record<symbol, { installed?: boolean } | undefined>;
@@ -54,13 +76,21 @@ plugin({
         const path = args.path.replace(/[?#].*$/, "");
         // Only the transform of a source file is worth keeping: the redirects only read a file.
         if (!/\.[cm]?[jt]sx$/.test(path)) return handler(args);
-        const hash = createHash("sha1").update(salt).update("\0").update(path).update("\0");
-        const file = join(dir, `${hash.update(readFileSync(path)).digest("hex")}.js`);
+        const keyOf = (contents: Buffer) =>
+          createHash("sha1").update(salt).update("\0").update(path).update("\0").update(contents).digest("hex");
+        const key = keyOf(readFileSync(path));
+        const file = join(dir, `${key}.js`);
         try {
           return { contents: readFileSync(file, "utf8"), loader: "js" } satisfies OnLoadResult;
         } catch {}
         const result = await handler(args);
-        if (result && "contents" in result && typeof result.contents === "string") {
+        // The transform reads the file itself: one changed in between (an editor saving) is not kept under the key of
+        // what it was before.
+        let unchanged = false;
+        try {
+          unchanged = keyOf(readFileSync(path)) === key;
+        } catch {}
+        if (unchanged && result && "contents" in result && typeof result.contents === "string") {
           // Written whole, then renamed: a worker reading at the same moment sees the old state or the new, never half.
           const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
           try {

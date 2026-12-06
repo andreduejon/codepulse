@@ -186,3 +186,24 @@ test("another window in focus: it polls a quarter as often; back in focus, what 
   await h.settle();
   expect(refreshes()).toBe(3);
 });
+
+test("focus back during a backoff after failures asks nothing, also on the provider's own tab: it waits as the polling does", async () => {
+  const h = harness({ view: "ci", interval: 120_000 });
+  h.lifecycle.onViewChange();
+  await h.settle();
+  // Then two failures in a row: a backoff of a minute.
+  h.setFail(true);
+  h.later(120_000);
+  await h.settle();
+  h.later(120_000);
+  await h.settle();
+  const asked = h.calls.length;
+  expect(asked).toBe(3);
+  h.later(FOCUS_STALE_MS + 1);
+  h.app.unfocused = true;
+  h.lifecycle.onFocusChange();
+  h.app.unfocused = false;
+  h.lifecycle.onFocusChange();
+  await h.settle();
+  expect(h.calls).toHaveLength(asked);
+});

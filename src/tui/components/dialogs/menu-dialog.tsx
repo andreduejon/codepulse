@@ -119,7 +119,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   // ── Banner scroll for selected copyable rows ──────────────────────
   /** Usable width for copyable text: dialog=70 - 2(paddingX=1) - 8(paddingX=4) = 60 */
-  const bannerOffset = useBannerScroll(bannerOverflow);
+  const bannerOffset = useBannerScroll(bannerOverflow, { key: selectedItemIndex });
 
   /** Returns the visible slice of a copyable value, applying banner offset when selected. */
   const copyableBannerText = (text: string, isSelected: boolean, width = COPYABLE_VISIBLE_WIDTH): string => {

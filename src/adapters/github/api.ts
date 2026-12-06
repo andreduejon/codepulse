@@ -488,7 +488,8 @@ export async function fetchCIDataForSHAs(
 ): Promise<GraphQLFetchResult> {
   const empty: GraphQLFetchResult = { data: [], jobs: new Map(), error: null };
   if (shas.length === 0) return empty;
-  const includeJobs = opts.includeJobs !== false;
+  // Off unless asked: github.com's schema has none (nor GitHub Enterprise Server 3.16 to 3.22).
+  const includeJobs = opts.includeJobs === true;
   try {
     const result = await fetchCIDataForSHAsOnce(repo, token, shas, { signal: opts.signal, includeJobs });
     if (result.jobsSchemaRejected && includeJobs) {

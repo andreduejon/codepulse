@@ -71,13 +71,13 @@ versions offered them, and wrote `20` as the default) reads as the default. Runs
 separate snapshots. Raising retention does not increase fetch depth or API requests. Reading a snapshot counts as an
 access at most once an hour, so reads soon after another write nothing.
 
-Shortly after startup (once the first screen is drawn), Codepulse removes repositories whose latest cache access or manual
+About 2 seconds after startup (after the first screen, and never while the cache screen is open), Codepulse removes repositories whose latest cache access or manual
 timer reset, across all providers, is at least 90 days old. Snapshot deletion
 cascades to associated artifacts. One recently accessed provider keeps that
 repository's other provider caches eligible for retention.
 
 `Cleanup eligible` is latest repository activity plus 90 days. It is not a
-promise of deletion at that instant. Cleanup runs shortly after startup. A screen left open
+promise of deletion at that instant. Cleanup runs about 2 seconds after startup. A screen left open
 past the deadline may show `Due now`. Count-limit or manual eviction can remove
 snapshots sooner.
 

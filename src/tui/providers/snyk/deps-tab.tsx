@@ -119,7 +119,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
     const row = navRows()[props.detailCursorIndex() - rowBase()];
     return row?.kind === "dependency" ? Math.max(0, label(row, true).length - labelWidth(row)) : 0;
   });
-  const bannerOffset = useBannerScroll(bannerOverflow);
+  const bannerOffset = useBannerScroll(bannerOverflow, { key: props.detailCursorIndex });
   /** Flat packages per project as the view sees them (scope and filter applied); graphs stay out — they are large. */
   const dependenciesJson = () => {
     const scan = props.scan;
