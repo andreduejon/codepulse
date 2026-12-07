@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, join, posix, relative } from "node:path"
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { UNCOMMITTED_HASH } from "../../core/git/types";
 import { monotonicNow } from "../../core/monotonic";
-import { ProviderError } from "../../core/provider-failure";
+import { ProviderAuthError, ProviderError } from "../../core/provider-failure";
 import { SNYK_BANNER } from "../../core/snyk/banner";
 import { normalizeSnykTargetFile, parseSnykDepGraphs } from "../../core/snyk/dep-graph";
 import { snykFailureReason } from "../../core/snyk/failure-reason";
@@ -141,6 +141,12 @@ function outputError(stdout: string, stderr: string | undefined): string {
   return "";
 }
 
+/** Whether Snyk's output says it refused the token: its 401, or its words for it (SNYK-0005 asks for `snyk auth`). */
+export const isSnykAuthFailure = (output: string): boolean =>
+  /authentication failed|requires an authenticated account|\bSNYK-0005\b|"code"\s*:\s*401\b|\b401 unauthori[sz]ed/i.test(
+    output,
+  );
+
 function throwScanFailure(
   stdout: string,
   stderr: string | undefined,
@@ -149,6 +155,8 @@ function throwScanFailure(
 ): never {
   const detail = outputError(stdout, stderr);
   if (detail) addDebugEvent({ source: "Snyk", message: detail, status: "error" });
+  // A refused token (expired, or of another account): the service forgets a command's token, so a rescan asks anew.
+  if (isSnykAuthFailure(`${stdout}\n${stderr ?? ""}`)) throw new ProviderAuthError(SNYK_BANNER.authFailed);
   // Same words as the Dependencies tab, with the supported managers, so the banner says what would work.
   if (exitCode === 3) throw new Error(SNYK_BANNER.noDependencyProject);
   // Every project failed: name them with Snyk's reasons, as a partial scan does.

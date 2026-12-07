@@ -4,6 +4,7 @@ import { expect, mock, test } from "bun:test";
 import { fixedTokens } from "../../testing/tokens";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
+import { ProviderAuthError } from "../provider-failure";
 import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
 import { JENKINS_BANNER } from "./banner";
@@ -28,7 +29,7 @@ const build: JenkinsRun = {
   jobUrl: JOB,
 };
 
-function harness() {
+function harness(tokens = fixedTokens()) {
   const app = {
     status: { kind: "idle" } as ProviderStatus,
     badges: new Map<string, GraphBadge>(),
@@ -91,7 +92,7 @@ function harness() {
     api: api as unknown as JenkinsApiPort,
     cache: () => cache,
     config: () => config,
-    token: fixedTokens(),
+    token: tokens,
     lifecycle: () => lifecycle,
     onDataChange: () => {},
   });
@@ -115,6 +116,7 @@ function harness() {
     api,
     service,
     lifecycle,
+    tokens,
     fail: (next: string | null) => {
       error = next;
     },
@@ -191,6 +193,35 @@ test("an authentication failure stops automatic requests until a Reload", async 
   await h.service.refreshWindow();
   expect(h.api.fetchJenkinsGraphDataForSHAs).toHaveBeenCalledTimes(2);
   expect(h.service.getCommitData(SHA)?.runs).toHaveLength(1);
+});
+
+test("a running build's refresh without a token (its command gave none) says why, not loading forever", async () => {
+  const tokens = fixedTokens();
+  let token: string | null = "token";
+  tokens.get = async () => token;
+  const h = harness(tokens);
+  const running: JenkinsRun = { ...build, id: `${JOB}#4`, runNumber: 4, status: "running", conclusion: null };
+  h.list({ data: [running] });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.service.getCommitData(SHA)?.runs.map(run => run.status)).toEqual(["running"]);
+  token = null;
+  await h.lifecycle.fetchRefresh(undefined, true, false);
+  expect(h.app.status).toEqual({ kind: "error", message: "Jenkins unavailable. Missing JENKINS_TOKEN." });
+  expect(h.api.fetchJenkinsRunsForBuilds).not.toHaveBeenCalled();
+  // Reload runs a command that gave none again (signed in since); an automatic refresh doesn't.
+  expect(h.tokens.retries).toHaveLength(0);
+  await h.lifecycle.fetchRefresh(undefined, true, true);
+  expect(h.tokens.retries).toHaveLength(1);
+});
+
+test("a log Jenkins refuses the token for forgets a command's token, so the next request runs it again", async () => {
+  const h = harness();
+  h.api.fetchJenkinsConsoleLog.mockImplementation(async () => {
+    throw new ProviderAuthError(JENKINS_BANNER.tokenExpired);
+  });
+  const running: JenkinsRun = { ...build, id: `${JOB}#4`, runNumber: 4, status: "running", conclusion: null };
+  await expect(h.service.fetchRunLog(running)).rejects.toThrow(JENKINS_BANNER.tokenExpired);
+  expect(h.tokens.refusals).toHaveLength(1);
 });
 
 test("an authentication failure on a build's stages freezes automatic requests too, and says so", async () => {

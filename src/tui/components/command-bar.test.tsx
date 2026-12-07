@@ -624,7 +624,10 @@ test("the highlighted count leaves out the working-tree node, like the total", a
   }
 });
 
-async function renderDashboardBar(knownRepos: KnownRepoInfo[]) {
+async function renderDashboardBar(
+  knownRepos: KnownRepoInfo[],
+  providers: readonly string[] = ["github-actions", "snyk"],
+) {
   let app!: ReturnType<typeof createAppState>;
   const selected: string[] = [];
   const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
@@ -645,8 +648,7 @@ async function renderDashboardBar(knownRepos: KnownRepoInfo[]) {
     () => {
       app = createAppState(100, 0, 0);
       app.actions.setCurrentBranch("main");
-      for (const id of ["github-actions", "snyk"] as const)
-        app.state.providers.register({ id, displayName: id, isAvailable: () => true });
+      for (const id of providers) app.state.providers.register({ id, displayName: id, isAvailable: () => true });
       app.actions.setActiveProviderView("dashboard");
       return (
         <ThemeContext.Provider value={createThemeState()}>
@@ -750,6 +752,36 @@ test("on the dashboard: its modes take the Git modes' place, its provider badges
     );
     expect(narrow[tabs + 4]).toMatch(/shop\s.*\s+Git {3}GitHub {3}Snyk\s*$/);
     expect(narrow[tabs + 4]).not.toContain("events");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("narrow, with every provider, the filter's term gives way before the current project does: its tooltip has it", async () => {
+  const { setup, dashboard } = await renderDashboardBar(
+    [
+      { path: "/repo/shop", group: "demo", appName: "shop" },
+      { path: "/repo/web", group: "demo", appName: "shop-web" },
+      { path: "/repo/api", group: "demo", appName: "shop-api" },
+    ],
+    ["github-actions", "jenkins", "openshift", "snyk", "sonar"],
+  );
+  try {
+    setup.resize(90, 12);
+    // A hidden provider makes the count `20 / 23 events`: the filter no longer fits beside the modes with it.
+    dashboard.toggleSource("snyk");
+    dashboard.setFilter("github fail");
+    await setup.flush();
+    const lines = setup.captureCharFrame().split("\n");
+    const row = lines.find(line => line.includes("Sonar") && line.includes("shop")) ?? "";
+    // The current project keeps its name, the filter reads only `filter`.
+    expect(row).toMatch(/\bshop\b/);
+    expect(row).toMatch(/\bfilter\s*$/);
+    expect(row).not.toContain("github fa");
+    const y = lines.indexOf(row);
+    await setup.mockMouse.moveTo(row.lastIndexOf("filter") + 1, y);
+    await setup.flush();
+    expect(setup.captureCharFrame()).toContain("filter · github fail");
   } finally {
     await setup.dispose();
   }
@@ -861,6 +893,54 @@ test("a hidden-project count names the projects it hides under the mouse, in a b
     await setup.mockMouse.moveTo(1, 1);
     await setup.flush();
     expect(setup.captureCharFrame()).not.toContain(`│  ${hidden[0]}`);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("long hidden project names go side by side in the row's order, as many as the screen holds", async () => {
+  const app = createAppState(200, 0, 0);
+  app.actions.setCurrentBranch("feature/PLATFORM-1234-move-payments-to-the-new-cluster");
+  const theme = createThemeState();
+  const names = ["analytics-event-collector", "billing-ledger-reconciler", "customer-notification-service", "shop"];
+  const repos = names.map(name => ({ path: `/repo/${name}`, group: "shop" }));
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <AppStateContext.Provider value={app}>
+          <box width={90} height={14} flexDirection="column">
+            <HoverTipHost>
+              <CommandBar
+                commandBarMode={() => "idle"}
+                commandBarValue={() => ""}
+                searchInputValue={() => ""}
+                searchFocused={() => false}
+                detailFocused={app.state.detailFocused}
+                onInput={() => {}}
+                mouseEnabled={() => true}
+                knownRepos={repos}
+                currentRepo="/repo/shop"
+              />
+            </HoverTipHost>
+          </box>
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 14 },
+  );
+  try {
+    await setup.flush();
+    const lines = () => setup.captureCharFrame().split("\n");
+    const y = lines().findIndex(line => /◂\d/.test(line));
+    const x = lines()[y]?.search(/◂\d/) ?? -1;
+    expect(x).toBeGreaterThan(0);
+    const hidden = names.filter(name => !lines()[y]?.includes(name));
+    expect(hidden.length).toBeGreaterThan(1);
+    await setup.mockMouse.moveTo(x, y);
+    await setup.flush();
+    // All on the tooltip's first line, in the row's order: wider than the project row (a long branch beside it), as
+    // wide as the screen holds.
+    expect(lines()[y + 2]).toMatch(new RegExp(`│  ${hidden.join("   ")} *│`));
   } finally {
     await setup.dispose();
   }

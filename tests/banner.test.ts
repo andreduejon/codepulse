@@ -78,7 +78,7 @@ describe("bannerParts", () => {
         "not logged in",
       ),
       "Unavailable",
-      ["No token from gh auth token: not logged in."],
+      ["No token from gh: not logged in. Sign in, then Reload."],
     ],
     ["GitHub", GITHUB_BANNER.disabled, "Disabled", []],
     [

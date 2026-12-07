@@ -48,12 +48,15 @@ export type SettingItem =
       placeholder?: string;
       get: () => string;
       set: (v: string) => void;
-      valid?: () => boolean;
+      /** ✓ or ✗ after the value; null: no mark yet (a command that hasn't run). */
+      valid?: () => boolean | null;
       showValidity?: boolean;
       isDraftValid?: (v: string) => boolean;
       keepEditingOnSave?: boolean;
       staySelectedOnSave?: boolean;
       fullWidth?: boolean;
+      /** Cut at the end, keeping the start (a command's program), instead of keeping the end (an address's path). */
+      keepStart?: boolean;
     };
 
 /** Usable width for copyable text: dialog=70 - 2(paddingX=1) - 8(paddingX=4) = 60 */

@@ -2,8 +2,12 @@
 import { splitCommand, TOKEN_FROM, type TokenFrom, type TokenPort, type TokenSettings } from "../../../core/token";
 import type { SettingItem } from "../../hooks/menu-items-types";
 
-/** What the Menu asks of the app's tokens: whether one is set up, and why a command gave none. */
-export type TokenChecks = Pick<TokenPort, "isSet" | "failure">;
+/**
+ * What the Menu asks of the app's tokens: whether one is set up, why a command gave none, whether it has run (no mark
+ * until it has), and to run it once entered.
+ */
+export type TokenChecks = Pick<TokenPort, "isSet" | "failure"> &
+  Partial<Pick<TokenPort, "ran">> & { check?: (settings: TokenSettings) => void };
 /** No token anywhere: what a section built without the app's tokens (a test) shows. */
 export const NO_TOKENS: TokenChecks = { isSet: () => false, failure: () => null };
 
@@ -34,8 +38,8 @@ export function tokenVariableItem(opts: {
 
 /**
  * A provider's token rows: Token from (a variable, or a command where a company allows no personal tokens), then the
- * variable's name (Token) or the command (Command). Each keeps its value when the other is chosen. A command row is valid
- * once its command is entered and didn't fail the last time it ran.
+ * variable's name (Token) or the command (Command). Each keeps its value when the other is chosen. A command runs once
+ * entered: its row has no mark until it has run, then ✓ or ✗ as it gave a token.
  */
 export function tokenItems(opts: {
   settings: TokenSettings;
@@ -69,9 +73,20 @@ export function tokenItems(opts: {
       label: "Command",
       placeholder: "Enter command…",
       get: () => opts.settings.tokenCommand ?? "",
-      set: value => opts.save({ tokenCommand: value.trim() }),
-      valid: () => opts.tokens.isSet(opts.settings) && opts.tokens.failure(opts.settings) === null,
-      isDraftValid: value => splitCommand(value) !== null,
+      // Run at once, so its mark says whether it gives a token: entering it is asking for that.
+      set: value => {
+        opts.save({ tokenCommand: value.trim() });
+        if (value.trim()) opts.tokens.check?.({ ...opts.settings, tokenCommand: value.trim() });
+      },
+      // ✗ without one; no mark until it has run; then ✓ or ✗ as it gave a token.
+      valid: () => {
+        if (!opts.tokens.isSet(opts.settings)) return false;
+        if (opts.tokens.ran && !opts.tokens.ran(opts.settings)) return null;
+        return opts.tokens.failure(opts.settings) === null;
+      },
+      // Empty clears it.
+      isDraftValid: value => !value.trim() || splitCommand(value) !== null,
+      keepStart: true,
     },
   ];
 }

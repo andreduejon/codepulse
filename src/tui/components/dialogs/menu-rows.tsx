@@ -9,6 +9,7 @@ const VALUE_COL_WIDTH = 34;
 const HOTKEY_COL_WIDTH = 9;
 
 const clipLeft = (value: string, width: number) => (value.length <= width ? value : `…${value.slice(-(width - 1))}`);
+const clipRight = (value: string, width: number) => (value.length <= width ? value : `${value.slice(0, width - 1)}…`);
 
 /**
  * A row's own mouse, with its whole value under the mouse while the row shows it cut (a long command, a job's URL).
@@ -365,11 +366,11 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
       ) : (
         <box width={VALUE_COL_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
           <text wrapMode="none" truncate fg={displayColor()}>
-            {clipLeft(displayValue(), VALUE_COL_WIDTH)}
+            {(item.keepStart ? clipRight : clipLeft)(displayValue(), VALUE_COL_WIDTH)}
           </text>
         </box>
       )}
-      {isEditing() ? null : !showValidity() ? (
+      {isEditing() ? null : !showValidity() || valid() === null ? (
         <text flexShrink={0} width={HOTKEY_COL_WIDTH} wrapMode="none">
           {" ".repeat(HOTKEY_COL_WIDTH)}
         </text>

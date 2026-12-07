@@ -14,7 +14,7 @@ import type { ProviderCacheLimit } from "../provider-settings";
 import { providerError, providerIdle, providerLoading, providerUnavailable, providerWarning } from "../provider-status";
 import { collectRunningSHAs, collectTopSHAs } from "../sha-selection";
 import { jobsSettled } from "../status";
-import type { TokenPort } from "../token";
+import { refusingToken, type TokenPort } from "../token";
 import { JENKINS_BANNER } from "./banner";
 import { buildJenkinsCommitDataMap, buildJenkinsGraphBadges } from "./commit-data";
 import {
@@ -335,7 +335,11 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
 
   const runInitialFetch = async ({ signal, shas, showStatus, retry, epoch }: ProviderFetchArgs) => {
     if (authFrozen && !retry) return;
-    if (retry) authFrozen = false;
+    if (retry) {
+      authFrozen = false;
+      // Reload: a command that gave no token runs again (signed in since).
+      ports.token.retry(ports.config());
+    }
     if (showStatus) app.setStatus(providerLoading());
     const window = shas ?? collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
     const repoPath = app.repoPath();
@@ -362,7 +366,11 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
   const runRefresh = async ({ signal, showStatus, retry, epoch }: ProviderFetchArgs) => {
     const repoPath = app.repoPath();
     if (authFrozen && !retry) return;
-    if (retry) authFrozen = false;
+    if (retry) {
+      authFrozen = false;
+      // Reload: a command that gave no token runs again (signed in since).
+      ports.token.retry(ports.config());
+    }
     if (showStatus) app.setStatus(providerLoading());
     // The builds still running, asked about directly (its own badges: on the dashboard, the shown view's are none).
     const target = collectRunningSHAs(app.badges());
@@ -375,7 +383,11 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     if (runningRuns.length > 0) {
       const config = ports.config();
       const token = await ports.token.get(config);
-      if (!token) return;
+      if (!token) {
+        // The command gave none: say why, not loading forever.
+        if (showStatus) app.setStatus(providerError(missingToken()));
+        return;
+      }
       const { data, error, failure } = await ports.api.fetchJenkinsRunsForBuilds(
         runningRuns,
         config.username,
@@ -477,9 +489,10 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     const token = await ports.token.get(config);
     if (!lifecycle().isCurrent(epoch, repoPath)) return "";
     if (!token) throw new Error(missingToken());
-    const log = await lifecycle().runRequest(
-      signal => ports.api.fetchJenkinsConsoleLog(run, config.username, token, signal),
-      signal,
+    const log = await refusingToken(
+      ports.token,
+      config,
+      lifecycle().runRequest(signal => ports.api.fetchJenkinsConsoleLog(run, config.username, token, signal), signal),
     );
     if (!lifecycle().isCurrent(epoch, repoPath)) return "";
     if (run.status === "completed" && log) await disk.writeLog(repoPath, run.headSha, run.id, log).catch(() => {});

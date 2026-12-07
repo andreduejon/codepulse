@@ -236,6 +236,25 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "token-command",
+    covers:
+      "Token from a command: the Command row (no mark until it ran, then ✗, the program kept when cut, the whole " +
+      "command under the mouse), its program in Requirements, and the provider's banner saying why and what to do",
+    args: [
+      "--size",
+      "120x45",
+      "--play",
+      [
+        'wait:"86 commits" type::providers enter wait:"Token from" click:"[variable]" wait:"Command"',
+        // A program the demo doesn't have: it runs once entered, and its mark turns to ✗.
+        'click:"Enter command…" type:"codepulse-test-vault read --field=token secret/ci/github" enter',
+        'wait:"--field… " wait:"✗" shot:command',
+        'down*60 wait:"not on PATH" shot:requirements',
+        'esc click:GitHub wait:"No token from" shot:banner',
+      ].join("\n"),
+    ],
+  },
+  {
     name: "sonar-error",
     covers: "Sonar refusing the token: its banner in the Sonar view",
     args: [...WIDE, "--sonar", "error:401", "--play", 'click:Sonar wait:"Authentication failed · Sonar" shot:auth'],

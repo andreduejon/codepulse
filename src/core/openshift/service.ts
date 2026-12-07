@@ -15,7 +15,7 @@ import type { ProviderAppPort, ProviderLifecycle } from "../provider-ports";
 import type { ProviderCacheLimit } from "../provider-settings";
 import { providerError, providerIdle, providerLoading, providerUnavailable, providerWarning } from "../provider-status";
 import { collectTopSHAs } from "../sha-selection";
-import type { TokenPort } from "../token";
+import { refusingToken, type TokenPort } from "../token";
 import { OPENSHIFT_BANNER } from "./banner";
 import {
   commitDataFromCacheEntry,
@@ -780,14 +780,22 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   };
   const runInitialFetch = async ({ signal, showStatus, retry, epoch }: ProviderFetchArgs) => {
     if (authFrozen && !retry) return;
-    if (retry) authFrozen = false;
+    if (retry) {
+      authFrozen = false;
+      // Reload: a command that gave no token runs again (signed in since).
+      ports.token.retry(ports.config());
+    }
     await runBuildInventory({ signal, showStatus, epoch });
     // A retry the queue merged into a first fetch restarts the live list too.
     if (retry) restartLive(signal, epoch);
   };
   const runRefresh = async ({ signal, showStatus, retry, epoch }: ProviderFetchArgs) => {
     if (authFrozen && !retry) return;
-    if (retry) authFrozen = false;
+    if (retry) {
+      authFrozen = false;
+      // Reload: a command that gave no token runs again (signed in since).
+      ports.token.retry(ports.config());
+    }
     await runBuildInventory({ signal, showStatus, epoch });
     if (showStatus || retry) restartLive(signal, epoch);
   };
@@ -888,8 +896,12 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       if (!token) throw new Error(unavailableMessage());
       // Suspended or another repository while the token came: this answer is no one's.
       if (!lifecycle().isCurrent(epoch, repoPath)) return "";
-      const log = await lifecycle().runRequest(signal =>
-        ports.api.fetchOpenShiftBuildLog(ports.config().serverUrl, token, resource.namespace, resource.name, signal),
+      const log = await refusingToken(
+        ports.token,
+        ports.config(),
+        lifecycle().runRequest(signal =>
+          ports.api.fetchOpenShiftBuildLog(ports.config().serverUrl, token, resource.namespace, resource.name, signal),
+        ),
       );
       if (!lifecycle().isCurrent(epoch, repoPath)) return "";
       if (sha && isTerminalBuildStatus(resource.status) && lifecycle().isCurrent(epoch, repoPath)) {
@@ -905,14 +917,18 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       if (!token) throw new Error(unavailableMessage());
       // Suspended or another repository while the token came: this answer is no one's.
       if (!lifecycle().isCurrent(epoch, repoPath)) return "";
-      const log = await lifecycle().runRequest(signal =>
-        ports.api.fetchOpenShiftPodLog(
-          ports.config().serverUrl,
-          token,
-          resource.namespace,
-          resource.name,
-          container,
-          signal,
+      const log = await refusingToken(
+        ports.token,
+        ports.config(),
+        lifecycle().runRequest(signal =>
+          ports.api.fetchOpenShiftPodLog(
+            ports.config().serverUrl,
+            token,
+            resource.namespace,
+            resource.name,
+            container,
+            signal,
+          ),
         ),
       );
       return lifecycle().isCurrent(epoch, repoPath) ? log : "";
@@ -930,14 +946,18 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
         resource.kind === "Pod"
           ? openShiftPodLogUrl(ports.config().serverUrl, resource.namespace, resource.name, undefined, true)
           : openShiftBuildLogUrl(ports.config().serverUrl, resource.namespace, resource.name, true);
-      await lifecycle().runRequest(
-        signal =>
-          ports.api.followOpenShiftLog(url, token, signal, chunk => {
-            if (signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
-            acc = appendOpenShiftLogFollow(acc, chunk);
-            onText(acc);
-          }),
-        signal,
+      await refusingToken(
+        ports.token,
+        ports.config(),
+        lifecycle().runRequest(
+          signal =>
+            ports.api.followOpenShiftLog(url, token, signal, chunk => {
+              if (signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+              acc = appendOpenShiftLogFollow(acc, chunk);
+              onText(acc);
+            }),
+          signal,
+        ),
       );
     },
     loadResourceObject: async (resource: OpenShiftResource, force = false) => {
@@ -957,8 +977,12 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       if (!token) throw new Error(unavailableMessage());
       // Suspended or another repository while the token came: this answer is no one's.
       if (!lifecycle().isCurrent(epoch, repoPath)) return null;
-      const object = await lifecycle().runRequest(signal =>
-        ports.api.fetchOpenShiftObject(ports.config().serverUrl, token, resource, signal),
+      const object = await refusingToken(
+        ports.token,
+        ports.config(),
+        lifecycle().runRequest(signal =>
+          ports.api.fetchOpenShiftObject(ports.config().serverUrl, token, resource, signal),
+        ),
       );
       return lifecycle().isCurrent(epoch, repoPath) ? object : null;
     },
@@ -969,8 +993,12 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       if (!token) throw new Error(unavailableMessage());
       // Suspended or another repository while the token came: this answer is no one's.
       if (!lifecycle().isCurrent(epoch, repoPath)) return [];
-      const events = await lifecycle().runRequest(signal =>
-        ports.api.fetchOpenShiftEvents(ports.config().serverUrl, token, resource, signal),
+      const events = await refusingToken(
+        ports.token,
+        ports.config(),
+        lifecycle().runRequest(signal =>
+          ports.api.fetchOpenShiftEvents(ports.config().serverUrl, token, resource, signal),
+        ),
       );
       return lifecycle().isCurrent(epoch, repoPath) ? events : [];
     },

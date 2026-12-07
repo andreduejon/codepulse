@@ -404,7 +404,8 @@ test("a value the Menu shows cut says all of itself under the mouse: a long toke
     // Both are cut on their rows.
     expect(frame).not.toContain(command);
     expect(frame).not.toContain(branch);
-    const commandRow = row("…secret/teams/platform/ci/snyk-api");
+    // Cut at its end: the program stays readable.
+    const commandRow = row("codepulse-test-vault read");
     expect(commandRow).toBeGreaterThan(-1);
     await setup.mockMouse.moveTo((lines[commandRow]?.indexOf("Command") ?? 0) + 1, commandRow);
     expect(tooltipText(await waitForFrame(setup, "┌"))).toBe(command);

@@ -9,6 +9,7 @@ import { closeProviderCaches } from "../cache/sha-sqlite-cache";
 import { SnykCache } from "./cache";
 import {
   applyManifestScopes,
+  isSnykAuthFailure,
   killSnykProcessGroup,
   parseSnykProjectFailures,
   removeOrphanedScanWorktrees,
@@ -1395,6 +1396,21 @@ test("direct dependency scopes come from package.json, falling back to Snyk's fl
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
   }
+});
+
+describe("isSnykAuthFailure", () => {
+  test("Snyk's words for a refused token, in its JSON or its text, and only those", () => {
+    expect(
+      isSnykAuthFailure('{"ok":false,"error":"Authentication failed. Please check the API token on https://snyk.io"}'),
+    ).toBe(true);
+    expect(isSnykAuthFailure("`snyk` requires an authenticated account. Please run `snyk auth` and try again.")).toBe(
+      true,
+    );
+    expect(isSnykAuthFailure('{"error":"Unauthorized","code":401}')).toBe(true);
+    expect(isSnykAuthFailure("Error: SNYK-0005 Authentication error")).toBe(true);
+    expect(isSnykAuthFailure("Could not detect supported target files in /repo")).toBe(false);
+    expect(isSnykAuthFailure('{"ok":false,"error":"Failed to get dependencies: 401 packages"}')).toBe(false);
+  });
 });
 
 describe("parseSnykProjectFailures", () => {

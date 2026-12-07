@@ -268,6 +268,8 @@ export function createSnykService(ports: SnykServicePorts) {
         entry.repoPath === app.repoPath()
       ) {
         const message = error instanceof Error ? error.message : String(error);
+        // Snyk refused the token: a command's is forgotten, so the next scan runs the command again.
+        if (failureOf(error) === "auth") ports.token.refused(ports.config());
         // A partial rescan kept the complete snapshot: Snyk still works, so it's a warning for the tab notice.
         const partial = failureOf(error) === "partial";
         app.setStatus(partial ? providerWarning(message) : providerError(message));
@@ -374,7 +376,11 @@ export function createSnykService(ports: SnykServicePorts) {
     isScanning: (sha: string) => scanningSHAs.has(sha.toLowerCase()),
     /** How many commits scan or wait. */
     scanningCount: () => scanningSHAs.size,
-    scanCommit: (sha: string, force = false) => enqueueScan(sha, force),
+    /** Scan or Rescan, asked for: a command that gave no token runs again (signed in since). */
+    scanCommit: (sha: string, force = false) => {
+      ports.token.retry(ports.config());
+      return enqueueScan(sha, force);
+    },
     /**
      * One commit's cached scan, read without scanning (and without counting as a use): for a commit the graph doesn't
      * hold, which the dashboard shows a scan of.

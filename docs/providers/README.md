@@ -21,13 +21,22 @@ token comes from:
 
 A command runs without a shell: quotes keep spaces in one argument, and pipes,
 variables and `~` mean nothing. It runs from the home folder, at most 10 seconds,
-when a provider first needs its token. Its first line of output is the token, kept
-in memory only, and shared by every provider and repository with the same command.
-It runs again after a server refuses the token (401), and after it failed, so
-signing in to the tool and pressing Reload is enough. When it gives no token, the
-provider's banner says why: `GitHub unavailable. No token from gh auth token: gh
-not found.` **Requirements** at the end of Menu → Providers lists each command's
-program, and whether it is installed.
+when a provider first needs its token, and at once when entered in the Menu (its
+row has no mark until it has run). Its first line of output is the token, kept in
+memory only, and shared by every provider and repository with the same command. It
+runs again after a server refuses the token (401). One that gave no token gives
+none again until Reload (Reload commit, `:reload`, `f`, or Rescan commit for
+Snyk), so a password manager asks once, not at every refresh: sign in to the tool,
+then Reload. The provider's banner says why there is no token, without what looks
+like a secret in the command's error output: `GitHub unavailable. No token from
+gh: not logged in. Sign in, then Reload.` **Requirements** at the end of Menu →
+Providers lists each command's program, and whether it is installed.
+
+A command can't ask anything: its input is closed, and one that waits for a
+password or a fingerprint runs out of time. On Windows, a `.cmd` or `.bat`
+program takes only plain arguments (letters, digits, `.`, `_` and `-`). Snyk
+gets its token as `SNYK_TOKEN`, so the build tools it starts to read a
+project's dependencies (Maven, Gradle) can read it too.
 
 ## Refresh and fetch
 

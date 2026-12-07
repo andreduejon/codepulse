@@ -1,9 +1,11 @@
 /**
  * Where a provider's token comes from: an environment variable (`GITHUB_TOKEN`), or a command whose output is the token
  * (`gh auth token`, `oc whoami --show-token`) where a company allows no personal tokens. A command runs once, its token
- * kept in memory only, and runs again after a server refused the token. Its settings live in each provider's section.
+ * kept in memory only, and runs again after a server refused the token. One that gave none runs again on Reload only:
+ * a password manager asks once, not at every refresh. Its settings live in each provider's section.
  */
 
+import { failureOf } from "./provider-failure";
 import type { Requirement, ToolCheck } from "./requirements";
 
 /** Menu → Providers' Token from: a variable, or a command. */
@@ -31,17 +33,23 @@ export const tokenSourceName = (settings: TokenSettings): string =>
   settings.tokenFrom === "command" ? (settings.tokenCommand?.trim() ?? "") : settings.tokenEnvVar;
 
 /**
- * Why a provider has no token, after its name: `Missing GITHUB_TOKEN.`, `No token from gh auth token.`, or with why
- * the command gave none: `No token from gh auth token: not logged in.`
+ * Why a provider has no token, after its name: `Missing GITHUB_TOKEN.`, or for a command its program (the whole command
+ * is in the Menu) and why it gave none, then what to do: `No token from gh: not logged in. Sign in, then Reload.`
  */
 export function missingTokenText(provider: string, settings: TokenSettings, failure?: string | null): string {
   if (settings.tokenFrom !== "command") return `${provider} unavailable. Missing ${settings.tokenEnvVar}.`;
   const command = settings.tokenCommand?.trim();
   if (!command) return `${provider} unavailable. No token command.`;
+  const program = tokenProgramOf(command) ?? command;
+  if (failure === PROGRAM_NOT_FOUND)
+    return `${provider} unavailable. No token from ${program}: ${PROGRAM_NOT_FOUND}. Install it, or change Token from.`;
   return failure
-    ? `${provider} unavailable. No token from ${command}: ${failure}.`
-    : `${provider} unavailable. No token from ${command}.`;
+    ? `${provider} unavailable. No token from ${program}: ${failure}. Sign in, then Reload.`
+    : `${provider} unavailable. No token from ${program}.`;
 }
+
+/** Why a command gave no token when its program isn't installed: as Requirements says it. */
+export const PROGRAM_NOT_FOUND = "not on PATH";
 
 /**
  * A command as typed, as a program and its arguments: split at spaces, quotes (`"` or `'`) keep spaces in one argument,
@@ -78,14 +86,36 @@ export function splitCommand(command: string): string[] | null {
 export interface TokenPort {
   /** Whether a token is set up: the variable set, or a command entered (it doesn't run: a failed one runs again). */
   isSet: (settings: TokenSettings) => boolean;
-  /** The token: the variable's value, or the command's output (run once, then kept in memory). Null without one. */
+  /**
+   * The token: the variable's value, or the command's output (run once, then kept in memory). Null without one: a
+   * command that gave none gives none again, without running, until `retry`.
+   */
   get: (settings: TokenSettings) => Promise<string | null>;
   /** Why the command gave no token the last time it ran (`not logged in`); null when it gave one or hasn't run. */
   failure: (settings: TokenSettings) => string | null;
+  /** Whether the command has run, and gave a token or why not: a variable has nothing to run. */
+  ran: (settings: TokenSettings) => boolean;
   /** A server refused the token: a command runs again on the next `get`, a variable is read again anyway. */
   refused: (settings: TokenSettings) => void;
+  /** An explicit Reload: a command that gave no token runs again on the next `get` (signed in since). */
+  retry: (settings: TokenSettings) => void;
+  /** Calls `listener` whenever a command's answer changes (ran, refused, retried). Returns how to stop. */
+  subscribe: (listener: () => void) => () => void;
   /** Whether a command's program is on this machine, and its version when it says one (`gh 2.63.0`). */
   checkProgram: (program: string) => Promise<ToolCheck>;
+}
+
+/**
+ * A request made with a provider's token: when its server refuses the token (a log after the token expired), a
+ * command's token is forgotten, so the next request runs the command again. The request's error goes on as it was.
+ */
+export async function refusingToken<T>(tokens: TokenPort, settings: TokenSettings, request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } catch (error) {
+    if (failureOf(error) === "auth") tokens.refused(settings);
+    throw error;
+  }
 }
 
 /** The longest token command the settings file takes. */

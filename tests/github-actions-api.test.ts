@@ -24,6 +24,7 @@ import {
 } from "../src/core/github/commit-data";
 import { isTrustedGitHubHost, normalizeGitHubHost, parseGitHubRemote } from "../src/core/github/host";
 import type { GitHubApiJob } from "../src/core/github/types";
+import { failureOf } from "../src/core/provider-failure";
 
 // ── parseGitHubRemote ─────────────────────────────────────────────────────
 
@@ -1072,6 +1073,8 @@ describe("fetchJobLog", () => {
   it("throws the reason for a failed request instead of looking empty", async () => {
     mockFetch(mock(async () => new Response(null, { status: 401 })));
     await expect(fetchJobLog(TEST_REPO, TEST_TOKEN, 7)).rejects.toThrow(GITHUB_BANNER.tokenExpired);
+    // A refused token says so, as on the runs: the service forgets a command's token.
+    expect(failureOf(await fetchJobLog(TEST_REPO, TEST_TOKEN, 7).catch(error => error))).toBe("auth");
     mockFetch(mock(async () => new Response(null, { status: 403, headers: { "x-ratelimit-remaining": "0" } })));
     await expect(fetchJobLog(TEST_REPO, TEST_TOKEN, 7)).rejects.toThrow(GITHUB_BANNER.rateLimit);
     mockFetch(mock(async () => new Response(null, { status: 404 })));

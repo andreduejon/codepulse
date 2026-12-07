@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { missingTokenText, splitCommand, tokenCommandOf, tokenCommandRequirements, tokenSourceName } from "./token";
+import { fixedTokens } from "../testing/tokens";
+import { ProviderAuthError } from "./provider-failure";
+import {
+  missingTokenText,
+  refusingToken,
+  splitCommand,
+  tokenCommandOf,
+  tokenCommandRequirements,
+  tokenSourceName,
+} from "./token";
 
 describe("a token from a command", () => {
   test("a command is a program and its arguments: quotes keep spaces, nothing else is special", () => {
@@ -29,17 +38,22 @@ describe("a token from a command", () => {
     expect(tokenCommandOf({ tokenEnvVar: "GITHUB_TOKEN", tokenFrom: "command", tokenCommand: " " })).toBeNull();
   });
 
-  test("a missing token names its variable, or its command and why it gave none", () => {
+  test("a missing token names its variable, or its command's program, why it gave none and what to do", () => {
     const variable = { tokenEnvVar: "GITHUB_TOKEN" };
     const command = { tokenEnvVar: "GITHUB_TOKEN", tokenFrom: "command" as const, tokenCommand: "gh auth token" };
     expect(tokenSourceName(variable)).toBe("GITHUB_TOKEN");
     expect(tokenSourceName(command)).toBe("gh auth token");
     expect(missingTokenText("GitHub", variable)).toBe("GitHub unavailable. Missing GITHUB_TOKEN.");
-    expect(missingTokenText("GitHub", command)).toBe("GitHub unavailable. No token from gh auth token.");
+    // The program only: the whole command is in the Menu, and a long one would take the banner's lines.
+    expect(missingTokenText("GitHub", command)).toBe("GitHub unavailable. No token from gh.");
     expect(missingTokenText("GitHub", command, "not logged in")).toBe(
-      "GitHub unavailable. No token from gh auth token: not logged in.",
+      "GitHub unavailable. No token from gh: not logged in. Sign in, then Reload.",
     );
     expect(missingTokenText("GitHub", { ...command, tokenCommand: "" })).toBe("GitHub unavailable. No token command.");
+    // Not installed: signing in wouldn't help.
+    expect(missingTokenText("GitHub", command, "not on PATH")).toBe(
+      "GitHub unavailable. No token from gh: not on PATH. Install it, or change Token from.",
+    );
   });
 });
 
@@ -74,5 +88,18 @@ describe("what token commands need", () => {
     ]);
     await needs[1]?.check();
     expect(checked).toEqual(["oc"]);
+  });
+});
+
+describe("a request with a provider's token", () => {
+  test("refused, it forgets a command's token and fails as it did; any other failure forgets nothing", async () => {
+    const tokens = fixedTokens();
+    const settings = { tokenEnvVar: "GITHUB_TOKEN", tokenFrom: "command" as const, tokenCommand: "gh auth token" };
+    expect(await refusingToken(tokens, settings, Promise.resolve("log"))).toBe("log");
+    const refused = new ProviderAuthError("Token expired");
+    await expect(refusingToken(tokens, settings, Promise.reject(refused))).rejects.toBe(refused);
+    expect(tokens.refusals).toEqual([settings]);
+    await expect(refusingToken(tokens, settings, Promise.reject(new Error("offline")))).rejects.toThrow("offline");
+    expect(tokens.refusals).toHaveLength(1);
   });
 });

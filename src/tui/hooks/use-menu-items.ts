@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js";
-import { createEffect, createMemo, createSignal, on } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import type { Requirement, ToolCheck } from "../../core/requirements";
@@ -27,6 +27,7 @@ import { useSettings } from "../context/settings";
 import { useAppState } from "../context/state";
 import { useSystem } from "../context/system";
 import type { Theme } from "../context/theme";
+import type { TokenChecks } from "../providers/shared/menu-rows";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
 
@@ -132,6 +133,24 @@ export interface MenuItemsResult {
 export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   /** The browser and the environment, through the app's system port. */
   const system = useSystem();
+  /**
+   * The tokens as the Menu reads them: a command's mark changes as it runs, while the Menu is open. Each read tracks
+   * the store's changes (it isn't reactive itself).
+   */
+  const [tokenAnswers, setTokenAnswers] = createSignal(0);
+  onCleanup(system.tokens.subscribe(() => setTokenAnswers(count => count + 1)));
+  const tracked =
+    <T>(read: (settings: TokenSettings) => T) =>
+    (settings: TokenSettings): T => {
+      tokenAnswers();
+      return read(settings);
+    };
+  const tokens: TokenChecks = {
+    isSet: tracked(system.tokens.isSet),
+    failure: tracked(system.tokens.failure),
+    ran: tracked(system.tokens.ran),
+    check: settings => void system.tokens.get(settings),
+  };
   /** The tracked paths, for what the repository's projects need. */
   const git = useGit();
   /** Each provider's adapters, which check the tools it needs. */
@@ -494,7 +513,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
             persistFullConfig({ providers: { [definition.key]: changes as ProviderSection } });
           },
           lastRefresh: () => providerRefreshLabel(definition.id),
-          tokens: system.tokens,
+          tokens,
           state,
         });
         return own;

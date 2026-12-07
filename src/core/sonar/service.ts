@@ -761,7 +761,11 @@ export function createSonarService(ports: SonarServicePorts) {
 
   const runInitialFetch = async ({ signal, shas, showStatus, retry, epoch }: ProviderFetchArgs) => {
     if (authFrozen && !retry) return;
-    if (retry) authFrozen = false;
+    if (retry) {
+      authFrozen = false;
+      // Reload: a command that gave no token runs again (signed in since).
+      ports.token.retry(ports.config());
+    }
     if (showStatus) app.setStatus(providerLoading());
     const window = shas ?? collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
     const repoPath = app.repoPath();
@@ -774,7 +778,11 @@ export function createSonarService(ports: SonarServicePorts) {
 
   const runRefresh = async ({ signal, showStatus, retry, epoch }: ProviderFetchArgs) => {
     if (authFrozen && !retry) return;
-    if (retry) authFrozen = false;
+    if (retry) {
+      authFrozen = false;
+      // Reload: a command that gave no token runs again (signed in since).
+      ports.token.retry(ports.config());
+    }
     if (showStatus) app.setStatus(providerLoading());
     const repoPath = app.repoPath();
     if (!lifecycle().isCurrent(epoch, repoPath)) return;

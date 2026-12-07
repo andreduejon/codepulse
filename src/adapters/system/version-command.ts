@@ -11,7 +11,7 @@ import { batchCommand, isBatch, NODE_TOOLS, nodeToolCommand } from "./launch";
 
 const TIMEOUT_MS = 10_000;
 /** How long its output may go on after it ended (a child still holding the pipes): then what was read is the answer. */
-const OUTPUT_GRACE_MS = 1_000;
+export const OUTPUT_GRACE_MS = 1_000;
 
 export interface VersionResult {
   exitCode: number;
@@ -28,7 +28,7 @@ export interface VersionCommandOptions {
 }
 
 /** A pipe read as it comes: what was read so far stays readable when the reading is given up. */
-function collect(stream: ReadableStream<Uint8Array> | null | undefined) {
+export function collect(stream: ReadableStream<Uint8Array> | null | undefined) {
   let text = "";
   const reader = stream?.getReader();
   const decoder = new TextDecoder();
@@ -44,7 +44,7 @@ function collect(stream: ReadableStream<Uint8Array> | null | undefined) {
 }
 
 /** Stops the command and what it started: its process group on POSIX, its tree on Windows. */
-function killTree(pid: number | undefined, platform: NodeJS.Platform): void {
+export function killTree(pid: number | undefined, platform: NodeJS.Platform): void {
   if (!pid || !Number.isSafeInteger(pid) || pid < 1) return;
   try {
     if (platform === "win32")

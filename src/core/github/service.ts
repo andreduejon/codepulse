@@ -6,7 +6,7 @@ import type { ProviderCacheLimit } from "../provider-settings";
 import { providerError, providerIdle, providerLoading, providerUnavailable } from "../provider-status";
 import { collectRunningSHAs, collectTopSHAs } from "../sha-selection";
 import { jobsSettled } from "../status";
-import type { TokenPort } from "../token";
+import { refusingToken, type TokenPort } from "../token";
 import { GITHUB_BANNER } from "./banner";
 import { buildCommitDataMap, buildGraphBadges, GQL_BATCH_SIZE } from "./commit-data";
 import { type GitHubCacheEntry, isTerminalGitHubRun, mergeGitHubEntry, mergeGitHubRuns } from "./merge";
@@ -417,7 +417,11 @@ export function createGitHubService(ports: GitHubServicePorts) {
 
   const runInitialFetch = async ({ signal, shas, showStatus, retry, epoch }: ProviderFetchArgs) => {
     if (authFrozen && !retry) return;
-    if (retry) authFrozen = false;
+    if (retry) {
+      authFrozen = false;
+      // Reload: a command that gave no token runs again (signed in since).
+      ports.token.retry(ports.config());
+    }
     const allSHAs = shas ?? collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
     const repoPath = app.repoPath();
     await hydrateCachedCandidates(repoPath, allSHAs, epoch, true);
@@ -454,7 +458,11 @@ export function createGitHubService(ports: GitHubServicePorts) {
   const runRefresh = async ({ signal, retry, epoch }: ProviderFetchArgs) => {
     const repoPath = app.repoPath();
     if (authFrozen && !retry) return;
-    if (retry) authFrozen = false;
+    if (retry) {
+      authFrozen = false;
+      // Reload: a command that gave no token runs again (signed in since).
+      ports.token.retry(ports.config());
+    }
     lifecycle().noteRefreshSettled();
     // The runs still running (its own badges: on the dashboard, the shown view's are none), and the newest commits,
     // where a workflow may have started since (a deploy, a re-run): one query for both.
@@ -617,7 +625,11 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const token = await ports.token.get(ports.config());
     if (!lifecycle().isCurrent(epoch, repoPath)) return "";
     if (!repo || !token) throw new Error(token ? GITHUB_BANNER.noRemote : missingToken());
-    const log = await lifecycle().runRequest(signal => ports.api.fetchJobLog(repo, token, jobId, signal), signal);
+    const log = await refusingToken(
+      ports.token,
+      ports.config(),
+      lifecycle().runRequest(signal => ports.api.fetchJobLog(repo, token, jobId, signal), signal),
+    );
     if (!lifecycle().isCurrent(epoch, repoPath)) return "";
     if (isTerminalGitHubRun(run) && log && lifecycle().isCurrent(epoch, repoPath))
       await disk.writeLog(repoPath, run.headSha, key, log).catch(() => {});

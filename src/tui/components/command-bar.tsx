@@ -129,8 +129,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     const total = dashboard.totalCount();
     return `${shown === total ? total : `${shown} / ${total}`} ${total === 1 ? "event" : "events"}`;
   };
-  /** The Dashboard's filter badge: `filter`, or `filter · github fail` (cut) while it filters. */
-  const dashboardFilterLabel = () => filterBadgeLabel("filter", props.dashboard?.filter() ?? "").trim();
+  /** The Dashboard's filter badge in full: `filter`, or `filter · github fail` (cut) while it filters. */
+  const fullFilterLabel = () => filterBadgeLabel("filter", props.dashboard?.filter() ?? "").trim();
+  /** The filter badge as shown: only `filter` where its term would take the current project's room (its tooltip has it). */
+  const dashboardFilterLabel = () => (filterShort() ? "filter" : fullFilterLabel());
   // Each label, its padding and the gap after it.
   const badgesWidth = (labels: readonly string[]) => labels.reduce((width, label) => width + label.length + 3, -1);
   const wide = createMemo(() => {
@@ -178,6 +180,22 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const countWidth = () => (dashboardShown() ? eventCountText().length : countText().length) + 2;
   /** The Dashboard's filter badge before the count, and the column between them. */
   const filterWidth = () => (dashboardShown() ? cellWidth(dashboardFilterLabel()) + 3 : 0);
+  /** The same, with its term: what it would take whole. */
+  const fullFilterWidth = () => (dashboardShown() ? cellWidth(fullFilterLabel()) + 3 : 0);
+  /** The current project's badge, and room for a hidden count either side (`◂1`, `2▸`). */
+  const currentProjectRoom = () => {
+    const current = projectBadges().find(repo => isSameRepo(repo.path, props.currentRepo));
+    return (current ? cellWidth(repoDisplayName(current)) + 2 : 0) + 10;
+  };
+  /**
+   * On the project row, the filter's term gives way first: with it whole, the projects would have less room than the
+   * current one's name, so the badge reads `filter` (the term in its tooltip, and in the bar while it is typed).
+   */
+  const filterShort = () => {
+    if (!dashboardShown() || filterBesideModes() || !props.dashboard?.filter()) return false;
+    const count = countBesideModes() ? 0 : countWidth() + 1;
+    return contentWidth() - (sourceBadgesWidth() + count + fullFilterWidth()) - 2 < currentProjectRoom();
+  };
   /**
    * In the narrow layout, the count goes up beside the modes (the Dashboard's providers), right-aligned, when it fits
    * there: it counts what those filters show, and stays in one place between Git and the Dashboard. Its row is left to
@@ -186,7 +204,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const countBesideModes = () => !wide() && besideModes() >= countWidth();
   /** The Dashboard's filter goes up with the count when both fit there; else it stays before the provider badges' end. */
   const filterBesideModes = () =>
-    dashboardShown() && countBesideModes() && besideModes() >= countWidth() + filterWidth();
+    dashboardShown() && countBesideModes() && besideModes() >= countWidth() + fullFilterWidth();
   /** What the branch badges and the count may take of the row: what they need, at most 45%. */
   const rightBudget = () => Math.floor(contentWidth() * 0.45);
   /**
@@ -246,7 +264,8 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       mouseEnabled={props.mouseEnabled}
       onHover={hoverBadges(
         () => hiddenProjects(badgeProps.direction),
-        () => Math.min(dimensions().width - 4, Math.max(projectRoom(), 30)),
+        // As wide as the screen holds (its frame and padding, 6): side by side in the row's order, not one a line.
+        () => dimensions().width - 6,
         () => (badgeProps.direction === -1 ? "click to show the previous project" : "click to show the next project"),
       )}
       onClick={() =>
@@ -291,7 +310,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         mouseEnabled={props.mouseEnabled}
         onClick={() => props.onSelectMode?.("search")}
         onHover={
-          filter().length > 10
+          filter().length > 10 || filterShort()
             ? hoverBadges(
                 () => [{ name: `filter · ${filter()}`, dimmed: true, fg: selected() ? t().accent : undefined }],
                 () => dimensions().width - 4,

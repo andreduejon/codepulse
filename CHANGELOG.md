@@ -11,8 +11,9 @@ All notable changes to this project will be documented in this file.
   (`github fail`, `payments`, `bf08113`), in any case. Enter applies it, and
   Esc clears it. A `filter` badge before the event count opens it too, and
   reads `filter · github fail` while it filters, with the count
-  `17 / 58 events`. It goes with any mode, as the provider badges do. The
-  graph's search stays as it was.
+  `17 / 58 events`. It goes with any mode, as the provider badges do. Where
+  its term would take the current project's room, it reads only `filter`,
+  the term in its tooltip. The graph's search stays as it was.
 
 - A stale Snyk scan shows its age in the warning colour, in the Snyk view's
   Last scan and on the Dashboard: new vulnerabilities may have been published
@@ -25,9 +26,10 @@ All notable changes to this project will be documented in this file.
   (`--user` for one of several accounts), `oc whoami --show-token`, or a
   password manager's command line, for a company that allows no personal
   tokens. The command runs without a shell, once, when the token is first
-  needed, and again after a server refuses it. Its token stays in memory
-  only. A banner says why a command gave none, and Requirements lists each
-  command's program.
+  needed or entered, and again after a server refuses it. One that gave no
+  token runs again only on Reload, so a password manager asks once. Its
+  token stays in memory only. A banner says why a command gave none and
+  what to do, and Requirements lists each command's program.
 - A value Menu → Providers shows cut, such as a long token command, server
   address, Jenkins job or Sonar project, shows in full in a tooltip under the
   mouse.
@@ -36,6 +38,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- The tooltip of the hidden projects' count (`◂2`, `3▸`) shows them side by
+  side in the row's order, as wide as the screen holds. Long names were one
+  per line.
 - `/` on the Dashboard did nothing, so the letters typed next ran keys: `p`
   changed the saved mode, `m` opened the Menu.
 - shift+tab moves to the previous view. It moved to the next, as tab does.
