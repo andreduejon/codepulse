@@ -51,6 +51,8 @@ export interface AppLayoutProps {
     /** The themes, and the views turned on, by name. */
     choices: () => { themes: SetupChoice[]; startViews: SetupChoice[] };
     openFromApp: () => void;
+    /** Shows a theme while the cursor is on it, without saving it. */
+    previewTheme: (id: string) => void;
     onSave: (values: GuidedSetupValues) => void;
     onClose: () => void;
   };
@@ -124,6 +126,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
             preferences={props.setup.preferences()}
             themes={props.setup.choices().themes}
             startViews={props.setup.choices().startViews}
+            previewTheme={props.setup.previewTheme}
             firstRun={props.setup.open()?.firstRun ?? false}
             onSave={props.setup.onSave}
             onClose={props.setup.onClose}

@@ -1,6 +1,17 @@
-import { MouseButton, type MouseEvent } from "@opentui/core";
+import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
-import { createMemo, createSignal, For, type JSX, Match, Show, Switch } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  Match,
+  onCleanup,
+  Show,
+  Switch,
+  untrack,
+} from "solid-js";
 import packageJson from "../../../package.json";
 import { type KnownRepoInfo, REPO_METADATA_MAX_LENGTH } from "../../core/settings/config";
 import { appNameSuggestions, groupSuggestions, type Suggestion } from "../../core/settings/suggestions";
@@ -14,6 +25,8 @@ import {
 } from "../constants";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
+import { scrollElementIntoView } from "../utils/scroll";
+import { truncateCells } from "../utils/terminal-text";
 import { DropdownField } from "./dropdown-field";
 import { useHoverTip } from "./hover-tip";
 import { KeyHint, KeyHintSeparator } from "./key-hint";
@@ -38,12 +51,18 @@ export interface GuidedSetupValues {
   group: string;
   appName: string;
   preferences: SetupPreferences;
+  /** Those that differ from what the setup opened with: the app's own show the theme under the cursor meanwhile. */
+  changed: Partial<SetupPreferences>;
 }
 
 /** A value to pick by its name: a colour theme, a view to start in. */
 export interface SetupChoice {
   id: string;
   name: string;
+  /** A theme's accent, its swatch in the list. */
+  accent?: string;
+  /** A theme from the settings file, listed apart under Custom. */
+  custom?: boolean;
 }
 
 export interface GuidedSetupProps {
@@ -55,6 +74,8 @@ export interface GuidedSetupProps {
   saved: { group?: string; appName?: string };
   preferences: SetupPreferences;
   themes: readonly SetupChoice[];
+  /** Draws the app in a theme, for a look before it is picked: the setup puts back the one it started with as it closes. */
+  previewTheme?: (id: string) => void;
   /** The views turned on: Git, the Dashboard, each provider's. */
   startViews: readonly SetupChoice[];
   /** Opened by itself, on a repository codepulse has no settings for. */
@@ -65,7 +86,7 @@ export interface GuidedSetupProps {
 }
 
 /** The steps, in order, as the Menu's Repository tab. Each provider's comes later, before Save. */
-const STEPS = ["Repository", "Preferences", "Save"] as const;
+const STEPS = ["Repository", "Theme", "Preferences", "Save"] as const;
 type Step = (typeof STEPS)[number];
 
 /** A row of a step, as the Menu's: what the banner says of it, and how Enter changes it. */
@@ -82,14 +103,8 @@ type SetupRow =
       suggestions: () => Suggestion[];
       explanation: string;
     }
-  | {
-      kind: "select";
-      label: string;
-      choices: () => readonly SetupChoice[];
-      value: () => string;
-      set: (id: string) => void;
-      explanation: string;
-    }
+  /** A colour theme, shown as the cursor reaches it, picked with Enter. */
+  | { kind: "theme"; id: string; label: string; accent?: string; explanation: string }
   | {
       kind: "cycle";
       label: string;
@@ -105,6 +120,8 @@ type SelectableRow = Exclude<SetupRow, { kind: "header" }>;
 const VALUE_WIDTH = 35;
 /** A row's room: the card less its frame and padding, and the row's. */
 const ROW_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
+/** The themes' list: the rest scroll. */
+const THEME_LIST_HEIGHT = 12;
 /** The rows the logo needs above the banner: hidden below, as the cache screen's is. */
 const LOGO_MIN_HEIGHT = 38;
 
@@ -136,7 +153,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [hoveredStep, setHoveredStep] = createSignal<Step | null>(null);
   const [group, setGroup] = createSignal(props.saved.group ?? "");
   const [appName, setAppName] = createSignal(props.saved.appName ?? "");
-  const [preferences, setPreferences] = createSignal<SetupPreferences>({ ...props.preferences });
+  /** The preferences as the setup opened: the app's own change with a theme shown, and Save compares with these. */
+  const opened: SetupPreferences = untrack(() => ({ ...props.preferences }));
+  const [preferences, setPreferences] = createSignal<SetupPreferences>({ ...opened });
   const prefer = <Key extends keyof SetupPreferences>(key: Key, value: SetupPreferences[Key]) =>
     setPreferences(current => ({ ...current, [key]: value }));
 
@@ -178,14 +197,6 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
   const preferenceRows: SetupRow[] = [
     { kind: "header", label: "Preferences" },
-    {
-      kind: "select",
-      label: "Color theme",
-      choices: () => props.themes,
-      value: () => preferences().theme,
-      set: id => prefer("theme", id),
-      explanation: "The colours of codepulse in this repository.",
-    },
     {
       kind: "cycle",
       label: "Start in",
@@ -244,18 +255,39 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       label: "Tooltip delay",
       options: Object.keys(TOOLTIP_DELAY_MS),
       value: () => tooltipDelayLabel(preferences().tooltipDelayMs),
-      set: value => prefer("tooltipDelayMs", TOOLTIP_DELAY_MS[value] ?? props.preferences.tooltipDelayMs),
+      set: value => prefer("tooltipDelayMs", TOOLTIP_DELAY_MS[value] ?? opened.tooltipDelayMs),
       explanation: "How long the mouse rests before a tooltip opens.",
     },
   ];
 
-  const rows = () => (step() === "Repository" ? repositoryRows : step() === "Preferences" ? preferenceRows : []);
+  const themeRow = (choice: SetupChoice): SetupRow => ({
+    kind: "theme",
+    id: choice.id,
+    label: choice.name,
+    accent: choice.accent,
+    explanation: "Each theme shows as the cursor reaches it. Enter picks it for this repository.",
+  });
+  const custom = props.themes.filter(choice => choice.custom);
+  const themeRows: SetupRow[] = [
+    { kind: "header", label: "Predefined" },
+    ...props.themes.filter(choice => !choice.custom).map(themeRow),
+    ...(custom.length > 0 ? [{ kind: "header" as const, label: "Custom" }, ...custom.map(themeRow)] : []),
+  ];
+
+  const rows = () =>
+    step() === "Repository"
+      ? repositoryRows
+      : step() === "Theme"
+        ? themeRows
+        : step() === "Preferences"
+          ? preferenceRows
+          : [];
   const selectable = () => rows().filter((row): row is SelectableRow => row.kind !== "header");
   const selected = () => selectable()[cursor()];
 
   /** What Save changes: each value that differs from what this repository has, as before → after. */
   const changes = createMemo(() => {
-    const before = props.preferences;
+    const before = opened;
     const after = preferences();
     const all = [
       { label: "Group", before: props.saved.group?.trim() || "none", after: group().trim() || "none" },
@@ -291,19 +323,44 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
   const goTo = (next: Step) => {
     setEditing(false);
-    setCursor(0);
     setStep(next);
+    // The themes open on the one picked.
+    const picked = selectable().findIndex(row => row.kind === "theme" && row.id === preferences().theme);
+    setCursor(Math.max(0, picked));
   };
+
+  // The app in the theme under the cursor while the themes are open, else in the one picked. Closing, the setup puts
+  // back the theme it started with: Save's settings bring the picked one back, Esc leaves it as it was.
+  createEffect(() => {
+    const row = selected();
+    props.previewTheme?.(row?.kind === "theme" ? row.id : preferences().theme);
+  });
+  onCleanup(() => props.previewTheme?.(opened.theme));
+
+  let themeList: ScrollBoxRenderable | undefined;
+  const rowRefs = new Map<SetupRow, Renderable>();
+  createEffect(() => {
+    const row = selected();
+    const el = row && rowRefs.get(row);
+    if (step() === "Theme" && themeList && el) scrollElementIntoView(themeList, el);
+  });
   const moveStep = (by: number) => {
     const at = STEPS.indexOf(step()) + by;
     if (at >= 0 && at < STEPS.length) goTo(STEPS[at]);
   };
-  const save = () => props.onSave({ group: group().trim(), appName: appName().trim(), preferences: preferences() });
+  const save = () => {
+    const after = preferences();
+    const changed = Object.fromEntries(
+      Object.entries(after).filter(([key, value]) => opened[key as keyof SetupPreferences] !== value),
+    ) as Partial<SetupPreferences>;
+    props.onSave({ group: group().trim(), appName: appName().trim(), preferences: after, changed });
+  };
 
   /** Enter on a row: a label or a theme opens its field, a value cycles, a switch flips. Information stays. */
   const activate = (row: SelectableRow | undefined) => {
     if (!row) return;
-    if (row.kind === "text" || row.kind === "select") setEditing(true);
+    if (row.kind === "text") setEditing(true);
+    else if (row.kind === "theme") prefer("theme", row.id);
     else if (row.kind === "cycle") row.set(nextOption(row.options, row.value()));
     else if (row.kind === "toggle") row.set(!row.value());
   };
@@ -335,7 +392,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** The banner above the card: what the row with the keyboard is for, or what Save does. */
   const banner = () => {
     const row = selected();
-    if (step() !== "Save" && row) return { title: row.label, message: row.explanation };
+    if (step() !== "Save" && row)
+      return { title: row.kind === "theme" ? "Color theme" : row.label, message: row.explanation };
     return {
       title: "Save",
       message: props.firstRun
@@ -347,7 +405,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const footer = (): { key: string; desc: string; run?: () => void }[] => {
     if (editing()) {
       const row = selected();
-      const listed = row?.kind === "select" || (row?.kind === "text" && row.suggestions().length > 0);
+      const listed = row?.kind === "text" && row.suggestions().length > 0;
       return [
         { key: "enter", desc: " confirm" },
         ...(listed ? [{ key: "↓", desc: " suggestions" }] : []),
@@ -365,11 +423,13 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     if (step() === "Save") return [{ key: "enter", desc: " save", run: save }, ...steps, back];
     const row = selected();
     const enter =
-      row?.kind === "text" || row?.kind === "select"
+      row?.kind === "text"
         ? [{ key: "enter", desc: " edit", run: () => activate(row) }]
         : row?.kind === "cycle" || row?.kind === "toggle"
           ? [{ key: "enter", desc: " change", run: () => activate(row) }]
-          : [];
+          : row?.kind === "theme"
+            ? [{ key: "enter", desc: " pick", run: () => activate(row) }]
+            : [];
     return [...steps, ...enter, back];
   };
 
@@ -413,9 +473,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           ? [row.value(), ROW_WIDTH]
           : row.kind === "text"
             ? [row.value(), VALUE_WIDTH]
-            : row.kind === "select"
-              ? [nameOf(row.choices(), row.value()), VALUE_WIDTH]
-              : ["", VALUE_WIDTH];
+            : ["", VALUE_WIDTH];
       return !edited() && value.length > room ? value : null;
     };
     const labelColor = () => (isSelected() ? t().accent : t().foreground);
@@ -423,6 +481,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       // biome-ignore lint/a11y/noStaticElementInteractions: ↑/↓ and Enter do the same from the keyboard.
       // biome-ignore lint/a11y/useKeyWithMouseEvents: ↑/↓ and Enter do the same from the keyboard.
       <box
+        ref={(el: Renderable) => rowRefs.set(row, el)}
         flexDirection="row"
         height={1}
         paddingX={4}
@@ -465,37 +524,26 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
               </text>
             )}
           </Match>
-          <Match when={edited() && (row.kind === "text" || row.kind === "select") && row}>
-            {field => {
-              const entry = field() as Extract<SetupRow, { kind: "text" | "select" }>;
-              const choices = () => (entry.kind === "select" ? entry.choices() : []);
-              return (
-                <>
-                  <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().accent}>
-                    {entry.label}
-                  </text>
-                  <DropdownField
-                    select={entry.kind === "select"}
-                    initial={entry.kind === "select" ? nameOf(choices(), entry.value()) : entry.value()}
-                    placeholder={entry.kind === "text" ? entry.placeholder : ""}
-                    maxLength={REPO_METADATA_MAX_LENGTH}
-                    width={VALUE_WIDTH}
-                    suggestions={
-                      entry.kind === "select"
-                        ? choices().map(choice => ({ value: choice.name, note: "" }))
-                        : entry.suggestions()
-                    }
-                    onSubmit={value => {
-                      if (entry.kind === "select")
-                        entry.set(choices().find(choice => choice.name === value)?.id ?? entry.value());
-                      else entry.set(value.trim());
-                      setEditing(false);
-                    }}
-                    onCancel={() => setEditing(false)}
-                  />
-                </>
-              );
-            }}
+          <Match when={edited() && row.kind === "text" && row}>
+            {field => (
+              <>
+                <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().accent}>
+                  {field().label}
+                </text>
+                <DropdownField
+                  initial={field().value()}
+                  placeholder={field().placeholder}
+                  maxLength={REPO_METADATA_MAX_LENGTH}
+                  width={VALUE_WIDTH}
+                  suggestions={field().suggestions()}
+                  onSubmit={value => {
+                    field().set(value.trim());
+                    setEditing(false);
+                  }}
+                  onCancel={() => setEditing(false)}
+                />
+              </>
+            )}
           </Match>
           <Match when={row.kind === "text" && row}>
             {text =>
@@ -509,14 +557,30 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
               )
             }
           </Match>
-          <Match when={row.kind === "select" && row}>
-            {select =>
-              columns(
-                select().label,
-                labelColor,
-                valueText(() => nameOf(select().choices(), select().value())),
-              )
-            }
+          <Match when={row.kind === "theme" && row}>
+            {theme => {
+              const picked = () => preferences().theme === theme().id;
+              const lit = () => isSelected() || hovered() === row;
+              return (
+                <>
+                  <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
+                    {theme().label}
+                  </text>
+                  {/* As the theme dialog's: the picked one ✓ in its accent, the one under the cursor a swatch of it. */}
+                  <text selectable={false} flexShrink={0} wrapMode="none" fg={theme().accent ?? t().accent}>
+                    {"  "}
+                    <span
+                      style={{
+                        fg: picked() ? t().background : undefined,
+                        bg: picked() ? (theme().accent ?? t().accent) : undefined,
+                      }}
+                    >
+                      {picked() ? "✓" : lit() ? "█" : " "}
+                    </span>
+                  </text>
+                </>
+              );
+            }}
           </Match>
           <Match when={row.kind === "cycle" && row}>
             {cycle =>
@@ -603,7 +667,20 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           </box>
           <box height={1} />
 
-          <For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>
+          <Show when={step() === "Theme"} fallback={<For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>}>
+            {/* More themes than the card holds: they scroll, the cursor's in view. */}
+            <scrollbox
+              ref={themeList}
+              height={THEME_LIST_HEIGHT}
+              scrollY
+              scrollX={false}
+              verticalScrollbarOptions={{ visible: false }}
+            >
+              <box flexDirection="column">
+                <For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>
+              </box>
+            </scrollbox>
+          </Show>
 
           <Show when={step() === "Save"}>
             <box paddingX={4}>
@@ -629,8 +706,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                     </text>
                     <box width={VALUE_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
                       <text wrapMode="none" fg={t().foregroundMuted}>
-                        {`${clipLeft(change.before, 14)}  →  `}
-                        <span style={{ fg: t().foreground }}>{clipLeft(change.after, VALUE_WIDTH - 19)}</span>
+                        {`${truncateCells(change.before, 14)}  →  `}
+                        <span style={{ fg: t().foreground }}>{truncateCells(change.after, VALUE_WIDTH - 19)}</span>
                       </text>
                     </box>
                   </box>

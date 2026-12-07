@@ -89,7 +89,7 @@ test("the remote and the folder are selected to be explained: Enter changes noth
     let frame = await waitForFrame(setup, "The folder this repository is read from");
     setup.mockInput.pressEnter();
     frame = await waitForFrame(setup, "The folder this repository");
-    expect(frame).toContain("tab Preferences · esc back");
+    expect(frame).toContain("tab Theme · esc back");
     expect(frame).not.toContain("enter confirm");
   } finally {
     await setup.dispose();
@@ -139,22 +139,44 @@ test("Enter takes what was typed when no suggestion is chosen", async () => {
   }
 });
 
-test("Preferences: a theme is picked from its list, a value cycles, a switch flips, and Save lists and writes them", async () => {
+test("Theme shows each theme under the cursor, Enter picks one, and Esc shows the one the setup opened with again", async () => {
+  const shown: string[] = [];
+  const { setup, onClose } = await open({ previewTheme: id => shown.push(id) });
+  try {
+    setup.mockInput.pressTab();
+    await waitForFrame(setup, "Predefined");
+    await eventually(() => expect(shown.at(-1)).toBe("original"));
+    await press(setup, "down");
+    await eventually(() => expect(shown.at(-1)).toBe("nord"));
+    setup.mockInput.pressEnter();
+    await eventually(() => expect(lineOf(setup.captureCharFrame(), "Nord")).toContain("✓"));
+    expect(lineOf(setup.captureCharFrame(), "Codepulse Original")).not.toContain("✓");
+    // Up again: Codepulse Original shows, Nord stays picked.
+    await press(setup, "up");
+    await eventually(() => expect(shown.at(-1)).toBe("original"));
+    setup.mockInput.pressTab();
+    await waitForFrame(setup, "Start in");
+    await eventually(() => expect(shown.at(-1)).toBe("nord"));
+    setup.mockInput.pressEscape();
+    await eventually(() => expect(onClose).toHaveBeenCalledTimes(1));
+    await setup.dispose();
+    expect(shown.at(-1)).toBe("original");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a theme picked, a value cycled and a switch flipped: Save lists and writes them", async () => {
   const { setup, onSave } = await open({ saved: { group: "shop" }, firstRun: false });
   try {
     setup.mockInput.pressTab();
-    await waitForFrame(setup, "Color theme");
-    // The theme's list opens with ↓, on the current one.
-    setup.mockInput.pressEnter();
-    await waitForFrame(setup, "enter confirm");
-    await press(setup, "down");
-    await waitForFrame(setup, "│ Nord");
+    await waitForFrame(setup, "Predefined");
     await press(setup, "down");
     setup.mockInput.pressEnter();
-    let frame = await waitForFrame(setup, "esc back");
-    expect(lineOf(frame, "Color theme")).toContain("Nord");
+    await eventually(() => expect(lineOf(setup.captureCharFrame(), "Nord")).toContain("✓"));
+    setup.mockInput.pressTab();
+    let frame = await waitForFrame(setup, "[Git]");
     // Start in cycles to the Dashboard, Show all branches flips off.
-    await press(setup, "down");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "[Dashboard]");
     await press(setup, "down", 2);
@@ -173,6 +195,7 @@ test("Preferences: a theme is picked from its list, a value cycles, a switch fli
       group: "shop",
       appName: "",
       preferences: { ...PREFERENCES, theme: "nord", startView: "dashboard", showAllBranches: false },
+      changed: { theme: "nord", startView: "dashboard", showAllBranches: false },
     });
   } finally {
     await setup.dispose();
@@ -257,22 +280,32 @@ test("a click on a value changes it and selects no text, and an edited row is on
   const { setup } = await open();
   try {
     setup.mockInput.pressTab();
+    await waitForFrame(setup, "Predefined");
+    setup.mockInput.pressTab();
     const frame = await waitForFrame(setup, "[Git]");
     const y = frame.split("\n").findLastIndex(line => line.includes("Start in"));
     const x = frame.split("\n")[y].indexOf("[Git]") + 1;
-    await setup.mockMouse.click(x, y);
+    // Start in is selected first: a click changes it.
     await setup.mockMouse.click(x, y);
     await waitForFrame(setup, "[Dashboard]");
     expect(setup.renderer.getSelection()).toBeNull();
-    // The theme's field, edited: its row, input and ▾ in the same colour.
-    setup.mockInput.pressArrow("up");
-    await settle();
+    // The group's field, edited: its row, input and ▾ in the same colour.
+    setup.mockInput.pressTab({ shift: true });
+    await waitForFrame(setup, "Predefined");
+    setup.mockInput.pressTab({ shift: true });
+    await waitForFrame(setup, "Labels");
+    await press(setup, "down", 2);
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "enter confirm");
-    const row = setup.captureSpans().lines.findLast(line => line.spans.some(span => span.text.includes("Color theme")));
+    const row = setup.captureSpans().lines.findLast(line =>
+      line.spans
+        .map(span => span.text)
+        .join("")
+        .includes("Enter group…"),
+    );
     const backgrounds = new Set(
       row?.spans
-        .filter(span => span.text.includes("▾") || span.text.includes("Codepulse"))
+        .filter(span => span.text.includes("▾") || span.text.includes("Group") || span.text.includes("Enter group"))
         .map(span => String(span.bg)),
     );
     expect(backgrounds.size).toBe(1);

@@ -11,7 +11,7 @@ import { resolvePorts } from "../context/ports";
 import { PortsProvider } from "../context/ports-provider";
 import { defaultProviderModules, ProviderModulesContext } from "../context/provider-modules";
 import { AppStateContext, createAppState } from "../context/state";
-import { ThemeContext } from "../context/theme";
+import { ThemeContext, themeNames } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
 import { graphLaneLimit } from "../graph/viewport";
 import { useAncestry } from "../hooks/use-ancestry";
@@ -133,7 +133,12 @@ export function AppContent(props: Readonly<AppContentProps>) {
   });
   /** The themes, and the views turned on, by name. */
   const setupChoices = (): { themes: SetupChoice[]; startViews: SetupChoice[] } => ({
-    themes: Object.entries(themeState.themes).map(([id, theme]) => ({ id, name: theme.name })),
+    themes: Object.entries(themeState.themes).map(([id, theme]) => ({
+      id,
+      name: theme.name,
+      accent: theme.accent,
+      custom: !themeNames.includes(id),
+    })),
     startViews: state.providers
       .getEnabledViews()
       .map(view => ({ id: view, name: state.providers.set.displayName(view) })),
@@ -141,12 +146,8 @@ export function AppContent(props: Readonly<AppContentProps>) {
   /** Writes what the setup changed and applies it, as Reload would. The first time, every default too. */
   const saveGuidedSetup = (values: GuidedSetupValues) => {
     const saved = settings.display();
-    const before = setupPreferences();
-    const after = values.preferences;
+    const { preferences: after, changed } = values;
     const repoPath = activeRepoPath();
-    const changed = Object.fromEntries(
-      Object.entries(after).filter(([key, value]) => before[key as keyof SetupPreferences] !== value),
-    ) as Partial<SetupPreferences>;
     settingsPort.write(
       {
         ...(values.group === (saved.group ?? "") ? {} : { group: values.group }),
@@ -449,6 +450,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
                       preferences: setupPreferences,
                       choices: setupChoices,
                       openFromApp: openGuidedSetup,
+                      previewTheme: themeState.setTheme,
                       onSave: saveGuidedSetup,
                       onClose: () => setGuidedSetup(null),
                     }}

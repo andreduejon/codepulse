@@ -258,8 +258,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     name: "guided-setup",
     covers:
       "the guided setup on a repository codepulse doesn't know: the Repository step (the remote and folder explained, " +
-      "the group's list of what other repositories use), the Preferences step (a theme picked from its list, a " +
-      "switch flipped), the Save step's changes, and the Menu showing them saved",
+      "the group's list of what other repositories use), the Theme step (Nord shown under the cursor and picked), the " +
+      "Preferences step (a switch flipped), the Save step's changes, and the Menu showing them saved",
     args: [
       "--setup",
       "--size",
@@ -271,8 +271,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'down down enter down wait:"│ demo" shot:groups',
         // Typed, with no suggestion chosen: Enter takes what was typed.
         'down enter down enter type:Shop enter wait:"esc back"',
-        'tab wait:"Color theme" enter down wait:"│ Nord" shot:themes',
-        'down down down down enter down down down enter wait:"[off]" shot:preferences',
+        'tab wait:"Predefined" down down down down enter wait:"enter pick" shot:themes',
+        'tab wait:"Start in" down down enter wait:"[off]" shot:preferences',
         'tab wait:"Changes" shot:save',
         'enter wait:"commits" type::repo enter wait:"Color theme" shot:menu',
       ].join("\n"),
