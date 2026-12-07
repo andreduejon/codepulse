@@ -25,6 +25,8 @@ export interface DropdownFieldProps {
   onSubmit: (value: string) => void;
   /** Esc with the list closed: nothing changes. */
   onCancel: () => void;
+  /** Each change to what the field holds, typed or picked. */
+  onInput?: (value: string) => void;
 }
 
 /**
@@ -62,6 +64,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   };
   const pick = (picked: string) => {
     setValue(picked);
+    props.onInput?.(picked);
     props.onSubmit(picked);
   };
 
@@ -115,6 +118,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             onInput={next => {
               setValue(next);
               setChosen(-1);
+              props.onInput?.(next);
             }}
             textColor={t().foreground}
             focusedTextColor={t().foreground}

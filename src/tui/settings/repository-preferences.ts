@@ -82,7 +82,7 @@ const intervalLabel = (seconds: number) => MS_TO_LABEL[seconds * 1000] ?? `${sec
 
 /** In the Menu's order. */
 export const REPOSITORY_PREFERENCES: readonly PreferenceDefinition[] = [
-  { key: "theme", kind: "theme", label: "Color theme", explanation: SETTING_EXPLANATIONS.colorTheme },
+  { key: "theme", kind: "theme", label: "Colour theme", explanation: SETTING_EXPLANATIONS.colorTheme },
   {
     key: "startView",
     kind: "cycle",

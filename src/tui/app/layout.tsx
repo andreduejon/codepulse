@@ -52,7 +52,7 @@ export interface AppLayoutProps {
     openFromApp: () => void;
     /** Shows a theme while the cursor is on it, without saving it. */
     previewTheme: (id: string) => void;
-    onSave: (values: GuidedSetupValues) => void;
+    onSave: (values: GuidedSetupValues) => boolean;
     onClose: () => void;
   };
   session: RepoSession;
@@ -105,18 +105,18 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
   const dashboard = () => props.dashboard.dashboard;
   const display = () => props.settings.display();
 
+  const tooSmall = () => (
+    <ErrorScreen
+      error={`Terminal too small (${dimensions().width}×${dimensions().height})\nResize to at least ${MIN_TERMINAL_WIDTH} columns and ${MIN_TERMINAL_HEIGHT} rows.`}
+    />
+  );
+
   return (
+    // The guided setup stays while the terminal is too small, under the screen saying so: what it holds isn't lost.
     <Show
-      when={props.cacheScreenVisible() || props.layoutMode() !== "too-small"}
+      when={!props.setup.open()}
       fallback={
-        <ErrorScreen
-          error={`Terminal too small (${dimensions().width}×${dimensions().height})\nResize to at least ${MIN_TERMINAL_WIDTH} columns and ${MIN_TERMINAL_HEIGHT} rows.`}
-        />
-      }
-    >
-      <Show
-        when={!props.setup.open()}
-        fallback={
+        <box width="100%" height="100%">
           <GuidedSetup
             repoPath={props.repoPath()}
             remoteUrl={state.remoteUrl()}
@@ -132,8 +132,15 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
             onSave={props.setup.onSave}
             onClose={props.setup.onClose}
           />
-        }
-      >
+          <Show when={props.layoutMode() === "too-small"}>
+            <box position="absolute" left={0} top={0} width="100%" height="100%" zIndex={10}>
+              {tooSmall()}
+            </box>
+          </Show>
+        </box>
+      }
+    >
+      <Show when={props.cacheScreenVisible() || props.layoutMode() !== "too-small"} fallback={tooSmall()}>
         <Show
           when={!props.session.selectorVisible() && !props.cacheScreenVisible()}
           fallback={

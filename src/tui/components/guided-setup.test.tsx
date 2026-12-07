@@ -3,7 +3,7 @@ import { type JenkinsSettings, jenkinsProvider } from "../../core/jenkins/defini
 import { JENKINS_ID } from "../../core/jenkins/id";
 import type { SettingsSection } from "../../core/settings/provider-section";
 import { testRender } from "../../testing/render";
-import { eventually, settle, waitForFrame } from "../../testing/wait";
+import { eventually, settle, waitFor, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { buildJenkinsProviderItems, JENKINS_SETUP } from "../providers/jenkins/menu-items";
 import type { ProviderSetup } from "../providers/module";
@@ -30,7 +30,7 @@ const PREFERENCES: RepositoryPreferences = {
 };
 
 async function open(overrides: Partial<GuidedSetupProps> = {}) {
-  const onSave = mock((_values: GuidedSetupValues) => {});
+  const onSave = mock((_values: GuidedSetupValues) => true);
   const onClose = mock(() => {});
   const setup = await testRender(
     () => (
@@ -206,7 +206,7 @@ test("a theme picked, a value cycled and a switch flipped: Save lists and writes
     expect(lineOf(frame, "Show all branches")).toContain("[off]");
     setup.mockInput.pressTab();
     const save = await waitForFrame(setup, "Changes");
-    expect(lineOf(save, "Color theme")).toMatch(/Codepulse Or…?\w* {2}→ {2}Nord|→ {2}Nord/);
+    expect(lineOf(save, "Colour theme")).toMatch(/Codepulse Or…?\w* {2}→ {2}Nord|→ {2}Nord/);
     expect(lineOf(save, "Start in")).toMatch(/Git {2}→ {2}Dashboard/);
     expect(lineOf(save, "Show all branches")).toMatch(/on {2}→ {2}off/);
     expect(save).not.toContain("Group ");
@@ -258,7 +258,7 @@ test("Start in with Git the only view on is shown, not changed", async () => {
     setup.mockInput.pressTab();
     await waitForFrame(setup, "in one view");
     setup.mockInput.pressTab();
-    let frame = await waitForFrame(setup, "depend on activated providers");
+    let frame = await waitForFrame(setup, "The view this repository opens in");
     expect(lineOf(frame, "Start in")).toMatch(/Start in\s+Git\s*$/);
     expect(frame).not.toContain("enter change");
     setup.mockInput.pressEnter();
@@ -324,7 +324,7 @@ test("a label with nothing to suggest is an input alone, without ▾", async () 
 
 test("a cut value shows whole in a tooltip under the mouse", async () => {
   const deep = `/code/${"nested-folder/".repeat(6)}shop`;
-  const onSave = mock((_values: GuidedSetupValues) => {});
+  const onSave = mock((_values: GuidedSetupValues) => true);
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
@@ -498,7 +498,7 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
     await waitForFrame(setup, `· ${job}`);
     const save = await tabTo(setup, 2, "Changes");
     expect(lineOf(save, "Jenkins Username")).toMatch(/none {2}→ {2}ci-bot/);
-    expect(lineOf(save, "Jenkins Jobs")).toMatch(/0 {2}→ {2}1/);
+    expect(lineOf(save, "Jenkins Jobs")).toMatch(/none {2}→ {2}\S*job\/shop/);
     setup.mockInput.pressEnter();
     await settle();
     const values = onSave.mock.calls[0]?.[0];
@@ -541,6 +541,119 @@ test("every step's badge shows, wrapped, and turning providers on doesn't move t
     const y = all.findIndex(line => line.includes(" Jenkins East   Jenkins West "));
     await setup.mockMouse.click(all[y].indexOf("Jenkins West") + 1, y);
     await waitForFrame(setup, "The Jenkins user the token belongs to");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Start in on a view turned off again is Git: the Summary and Save agree, nothing to write", async () => {
+  const { setup, onSave } = await open({ providers: [jenkins()] });
+  try {
+    await tabTo(setup, 2, "to sign in");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, shown => /Jenkins\s+\[on\]/.test(shown));
+    await tabTo(setup, 2, "The view this repository opens in");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "[Dashboard]");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "[Jenkins]");
+    // Jenkins off: Start in shows Git, as the app opens it.
+    setup.mockInput.pressTab({ shift: true });
+    setup.mockInput.pressTab({ shift: true });
+    await waitForFrame(setup, "to sign in");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, shown => /Jenkins\s+\[off\]/.test(shown));
+    const summary = await tabTo(setup, 2, "Changes");
+    expect(summary).toContain("Nothing to change");
+    setup.mockInput.pressEnter();
+    await waitFor(() => onSave.mock.calls.length > 0);
+    expect(onSave.mock.calls[0]?.[0].changed).toEqual({});
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("what changed on a provider then turned off is listed, as Save writes it", async () => {
+  const { setup } = await open({ providers: [jenkins({ enabled: true })], firstRun: false });
+  try {
+    await tabTo(setup, 3, "The Jenkins user the token belongs to");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "enter confirm");
+    await setup.mockInput.typeText("ci-bot");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "esc back");
+    setup.mockInput.pressTab({ shift: true });
+    await waitForFrame(setup, "to sign in");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, shown => /Jenkins\s+\[off\]/.test(shown));
+    const summary = await tabTo(setup, 2, "Changes");
+    expect(summary).toMatch(/│\s+Jenkins\s+on {2}→ {2}off/);
+    expect(lineOf(summary, "Jenkins Username")).toMatch(/none {2}→ {2}ci-bot/);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a field left for another step keeps what was typed, as the Menu's does", async () => {
+  const { setup } = await open();
+  try {
+    await press(setup, "down", 2);
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "enter confirm");
+    await setup.mockInput.typeText("mygroup");
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => /│\s+Summary\s*$/.test(line));
+    await setup.mockMouse.click(lines[y]?.indexOf("Summary") ?? 0, y);
+    const summary = await waitForFrame(setup, "Changes");
+    expect(lineOf(summary, "Group")).toMatch(/none {2}→ {2}mygroup/);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a value a field refuses keeps it open, and the banner says so until it changes", async () => {
+  const { setup } = await open({ providers: [jenkins({ enabled: true })] });
+  try {
+    await tabTo(setup, 3, "The Jenkins user the token belongs to");
+    await press(setup, "down", 2);
+    await waitForFrame(setup, "The environment variable holding the token");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "enter confirm");
+    await setup.mockInput.typeText(" x");
+    setup.mockInput.pressEnter();
+    const frame = await waitForFrame(setup, "Token can't take this value");
+    expect(frame).toContain("enter confirm");
+    expect(lineOf(frame, "Token ")).toContain("✗");
+    await setup.mockInput.typeText("y");
+    await eventually(() => expect(setup.captureCharFrame()).not.toContain("can't take this value"));
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a Save that couldn't write says so on the Summary, and Enter tries again", async () => {
+  const onSave = mock((_values: GuidedSetupValues) => false);
+  const { setup } = await open({ onSave });
+  try {
+    await tabTo(setup, 4, "Changes");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "couldn't be written");
+    setup.mockInput.pressEnter();
+    await waitFor(() => onSave.mock.calls.length === 2);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("the Summary lists what a provider turned on still needs, before the changes", async () => {
+  const { setup } = await open({ providers: [jenkins({ enabled: true })] });
+  try {
+    const summary = await tabTo(setup, 5, "Still needed");
+    expect(lineOf(summary, "Jenkins")).toMatch(/Username, Jobs\s*$/);
+    const lines = summary.split("\n");
+    expect(lines.findIndex(line => line.includes("Still needed"))).toBeLessThan(
+      lines.findIndex(line => line.includes("Changes")),
+    );
   } finally {
     await setup.dispose();
   }

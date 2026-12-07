@@ -69,7 +69,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     { kind: "binding", key: "↑/↓", desc: "Move selection", indent: 1 },
     { kind: "binding", key: "←/→  or  h/l", desc: "Switch tabs", indent: 1 },
     { kind: "spacer" },
-    { kind: "section", label: "Color theme" },
+    { kind: "section", label: "Colour theme" },
     { kind: "binding", key: "↑/↓  or  j/k", desc: "Preview themes / scroll Details", indent: 1 },
     { kind: "binding", key: "shift ↑/↓", desc: "Jump 10 themes / scroll 10 rows", indent: 1 },
     { kind: "binding", key: "enter", desc: "Apply theme", indent: 1 },

@@ -87,7 +87,8 @@ export interface GuidedSetupProps {
   dashboardEnabled: boolean;
   /** Opened by itself, on a repository codepulse has no settings for. */
   firstRun: boolean;
-  onSave: (values: GuidedSetupValues) => void;
+  /** False when the settings couldn't be written: the setup stays open and says so. */
+  onSave: (values: GuidedSetupValues) => boolean;
   /** Back to the app, nothing written. */
   onClose: () => void;
 }
@@ -188,6 +189,9 @@ const LOGO_MIN_HEIGHT = 38;
 const clipLeft = (value: string, width: number) => (value.length <= width ? value : `…${value.slice(-(width - 1))}`);
 const clipRight = (value: string, width: number) => (value.length <= width ? value : `${value.slice(0, width - 1)}…`);
 const onOff = (value: boolean) => (value ? "on" : "off");
+/** Start in as the app opens it: a view not turned on opens Git. */
+const startViewIn = (preferences: RepositoryPreferences, choices: PreferenceChoices) =>
+  choices.startViews.some(view => view.id === preferences.startView) ? preferences.startView : "git";
 /** A value with nothing else to take (Start in with Git the only view): shown, not changed. */
 const isFixed = (row: { options: readonly string[] }) => row.options.length < 2;
 /** The next option after this one, round. */
@@ -227,15 +231,20 @@ function badgeLines<Step extends { label: string }>(steps: readonly Step[]): Ste
   return lines;
 }
 
-/** A provider's values as Save compares them, by label: a list as its length, under its header. */
-function providerValues(provider: SetupProvider, settings: SettingsSection): Map<string, string> {
+/** A provider's values as Save compares them, by label, and each list's entries, by its header. */
+function providerValues(provider: SetupProvider, settings: SettingsSection) {
   // Built on: a provider off has only its switch in the Menu.
   const items = provider.rows({ ...settings, enabled: true }, () => {});
   const values = new Map<string, string>();
+  const lists = new Map<string, string[]>();
   for (const section of provider.setup.sections)
     for (const label of section.rows) {
       const matching = items.filter(item => named(item, label));
-      if (label.endsWith("#")) values.set(section.header, String(matching.length));
+      if (label.endsWith("#"))
+        lists.set(
+          section.header,
+          matching.flatMap(item => ("get" in item && item.get ? [String(item.get())] : [])),
+        );
       else
         for (const item of matching) {
           if (adds(item)) continue;
@@ -243,7 +252,59 @@ function providerValues(provider: SetupProvider, settings: SettingsSection): Map
           else if ("get" in item && item.get) values.set(item.label, item.get() || "none");
         }
     }
-  return values;
+  return { values, lists };
+}
+
+/**
+ * What a provider turned on still needs before it can show anything, by the names its step shows: a value its row marks
+ * ✗ (no server, a token's variable not set), a list with nothing in it. Nothing runs to know it.
+ */
+function providerNeeds(provider: SetupProvider, settings: SettingsSection): string[] {
+  const items = provider.rows(settings, () => {});
+  const needs: string[] = [];
+  for (const section of provider.setup.sections) {
+    for (const label of section.rows) {
+      if (label.endsWith("#")) continue;
+      for (const item of items.filter(item => named(item, label))) {
+        if (adds(item)) continue;
+        const marked = item.kind === "editable" ? item.showValidity !== false && item.valid?.() === false : false;
+        const fact = item.kind === "info" && "valid" in item && item.valid?.() === false;
+        if ((marked || fact) && "label" in item) needs.push(item.label);
+      }
+    }
+    const list = section.rows.find(label => label.endsWith("#"));
+    if (list && !items.some(item => named(item, list))) needs.push(section.header);
+  }
+  return needs;
+}
+
+const ARROW = "  →  ";
+/** An address keeps its end (the job, the project), anything else its start. */
+const cut = (value: string, width: number) =>
+  value.includes("://") ? clipLeft(value, width) : truncateCells(value, width);
+/**
+ * A change on one row: its label, then before → after, each cut only as far as the row needs, the shorter whole.
+ * `cut` says whether anything was.
+ */
+function changeLine(change: { label: string; before: string; after: string }) {
+  const label = truncateCells(change.label, 24);
+  const room = ROW_WIDTH - label.length - 2 - ARROW.length;
+  const { before, after } = change;
+  const half = Math.floor(room / 2);
+  const [shownBefore, shownAfter] =
+    before.length + after.length <= room
+      ? [before, after]
+      : before.length <= half
+        ? [before, cut(after, room - before.length)]
+        : after.length <= room - half
+          ? [cut(before, room - after.length), after]
+          : [cut(before, half), cut(after, room - half)];
+  return {
+    label,
+    before: shownBefore,
+    after: shownAfter,
+    cut: label !== change.label || shownBefore !== before || shownAfter !== after,
+  };
 }
 
 /**
@@ -265,6 +326,12 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [step, setStep] = createSignal<string>(FIXED_STEPS.repository.id);
   const [cursor, setCursor] = createSignal(0);
   const [editing, setEditing] = createSignal(false);
+  /** What the field being edited holds now: taken when it is left for another row or step, as the Menu's. */
+  const [typed, setTyped] = createSignal("");
+  /** Enter refused what the field holds: the banner says so until it changes. */
+  const [refused, setRefused] = createSignal(false);
+  /** Save couldn't write the settings: the Summary says so until Enter tries again. */
+  const [saveFailed, setSaveFailed] = createSignal(false);
   const [hovered, setHovered] = createSignal<SetupRow | null>(null);
   const [hoveredStep, setHoveredStep] = createSignal<string | null>(null);
   const [group, setGroup] = createSignal(props.saved.group ?? "");
@@ -492,10 +559,17 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         const own = [
           { label: provider.name, before: onOff(before.enabled === true), after: onOff(now.enabled === true) },
         ];
-        if (!now.enabled) return own;
+        // Off too: Save writes its settings whole, as the Menu keeps them.
         const was = providerValues(provider, before);
-        for (const [label, value] of providerValues(provider, now))
-          own.push({ label: `${provider.name} ${label}`, before: was.get(label) ?? "none", after: value });
+        const is = providerValues(provider, now);
+        for (const [label, value] of is.values)
+          own.push({ label: `${provider.name} ${label}`, before: was.values.get(label) ?? "none", after: value });
+        for (const [header, entries] of is.lists) {
+          const earlier = was.lists.get(header) ?? [];
+          const label = `${provider.name} ${header}`;
+          for (const entry of earlier) if (!entries.includes(entry)) own.push({ label, before: entry, after: "none" });
+          for (const entry of entries) if (!earlier.includes(entry)) own.push({ label, before: "none", after: entry });
+        }
         return own;
       }),
       ...REPOSITORY_PREFERENCES.map(definition => ({
@@ -506,11 +580,28 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     ];
     return all.filter(change => change.before !== change.after);
   });
+  /** Each provider turned on and what it still needs: the Summary lists them before Save. */
+  const needs = createMemo(() =>
+    props.providers.flatMap(provider => {
+      const settings = draftOf(provider);
+      if (settings.enabled !== true) return [];
+      const missing = providerNeeds(provider, settings);
+      return missing.length > 0 ? [{ name: provider.name, missing }] : [];
+    }),
+  );
 
   let stepList: ScrollBoxRenderable | undefined;
   const rowRefs = new WeakMap<SetupRow, Renderable>();
-  const goTo = (next: string) => {
+  /** A field being left for another row or step: what it holds is taken, as the Menu's tab does, when it can be. */
+  const leaveField = () => {
+    const row = selected();
+    if (editing() && row?.kind === "text" && (!row.accepts || row.accepts(typed()))) row.set(typed().trim());
     setEditing(false);
+    setRefused(false);
+  };
+  const goTo = (next: string) => {
+    leaveField();
+    setSaveFailed(false);
     setStep(next);
     if (stepList) stepList.scrollTop = 0;
     // The themes open on the one picked.
@@ -542,9 +633,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     if (next) goTo(next.id);
   };
   const save = () => {
-    const after = preferences();
+    // Start in on a view turned off opens Git, as the app does: Save writes what the Summary shows.
+    const after = { ...preferences(), startView: startViewIn(preferences(), choices()) };
+    const was = { ...opened, startView: startViewIn(opened, openedChoices) };
     const changed = Object.fromEntries(
-      Object.entries(after).filter(([key, value]) => opened[key as keyof RepositoryPreferences] !== value),
+      Object.entries(after).filter(([key, value]) => was[key as keyof RepositoryPreferences] !== value),
     ) as Partial<RepositoryPreferences>;
     const providers = Object.fromEntries(
       props.providers.flatMap(provider => {
@@ -552,7 +645,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         return JSON.stringify(now) === JSON.stringify(original[provider.id]) ? [] : [[provider.id, now]];
       }),
     );
-    props.onSave({
+    const written = props.onSave({
       group: group().trim(),
       appName: appName().trim(),
       preferences: after,
@@ -560,13 +653,17 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       providers,
       dashboardEnabled: dashboard() === openedDashboard ? undefined : dashboard(),
     });
+    setSaveFailed(!written);
   };
 
   /** Enter on a row: a value opens its field, a theme is picked, a value cycles, a switch flips. Information stays. */
   const activate = (row: SelectableRow | undefined) => {
     if (!row) return;
-    if (row.kind === "text") setEditing(true);
-    else if (row.kind === "theme") prefer("theme", row.id);
+    if (row.kind === "text") {
+      setTyped(row.value());
+      setRefused(false);
+      setEditing(true);
+    } else if (row.kind === "theme") prefer("theme", row.id);
     else if (row.kind === "cycle" && !isFixed(row)) row.set(nextOption(row.options, row.value()));
     else if (row.kind === "toggle" && !row.disabled?.()) row.set(!row.value());
   };
@@ -621,8 +718,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
   /** The banner above the card: what the row with the keyboard is for, or what Save does. */
   const saveExplanation = props.firstRun
-    ? "Writes the changes. Until then, this setup opens with this repository."
-    : "Writes the changes. Esc leaves without saving.";
+    ? "Enter writes these changes. Until then, this setup opens with this repository."
+    : "Enter writes these changes. Esc leaves without saving.";
+  const failedExplanation = "The settings file couldn't be written. Nothing is saved yet. Enter tries again.";
   /** The banner's text lines: as many as the longest explanation takes, so the card under it never moves. */
   const bannerLines = Math.max(
     ...[
@@ -631,20 +729,31 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       ),
       ...props.providers.flatMap(provider => Object.values(provider.setup.explanations)),
       saveExplanation,
+      failedExplanation,
     ].map(text => wrapWords(text, BANNER_TEXT_WIDTH).length),
   );
-  const banner = () => {
+  const banner = (): { kind: "info" | "error"; title: string; message: string } => {
     const row = selected();
-    const [title, explanation] =
+    const [kind, title, explanation]: ["info" | "error", string, string] =
       step() !== FIXED_STEPS.save.id && row
-        ? [
-            row.kind === "theme" ? "Color theme" : row.kind === "toggle" && row.title ? row.title : row.label,
-            row.explanation,
-          ]
-        : ["Save", saveExplanation];
+        ? editing() && refused()
+          ? // Why Enter did nothing: what the field is for says what it takes.
+            ["error", `${row.label} can't take this value`, row.explanation]
+          : [
+              "info",
+              row.kind === "theme" ? "Colour theme" : row.kind === "toggle" && row.title ? row.title : row.label,
+              row.explanation,
+            ]
+        : saveFailed()
+          ? ["error", FIXED_STEPS.save.label, failedExplanation]
+          : ["info", FIXED_STEPS.save.label, saveExplanation];
     const lines = wrapWords(explanation, BANNER_TEXT_WIDTH);
     // A blank line is a space: an empty one takes no room.
-    return { title, message: [...lines, ...Array(Math.max(0, bannerLines - lines.length)).fill(" ")].join("\n") };
+    return {
+      kind,
+      title,
+      message: [...lines, ...Array(Math.max(0, bannerLines - lines.length)).fill(" ")].join("\n"),
+    };
   };
 
   /** As the Menu's: what Enter does first, then switching steps and moving, then leaving. The least needed go first. */
@@ -659,10 +768,10 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       ];
     }
     const switching = { key: "←/→", desc: " switch step", rank: 2 };
-    const navigate = { key: "↑/↓", desc: " navigate", rank: 3 };
+    const navigate = { key: "↑/↓", desc: " navigate", rank: 2 };
     const back = { key: "esc", desc: " back", rank: 1, run: props.onClose };
-    // As the project list and the cache screen: nothing is written.
-    const quit = { key: "q", desc: " quit", rank: 2, run: () => renderer.destroy() };
+    // As the project list and the cache screen: nothing is written. The first to go where the room is short.
+    const quit = { key: "q", desc: " quit", rank: 3, run: () => renderer.destroy() };
     if (step() === FIXED_STEPS.save.id)
       return [{ key: "enter", desc: " save", rank: 1, run: save }, switching, back, quit];
     const enterOf = (row: SelectableRow | undefined): FooterHint[] =>
@@ -796,7 +905,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           // A click on the selected row changes it, as Enter does. Another's selects it.
           if (isSelected()) activate(row);
           else {
-            setEditing(false);
+            leaveField();
             setCursor(selectable().indexOf(row));
           }
         }}
@@ -844,14 +953,25 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                   width={valueRoom()}
                   suggestions={field().suggestions()}
                   onSubmit={value => {
-                    // What it can't take (a job already listed) keeps the field open, as the Menu's.
-                    if (field().accepts && !field().accepts?.(value)) return;
+                    // What it can't take (a job already listed) keeps the field open, as the Menu's, and the banner
+                    // says why.
+                    if (field().accepts && !field().accepts?.(value)) {
+                      setRefused(true);
+                      return;
+                    }
                     field().set(value.trim());
                     setEditing(false);
                   }}
-                  onCancel={() => setEditing(false)}
+                  onCancel={() => {
+                    setEditing(false);
+                    setRefused(false);
+                  }}
+                  onInput={value => {
+                    setTyped(value);
+                    setRefused(false);
+                  }}
                 />
-                <Show when={marked()}>{markText(undefined)}</Show>
+                <Show when={marked()}>{markText(() => (refused() ? false : null))}</Show>
               </>
             )}
           </Match>
@@ -923,6 +1043,57 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     );
   };
 
+  /** A header of the Summary's, as a step's: a blank line above it unless it is the first. */
+  const summaryHeader = (label: string, spaced: boolean) => (
+    <box flexDirection="column" paddingX={4}>
+      <Show when={spaced}>
+        <box height={1} />
+      </Show>
+      <text wrapMode="none" fg={t().accent}>
+        <strong>{label}</strong>
+      </text>
+    </box>
+  );
+  /** A row of the Summary's: a name, then what it says right-aligned. */
+  const summaryRow = (label: string, value: string, color: () => string) => (
+    <box flexDirection="row" height={1} flexShrink={0} paddingX={4}>
+      <text wrapMode="none" fg={t().foreground}>
+        {truncateCells(label, 24)}
+      </text>
+      <box flexGrow={1} />
+      <text wrapMode="none" fg={color()}>
+        {cut(value, ROW_WIDTH - Math.min(label.length, 24) - 2)}
+      </text>
+    </box>
+  );
+  /** A change: before → after, each cut only as far as the row needs, whole under the mouse. */
+  const changeRow = (change: { label: string; before: string; after: string }) => {
+    const line = changeLine(change);
+    return (
+      // biome-ignore lint/a11y/noStaticElementInteractions: the tooltip only shows what is cut.
+      // biome-ignore lint/a11y/useKeyWithMouseEvents: the tooltip only shows what is cut.
+      <box
+        flexDirection="row"
+        height={1}
+        flexShrink={0}
+        paddingX={4}
+        onMouseOver={(event: MouseEvent) =>
+          hoverTip(event.target, line.cut ? { text: `${change.label}: ${change.before} → ${change.after}` } : null)
+        }
+        onMouseOut={() => hoverTip(null)}
+      >
+        <text wrapMode="none" fg={t().foreground}>
+          {line.label}
+        </text>
+        <box flexGrow={1} />
+        <text wrapMode="none" fg={t().foregroundMuted}>
+          {`${line.before}${ARROW}`}
+          <span style={{ fg: t().foreground }}>{line.after}</span>
+        </text>
+      </box>
+    );
+  };
+
   /** A step's badge, as the Menu's tabs: muted, lighter under the mouse, the current one in the accent. */
   const stepBadge = (info: StepInfo) => {
     const isCurrent = () => step() === info.id;
@@ -961,7 +1132,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         </Show>
 
         <box width={LOGO_WIDTH}>
-          <MessageBox kind="info" title={banner().title} message={banner().message} />
+          <MessageBox kind={banner().kind} title={banner().title} message={banner().message} />
         </box>
         <box height={1} />
 
@@ -1008,11 +1179,12 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             <box flexDirection="column">
               <For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>
               <Show when={step() === FIXED_STEPS.save.id}>
-                <box paddingX={4}>
-                  <text wrapMode="none" fg={t().accent}>
-                    <strong>Changes</strong>
-                  </text>
-                </box>
+                {/* What a provider on still needs, first: Enter saves anyway, it shows once it has them. */}
+                <Show when={needs().length > 0}>
+                  {summaryHeader("Still needed", false)}
+                  <For each={needs()}>{need => summaryRow(need.name, need.missing.join(", "), () => t().warning)}</For>
+                </Show>
+                {summaryHeader("Changes", needs().length > 0)}
                 <Show
                   when={changes().length > 0}
                   fallback={
@@ -1023,21 +1195,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                     </box>
                   }
                 >
-                  <For each={changes()}>
-                    {change => (
-                      <box flexDirection="row" height={1} flexShrink={0} paddingX={4}>
-                        <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().foreground}>
-                          {change.label}
-                        </text>
-                        <box width={VALUE_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
-                          <text wrapMode="none" fg={t().foregroundMuted}>
-                            {`${truncateCells(change.before, 14)}  →  `}
-                            <span style={{ fg: t().foreground }}>{truncateCells(change.after, VALUE_WIDTH - 19)}</span>
-                          </text>
-                        </box>
-                      </box>
-                    )}
-                  </For>
+                  <For each={changes()}>{change => changeRow(change)}</For>
                 </Show>
               </Show>
             </box>

@@ -8,14 +8,14 @@ export const SETTING_EXPLANATIONS = {
   group: "Repositories of one group show side by side below the graph. A click or shift ←/→ switches.",
   appName: "Shown for this repository in place of the name of the folder.",
   colorTheme: "The colours codepulse draws this repository in.",
-  startView: "The view this repository opens in. Available options depend on activated providers.",
+  startView: "The view this repository opens in: Git, or a view turned on.",
   pageSize: "Commits read at a time. More are read as you scroll.",
-  showAllBranches: "Choose if every branch in the graph should be visible, or only the checked out one.",
+  showAllBranches: "Every branch in the graph, or only the current one.",
   autoRefresh: "How often the graph reads this repository again. No requests are made to a remote server.",
   autoFetch: "How often new commits are fetched from the remote.",
   autoFastForward: "After each fetch, fast-forwards branches that are only behind.",
   tooltips: "More about a badge or a cut value, in a tooltip under the mouse.",
-  tooltipDelay: "Choose how long the mouse rests on an element before a tooltip opens.",
+  tooltipDelay: "How long the mouse rests on something before its tooltip opens.",
   dashboard: "The newest builds, deployments and scans of every provider turned on, in one view.",
 } as const;
 

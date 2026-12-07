@@ -30,7 +30,7 @@
     │ │ │ │                                                          Guided setup
     │ │ │ █                     cce93f9  feat(search): search as
     │ │ │ │                                                          Preferences
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Color theme                        Codepulse Original
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Colour theme                       Codepulse Original
     │ │ │ │ │                                                        Start in                                        [Git]
     │ │ │ █ │                   a89a18f  feat(search): highlight     Page size                                       [200]
     │ │ │ │ │                                                        Show all branches                                [on]
@@ -242,7 +242,7 @@
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
     │
     █                           3447db9   v0.42.0   main   +2
-    │                                                                Color theme                                          esc close
+    │                                                                Colour theme                                         esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              Predefined
     █─╯                         64ddc8a  feat(payments): retry f     Codepulse Original                                           ✓

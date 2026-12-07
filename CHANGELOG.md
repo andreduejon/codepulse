@@ -29,7 +29,9 @@ All notable changes to this project will be documented in this file.
   needed or entered, and again after a server refuses it. One that gave no
   token runs again only on Reload, so a password manager asks once. Its
   token stays in memory only. A banner says why a command gave none and
-  what to do, and Requirements lists each command's program.
+  what to do, without anything in its error output that looks like a secret
+  (a token, a password, a JSON field, a Bearer header), and Requirements
+  lists each command's program.
 - A value Menu → Providers shows cut, such as a long token command, server
   address, Jenkins job or Sonar project, shows in full in a tooltip under the
   mouse.
@@ -45,13 +47,19 @@ All notable changes to this project will be documented in this file.
   tooltips. The banner above explains the selected row. Enter edits a value,
   with a ▾ list of what other repositories use (their groups, usernames,
   servers and token commands, never their lists) narrowed by typing, picks a
-  theme, cycles a value or flips a switch, and f forgets a list's entry.
+  theme, cycles a value or flips a switch, and f forgets a list's entry. A
+  value the field can't take keeps it open, and the banner says so. A field
+  left for another row or step keeps what was typed, as the Menu's does.
   ←/→ (or tab and shift tab) switch steps, as the Menu's tabs, and the footer
   reads as the Menu's. Every step's badge shows, wrapped over lines kept for
   all of them, so turning a provider on moves nothing. Nothing is written,
-  run or fetched before Enter on the **Summary** step, which lists the
-  changes, and Esc goes back to the
-  app, in its own theme, without writing anything. q quits, as from the
+  run or fetched before Enter on the **Summary** step. It lists what a
+  provider turned on still needs (a username, a server, a job), then every
+  change as Save writes it, each job, namespace or project added or
+  forgotten. A settings file that can't be written keeps the setup open, and
+  a terminal too small for a moment keeps what it holds. Esc goes back to
+  the app, in its own theme, without writing anything, so on a repository
+  without settings the setup opens again next time. q quits, as from the
   project list. Menu → Repository → Guided setup and `:setup` open it again.
 - Menu → Repository's settings, the Dashboard's switch and each provider's
   sign-in, server and list rows explain themselves in a tooltip under the

@@ -94,7 +94,7 @@
 
 
                    │
-                   │     Color theme
+                   │     Colour theme
                    │     How codepulse looks: each theme shows as you reach
                    │     it. Create your own in themes.json.
                    │
@@ -162,7 +162,7 @@
                    │                                                  v0.23.0
                    │
 
-                                enter change · ←/→ switch step · esc back · q quit
+                          enter change · ←/→ switch step · ↑/↓ navigate · esc back
 
 
 
@@ -204,7 +204,7 @@
                    │                                                  v0.23.0
                    │
 
-                                enter change · ←/→ switch step · esc back · q quit
+                          enter change · ←/→ switch step · ↑/↓ navigate · esc back
 
 
 
@@ -221,8 +221,8 @@
 
                    │
                    │     Show all branches
-                   │     Choose if every branch in the graph should be
-                   │     visible, or only the checked out one.
+                   │     Every branch in the graph, or only the current one.
+                   │
                    │
 
                    │
@@ -246,7 +246,7 @@
                    │                                                  v0.23.0
                    │
 
-                                enter change · ←/→ switch step · esc back · q quit
+                          enter change · ←/→ switch step · ↑/↓ navigate · esc back
 
 
 
@@ -262,9 +262,9 @@
 
 
                    │
-                   │     Save
-                   │     Writes the changes. Until then, this setup opens
-                   │     with this repository.
+                   │     Summary
+                   │     Enter writes these changes. Until then, this setup
+                   │     opens with this repository.
                    │
 
                    │
@@ -276,7 +276,7 @@
                    │     Group                                  none  →  demo
                    │     App name                               none  →  Shop
                    │     GitHub                                    off  →  on
-                   │     Color theme                  Codepulse Ori…  →  Nord
+                   │     Colour theme             Codepulse Original  →  Nord
                    │     Show all branches                         on  →  off
                    │
                    │
@@ -323,7 +323,7 @@
     │ │ │ █ │      Guided setup                                                       ago
     │ │ │ │ │
                    Preferences
-  │                Color theme                                      Nord
+  │                Colour theme                                     Nord
   │   Dashboar
   │                                    enter copy · ←/→ switch tab · ↑/↓ navigate
   │   normal                                                                          9 commits

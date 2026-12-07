@@ -45,9 +45,20 @@ describe("a token command", () => {
       await runTokenCommand(bun("console.error('refused ghp_1234567890abcdefghij1234 for you');process.exit(1)")),
     ).toEqual({ failure: "refused … for you" });
     expect(withoutSecrets("password: 'hunter 2' then")).toBe("password: … then");
-    // Words, paths and versions stay.
+    // A JSON field, a header's scheme, letters only.
+    expect(withoutSecrets(`{"access_token":"${"a".repeat(30)}"}`)).toBe('{"access_token":…}');
+    expect(withoutSecrets("Authorization: Bearer abcdefghijklmnopqrstuvwxyz")).toBe("Authorization: Bearer …");
+    expect(withoutSecrets(`refused ${"x".repeat(40)}`)).toBe("refused …");
+    // Each part of a JWT.
+    expect(
+      withoutSecrets("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"),
+    ).toBe("….….…");
+    // Words, paths, versions and addresses stay.
     expect(withoutSecrets("gh 2.63.0: not logged in to github.example.com")).toBe(
       "gh 2.63.0: not logged in to github.example.com",
+    );
+    expect(withoutSecrets("dial tcp: lookup vault.corp2.example.com: no such host")).toBe(
+      "dial tcp: lookup vault.corp2.example.com: no such host",
     );
   });
 

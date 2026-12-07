@@ -18,16 +18,20 @@ export type CommandToken = { token: string } | { failure: string };
 
 /**
  * A line of a command's error output with what looks like a secret left out, as a banner may show it: a value after
- * `token=`, `password:` and the like, and any long run of letters and digits (`ghp_…`, a JWT). A tool that names the
- * token it refused doesn't put it on screen.
+ * `token=`, `password:`, `"access_token": ` and the like, after `Bearer` or `Basic`, and any long run of letters and
+ * digits (`ghp_…`, each part of a JWT) or of 40 letters. A dot ends a run, so an address (`vault.corp2.example.com`)
+ * stays. A tool that names the token it refused doesn't put it on screen.
  */
 export function withoutSecrets(line: string): string {
   return line
     .replace(
-      /\b(token|secret|password|passwd|api[_-]?key|credential)(s?)(\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi,
+      /(token|secret|password|passwd|api[_-]?key|credential)(s?)("?\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/gi,
       "$1$2$3…",
     )
-    .replace(/[A-Za-z0-9_\-+=.]{20,}/g, run => (/[A-Za-z]/.test(run) && /\d/.test(run) ? "…" : run));
+    .replace(/\b(Bearer|Basic)(\s+)[^\s,;}]+/gi, "$1$2…")
+    .replace(/[A-Za-z0-9_\-+=]{20,}/g, run =>
+      (/[A-Za-z]/.test(run) && /\d/.test(run)) || run.length >= 40 ? "…" : run,
+    );
 }
 
 /** The first line of what a command printed, without the trailing dot a banner adds itself, and without secrets. */

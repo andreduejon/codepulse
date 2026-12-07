@@ -278,7 +278,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'tab wait:"Sign in" shot:github',
         'tab wait:"Start in" down down enter wait:"[off]" shot:preferences',
         'tab wait:"Changes" shot:summary',
-        'enter wait:"commits" type::repo enter wait:"Color theme" shot:menu',
+        'enter wait:"commits" type::repo enter wait:"Colour theme" shot:menu',
       ].join("\n"),
     ],
   },

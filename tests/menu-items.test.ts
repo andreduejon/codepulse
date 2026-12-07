@@ -89,7 +89,7 @@ describe("preferenceItem", () => {
   it("the Menu's preferences are the definitions', in their order, each with its explanation", () => {
     const labels = REPOSITORY_PREFERENCES.map(definition => definition.label);
     expect(labels).toEqual([
-      "Color theme",
+      "Colour theme",
       "Start in",
       "Page size",
       "Show all branches",

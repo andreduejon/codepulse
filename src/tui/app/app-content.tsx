@@ -95,8 +95,14 @@ export function AppContent(props: Readonly<AppContentProps>) {
   const settingsPort = ports.settings;
   /** Git, through the app's port. */
   const gitPort = ports.git;
+  /** The guided setup: open by itself on a repository codepulse has no settings for, again from the Menu or `:setup`. */
+  const [guidedSetup, setGuidedSetup] = createSignal<{ firstRun: boolean } | null>(
+    props.startupMode.kind === "setup" ? { firstRun: true } : null,
+  );
   const settings = useRepoSettings({
     repoPath: activeRepoPath,
+    // The first run writes nothing before its Save: Esc leaves the repository without settings.
+    holdBackfill: () => untrack(guidedSetup)?.firstRun === true,
     initial: props.initialProviderSettings,
     providers: ports.providers,
     themeState,
@@ -117,11 +123,6 @@ export function AppContent(props: Readonly<AppContentProps>) {
     onOpenDialog: render => openProviderDialog(render),
   });
 
-  /** The guided setup: open by itself on a repository codepulse has no settings for, again from the Menu or `:setup`. */
-  const [guidedSetup, setGuidedSetup] = createSignal<{ firstRun: boolean } | null>(
-    props.startupMode.kind === "setup" ? { firstRun: true } : null,
-  );
-
   const messages = useMessageCenter({ state, actions, providers });
   const { tabNotice, setGitNotice, showFastForward, forgetFastForward, clearScreenMessage, dismissTabNotice } =
     messages;
@@ -130,7 +131,6 @@ export function AppContent(props: Readonly<AppContentProps>) {
     setDialog(null);
     setGuidedSetup({ firstRun: false });
   };
-  /** Writes what the setup changed. The first time, every default too, so the file shows each setting to edit. */
   /** Menu → Repository → Preferences where the app keeps them: what the setup starts from and its Save applies. */
   const livePreferences = livePreferenceStore({
     themeName: themeState.themeName,
@@ -178,9 +178,9 @@ export function AppContent(props: Readonly<AppContentProps>) {
       const repoPath = activeRepoPath();
       const others = settingsPort.knownRepos().filter(repo => repo.path !== repoPath);
       let configs: Map<string, CodepulseConfig> | undefined;
-      /** The other repositories' settings, read the first time a field offers them. */
+      /** The other repositories' settings, read the first time a field offers them: the file once, for all. */
       const configOf = (path: string) => {
-        configs ??= new Map(others.map(repo => [repo.path, settingsPort.load(repo.path).config]));
+        configs ??= settingsPort.loadMany(others.map(repo => repo.path));
         return configs.get(path) ?? {};
       };
       return providerModules.flatMap((module): SetupProvider[] => {
@@ -207,8 +207,11 @@ export function AppContent(props: Readonly<AppContentProps>) {
       });
     });
   });
-  /** Writes what the setup changed and applies it, as Reload would. The first time, every default too. */
-  const saveGuidedSetup = (values: GuidedSetupValues) => {
+  /**
+   * Writes what the setup changed and applies it, as Reload would. The first time, every default too, so the file shows
+   * each setting to edit. False when the settings couldn't be written: nothing is applied and the setup stays open.
+   */
+  const saveGuidedSetup = (values: GuidedSetupValues): boolean => {
     const saved = settings.display();
     const { changed } = values;
     const repoPath = activeRepoPath();
@@ -219,7 +222,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     });
     const dashboard =
       values.dashboardEnabled === undefined ? undefined : { ...settings.dashboard(), enabled: values.dashboardEnabled };
-    settingsPort.write(
+    const written = settingsPort.write(
       {
         ...(values.group === (saved.group ?? "") ? {} : { group: values.group }),
         ...(values.appName === (saved.appName ?? "") ? {} : { appName: values.appName }),
@@ -235,6 +238,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
       } as CodepulseConfig,
       repoPath,
     );
+    if (!written) return false;
     for (const { module, next } of changedProviders) settings.set(module.definition, next);
     if (dashboard) settings.setDashboard(dashboard);
     if (guidedSetup()?.firstRun) settingsPort.backfill(repoPath);
@@ -244,6 +248,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     applyPreferences(livePreferences, changed);
     if (changesNeedReload(changed)) void handleReloadAll();
     else reloadRuntimeConfig();
+    return true;
   };
 
   const { setAnchor, clearAnchor, reanchorIfOutsideChain } = useAncestry(state, actions);
