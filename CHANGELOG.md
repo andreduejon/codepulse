@@ -35,18 +35,24 @@ All notable changes to this project will be documented in this file.
   mouse.
 - A guided setup opens on a repository codepulse has no settings for, in
   place of the welcome card. Drawn as the project list is, its steps follow
-  Menu → Repository: **Repository** shows the remote and the folder, and sets
-  the group and app name, **Theme** shows each colour theme as the cursor
-  reaches it, and **Preferences** sets the view to start in, the page size,
-  the refresh and fetch intervals and the tooltips. The banner above explains
-  the selected row. Enter edits a label, with a ▾ list of what other
-  repositories use (their groups, the folder's or the remote's name) narrowed
-  by typing, picks a theme, cycles a value or flips a switch. Nothing is
-  written before the **Save** step, which lists the changes and applies them,
-  and Esc goes back to the app, in its own theme, without writing anything. q
-  quits, as from the project list. Menu → Repository → Guided setup and
-  `:setup` open it again.
-- Menu → Repository's settings explain themselves in a tooltip under the
+  the Menu: **Repository** shows the remote and the folder, and sets the group
+  and app name, **Theme** shows each colour theme as the cursor reaches it,
+  **Providers** turns the Dashboard and each provider on, each provider on
+  has a step of its own to sign in (its token from a variable or a command,
+  Jenkins' username, a server's address) and list its jobs, namespaces or
+  projects, and **Preferences** sets the view to start in (from the views
+  turned on), the page size, the refresh and fetch intervals and the
+  tooltips. The banner above explains the selected row. Enter edits a value,
+  with a ▾ list of what other repositories use (their groups, usernames,
+  servers and token commands, never their lists) narrowed by typing, picks a
+  theme, cycles a value or flips a switch, and f forgets a list's entry.
+  Steps that don't fit are counted beside the others (`◂2`, `3▸`), named
+  under the mouse. Nothing is written, run or fetched before the **Save**
+  step, which lists the changes and applies them, and Esc goes back to the
+  app, in its own theme, without writing anything. q quits, as from the
+  project list. Menu → Repository → Guided setup and `:setup` open it again.
+- Menu → Repository's settings, the Dashboard's switch and each provider's
+  sign-in, server and list rows explain themselves in a tooltip under the
   mouse, in the same words as the guided setup. A cut value shows whole,
   its explanation muted below it.
 - The demo's `later:8d` step moves its clock on at once, to show what an age

@@ -63,6 +63,8 @@ export function fitProjectWindow(
   room: number,
   manualStart: number | null = null,
   widthOf: (text: string) => number = text => text.length,
+  /** The most shown at once: the command bar's projects, or as many as fit (the setup's steps). */
+  max = PROJECT_WINDOW_MAX,
 ): { start: number; size: number } {
   const total = names.length;
   const startFor = (size: number) =>
@@ -73,7 +75,7 @@ export function fitProjectWindow(
     const right = total - start - size;
     return shown + (left > 0 ? `◂${left}`.length + 3 : 0) + (right > 0 ? `${right}▸`.length + 3 : 0);
   };
-  for (let size = Math.min(PROJECT_WINDOW_MAX, total); size > 1; size--) {
+  for (let size = Math.min(max, total); size > 1; size--) {
     const start = startFor(size);
     if (widthFor(start, size) <= room) return { start, size };
   }

@@ -90,3 +90,18 @@ export function tokenItems(opts: {
     },
   ];
 }
+
+/** The token rows in a provider's guided setup step: under this header, explained, offered what others use. */
+export const TOKEN_SETUP = {
+  header: "Sign in",
+  rows: ["Token from", "Token", "Command"],
+  explanations: {
+    "Token from": "Where the token comes from: an environment variable, or a command that prints it.",
+    Token: "The environment variable holding the token. codepulse never shows or saves the token.",
+    Command: "A command that prints the token, such as gh auth token. Its output is kept in memory only.",
+  },
+  suggest: {
+    Token: (other: Partial<TokenSettings>) => other.tokenEnvVar,
+    Command: (other: Partial<TokenSettings>) => other.tokenCommand,
+  },
+} as const;

@@ -4,7 +4,8 @@ import { cycleProviderCacheLimit, PROVIDER_CACHE_LIMIT_OPTIONS } from "../../../
 import type { SnykSettings } from "../../../core/snyk/service";
 import { SNYK_STALE_DAYS, snykStaleDaysLabel, snykStaleDaysOf } from "../../../core/snyk/stale-scans";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { NO_TOKENS, type TokenChecks, tokenItems } from "../shared/menu-rows";
+import type { ProviderSetup } from "../module";
+import { NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildSnykProviderItems(
   cfg: SnykSettings,
@@ -83,3 +84,10 @@ export function buildSnykProviderItems(
 
   return items;
 }
+
+/** Its step in the guided setup: these of its rows. */
+export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
+  sections: [{ header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows }],
+  explanations: TOKEN_SETUP.explanations,
+  suggest: TOKEN_SETUP.suggest,
+};

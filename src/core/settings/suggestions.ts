@@ -21,15 +21,19 @@ const repoName = (repo: KnownRepoInfo): string => repo.appName?.trim() || lastPa
 const NAMES_IN_NOTE = 3;
 
 /**
- * The groups the other repositories are in, the fullest first (then by name), each noting its repositories. This one's
- * own isn't counted: its group shows in the field.
+ * The values the other repositories have for a setting, the most used first (then by value), each noting the
+ * repositories that have it. This one's own isn't counted: its value shows in the field.
  */
-export function groupSuggestions(known: readonly KnownRepoInfo[], repoPath: string): Suggestion[] {
+export function sharedValueSuggestions(
+  known: readonly KnownRepoInfo[],
+  repoPath: string,
+  settingOf: (repo: KnownRepoInfo) => string | undefined,
+): Suggestion[] {
   const members = new Map<string, string[]>();
   for (const repo of known) {
-    const group = repo.group?.trim();
-    if (!group || repo.path === repoPath) continue;
-    members.set(group, [...(members.get(group) ?? []), repoName(repo)]);
+    const value = settingOf(repo)?.trim();
+    if (!value || repo.path === repoPath) continue;
+    members.set(value, [...(members.get(value) ?? []), repoName(repo)]);
   }
   return [...members.entries()]
     .sort(([a, left], [b, right]) => right.length - left.length || a.localeCompare(b))
@@ -40,6 +44,10 @@ export function groupSuggestions(known: readonly KnownRepoInfo[], repoPath: stri
       return { value, note: more > 0 ? `${shown} and ${more} more` : shown };
     });
 }
+
+/** The groups the other repositories are in, the fullest first (then by name), each noting its repositories. */
+export const groupSuggestions = (known: readonly KnownRepoInfo[], repoPath: string): Suggestion[] =>
+  sharedValueSuggestions(known, repoPath, repo => repo.group);
 
 /** The repository's name in its remote's address (`git@host:org/shop-web.git`, `https://host/org/shop-web`). */
 export function remoteRepoName(remoteUrl: string): string {

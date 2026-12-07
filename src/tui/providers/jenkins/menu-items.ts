@@ -10,7 +10,8 @@ import {
   PROVIDER_MS_TO_LABEL,
 } from "../../../core/provider-settings";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { NO_TOKENS, type TokenChecks, tokenItems } from "../shared/menu-rows";
+import type { ProviderSetup } from "../module";
+import { NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildJenkinsProviderItems(
   jenkinsCfg: JenkinsSettings,
@@ -133,3 +134,18 @@ export function buildJenkinsProviderItems(
 
   return items;
 }
+
+/** Its step in the guided setup: these of its rows. */
+export const JENKINS_SETUP: ProviderSetup<JenkinsSettings> = {
+  sections: [
+    { header: TOKEN_SETUP.header, rows: ["Username", ...TOKEN_SETUP.rows] },
+    { header: "Jobs", rows: ["New job", "Job #"] },
+  ],
+  explanations: {
+    ...TOKEN_SETUP.explanations,
+    Username: "The Jenkins user the token belongs to.",
+    "New job": "The address of a job building this repository, as its page in the browser shows it.",
+    "Job #": "A job codepulse reads this repository's builds from.",
+  },
+  suggest: { ...TOKEN_SETUP.suggest, Username: other => other.username },
+};

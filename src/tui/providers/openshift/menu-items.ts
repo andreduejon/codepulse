@@ -14,7 +14,8 @@ import {
   PROVIDER_MS_TO_LABEL,
 } from "../../../core/provider-settings";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { NO_TOKENS, type TokenChecks, tokenItems } from "../shared/menu-rows";
+import type { ProviderSetup } from "../module";
+import { NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildOpenShiftProviderItems(
   cfg: OpenShiftSettings,
@@ -116,3 +117,20 @@ export function buildOpenShiftProviderItems(
   );
   return items;
 }
+
+/** Its step in the guided setup: these of its rows. */
+export const OPENSHIFT_SETUP: ProviderSetup<OpenShiftSettings> = {
+  sections: [
+    { header: "Server", rows: ["Server", "Console"] },
+    { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
+    { header: "Namespaces", rows: ["New namespace", "Namespace #"] },
+  ],
+  explanations: {
+    ...TOKEN_SETUP.explanations,
+    Server: "The cluster's API address, as oc login takes it: https://api.cluster:6443.",
+    Console: "The web console's address, which links open in the browser. It can stay empty.",
+    "New namespace": "A namespace this repository is deployed to, by its name.",
+    "Namespace #": "A namespace codepulse reads this repository's deployments from.",
+  },
+  suggest: { ...TOKEN_SETUP.suggest, Server: other => other.serverUrl, Console: other => other.consoleUrl },
+};

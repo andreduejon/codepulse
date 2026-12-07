@@ -14,7 +14,8 @@ import {
 import type { SonarSettings } from "../../../core/sonar/definition";
 import { isValidSonarUrl } from "../../../core/sonar/values";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { NO_TOKENS, type TokenChecks, tokenItems } from "../shared/menu-rows";
+import type { ProviderSetup } from "../module";
+import { NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildSonarProviderItems(
   settings: SonarSettings,
@@ -100,3 +101,19 @@ export function buildSonarProviderItems(
   );
   return items;
 }
+
+/** Its step in the guided setup: these of its rows. */
+export const SONAR_SETUP: ProviderSetup<SonarSettings> = {
+  sections: [
+    { header: "Server", rows: ["Server"] },
+    { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
+    { header: "Projects", rows: ["New project", "Project #"] },
+  ],
+  explanations: {
+    ...TOKEN_SETUP.explanations,
+    Server: "The SonarQube server's address: https://sonar.example.com.",
+    "New project": "The key of a project analysing this repository, as its page in SonarQube shows it.",
+    "Project #": "A project codepulse reads this repository's analyses from.",
+  },
+  suggest: { ...TOKEN_SETUP.suggest, Server: other => other.url },
+};

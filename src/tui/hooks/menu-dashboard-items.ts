@@ -1,4 +1,5 @@
 import { DASHBOARD_WINDOW_DAYS, type DashboardSettings, windowDaysLabel } from "../../core/dashboard-settings";
+import { SETTING_EXPLANATIONS } from "../setting-explanations";
 import type { SettingItem } from "./menu-items-types";
 
 /**
@@ -10,7 +11,13 @@ export function buildDashboardItems(cfg: DashboardSettings, save: (next: Dashboa
     options.find(option => label(option) === chosen) ?? fallback;
   const items: SettingItem[] = [
     { kind: "header", label: "Dashboard" },
-    { kind: "toggle", label: "Enabled", get: () => cfg.enabled, set: enabled => save({ ...cfg, enabled }) },
+    {
+      kind: "toggle",
+      label: "Enabled",
+      explanation: SETTING_EXPLANATIONS.dashboard,
+      get: () => cfg.enabled,
+      set: enabled => save({ ...cfg, enabled }),
+    },
   ];
   if (!cfg.enabled) return items;
   return [

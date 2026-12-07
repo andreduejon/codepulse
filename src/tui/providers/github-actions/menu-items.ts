@@ -10,7 +10,8 @@ import {
   PROVIDER_MS_TO_LABEL,
 } from "../../../core/provider-settings";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { type TokenChecks, tokenItems } from "../shared/menu-rows";
+import type { ProviderSetup } from "../module";
+import { TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildGitHubProviderItems(
   ghCfg: GitHubSettings,
@@ -107,3 +108,17 @@ export function buildGitHubProviderItems(
 
   return items;
 }
+
+/** Its step in the guided setup: these of its rows. */
+export const GITHUB_SETUP: ProviderSetup<GitHubSettings> = {
+  sections: [
+    { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
+    { header: "Server", rows: ["Host", "Allow host"] },
+  ],
+  explanations: {
+    ...TOKEN_SETUP.explanations,
+    Host: "The server this repository's remote is on. github.com is always allowed.",
+    "Allow host": "Sends the token to this GitHub Enterprise server. Without it, the token goes only to github.com.",
+  },
+  suggest: TOKEN_SETUP.suggest,
+};

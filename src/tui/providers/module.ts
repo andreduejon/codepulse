@@ -25,6 +25,22 @@ import type { EventMark, LegendItem } from "./shared/detail-legend";
 import type { JobLogTarget } from "./shared/job-log-dialog";
 import type { TokenChecks } from "./shared/menu-rows";
 
+/**
+ * Its step in the guided setup: which of its Menu rows the step shows, by their label, under headers of their own. The
+ * step builds them with `menuItems` on a draft of its settings, so they read and change as the Menu's do.
+ */
+export interface ProviderSetup<Settings extends SettingsSection> {
+  /** A label ending in `#` stands for each entry of a list (`Job #` for `Job #1`, `Job #2`…). */
+  sections: readonly { header: string; rows: readonly string[] }[];
+  /** What each row is for, by its label: the setup's banner and the Menu's tooltip say it. */
+  explanations: Readonly<Record<string, string>>;
+  /**
+   * What other repositories have for a row, by its label: offered in its list. A list (jobs, namespaces) is never
+   * offered: another repository's are its own.
+   */
+  suggest?: Readonly<Record<string, (other: Partial<Settings>) => string | undefined>>;
+}
+
 /** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */
 export interface ProviderContext<Adapters, Settings extends SettingsSection> {
   state: AppState;
@@ -167,6 +183,8 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   requirements?: (files: readonly string[], adapters: Adapters) => Requirement[];
   /** What its own detail tab and the ones it adds render, by tab. */
   detailEntries: Readonly<Record<string, DetailEntry<DetailSource>>>;
+  /** Its step in the guided setup. */
+  setup?: ProviderSetup<Settings>;
   /** Its section of Help → Providers and of `codepulse --help`: its Menu rows explained, its name first. */
   help?: readonly HelpRow[];
   /** The marks its events show on the Dashboard, explained in the side panel. */

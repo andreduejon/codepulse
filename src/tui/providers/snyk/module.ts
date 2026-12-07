@@ -11,7 +11,7 @@ import { type SnykDetailSource, snykDependenciesDetail, snykVulnerabilitiesDetai
 import { snykGraphColumns, snykScanTimeTip } from "./graph-columns";
 import { SNYK_HELP } from "./help";
 import { SNYK_SEVERITY_LEGEND } from "./legend";
-import { buildSnykProviderItems } from "./menu-items";
+import { buildSnykProviderItems, SNYK_SETUP } from "./menu-items";
 import { snykPartialScanNotice, snykProjectNotice } from "./project-notice";
 import { useSnyk } from "./use-snyk";
 
@@ -61,6 +61,7 @@ export const snykModule = providerModule({
     };
   },
   colors: theme => ({ bg: theme.snykBg, fg: theme.snykFg }),
+  setup: SNYK_SETUP,
   menuItems: menu =>
     buildSnykProviderItems(menu.settings, menu.state.branches, undefined, menu.update, menu.lastRefresh, menu.tokens),
   requirements: (files, adapters) => snykRequirements(files, tool => adapters.checkTool(tool, files)),

@@ -16,4 +16,9 @@ export const SETTING_EXPLANATIONS = {
   autoFastForward: "After each fetch, fast-forwards branches that are only behind.",
   tooltips: "More about a badge or a cut value, in a tooltip under the mouse.",
   tooltipDelay: "Choose how long the mouse rests on an element before a tooltip opens.",
+  dashboard: "The newest builds, deployments and scans of every provider turned on, in one view.",
 } as const;
+
+/** A provider's switch in the guided setup's Providers step. */
+export const providerExplanation = (name: string): string =>
+  `Shows ${name} in its own view and in the details. Its step follows, to sign in.`;

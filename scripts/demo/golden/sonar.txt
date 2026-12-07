@@ -315,9 +315,9 @@
     │ │ │ █─╮                   ae57e03  Merge branch 'main' int     New project                        Enter project key…
     │ │ │ │ │                                                        · 7_shop:shop-multi-branch-pipeline
     │ │ │ █ │                   a89a18f  feat(search): highlight     · 7_shop:shop-web-multi-branch-pipeline
-    │ │ │ │ │
-    │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                              enter copy · f forget · ←/→ switch tab · ↑/↓ navigate
+    │ │ │ │ │                                                          ┌────────────────────────────────────────────────────────────┐
+    │ │ │ █ │                   52defc5  feat(search): rank resu       │ A project codepulse reads this repository's analyses from. │
+                                                                       └────────────────────────────────────────────────────────────┘
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │

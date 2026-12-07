@@ -11,7 +11,7 @@ import { type JenkinsDetailSource, jenkinsDetail } from "./detail-entry";
 import { JENKINS_HELP } from "./help";
 import { JENKINS_LEGEND } from "./legend";
 import { jenkinsBuildLogTarget, jenkinsTestFailureTarget } from "./log-target";
-import { buildJenkinsProviderItems } from "./menu-items";
+import { buildJenkinsProviderItems, JENKINS_SETUP } from "./menu-items";
 import { useJenkinsCI } from "./use-jenkins-ci";
 
 /** The CI columns, a stopped build named as Jenkins does: aborted; a click on a commit's counts opens its builds. */
@@ -44,6 +44,7 @@ export const jenkinsModule = providerModule({
     };
   },
   colors: theme => ({ bg: theme.jenkinsBg, fg: theme.jenkinsFg }),
+  setup: JENKINS_SETUP,
   menuItems: menu => buildJenkinsProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [jenkinsProvider.id]: jenkinsDetail },
   help: JENKINS_HELP,

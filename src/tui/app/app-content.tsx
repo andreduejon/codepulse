@@ -1,11 +1,13 @@
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
-import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js";
 import type { ProviderView } from "../../core/provider-model";
-import type { CodepulseConfig } from "../../core/settings/config";
-import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
+import type { CodepulseConfig, ProviderSection } from "../../core/settings/config";
+import { DEFAULT_MAX_COUNT, providerSettings } from "../../core/settings/config";
+import { settingsChanges } from "../../core/settings/provider-section";
+import { sharedValueSuggestions } from "../../core/settings/suggestions";
 import { createDetailMemory } from "../components/detail-memory";
 import type { DetailNavRef } from "../components/detail-types";
-import type { GuidedSetupValues } from "../components/guided-setup";
+import type { GuidedSetupValues, SetupProvider } from "../components/guided-setup";
 import { HoverTipHost } from "../components/hover-tip";
 import { COMPACT_THRESHOLD_WIDTH, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { resolvePorts } from "../context/ports";
@@ -20,6 +22,7 @@ import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { providerAccent } from "../providers/colors";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
+import type { TokenChecks } from "../providers/shared/menu-rows";
 import {
   applyPreferences,
   changesNeedReload,
@@ -150,7 +153,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     setTooltipDelay: settings.setTooltipDelay,
   });
   const setupPreferences = (): RepositoryPreferences => readPreferences(livePreferences);
-  /** The themes, and the views turned on, by name. */
+  /** The themes, and every view by name: the setup offers those its draft turns on. */
   const setupChoices = (): PreferenceChoices => ({
     themes: Object.entries(themeState.themes).map(([id, theme]) => ({
       id,
@@ -158,23 +161,83 @@ export function AppContent(props: Readonly<AppContentProps>) {
       accent: theme.accent,
       custom: !themeNames.includes(id),
     })),
-    startViews: state.providers
-      .getEnabledViews()
-      .map(view => ({ id: view, name: state.providers.set.displayName(view) })),
+    startViews: state.providers.set.views().map(view => ({ id: view, name: state.providers.set.displayName(view) })),
+  });
+  /**
+   * The tokens as the setup reads them: whether a variable is set, nothing about a command. It runs after Save, not
+   * before: nothing the setup shows asks a server or runs a program.
+   */
+  const setupTokens: TokenChecks = { isSet: ports.system.tokens.isSet, failure: () => null, ran: () => false };
+  /**
+   * Each provider as the setup offers it, read as it opens: its settings, its Menu rows on a draft, and what the other
+   * repositories have for each row it suggests (their lists are their own).
+   */
+  const setupProviders = createMemo((): SetupProvider[] => {
+    if (!guidedSetup()) return [];
+    return untrack(() => {
+      const repoPath = activeRepoPath();
+      const others = settingsPort.knownRepos().filter(repo => repo.path !== repoPath);
+      let configs: Map<string, CodepulseConfig> | undefined;
+      /** The other repositories' settings, read the first time a field offers them. */
+      const configOf = (path: string) => {
+        configs ??= new Map(others.map(repo => [repo.path, settingsPort.load(repo.path).config]));
+        return configs.get(path) ?? {};
+      };
+      return providerModules.flatMap((module): SetupProvider[] => {
+        const { setup, definition } = module;
+        if (!setup) return [];
+        return [
+          {
+            id: definition.id,
+            name: definition.displayName,
+            colors: module.colors,
+            settings: settings.of(definition)(),
+            rows: (draft, update) =>
+              module.menuItems({ settings: draft, update, lastRefresh: () => "never", tokens: setupTokens, state }),
+            setup,
+            suggestions: label => {
+              const suggest = setup.suggest?.[label];
+              return suggest
+                ? sharedValueSuggestions(others, repoPath, repo =>
+                    suggest(providerSettings(configOf(repo.path), definition) ?? {}),
+                  )
+                : [];
+            },
+          },
+        ];
+      });
+    });
   });
   /** Writes what the setup changed and applies it, as Reload would. The first time, every default too. */
   const saveGuidedSetup = (values: GuidedSetupValues) => {
     const saved = settings.display();
     const { changed } = values;
     const repoPath = activeRepoPath();
+    /** Each provider changed: what changed in its section, as the Menu writes it. */
+    const changedProviders = providerModules.flatMap(module => {
+      const next = values.providers[module.definition.id];
+      return next ? [{ module, next, changes: settingsChanges(settings.of(module.definition)(), next) }] : [];
+    });
+    const dashboard =
+      values.dashboardEnabled === undefined ? undefined : { ...settings.dashboard(), enabled: values.dashboardEnabled };
     settingsPort.write(
       {
         ...(values.group === (saved.group ?? "") ? {} : { group: values.group }),
         ...(values.appName === (saved.appName ?? "") ? {} : { appName: values.appName }),
         ...changed,
+        ...(changedProviders.length > 0
+          ? {
+              providers: Object.fromEntries(
+                changedProviders.map(({ module, changes }) => [module.definition.key, changes as ProviderSection]),
+              ),
+            }
+          : {}),
+        ...(dashboard ? { dashboard } : {}),
       } as CodepulseConfig,
       repoPath,
     );
+    for (const { module, next } of changedProviders) settings.set(module.definition, next);
+    if (dashboard) settings.setDashboard(dashboard);
     if (guidedSetup()?.firstRun) settingsPort.backfill(repoPath);
     setGuidedSetup(null);
     // Each changed one as the Menu changes it. The graph reads again for its own (Page size, Show all branches), and the
@@ -465,6 +528,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
                       open: guidedSetup,
                       preferences: setupPreferences,
                       choices: setupChoices,
+                      providers: setupProviders,
                       openFromApp: openGuidedSetup,
                       previewTheme: themeState.setTheme,
                       onSave: saveGuidedSetup,

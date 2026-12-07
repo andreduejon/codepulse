@@ -15,6 +15,7 @@ import { defaultPorts } from "../../context/ports";
 import { ProvidersContext } from "../../context/providers";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { TOKEN_SETUP } from "../../providers/shared/menu-rows";
 import { HoverTipHost } from "../hover-tip";
 import MenuDialog from "./menu-dialog";
 
@@ -408,7 +409,8 @@ test("a value the Menu shows cut says all of itself under the mouse: a long toke
     const commandRow = row("codepulse-test-vault read");
     expect(commandRow).toBeGreaterThan(-1);
     await setup.mockMouse.moveTo((lines[commandRow]?.indexOf("Command") ?? 0) + 1, commandRow);
-    expect(tooltipText(await waitForFrame(setup, "┌"))).toBe(command);
+    // Whole, and what the row is for muted below it, as the guided setup's banner says it.
+    expect(tooltipText(await waitForFrame(setup, "┌"))).toBe(`${command} ${TOKEN_SETUP.explanations.Command}`);
     const branchRow = row("feature/PLATFORM-1234");
     await setup.mockMouse.moveTo((lines[branchRow]?.indexOf("feature") ?? 0) + 1, branchRow);
     // A name without spaces wraps where the line ends.
