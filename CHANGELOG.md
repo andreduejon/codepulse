@@ -43,8 +43,9 @@ All notable changes to this project will be documented in this file.
   repositories use (their groups, the folder's or the remote's name) narrowed
   by typing, picks a theme, cycles a value or flips a switch. Nothing is
   written before the **Save** step, which lists the changes and applies them,
-  and Esc goes back to the app, in its own theme, without writing anything. Menu → Repository → Guided setup and `:setup` open it
-  again.
+  and Esc goes back to the app, in its own theme, without writing anything. q
+  quits, as from the project list. Menu → Repository → Guided setup and
+  `:setup` open it again.
 - The demo's `later:8d` step moves its clock on at once, to show what an age
   says days later.
 

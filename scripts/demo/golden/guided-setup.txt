@@ -35,7 +35,7 @@
                    │                                                  v0.23.0
                    │
 
-                                                              tab Theme · esc back
+                                                     tab Theme · esc back · q quit
 
 
 
@@ -119,7 +119,7 @@
                    │                                                  v0.23.0
                    │
 
-                    tab Preferences · shift tab Repository · enter pick · esc back
+                   tab Preferences · shift tab Repository · enter pick · esc back · q quit
 
 
 
@@ -161,7 +161,7 @@
                    │                                                  v0.23.0
                    │
 
-                              tab Save · shift tab Theme · enter change · esc back
+                     tab Save · shift tab Theme · enter change · esc back · q quit
 
 
 
@@ -203,7 +203,7 @@
                    │                                                  v0.23.0
                    │
 
-                                     enter save · shift tab Preferences · esc back
+                            enter save · shift tab Preferences · esc back · q quit
 
 
 

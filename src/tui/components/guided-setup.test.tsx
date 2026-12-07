@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { expect, mock, spyOn, test } from "bun:test";
 import { testRender } from "../../testing/render";
 import { eventually, settle, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
@@ -257,6 +257,29 @@ test("every step is as tall as the tallest: the banner and the card stay where t
       expect(badgesLine(frame)).toBe(badgesLine(first));
     }
   } finally {
+    await setup.dispose();
+  }
+});
+
+test("q quits without saving, but a field being edited types it", async () => {
+  const { setup, onSave, onClose } = await open();
+  const destroy = spyOn(setup.renderer, "destroy").mockImplementation(() => {});
+  try {
+    expect(lineOf(setup.captureCharFrame(), "esc back")).toContain("q quit");
+    await press(setup, "down", 2);
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "enter confirm");
+    await setup.mockInput.typeText("q");
+    await eventually(() => expect(lineOf(setup.captureCharFrame(), "Group ")).toMatch(/Group\s+q\s/));
+    expect(destroy).not.toHaveBeenCalled();
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "esc back");
+    await setup.mockInput.typeText("q");
+    await eventually(() => expect(destroy).toHaveBeenCalledTimes(1));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  } finally {
+    destroy.mockRestore();
     await setup.dispose();
   }
 });

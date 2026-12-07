@@ -1,5 +1,5 @@
 import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
+import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import {
   createEffect,
   createMemo,
@@ -152,6 +152,7 @@ const nextOption = (options: readonly string[], value: string) =>
 export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const t = useT();
   const dimensions = useTerminalDimensions();
+  const renderer = useRenderer();
   const hoverTip = useHoverTip();
 
   const [step, setStep] = createSignal<Step>("Repository");
@@ -397,6 +398,10 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     if (event.name === "escape") {
       own();
       props.onClose();
+    } else if (event.name === "q" && !editing()) {
+      // A field being edited types it: its own keys come first.
+      own();
+      renderer.destroy();
     } else if (event.name === "tab") {
       own();
       moveStep(event.shift ? -1 : 1);
@@ -444,6 +449,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       ];
     }
     const back = { key: "esc", desc: " back", run: props.onClose };
+    // As the project list and the cache screen: nothing is written.
+    const quit = { key: "q", desc: " quit", run: () => renderer.destroy() };
     const at = STEPS.indexOf(step());
     const previous = STEPS[at - 1];
     const next = STEPS[at + 1];
@@ -451,7 +458,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       ...(next ? [{ key: "tab", desc: ` ${next}`, run: () => goTo(next) }] : []),
       ...(previous ? [{ key: "shift tab", desc: ` ${previous}`, run: () => goTo(previous) }] : []),
     ];
-    if (step() === "Save") return [{ key: "enter", desc: " save", run: save }, ...steps, back];
+    if (step() === "Save") return [{ key: "enter", desc: " save", run: save }, ...steps, back, quit];
     const row = selected();
     const enter =
       row?.kind === "text"
@@ -461,7 +468,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           : row?.kind === "theme"
             ? [{ key: "enter", desc: " pick", run: () => activate(row) }]
             : [];
-    return [...steps, ...enter, back];
+    return [...steps, ...enter, back, quit];
   };
 
   /** A row's columns as the Menu draws them: the label, then the value right-aligned. */
