@@ -27,6 +27,7 @@ import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { scrollElementIntoView } from "../utils/scroll";
 import { truncateCells } from "../utils/terminal-text";
+import { wrapWords } from "../utils/wrap-words";
 import { DropdownField } from "./dropdown-field";
 import { useHoverTip } from "./hover-tip";
 import { KeyHint, KeyHintSeparator } from "./key-hint";
@@ -120,8 +121,12 @@ type SelectableRow = Exclude<SetupRow, { kind: "header" }>;
 const VALUE_WIDTH = 35;
 /** A row's room: the card less its frame and padding, and the row's. */
 const ROW_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
+/** The banner's text: the banner less its frame, padding and indent, as the card's rows. */
+const BANNER_TEXT_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
 /** The themes' list: the rest scroll. */
 const THEME_LIST_HEIGHT = 12;
+/** Each step's rows: the themes' list, which also holds Save's header and every change it can list (11). */
+const STEP_HEIGHT = THEME_LIST_HEIGHT;
 /** The rows the logo needs above the banner: hidden below, as the cache screen's is. */
 const LOGO_MIN_HEIGHT = 38;
 
@@ -395,16 +400,25 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   });
 
   /** The banner above the card: what the row with the keyboard is for, or what Save does. */
+  const saveExplanation = props.firstRun
+    ? "Writes the changes. Until then, this setup opens with this repository."
+    : "Writes the changes. Esc leaves without saving.";
+  /** The banner's text lines: as many as the longest explanation takes, so the card under it never moves. */
+  const bannerLines = Math.max(
+    ...[...repositoryRows, ...themeRows, ...preferenceRows].map(row =>
+      row.kind === "header" ? 1 : wrapWords(row.explanation, BANNER_TEXT_WIDTH).length,
+    ),
+    wrapWords(saveExplanation, BANNER_TEXT_WIDTH).length,
+  );
   const banner = () => {
     const row = selected();
-    if (step() !== "Save" && row)
-      return { title: row.kind === "theme" ? "Color theme" : row.label, message: row.explanation };
-    return {
-      title: "Save",
-      message: props.firstRun
-        ? "Writes the changes. Until then, this setup opens with this repository."
-        : "Writes the changes. Esc leaves without saving.",
-    };
+    const [title, explanation] =
+      step() !== "Save" && row
+        ? [row.kind === "theme" ? "Color theme" : row.label, row.explanation]
+        : ["Save", saveExplanation];
+    const lines = wrapWords(explanation, BANNER_TEXT_WIDTH);
+    // A blank line is a space: an empty one takes no room.
+    return { title, message: [...lines, ...Array(bannerLines - lines.length).fill(" ")].join("\n") };
   };
 
   const footer = (): { key: string; desc: string; run?: () => void }[] => {
@@ -674,54 +688,60 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           </box>
           <box height={1} />
 
-          <Show when={step() === "Theme"} fallback={<For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>}>
-            {/* More themes than the card holds: they scroll, the cursor's in view. */}
-            <scrollbox
-              ref={themeList}
-              height={THEME_LIST_HEIGHT}
-              scrollY
-              scrollX={false}
-              verticalScrollbarOptions={{ visible: false }}
-            >
-              <box flexDirection="column">
-                <For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>
-              </box>
-            </scrollbox>
-          </Show>
-
-          <Show when={step() === "Save"}>
-            <box paddingX={4}>
-              <text wrapMode="none" fg={t().accent}>
-                <strong>Changes</strong>
-              </text>
-            </box>
+          {/* Every step as tall as the tallest, the themes' list: the card and the banner above it never move. */}
+          <box height={STEP_HEIGHT} flexShrink={0} flexDirection="column" overflow="hidden">
             <Show
-              when={changes().length > 0}
-              fallback={
-                <box paddingX={4}>
-                  <text wrapMode="none" fg={t().foregroundMuted}>
-                    Nothing to change
-                  </text>
-                </box>
-              }
+              when={step() === "Theme"}
+              fallback={<For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>}
             >
-              <For each={changes()}>
-                {change => (
-                  <box flexDirection="row" height={1} paddingX={4}>
-                    <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().foreground}>
-                      {change.label}
-                    </text>
-                    <box width={VALUE_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
-                      <text wrapMode="none" fg={t().foregroundMuted}>
-                        {`${truncateCells(change.before, 14)}  →  `}
-                        <span style={{ fg: t().foreground }}>{truncateCells(change.after, VALUE_WIDTH - 19)}</span>
-                      </text>
-                    </box>
-                  </box>
-                )}
-              </For>
+              {/* More themes than the card holds: they scroll, the cursor's in view. */}
+              <scrollbox
+                ref={themeList}
+                height={THEME_LIST_HEIGHT}
+                scrollY
+                scrollX={false}
+                verticalScrollbarOptions={{ visible: false }}
+              >
+                <box flexDirection="column">
+                  <For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>
+                </box>
+              </scrollbox>
             </Show>
-          </Show>
+
+            <Show when={step() === "Save"}>
+              <box paddingX={4}>
+                <text wrapMode="none" fg={t().accent}>
+                  <strong>Changes</strong>
+                </text>
+              </box>
+              <Show
+                when={changes().length > 0}
+                fallback={
+                  <box paddingX={4}>
+                    <text wrapMode="none" fg={t().foregroundMuted}>
+                      Nothing to change
+                    </text>
+                  </box>
+                }
+              >
+                <For each={changes()}>
+                  {change => (
+                    <box flexDirection="row" height={1} paddingX={4}>
+                      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().foreground}>
+                        {change.label}
+                      </text>
+                      <box width={VALUE_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
+                        <text wrapMode="none" fg={t().foregroundMuted}>
+                          {`${truncateCells(change.before, 14)}  →  `}
+                          <span style={{ fg: t().foreground }}>{truncateCells(change.after, VALUE_WIDTH - 19)}</span>
+                        </text>
+                      </box>
+                    </box>
+                  )}
+                </For>
+              </Show>
+            </Show>
+          </box>
 
           <box height={1} />
           <box flexDirection="row" paddingX={4}>

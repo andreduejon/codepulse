@@ -2,8 +2,6 @@
 
 
 
-
-
                                      ██▌
                    ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
                    ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
@@ -15,6 +13,7 @@
                    │
                    │     Origin
                    │     The remote that Fetch remote and Fast-forward use.
+                   │
                    │
 
                    │
@@ -30,6 +29,9 @@
                    │     Group                                   Enter group…
                    │     App name                                 Enter name…
                    │
+                   │
+                   │
+                   │
                    │                                                  v0.23.0
                    │
 
@@ -38,11 +40,7 @@
 
 
 
-
-
 === shot 2: groups (100x40) ===
-
-
 
 
 
@@ -75,9 +73,11 @@
                    │                      │ demo                            │
                    │                      └─────────────────────────────────┘
                    │
+                   │
+                   │                                                  v0.23.0
+                   │
 
                                         enter confirm · ↓ suggestions · esc cancel
-
 
 
 
@@ -128,8 +128,6 @@
 
 
 
-
-
                                      ██▌
                    ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
                    ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
@@ -157,6 +155,9 @@
                    │     Tooltips                                        [on]
                    │     Tooltip delay                                [500ms]
                    │
+                   │
+                   │
+                   │
                    │                                                  v0.23.0
                    │
 
@@ -165,12 +166,7 @@
 
 
 
-
 === shot 5: save (100x40) ===
-
-
-
-
 
 
 
@@ -197,13 +193,17 @@
                    │     Color theme                  Codepulse Ori…  →  Nord
                    │     Show all branches                         on  →  off
                    │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
                    │                                                  v0.23.0
                    │
 
                                      enter save · shift tab Preferences · esc back
-
-
-
 
 
 
