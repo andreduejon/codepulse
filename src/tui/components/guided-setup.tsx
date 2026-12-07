@@ -130,6 +130,8 @@ const nameOf = (choices: readonly SetupChoice[], id: string) => choices.find(cho
 const onOff = (value: boolean) => (value ? "on" : "off");
 const intervalLabel = (seconds: number) => MS_TO_LABEL[seconds * 1000] ?? `${seconds}s`;
 /** The next option after this one, round. */
+/** A value with nothing else to take (Start in with Git the only view): shown, not changed. */
+const isFixed = (row: { options: readonly string[] }) => row.options.length < 2;
 const nextOption = (options: readonly string[], value: string) =>
   options[(options.indexOf(value) + 1) % options.length] ?? options[0];
 
@@ -203,7 +205,10 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: props.startViews.map(view => view.name),
       value: () => nameOf(props.startViews, preferences().startView),
       set: name => prefer("startView", props.startViews.find(view => view.name === name)?.id ?? "git"),
-      explanation: "The view this repository opens in.",
+      explanation:
+        props.startViews.length > 1
+          ? "The view this repository opens in."
+          : "The view this repository opens in. Only Git until a provider is turned on.",
     },
     {
       kind: "cycle",
@@ -425,7 +430,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const enter =
       row?.kind === "text"
         ? [{ key: "enter", desc: " edit", run: () => activate(row) }]
-        : row?.kind === "cycle" || row?.kind === "toggle"
+        : (row?.kind === "cycle" && !isFixed(row)) || row?.kind === "toggle"
           ? [{ key: "enter", desc: " change", run: () => activate(row) }]
           : row?.kind === "theme"
             ? [{ key: "enter", desc: " pick", run: () => activate(row) }]
@@ -587,7 +592,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
               columns(
                 cycle().label,
                 labelColor,
-                valueText(() => `[${cycle().value()}]`),
+                isFixed(cycle())
+                  ? valueText(cycle().value, () => t().foregroundMuted)
+                  : valueText(() => `[${cycle().value()}]`),
               )
             }
           </Match>

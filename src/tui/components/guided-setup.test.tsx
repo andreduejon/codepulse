@@ -227,6 +227,23 @@ test("a click selects a row, a second edits it, and a click on a suggestion take
   }
 });
 
+test("Start in with Git the only view on is shown, not changed, and the banner says why", async () => {
+  const { setup } = await open({ startViews: [{ id: "git", name: "Git" }] });
+  try {
+    setup.mockInput.pressTab();
+    await waitForFrame(setup, "Predefined");
+    setup.mockInput.pressTab();
+    let frame = await waitForFrame(setup, "provider is turned on");
+    expect(lineOf(frame, "Start in")).toMatch(/Start in\s+Git\s*$/);
+    expect(frame).not.toContain("enter change");
+    setup.mockInput.pressEnter();
+    frame = await waitForFrame(setup, "Page size");
+    expect(lineOf(frame, "Start in")).toMatch(/Start in\s+Git\s*$/);
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("a label with nothing to suggest is an input alone, without ▾", async () => {
   const { setup } = await open({ knownRepos: [] });
   try {
