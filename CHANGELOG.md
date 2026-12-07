@@ -46,8 +46,8 @@ All notable changes to this project will be documented in this file.
   with a ▾ list of what other repositories use (their groups, usernames,
   servers and token commands, never their lists) narrowed by typing, picks a
   theme, cycles a value or flips a switch, and f forgets a list's entry.
-  Steps that don't fit are counted beside the others (`◂2`, `3▸`), named
-  under the mouse. Nothing is written, run or fetched before the **Save**
+  Every step's badge shows, wrapped over lines kept for all of them, so
+  turning a provider on moves nothing. Nothing is written, run or fetched before the **Save**
   step, which lists the changes and applies them, and Esc goes back to the
   app, in its own theme, without writing anything. q quits, as from the
   project list. Menu → Repository → Guided setup and `:setup` open it again.

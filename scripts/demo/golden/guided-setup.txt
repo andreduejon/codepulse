@@ -1,7 +1,6 @@
 === shot 1: repository (100x40) ===
 
 
-
                                      ██▌
                    ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
                    ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
@@ -17,7 +16,9 @@
                    │
 
                    │
-                   │      Repository   Theme   Providers   Preferences   1▸
+                   │      Repository   Theme   Providers   Preferences
+                   │
+                   │      Save
                    │
                    │     Origin
                    │     git@github.com:demo/shop.git
@@ -39,9 +40,7 @@
 
 
 
-
 === shot 2: groups (100x40) ===
-
 
 
                                      ██▌
@@ -59,7 +58,9 @@
                    │
 
                    │
-                   │      Repository   Theme   Providers   Preferences   1▸
+                   │      Repository   Theme   Providers   Preferences
+                   │
+                   │      Save
                    │
                    │     Origin
                    │     git@github.com:demo/shop.git
@@ -81,9 +82,7 @@
 
 
 
-
 === shot 3: themes (100x40) ===
-
 
 
                                      ██▌
@@ -101,7 +100,9 @@
                    │
 
                    │
-                   │      Repository   Theme   Providers   Preferences   1▸
+                   │      Repository   Theme   Providers   Preferences
+                   │
+                   │      Save
                    │
                    │     Predefined
                    │     Codepulse Original
@@ -123,9 +124,7 @@
 
 
 
-
 === shot 4: providers (100x40) ===
-
 
 
                                      ██▌
@@ -143,7 +142,9 @@
                    │
 
                    │
-                   │      ◂1   Theme   Providers   GitHub   Preferences   1▸
+                   │      Repository   Theme   Providers   GitHub
+                   │
+                   │      Preferences   Save
                    │
                    │     Dashboard
                    │     Enabled                                         [on]
@@ -165,9 +166,7 @@
 
 
 
-
 === shot 5: github (100x40) ===
-
 
 
                                      ██▌
@@ -185,7 +184,9 @@
                    │
 
                    │
-                   │      ◂2   Providers   GitHub   Preferences   Save
+                   │      Repository   Theme   Providers   GitHub
+                   │
+                   │      Preferences   Save
                    │
                    │     Sign in
                    │     Token from                              [variable]
@@ -207,9 +208,7 @@
 
 
 
-
 === shot 6: preferences (100x40) ===
-
 
 
                                      ██▌
@@ -227,7 +226,9 @@
                    │
 
                    │
-                   │      ◂2   Providers   GitHub   Preferences   Save
+                   │      Repository   Theme   Providers   GitHub
+                   │
+                   │      Preferences   Save
                    │
                    │     Preferences
                    │     Start in                                       [Git]
@@ -249,9 +250,7 @@
 
 
 
-
 === shot 7: save (100x40) ===
-
 
 
                                      ██▌
@@ -269,7 +268,9 @@
                    │
 
                    │
-                   │      ◂2   Providers   GitHub   Preferences   Save
+                   │      Repository   Theme   Providers   GitHub
+                   │
+                   │      Preferences   Save
                    │
                    │     Changes
                    │     Group                                  none  →  demo
@@ -288,7 +289,6 @@
                    │
 
                             enter save · shift tab Preferences · esc back · q quit
-
 
 
 

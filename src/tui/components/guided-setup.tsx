@@ -16,7 +16,6 @@ import packageJson from "../../../package.json";
 import { type KnownRepoInfo, REPO_METADATA_MAX_LENGTH } from "../../core/settings/config";
 import type { SettingsSection } from "../../core/settings/provider-section";
 import { appNameSuggestions, groupSuggestions, type Suggestion } from "../../core/settings/suggestions";
-import type { Theme } from "../context/theme";
 import type { SettingItem } from "../hooks/menu-items-types";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
@@ -32,7 +31,6 @@ import {
   showPreference,
   showStored,
 } from "../settings/repository-preferences";
-import { fitProjectWindow } from "../utils/group-repos";
 import { scheduleScrollIntoView, scrollElementIntoView, useScrollSchedule } from "../utils/scroll";
 import { truncateCells } from "../utils/terminal-text";
 import { wrapWords } from "../utils/wrap-words";
@@ -60,8 +58,6 @@ export interface SetupProvider {
   /** Its id, its view's. */
   id: string;
   name: string;
-  /** Its badge's colours in a theme: its step's badge. */
-  colors: (theme: Theme) => { bg?: string; fg?: string };
   /** What this repository has now. */
   settings: SettingsSection;
   /** Its Menu rows on these settings, a change handed to `update`: nothing runs and nothing is fetched. */
@@ -180,6 +176,11 @@ const BANNER_TEXT_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
  * the banner above it never move. What is longer (the themes, a provider's jobs, many changes) scrolls.
  */
 const STEP_HEIGHT = 12;
+/**
+ * The steps' badges' room, the rows': the five steps with no provider on take two lines already, as one or more on do,
+ * so neither line is ever empty and turning a provider on moves nothing.
+ */
+const BADGE_ROOM = LOGO_WIDTH - 1 - 2 - 8;
 /** The rows the logo needs above the banner: hidden below, as the cache screen's is. */
 const LOGO_MIN_HEIGHT = 38;
 
@@ -205,6 +206,24 @@ function providerItems(provider: SetupProvider, items: readonly SettingItem[]) {
     );
     return found.length > 0 ? [{ header: section.header, found }] : [];
   });
+}
+
+/** The steps' badges, a line at a time: as many as fit each line, whole, a column between them. */
+function badgeLines<Step extends { label: string }>(steps: readonly Step[]): Step[][] {
+  const lines: Step[][] = [];
+  let width = 0;
+  for (const info of steps) {
+    const own = info.label.length + 2;
+    const last = lines.at(-1);
+    if (last && width + 1 + own <= BADGE_ROOM) {
+      last.push(info);
+      width += 1 + own;
+    } else {
+      lines.push([info]);
+      width = own;
+    }
+  }
+  return lines;
 }
 
 /** A provider's values as Save compares them, by label: a list as its length, under its header. */
@@ -658,17 +677,20 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     return [...moves, ...enter, back, quit];
   };
 
-  /** The steps' badges that fit the row, the current one among them: the others are counted (`◂2`, `3▸`). */
-  const stepWindow = createMemo(() => {
-    const all = steps();
-    const labels = all.map(info => info.label);
-    const at = Math.max(
-      0,
-      all.findIndex(info => info.id === step()),
-    );
-    const { start, size } = fitProjectWindow(labels, at, ROW_WIDTH, null, undefined, labels.length);
-    return { shown: all.slice(start, start + size), before: all.slice(0, start), after: all.slice(start + size) };
-  });
+  /** The steps' badges, wrapped: every step shows. */
+  const stepLines = createMemo(() => badgeLines(steps()));
+  /** The lines the badges take with every provider on, an empty one between each: kept, so the card doesn't move. */
+  const badgeHeight =
+    2 *
+      badgeLines([
+        FIXED_STEPS.repository,
+        FIXED_STEPS.theme,
+        FIXED_STEPS.providers,
+        ...props.providers.map(provider => ({ label: provider.name })),
+        FIXED_STEPS.preferences,
+        FIXED_STEPS.save,
+      ]).length -
+    1;
   /** Whether a step's rows have a ✓ or ✗ column, as the Menu's provider rows have. */
   const marked = () => current().provider !== undefined;
 
@@ -893,19 +915,16 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     );
   };
 
-  /** A step's badge, as the Menu's tabs: the current one filled, a provider's in its own colours. */
+  /** A step's badge, as the Menu's tabs: muted, lighter under the mouse, the current one in the accent. */
   const stepBadge = (info: StepInfo) => {
     const isCurrent = () => step() === info.id;
     const lit = () => !isCurrent() && hoveredStep() === info.id;
-    const own = () => info.provider?.colors(t());
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: tab and shift tab move between steps.
       // biome-ignore lint/a11y/useKeyWithMouseEvents: tab and shift tab move between steps.
       <box
         flexShrink={0}
-        backgroundColor={
-          isCurrent() ? (own()?.bg ?? t().accent) : lit() ? t().backgroundElementActive : t().backgroundElement
-        }
+        backgroundColor={isCurrent() ? t().accent : lit() ? t().backgroundElementActive : t().backgroundElement}
         onMouseOver={() => setHoveredStep(info.id)}
         onMouseOut={() => setHoveredStep(null)}
         onMouseDown={(event: MouseEvent) => {
@@ -917,47 +936,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         <text
           selectable={false}
           wrapMode="none"
-          fg={
-            isCurrent() ? (own()?.fg ?? t().background) : (own()?.bg ?? (lit() ? t().foreground : t().foregroundMuted))
-          }
+          fg={isCurrent() ? t().background : lit() ? t().foreground : t().foregroundMuted}
         >
           {isCurrent() ? <strong>{` ${info.label} `}</strong> : ` ${info.label} `}
-        </text>
-      </box>
-    );
-  };
-  /** The steps hidden on one side, counted: a click goes to the nearest, the mouse names them all. */
-  const hiddenSteps = (side: "before" | "after") => {
-    const hidden = () => stepWindow()[side];
-    const nearest = () => (side === "before" ? hidden().at(-1) : hidden()[0]);
-    return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: tab and shift tab move between steps.
-      // biome-ignore lint/a11y/useKeyWithMouseEvents: tab and shift tab move between steps.
-      <box
-        flexShrink={0}
-        backgroundColor={hoveredStep() === side ? t().backgroundElementActive : t().backgroundElement}
-        onMouseOver={(event: MouseEvent) => {
-          setHoveredStep(side);
-          hoverTip(event.target, {
-            text: hidden()
-              .map(info => info.label)
-              .join(", "),
-            hint: side === "before" ? "click to show the previous step" : "click to show the next step",
-          });
-        }}
-        onMouseOut={() => {
-          setHoveredStep(null);
-          hoverTip(null);
-        }}
-        onMouseDown={(event: MouseEvent) => {
-          if (event.button !== MouseButton.LEFT) return;
-          event.stopPropagation();
-          const to = nearest();
-          if (to) goTo(to.id);
-        }}
-      >
-        <text selectable={false} wrapMode="none" fg={t().foregroundMuted}>
-          {side === "before" ? ` ◂${hidden().length} ` : ` ${hidden().length}▸ `}
         </text>
       </box>
     );
@@ -986,25 +967,24 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           borderStyle="single"
           borderColor={t().accent}
         >
-          <box flexDirection="row" height={1} paddingX={4}>
-            <Show when={stepWindow().before.length > 0}>
-              {hiddenSteps("before")}
-              <text wrapMode="none"> </text>
-            </Show>
-            <For each={stepWindow().shown}>
-              {(info, at) => (
-                <>
-                  <Show when={at() > 0}>
-                    <text wrapMode="none"> </text>
-                  </Show>
-                  {stepBadge(info)}
-                </>
+          {/* Every step's badge, wrapped, an empty line between: as many lines as all take, so turning one on moves nothing. */}
+          <box flexDirection="column" height={badgeHeight} flexShrink={0} paddingX={4}>
+            <For each={stepLines()}>
+              {(line, row) => (
+                <box flexDirection="row" height={1} marginTop={row() > 0 ? 1 : 0}>
+                  <For each={line}>
+                    {(info, at) => (
+                      <>
+                        <Show when={at() > 0}>
+                          <text wrapMode="none"> </text>
+                        </Show>
+                        {stepBadge(info)}
+                      </>
+                    )}
+                  </For>
+                </box>
               )}
             </For>
-            <Show when={stepWindow().after.length > 0}>
-              <text wrapMode="none"> </text>
-              {hiddenSteps("after")}
-            </Show>
           </box>
           <box height={1} />
 

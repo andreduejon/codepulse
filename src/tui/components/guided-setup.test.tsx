@@ -397,7 +397,6 @@ const jenkins = (
 ): SetupProvider => ({
   id: own.id ?? JENKINS_ID,
   name: own.name ?? "Jenkins",
-  colors: () => ({}),
   settings: { ...jenkinsProvider.settings.defaults, enabled: false, ...settings },
   rows: (draft, update) =>
     buildJenkinsProviderItems(draft as JenkinsSettings, undefined, update, () => "never", {
@@ -499,45 +498,38 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
   }
 });
 
-test("the steps that don't fit are counted, the mouse names them, and a click goes to the nearest", async () => {
+test("every step's badge shows, wrapped, and turning providers on doesn't move the card", async () => {
   const providers = ["North", "South", "East", "West"].map(name =>
-    jenkins({ enabled: true }, { id: `jenkins-${name}`, name: `Jenkins ${name}` }),
+    jenkins({}, { id: `jenkins-${name}`, name: `Jenkins ${name}` }),
   );
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={createThemeState()}>
-        <HoverTipHost>
-          <GuidedSetup
-            repoPath="/code/shop"
-            remoteUrl=""
-            knownRepos={[]}
-            saved={{}}
-            preferences={PREFERENCES}
-            themes={[{ id: "original", name: "Codepulse Original" }]}
-            views={[{ id: "git", name: "Git" }]}
-            providers={providers}
-            dashboardEnabled={false}
-            firstRun
-            onSave={() => {}}
-            onClose={() => {}}
-          />
-        </HoverTipHost>
-      </ThemeContext.Provider>
-    ),
-    { width: 100, height: 40, useMouse: true, enableMouseMovement: true },
-  );
+  const { setup } = await open({ providers });
   try {
-    let frame = await waitForFrame(setup, "Labels");
-    const badges = () => lineOf(setup.captureCharFrame(), "Repository");
-    // Nine steps: the first three show, the other six are counted.
-    expect(badges()).toMatch(/Repository\s+Theme\s+Providers\s+6▸/);
-    const y = frame.split("\n").findIndex(line => line.includes("6▸"));
-    await setup.mockMouse.moveTo(frame.split("\n")[y].indexOf("6▸"), y);
-    frame = await waitForFrame(setup, "click to show the next step");
-    expect(frame.replace(/[\s│]/g, "")).toContain("JenkinsNorth,JenkinsSouth,JenkinsEast,JenkinsWest");
-    await setup.mockMouse.click(frame.split("\n")[y].indexOf("6▸"), y);
-    frame = await waitForFrame(setup, "The Jenkins user the token belongs to");
-    expect(lineOf(frame, "Jenkins North")).toMatch(/◂\d+/);
+    const versionLine = (frame: string) => frame.split("\n").findIndex(line => /v\d+\.\d+\.\d+/.test(line));
+    let frame = await tabTo(setup, 2, "in one view");
+    const before = versionLine(frame);
+    // None on: the five steps in two lines, an empty one between.
+    const lines = frame.split("\n");
+    const first = lines.findIndex(line => /Repository\s+Theme\s+Providers\s+Preferences/.test(line));
+    expect(lines[first + 1]?.replace(/[\s│]/g, "")).toBe("");
+    expect(lines[first + 2]).toMatch(/│\s+Save\s*$/);
+    for (let at = 0; at < providers.length; at++) {
+      await press(setup, "down");
+      setup.mockInput.pressEnter();
+      const name = ["North", "South", "East", "West"][at];
+      await waitForFrame(setup, shown => new RegExp(`Jenkins ${name}\\s+\\[on\\]`).test(shown));
+    }
+    frame = setup.captureCharFrame();
+    // All on: nine steps over two lines, none counted, the card where it was.
+    for (const name of ["Repository", "Jenkins North", "Jenkins South", "Jenkins East", "Jenkins West", "Save"])
+      expect(frame).toContain(` ${name} `);
+    expect(frame).not.toMatch(/◂\d|\d▸/);
+    expect(versionLine(frame)).toBe(before);
+    // A click on a badge goes to its step.
+    const all = frame.split("\n");
+    // The badge, not the banner's title or the switch's row.
+    const y = all.findIndex(line => line.includes(" Jenkins East   Jenkins West "));
+    await setup.mockMouse.click(all[y].indexOf("Jenkins West") + 1, y);
+    await waitForFrame(setup, "The Jenkins user the token belongs to");
   } finally {
     await setup.dispose();
   }

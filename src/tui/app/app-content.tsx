@@ -190,7 +190,6 @@ export function AppContent(props: Readonly<AppContentProps>) {
           {
             id: definition.id,
             name: definition.displayName,
-            colors: module.colors,
             settings: settings.of(definition)(),
             rows: (draft, update) =>
               module.menuItems({ settings: draft, update, lastRefresh: () => "never", tokens: setupTokens, state }),

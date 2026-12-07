@@ -12,9 +12,10 @@ const explanations = (): [string, string][] => [
   ...Object.entries(SETTING_EXPLANATIONS),
   ...builtInProviders.flatMap(({ module }) => [
     [module.definition.displayName, providerExplanation(module.definition.displayName)] as [string, string],
-    ...Object.entries(module.setup?.explanations ?? {}).map(
-      ([label, text]): [string, string] => [`${module.definition.displayName} ${label}`, text],
-    ),
+    ...Object.entries(module.setup?.explanations ?? {}).map(([label, text]): [string, string] => [
+      `${module.definition.displayName} ${label}`,
+      text,
+    ]),
   ]),
 ];
 
