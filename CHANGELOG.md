@@ -28,6 +28,9 @@ All notable changes to this project will be documented in this file.
   needed, and again after a server refuses it. Its token stays in memory
   only. A banner says why a command gave none, and Requirements lists each
   command's program.
+- A value Menu → Providers shows cut, such as a long token command, server
+  address, Jenkins job or Sonar project, shows in full in a tooltip under the
+  mouse.
 - The demo's `later:8d` step moves its clock on at once, to show what an age
   says days later.
 

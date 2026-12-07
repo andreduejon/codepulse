@@ -8,7 +8,7 @@ import type { ToolCheck } from "../../../core/requirements";
 import type { SnykTool } from "../../../core/snyk/requirements";
 import type { SnykAdapters, SnykSettings } from "../../../core/snyk/service";
 import { testRender } from "../../../testing/render";
-import { settle, waitForFrame } from "../../../testing/wait";
+import { eventually, settle, waitForFrame } from "../../../testing/wait";
 import type { RepoSettings } from "../../app/repo-settings";
 import { GitContext } from "../../context/git";
 import { defaultPorts } from "../../context/ports";
@@ -36,6 +36,8 @@ async function renderMenu(
     listings?: string[][];
     /** Tools whose check fails (its promise rejects). */
     failing?: SnykTool[];
+    /** Snyk's settings, over the defaults. */
+    snyk?: Partial<SnykSettings>;
   } = {},
 ) {
   const write = spyOn(configWrite, "writeConfig").mockReturnValue(true);
@@ -73,6 +75,7 @@ async function renderMenu(
     autoScanBranches: [],
     maxCachedScans: 200,
     staleAfterDays: 7,
+    ...options.snyk,
   });
   const off = () => ({ enabled: false });
   const providerSettings = {
@@ -365,6 +368,60 @@ test("checking again reads the paths anew: a build file just added names itself 
     await setup.mockMouse.moveTo(x, y2);
     await settle(setup);
     expect(setup.captureCharFrame()).toContain("scans skip pom.xml and build.gradle.kts");
+  } finally {
+    await setup.dispose();
+    restore();
+  }
+});
+
+/** The tooltip's text: what is inside its box, its lines joined with a space. */
+function tooltipText(frame: string): string | null {
+  const lines = frame.split("\n");
+  const top = lines.findIndex(line => line.includes("┌"));
+  if (top < 0) return null;
+  const left = lines[top]?.indexOf("┌") ?? 0;
+  const right = lines[top]?.indexOf("┐", left) ?? 0;
+  const inside: string[] = [];
+  for (const line of lines.slice(top + 1)) {
+    if (line.slice(left, right + 1).includes("└")) break;
+    inside.push(line.slice(left + 1, right).trim());
+  }
+  return inside.filter(Boolean).join(" ");
+}
+
+test("a value the Menu shows cut says all of itself under the mouse: a long token command, a long branch", async () => {
+  const command = "codepulse-test-vault read -field=token secret/teams/platform/ci/snyk-api";
+  const branch = "feature/PLATFORM-1234-move-the-payment-service-to-the-new-cluster";
+  const { setup, restore } = await renderMenu(60, true, ["pom.xml", "mvnw"], FOUND, {
+    snyk: { tokenFrom: "command", tokenCommand: command, autoScanBranches: [branch] },
+  });
+  try {
+    setup.mockInput.pressKey("ARROW_RIGHT");
+    setup.mockInput.pressKey("ARROW_RIGHT");
+    const frame = await waitForFrame(setup, "Token from");
+    const lines = frame.split("\n");
+    const row = (text: string) => lines.findIndex(line => line.includes(text));
+    // Both are cut on their rows.
+    expect(frame).not.toContain(command);
+    expect(frame).not.toContain(branch);
+    const commandRow = row("…secret/teams/platform/ci/snyk-api");
+    expect(commandRow).toBeGreaterThan(-1);
+    await setup.mockMouse.moveTo((lines[commandRow]?.indexOf("Command") ?? 0) + 1, commandRow);
+    expect(tooltipText(await waitForFrame(setup, "┌"))).toBe(command);
+    const branchRow = row("feature/PLATFORM-1234");
+    await setup.mockMouse.moveTo((lines[branchRow]?.indexOf("feature") ?? 0) + 1, branchRow);
+    // A name without spaces wraps where the line ends.
+    const branchTip = tooltipText(
+      await waitForFrame(setup, frame => tooltipText(frame)?.includes("PLATFORM") ?? false),
+    );
+    expect(branchTip?.replaceAll(" ", "")).toBe(branch);
+    // A value that fits says nothing more: no tooltip over its row.
+    const cacheRow = row("Cache count");
+    await setup.mockMouse.moveTo((lines[cacheRow]?.indexOf("Cache") ?? 0) + 1, cacheRow);
+    await eventually(async () => {
+      await settle(setup);
+      expect(tooltipText(setup.captureCharFrame())).toBeNull();
+    });
   } finally {
     await setup.dispose();
     restore();

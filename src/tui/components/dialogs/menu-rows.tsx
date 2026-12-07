@@ -10,6 +10,21 @@ const HOTKEY_COL_WIDTH = 9;
 
 const clipLeft = (value: string, width: number) => (value.length <= width ? value : `…${value.slice(-(width - 1))}`);
 
+/**
+ * A row's own mouse, with its whole value under the mouse while the row shows it cut (a long command, a job's URL).
+ */
+const withWholeValue = (v: MenuRowsView, mouse: ReturnType<MenuRowsView["rowMouse"]>, whole: () => string | null) => ({
+  ...mouse,
+  onMouseOver: (event: MouseEvent) => {
+    mouse.onMouseOver();
+    v.hoverTip?.(event.target, whole());
+  },
+  onMouseOut: () => {
+    mouse.onMouseOut();
+    v.hoverTip?.(null, null);
+  },
+});
+
 /** What the menu rows read from the dialog: selection, hover, mouse handlers, copy feedback and the token editor. */
 export interface MenuRowsView {
   t: () => Theme;
@@ -142,13 +157,14 @@ const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "cop
   const isSel = () => v.selectedIndex() === idx();
   const isCopied = () => v.copiedLabel() === item.label;
   const textWidth = () => Math.max(1, COPYABLE_VISIBLE_WIDTH - (item.visualPrefix?.length ?? 0));
+  const whole = () => (item.get().length > textWidth() ? item.get() : null);
   return (
     <box
       ref={v.itemRef(item)}
       flexDirection="row"
       width="100%"
       paddingX={4}
-      {...v.rowMouse(item, idx)}
+      {...withWholeValue(v, v.rowMouse(item, idx), whole)}
       backgroundColor={isSel() || v.hoveredItem() === item ? v.t().backgroundElement : undefined}
     >
       {item.visualPrefix ? (
@@ -280,6 +296,8 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
   const displayValue = () => savedValue() || item.placeholder || "";
   const labelColor = () => (isSel() ? v.t().accent : v.t().foreground);
   const displayColor = () => (savedValue() ? (isSel() ? v.t().accent : v.t().foreground) : v.t().foregroundMuted);
+  // While it is edited, the input shows it all.
+  const whole = () => (!isEditing() && savedValue().length > VALUE_COL_WIDTH ? savedValue() : null);
   if (item.fullWidth) {
     return (
       <box
@@ -318,7 +336,7 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
       flexDirection="row"
       width="100%"
       paddingX={4}
-      {...v.rowMouse(item, idx)}
+      {...withWholeValue(v, v.rowMouse(item, idx), whole)}
       backgroundColor={
         isEditing()
           ? v.t().backgroundElementActive
