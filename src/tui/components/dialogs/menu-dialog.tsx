@@ -362,7 +362,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     editingIdx,
     editDraft,
     setEditDraft,
-    hoverTip: (target, text) => hoverTip(target, target && text ? { text } : null),
+    hoverTip: (target, text, note) => hoverTip(target, target && text ? { text, hint: note } : null),
   };
 
   return (

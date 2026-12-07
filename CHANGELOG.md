@@ -47,7 +47,8 @@ All notable changes to this project will be documented in this file.
   quits, as from the project list. Menu → Repository → Guided setup and
   `:setup` open it again.
 - Menu → Repository's settings explain themselves in a tooltip under the
-  mouse, in the same words as the guided setup.
+  mouse, in the same words as the guided setup. A cut value shows whole,
+  its explanation muted below it.
 - The demo's `later:8d` step moves its clock on at once, to show what an age
   says days later.
 

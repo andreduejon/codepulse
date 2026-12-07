@@ -13,7 +13,7 @@ const clipRight = (value: string, width: number) => (value.length <= width ? val
 
 /**
  * A row's own mouse, with a tooltip under the mouse: its whole value while the row shows it cut (a long command, a
- * job's URL), else what the setting does.
+ * job's URL), and what the setting does, muted below it. What's cut comes first: the row doesn't show it.
  */
 const withWholeValue = (
   v: MenuRowsView,
@@ -24,7 +24,8 @@ const withWholeValue = (
   ...mouse,
   onMouseOver: (event: MouseEvent) => {
     mouse.onMouseOver();
-    v.hoverTip?.(event.target, whole() ?? explanation ?? null);
+    const value = whole();
+    v.hoverTip?.(event.target, value ?? explanation ?? null, value ? explanation : undefined);
   },
   onMouseOut: () => {
     mouse.onMouseOut();
@@ -51,8 +52,8 @@ export interface MenuRowsView {
   editingIdx: () => number | null;
   editDraft: () => string;
   setEditDraft: (value: string) => void;
-  /** The app's tooltip: a missing tool's explanation under the mouse. */
-  hoverTip?: (target: Renderable | null, text: string | null) => void;
+  /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
+  hoverTip?: (target: Renderable | null, text: string | null, note?: string) => void;
 }
 
 const renderHeader = (v: MenuRowsView, item: Extract<SettingItem, { kind: "header" }>, idx: () => number) => (
