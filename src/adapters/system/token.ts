@@ -82,10 +82,11 @@ export async function runTokenCommand(
   }
   const stdout = collect(proc.stdout as ReadableStream<Uint8Array>);
   const stderr = collect(proc.stderr as ReadableStream<Uint8Array>);
-  const stop = () => {
-    killTree(proc.pid, platform);
+  /** It and all it started: done once they are, so nothing it ran outlives the answer (and holds the home folder). */
+  const stop = async () => {
     stdout.cancel();
     stderr.cancel();
+    await killTree(proc.pid, platform);
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const after = (ms: number) =>
@@ -95,7 +96,7 @@ export async function runTokenCommand(
   const exitCode = await Promise.race([proc.exited, after(options.timeoutMs ?? TIMEOUT_MS)]);
   clearTimeout(timer);
   if (exitCode === null) {
-    stop();
+    await stop();
     return { failure: `it took over ${Math.round((options.timeoutMs ?? TIMEOUT_MS) / 1000)} s` };
   }
   const drained = await Promise.race([
@@ -103,7 +104,7 @@ export async function runTokenCommand(
     after(OUTPUT_GRACE_MS),
   ]);
   clearTimeout(timer);
-  if (!drained) stop();
+  if (!drained) await stop();
   // Why it failed is its error output only: what it printed may be a token, and a banner is on screen.
   if (exitCode !== 0) return { failure: firstLine(stderr.text()) || `it ended with ${exitCode}` };
   const token = stdout

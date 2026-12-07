@@ -43,13 +43,24 @@ export function collect(stream: ReadableStream<Uint8Array> | null | undefined) {
   return { done, text: () => text, cancel: () => void reader?.cancel().catch(() => {}) };
 }
 
+/** How long stopping a process tree on Windows (taskkill) is waited for. */
+const KILL_WAIT_MS = 5_000;
+
 /** Stops the command and what it started: its process group on POSIX, its tree on Windows. */
-export function killTree(pid: number | undefined, platform: NodeJS.Platform): void {
+export async function killTree(pid: number | undefined, platform: NodeJS.Platform): Promise<void> {
   if (!pid || !Number.isSafeInteger(pid) || pid < 1) return;
   try {
-    if (platform === "win32")
-      Bun.spawn(["taskkill.exe", "/PID", String(pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore" });
-    else process.kill(-pid, "SIGKILL");
+    if (platform === "win32") {
+      // Done once taskkill is: until then the process still runs, and holds its folder (Windows can't remove it). A
+      // taskkill that hangs isn't waited for past a few seconds.
+      const taskkill = Bun.spawn(["taskkill.exe", "/PID", String(pid), "/T", "/F"], {
+        stdout: "ignore",
+        stderr: "ignore",
+      });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([taskkill.exited, new Promise(resolve => (timer = setTimeout(resolve, KILL_WAIT_MS)))]);
+      clearTimeout(timer);
+    } else process.kill(-pid, "SIGKILL");
   } catch {
     // Already gone.
   }
@@ -103,9 +114,9 @@ export async function runVersionCommand(
     ]);
     clearTimeout(timer);
     if (!ended) {
-      killTree(proc.pid, platform);
       stdout.cancel();
       stderr.cancel();
+      await killTree(proc.pid, platform);
     }
     return { exitCode, stdout: stdout.text(), stderr: stderr.text() };
   } finally {

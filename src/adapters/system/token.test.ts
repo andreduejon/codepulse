@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TokenSettings } from "../../core/token";
+import { waitFor } from "../../testing/wait";
 import { type CommandToken, runTokenCommand, tokenStore, withoutSecrets } from "./token";
 
 /** Bun itself, as a command any machine running the tests has: `"<bun>" -e "<script>"`. */
@@ -75,11 +76,17 @@ describe("a token command", () => {
     } finally {
       delete process.env.CODEPULSE_TEST_AGENT_PID;
       const pid = Number(readFileSync(pidFile, "utf8"));
-      try {
-        process.kill(pid);
-      } catch {
-        // Already gone.
-      }
+      const running = () => {
+        try {
+          process.kill(pid, 0);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      if (running()) process.kill(pid);
+      // Gone, not only told to go: until then it holds the home it runs in.
+      await waitFor(() => !running());
       rmSync(folder, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
     }
   });
