@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { TokenSettings } from "../../core/token";
 import { type CommandToken, runTokenCommand, tokenStore, withoutSecrets } from "./token";
 
@@ -54,15 +57,31 @@ describe("a token command", () => {
   });
 
   test("a process it started that keeps its output open (an agent) doesn't hold the token back", async () => {
-    const started = performance.now();
-    const result = await runTokenCommand(
-      bun(
-        "const c = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'inherit', 'inherit'] }); c.unref(); console.log('tok')",
-      ),
-    );
-    expect(result).toEqual({ token: "tok" });
-    // Its moment after the command ended, not the agent's life, nor the 10 s.
-    expect(performance.now() - started).toBeLessThan(8000);
+    // The agent says where it is, to be stopped after: left running, on Windows it holds the test home open, and the
+    // home can't be removed. It ends by itself in 20 s too, should stopping it fail.
+    const folder = mkdtempSync(join(tmpdir(), "codepulse-token-agent-"));
+    const pidFile = join(folder, "agent.pid");
+    process.env.CODEPULSE_TEST_AGENT_PID = pidFile;
+    try {
+      const started = performance.now();
+      const result = await runTokenCommand(
+        bun(
+          "const c = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: ['ignore', 'inherit', 'inherit'] }); require('fs').writeFileSync(process.env.CODEPULSE_TEST_AGENT_PID, String(c.pid)); c.unref(); console.log('tok')",
+        ),
+      );
+      expect(result).toEqual({ token: "tok" });
+      // Its moment after the command ended, not the agent's life, nor the 10 s.
+      expect(performance.now() - started).toBeLessThan(8000);
+    } finally {
+      delete process.env.CODEPULSE_TEST_AGENT_PID;
+      const pid = Number(readFileSync(pidFile, "utf8"));
+      try {
+        process.kill(pid);
+      } catch {
+        // Already gone.
+      }
+      rmSync(folder, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    }
   });
 });
 

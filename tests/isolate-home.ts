@@ -37,5 +37,6 @@ afterAll(async () => {
   // after the mocks, so its default folder is the test home.
   const { closeProviderCaches } = await import("../src/adapters/cache/sha-sqlite-cache");
   closeProviderCaches();
-  rmSync(home, { recursive: true, force: true });
+  // A file stays locked a moment after the process that used it ends: Windows gets up to 5 s to let go of it.
+  rmSync(home, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
 });
