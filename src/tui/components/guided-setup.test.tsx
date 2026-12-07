@@ -244,6 +244,23 @@ test("Start in with Git the only view on is shown, not changed, and the banner s
   }
 });
 
+test("every step is as tall as the tallest: the banner and the card stay where they are", async () => {
+  const { setup } = await open();
+  try {
+    const versionLine = (frame: string) => frame.split("\n").findIndex(line => /v\d+\.\d+\.\d+/.test(line));
+    const badgesLine = (frame: string) => frame.split("\n").findIndex(line => line.includes("Repository   Theme"));
+    const first = setup.captureCharFrame();
+    for (const shown of ["Predefined", "Start in", "Changes"]) {
+      setup.mockInput.pressTab();
+      const frame = await waitForFrame(setup, shown);
+      expect(versionLine(frame)).toBe(versionLine(first));
+      expect(badgesLine(frame)).toBe(badgesLine(first));
+    }
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("a label with nothing to suggest is an input alone, without ▾", async () => {
   const { setup } = await open({ knownRepos: [] });
   try {

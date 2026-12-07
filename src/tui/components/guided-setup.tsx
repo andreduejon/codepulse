@@ -125,8 +125,9 @@ const ROW_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
 const BANNER_TEXT_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
 /** The themes' list: the rest scroll. */
 const THEME_LIST_HEIGHT = 12;
-/** Each step's rows: the themes' list, which also holds Save's header and every change it can list (11). */
-const STEP_HEIGHT = THEME_LIST_HEIGHT;
+/** The lines a step's rows take: a header after the first has an empty line above it. */
+const rowsHeight = (rows: readonly SetupRow[]) =>
+  rows.reduce((height, row, at) => height + (row.kind === "header" && at > 0 ? 2 : 1), 0);
 /** The rows the logo needs above the banner: hidden below, as the cache screen's is. */
 const LOGO_MIN_HEIGHT = 38;
 
@@ -296,6 +297,17 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const selected = () => selectable()[cursor()];
 
   /** What Save changes: each value that differs from what this repository has, as before → after. */
+  /**
+   * Every step as tall as the tallest: the card and the banner above it never move. The themes scroll in their list,
+   * and Save can list its header, the group, the app name and each preference.
+   */
+  const stepHeight = Math.max(
+    rowsHeight(repositoryRows),
+    Math.min(rowsHeight(themeRows), THEME_LIST_HEIGHT),
+    rowsHeight(preferenceRows),
+    1 + 2 + Object.keys(opened).length,
+  );
+
   const changes = createMemo(() => {
     const before = opened;
     const after = preferences();
@@ -689,7 +701,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           <box height={1} />
 
           {/* Every step as tall as the tallest, the themes' list: the card and the banner above it never move. */}
-          <box height={STEP_HEIGHT} flexShrink={0} flexDirection="column" overflow="hidden">
+          <box height={stepHeight} flexShrink={0} flexDirection="column" overflow="hidden">
             <Show
               when={step() === "Theme"}
               fallback={<For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>}
