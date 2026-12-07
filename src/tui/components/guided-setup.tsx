@@ -15,6 +15,7 @@ import {
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { DropdownField } from "./dropdown-field";
+import { useHoverTip } from "./hover-tip";
 import { KeyHint, KeyHintSeparator } from "./key-hint";
 import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
 import MessageBox from "./message-box";
@@ -100,10 +101,8 @@ type SetupRow =
   | { kind: "toggle"; label: string; value: () => boolean; set: (value: boolean) => void; explanation: string };
 type SelectableRow = Exclude<SetupRow, { kind: "header" }>;
 
-/** The hint column (`optional`), muted at the end of a row, as the Menu's hotkeys. */
-const HINT_WIDTH = 9;
-/** The value column, right-aligned before the hint. */
-const VALUE_WIDTH = 26;
+/** The value column, right-aligned at the row's end. */
+const VALUE_WIDTH = 35;
 /** A row's room: the card less its frame and padding, and the row's. */
 const ROW_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
 /** The rows the logo needs above the banner: hidden below, as the cache screen's is. */
@@ -128,6 +127,7 @@ const nextOption = (options: readonly string[], value: string) =>
 export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const t = useT();
   const dimensions = useTerminalDimensions();
+  const hoverTip = useHoverTip();
 
   const [step, setStep] = createSignal<Step>("Repository");
   const [cursor, setCursor] = createSignal(0);
@@ -146,15 +146,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       kind: "info",
       label: "Origin",
       value: () => props.remoteUrl || "(none)",
-      explanation: "The remote Fetch remote and Fast-forward use. Change it with git remote in the repository.",
+      explanation: "The remote that Fetch remote and Fast-forward use.",
     },
     { kind: "header", label: "Path" },
     {
       kind: "info",
       label: "Path",
       value: () => props.repoPath,
-      explanation:
-        "The folder codepulse reads this repository from. Its settings are kept by this path, so a moved folder starts without them.",
+      explanation: "The folder this repository is read from. Its settings are kept by this path.",
     },
     { kind: "header", label: "Labels" },
     {
@@ -164,8 +163,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       value: group,
       set: setGroup,
       suggestions: () => groupSuggestions(props.knownRepos, props.repoPath),
-      explanation:
-        "Puts this repository with others of the same app or team. Their names show side by side above the graph, and shift ←/→ switches between them.",
+      explanation: "Repositories of one group show side by side above the graph. shift ←/→ switches.",
     },
     {
       kind: "text",
@@ -174,8 +172,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       value: appName,
       set: setAppName,
       suggestions: () => appNameSuggestions(props.repoPath, props.remoteUrl),
-      explanation:
-        "The name codepulse shows for this repository, above the graph and in the project list, in place of its folder's name.",
+      explanation: "Shown for this repository in place of its folder's name.",
     },
   ];
 
@@ -187,7 +184,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       choices: () => props.themes,
       value: () => preferences().theme,
       set: id => prefer("theme", id),
-      explanation: "The colours codepulse draws this repository in.",
+      explanation: "The colours of codepulse in this repository.",
     },
     {
       kind: "cycle",
@@ -195,7 +192,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: props.startViews.map(view => view.name),
       value: () => nameOf(props.startViews, preferences().startView),
       set: name => prefer("startView", props.startViews.find(view => view.name === name)?.id ?? "git"),
-      explanation: "The view codepulse opens this repository in.",
+      explanation: "The view this repository opens in.",
     },
     {
       kind: "cycle",
@@ -203,14 +200,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: MAX_COUNT_OPTIONS.map(String),
       value: () => String(preferences().pageSize),
       set: value => prefer("pageSize", Number.parseInt(value, 10)),
-      explanation: "How many commits the graph reads at a time. More are read as you scroll down.",
+      explanation: "Commits read at a time. More are read as you scroll.",
     },
     {
       kind: "toggle",
       label: "Show all branches",
       value: () => preferences().showAllBranches,
       set: value => prefer("showAllBranches", value),
-      explanation: "Every branch in the graph, or only the one checked out and what it came from.",
+      explanation: "Every branch in the graph, or only the one checked out.",
     },
     {
       kind: "cycle",
@@ -218,7 +215,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: INTERVAL_OPTIONS,
       value: () => intervalLabel(preferences().autoRefreshSeconds),
       set: value => prefer("autoRefreshSeconds", (AUTO_REFRESH_MS[value] ?? 0) / 1000),
-      explanation: "How often the graph reads the repository again on this machine. It asks no server.",
+      explanation: "How often the graph reads this repository again. It asks no server.",
     },
     {
       kind: "cycle",
@@ -226,21 +223,21 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: INTERVAL_OPTIONS,
       value: () => intervalLabel(preferences().autoFetchSeconds),
       set: value => prefer("autoFetchSeconds", (AUTO_REFRESH_MS[value] ?? 0) / 1000),
-      explanation: "How often codepulse fetches from the remote, for new commits and branches.",
+      explanation: "How often new commits are fetched from the remote.",
     },
     {
       kind: "toggle",
       label: "Auto fast-forward",
       value: () => preferences().autoFastForward,
       set: value => prefer("autoFastForward", value),
-      explanation: "After each fetch, moves the branches that are only behind their remote forward, as ctrl+f does.",
+      explanation: "After each fetch, fast-forwards branches that are only behind, as ctrl+f does.",
     },
     {
       kind: "toggle",
       label: "Tooltips",
       value: () => preferences().tooltips,
       set: value => prefer("tooltips", value),
-      explanation: "Shows a badge's or a cut value's whole text while the mouse rests on it.",
+      explanation: "A badge's or a cut value's whole text under the mouse.",
     },
     {
       kind: "cycle",
@@ -248,7 +245,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: Object.keys(TOOLTIP_DELAY_MS),
       value: () => tooltipDelayLabel(preferences().tooltipDelayMs),
       set: value => prefer("tooltipDelayMs", TOOLTIP_DELAY_MS[value] ?? props.preferences.tooltipDelayMs),
-      explanation: "How long the mouse rests on something before its tooltip opens.",
+      explanation: "How long the mouse rests before a tooltip opens.",
     },
   ];
 
@@ -342,17 +339,21 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     return {
       title: "Save",
       message: props.firstRun
-        ? "Writes the changes to codepulse's settings file. Until then, this setup opens each time codepulse opens this repository."
-        : "Writes the changes to codepulse's settings file. Esc goes back to the app without saving.",
+        ? "Writes the changes. Until then, this setup opens with this repository."
+        : "Writes the changes. Esc leaves without saving.",
     };
   };
 
   const footer = (): { key: string; desc: string; run?: () => void }[] => {
-    if (editing())
+    if (editing()) {
+      const row = selected();
+      const listed = row?.kind === "select" || (row?.kind === "text" && row.suggestions().length > 0);
       return [
         { key: "enter", desc: " confirm" },
+        ...(listed ? [{ key: "↓", desc: " suggestions" }] : []),
         { key: "esc", desc: " cancel" },
       ];
+    }
     const back = { key: "esc", desc: " back", run: props.onClose };
     const at = STEPS.indexOf(step());
     const previous = STEPS[at - 1];
@@ -372,8 +373,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     return [...steps, ...enter, back];
   };
 
-  /** A row's columns as the Menu draws them: the label, the value right-aligned, then the hint, muted. */
-  const columns = (label: string, labelColor: () => string, value: JSX.Element, hint = "") => (
+  /** A row's columns as the Menu draws them: the label, then the value right-aligned. */
+  const columns = (label: string, labelColor: () => string, value: JSX.Element) => (
     <>
       <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
         {label}
@@ -381,9 +382,6 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       <box width={VALUE_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
         {value}
       </box>
-      <text flexShrink={0} width={HINT_WIDTH} wrapMode="none" fg={t().foregroundMuted}>
-        {hint.padStart(HINT_WIDTH)}
-      </text>
     </>
   );
 
@@ -408,6 +406,18 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       );
     const isSelected = () => selected() === row;
     const edited = () => isSelected() && editing();
+    /** A value cut to its column, whole: under the mouse in a tooltip. */
+    const whole = (): string | null => {
+      const [value, room] =
+        row.kind === "info"
+          ? [row.value(), ROW_WIDTH]
+          : row.kind === "text"
+            ? [row.value(), VALUE_WIDTH]
+            : row.kind === "select"
+              ? [nameOf(row.choices(), row.value()), VALUE_WIDTH]
+              : ["", VALUE_WIDTH];
+      return !edited() && value.length > room ? value : null;
+    };
     const labelColor = () => (isSelected() ? t().accent : t().foreground);
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: ↑/↓ and Enter do the same from the keyboard.
@@ -417,8 +427,15 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         height={1}
         paddingX={4}
         backgroundColor={isSelected() || hovered() === row ? t().backgroundElement : undefined}
-        onMouseOver={() => setHovered(row)}
-        onMouseOut={() => setHovered(null)}
+        onMouseOver={(event: MouseEvent) => {
+          setHovered(row);
+          const text = whole();
+          hoverTip(event.target, text ? { text } : null);
+        }}
+        onMouseOut={() => {
+          setHovered(null);
+          hoverTip(null);
+        }}
         onMouseDown={(event: MouseEvent) => {
           if (event.button !== MouseButton.LEFT || edited()) return;
           event.preventDefault();
@@ -452,7 +469,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                     initial={entry.kind === "select" ? nameOf(choices(), entry.value()) : entry.value()}
                     placeholder={entry.kind === "text" ? entry.placeholder : ""}
                     maxLength={REPO_METADATA_MAX_LENGTH}
-                    width={VALUE_WIDTH + HINT_WIDTH}
+                    width={VALUE_WIDTH}
                     suggestions={
                       entry.kind === "select"
                         ? choices().map(choice => ({ value: choice.name, note: "" }))
@@ -479,7 +496,6 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                   () => text().value() || text().placeholder,
                   () => (text().value() ? t().foreground : t().foregroundMuted),
                 ),
-                "optional",
               )
             }
           </Match>
@@ -597,17 +613,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             >
               <For each={changes()}>
                 {change => (
-                  // No hint: before → after takes its column too.
                   <box flexDirection="row" height={1} paddingX={4}>
                     <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().foreground}>
                       {change.label}
                     </text>
-                    <box width={VALUE_WIDTH + HINT_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
+                    <box width={VALUE_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
                       <text wrapMode="none" fg={t().foregroundMuted}>
                         {`${clipLeft(change.before, 14)}  →  `}
-                        <span style={{ fg: t().foreground }}>
-                          {clipLeft(change.after, VALUE_WIDTH + HINT_WIDTH - 19)}
-                        </span>
+                        <span style={{ fg: t().foreground }}>{clipLeft(change.after, VALUE_WIDTH - 19)}</span>
                       </text>
                     </box>
                   </box>

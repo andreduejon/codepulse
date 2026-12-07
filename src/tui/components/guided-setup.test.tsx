@@ -3,6 +3,7 @@ import { testRender } from "../../testing/render";
 import { eventually, settle, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import GuidedSetup, { type GuidedSetupProps, type GuidedSetupValues, type SetupPreferences } from "./guided-setup";
+import { HoverTipHost } from "./hover-tip";
 
 const KNOWN = [
   { path: "/code/shop-web", group: "shop" },
@@ -69,10 +70,10 @@ test("the Repository step shows the Menu's sections, and Esc goes back to the ap
     const frame = setup.captureCharFrame();
     for (const header of ["Origin", "Path", "Labels"]) expect(frame).toContain(header);
     expect(frame).toContain("git@github.com:acme/storefront.git");
-    expect(lineOf(frame, "Group ")).toMatch(/Group\s+Enter group… optional/);
-    expect(lineOf(frame, "App name")).toMatch(/App name\s+Enter name… optional/);
+    expect(lineOf(frame, "Group ")).toMatch(/Group\s+Enter group…\s*$/);
+    expect(lineOf(frame, "App name")).toMatch(/App name\s+Enter name…\s*$/);
     // The remote is selected first, and the banner explains it.
-    expect(frame).toContain("The remote Fetch remote and Fast-forward use");
+    expect(frame).toContain("The remote that Fetch remote and Fast-forward use");
     setup.mockInput.pressEscape();
     await eventually(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onSave).not.toHaveBeenCalled();
@@ -85,9 +86,9 @@ test("the remote and the folder are selected to be explained: Enter changes noth
   const { setup } = await open();
   try {
     await press(setup, "down");
-    let frame = await waitForFrame(setup, "The folder codepulse reads this repository from");
+    let frame = await waitForFrame(setup, "The folder this repository is read from");
     setup.mockInput.pressEnter();
-    frame = await waitForFrame(setup, "The folder codepulse reads");
+    frame = await waitForFrame(setup, "The folder this repository");
     expect(frame).toContain("tab Preferences · esc back");
     expect(frame).not.toContain("enter confirm");
   } finally {
@@ -100,7 +101,11 @@ test("Enter edits a label with its list open, typing narrows it, Esc closes the 
   try {
     await press(setup, "down", 3);
     setup.mockInput.pressEnter();
-    let frame = await waitForFrame(setup, "│ storefront");
+    // The list starts closed: ↓ opens it.
+    let frame = await waitForFrame(setup, "↓ suggestions");
+    expect(frame).not.toContain("│ storefront");
+    await press(setup, "down");
+    frame = await waitForFrame(setup, "│ storefront");
     await setup.mockInput.typeText("-st");
     frame = await waitForFrame(setup, "old-st");
     expect(frame).not.toMatch(/│ shop\s+│/);
@@ -109,7 +114,7 @@ test("Enter edits a label with its list open, typing narrows it, Esc closes the 
     await eventually(() => expect(lineOf(setup.captureCharFrame(), "App name")).toContain("▾"));
     setup.mockInput.pressEscape();
     frame = await waitForFrame(setup, "esc back");
-    expect(lineOf(frame, "App name")).toMatch(/old optional/);
+    expect(lineOf(frame, "App name")).toMatch(/old\s*$/);
     expect(onClose).not.toHaveBeenCalled();
   } finally {
     await setup.dispose();
@@ -121,12 +126,14 @@ test("Enter takes what was typed when no suggestion is chosen", async () => {
   try {
     await press(setup, "down", 2);
     setup.mockInput.pressEnter();
+    await waitForFrame(setup, "enter confirm");
+    await press(setup, "down");
     await waitForFrame(setup, "payments");
     await setup.mockInput.typeText("pay-team");
     await waitForFrame(setup, "pay-team");
     setup.mockInput.pressEnter();
     const frame = await waitForFrame(setup, "esc back");
-    expect(lineOf(frame, "Group ")).toMatch(/pay-team optional/);
+    expect(lineOf(frame, "Group ")).toMatch(/pay-team\s*$/);
   } finally {
     await setup.dispose();
   }
@@ -137,8 +144,10 @@ test("Preferences: a theme is picked from its list, a value cycles, a switch fli
   try {
     setup.mockInput.pressTab();
     await waitForFrame(setup, "Color theme");
-    // The theme's list starts on the current one.
+    // The theme's list opens with ↓, on the current one.
     setup.mockInput.pressEnter();
+    await waitForFrame(setup, "enter confirm");
+    await press(setup, "down");
     await waitForFrame(setup, "│ Nord");
     await press(setup, "down");
     setup.mockInput.pressEnter();
@@ -179,13 +188,17 @@ test("a click selects a row, a second edits it, and a click on a suggestion take
         .split("\n")
         .findLastIndex(line => line.includes("Group "));
     await setup.mockMouse.click(30, rowY());
-    await waitForFrame(setup, "Puts this repository with others");
+    await waitForFrame(setup, "Repositories of one group");
     await setup.mockMouse.click(30, rowY());
+    await waitForFrame(setup, "enter confirm");
+    // A click on ▾ opens the list.
+    const badgeLine = setup.captureCharFrame().split("\n")[rowY()];
+    await setup.mockMouse.click(badgeLine.indexOf("▾"), rowY());
     let frame = await waitForFrame(setup, "payments");
     const at = frame.split("\n").findIndex(line => line.includes("payments"));
     await setup.mockMouse.click(frame.split("\n")[at].indexOf("payments"), at);
     frame = await waitForFrame(setup, "esc back");
-    expect(lineOf(frame, "Group ")).toMatch(/payments optional/);
+    expect(lineOf(frame, "Group ")).toMatch(/payments\s*$/);
   } finally {
     await setup.dispose();
   }
@@ -199,6 +212,42 @@ test("a label with nothing to suggest is an input alone, without ▾", async () 
     const frame = await waitForFrame(setup, "enter confirm");
     expect(lineOf(frame, "Group ")).not.toContain("▾");
     expect(lineOf(frame, "Group ")).not.toContain("▴");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a cut value shows whole in a tooltip under the mouse", async () => {
+  const deep = `/code/${"nested-folder/".repeat(6)}shop`;
+  const onSave = mock((_values: GuidedSetupValues) => {});
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <GuidedSetup
+            repoPath={deep}
+            remoteUrl=""
+            knownRepos={[]}
+            saved={{}}
+            preferences={PREFERENCES}
+            themes={[{ id: "original", name: "Codepulse Original" }]}
+            startViews={[{ id: "git", name: "Git" }]}
+            firstRun
+            onSave={onSave}
+            onClose={() => {}}
+          />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 40, useMouse: true, enableMouseMovement: true },
+  );
+  try {
+    const frame = await waitForFrame(setup, "Labels");
+    const y = frame.split("\n").findIndex(line => line.includes("/shop") && line.includes("…"));
+    expect(y).toBeGreaterThan(0);
+    await setup.mockMouse.moveTo(frame.split("\n")[y].indexOf("/shop"), y);
+    const shown = await waitForFrame(setup, "┌");
+    expect(shown.replace(/[\s│]/g, "")).toContain(deep);
   } finally {
     await setup.dispose();
   }

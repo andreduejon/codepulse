@@ -267,10 +267,11 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--play",
       [
         'wait:"Labels" shot:repository',
-        'down down enter wait:"│ demo" shot:groups',
+        // A list opens with ↓.
+        'down down enter down wait:"│ demo" shot:groups',
         // Typed, with no suggestion chosen: Enter takes what was typed.
         'down enter down enter type:Shop enter wait:"esc back"',
-        'tab wait:"Color theme" enter wait:"│ Nord" shot:themes',
+        'tab wait:"Color theme" enter down wait:"│ Nord" shot:themes',
         'down down down down enter down down down enter wait:"[off]" shot:preferences',
         'tab wait:"Changes" shot:save',
         'enter wait:"commits" type::repo enter wait:"Color theme" shot:menu',

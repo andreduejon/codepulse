@@ -14,8 +14,7 @@
 
                    │
                    │     Origin
-                   │     The remote Fetch remote and Fast-forward use. Change
-                   │     it with git remote in the repository.
+                   │     The remote that Fetch remote and Fast-forward use.
                    │
 
                    │
@@ -28,8 +27,8 @@
                    │     <demo folder>/home/code/shop
                    │
                    │     Labels
-                   │     Group                          Enter group… optional
-                   │     App name                        Enter name… optional
+                   │     Group                                   Enter group…
+                   │     App name                                 Enter name…
                    │
                    │                                                  v0.23.0
                    │
@@ -40,7 +39,9 @@
 
 
 
+
 === shot 2: groups (100x40) ===
+
 
 
 
@@ -55,9 +56,8 @@
 
                    │
                    │     Group
-                   │     Puts this repository with others of the same app or
-                   │     team. Their names show side by side above the graph,
-                   │     and shift ←/→ switches between them.
+                   │     Repositories of one group show side by side above
+                   │     the graph. shift ←/→ switches.
                    │
 
                    │
@@ -76,7 +76,7 @@
                    │                      └─────────────────────────────────┘
                    │
 
-                                                        enter confirm · esc cancel
+                                        enter confirm · ↓ suggestions · esc cancel
 
 
 
@@ -98,7 +98,7 @@
 
                    │
                    │     Color theme
-                   │     The colours codepulse draws this repository in.
+                   │     The colours of codepulse in this repository.
                    │
 
                    │
@@ -118,7 +118,7 @@
                    │                                                  v0.23.0
                    │
 
-                                                        enter confirm · esc cancel
+                                        enter confirm · ↓ suggestions · esc cancel
 
 
 
@@ -140,22 +140,22 @@
                    │
                    │     Show all branches
                    │     Every branch in the graph, or only the one checked
-                   │     out and what it came from.
+                   │     out.
                    │
 
                    │
                    │      Repository   Preferences   Save
                    │
                    │     Preferences
-                   │     Color theme                            Nord
-                   │     Start in                              [Git]
-                   │     Page size                             [200]
-                   │     Show all branches                     [off]
-                   │     Auto refresh                          [30s]
-                   │     Auto fetch                            [off]
-                   │     Auto fast-forward                     [off]
-                   │     Tooltips                               [on]
-                   │     Tooltip delay                       [500ms]
+                   │     Color theme                                     Nord
+                   │     Start in                                       [Git]
+                   │     Page size                                      [200]
+                   │     Show all branches                              [off]
+                   │     Auto refresh                                   [30s]
+                   │     Auto fetch                                     [off]
+                   │     Auto fast-forward                              [off]
+                   │     Tooltips                                        [on]
+                   │     Tooltip delay                                [500ms]
                    │
                    │                                                  v0.23.0
                    │
@@ -173,6 +173,7 @@
 
 
 
+
                                      ██▌
                    ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
                    ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
@@ -183,9 +184,8 @@
 
                    │
                    │     Save
-                   │     Writes the changes to codepulse's settings file.
-                   │     Until then, this setup opens each time codepulse
-                   │     opens this repository.
+                   │     Writes the changes. Until then, this setup opens
+                   │     with this repository.
                    │
 
                    │

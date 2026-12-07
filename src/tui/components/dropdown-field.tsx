@@ -1,5 +1,5 @@
 import { type BoxRenderable, MouseButton, type MouseEvent } from "@opentui/core";
-import { createMemo, createSignal, For, onMount, Show, untrack } from "solid-js";
+import { createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { matchingSuggestions, type Suggestion } from "../../core/settings/suggestions";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
@@ -30,8 +30,9 @@ export interface DropdownFieldProps {
 }
 
 /**
- * A row's value being edited: `[input][ ▾ ]`, the ▾ only when there are values to pick from. It opens with its list
- * open, all of it, and typing narrows it to what holds the typed text. ↓ opens a closed list. ↑/↓ choose in it, Enter
+ * A row's value being edited: `[input] [ ▾ ]`, the ▾ only when there are values to pick from, drawn as the graph's mode
+ * badges: only its arrow takes the accent, while the list is open. It opens with the list closed. ↓ or a click on ▾
+ * opens it, all of it, and typing narrows it to what holds the typed text. ↑/↓ choose in it, Enter
  * takes the chosen one, or what was typed when none is chosen, and Esc closes the list, then leaves the field as it
  * was. Nothing is chosen by itself. It has the keys while it is open: what isn't its own (a letter) reaches the input.
  * A select has no input: it starts on its value, and the field shows the one chosen.
@@ -49,8 +50,6 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   );
   const [badgeHovered, setBadgeHovered] = createSignal(false);
   const [hovered, setHovered] = createSignal<number | null>(null);
-  // Opened once the field is placed: the list hangs under it.
-  onMount(() => setOpen(hasList()));
 
   /** What the field held: all of it. Typed since: what holds it. */
   const items = createMemo(() =>
@@ -63,7 +62,8 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   /** The first one shown: the chosen stays in view. */
   const top = () => Math.max(0, Math.min(index() - LIST_ROWS + 1, items().length - LIST_ROWS));
   const visible = () => items().slice(top(), top() + LIST_ROWS);
-  const inputWidth = () => Math.max(1, props.width - (hasList() ? DROPDOWN_BADGE_WIDTH : 0));
+  /** The input, and a column between it and its ▾ when it has one. */
+  const inputWidth = () => Math.max(1, props.width - (hasList() ? DROPDOWN_BADGE_WIDTH + 1 : 0));
   /** The list's content: the field's width less its frame and padding. */
   const inner = () => Math.max(1, props.width - 4);
 
@@ -145,12 +145,13 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
           </Show>
         </box>
         <Show when={hasList()}>
+          <box width={1} flexShrink={0} />
           {/* biome-ignore lint/a11y/noStaticElementInteractions: ↓ opens the list and Esc closes it. */}
           {/* biome-ignore lint/a11y/useKeyWithMouseEvents: ↓ opens the list and Esc closes it. */}
           <box
             width={DROPDOWN_BADGE_WIDTH}
             flexShrink={0}
-            backgroundColor={open() ? t().accent : badgeHovered() ? t().backgroundElement : t().backgroundElementActive}
+            backgroundColor={t().backgroundElementActive}
             onMouseOver={() => setBadgeHovered(true)}
             onMouseOut={() => setBadgeHovered(false)}
             onMouseDown={(event: MouseEvent) => {
@@ -163,7 +164,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             <text
               selectable={false}
               wrapMode="none"
-              fg={open() ? t().background : badgeHovered() ? t().foreground : t().foregroundMuted}
+              fg={open() ? t().accent : badgeHovered() ? t().foreground : t().foregroundMuted}
             >
               {open() ? " ▴ " : " ▾ "}
             </text>
