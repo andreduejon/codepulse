@@ -15,7 +15,7 @@ import type { DetailNavRef } from "../components/detail-types";
 import ErrorScreen from "../components/error-screen";
 import Footer from "../components/footer";
 import GraphView, { ColumnHeader } from "../components/graph";
-import GuidedSetup, { type GuidedSetupValues, type SetupProvider } from "../components/guided-setup";
+import GuidedSetup, { type CopySource, type GuidedSetupValues, type SetupProvider } from "../components/guided-setup";
 import MessageBox from "../components/message-box";
 import ProjectSelector from "../components/project-selector";
 import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
@@ -49,6 +49,8 @@ export interface AppLayoutProps {
     choices: () => PreferenceChoices;
     /** The providers, as the setup offers them. */
     providers: () => readonly SetupProvider[];
+    /** The other repositories, as Copy from offers them. */
+    sources: () => readonly CopySource[];
     openFromApp: () => void;
     /** Shows a theme while the cursor is on it, without saving it. */
     previewTheme: (id: string) => void;
@@ -126,6 +128,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
             themes={props.setup.choices().themes}
             views={props.setup.choices().startViews}
             providers={props.setup.providers()}
+            sources={props.setup.sources()}
             dashboardEnabled={props.settings.dashboard().enabled}
             previewTheme={props.setup.previewTheme}
             firstRun={props.setup.open()?.firstRun ?? false}

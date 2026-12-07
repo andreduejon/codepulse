@@ -83,7 +83,17 @@ const renderInfo = (v: MenuRowsView, item: Extract<SettingItem, { kind: "info" }
   const hasStatus = () => item.valid != null;
   const isValid = () => item.valid?.() ?? false;
   return (
-    <box ref={v.itemRef(item)} flexDirection="row" width="100%" paddingX={4}>
+    // A fact, not a row to select: under the mouse, what it is (GitHub's Host), as the guided setup says it.
+    // biome-ignore lint/a11y/noStaticElementInteractions: the tooltip only explains it.
+    // biome-ignore lint/a11y/useKeyWithMouseEvents: the tooltip only explains it.
+    <box
+      ref={v.itemRef(item)}
+      flexDirection="row"
+      width="100%"
+      paddingX={4}
+      onMouseOver={(event: MouseEvent) => v.hoverTip?.(event.target, item.explanation ?? null)}
+      onMouseOut={() => v.hoverTip?.(null, null)}
+    >
       <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={v.t().foregroundMuted}>
         {item.label}
       </text>

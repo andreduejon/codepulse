@@ -7,7 +7,7 @@ export const SETTING_EXPLANATIONS = {
   path: "The folder this repository is read from. Its settings don't follow it if it moves.",
   group: "Repositories of one group show side by side below the graph. A click or shift ←/→ switches.",
   appName: "Shown for this repository in place of the name of the folder.",
-  colorTheme: "The colours codepulse draws this repository in.",
+  colorTheme: "The colours codepulse draws this repository in, each shown as you reach it. Your own go in themes.json.",
   startView: "The view this repository opens in: Git, or a view turned on.",
   pageSize: "Commits read at a time. More are read as you scroll.",
   showAllBranches: "Every branch in the graph, or only the current one.",

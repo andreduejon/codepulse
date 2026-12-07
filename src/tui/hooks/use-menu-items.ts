@@ -497,8 +497,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         // Its rows explained as its guided setup step explains them: the same text under the mouse.
         const explanations = module.setup?.explanations ?? {};
         return own.map(item => {
-          if (!("label" in item) || item.kind === "header" || item.kind === "info" || "explanation" in item)
-            return item;
+          if (!("label" in item) || item.kind === "header" || "explanation" in item) return item;
           const key = Object.keys(explanations).find(label =>
             label.endsWith("#") ? item.label.startsWith(label) : item.label === label,
           );

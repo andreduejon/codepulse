@@ -1,13 +1,14 @@
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js";
+import { dashboardSettings } from "../../core/dashboard-settings";
 import type { ProviderView } from "../../core/provider-model";
 import type { CodepulseConfig, ProviderSection } from "../../core/settings/config";
 import { DEFAULT_MAX_COUNT, providerSettings } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
-import { sharedValueSuggestions } from "../../core/settings/suggestions";
+import { copySources, sharedValueSuggestions } from "../../core/settings/suggestions";
 import { createDetailMemory } from "../components/detail-memory";
 import type { DetailNavRef } from "../components/detail-types";
-import type { GuidedSetupValues, SetupProvider } from "../components/guided-setup";
+import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup";
 import { HoverTipHost } from "../components/hover-tip";
 import { COMPACT_THRESHOLD_WIDTH, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { resolvePorts } from "../context/ports";
@@ -28,6 +29,7 @@ import {
   changesNeedReload,
   livePreferenceStore,
   type PreferenceChoices,
+  preferencesIn,
   type RepositoryPreferences,
   readPreferences,
 } from "../settings/repository-preferences";
@@ -42,7 +44,7 @@ import { AppLayout } from "./layout";
 import { useMessageCenter } from "./messages";
 import { useProviderHost } from "./providers";
 import { useRepoSession } from "./repo-session";
-import { useRepoSettings } from "./repo-settings";
+import { resolvedSettings, useRepoSettings } from "./repo-settings";
 
 /** How long after mounting the cache cleanup runs: once the first frame is drawn. */
 export const CACHE_CLEANUP_DELAY_MS = 2_000;
@@ -172,20 +174,43 @@ export function AppContent(props: Readonly<AppContentProps>) {
    * Each provider as the setup offers it, read as it opens: its settings, its Menu rows on a draft, and what the other
    * repositories have for each row it suggests (their lists are their own).
    */
+  /** The other repositories and their settings as the setup opens, read from the file once: Copy from and suggestions. */
+  const setupOthers = createMemo(() => {
+    if (!guidedSetup()) return { others: [], configs: new Map<string, CodepulseConfig>() };
+    return untrack(() => {
+      const others = settingsPort.knownRepos().filter(repo => repo.path !== activeRepoPath());
+      return { others, configs: settingsPort.loadMany(others.map(repo => repo.path)) };
+    });
+  });
+  /** Each other repository as Copy from offers it: its group, preferences, Dashboard and providers. */
+  const setupSources = createMemo((): CopySource[] => {
+    const { others, configs } = setupOthers();
+    return untrack(() =>
+      copySources(others, activeRepoPath()).map(({ path, name, note }) => {
+        const config = configs.get(path) ?? {};
+        return {
+          name,
+          note,
+          group: config.group,
+          preferences: preferencesIn(config),
+          dashboardEnabled: dashboardSettings(config.dashboard).enabled,
+          providers: Object.fromEntries(
+            providerModules.map(module => [module.definition.id, resolvedSettings(module.definition, config)]),
+          ),
+        };
+      }),
+    );
+  });
   const setupProviders = createMemo((): SetupProvider[] => {
+    const { others, configs } = setupOthers();
     if (!guidedSetup()) return [];
     return untrack(() => {
       const repoPath = activeRepoPath();
-      const others = settingsPort.knownRepos().filter(repo => repo.path !== repoPath);
-      let configs: Map<string, CodepulseConfig> | undefined;
-      /** The other repositories' settings, read the first time a field offers them: the file once, for all. */
-      const configOf = (path: string) => {
-        configs ??= settingsPort.loadMany(others.map(repo => repo.path));
-        return configs.get(path) ?? {};
-      };
+      const configOf = (path: string) => configs.get(path) ?? {};
       return providerModules.flatMap((module): SetupProvider[] => {
-        const { setup, definition } = module;
-        if (!setup) return [];
+        const { definition } = module;
+        // Without steps of its own, a provider still has its switch.
+        const setup = module.setup ?? { sections: [], explanations: {} };
         return [
           {
             id: definition.id,
@@ -533,6 +558,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
                       preferences: setupPreferences,
                       choices: setupChoices,
                       providers: setupProviders,
+                      sources: setupSources,
                       openFromApp: openGuidedSetup,
                       previewTheme: themeState.setTheme,
                       onSave: saveGuidedSetup,

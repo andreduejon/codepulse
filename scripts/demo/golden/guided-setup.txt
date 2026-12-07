@@ -1,4 +1,4 @@
-=== shot 1: repository (100x40) ===
+=== shot 1: general (100x40) ===
 
 
                                      ██▌
@@ -10,37 +10,79 @@
 
 
                    │
-                   │     Origin
-                   │     The configured remote of this repository, used for
-                   │     fetching and fast-forwarding.
+                   │     Copy from
+                   │     Takes another repository's group, theme, preferences
+                   │     and sign-ins, never its app name or its lists.
                    │
 
                    │
-                   │      Repository   Theme   Providers   Preferences
+                   │      General   Theme   Providers   Preferences
                    │
                    │      Summary
                    │
-                   │     Origin
-                   │     git@github.com:demo/shop.git
+                   │     codepulse shows this repository's Git graph with its
+                   │     builds, deployments and scans. These steps set it
+                   │     up, and nothing is written before the Summary.
                    │
-                   │     Path
-                   │     <demo folder>/home/code/shop
+                   │     Start from
+                   │     Copy from                         Pick a repository…
                    │
-                   │     Labels
+                   │     Repository
+                   │     Origin                  git@github.com:demo/shop.git
+                   │     Path             <demo folder>/home/code/shop
                    │     Group                                   Enter group…
                    │     App name                                 Enter name…
-                   │
-                   │
-                   │
                    │
                    │                                                  v0.23.0
                    │
 
-                                ←/→ switch step · ↑/↓ navigate · esc back · q quit
+                   enter edit · ←/→ switch step · ↑/↓ navigate · esc back · q quit
 
 
 
-=== shot 2: groups (100x40) ===
+=== shot 2: copy-from (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     Copy from
+                   │     Takes another repository's group, theme, preferences
+                   │     and sign-ins, never its app name or its lists.
+                   │
+
+                   │
+                   │      General   Theme   Providers   Preferences
+                   │
+                   │      Summary
+                   │
+                   │     codepulse shows this repository's Git graph with its
+                   │     builds, deployments and scans. These steps set it
+                   │     up, and nothing is written before the Summary.
+                   │
+                   │     Start from
+                   │     Copy from         Pick a repository…              ▴
+                   │                      ┌─────────────────────────────────┐
+                   │     Repository       │ customer-notification-service   │
+                   │     Origin           │ shop-web                   demo │
+                   │     Path             └─────────────────────────────────┘
+                   │     Group                                   Enter group…
+                   │     App name                                 Enter name…
+                   │
+                   │                                                  v0.23.0
+                   │
+
+                                        enter confirm · ↓ suggestions · esc cancel
+
+
+
+=== shot 3: groups (100x40) ===
 
 
                                      ██▌
@@ -58,31 +100,31 @@
                    │
 
                    │
-                   │      Repository   Theme   Providers   Preferences
+                   │      General   Theme   Providers   Preferences
                    │
                    │      Summary
                    │
-                   │     Origin
-                   │     git@github.com:demo/shop.git
+                   │     codepulse shows this repository's Git graph with its
+                   │     builds, deployments and scans. These steps set it
+                   │     up, and nothing is written before the Summary.
                    │
-                   │     Path
-                   │     <demo folder>/home/code/shop
+                   │     Start from
+                   │     Copy from                         Pick a repository…
                    │
-                   │     Labels
+                   │     Repository
+                   │     Origin                  git@github.com:demo/shop.git
+                   │     Path             <demo folder>/home/code/shop
                    │     Group             Enter group…                    ▴
                    │     App name         ┌─────────────────────────────────┐
-                   │                      │ demo                            │
+                   │                      │ demo  customer-notification-se… │
                    │                      └─────────────────────────────────┘
-                   │
-                   │
-                   │                                                  v0.23.0
                    │
 
                                         enter confirm · ↓ suggestions · esc cancel
 
 
 
-=== shot 3: themes (100x40) ===
+=== shot 4: themes (100x40) ===
 
 
                                      ██▌
@@ -95,12 +137,12 @@
 
                    │
                    │     Colour theme
-                   │     How codepulse looks: each theme shows as you reach
-                   │     it. Create your own in themes.json.
+                   │     The colours codepulse draws this repository in, each
+                   │     shown as you reach it. Your own go in themes.json.
                    │
 
                    │
-                   │      Repository   Theme   Providers   Preferences
+                   │      General   Theme   Providers   Preferences
                    │
                    │      Summary
                    │
@@ -117,14 +159,14 @@
                    │     Synthwave '84
                    │     Rosé Pine
                    │
-                   │                                                  v0.23.0
+                   │     ↓ more                                       v0.23.0
                    │
 
                    enter pick · ←/→ switch step · ↑/↓ navigate · esc back · q quit
 
 
 
-=== shot 4: providers (100x40) ===
+=== shot 5: providers (100x40) ===
 
 
                                      ██▌
@@ -142,9 +184,9 @@
                    │
 
                    │
-                   │      Repository   Theme   Providers   GitHub
+                   │      General   Theme   Providers   GitHub   Preferences
                    │
-                   │      Preferences   Summary
+                   │      Summary
                    │
                    │     GitHub                                          [on]
                    │     Jenkins                                        [off]
@@ -166,7 +208,7 @@
 
 
 
-=== shot 5: github (100x40) ===
+=== shot 6: github (100x40) ===
 
 
                                      ██▌
@@ -184,9 +226,9 @@
                    │
 
                    │
-                   │      Repository   Theme   Providers   GitHub
+                   │      General   Theme   Providers   GitHub   Preferences
                    │
-                   │      Preferences   Summary
+                   │      Summary
                    │
                    │     Sign in
                    │     Token from                              [variable]
@@ -208,7 +250,7 @@
 
 
 
-=== shot 6: preferences (100x40) ===
+=== shot 7: preferences (100x40) ===
 
 
                                      ██▌
@@ -226,9 +268,9 @@
                    │
 
                    │
-                   │      Repository   Theme   Providers   GitHub
+                   │      General   Theme   Providers   GitHub   Preferences
                    │
-                   │      Preferences   Summary
+                   │      Summary
                    │
                    │     Start in                                       [Git]
                    │     Page size                                      [200]
@@ -250,7 +292,7 @@
 
 
 
-=== shot 7: summary (100x40) ===
+=== shot 8: summary (100x40) ===
 
 
                                      ██▌
@@ -268,9 +310,9 @@
                    │
 
                    │
-                   │      Repository   Theme   Providers   GitHub
+                   │      General   Theme   Providers   GitHub   Preferences
                    │
-                   │      Preferences   Summary
+                   │      Summary
                    │
                    │     Changes
                    │     Group                                  none  →  demo
@@ -292,7 +334,7 @@
 
 
 
-=== shot 8: menu (100x40) ===
+=== shot 9: menu (100x40) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────
   Graph             Commit   Description                            Author         Date
   ────────────────────────────────────────────────────────────────────────────────────────────────

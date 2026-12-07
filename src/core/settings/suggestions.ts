@@ -49,6 +49,26 @@ export function sharedValueSuggestions(
 export const groupSuggestions = (known: readonly KnownRepoInfo[], repoPath: string): Suggestion[] =>
   sharedValueSuggestions(known, repoPath, repo => repo.group);
 
+/**
+ * The other repositories to copy settings from, by their names as the project list shows them (a name two share gets
+ * its folder after it), each noting its group. Sorted by name.
+ */
+export function copySources(known: readonly KnownRepoInfo[], repoPath: string) {
+  const others = known.filter(repo => repo.path !== repoPath);
+  const counts = new Map<string, number>();
+  for (const repo of others) counts.set(repoName(repo), (counts.get(repoName(repo)) ?? 0) + 1);
+  return others
+    .map(repo => {
+      const name = repoName(repo);
+      return {
+        path: repo.path,
+        name: (counts.get(name) ?? 0) > 1 ? `${name} (${lastPart(repo.path)})` : name,
+        note: repo.group?.trim() ?? "",
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** The repository's name in its remote's address (`git@host:org/shop-web.git`, `https://host/org/shop-web`). */
 export function remoteRepoName(remoteUrl: string): string {
   return lastPart(remoteUrl.trim().replace(/:/g, "/")).replace(/\.git$/, "");

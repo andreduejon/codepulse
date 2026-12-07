@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
+import { createRoot } from "solid-js";
+import type { SettingsSection } from "../core/settings/provider-section";
 import { builtInProviders } from "../providers";
 import { LOGO_WIDTH } from "./components/logo-banner";
+import { createAppState } from "./context/state";
 import { providerExplanation, SETTING_EXPLANATIONS } from "./setting-explanations";
 import { wrapWords } from "./utils/wrap-words";
 
@@ -33,4 +36,33 @@ test("each provider's step names rows its Menu has, and explains each", () => {
     for (const label of setup.sections.flatMap(section => section.rows))
       expect(setup.explanations[label], `${module.definition.displayName} ${label}`).toBeString();
   }
+});
+
+test("each label a provider's step names is a row its Menu has, signing in by a variable and by a command", () => {
+  createRoot(dispose => {
+    const { state, actions } = createAppState();
+    // A GitHub Enterprise remote: GitHub's Host and Allow host show.
+    actions.setRemoteUrl("git@github.example.com:shop/web.git");
+    for (const { module } of builtInProviders) {
+      const setup = module.setup;
+      if (!setup) continue;
+      const labels = new Set<string>();
+      for (const tokenFrom of ["variable", "command"]) {
+        const items = module.menuItems({
+          settings: { ...module.definition.settings.defaults, enabled: true, tokenFrom } as SettingsSection,
+          update: () => {},
+          lastRefresh: () => "never",
+          tokens: { isSet: () => true, failure: () => null, ran: () => false },
+          state,
+        });
+        for (const item of items) if ("label" in item) labels.add(item.label);
+      }
+      for (const label of setup.sections.flatMap(section => section.rows)) {
+        // A list's entries ("Job #") show only once it has one: its adder (New job) stands for it.
+        if (label.endsWith("#")) continue;
+        expect([...labels], `${module.definition.displayName} ${label}`).toContain(label);
+      }
+    }
+    dispose();
+  });
 });

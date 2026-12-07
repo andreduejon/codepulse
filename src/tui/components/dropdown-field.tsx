@@ -27,12 +27,14 @@ export interface DropdownFieldProps {
   onCancel: () => void;
   /** Each change to what the field holds, typed or picked. */
   onInput?: (value: string) => void;
+  /** Opens with its list open: a field that only takes what the list has (Copy from). */
+  listFirst?: boolean;
 }
 
 /**
  * A row's value being edited: `[input][ ▾ ]`, the ▾ only when there are values to pick from. Both take the edited row's
  * colour, as the Menu's input does: only the arrow stands out, in the accent while the list is open. It opens with the list closed. ↓ or a click on ▾
- * opens it, all of it, and typing narrows it to what holds the typed text. ↑/↓ choose in it, Enter
+ * opens it, all of it, each value with its note muted after it, and typing narrows it to what holds the typed text. ↑/↓ choose in it, Enter
  * takes the chosen one, or what was typed when none is chosen, and Esc closes the list, then leaves the field as it
  * was. Nothing is chosen by itself. It has the keys while it is open: what isn't its own (a letter) reaches the input.
  */
@@ -42,7 +44,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const [anchor, setAnchor] = createSignal<TooltipAnchor | null>(null);
   const [value, setValue] = createSignal(untrack(() => props.initial));
   const hasList = () => props.suggestions.length > 0;
-  const [open, setOpen] = createSignal(false);
+  const [open, setOpen] = createSignal(untrack(() => props.listFirst === true && props.suggestions.length > 0));
   const [chosen, setChosen] = createSignal(-1);
   const [badgeHovered, setBadgeHovered] = createSignal(false);
   const [hovered, setHovered] = createSignal<number | null>(null);
@@ -183,9 +185,18 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                       pick(item.value);
                     }}
                   >
-                    <text wrapMode="none" fg={t().foreground}>
-                      {truncateCells(item.value, inner())}
-                    </text>
+                    {/* Its note muted at the end (the repositories using it, its group), cut before the value is. */}
+                    <box flexDirection="row">
+                      <text wrapMode="none" fg={t().foreground}>
+                        {truncateCells(item.value, inner())}
+                      </text>
+                      <box flexGrow={1} />
+                      <Show when={item.note && inner() - item.value.length >= 6}>
+                        <text wrapMode="none" fg={t().foregroundMuted}>
+                          {truncateCells(item.note, inner() - item.value.length - 2)}
+                        </text>
+                      </Show>
+                    </box>
                   </box>
                 );
               }}

@@ -51,7 +51,7 @@ async function launch(written = true) {
       ),
       { width: 100, height: 40, kittyKeyboard: true, useMouse: true },
     );
-    await waitForFrame(setup, "Labels");
+    await waitForFrame(setup, "App name");
     return { setup, spies, dispose };
   } catch (error) {
     await dispose();
@@ -81,7 +81,7 @@ test("the first run writes nothing before Save: Esc leaves the repository withou
     expect(spies.backfill).not.toHaveBeenCalled();
     expect(spies.write).not.toHaveBeenCalled();
     setup.mockInput.pressEscape();
-    await eventually(() => expect(setup.captureCharFrame()).not.toContain("Labels"));
+    await eventually(() => expect(setup.captureCharFrame()).not.toContain("App name"));
     expect(spies.backfill).not.toHaveBeenCalled();
     expect(spies.write).not.toHaveBeenCalled();
   } finally {
@@ -97,7 +97,7 @@ test("Save writes what changed, then the first time every default, and closes th
     expect(spies.write.mock.calls[0]?.[0]).toMatchObject({ group: "shop" });
     expect(spies.write.mock.calls[0]?.[1]).toBe(repo);
     await eventually(() => expect(spies.backfill).toHaveBeenCalledWith(repo, undefined, expect.anything()));
-    await eventually(() => expect(setup.captureCharFrame()).not.toContain("Labels"));
+    await eventually(() => expect(setup.captureCharFrame()).not.toContain("App name"));
   } finally {
     await dispose();
   }
@@ -129,7 +129,7 @@ test("a terminal too small for a moment keeps the setup and what it holds, under
     setup.resize(MIN_TERMINAL_WIDTH - 1, 40);
     await waitForFrame(setup, "Terminal too small");
     setup.resize(100, 40);
-    const frame = await waitForFrame(setup, "Labels");
+    const frame = await waitForFrame(setup, "App name");
     expect(frame).toMatch(/Group\s+shop/);
     expect(frame).not.toContain("Terminal too small");
   } finally {

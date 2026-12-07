@@ -37,8 +37,12 @@ All notable changes to this project will be documented in this file.
   mouse.
 - A guided setup opens on a repository codepulse has no settings for, in
   place of the welcome card. Drawn as the project list is, its steps follow
-  the Menu: **Repository** shows the remote and the folder, and sets the group
-  and app name, **Theme** shows each colour theme as the cursor reaches it,
+  the Menu: **General** says in a few words what codepulse does, offers
+  **Copy from** when another repository has settings (its group, theme,
+  preferences, Dashboard and each provider's switch, sign-in, server and
+  username, never its app name or its jobs, namespaces and projects), shows
+  the remote and the folder, and sets the group and app name, **Theme** shows
+  each colour theme as the cursor reaches it,
   **Providers** turns each provider and the Dashboard on, each provider on
   has a step of its own to sign in (its token from a variable or a command,
   Jenkins' username, a server's address) and list its jobs, namespaces or
@@ -46,12 +50,14 @@ All notable changes to this project will be documented in this file.
   turned on), the page size, the refresh and fetch intervals and the
   tooltips. The banner above explains the selected row. Enter edits a value,
   with a ▾ list of what other repositories use (their groups, usernames,
-  servers and token commands, never their lists) narrowed by typing, picks a
+  servers and token commands, never their lists), each value with the
+  repositories using it, narrowed by typing, picks a
   theme, cycles a value or flips a switch, and f forgets a list's entry. A
   value the field can't take keeps it open, and the banner says so. A field
   left for another row or step keeps what was typed, as the Menu's does.
-  ←/→ (or tab and shift tab) switch steps, as the Menu's tabs, and the footer
-  reads as the Menu's. Every step's badge shows, wrapped over lines kept for
+  ←/→ (or tab and shift tab) switch steps, as the Menu's tabs, j and k move
+  as ↓ and ↑, and the footer reads as the Menu's. A list longer than its
+  step says `↓ more` below it. Every step's badge shows, wrapped over lines kept for
   all of them, so turning a provider on moves nothing. Nothing is written,
   run or fetched before Enter on the **Summary** step. It lists what a
   provider turned on still needs (a username, a server, a job), then every
@@ -60,10 +66,10 @@ All notable changes to this project will be documented in this file.
   a terminal too small for a moment keeps what it holds. Esc goes back to
   the app, in its own theme, without writing anything, so on a repository
   without settings the setup opens again next time. q quits, as from the
-  project list. Menu → Repository → Guided setup and `:setup` open it again.
+  project list. With changes made, Esc or q asks to be pressed again. Menu → Repository → Guided setup and `:setup` open it again.
 - Menu → Repository's settings, the Dashboard's switch and each provider's
-  sign-in, server and list rows explain themselves in a tooltip under the
-  mouse, in the same words as the guided setup. A cut value shows whole,
+  sign-in, server and list rows (GitHub's Host too) explain themselves in a
+  tooltip under the mouse, in the same words as the guided setup. A cut value shows whole,
   its explanation muted below it.
 - The demo's `later:8d` step moves its clock on at once, to show what an age
   says days later.

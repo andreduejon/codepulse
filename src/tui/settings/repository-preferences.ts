@@ -1,7 +1,9 @@
 import {
+  type CodepulseConfig,
   DEFAULT_AUTO_FETCH_INTERVAL,
   DEFAULT_AUTO_REFRESH_INTERVAL,
   DEFAULT_TOOLTIP_DELAY_MS,
+  defaultConfig,
 } from "../../core/settings/config";
 import {
   AUTO_REFRESH_MS,
@@ -176,6 +178,22 @@ export function setCycled(
 }
 
 /** Every preference's value now. */
+/** A repository's preferences as its settings have them, a default where it has none. */
+export function preferencesIn(config: CodepulseConfig): RepositoryPreferences {
+  const all = { ...defaultConfig(), ...config };
+  return {
+    theme: all.theme,
+    startView: all.startView,
+    pageSize: all.pageSize,
+    showAllBranches: all.showAllBranches,
+    autoRefreshSeconds: all.autoRefreshSeconds,
+    autoFetchSeconds: all.autoFetchSeconds,
+    autoFastForward: all.autoFastForward,
+    tooltips: all.tooltips,
+    tooltipDelayMs: all.tooltipDelayMs,
+  };
+}
+
 export function readPreferences(store: PreferenceStore): RepositoryPreferences {
   return Object.fromEntries(
     REPOSITORY_PREFERENCES.map(definition => [definition.key, store[definition.key].get()]),

@@ -97,7 +97,7 @@ export const TOKEN_SETUP = {
   rows: ["Token from", "Token", "Command"],
   explanations: {
     "Token from": "Where the token comes from: an environment variable, or a command that prints it.",
-    Token: "The environment variable holding the token. codepulse never shows or saves the token.",
+    Token: "The environment variable holding the token, set in your shell. Token from can take a command instead.",
     Command: "A command that prints the token, such as gh auth token. Its output is kept in memory only.",
   },
   suggest: {

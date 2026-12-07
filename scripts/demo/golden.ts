@@ -258,7 +258,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   {
     name: "guided-setup",
     covers:
-      "the guided setup on a repository codepulse doesn't know: the Repository step (the remote and folder explained, " +
+      "the guided setup on a repository codepulse doesn't know: the General step (its introduction, Copy from's list, the remote and folder explained, " +
       "the group's list of what other repositories use), the Theme step (Nord shown under the cursor and picked), the " +
       "Providers step (GitHub turned on, its step's badge added), GitHub's step (its token and host), the Preferences " +
       "step (a switch flipped), the Summary step's changes, and the Menu showing them saved",
@@ -268,9 +268,11 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "100x40",
       "--play",
       [
-        'wait:"Labels" shot:repository',
+        'wait:"App name" shot:general',
+        // Copy from opens on its list: the other repositories, each with its group.
+        'enter wait:"│ shop-web" shot:copy-from esc esc',
         // A list opens with ↓.
-        'down down enter down wait:"│ demo" shot:groups',
+        'down down down enter down wait:"│ demo" shot:groups',
         // Typed, with no suggestion chosen: Enter takes what was typed.
         'down enter down enter type:Shop enter wait:"esc back"',
         'tab wait:"Predefined" down down down down enter wait:"enter pick" shot:themes',

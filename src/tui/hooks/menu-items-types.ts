@@ -4,7 +4,7 @@ export type MenuTab = "repository" | "branch" | "providers";
 
 export type SettingItem =
   | { kind: "header"; label: string; tone?: "accent" | "muted"; get?: () => string }
-  | { kind: "info"; label: string; get: () => string; valid?: () => boolean }
+  | { kind: "info"; label: string; get: () => string; valid?: () => boolean; explanation?: string }
   /**
    * A tool codepulse or a provider needs: its name, its version, `not on PATH` or `doesn't run`, ✓ or ✗; `checking…` until known. Its
    * tooltip says who needs it for which files (`neededFor`), or when missing, what happens without it (`missing`);
