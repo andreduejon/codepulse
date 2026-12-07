@@ -72,7 +72,8 @@ export async function runTokenCommand(
       proc.exited,
     ]);
     if (timedOut) return { failure: "it took over 10 s" };
-    if (exitCode !== 0) return { failure: firstLine(stderr) || firstLine(stdout) || `it ended with ${exitCode}` };
+    // Why it failed is its error output only: what it printed may be a token, and a banner is on screen.
+    if (exitCode !== 0) return { failure: firstLine(stderr) || `it ended with ${exitCode}` };
     const token = stdout
       .split(/\r?\n/)
       .find(line => line.trim())

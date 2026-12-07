@@ -22,6 +22,10 @@ describe("a token command", () => {
       failure: "not logged in",
     });
     expect(await runTokenCommand(bun("process.exit(3)"))).toEqual({ failure: "it ended with 3" });
+    // What it printed may be the token: a failure never shows it.
+    expect(await runTokenCommand(bun("console.log('gho_secret');process.exit(1)"))).toEqual({
+      failure: "it ended with 1",
+    });
     expect(await runTokenCommand(bun("1"))).toEqual({ failure: "it printed nothing" });
     expect(await runTokenCommand("codepulse-no-such-tool auth token")).toEqual({
       failure: "codepulse-no-such-tool not found",
