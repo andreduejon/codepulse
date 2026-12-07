@@ -1,73 +1,143 @@
-=== shot 1: welcome (100x32) ===
+=== shot 1: app (100x40) ===
 
 
+
+
+
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
 
 
                    │
-                   │     Group
-                   │     Puts this repository with others of the same app or
-                   │     team. Their names show side by side above the graph,
-                   │     and shift ←/→ switches between them. Optional.
+                   │     App name
+                   │     The name codepulse shows for this repository, above
+                   │     the graph and in the project list, in place of its
+                   │     folder's name.
                    │
 
                    │
                    │      App   Save
                    │
-                   │     Welcome to your git graph visualizer!
-                   │     ~/code/shop
-                   │
-                   │     codepulse shows the Git graph and, beside each
-                   │     commit, what CI, deployments and scans say. A few
-                   │     steps set it up. Nothing is saved before the last.
-                   │
-                   │     Group        Enter group…                         ▾
-                   │     App name     Enter name…                          ▾
+                   │     General
+                   │     Repository     git@github.com:demo/shop.git
+                   │     App name                        Enter name… optional
+                   │     Group                          Enter group… optional
                    │
                    │                                                  v0.23.0
                    │
 
-                                           tab Save · enter suggestions · esc back
+                                                  tab Save · enter edit · esc back
 
 
 
 
 
-=== shot 2: groups (100x32) ===
 
 
+=== shot 2: names (100x40) ===
+
+
+
+
+
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     App name
+                   │     The name codepulse shows for this repository, above
+                   │     the graph and in the project list, in place of its
+                   │     folder's name.
+                   │
+
+                   │
+                   │      App   Save
+                   │
+                   │     General
+                   │     Repository     git@github.com:demo/shop.git
+                   │     App name      Enter name…                         ▴
+                   │     Group        ┌─────────────────────────────────────┐
+                   │                  │ shop                                │
+                   │                  └─────────────────────────────────────┘
+                   │
+
+                                                        enter confirm · esc cancel
+
+
+
+
+
+
+
+=== shot 3: groups (100x40) ===
+
+
+
+
+
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
 
 
                    │
                    │     Group
                    │     Puts this repository with others of the same app or
                    │     team. Their names show side by side above the graph,
-                   │     and shift ←/→ switches between them. Optional.
+                   │     and shift ←/→ switches between them.
                    │
 
                    │
                    │      App   Save
                    │
-                   │     Welcome to your git graph visualizer!
-                   │     ~/code/shop
-                   │
-                   │     codepulse shows the Git graph and, beside each
-                   │     commit, what CI, deployments and scans say. A few
-                   │     steps set it up. Nothing is saved before the last.
-                   │
-                   │     Group        Enter group…                         ▴
-                   │     App name    ┌──────────────────────────────────────┐
-                   │                 │ demo  customer-notification-service… │
-                   │                 └──────────────────────────────────────┘
-                   │
+                   │     General
+                   │     Repository     git@github.com:demo/shop.git
+                   │     App name                               Shop optional
+                   │     Group         Enter group…                        ▴
+                   │                  ┌─────────────────────────────────────┐
+                   │                  │ demo                                │
+                   │                  └─────────────────────────────────────┘
 
-                                                            enter pick · esc close
+                                                        enter confirm · esc cancel
 
 
 
 
 
-=== shot 3: save (100x32) ===
 
+
+=== shot 4: save (100x40) ===
+
+
+
+
+
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
 
 
                    │
@@ -80,17 +150,9 @@
                    │
                    │      App   Save
                    │
-                   │     Welcome to your git graph visualizer!
-                   │     ~/code/shop
-                   │
-                   │     Save writes these to the settings file.
-                   │
-                   │     Group       none  →  demo
-                   │     App name    none  →  Shop
-                   │
-                   │     Handy keys to remember
-                   │     ?  see what you can do
-                   │     m  tweak your setup, and open this again
+                   │     Changes
+                   │     App name                      none  →  Shop
+                   │     Group                         none  →  demo
                    │
                    │                                                  v0.23.0
                    │
@@ -100,7 +162,11 @@
 
 
 
-=== shot 4: saved (100x32) ===
+
+
+
+
+=== shot 5: saved (100x40) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────
   Graph             Commit   Description                            Author         Date
   ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -122,6 +188,14 @@
     │ │
     │ █─╮           5245790  Merge branch 'main' into feature/i18n  Sam O'Brien    2d ago
     │ │ │
+    │ █ │           484821c  feat(i18n): add German                 Sam O'Brien    3d ago
+    │ │ │
+    │ █ │           3ad11a2  feat(i18n): extract the checkout str…  Sam O'Brien    3d ago
+    │ │ │
+    █─┼─┼─╮         fe7db4d  Merge pull request #9 from demo/feat…  Mei Chen       2d ago
+    │ │ │ │
+    │ │ │ █         9d1b361  fix(search): ignore accents            Mei Chen       2d ago
+    │ │ │ │
 
   │
   │   Dashboard   Git
