@@ -1,9 +1,10 @@
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import type { CodepulseConfig } from "../../core/settings/config";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import { createDetailMemory } from "../components/detail-memory";
 import type { DetailNavRef } from "../components/detail-types";
-import type { GuidedSetupValues } from "../components/guided-setup";
+import type { GuidedSetupValues, SetupChoice, SetupPreferences } from "../components/guided-setup";
 import { HoverTipHost } from "../components/hover-tip";
 import { COMPACT_THRESHOLD_WIDTH, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { resolvePorts } from "../context/ports";
@@ -118,19 +119,52 @@ export function AppContent(props: Readonly<AppContentProps>) {
     setGuidedSetup({ firstRun: false });
   };
   /** Writes what the setup changed. The first time, every default too, so the file shows each setting to edit. */
+  /** Menu → Repository → Preferences as they are now: what the setup starts from. */
+  const setupPreferences = (): SetupPreferences => ({
+    theme: themeState.themeName(),
+    startView: settings.startView(),
+    pageSize: state.maxCount(),
+    showAllBranches: state.showAllBranches(),
+    autoRefreshSeconds: state.autoRefreshInterval() / 1000,
+    autoFetchSeconds: state.autoFetchInterval() / 1000,
+    autoFastForward: settings.autoFastForward(),
+    tooltips: settings.tooltips(),
+    tooltipDelayMs: settings.tooltipDelay(),
+  });
+  /** The themes, and the views turned on, by name. */
+  const setupChoices = (): { themes: SetupChoice[]; startViews: SetupChoice[] } => ({
+    themes: Object.entries(themeState.themes).map(([id, theme]) => ({ id, name: theme.name })),
+    startViews: state.providers
+      .getEnabledViews()
+      .map(view => ({ id: view, name: state.providers.set.displayName(view) })),
+  });
+  /** Writes what the setup changed and applies it, as Reload would. The first time, every default too. */
   const saveGuidedSetup = (values: GuidedSetupValues) => {
     const saved = settings.display();
+    const before = setupPreferences();
+    const after = values.preferences;
     const repoPath = activeRepoPath();
+    const changed = Object.fromEntries(
+      Object.entries(after).filter(([key, value]) => before[key as keyof SetupPreferences] !== value),
+    ) as Partial<SetupPreferences>;
     settingsPort.write(
       {
         ...(values.group === (saved.group ?? "") ? {} : { group: values.group }),
         ...(values.appName === (saved.appName ?? "") ? {} : { appName: values.appName }),
-      },
+        ...changed,
+      } as CodepulseConfig,
       repoPath,
     );
     if (guidedSetup()?.firstRun) settingsPort.backfill(repoPath);
-    settings.setDisplay({ group: values.group || undefined, appName: values.appName || undefined });
     setGuidedSetup(null);
+    actions.setAutoRefreshInterval(after.autoRefreshSeconds * 1000);
+    actions.setAutoFetchInterval(after.autoFetchSeconds * 1000);
+    // The graph's own: it reads again. The others (theme, group, tooltips…) come back with the settings.
+    if (changed.pageSize !== undefined || changed.showAllBranches !== undefined) {
+      actions.setMaxCount(after.pageSize);
+      actions.setShowAllBranches(after.showAllBranches);
+      void handleReloadAll();
+    } else reloadRuntimeConfig();
   };
 
   const { setAnchor, clearAnchor, reanchorIfOutsideChain } = useAncestry(state, actions);
@@ -412,6 +446,8 @@ export function AppContent(props: Readonly<AppContentProps>) {
                     configInfo={props.configInfo}
                     setup={{
                       open: guidedSetup,
+                      preferences: setupPreferences,
+                      choices: setupChoices,
                       openFromApp: openGuidedSetup,
                       onSave: saveGuidedSetup,
                       onClose: () => setGuidedSetup(null),

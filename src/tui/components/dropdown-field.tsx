@@ -25,6 +25,8 @@ export interface DropdownFieldProps {
   onSubmit: (value: string) => void;
   /** Esc with the list closed: nothing changes. */
   onCancel: () => void;
+  /** Only the suggestions, nothing typed (a colour theme): the field shows the chosen one, the list holds them all. */
+  select?: boolean;
 }
 
 /**
@@ -32,6 +34,7 @@ export interface DropdownFieldProps {
  * open, all of it, and typing narrows it to what holds the typed text. ↓ opens a closed list. ↑/↓ choose in it, Enter
  * takes the chosen one, or what was typed when none is chosen, and Esc closes the list, then leaves the field as it
  * was. Nothing is chosen by itself. It has the keys while it is open: what isn't its own (a letter) reaches the input.
+ * A select has no input: it starts on its value, and the field shows the one chosen.
  */
 export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const t = useT();
@@ -40,14 +43,21 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const [value, setValue] = createSignal(untrack(() => props.initial));
   const hasList = () => props.suggestions.length > 0;
   const [open, setOpen] = createSignal(false);
-  const [chosen, setChosen] = createSignal(-1);
+  /** A select starts on its value: Enter keeps it. */
+  const [chosen, setChosen] = createSignal(
+    props.select ? untrack(() => props.suggestions.findIndex(item => item.value === props.initial)) : -1,
+  );
   const [badgeHovered, setBadgeHovered] = createSignal(false);
   const [hovered, setHovered] = createSignal<number | null>(null);
   // Opened once the field is placed: the list hangs under it.
   onMount(() => setOpen(hasList()));
 
   /** What the field held: all of it. Typed since: what holds it. */
-  const items = createMemo(() => matchingSuggestions(props.suggestions, value() === props.initial ? "" : value()));
+  const items = createMemo(() =>
+    props.select
+      ? [...props.suggestions]
+      : matchingSuggestions(props.suggestions, value() === props.initial ? "" : value()),
+  );
   /** The chosen one, kept inside the list as it narrows. -1: none, Enter takes what was typed. */
   const index = () => Math.min(chosen(), items().length - 1);
   /** The first one shown: the chosen stays in view. */
@@ -58,7 +68,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const inner = () => Math.max(1, props.width - 4);
 
   const setOpenList = (next: boolean) => {
-    setChosen(-1);
+    if (!props.select) setChosen(-1);
     setOpen(next && hasList());
   };
   const pick = (picked: string) => {
@@ -88,7 +98,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       setChosen(event.name === "down" ? (at + 1) % count : at <= 0 ? count - 1 : at - 1);
     } else if (event.name === "return") {
       own();
-      const item = open() ? items()[index()] : undefined;
+      const item = open() || props.select ? items()[index()] : undefined;
       pick(item ? item.value : value());
     } else if (event.name === "tab") {
       own();
@@ -107,23 +117,32 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
         }}
       >
         <box width={inputWidth()} paddingX={1} backgroundColor={t().backgroundElementActive}>
-          <input
-            focused
-            width={Math.max(1, inputWidth() - 2)}
-            value={value()}
-            placeholder={props.placeholder}
-            maxLength={props.maxLength}
-            onInput={next => {
-              setValue(next);
-              setChosen(-1);
-            }}
-            textColor={t().foreground}
-            focusedTextColor={t().foreground}
-            placeholderColor={t().foregroundMuted}
-            cursorColor={t().accent}
-            backgroundColor={t().backgroundElementActive}
-            focusedBackgroundColor={t().backgroundElementActive}
-          />
+          <Show
+            when={!props.select}
+            fallback={
+              <text wrapMode="none" fg={t().foreground}>
+                {truncateCells(items()[index()]?.value ?? value(), Math.max(1, inputWidth() - 2))}
+              </text>
+            }
+          >
+            <input
+              focused
+              width={Math.max(1, inputWidth() - 2)}
+              value={value()}
+              placeholder={props.placeholder}
+              maxLength={props.maxLength}
+              onInput={next => {
+                setValue(next);
+                setChosen(-1);
+              }}
+              textColor={t().foreground}
+              focusedTextColor={t().foreground}
+              placeholderColor={t().foregroundMuted}
+              cursorColor={t().accent}
+              backgroundColor={t().backgroundElementActive}
+              focusedBackgroundColor={t().backgroundElementActive}
+            />
+          </Show>
         </box>
         <Show when={hasList()}>
           {/* biome-ignore lint/a11y/noStaticElementInteractions: ↓ opens the list and Esc closes it. */}

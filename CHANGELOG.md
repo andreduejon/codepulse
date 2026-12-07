@@ -34,13 +34,17 @@ All notable changes to this project will be documented in this file.
   address, Jenkins job or Sonar project, shows in full in a tooltip under the
   mouse.
 - A guided setup opens on a repository codepulse has no settings for, in
-  place of the welcome card. Drawn as the project list is, its App step lists
-  the repository's remote, app name and group as the Menu's rows do, and the
-  banner above explains the selected one. Enter edits a value, with a ▾ list
-  of what other repositories use (their groups, the folder's or the remote's
-  name), narrowed by typing. Nothing is written before its Save step, which
-  lists the changes, and Esc goes back to the app without writing anything.
-  Menu → Repository → Guided setup and `:setup` open it again.
+  place of the welcome card. Drawn as the project list is, its steps follow
+  Menu → Repository: **Repository** shows the remote and the folder, and sets
+  the group and app name, and **Preferences** sets the colour theme, the view
+  to start in, the page size, the refresh and fetch intervals and the
+  tooltips. The banner above explains the selected row. Enter edits a label,
+  with a ▾ list of what other repositories use (their groups, the folder's or
+  the remote's name) narrowed by typing, picks a theme from its list, cycles a
+  value or flips a switch. Nothing is written before the **Save** step, which
+  lists the changes and applies them, and Esc goes back to the app without
+  writing anything. Menu → Repository → Guided setup and `:setup` open it
+  again.
 - The demo's `later:8d` step moves its clock on at once, to show what an age
   says days later.
 

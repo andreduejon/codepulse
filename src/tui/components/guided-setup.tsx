@@ -1,9 +1,17 @@
 import { MouseButton, type MouseEvent } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
-import { type Accessor, createMemo, createSignal, For, type JSX, type Setter, Show } from "solid-js";
+import { createMemo, createSignal, For, type JSX, Match, Show, Switch } from "solid-js";
 import packageJson from "../../../package.json";
 import { type KnownRepoInfo, REPO_METADATA_MAX_LENGTH } from "../../core/settings/config";
 import { appNameSuggestions, groupSuggestions, type Suggestion } from "../../core/settings/suggestions";
+import {
+  AUTO_REFRESH_MS,
+  INTERVAL_OPTIONS,
+  MAX_COUNT_OPTIONS,
+  MS_TO_LABEL,
+  TOOLTIP_DELAY_MS,
+  tooltipDelayLabel,
+} from "../constants";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { DropdownField } from "./dropdown-field";
@@ -11,10 +19,30 @@ import { KeyHint, KeyHintSeparator } from "./key-hint";
 import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
 import MessageBox from "./message-box";
 
-/** What the setup writes: an empty one removes it. */
+/** Menu → Repository → Preferences, as the setup offers them: the settings file's names and units. */
+export interface SetupPreferences {
+  theme: string;
+  startView: string;
+  pageSize: number;
+  showAllBranches: boolean;
+  autoRefreshSeconds: number;
+  autoFetchSeconds: number;
+  autoFastForward: boolean;
+  tooltips: boolean;
+  tooltipDelayMs: number;
+}
+
+/** What the setup writes: an empty group or app name removes it. */
 export interface GuidedSetupValues {
   group: string;
   appName: string;
+  preferences: SetupPreferences;
+}
+
+/** A value to pick by its name: a colour theme, a view to start in. */
+export interface SetupChoice {
+  id: string;
+  name: string;
 }
 
 export interface GuidedSetupProps {
@@ -24,6 +52,10 @@ export interface GuidedSetupProps {
   knownRepos: readonly KnownRepoInfo[];
   /** What this repository has now. */
   saved: { group?: string; appName?: string };
+  preferences: SetupPreferences;
+  themes: readonly SetupChoice[];
+  /** The views turned on: Git, the Dashboard, each provider's. */
+  startViews: readonly SetupChoice[];
   /** Opened by itself, on a repository codepulse has no settings for. */
   firstRun: boolean;
   onSave: (values: GuidedSetupValues) => void;
@@ -31,59 +63,102 @@ export interface GuidedSetupProps {
   onClose: () => void;
 }
 
-/** The steps, in order. Each provider's comes later: Git, Dashboard, GitHub… before Save. */
-const STEPS = ["App", "Save"] as const;
+/** The steps, in order, as the Menu's Repository tab. Each provider's comes later, before Save. */
+const STEPS = ["Repository", "Preferences", "Save"] as const;
 type Step = (typeof STEPS)[number];
 
-/** A value the App step sets, and what the banner says of it. */
-interface SetupField {
-  label: string;
-  placeholder: string;
-  value: Accessor<string>;
-  set: Setter<string>;
-  suggestions: () => Suggestion[];
-  explanation: string;
-}
+/** A row of a step, as the Menu's: what the banner says of it, and how Enter changes it. */
+type SetupRow =
+  | { kind: "header"; label: string }
+  /** Shown whole on its own row, for the banner to explain: nothing to change here. */
+  | { kind: "info"; label: string; value: () => string; explanation: string }
+  | {
+      kind: "text";
+      label: string;
+      placeholder: string;
+      value: () => string;
+      set: (value: string) => void;
+      suggestions: () => Suggestion[];
+      explanation: string;
+    }
+  | {
+      kind: "select";
+      label: string;
+      choices: () => readonly SetupChoice[];
+      value: () => string;
+      set: (id: string) => void;
+      explanation: string;
+    }
+  | {
+      kind: "cycle";
+      label: string;
+      options: readonly string[];
+      value: () => string;
+      set: (value: string) => void;
+      explanation: string;
+    }
+  | { kind: "toggle"; label: string; value: () => boolean; set: (value: boolean) => void; explanation: string };
+type SelectableRow = Exclude<SetupRow, { kind: "header" }>;
 
 /** The hint column (`optional`), muted at the end of a row, as the Menu's hotkeys. */
 const HINT_WIDTH = 9;
 /** The value column, right-aligned before the hint. */
-const VALUE_WIDTH = 30;
+const VALUE_WIDTH = 26;
+/** A row's room: the card less its frame and padding, and the row's. */
+const ROW_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
 /** The rows the logo needs above the banner: hidden below, as the cache screen's is. */
-const LOGO_MIN_HEIGHT = 34;
+const LOGO_MIN_HEIGHT = 38;
 
 const clipLeft = (value: string, width: number) => (value.length <= width ? value : `…${value.slice(-(width - 1))}`);
+const nameOf = (choices: readonly SetupChoice[], id: string) => choices.find(choice => choice.id === id)?.name ?? id;
+const onOff = (value: boolean) => (value ? "on" : "off");
+const intervalLabel = (seconds: number) => MS_TO_LABEL[seconds * 1000] ?? `${seconds}s`;
+/** The next option after this one, round. */
+const nextOption = (options: readonly string[], value: string) =>
+  options[(options.indexOf(value) + 1) % options.length] ?? options[0];
 
 /**
- * A guided setup of the repository, a step at a time: the App (its group and name), then Save, which lists what it
- * writes. Nothing is written before Save, and Esc goes back to the app without writing anything. It opens by itself on
- * a repository codepulse has no settings for, and again from Menu → Repository → Guided setup or `:setup`. Drawn as the
- * project list and the cache screen are, its rows as the Menu's: a label, its value, a muted hint. Enter edits a value,
- * with a ▾ list of what other repositories use. The banner above the card explains the row with the keyboard.
+ * A guided setup of the repository, a step at a time as the Menu's Repository tab: Repository (its remote and folder,
+ * and its labels), Preferences, then Save, which lists what it writes. Nothing is written before Save, and Esc goes back
+ * to the app without writing anything. It opens by itself on a repository codepulse has no settings for, and again from
+ * Menu → Repository → Guided setup or `:setup`. Drawn as the project list and the cache screen are, its rows as the
+ * Menu's: Enter edits a label (with a ▾ list of what other repositories use), picks a theme, cycles a value or flips a
+ * switch. The banner above the card explains the row with the keyboard.
  */
 export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const t = useT();
   const dimensions = useTerminalDimensions();
 
-  const [step, setStep] = createSignal<Step>("App");
-  const [row, setRow] = createSignal(0);
+  const [step, setStep] = createSignal<Step>("Repository");
+  const [cursor, setCursor] = createSignal(0);
   const [editing, setEditing] = createSignal(false);
-  const [hoveredRow, setHoveredRow] = createSignal<number | null>(null);
+  const [hovered, setHovered] = createSignal<SetupRow | null>(null);
   const [hoveredStep, setHoveredStep] = createSignal<Step | null>(null);
   const [group, setGroup] = createSignal(props.saved.group ?? "");
   const [appName, setAppName] = createSignal(props.saved.appName ?? "");
+  const [preferences, setPreferences] = createSignal<SetupPreferences>({ ...props.preferences });
+  const prefer = <Key extends keyof SetupPreferences>(key: Key, value: SetupPreferences[Key]) =>
+    setPreferences(current => ({ ...current, [key]: value }));
 
-  const fields: SetupField[] = [
+  const repositoryRows: SetupRow[] = [
+    { kind: "header", label: "Origin" },
     {
-      label: "App name",
-      placeholder: "Enter name…",
-      value: appName,
-      set: setAppName,
-      suggestions: () => appNameSuggestions(props.repoPath, props.remoteUrl),
-      explanation:
-        "The name codepulse shows for this repository, above the graph and in the project list, in place of its folder's name.",
+      kind: "info",
+      label: "Origin",
+      value: () => props.remoteUrl || "(none)",
+      explanation: "The remote Fetch remote and Fast-forward use. Change it with git remote in the repository.",
     },
+    { kind: "header", label: "Path" },
     {
+      kind: "info",
+      label: "Path",
+      value: () => props.repoPath,
+      explanation:
+        "The folder codepulse reads this repository from. Its settings are kept by this path, so a moved folder starts without them.",
+    },
+    { kind: "header", label: "Labels" },
+    {
+      kind: "text",
       label: "Group",
       placeholder: "Enter group…",
       value: group,
@@ -92,26 +167,149 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       explanation:
         "Puts this repository with others of the same app or team. Their names show side by side above the graph, and shift ←/→ switches between them.",
     },
+    {
+      kind: "text",
+      label: "App name",
+      placeholder: "Enter name…",
+      value: appName,
+      set: setAppName,
+      suggestions: () => appNameSuggestions(props.repoPath, props.remoteUrl),
+      explanation:
+        "The name codepulse shows for this repository, above the graph and in the project list, in place of its folder's name.",
+    },
   ];
-  const field = () => fields[row()];
 
-  /** What Save changes: each value that differs from the saved one. */
-  const changes = createMemo(() =>
-    [
-      { label: "App name", before: props.saved.appName?.trim() ?? "", after: appName().trim() },
-      { label: "Group", before: props.saved.group?.trim() ?? "", after: group().trim() },
-    ].filter(change => change.before !== change.after),
-  );
+  const preferenceRows: SetupRow[] = [
+    { kind: "header", label: "Preferences" },
+    {
+      kind: "select",
+      label: "Color theme",
+      choices: () => props.themes,
+      value: () => preferences().theme,
+      set: id => prefer("theme", id),
+      explanation: "The colours codepulse draws this repository in.",
+    },
+    {
+      kind: "cycle",
+      label: "Start in",
+      options: props.startViews.map(view => view.name),
+      value: () => nameOf(props.startViews, preferences().startView),
+      set: name => prefer("startView", props.startViews.find(view => view.name === name)?.id ?? "git"),
+      explanation: "The view codepulse opens this repository in.",
+    },
+    {
+      kind: "cycle",
+      label: "Page size",
+      options: MAX_COUNT_OPTIONS.map(String),
+      value: () => String(preferences().pageSize),
+      set: value => prefer("pageSize", Number.parseInt(value, 10)),
+      explanation: "How many commits the graph reads at a time. More are read as you scroll down.",
+    },
+    {
+      kind: "toggle",
+      label: "Show all branches",
+      value: () => preferences().showAllBranches,
+      set: value => prefer("showAllBranches", value),
+      explanation: "Every branch in the graph, or only the one checked out and what it came from.",
+    },
+    {
+      kind: "cycle",
+      label: "Auto refresh",
+      options: INTERVAL_OPTIONS,
+      value: () => intervalLabel(preferences().autoRefreshSeconds),
+      set: value => prefer("autoRefreshSeconds", (AUTO_REFRESH_MS[value] ?? 0) / 1000),
+      explanation: "How often the graph reads the repository again on this machine. It asks no server.",
+    },
+    {
+      kind: "cycle",
+      label: "Auto fetch",
+      options: INTERVAL_OPTIONS,
+      value: () => intervalLabel(preferences().autoFetchSeconds),
+      set: value => prefer("autoFetchSeconds", (AUTO_REFRESH_MS[value] ?? 0) / 1000),
+      explanation: "How often codepulse fetches from the remote, for new commits and branches.",
+    },
+    {
+      kind: "toggle",
+      label: "Auto fast-forward",
+      value: () => preferences().autoFastForward,
+      set: value => prefer("autoFastForward", value),
+      explanation: "After each fetch, moves the branches that are only behind their remote forward, as ctrl+f does.",
+    },
+    {
+      kind: "toggle",
+      label: "Tooltips",
+      value: () => preferences().tooltips,
+      set: value => prefer("tooltips", value),
+      explanation: "Shows a badge's or a cut value's whole text while the mouse rests on it.",
+    },
+    {
+      kind: "cycle",
+      label: "Tooltip delay",
+      options: Object.keys(TOOLTIP_DELAY_MS),
+      value: () => tooltipDelayLabel(preferences().tooltipDelayMs),
+      set: value => prefer("tooltipDelayMs", TOOLTIP_DELAY_MS[value] ?? props.preferences.tooltipDelayMs),
+      explanation: "How long the mouse rests on something before its tooltip opens.",
+    },
+  ];
+
+  const rows = () => (step() === "Repository" ? repositoryRows : step() === "Preferences" ? preferenceRows : []);
+  const selectable = () => rows().filter((row): row is SelectableRow => row.kind !== "header");
+  const selected = () => selectable()[cursor()];
+
+  /** What Save changes: each value that differs from what this repository has, as before → after. */
+  const changes = createMemo(() => {
+    const before = props.preferences;
+    const after = preferences();
+    const all = [
+      { label: "Group", before: props.saved.group?.trim() || "none", after: group().trim() || "none" },
+      { label: "App name", before: props.saved.appName?.trim() || "none", after: appName().trim() || "none" },
+      { label: "Color theme", before: nameOf(props.themes, before.theme), after: nameOf(props.themes, after.theme) },
+      {
+        label: "Start in",
+        before: nameOf(props.startViews, before.startView),
+        after: nameOf(props.startViews, after.startView),
+      },
+      { label: "Page size", before: String(before.pageSize), after: String(after.pageSize) },
+      { label: "Show all branches", before: onOff(before.showAllBranches), after: onOff(after.showAllBranches) },
+      {
+        label: "Auto refresh",
+        before: intervalLabel(before.autoRefreshSeconds),
+        after: intervalLabel(after.autoRefreshSeconds),
+      },
+      {
+        label: "Auto fetch",
+        before: intervalLabel(before.autoFetchSeconds),
+        after: intervalLabel(after.autoFetchSeconds),
+      },
+      { label: "Auto fast-forward", before: onOff(before.autoFastForward), after: onOff(after.autoFastForward) },
+      { label: "Tooltips", before: onOff(before.tooltips), after: onOff(after.tooltips) },
+      {
+        label: "Tooltip delay",
+        before: tooltipDelayLabel(before.tooltipDelayMs),
+        after: tooltipDelayLabel(after.tooltipDelayMs),
+      },
+    ];
+    return all.filter(change => change.before !== change.after);
+  });
 
   const goTo = (next: Step) => {
     setEditing(false);
+    setCursor(0);
     setStep(next);
   };
   const moveStep = (by: number) => {
     const at = STEPS.indexOf(step()) + by;
     if (at >= 0 && at < STEPS.length) goTo(STEPS[at]);
   };
-  const save = () => props.onSave({ group: group().trim(), appName: appName().trim() });
+  const save = () => props.onSave({ group: group().trim(), appName: appName().trim(), preferences: preferences() });
+
+  /** Enter on a row: a label or a theme opens its field, a value cycles, a switch flips. Information stays. */
+  const activate = (row: SelectableRow | undefined) => {
+    if (!row) return;
+    if (row.kind === "text" || row.kind === "select") setEditing(true);
+    else if (row.kind === "cycle") row.set(nextOption(row.options, row.value()));
+    else if (row.kind === "toggle") row.set(!row.value());
+  };
 
   // While a value is edited, its field has the keys (it is newer, and modal).
   useModalKeys(event => {
@@ -126,26 +324,28 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     } else if (event.name === "tab") {
       own();
       moveStep(event.shift ? -1 : 1);
-    } else if (step() === "App" && (event.name === "down" || event.name === "up")) {
+    } else if ((event.name === "down" || event.name === "up") && selectable().length > 0) {
       own();
-      setRow(at => (at + (event.name === "down" ? 1 : fields.length - 1)) % fields.length);
+      const count = selectable().length;
+      setCursor(at => (at + (event.name === "down" ? 1 : count - 1)) % count);
     } else if (event.name === "return") {
       own();
-      if (step() === "App") setEditing(true);
-      else save();
+      if (step() === "Save") save();
+      else activate(selected());
     }
   });
 
   /** The banner above the card: what the row with the keyboard is for, or what Save does. */
-  const banner = () =>
-    step() === "Save"
-      ? {
-          title: "Save",
-          message: props.firstRun
-            ? "Writes the changes to codepulse's settings file. Until then, this setup opens each time codepulse opens this repository."
-            : "Writes the changes to codepulse's settings file. Esc goes back to the app without saving.",
-        }
-      : { title: field().label, message: field().explanation };
+  const banner = () => {
+    const row = selected();
+    if (step() !== "Save" && row) return { title: row.label, message: row.explanation };
+    return {
+      title: "Save",
+      message: props.firstRun
+        ? "Writes the changes to codepulse's settings file. Until then, this setup opens each time codepulse opens this repository."
+        : "Writes the changes to codepulse's settings file. Esc goes back to the app without saving.",
+    };
+  };
 
   const footer = (): { key: string; desc: string; run?: () => void }[] => {
     if (editing())
@@ -154,23 +354,28 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         { key: "esc", desc: " cancel" },
       ];
     const back = { key: "esc", desc: " back", run: props.onClose };
-    if (step() === "Save")
-      return [
-        { key: "enter", desc: " save", run: save },
-        { key: "shift tab", desc: " App", run: () => goTo("App") },
-        back,
-      ];
-    return [
-      { key: "tab", desc: " Save", run: () => goTo("Save") },
-      { key: "enter", desc: " edit", run: () => setEditing(true) },
-      back,
+    const at = STEPS.indexOf(step());
+    const previous = STEPS[at - 1];
+    const next = STEPS[at + 1];
+    const steps = [
+      ...(next ? [{ key: "tab", desc: ` ${next}`, run: () => goTo(next) }] : []),
+      ...(previous ? [{ key: "shift tab", desc: ` ${previous}`, run: () => goTo(previous) }] : []),
     ];
+    if (step() === "Save") return [{ key: "enter", desc: " save", run: save }, ...steps, back];
+    const row = selected();
+    const enter =
+      row?.kind === "text" || row?.kind === "select"
+        ? [{ key: "enter", desc: " edit", run: () => activate(row) }]
+        : row?.kind === "cycle" || row?.kind === "toggle"
+          ? [{ key: "enter", desc: " change", run: () => activate(row) }]
+          : [];
+    return [...steps, ...enter, back];
   };
 
   /** A row's columns as the Menu draws them: the label, the value right-aligned, then the hint, muted. */
-  const columns = (label: string, labelColor: string, value: JSX.Element, hint = "") => (
+  const columns = (label: string, labelColor: () => string, value: JSX.Element, hint = "") => (
     <>
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor}>
+      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
         {label}
       </text>
       <box width={VALUE_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
@@ -182,13 +387,133 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     </>
   );
 
-  const header = (label: string) => (
-    <box paddingX={4}>
-      <text wrapMode="none" fg={t().accent}>
-        <strong>{label}</strong>
-      </text>
-    </box>
+  /** A value, read as it changes: Enter cycles it in place. */
+  const valueText = (text: () => string, color: () => string = () => t().foreground) => (
+    <text wrapMode="none" fg={color()}>
+      {clipLeft(text(), VALUE_WIDTH)}
+    </text>
   );
+
+  const renderRow = (row: SetupRow, first: boolean) => {
+    if (row.kind === "header")
+      return (
+        <box flexDirection="column" paddingX={4}>
+          <Show when={!first}>
+            <box height={1} />
+          </Show>
+          <text wrapMode="none" fg={t().accent}>
+            <strong>{row.label}</strong>
+          </text>
+        </box>
+      );
+    const isSelected = () => selected() === row;
+    const edited = () => isSelected() && editing();
+    const labelColor = () => (isSelected() ? t().accent : t().foreground);
+    return (
+      // biome-ignore lint/a11y/noStaticElementInteractions: ↑/↓ and Enter do the same from the keyboard.
+      // biome-ignore lint/a11y/useKeyWithMouseEvents: ↑/↓ and Enter do the same from the keyboard.
+      <box
+        flexDirection="row"
+        height={1}
+        paddingX={4}
+        backgroundColor={isSelected() || hovered() === row ? t().backgroundElement : undefined}
+        onMouseOver={() => setHovered(row)}
+        onMouseOut={() => setHovered(null)}
+        onMouseDown={(event: MouseEvent) => {
+          if (event.button !== MouseButton.LEFT || edited()) return;
+          event.preventDefault();
+          // A click on the selected row changes it, as Enter does. Another's selects it.
+          if (isSelected()) activate(row);
+          else {
+            setEditing(false);
+            setCursor(selectable().indexOf(row));
+          }
+        }}
+      >
+        <Switch>
+          <Match when={row.kind === "info" && row}>
+            {info => (
+              <text flexGrow={1} wrapMode="none" fg={isSelected() ? t().foreground : t().foregroundMuted}>
+                {clipLeft(info().value(), ROW_WIDTH)}
+              </text>
+            )}
+          </Match>
+          <Match when={edited() && (row.kind === "text" || row.kind === "select") && row}>
+            {field => {
+              const entry = field() as Extract<SetupRow, { kind: "text" | "select" }>;
+              const choices = () => (entry.kind === "select" ? entry.choices() : []);
+              return (
+                <>
+                  <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().accent}>
+                    {entry.label}
+                  </text>
+                  <DropdownField
+                    select={entry.kind === "select"}
+                    initial={entry.kind === "select" ? nameOf(choices(), entry.value()) : entry.value()}
+                    placeholder={entry.kind === "text" ? entry.placeholder : ""}
+                    maxLength={REPO_METADATA_MAX_LENGTH}
+                    width={VALUE_WIDTH + HINT_WIDTH}
+                    suggestions={
+                      entry.kind === "select"
+                        ? choices().map(choice => ({ value: choice.name, note: "" }))
+                        : entry.suggestions()
+                    }
+                    onSubmit={value => {
+                      if (entry.kind === "select")
+                        entry.set(choices().find(choice => choice.name === value)?.id ?? entry.value());
+                      else entry.set(value.trim());
+                      setEditing(false);
+                    }}
+                    onCancel={() => setEditing(false)}
+                  />
+                </>
+              );
+            }}
+          </Match>
+          <Match when={row.kind === "text" && row}>
+            {text =>
+              columns(
+                text().label,
+                labelColor,
+                valueText(
+                  () => text().value() || text().placeholder,
+                  () => (text().value() ? t().foreground : t().foregroundMuted),
+                ),
+                "optional",
+              )
+            }
+          </Match>
+          <Match when={row.kind === "select" && row}>
+            {select =>
+              columns(
+                select().label,
+                labelColor,
+                valueText(() => nameOf(select().choices(), select().value())),
+              )
+            }
+          </Match>
+          <Match when={row.kind === "cycle" && row}>
+            {cycle =>
+              columns(
+                cycle().label,
+                labelColor,
+                valueText(() => `[${cycle().value()}]`),
+              )
+            }
+          </Match>
+          <Match when={row.kind === "toggle" && row}>
+            {toggle =>
+              columns(
+                toggle().label,
+                labelColor,
+                valueText(() => `[${onOff(toggle().value())}]`),
+              )
+            }
+          </Match>
+        </Switch>
+      </box>
+    );
+  };
 
   return (
     <box width="100%" height="100%" flexDirection="column" backgroundColor={t().backgroundPanel}>
@@ -217,7 +542,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             <For each={STEPS}>
               {(name, at) => {
                 const current = () => step() === name;
-                const hovered = () => !current() && hoveredStep() === name;
+                const lit = () => !current() && hoveredStep() === name;
                 return (
                   <>
                     <Show when={at() > 0}>
@@ -227,7 +552,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                     {/* biome-ignore lint/a11y/useKeyWithMouseEvents: tab and shift tab move between steps. */}
                     <box
                       backgroundColor={
-                        current() ? t().accent : hovered() ? t().backgroundElementActive : t().backgroundElement
+                        current() ? t().accent : lit() ? t().backgroundElementActive : t().backgroundElement
                       }
                       onMouseOver={() => setHoveredStep(name)}
                       onMouseOut={() => setHoveredStep(null)}
@@ -240,7 +565,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                       <text
                         selectable={false}
                         wrapMode="none"
-                        fg={current() ? t().background : hovered() ? t().foreground : t().foregroundMuted}
+                        fg={current() ? t().background : lit() ? t().foreground : t().foregroundMuted}
                       >
                         {current() ? <strong>{` ${name} `}</strong> : ` ${name} `}
                       </text>
@@ -252,74 +577,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           </box>
           <box height={1} />
 
-          <Show when={step() === "App"}>
-            {header("General")}
-            <box flexDirection="row" height={1} paddingX={4}>
-              {columns(
-                "Repository",
-                t().foreground,
-                <text wrapMode="none" fg={t().foregroundMuted}>
-                  {clipLeft(props.remoteUrl || "no remote", VALUE_WIDTH)}
-                </text>,
-              )}
-            </box>
-            <For each={fields}>
-              {(entry, at) => {
-                const selected = () => row() === at();
-                const edited = () => selected() && editing();
-                return (
-                  // biome-ignore lint/a11y/noStaticElementInteractions: ↑/↓ and Enter do the same from the keyboard.
-                  // biome-ignore lint/a11y/useKeyWithMouseEvents: ↑/↓ and Enter do the same from the keyboard.
-                  <box
-                    flexDirection="row"
-                    height={1}
-                    paddingX={4}
-                    backgroundColor={selected() || hoveredRow() === at() ? t().backgroundElement : undefined}
-                    onMouseOver={() => setHoveredRow(at())}
-                    onMouseOut={() => setHoveredRow(null)}
-                    onMouseDown={(event: MouseEvent) => {
-                      if (event.button !== MouseButton.LEFT || edited()) return;
-                      event.preventDefault();
-                      // A click on the selected row edits it, as Enter does. Another's selects it.
-                      setEditing(selected());
-                      setRow(at());
-                    }}
-                  >
-                    <Show
-                      when={edited()}
-                      fallback={columns(
-                        entry.label,
-                        selected() ? t().accent : t().foreground,
-                        <text wrapMode="none" fg={entry.value() ? t().foreground : t().foregroundMuted}>
-                          {clipLeft(entry.value() || entry.placeholder, VALUE_WIDTH)}
-                        </text>,
-                        "optional",
-                      )}
-                    >
-                      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().accent}>
-                        {entry.label}
-                      </text>
-                      <DropdownField
-                        initial={entry.value()}
-                        placeholder={entry.placeholder}
-                        maxLength={REPO_METADATA_MAX_LENGTH}
-                        width={VALUE_WIDTH + HINT_WIDTH}
-                        suggestions={entry.suggestions()}
-                        onSubmit={value => {
-                          entry.set(value.trim());
-                          setEditing(false);
-                        }}
-                        onCancel={() => setEditing(false)}
-                      />
-                    </Show>
-                  </box>
-                );
-              }}
-            </For>
-          </Show>
+          <For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>
 
           <Show when={step() === "Save"}>
-            {header("Changes")}
+            <box paddingX={4}>
+              <text wrapMode="none" fg={t().accent}>
+                <strong>Changes</strong>
+              </text>
+            </box>
             <Show
               when={changes().length > 0}
               fallback={
@@ -332,15 +597,19 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             >
               <For each={changes()}>
                 {change => (
+                  // No hint: before → after takes its column too.
                   <box flexDirection="row" height={1} paddingX={4}>
-                    {columns(
-                      change.label,
-                      t().foreground,
+                    <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().foreground}>
+                      {change.label}
+                    </text>
+                    <box width={VALUE_WIDTH + HINT_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
                       <text wrapMode="none" fg={t().foregroundMuted}>
-                        {`${clipLeft(change.before || "none", 10)}  →  `}
-                        <span style={{ fg: t().foreground }}>{clipLeft(change.after || "none", VALUE_WIDTH - 17)}</span>
-                      </text>,
-                    )}
+                        {`${clipLeft(change.before, 14)}  →  `}
+                        <span style={{ fg: t().foreground }}>
+                          {clipLeft(change.after, VALUE_WIDTH + HINT_WIDTH - 19)}
+                        </span>
+                      </text>
+                    </box>
                   </box>
                 )}
               </For>

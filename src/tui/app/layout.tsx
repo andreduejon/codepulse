@@ -15,7 +15,11 @@ import type { DetailNavRef } from "../components/detail-types";
 import ErrorScreen from "../components/error-screen";
 import Footer from "../components/footer";
 import GraphView, { ColumnHeader } from "../components/graph";
-import GuidedSetup, { type GuidedSetupValues } from "../components/guided-setup";
+import GuidedSetup, {
+  type GuidedSetupValues,
+  type SetupChoice,
+  type SetupPreferences,
+} from "../components/guided-setup";
 import MessageBox from "../components/message-box";
 import ProjectSelector from "../components/project-selector";
 import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
@@ -42,6 +46,10 @@ export interface AppLayoutProps {
   /** The guided setup: open (and whether by itself, on a repository without settings), or null. */
   setup: {
     open: Accessor<{ firstRun: boolean } | null>;
+    /** Menu → Repository → Preferences as they are now. */
+    preferences: () => SetupPreferences;
+    /** The themes, and the views turned on, by name. */
+    choices: () => { themes: SetupChoice[]; startViews: SetupChoice[] };
     openFromApp: () => void;
     onSave: (values: GuidedSetupValues) => void;
     onClose: () => void;
@@ -113,6 +121,9 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
             remoteUrl={state.remoteUrl()}
             knownRepos={props.session.knownRepos()}
             saved={props.settings.display()}
+            preferences={props.setup.preferences()}
+            themes={props.setup.choices().themes}
+            startViews={props.setup.choices().startViews}
             firstRun={props.setup.open()?.firstRun ?? false}
             onSave={props.setup.onSave}
             onClose={props.setup.onClose}
