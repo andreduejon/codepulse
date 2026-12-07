@@ -2,7 +2,8 @@ import { expect, mock, spyOn, test } from "bun:test";
 import { testRender } from "../../testing/render";
 import { eventually, settle, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
-import GuidedSetup, { type GuidedSetupProps, type GuidedSetupValues, type SetupPreferences } from "./guided-setup";
+import type { RepositoryPreferences } from "../settings/repository-preferences";
+import GuidedSetup, { type GuidedSetupProps, type GuidedSetupValues } from "./guided-setup";
 import { HoverTipHost } from "./hover-tip";
 
 const KNOWN = [
@@ -11,7 +12,7 @@ const KNOWN = [
   { path: "/code/billing", group: "payments" },
 ];
 
-const PREFERENCES: SetupPreferences = {
+const PREFERENCES: RepositoryPreferences = {
   theme: "original",
   startView: "git",
   pageSize: 200,

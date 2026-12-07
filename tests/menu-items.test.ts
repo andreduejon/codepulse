@@ -7,13 +7,18 @@ import { buildDashboardItems } from "../src/tui/hooks/menu-dashboard-items";
 import {
   isOptionalRepoMetadataValid,
   optionalRepoMetadataValue,
+  preferenceItem,
   relativeAgeLabel,
-  startViewItem,
 } from "../src/tui/hooks/use-menu-items";
 import { buildGitHubProviderItems } from "../src/tui/providers/github-actions/menu-items";
 import { buildJenkinsProviderItems } from "../src/tui/providers/jenkins/menu-items";
 import { buildOpenShiftProviderItems } from "../src/tui/providers/openshift/menu-items";
 import { buildSnykProviderItems } from "../src/tui/providers/snyk/menu-items";
+import {
+  draftPreferenceStore,
+  REPOSITORY_PREFERENCES,
+  type RepositoryPreferences,
+} from "../src/tui/settings/repository-preferences";
 import { BUILT_IN_PROVIDERS } from "./test-helpers";
 
 /** The app's tokens with this provider's set up. */
@@ -48,27 +53,53 @@ describe("buildDashboardItems", () => {
   });
 });
 
-describe("startViewItem", () => {
-  it("offers the views that are turned on, and saves the chosen one", () => {
-    const saved: unknown[] = [];
-    const start = startViewItem(
-      ["dashboard", "git", "jenkins"],
-      "jenkins",
-      view => saved.push(view),
-      BUILT_IN_PROVIDERS.displayName,
+describe("preferenceItem", () => {
+  const VIEWS = ["dashboard", "git", "jenkins"].map(id => ({ id, name: BUILT_IN_PROVIDERS.displayName(id as never) }));
+  const startIn = REPOSITORY_PREFERENCES.find(definition => definition.key === "startView");
+  /** Menu → Repository → Start in over these preferences: what it writes, and the preferences after. */
+  const startInItem = (startView: string) => {
+    let preferences = { startView } as RepositoryPreferences;
+    const written: unknown[] = [];
+    const store = draftPreferenceStore(
+      () => preferences,
+      (key, value) => {
+        preferences = { ...preferences, [key]: value };
+      },
     );
-    if (start.kind !== "cycle") throw new Error("expected a cycle item");
-    expect(start.label).toBe("Start in");
-    expect(start.options).toEqual(["Dashboard", "Git", "Jenkins"]);
-    expect(start.get()).toBe("Jenkins");
-    start.set("Dashboard");
-    expect(saved).toEqual(["dashboard"]);
+    if (!startIn) throw new Error("expected Start in");
+    const item = preferenceItem(startIn, store, { themes: [], startViews: VIEWS }, changes => written.push(changes));
+    if (item.kind !== "cycle") throw new Error("expected a cycle item");
+    return { item, written, preferences: () => preferences };
+  };
+
+  it("Start in offers the views that are turned on, and saves the chosen one", () => {
+    const { item, written, preferences } = startInItem("jenkins");
+    expect(item.label).toBe("Start in");
+    expect(item.options).toEqual(["Dashboard", "Git", "Jenkins"]);
+    expect(item.get()).toBe("Jenkins");
+    item.set("Dashboard");
+    expect(preferences().startView).toBe("dashboard");
+    expect(written).toEqual([{ startView: "dashboard" }]);
   });
 
-  it("shows Git when the chosen view's provider is turned off, as codepulse starts there", () => {
-    const start = startViewItem(["dashboard", "git"], "snyk", () => {}, BUILT_IN_PROVIDERS.displayName);
-    if (start.kind !== "cycle") throw new Error("expected a cycle item");
-    expect(start.get()).toBe("Git");
+  it("Start in shows Git when the chosen view's provider is turned off, as codepulse starts there", () => {
+    expect(startInItem("snyk").item.get()).toBe("Git");
+  });
+
+  it("the Menu's preferences are the definitions', in their order, each with its explanation", () => {
+    const labels = REPOSITORY_PREFERENCES.map(definition => definition.label);
+    expect(labels).toEqual([
+      "Color theme",
+      "Start in",
+      "Page size",
+      "Show all branches",
+      "Auto refresh",
+      "Auto fetch",
+      "Auto fast-forward",
+      "Tooltips",
+      "Tooltip delay",
+    ]);
+    for (const definition of REPOSITORY_PREFERENCES) expect(definition.explanation.length).toBeGreaterThan(0);
   });
 });
 

@@ -4,22 +4,10 @@ import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/d
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import type { Requirement, ToolCheck } from "../../core/requirements";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
-import {
-  DEFAULT_AUTO_FETCH_INTERVAL,
-  DEFAULT_AUTO_REFRESH_INTERVAL,
-  DEFAULT_TOOLTIP_DELAY_MS,
-} from "../../core/settings/config";
+import { DEFAULT_TOOLTIP_DELAY_MS } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
 import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
 import type { RepoSettings } from "../app/repo-settings";
-import {
-  AUTO_REFRESH_MS,
-  INTERVAL_OPTIONS,
-  MAX_COUNT_OPTIONS,
-  MS_TO_LABEL,
-  TOOLTIP_DELAY_MS,
-  tooltipDelayLabel,
-} from "../constants";
 import { useGit } from "../context/git";
 import { useProviderModules } from "../context/provider-modules";
 import { useProviderSet } from "../context/providers";
@@ -29,6 +17,15 @@ import { useSystem } from "../context/system";
 import type { Theme } from "../context/theme";
 import type { TokenChecks } from "../providers/shared/menu-rows";
 import { SETTING_EXPLANATIONS } from "../setting-explanations";
+import {
+  livePreferenceStore,
+  type PreferenceChoices,
+  type PreferenceDefinition,
+  type PreferenceStore,
+  REPOSITORY_PREFERENCES,
+  setCycled,
+  showStored,
+} from "../settings/repository-preferences";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
 
@@ -96,22 +93,39 @@ export interface MenuItemsOptions {
   onRepoDisplayConfigChange?: (cfg: { group?: string; appName?: string }) => void;
 }
 
-/** Which view the repository opens in. It offers the views that are turned on; a view turned off since starts in Git. */
-export function startViewItem(
-  views: readonly ProviderView[],
-  current: ProviderView,
-  save: (view: ProviderView) => void,
-  displayName: (view: ProviderView) => string,
+/**
+ * A preference's Menu row, from its definition: the guided setup draws the same. It changes at once, and is written to
+ * the settings file (`persist`).
+ */
+export function preferenceItem(
+  definition: PreferenceDefinition,
+  store: PreferenceStore,
+  choices: PreferenceChoices,
+  persist: (changes: Partial<CodepulseConfig>) => void,
 ): SettingItem {
+  const common = { label: definition.label, explanation: definition.explanation, needsReload: definition.needsReload };
+  if (definition.kind === "theme")
+    return { ...common, kind: "dialog", dialogId: "theme", get: () => showStored(definition, store, choices) };
+  if (definition.kind === "toggle") {
+    const own = store[definition.key];
+    return {
+      ...common,
+      kind: "toggle",
+      get: own.get,
+      set: value => {
+        own.set(value);
+        persist({ [definition.key]: value });
+      },
+    };
+  }
   return {
+    ...common,
     kind: "cycle",
-    label: "Start in",
-    explanation: SETTING_EXPLANATIONS.startView,
-    options: views.map(displayName),
-    get: () => displayName(views.includes(current) ? current : "git"),
-    set: value => {
-      const view = views.find(option => displayName(option) === value);
-      if (view) save(view);
+    options: definition.options(choices),
+    get: () => showStored(definition, store, choices),
+    set: label => {
+      setCycled(definition, store, label, choices);
+      persist({ [definition.key]: store[definition.key].get() });
     },
   };
 }
@@ -196,6 +210,35 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     }
   };
 
+  /** Menu → Repository → Preferences, where the app keeps them: each changes at once. */
+  const preferenceStore = livePreferenceStore({
+    themeName: opts.themeName,
+    setTheme: opts.setTheme,
+    startView: () => opts.startView?.() ?? "git",
+    setStartView: view => opts.onStartViewChange?.(view as ProviderView),
+    maxCount: state.maxCount,
+    setMaxCount: actions.setMaxCount,
+    showAllBranches: state.showAllBranches,
+    setShowAllBranches: actions.setShowAllBranches,
+    autoRefreshInterval: state.autoRefreshInterval,
+    setAutoRefreshInterval: actions.setAutoRefreshInterval,
+    autoFetchInterval: state.autoFetchInterval,
+    setAutoFetchInterval: actions.setAutoFetchInterval,
+    autoFastForward: () => opts.autoFastForward?.() ?? false,
+    setAutoFastForward: enabled => opts.onAutoFastForwardChange?.(enabled),
+    tooltips: () => opts.tooltips?.() ?? true,
+    setTooltips: enabled => opts.onTooltipsChange?.(enabled),
+    tooltipDelay: () => opts.tooltipDelay?.() ?? DEFAULT_TOOLTIP_DELAY_MS,
+    setTooltipDelay: ms => opts.onTooltipDelayChange?.(ms),
+  });
+  /** The themes, and the views turned on, by name: Start in offers those. */
+  const preferenceChoices = (): PreferenceChoices => ({
+    themes: Object.entries(opts.themes).map(([id, theme]) => ({ id, name: theme.name })),
+    startViews: state.providers
+      .getEnabledViews()
+      .map(view => ({ id: view, name: state.providers.set.displayName(view) })),
+  });
+
   // ── Collapsed state for branch sections ───────────────────────────
   const [localCollapsed, setLocalCollapsed] = createSignal(false);
   const [remoteCollapsed, setRemoteCollapsed] = createSignal(false);
@@ -275,101 +318,9 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         : []),
 
       { kind: "header", label: "Preferences" },
-      {
-        kind: "dialog",
-        label: "Color theme",
-        explanation: SETTING_EXPLANATIONS.colorTheme,
-        dialogId: "theme",
-        get: () => opts.themes[opts.themeName()]?.name ?? opts.themeName(),
-      },
-      startViewItem(
-        state.providers.getEnabledViews(),
-        opts.startView?.() ?? "git",
-        view => {
-          opts.onStartViewChange?.(view);
-          persistFullConfig({ startView: view });
-        },
-        state.providers.set.displayName,
+      ...REPOSITORY_PREFERENCES.map(definition =>
+        preferenceItem(definition, preferenceStore, preferenceChoices(), persistFullConfig),
       ),
-      {
-        kind: "cycle",
-        label: "Page size",
-        explanation: SETTING_EXPLANATIONS.pageSize,
-        options: MAX_COUNT_OPTIONS.map(String),
-        get: () => String(state.maxCount()),
-        set: v => {
-          actions.setMaxCount(Number.parseInt(v, 10));
-          persistFullConfig({ pageSize: Number.parseInt(v, 10) });
-        },
-        needsReload: true,
-      },
-      {
-        kind: "toggle",
-        label: "Show all branches",
-        explanation: SETTING_EXPLANATIONS.showAllBranches,
-        get: () => state.showAllBranches(),
-        set: v => {
-          actions.setShowAllBranches(v);
-          persistFullConfig({ showAllBranches: v });
-        },
-        needsReload: true,
-      },
-      {
-        kind: "cycle",
-        label: "Auto refresh",
-        explanation: SETTING_EXPLANATIONS.autoRefresh,
-        options: INTERVAL_OPTIONS,
-        get: () => MS_TO_LABEL[state.autoRefreshInterval()] ?? "off",
-        set: v => {
-          const ms = AUTO_REFRESH_MS[v] ?? DEFAULT_AUTO_REFRESH_INTERVAL;
-          actions.setAutoRefreshInterval(ms);
-          persistFullConfig({ autoRefreshSeconds: ms / 1000 });
-        },
-      },
-      {
-        kind: "cycle",
-        label: "Auto fetch",
-        explanation: SETTING_EXPLANATIONS.autoFetch,
-        options: INTERVAL_OPTIONS,
-        get: () => MS_TO_LABEL[state.autoFetchInterval()] ?? "off",
-        set: v => {
-          const ms = AUTO_REFRESH_MS[v] ?? DEFAULT_AUTO_FETCH_INTERVAL;
-          actions.setAutoFetchInterval(ms);
-          persistFullConfig({ autoFetchSeconds: ms / 1000 });
-        },
-      },
-      {
-        kind: "toggle",
-        label: "Auto fast-forward",
-        explanation: SETTING_EXPLANATIONS.autoFastForward,
-        get: () => opts.autoFastForward?.() ?? false,
-        set: v => {
-          opts.onAutoFastForwardChange?.(v);
-          persistFullConfig({ autoFastForward: v });
-        },
-      },
-      {
-        kind: "toggle",
-        label: "Tooltips",
-        explanation: SETTING_EXPLANATIONS.tooltips,
-        get: () => opts.tooltips?.() ?? true,
-        set: v => {
-          opts.onTooltipsChange?.(v);
-          persistFullConfig({ tooltips: v });
-        },
-      },
-      {
-        kind: "cycle",
-        label: "Tooltip delay",
-        explanation: SETTING_EXPLANATIONS.tooltipDelay,
-        options: Object.keys(TOOLTIP_DELAY_MS),
-        get: () => tooltipDelayLabel(opts.tooltipDelay?.() ?? DEFAULT_TOOLTIP_DELAY_MS),
-        set: v => {
-          const ms = TOOLTIP_DELAY_MS[v] ?? DEFAULT_TOOLTIP_DELAY_MS;
-          opts.onTooltipDelayChange?.(ms);
-          persistFullConfig({ tooltipDelayMs: ms });
-        },
-      },
     ];
 
     // ── Configuration section (only when configInfo is available) ──

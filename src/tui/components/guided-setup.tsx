@@ -15,17 +15,19 @@ import {
 import packageJson from "../../../package.json";
 import { type KnownRepoInfo, REPO_METADATA_MAX_LENGTH } from "../../core/settings/config";
 import { appNameSuggestions, groupSuggestions, type Suggestion } from "../../core/settings/suggestions";
-import {
-  AUTO_REFRESH_MS,
-  INTERVAL_OPTIONS,
-  MAX_COUNT_OPTIONS,
-  MS_TO_LABEL,
-  TOOLTIP_DELAY_MS,
-  tooltipDelayLabel,
-} from "../constants";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { SETTING_EXPLANATIONS } from "../setting-explanations";
+import {
+  draftPreferenceStore,
+  type PreferenceChoice,
+  type PreferenceChoices,
+  REPOSITORY_PREFERENCES,
+  type RepositoryPreferences,
+  setCycled,
+  showPreference,
+  showStored,
+} from "../settings/repository-preferences";
 import { scrollElementIntoView } from "../utils/scroll";
 import { truncateCells } from "../utils/terminal-text";
 import { wrapWords } from "../utils/wrap-words";
@@ -35,36 +37,13 @@ import { KeyHint, KeyHintSeparator } from "./key-hint";
 import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
 import MessageBox from "./message-box";
 
-/** Menu → Repository → Preferences, as the setup offers them: the settings file's names and units. */
-export interface SetupPreferences {
-  theme: string;
-  startView: string;
-  pageSize: number;
-  showAllBranches: boolean;
-  autoRefreshSeconds: number;
-  autoFetchSeconds: number;
-  autoFastForward: boolean;
-  tooltips: boolean;
-  tooltipDelayMs: number;
-}
-
 /** What the setup writes: an empty group or app name removes it. */
 export interface GuidedSetupValues {
   group: string;
   appName: string;
-  preferences: SetupPreferences;
+  preferences: RepositoryPreferences;
   /** Those that differ from what the setup opened with: the app's own show the theme under the cursor meanwhile. */
-  changed: Partial<SetupPreferences>;
-}
-
-/** A value to pick by its name: a colour theme, a view to start in. */
-export interface SetupChoice {
-  id: string;
-  name: string;
-  /** A theme's accent, its swatch in the list. */
-  accent?: string;
-  /** A theme from the settings file, listed apart under Custom. */
-  custom?: boolean;
+  changed: Partial<RepositoryPreferences>;
 }
 
 export interface GuidedSetupProps {
@@ -74,12 +53,12 @@ export interface GuidedSetupProps {
   knownRepos: readonly KnownRepoInfo[];
   /** What this repository has now. */
   saved: { group?: string; appName?: string };
-  preferences: SetupPreferences;
-  themes: readonly SetupChoice[];
+  preferences: RepositoryPreferences;
+  themes: readonly PreferenceChoice[];
   /** Draws the app in a theme, for a look before it is picked: the setup puts back the one it started with as it closes. */
   previewTheme?: (id: string) => void;
   /** The views turned on: Git, the Dashboard, each provider's. */
-  startViews: readonly SetupChoice[];
+  startViews: readonly PreferenceChoice[];
   /** Opened by itself, on a repository codepulse has no settings for. */
   firstRun: boolean;
   onSave: (values: GuidedSetupValues) => void;
@@ -133,9 +112,7 @@ const rowsHeight = (rows: readonly SetupRow[]) =>
 const LOGO_MIN_HEIGHT = 38;
 
 const clipLeft = (value: string, width: number) => (value.length <= width ? value : `…${value.slice(-(width - 1))}`);
-const nameOf = (choices: readonly SetupChoice[], id: string) => choices.find(choice => choice.id === id)?.name ?? id;
 const onOff = (value: boolean) => (value ? "on" : "off");
-const intervalLabel = (seconds: number) => MS_TO_LABEL[seconds * 1000] ?? `${seconds}s`;
 /** The next option after this one, round. */
 /** A value with nothing else to take (Start in with Git the only view): shown, not changed. */
 const isFixed = (row: { options: readonly string[] }) => row.options.length < 2;
@@ -164,9 +141,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [group, setGroup] = createSignal(props.saved.group ?? "");
   const [appName, setAppName] = createSignal(props.saved.appName ?? "");
   /** The preferences as the setup opened: the app's own change with a theme shown, and Save compares with these. */
-  const opened: SetupPreferences = untrack(() => ({ ...props.preferences }));
-  const [preferences, setPreferences] = createSignal<SetupPreferences>({ ...opened });
-  const prefer = <Key extends keyof SetupPreferences>(key: Key, value: SetupPreferences[Key]) =>
+  const opened: RepositoryPreferences = untrack(() => ({ ...props.preferences }));
+  const [preferences, setPreferences] = createSignal<RepositoryPreferences>({ ...opened });
+  const prefer = <Key extends keyof RepositoryPreferences>(key: Key, value: RepositoryPreferences[Key]) =>
     setPreferences(current => ({ ...current, [key]: value }));
 
   const repositoryRows: SetupRow[] = [
@@ -205,72 +182,33 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     },
   ];
 
+  /** The themes and the views turned on, by name: what the rows offer and the changes show. */
+  const choices: PreferenceChoices = { themes: props.themes, startViews: props.startViews };
+  /** The draft the rows change: written by Save, as the Menu's are at once. */
+  const draft = draftPreferenceStore(preferences, prefer);
+  /** Menu → Repository → Preferences, from the same definitions: the theme has its own step. */
   const preferenceRows: SetupRow[] = [
     { kind: "header", label: "Preferences" },
-    {
-      kind: "cycle",
-      label: "Start in",
-      options: props.startViews.map(view => view.name),
-      value: () => nameOf(props.startViews, preferences().startView),
-      set: name => prefer("startView", props.startViews.find(view => view.name === name)?.id ?? "git"),
-      explanation: SETTING_EXPLANATIONS.startView,
-    },
-    {
-      kind: "cycle",
-      label: "Page size",
-      options: MAX_COUNT_OPTIONS.map(String),
-      value: () => String(preferences().pageSize),
-      set: value => prefer("pageSize", Number.parseInt(value, 10)),
-      explanation: SETTING_EXPLANATIONS.pageSize,
-    },
-    {
-      kind: "toggle",
-      label: "Show all branches",
-      value: () => preferences().showAllBranches,
-      set: value => prefer("showAllBranches", value),
-      explanation: SETTING_EXPLANATIONS.showAllBranches,
-    },
-    {
-      kind: "cycle",
-      label: "Auto refresh",
-      options: INTERVAL_OPTIONS,
-      value: () => intervalLabel(preferences().autoRefreshSeconds),
-      set: value => prefer("autoRefreshSeconds", (AUTO_REFRESH_MS[value] ?? 0) / 1000),
-      explanation: SETTING_EXPLANATIONS.autoRefresh,
-    },
-    {
-      kind: "cycle",
-      label: "Auto fetch",
-      options: INTERVAL_OPTIONS,
-      value: () => intervalLabel(preferences().autoFetchSeconds),
-      set: value => prefer("autoFetchSeconds", (AUTO_REFRESH_MS[value] ?? 0) / 1000),
-      explanation: SETTING_EXPLANATIONS.autoFetch,
-    },
-    {
-      kind: "toggle",
-      label: "Auto fast-forward",
-      value: () => preferences().autoFastForward,
-      set: value => prefer("autoFastForward", value),
-      explanation: SETTING_EXPLANATIONS.autoFastForward,
-    },
-    {
-      kind: "toggle",
-      label: "Tooltips",
-      value: () => preferences().tooltips,
-      set: value => prefer("tooltips", value),
-      explanation: SETTING_EXPLANATIONS.tooltips,
-    },
-    {
-      kind: "cycle",
-      label: "Tooltip delay",
-      options: Object.keys(TOOLTIP_DELAY_MS),
-      value: () => tooltipDelayLabel(preferences().tooltipDelayMs),
-      set: value => prefer("tooltipDelayMs", TOOLTIP_DELAY_MS[value] ?? opened.tooltipDelayMs),
-      explanation: SETTING_EXPLANATIONS.tooltipDelay,
-    },
+    ...REPOSITORY_PREFERENCES.flatMap((definition): SetupRow[] => {
+      if (definition.kind === "theme") return [];
+      const common = { label: definition.label, explanation: definition.explanation };
+      if (definition.kind === "toggle") {
+        const own = draft[definition.key];
+        return [{ ...common, kind: "toggle", value: own.get, set: own.set }];
+      }
+      return [
+        {
+          ...common,
+          kind: "cycle",
+          options: definition.options(choices),
+          value: () => showStored(definition, draft, choices),
+          set: label => setCycled(definition, draft, label, choices),
+        },
+      ];
+    }),
   ];
 
-  const themeRow = (choice: SetupChoice): SetupRow => ({
+  const themeRow = (choice: PreferenceChoice): SetupRow => ({
     kind: "theme",
     id: choice.id,
     label: choice.name,
@@ -308,36 +246,15 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   );
 
   const changes = createMemo(() => {
-    const before = opened;
     const after = preferences();
     const all = [
       { label: "Group", before: props.saved.group?.trim() || "none", after: group().trim() || "none" },
       { label: "App name", before: props.saved.appName?.trim() || "none", after: appName().trim() || "none" },
-      { label: "Color theme", before: nameOf(props.themes, before.theme), after: nameOf(props.themes, after.theme) },
-      {
-        label: "Start in",
-        before: nameOf(props.startViews, before.startView),
-        after: nameOf(props.startViews, after.startView),
-      },
-      { label: "Page size", before: String(before.pageSize), after: String(after.pageSize) },
-      { label: "Show all branches", before: onOff(before.showAllBranches), after: onOff(after.showAllBranches) },
-      {
-        label: "Auto refresh",
-        before: intervalLabel(before.autoRefreshSeconds),
-        after: intervalLabel(after.autoRefreshSeconds),
-      },
-      {
-        label: "Auto fetch",
-        before: intervalLabel(before.autoFetchSeconds),
-        after: intervalLabel(after.autoFetchSeconds),
-      },
-      { label: "Auto fast-forward", before: onOff(before.autoFastForward), after: onOff(after.autoFastForward) },
-      { label: "Tooltips", before: onOff(before.tooltips), after: onOff(after.tooltips) },
-      {
-        label: "Tooltip delay",
-        before: tooltipDelayLabel(before.tooltipDelayMs),
-        after: tooltipDelayLabel(after.tooltipDelayMs),
-      },
+      ...REPOSITORY_PREFERENCES.map(definition => ({
+        label: definition.label,
+        before: showPreference(definition, opened, choices),
+        after: showPreference(definition, after, choices),
+      })),
     ];
     return all.filter(change => change.before !== change.after);
   });
@@ -372,8 +289,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const save = () => {
     const after = preferences();
     const changed = Object.fromEntries(
-      Object.entries(after).filter(([key, value]) => opened[key as keyof SetupPreferences] !== value),
-    ) as Partial<SetupPreferences>;
+      Object.entries(after).filter(([key, value]) => opened[key as keyof RepositoryPreferences] !== value),
+    ) as Partial<RepositoryPreferences>;
     props.onSave({ group: group().trim(), appName: appName().trim(), preferences: after, changed });
   };
 

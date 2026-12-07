@@ -1,10 +1,11 @@
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import type { ProviderView } from "../../core/provider-model";
 import type { CodepulseConfig } from "../../core/settings/config";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import { createDetailMemory } from "../components/detail-memory";
 import type { DetailNavRef } from "../components/detail-types";
-import type { GuidedSetupValues, SetupChoice, SetupPreferences } from "../components/guided-setup";
+import type { GuidedSetupValues } from "../components/guided-setup";
 import { HoverTipHost } from "../components/hover-tip";
 import { COMPACT_THRESHOLD_WIDTH, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { resolvePorts } from "../context/ports";
@@ -19,6 +20,14 @@ import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { providerAccent } from "../providers/colors";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
+import {
+  applyPreferences,
+  changesNeedReload,
+  livePreferenceStore,
+  type PreferenceChoices,
+  type RepositoryPreferences,
+  readPreferences,
+} from "../settings/repository-preferences";
 import { runAppCommand } from "./app-commands";
 import type { AppContentProps } from "./app-types";
 import { useCommandBar } from "./command-bar";
@@ -119,20 +128,30 @@ export function AppContent(props: Readonly<AppContentProps>) {
     setGuidedSetup({ firstRun: false });
   };
   /** Writes what the setup changed. The first time, every default too, so the file shows each setting to edit. */
-  /** Menu → Repository → Preferences as they are now: what the setup starts from. */
-  const setupPreferences = (): SetupPreferences => ({
-    theme: themeState.themeName(),
-    startView: settings.startView(),
-    pageSize: state.maxCount(),
-    showAllBranches: state.showAllBranches(),
-    autoRefreshSeconds: state.autoRefreshInterval() / 1000,
-    autoFetchSeconds: state.autoFetchInterval() / 1000,
-    autoFastForward: settings.autoFastForward(),
-    tooltips: settings.tooltips(),
-    tooltipDelayMs: settings.tooltipDelay(),
+  /** Menu → Repository → Preferences where the app keeps them: what the setup starts from and its Save applies. */
+  const livePreferences = livePreferenceStore({
+    themeName: themeState.themeName,
+    setTheme: themeState.setTheme,
+    startView: settings.startView,
+    setStartView: view => settings.setStartView(view as ProviderView),
+    maxCount: state.maxCount,
+    setMaxCount: actions.setMaxCount,
+    showAllBranches: state.showAllBranches,
+    setShowAllBranches: actions.setShowAllBranches,
+    autoRefreshInterval: state.autoRefreshInterval,
+    setAutoRefreshInterval: actions.setAutoRefreshInterval,
+    autoFetchInterval: state.autoFetchInterval,
+    setAutoFetchInterval: actions.setAutoFetchInterval,
+    autoFastForward: settings.autoFastForward,
+    setAutoFastForward: settings.setAutoFastForward,
+    tooltips: settings.tooltips,
+    setTooltips: settings.setTooltips,
+    tooltipDelay: settings.tooltipDelay,
+    setTooltipDelay: settings.setTooltipDelay,
   });
+  const setupPreferences = (): RepositoryPreferences => readPreferences(livePreferences);
   /** The themes, and the views turned on, by name. */
-  const setupChoices = (): { themes: SetupChoice[]; startViews: SetupChoice[] } => ({
+  const setupChoices = (): PreferenceChoices => ({
     themes: Object.entries(themeState.themes).map(([id, theme]) => ({
       id,
       name: theme.name,
@@ -146,7 +165,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
   /** Writes what the setup changed and applies it, as Reload would. The first time, every default too. */
   const saveGuidedSetup = (values: GuidedSetupValues) => {
     const saved = settings.display();
-    const { preferences: after, changed } = values;
+    const { changed } = values;
     const repoPath = activeRepoPath();
     settingsPort.write(
       {
@@ -158,14 +177,11 @@ export function AppContent(props: Readonly<AppContentProps>) {
     );
     if (guidedSetup()?.firstRun) settingsPort.backfill(repoPath);
     setGuidedSetup(null);
-    actions.setAutoRefreshInterval(after.autoRefreshSeconds * 1000);
-    actions.setAutoFetchInterval(after.autoFetchSeconds * 1000);
-    // The graph's own: it reads again. The others (theme, group, tooltips…) come back with the settings.
-    if (changed.pageSize !== undefined || changed.showAllBranches !== undefined) {
-      actions.setMaxCount(after.pageSize);
-      actions.setShowAllBranches(after.showAllBranches);
-      void handleReloadAll();
-    } else reloadRuntimeConfig();
+    // Each changed one as the Menu changes it. The graph reads again for its own (Page size, Show all branches), and the
+    // group and app name come back with the settings.
+    applyPreferences(livePreferences, changed);
+    if (changesNeedReload(changed)) void handleReloadAll();
+    else reloadRuntimeConfig();
   };
 
   const { setAnchor, clearAnchor, reanchorIfOutsideChain } = useAncestry(state, actions);

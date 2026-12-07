@@ -15,11 +15,7 @@ import type { DetailNavRef } from "../components/detail-types";
 import ErrorScreen from "../components/error-screen";
 import Footer from "../components/footer";
 import GraphView, { ColumnHeader } from "../components/graph";
-import GuidedSetup, {
-  type GuidedSetupValues,
-  type SetupChoice,
-  type SetupPreferences,
-} from "../components/guided-setup";
+import GuidedSetup, { type GuidedSetupValues } from "../components/guided-setup";
 import MessageBox from "../components/message-box";
 import ProjectSelector from "../components/project-selector";
 import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
@@ -27,6 +23,7 @@ import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import { openGraphDetails } from "../hooks/handle-graph-keys";
 import type { RefOpens } from "../providers/module";
+import type { PreferenceChoices, RepositoryPreferences } from "../settings/repository-preferences";
 import type { useCommandBar } from "./command-bar";
 import type { useDashboardController } from "./dashboard-controller";
 import { DialogLayer } from "./dialog-layer";
@@ -47,9 +44,9 @@ export interface AppLayoutProps {
   setup: {
     open: Accessor<{ firstRun: boolean } | null>;
     /** Menu → Repository → Preferences as they are now. */
-    preferences: () => SetupPreferences;
+    preferences: () => RepositoryPreferences;
     /** The themes, and the views turned on, by name. */
-    choices: () => { themes: SetupChoice[]; startViews: SetupChoice[] };
+    choices: () => PreferenceChoices;
     openFromApp: () => void;
     /** Shows a theme while the cursor is on it, without saving it. */
     previewTheme: (id: string) => void;
