@@ -255,6 +255,24 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "guided-setup",
+    covers:
+      "the guided setup on a repository codepulse doesn't know: the App step's welcome, the group's list of what " +
+      "other repositories use, narrowed by typing, the Save step's changes, and the project row after saving",
+    args: [
+      "--setup",
+      "--size",
+      "100x32",
+      "--play",
+      [
+        'wait:"Welcome" shot:welcome',
+        'enter wait:"customer-notification" shot:groups',
+        'type:zz wait:"No suggestion" esc backspace backspace enter enter down type:Shop tab wait:"Save writes" shot:save',
+        'enter wait:"86 commits" shot:saved',
+      ].join("\n"),
+    ],
+  },
+  {
     name: "sonar-error",
     covers: "Sonar refusing the token: its banner in the Sonar view",
     args: [...WIDE, "--sonar", "error:401", "--play", 'click:Sonar wait:"Authentication failed · Sonar" shot:auth'],

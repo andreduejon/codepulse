@@ -3,7 +3,7 @@
  * screen (graph or Dashboard, command bar and footer on the left, their details on the right, dialogs over it). It only
  * draws: the root (app-content.tsx) builds the controllers it shows and hands them over.
  */
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { type Accessor, Show } from "solid-js";
 import type { ConfigInfo } from "../../core/settings/config";
 import CacheScreen from "../components/cache-screen";
@@ -15,9 +15,9 @@ import type { DetailNavRef } from "../components/detail-types";
 import ErrorScreen from "../components/error-screen";
 import Footer from "../components/footer";
 import GraphView, { ColumnHeader } from "../components/graph";
+import GuidedSetup, { type GuidedSetupValues } from "../components/guided-setup";
 import MessageBox from "../components/message-box";
 import ProjectSelector from "../components/project-selector";
-import SetupScreen from "../components/setup-screen";
 import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
@@ -39,7 +39,13 @@ export interface AppLayoutProps {
   layoutMode: Accessor<LayoutMode>;
   repoPath: Accessor<string>;
   configInfo?: ConfigInfo;
-  setup: { visible: Accessor<boolean>; onComplete: () => void };
+  /** The guided setup: open (and whether by itself, on a repository without settings), or null. */
+  setup: {
+    open: Accessor<{ firstRun: boolean } | null>;
+    openFromApp: () => void;
+    onSave: (values: GuidedSetupValues) => void;
+    onClose: () => void;
+  };
   session: RepoSession;
   cacheScreenVisible: Accessor<boolean>;
   settings: RepoSettings;
@@ -62,7 +68,6 @@ export interface AppLayoutProps {
 
 export function AppLayout(props: Readonly<AppLayoutProps>) {
   const { state, actions } = useAppState();
-  const renderer = useRenderer();
   const dimensions = useTerminalDimensions();
   /** The mouse works on the graph, the dashboard and their panels while no dialog covers them. */
   const mouseEnabled = () => props.dialogs.dialog() == null;
@@ -101,12 +106,16 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
       }
     >
       <Show
-        when={!props.setup.visible()}
+        when={!props.setup.open()}
         fallback={
-          <SetupScreen
+          <GuidedSetup
             repoPath={props.repoPath()}
-            onComplete={props.setup.onComplete}
-            onQuit={() => renderer.destroy()}
+            remoteUrl={state.remoteUrl()}
+            knownRepos={props.session.knownRepos()}
+            saved={props.settings.display()}
+            firstRun={props.setup.open()?.firstRun ?? false}
+            onSave={props.setup.onSave}
+            onClose={props.setup.onClose}
           />
         }
       >
@@ -278,6 +287,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                 onFetch: () => void props.run.fetchAll(),
                 onPull: () => void props.run.pullAll(),
                 onOpenCache: props.session.openCacheScreen,
+                onGuidedSetup: props.setup.openFromApp,
                 onViewBranch: props.graph.viewBranch,
                 onSwitchRepo: () => {
                   props.dialogs.setDialog(null);

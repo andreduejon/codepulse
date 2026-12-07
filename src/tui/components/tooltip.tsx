@@ -224,8 +224,11 @@ export function TextTooltip(
   );
 }
 
-/** The open tooltip's framed box on the root, placed by its anchor and the screen. */
-function TooltipBox(
+/**
+ * The open tooltip's framed box on the root, placed by its anchor and the screen: below it, or above when there is no
+ * room. A dropdown's list opens in one too.
+ */
+export function TooltipBox(
   props: Readonly<{
     anchor: TooltipAnchor;
     width: number;

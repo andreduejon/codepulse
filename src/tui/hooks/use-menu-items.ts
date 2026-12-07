@@ -77,6 +77,8 @@ export interface MenuItemsOptions {
   /** Open the project selector to switch repos. */
   onSwitchRepo?: () => void;
   onOpenCache?: () => void;
+  /** The guided setup, which closes the Menu. */
+  onGuidedSetup?: () => void;
   /** Each provider's settings: its rows read and change them. */
   providerSettings?: Accessor<RepoSettings | undefined>;
   dashboardConfig?: Accessor<DashboardSettings | undefined>;
@@ -253,6 +255,9 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         : []),
       ...(opts.onOpenCache
         ? [{ kind: "action" as const, label: "Inspect cache", run: () => opts.onOpenCache?.() }]
+        : []),
+      ...(opts.onGuidedSetup
+        ? [{ kind: "action" as const, label: "Guided setup", run: () => opts.onGuidedSetup?.() }]
         : []),
 
       { kind: "header", label: "Preferences" },

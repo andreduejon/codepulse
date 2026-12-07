@@ -33,6 +33,13 @@ All notable changes to this project will be documented in this file.
 - A value Menu → Providers shows cut, such as a long token command, server
   address, Jenkins job or Sonar project, shows in full in a tooltip under the
   mouse.
+- A guided setup opens on a repository codepulse has no settings for, in
+  place of the welcome card: it says what codepulse shows, then sets the
+  repository's group and app name. Each field's ▾ lists what other
+  repositories use (their groups, the folder's or the remote's name), and
+  typing narrows the list. Nothing is written before its Save step, which
+  lists the changes, and Esc goes back to the app without writing anything.
+  Menu → Repository → Guided setup and `:setup` open it again.
 - The demo's `later:8d` step moves its clock on at once, to show what an age
   says days later.
 

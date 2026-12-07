@@ -3,6 +3,7 @@ import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMo
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import { createDetailMemory } from "../components/detail-memory";
 import type { DetailNavRef } from "../components/detail-types";
+import type { GuidedSetupValues } from "../components/guided-setup";
 import { HoverTipHost } from "../components/hover-tip";
 import { COMPACT_THRESHOLD_WIDTH, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { resolvePorts } from "../context/ports";
@@ -103,17 +104,33 @@ export function AppContent(props: Readonly<AppContentProps>) {
     onOpenDialog: render => openProviderDialog(render),
   });
 
-  // Setup screen visibility — shown when startup mode is "setup"
-  const [setupVisible, setSetupVisible] = createSignal(props.startupMode.kind === "setup");
+  /** The guided setup: open by itself on a repository codepulse has no settings for, again from the Menu or `:setup`. */
+  const [guidedSetup, setGuidedSetup] = createSignal<{ firstRun: boolean } | null>(
+    props.startupMode.kind === "setup" ? { firstRun: true } : null,
+  );
 
   const messages = useMessageCenter({ state, actions, providers });
   const { tabNotice, setGitNotice, showFastForward, forgetFastForward, clearScreenMessage, dismissTabNotice } =
     messages;
 
-  const handleSetupComplete = () => {
-    // Backfill all default settings so the user can see and edit them in the config file
-    settingsPort.backfill(activeRepoPath());
-    setSetupVisible(false);
+  const openGuidedSetup = () => {
+    setDialog(null);
+    setGuidedSetup({ firstRun: false });
+  };
+  /** Writes what the setup changed. The first time, every default too, so the file shows each setting to edit. */
+  const saveGuidedSetup = (values: GuidedSetupValues) => {
+    const saved = settings.display();
+    const repoPath = activeRepoPath();
+    settingsPort.write(
+      {
+        ...(values.group === (saved.group ?? "") ? {} : { group: values.group }),
+        ...(values.appName === (saved.appName ?? "") ? {} : { appName: values.appName }),
+      },
+      repoPath,
+    );
+    if (guidedSetup()?.firstRun) settingsPort.backfill(repoPath);
+    settings.setDisplay({ group: values.group || undefined, appName: values.appName || undefined });
+    setGuidedSetup(null);
   };
 
   const { setAnchor, clearAnchor, reanchorIfOutsideChain } = useAncestry(state, actions);
@@ -296,6 +313,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
       dialog,
       setDialog,
       openCacheScreen,
+      openGuidedSetup,
       openRepoSelector: () => setRepoSelectorVisible(true),
       clearScreenMessage: () => {
         dismissTabNotice();
@@ -392,7 +410,12 @@ export function AppContent(props: Readonly<AppContentProps>) {
                     layoutMode={layoutMode}
                     repoPath={activeRepoPath}
                     configInfo={props.configInfo}
-                    setup={{ visible: setupVisible, onComplete: handleSetupComplete }}
+                    setup={{
+                      open: guidedSetup,
+                      openFromApp: openGuidedSetup,
+                      onSave: saveGuidedSetup,
+                      onClose: () => setGuidedSetup(null),
+                    }}
                     session={session}
                     cacheScreenVisible={cacheScreenVisible}
                     settings={settings}

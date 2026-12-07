@@ -1,0 +1,136 @@
+=== shot 1: welcome (100x32) ===
+
+
+
+
+                   │
+                   │     Group
+                   │     Puts this repository with others of the same app or
+                   │     team. Their names show side by side above the graph,
+                   │     and shift ←/→ switches between them. Optional.
+                   │
+
+                   │
+                   │      App   Save
+                   │
+                   │     Welcome to your git graph visualizer!
+                   │     ~/code/shop
+                   │
+                   │     codepulse shows the Git graph and, beside each
+                   │     commit, what CI, deployments and scans say. A few
+                   │     steps set it up. Nothing is saved before the last.
+                   │
+                   │     Group        Enter group…                         ▾
+                   │     App name     Enter name…                          ▾
+                   │
+                   │                                                  v0.23.0
+                   │
+
+                                           tab Save · enter suggestions · esc back
+
+
+
+
+
+=== shot 2: groups (100x32) ===
+
+
+
+
+                   │
+                   │     Group
+                   │     Puts this repository with others of the same app or
+                   │     team. Their names show side by side above the graph,
+                   │     and shift ←/→ switches between them. Optional.
+                   │
+
+                   │
+                   │      App   Save
+                   │
+                   │     Welcome to your git graph visualizer!
+                   │     ~/code/shop
+                   │
+                   │     codepulse shows the Git graph and, beside each
+                   │     commit, what CI, deployments and scans say. A few
+                   │     steps set it up. Nothing is saved before the last.
+                   │
+                   │     Group        Enter group…                         ▴
+                   │     App name    ┌──────────────────────────────────────┐
+                   │                 │ demo  customer-notification-service… │
+                   │                 └──────────────────────────────────────┘
+                   │
+
+                                                            enter pick · esc close
+
+
+
+
+
+=== shot 3: save (100x32) ===
+
+
+
+                   │
+                   │     Save
+                   │     Writes the changes to codepulse's settings file.
+                   │     Until then, this setup opens each time codepulse
+                   │     opens this repository.
+                   │
+
+                   │
+                   │      App   Save
+                   │
+                   │     Welcome to your git graph visualizer!
+                   │     ~/code/shop
+                   │
+                   │     Save writes these to the settings file.
+                   │
+                   │     Group       none  →  demo
+                   │     App name    none  →  Shop
+                   │
+                   │     Handy keys to remember
+                   │     ?  see what you can do
+                   │     m  tweak your setup, and open this again
+                   │
+                   │                                                  v0.23.0
+                   │
+
+                                             enter save · shift tab App · esc back
+
+
+
+
+=== shot 4: saved (100x32) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description                            Author         Date
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+    █               bf08113   dev   origin/…  feat(api): export r…  Demo Dev       5m ago
+    │
+    █               e6209dd  feat(api): add a health endpoint       Demo Dev       50m ago
+    │
+    █               3447db9   main   +3   +1  docs: rewrite the RE  Noah Park      1h ago
+    │
+    │ █             6adc455   feature/…   +1  wip(payments): retr…  Mei Chen       6h ago
+    │ │
+    █─╯             64ddc8a  feat(payments): retry failed payment…  Demo Dev       7h ago
+    │
+    █               917f7b3  perf(cart): cache price lookups        Noah Park      20h ago
+    │
+    █─╮             1bb16fb  Merge pull request #23 from demo/fea…  Sam O'Brien    2d ago
+    │ │
+    │ █             0166f71  feat(i18n): add French                 Sam O'Brien    2d ago
+    │ │
+    │ █─╮           5245790  Merge branch 'main' into feature/i18n  Sam O'Brien    2d ago
+    │ │ │
+
+  │
+  │   Dashboard   Git
+  │
+  │   normal   search   path   ancestry                                              86 commits
+  │
+  │   customer-notification-service   Shop   shop-web                                      main
+  │
+
+                           tab Dashboard · enter details · shift ←/→ switch project · ↑/↓ navigate
+
+

@@ -34,6 +34,7 @@ interface MenuDialogProps {
   /** Open the project selector to switch repos. */
   onSwitchRepo?: () => void;
   onOpenCache?: () => void;
+  onGuidedSetup?: () => void;
   /** Each provider's settings: its rows in the Providers tab read and change them. */
   providerSettings?: RepoSettings;
   dashboardConfig?: DashboardSettings;
@@ -103,6 +104,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     configInfo: props.configInfo,
     onSwitchRepo: props.onSwitchRepo,
     onOpenCache: props.onOpenCache,
+    onGuidedSetup: props.onGuidedSetup,
     providerSettings: () => props.providerSettings,
     dashboardConfig: () => props.dashboardConfig,
     onDashboardConfigChange: props.onDashboardConfigChange,

@@ -12,6 +12,8 @@ export interface AppCommandContext {
   dialog: () => DialogId;
   setDialog: (dialog: DialogId) => void;
   openCacheScreen: () => void;
+  /** The guided setup, from the app: nothing is written before its Save. */
+  openGuidedSetup: () => void;
   openRepoSelector: () => void;
   clearScreenMessage: () => void;
   setAnchor: (hash: string) => void;
@@ -72,6 +74,9 @@ export function runAppCommand(cmd: string, ctx: AppCommandContext): void {
   switch (normalized) {
     case "cache":
       ctx.openCacheScreen();
+      break;
+    case "setup":
+      ctx.openGuidedSetup();
       break;
     case "q":
     case "quit":

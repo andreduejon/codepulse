@@ -22,6 +22,7 @@ function context(dialog: DialogId = null) {
       current = next;
     }),
     openCacheScreen: mock(() => {}),
+    openGuidedSetup: mock(() => {}),
     openRepoSelector: mock(() => {}),
     clearScreenMessage: mock(() => {}),
     setAnchor: mock((_hash: string) => {}),
@@ -49,6 +50,12 @@ test("menu commands open the menu on their tab; unknown commands do nothing", ()
   expect(dialog()).toBe("menu");
   runAppCommand("nonsense", ctx);
   expect(ctx.setDialog).toHaveBeenCalledTimes(1);
+});
+
+test(":setup opens the guided setup", () => {
+  const { ctx } = context();
+  runAppCommand(":setup", ctx);
+  expect(ctx.openGuidedSetup).toHaveBeenCalledTimes(1);
 });
 
 test("debug toggles, clear dismisses the banner and Debug, fetch, pull and reload drop ancestry first", () => {
