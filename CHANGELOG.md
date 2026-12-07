@@ -37,7 +37,7 @@ All notable changes to this project will be documented in this file.
   place of the welcome card. Drawn as the project list is, its steps follow
   the Menu: **Repository** shows the remote and the folder, and sets the group
   and app name, **Theme** shows each colour theme as the cursor reaches it,
-  **Providers** turns the Dashboard and each provider on, each provider on
+  **Providers** turns each provider and the Dashboard on, each provider on
   has a step of its own to sign in (its token from a variable or a command,
   Jenkins' username, a server's address) and list its jobs, namespaces or
   projects, and **Preferences** sets the view to start in (from the views
@@ -46,9 +46,11 @@ All notable changes to this project will be documented in this file.
   with a ▾ list of what other repositories use (their groups, usernames,
   servers and token commands, never their lists) narrowed by typing, picks a
   theme, cycles a value or flips a switch, and f forgets a list's entry.
-  Every step's badge shows, wrapped over lines kept for all of them, so
-  turning a provider on moves nothing. Nothing is written, run or fetched before the **Save**
-  step, which lists the changes and applies them, and Esc goes back to the
+  ←/→ (or tab and shift tab) switch steps, as the Menu's tabs, and the footer
+  reads as the Menu's. Every step's badge shows, wrapped over lines kept for
+  all of them, so turning a provider on moves nothing. Nothing is written,
+  run or fetched before Enter on the **Summary** step, which lists the
+  changes, and Esc goes back to the
   app, in its own theme, without writing anything. q quits, as from the
   project list. Menu → Repository → Guided setup and `:setup` open it again.
 - Menu → Repository's settings, the Dashboard's switch and each provider's

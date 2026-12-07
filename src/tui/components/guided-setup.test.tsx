@@ -68,7 +68,11 @@ async function open(overrides: Partial<GuidedSetupProps> = {}) {
 /** The row holding it: the last line, under the banner whose title may be the same label. */
 const lineOf = (frame: string, text: string) => frame.split("\n").findLast(line => line.includes(text)) ?? "";
 
-const press = async (setup: Awaited<ReturnType<typeof open>>["setup"], key: "down" | "up", times = 1) => {
+const press = async (
+  setup: Awaited<ReturnType<typeof open>>["setup"],
+  key: "down" | "up" | "left" | "right",
+  times = 1,
+) => {
   for (let at = 0; at < times; at++) setup.mockInput.pressArrow(key);
   await settle();
 };
@@ -98,8 +102,14 @@ test("the remote and the folder are selected to be explained: Enter changes noth
     let frame = await waitForFrame(setup, "The folder this repository is read from");
     setup.mockInput.pressEnter();
     frame = await waitForFrame(setup, "The folder this repository");
-    expect(frame).toContain("tab Theme · esc back");
+    // As the Menu's footer: no action on it, then switching steps, moving and leaving.
+    expect(frame).toContain("←/→ switch step · ↑/↓ navigate · esc back · q quit");
     expect(frame).not.toContain("enter confirm");
+    // ←/→ switch steps, as the Menu's tabs.
+    await press(setup, "right");
+    await waitForFrame(setup, "Predefined");
+    await press(setup, "left");
+    await waitForFrame(setup, "Labels");
   } finally {
     await setup.dispose();
   }
@@ -417,14 +427,15 @@ async function tabTo(setup: Awaited<ReturnType<typeof open>>["setup"], times: nu
 test("a provider turned on gets its step before Preferences, and Start in offers its view", async () => {
   const { setup } = await open({ providers: [jenkins()] });
   try {
-    let frame = await tabTo(setup, 2, "in one view");
+    // The providers first, the badge naming them, then the Dashboard.
+    let frame = await tabTo(setup, 2, "to sign in");
     expect(lineOf(frame, "Enabled")).toContain("[on]");
     expect(frame).toMatch(/Jenkins\s+\[off\]/);
-    expect(frame).toContain("tab Preferences");
-    await press(setup, "down");
-    await waitForFrame(setup, "to sign in");
+    expect(frame.indexOf("Jenkins ")).toBeLessThan(frame.lastIndexOf("Dashboard"));
+    expect(frame).not.toMatch(/│\s+Providers\s*$/m);
+    expect(frame).toContain("enter change · ←/→ switch step");
     setup.mockInput.pressEnter();
-    frame = await waitForFrame(setup, "tab Jenkins");
+    frame = await waitForFrame(setup, shown => /Providers\s+Jenkins\s*$/m.test(shown));
     expect(frame).toMatch(/Jenkins\s+\[on\]/);
     frame = await tabTo(setup, 1, "The Jenkins user the token belongs to");
     for (const row of ["Sign in", "Username", "Token from", "Token ", "Jobs", "New job"]) expect(frame).toContain(row);
@@ -505,22 +516,22 @@ test("every step's badge shows, wrapped, and turning providers on doesn't move t
   const { setup } = await open({ providers });
   try {
     const versionLine = (frame: string) => frame.split("\n").findIndex(line => /v\d+\.\d+\.\d+/.test(line));
-    let frame = await tabTo(setup, 2, "in one view");
+    let frame = await tabTo(setup, 2, "to sign in");
     const before = versionLine(frame);
     // None on: the five steps in two lines, an empty one between.
     const lines = frame.split("\n");
     const first = lines.findIndex(line => /Repository\s+Theme\s+Providers\s+Preferences/.test(line));
     expect(lines[first + 1]?.replace(/[\s│]/g, "")).toBe("");
-    expect(lines[first + 2]).toMatch(/│\s+Save\s*$/);
+    expect(lines[first + 2]).toMatch(/│\s+Summary\s*$/);
     for (let at = 0; at < providers.length; at++) {
-      await press(setup, "down");
+      if (at > 0) await press(setup, "down");
       setup.mockInput.pressEnter();
       const name = ["North", "South", "East", "West"][at];
       await waitForFrame(setup, shown => new RegExp(`Jenkins ${name}\\s+\\[on\\]`).test(shown));
     }
     frame = setup.captureCharFrame();
     // All on: nine steps over two lines, none counted, the card where it was.
-    for (const name of ["Repository", "Jenkins North", "Jenkins South", "Jenkins East", "Jenkins West", "Save"])
+    for (const name of ["Repository", "Jenkins North", "Jenkins South", "Jenkins East", "Jenkins West", "Summary"])
       expect(frame).toContain(` ${name} `);
     expect(frame).not.toMatch(/◂\d|\d▸/);
     expect(versionLine(frame)).toBe(before);

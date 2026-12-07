@@ -36,7 +36,7 @@ import { truncateCells } from "../utils/terminal-text";
 import { wrapWords } from "../utils/wrap-words";
 import { DropdownField } from "./dropdown-field";
 import { useHoverTip } from "./hover-tip";
-import { KeyHint, KeyHintSeparator } from "./key-hint";
+import { fitHints, KeyHint, KeyHintSeparator } from "./key-hint";
 import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
 import MessageBox from "./message-box";
 
@@ -103,7 +103,7 @@ const FIXED_STEPS = {
   theme: { id: "theme", label: "Theme" },
   providers: { id: "providers", label: "Providers" },
   preferences: { id: "preferences", label: "Preferences" },
-  save: { id: "save", label: "Save" },
+  save: { id: "save", label: "Summary" },
 } as const satisfies Record<string, StepInfo>;
 
 /** A row of a step, as the Menu's: what the banner says of it, and how Enter changes it. */
@@ -161,6 +161,7 @@ type SetupRow =
     }
   /** An entry of a list (a Jenkins job): `f` forgets it. */
   | { kind: "entry"; label: string; value: () => string; forget: () => void; explanation: string };
+type FooterHint = { key: string; desc: string; rank: number; run?: () => void };
 type SelectableRow = Exclude<SetupRow, { kind: "header" }>;
 
 /** The value column, right-aligned at the row's end. */
@@ -323,18 +324,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     },
   ];
 
-  /** The Menu's Providers tab, its switches: the Dashboard, then each provider. */
+  /** The Menu's Providers tab, its switches: each provider, then the Dashboard. The badge names the providers. */
   const providersRows: SetupRow[] = [
-    { kind: "header", label: "Dashboard" },
-    {
-      kind: "toggle",
-      label: "Enabled",
-      title: "Dashboard",
-      value: dashboard,
-      set: setDashboard,
-      explanation: SETTING_EXPLANATIONS.dashboard,
-    },
-    { kind: "header", label: "Providers" },
     ...props.providers.map(
       (provider): SetupRow => ({
         kind: "toggle",
@@ -344,6 +335,15 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         explanation: providerExplanation(provider.name),
       }),
     ),
+    { kind: "header", label: "Dashboard" },
+    {
+      kind: "toggle",
+      label: "Enabled",
+      title: "Dashboard",
+      value: dashboard,
+      set: setDashboard,
+      explanation: SETTING_EXPLANATIONS.dashboard,
+    },
   ];
 
   /** A provider's Menu row as the setup's: its explanation, and what other repositories have for it. */
@@ -404,10 +404,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const openedChoices: PreferenceChoices = untrack(choices);
   /** The draft the rows change: written by Save, as the Menu's are at once. */
   const draft = draftPreferenceStore(preferences, prefer);
-  /** Menu → Repository → Preferences, from the same definitions: the theme has its own step. */
-  const preferenceRows = createMemo((): SetupRow[] => [
-    { kind: "header", label: "Preferences" },
-    ...REPOSITORY_PREFERENCES.flatMap((definition): SetupRow[] => {
+  /** Menu → Repository → Preferences, from the same definitions: the theme has its own step. The badge names them. */
+  const preferenceRows = createMemo((): SetupRow[] =>
+    REPOSITORY_PREFERENCES.flatMap((definition): SetupRow[] => {
       if (definition.kind === "theme") return [];
       const common = { label: definition.label, explanation: definition.explanation };
       if (definition.kind === "toggle") {
@@ -424,7 +423,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         },
       ];
     }),
-  ]);
+  );
 
   const themeExplanation = "How codepulse looks: each theme shows as you reach it. Create your own in themes.json.";
   const themeRow = (choice: PreferenceChoice): SetupRow => ({
@@ -598,6 +597,13 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     } else if (event.name === "tab") {
       own();
       moveStep(event.shift ? -1 : 1);
+    } else if (
+      !editing() &&
+      (event.name === "left" || event.name === "h" || event.name === "right" || event.name === "l")
+    ) {
+      // As the Menu's tabs: a field being edited has its own.
+      own();
+      moveStep(event.name === "left" || event.name === "h" ? -1 : 1);
     } else if ((event.name === "down" || event.name === "up") && step() === FIXED_STEPS.save.id) {
       // Save's list scrolls when it is longer than the step.
       own();
@@ -641,40 +647,42 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     return { title, message: [...lines, ...Array(Math.max(0, bannerLines - lines.length)).fill(" ")].join("\n") };
   };
 
-  const footer = (): { key: string; desc: string; run?: () => void }[] => {
+  /** As the Menu's: what Enter does first, then switching steps and moving, then leaving. The least needed go first. */
+  const footer = (): FooterHint[] => {
     if (editing()) {
       const row = selected();
       const listed = row?.kind === "text" && row.suggestions().length > 0;
       return [
-        { key: "enter", desc: " confirm" },
-        ...(listed ? [{ key: "↓", desc: " suggestions" }] : []),
-        { key: "esc", desc: " cancel" },
+        { key: "enter", desc: " confirm", rank: 1 },
+        ...(listed ? [{ key: "↓", desc: " suggestions", rank: 2 }] : []),
+        { key: "esc", desc: " cancel", rank: 1 },
       ];
     }
-    const back = { key: "esc", desc: " back", run: props.onClose };
+    const switching = { key: "←/→", desc: " switch step", rank: 2 };
+    const navigate = { key: "↑/↓", desc: " navigate", rank: 3 };
+    const back = { key: "esc", desc: " back", rank: 1, run: props.onClose };
     // As the project list and the cache screen: nothing is written.
-    const quit = { key: "q", desc: " quit", run: () => renderer.destroy() };
-    const all = steps();
-    const at = all.findIndex(info => info.id === step());
-    const previous = all[at - 1];
-    const next = all[at + 1];
-    const moves = [
-      ...(next ? [{ key: "tab", desc: ` ${next.label}`, run: () => goTo(next.id) }] : []),
-      ...(previous ? [{ key: "shift tab", desc: ` ${previous.label}`, run: () => goTo(previous.id) }] : []),
-    ];
-    if (step() === FIXED_STEPS.save.id) return [{ key: "enter", desc: " save", run: save }, ...moves, back, quit];
-    const row = selected();
-    const enter =
+    const quit = { key: "q", desc: " quit", rank: 2, run: () => renderer.destroy() };
+    if (step() === FIXED_STEPS.save.id)
+      return [{ key: "enter", desc: " save", rank: 1, run: save }, switching, back, quit];
+    const enterOf = (row: SelectableRow | undefined): FooterHint[] =>
       row?.kind === "text"
-        ? [{ key: "enter", desc: " edit", run: () => activate(row) }]
+        ? [{ key: "enter", desc: " edit", rank: 1, run: () => activate(row) }]
         : (row?.kind === "cycle" && !isFixed(row)) || (row?.kind === "toggle" && !row.disabled?.())
-          ? [{ key: "enter", desc: " change", run: () => activate(row) }]
+          ? [{ key: "enter", desc: " change", rank: 1, run: () => activate(row) }]
           : row?.kind === "theme"
-            ? [{ key: "enter", desc: " pick", run: () => activate(row) }]
+            ? [{ key: "enter", desc: " pick", rank: 1, run: () => activate(row) }]
             : row?.kind === "entry"
-              ? [{ key: "f", desc: " forget", run: () => forget(row) }]
+              ? [{ key: "f", desc: " forget", rank: 1, run: () => forget(row) }]
               : [];
-    return [...moves, ...enter, back, quit];
+    // The rest fits beside the step's widest action, so moving between its rows changes only the action.
+    const rest = [switching, navigate, back, quit];
+    const width = (hints: FooterHint[]) => hints.reduce((sum, hint) => sum + hint.key.length + hint.desc.length, 0);
+    const widest = selectable()
+      .map(enterOf)
+      .reduce((most, hints) => (width(hints) > width(most) ? hints : most), []);
+    const kept = new Set(fitHints([...widest, ...rest], LOGO_WIDTH));
+    return [...enterOf(selected()), ...rest.filter(hint => kept.has(hint))];
   };
 
   /** The steps' badges, wrapped: every step shows. */
@@ -920,8 +928,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const isCurrent = () => step() === info.id;
     const lit = () => !isCurrent() && hoveredStep() === info.id;
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: tab and shift tab move between steps.
-      // biome-ignore lint/a11y/useKeyWithMouseEvents: tab and shift tab move between steps.
+      // biome-ignore lint/a11y/noStaticElementInteractions: ←/→, tab and shift tab move between steps.
+      // biome-ignore lint/a11y/useKeyWithMouseEvents: ←/→, tab and shift tab move between steps.
       <box
         flexShrink={0}
         backgroundColor={isCurrent() ? t().accent : lit() ? t().backgroundElementActive : t().backgroundElement}
