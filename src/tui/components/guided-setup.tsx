@@ -376,7 +376,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** A row's columns as the Menu draws them: the label, then the value right-aligned. */
   const columns = (label: string, labelColor: () => string, value: JSX.Element) => (
     <>
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
+      <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
         {label}
       </text>
       <box width={VALUE_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
@@ -387,7 +387,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
   /** A value, read as it changes: Enter cycles it in place. */
   const valueText = (text: () => string, color: () => string = () => t().foreground) => (
-    <text wrapMode="none" fg={color()}>
+    <text selectable={false} wrapMode="none" fg={color()}>
       {clipLeft(text(), VALUE_WIDTH)}
     </text>
   );
@@ -426,7 +426,10 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         flexDirection="row"
         height={1}
         paddingX={4}
-        backgroundColor={isSelected() || hovered() === row ? t().backgroundElement : undefined}
+        // As the Menu's: an edited row in the active colour, its input the same.
+        backgroundColor={
+          edited() ? t().backgroundElementActive : isSelected() || hovered() === row ? t().backgroundElement : undefined
+        }
         onMouseOver={(event: MouseEvent) => {
           setHovered(row);
           const text = whole();
@@ -438,6 +441,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         }}
         onMouseDown={(event: MouseEvent) => {
           if (event.button !== MouseButton.LEFT || edited()) return;
+          // Kept here, as the Menu's rows keep theirs: a click changes the row, it selects no text.
+          event.stopPropagation();
           event.preventDefault();
           // A click on the selected row changes it, as Enter does. Another's selects it.
           if (isSelected()) activate(row);
@@ -450,7 +455,12 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         <Switch>
           <Match when={row.kind === "info" && row}>
             {info => (
-              <text flexGrow={1} wrapMode="none" fg={isSelected() ? t().foreground : t().foregroundMuted}>
+              <text
+                selectable={false}
+                flexGrow={1}
+                wrapMode="none"
+                fg={isSelected() ? t().foreground : t().foregroundMuted}
+              >
                 {clipLeft(info().value(), ROW_WIDTH)}
               </text>
             )}
@@ -461,7 +471,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
               const choices = () => (entry.kind === "select" ? entry.choices() : []);
               return (
                 <>
-                  <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().accent}>
+                  <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().accent}>
                     {entry.label}
                   </text>
                   <DropdownField

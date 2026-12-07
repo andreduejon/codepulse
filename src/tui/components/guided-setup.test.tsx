@@ -252,3 +252,31 @@ test("a cut value shows whole in a tooltip under the mouse", async () => {
     await setup.dispose();
   }
 });
+
+test("a click on a value changes it and selects no text, and an edited row is one colour as the Menu's", async () => {
+  const { setup } = await open();
+  try {
+    setup.mockInput.pressTab();
+    const frame = await waitForFrame(setup, "[Git]");
+    const y = frame.split("\n").findLastIndex(line => line.includes("Start in"));
+    const x = frame.split("\n")[y].indexOf("[Git]") + 1;
+    await setup.mockMouse.click(x, y);
+    await setup.mockMouse.click(x, y);
+    await waitForFrame(setup, "[Dashboard]");
+    expect(setup.renderer.getSelection()).toBeNull();
+    // The theme's field, edited: its row, input and ▾ in the same colour.
+    setup.mockInput.pressArrow("up");
+    await settle();
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "enter confirm");
+    const row = setup.captureSpans().lines.findLast(line => line.spans.some(span => span.text.includes("Color theme")));
+    const backgrounds = new Set(
+      row?.spans
+        .filter(span => span.text.includes("▾") || span.text.includes("Codepulse"))
+        .map(span => String(span.bg)),
+    );
+    expect(backgrounds.size).toBe(1);
+  } finally {
+    await setup.dispose();
+  }
+});

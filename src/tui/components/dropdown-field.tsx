@@ -30,8 +30,8 @@ export interface DropdownFieldProps {
 }
 
 /**
- * A row's value being edited: `[input] [ ▾ ]`, the ▾ only when there are values to pick from, drawn as the graph's mode
- * badges: only its arrow takes the accent, while the list is open. It opens with the list closed. ↓ or a click on ▾
+ * A row's value being edited: `[input][ ▾ ]`, the ▾ only when there are values to pick from. Both take the edited row's
+ * colour, as the Menu's input does: only the arrow stands out, in the accent while the list is open. It opens with the list closed. ↓ or a click on ▾
  * opens it, all of it, and typing narrows it to what holds the typed text. ↑/↓ choose in it, Enter
  * takes the chosen one, or what was typed when none is chosen, and Esc closes the list, then leaves the field as it
  * was. Nothing is chosen by itself. It has the keys while it is open: what isn't its own (a letter) reaches the input.
@@ -62,8 +62,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   /** The first one shown: the chosen stays in view. */
   const top = () => Math.max(0, Math.min(index() - LIST_ROWS + 1, items().length - LIST_ROWS));
   const visible = () => items().slice(top(), top() + LIST_ROWS);
-  /** The input, and a column between it and its ▾ when it has one. */
-  const inputWidth = () => Math.max(1, props.width - (hasList() ? DROPDOWN_BADGE_WIDTH + 1 : 0));
+  const inputWidth = () => Math.max(1, props.width - (hasList() ? DROPDOWN_BADGE_WIDTH : 0));
   /** The list's content: the field's width less its frame and padding. */
   const inner = () => Math.max(1, props.width - 4);
 
@@ -145,7 +144,6 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
           </Show>
         </box>
         <Show when={hasList()}>
-          <box width={1} flexShrink={0} />
           {/* biome-ignore lint/a11y/noStaticElementInteractions: ↓ opens the list and Esc closes it. */}
           {/* biome-ignore lint/a11y/useKeyWithMouseEvents: ↓ opens the list and Esc closes it. */}
           <box
