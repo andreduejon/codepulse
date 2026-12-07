@@ -28,7 +28,7 @@ import { useAppState } from "../context/state";
 import { useSystem } from "../context/system";
 import type { Theme } from "../context/theme";
 import type { TokenChecks } from "../providers/shared/menu-rows";
-import { SETTING_EXPLANATIONS, startViewExplanation } from "../setting-explanations";
+import { SETTING_EXPLANATIONS } from "../setting-explanations";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
 
@@ -106,7 +106,7 @@ export function startViewItem(
   return {
     kind: "cycle",
     label: "Start in",
-    explanation: startViewExplanation(views.length),
+    explanation: SETTING_EXPLANATIONS.startView,
     options: views.map(displayName),
     get: () => displayName(views.includes(current) ? current : "git"),
     set: value => {

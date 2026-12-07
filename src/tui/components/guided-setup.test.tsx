@@ -73,7 +73,7 @@ test("the Repository step shows the Menu's sections, and Esc goes back to the ap
     expect(lineOf(frame, "Group ")).toMatch(/Group\s+Enter group…\s*$/);
     expect(lineOf(frame, "App name")).toMatch(/App name\s+Enter name…\s*$/);
     // The remote is selected first, and the banner explains it.
-    expect(frame).toContain("The remote that Fetch remote and Fast-forward use");
+    expect(frame).toContain("The configured remote of this repository");
     setup.mockInput.pressEscape();
     await eventually(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onSave).not.toHaveBeenCalled();
@@ -227,13 +227,13 @@ test("a click selects a row, a second edits it, and a click on a suggestion take
   }
 });
 
-test("Start in with Git the only view on is shown, not changed, and the banner says why", async () => {
+test("Start in with Git the only view on is shown, not changed", async () => {
   const { setup } = await open({ startViews: [{ id: "git", name: "Git" }] });
   try {
     setup.mockInput.pressTab();
     await waitForFrame(setup, "Predefined");
     setup.mockInput.pressTab();
-    let frame = await waitForFrame(setup, "provider is turned on");
+    let frame = await waitForFrame(setup, "depend on activated providers");
     expect(lineOf(frame, "Start in")).toMatch(/Start in\s+Git\s*$/);
     expect(frame).not.toContain("enter change");
     setup.mockInput.pressEnter();

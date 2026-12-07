@@ -25,7 +25,7 @@ import {
 } from "../constants";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
-import { SETTING_EXPLANATIONS, startViewExplanation } from "../setting-explanations";
+import { SETTING_EXPLANATIONS } from "../setting-explanations";
 import { scrollElementIntoView } from "../utils/scroll";
 import { truncateCells } from "../utils/terminal-text";
 import { wrapWords } from "../utils/wrap-words";
@@ -213,7 +213,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: props.startViews.map(view => view.name),
       value: () => nameOf(props.startViews, preferences().startView),
       set: name => prefer("startView", props.startViews.find(view => view.name === name)?.id ?? "git"),
-      explanation: startViewExplanation(props.startViews.length),
+      explanation: SETTING_EXPLANATIONS.startView,
     },
     {
       kind: "cycle",
@@ -275,7 +275,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     id: choice.id,
     label: choice.name,
     accent: choice.accent,
-    explanation: "Each theme shows as the cursor reaches it. Enter picks it for this repository.",
+    explanation: "How codepulse looks: each theme shows as you reach it. Create your own in themes.json.",
   });
   const custom = props.themes.filter(choice => choice.custom);
   const themeRows: SetupRow[] = [

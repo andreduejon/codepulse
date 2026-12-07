@@ -12,8 +12,8 @@
 
                    │
                    │     Origin
-                   │     The remote that Fetch remote and Fast-forward use.
-                   │
+                   │     The configured remote of this repository, used for
+                   │     fetching and fast-forwarding.
                    │
 
                    │
@@ -54,8 +54,8 @@
 
                    │
                    │     Group
-                   │     Repositories of one group show side by side above
-                   │     the graph. shift ←/→ switches.
+                   │     Repositories of one group show side by side below
+                   │     the graph. A click or shift ←/→ switches.
                    │
 
                    │
@@ -96,8 +96,8 @@
 
                    │
                    │     Color theme
-                   │     Each theme shows as the cursor reaches it. Enter
-                   │     picks it for this repository.
+                   │     How codepulse looks: each theme shows as you reach
+                   │     it. Create your own in themes.json.
                    │
 
                    │
@@ -138,8 +138,8 @@
 
                    │
                    │     Show all branches
-                   │     Every branch in the graph, or only the one checked
-                   │     out.
+                   │     Choose if every branch in the graph should be
+                   │     visible, or only the checked out one.
                    │
 
                    │
