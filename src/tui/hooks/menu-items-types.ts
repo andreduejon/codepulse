@@ -18,10 +18,19 @@ export type SettingItem =
       missing: string;
       recheck: () => void;
     }
-  | { kind: "copyable"; label: string; get: () => string; onForget?: () => void; visualPrefix?: string }
+  | {
+      kind: "copyable";
+      label: string;
+      get: () => string;
+      onForget?: () => void;
+      visualPrefix?: string;
+      explanation?: string;
+    }
   | {
       kind: "toggle";
       label: string;
+      /** What it does, in a tooltip under the mouse: the guided setup's banner says the same. */
+      explanation?: string;
       hotkey?: string;
       get: () => boolean;
       set: (v: boolean) => void;
@@ -31,20 +40,30 @@ export type SettingItem =
   | {
       kind: "cycle";
       label: string;
+      explanation?: string;
       hotkey?: string;
       options: string[];
       get: () => string;
       set: (v: string) => void;
       needsReload?: boolean;
     }
-  | { kind: "dialog"; label: string; hotkey?: string; dialogId: "theme"; get: () => string }
-  | { kind: "action"; label: string; hotkey?: string; get?: () => string; run: () => void; disabled?: () => boolean }
+  | { kind: "dialog"; label: string; hotkey?: string; dialogId: "theme"; get: () => string; explanation?: string }
+  | {
+      kind: "action";
+      label: string;
+      hotkey?: string;
+      get?: () => string;
+      run: () => void;
+      disabled?: () => boolean;
+      explanation?: string;
+    }
   | { kind: "section"; label: string; count: number; collapsed: () => boolean; toggle: () => void }
   | { kind: "badge"; name: string; colorIndex: number; dimmed?: boolean }
   | { kind: "branch"; name: string; run: () => void; upstream?: string; ahead?: number; behind?: number }
   | {
       kind: "editable";
       label: string;
+      explanation?: string;
       placeholder?: string;
       get: () => string;
       set: (v: string) => void;

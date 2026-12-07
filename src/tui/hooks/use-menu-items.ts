@@ -28,6 +28,7 @@ import { useAppState } from "../context/state";
 import { useSystem } from "../context/system";
 import type { Theme } from "../context/theme";
 import type { TokenChecks } from "../providers/shared/menu-rows";
+import { SETTING_EXPLANATIONS, startViewExplanation } from "../setting-explanations";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
 
@@ -105,6 +106,7 @@ export function startViewItem(
   return {
     kind: "cycle",
     label: "Start in",
+    explanation: startViewExplanation(views.length),
     options: views.map(displayName),
     get: () => displayName(views.includes(current) ? current : "git"),
     set: value => {
@@ -217,15 +219,26 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     state.providers.getVersion();
     const items: SettingItem[] = [
       { kind: "header", label: "Origin" },
-      { kind: "copyable", label: "URL", get: () => state.remoteUrl() || "(none)" },
+      {
+        kind: "copyable",
+        label: "URL",
+        get: () => state.remoteUrl() || "(none)",
+        explanation: SETTING_EXPLANATIONS.origin,
+      },
 
       { kind: "header", label: "Path" },
-      { kind: "copyable", label: "Directory", get: () => state.repoPath() || "(unknown)" },
+      {
+        kind: "copyable",
+        label: "Directory",
+        get: () => state.repoPath() || "(unknown)",
+        explanation: SETTING_EXPLANATIONS.path,
+      },
 
       { kind: "header", label: "Labels" },
       {
         kind: "editable",
         label: "Group",
+        explanation: SETTING_EXPLANATIONS.group,
         placeholder: "Enter group…",
         get: () => repoDisplayConfig().group ?? "",
         // Empty clears it: saved as removed, not left as it was.
@@ -237,6 +250,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "editable",
         label: "App name",
+        explanation: SETTING_EXPLANATIONS.appName,
         placeholder: "Enter name…",
         get: () => repoDisplayConfig().appName ?? "",
         set: v => persistFullConfig({ appName: optionalRepoMetadataValue(v) ?? "" }),
@@ -264,6 +278,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "dialog",
         label: "Color theme",
+        explanation: SETTING_EXPLANATIONS.colorTheme,
         dialogId: "theme",
         get: () => opts.themes[opts.themeName()]?.name ?? opts.themeName(),
       },
@@ -279,6 +294,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "cycle",
         label: "Page size",
+        explanation: SETTING_EXPLANATIONS.pageSize,
         options: MAX_COUNT_OPTIONS.map(String),
         get: () => String(state.maxCount()),
         set: v => {
@@ -290,6 +306,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "toggle",
         label: "Show all branches",
+        explanation: SETTING_EXPLANATIONS.showAllBranches,
         get: () => state.showAllBranches(),
         set: v => {
           actions.setShowAllBranches(v);
@@ -300,6 +317,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "cycle",
         label: "Auto refresh",
+        explanation: SETTING_EXPLANATIONS.autoRefresh,
         options: INTERVAL_OPTIONS,
         get: () => MS_TO_LABEL[state.autoRefreshInterval()] ?? "off",
         set: v => {
@@ -311,6 +329,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "cycle",
         label: "Auto fetch",
+        explanation: SETTING_EXPLANATIONS.autoFetch,
         options: INTERVAL_OPTIONS,
         get: () => MS_TO_LABEL[state.autoFetchInterval()] ?? "off",
         set: v => {
@@ -322,6 +341,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "toggle",
         label: "Auto fast-forward",
+        explanation: SETTING_EXPLANATIONS.autoFastForward,
         get: () => opts.autoFastForward?.() ?? false,
         set: v => {
           opts.onAutoFastForwardChange?.(v);
@@ -331,6 +351,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "toggle",
         label: "Tooltips",
+        explanation: SETTING_EXPLANATIONS.tooltips,
         get: () => opts.tooltips?.() ?? true,
         set: v => {
           opts.onTooltipsChange?.(v);
@@ -340,6 +361,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "cycle",
         label: "Tooltip delay",
+        explanation: SETTING_EXPLANATIONS.tooltipDelay,
         options: Object.keys(TOOLTIP_DELAY_MS),
         get: () => tooltipDelayLabel(opts.tooltipDelay?.() ?? DEFAULT_TOOLTIP_DELAY_MS),
         set: v => {

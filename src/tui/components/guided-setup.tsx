@@ -25,6 +25,7 @@ import {
 } from "../constants";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
+import { SETTING_EXPLANATIONS, startViewExplanation } from "../setting-explanations";
 import { scrollElementIntoView } from "../utils/scroll";
 import { truncateCells } from "../utils/terminal-text";
 import { wrapWords } from "../utils/wrap-words";
@@ -174,14 +175,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       kind: "info",
       label: "Origin",
       value: () => props.remoteUrl || "(none)",
-      explanation: "The remote that Fetch remote and Fast-forward use.",
+      explanation: SETTING_EXPLANATIONS.origin,
     },
     { kind: "header", label: "Path" },
     {
       kind: "info",
       label: "Path",
       value: () => props.repoPath,
-      explanation: "The folder this repository is read from. Its settings are kept by this path.",
+      explanation: SETTING_EXPLANATIONS.path,
     },
     { kind: "header", label: "Labels" },
     {
@@ -191,7 +192,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       value: group,
       set: setGroup,
       suggestions: () => groupSuggestions(props.knownRepos, props.repoPath),
-      explanation: "Repositories of one group show side by side above the graph. shift ←/→ switches.",
+      explanation: SETTING_EXPLANATIONS.group,
     },
     {
       kind: "text",
@@ -200,7 +201,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       value: appName,
       set: setAppName,
       suggestions: () => appNameSuggestions(props.repoPath, props.remoteUrl),
-      explanation: "Shown for this repository in place of its folder's name.",
+      explanation: SETTING_EXPLANATIONS.appName,
     },
   ];
 
@@ -212,10 +213,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: props.startViews.map(view => view.name),
       value: () => nameOf(props.startViews, preferences().startView),
       set: name => prefer("startView", props.startViews.find(view => view.name === name)?.id ?? "git"),
-      explanation:
-        props.startViews.length > 1
-          ? "The view this repository opens in."
-          : "The view this repository opens in. Only Git until a provider is turned on.",
+      explanation: startViewExplanation(props.startViews.length),
     },
     {
       kind: "cycle",
@@ -223,14 +221,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: MAX_COUNT_OPTIONS.map(String),
       value: () => String(preferences().pageSize),
       set: value => prefer("pageSize", Number.parseInt(value, 10)),
-      explanation: "Commits read at a time. More are read as you scroll.",
+      explanation: SETTING_EXPLANATIONS.pageSize,
     },
     {
       kind: "toggle",
       label: "Show all branches",
       value: () => preferences().showAllBranches,
       set: value => prefer("showAllBranches", value),
-      explanation: "Every branch in the graph, or only the one checked out.",
+      explanation: SETTING_EXPLANATIONS.showAllBranches,
     },
     {
       kind: "cycle",
@@ -238,7 +236,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: INTERVAL_OPTIONS,
       value: () => intervalLabel(preferences().autoRefreshSeconds),
       set: value => prefer("autoRefreshSeconds", (AUTO_REFRESH_MS[value] ?? 0) / 1000),
-      explanation: "How often the graph reads this repository again. It asks no server.",
+      explanation: SETTING_EXPLANATIONS.autoRefresh,
     },
     {
       kind: "cycle",
@@ -246,21 +244,21 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: INTERVAL_OPTIONS,
       value: () => intervalLabel(preferences().autoFetchSeconds),
       set: value => prefer("autoFetchSeconds", (AUTO_REFRESH_MS[value] ?? 0) / 1000),
-      explanation: "How often new commits are fetched from the remote.",
+      explanation: SETTING_EXPLANATIONS.autoFetch,
     },
     {
       kind: "toggle",
       label: "Auto fast-forward",
       value: () => preferences().autoFastForward,
       set: value => prefer("autoFastForward", value),
-      explanation: "After each fetch, fast-forwards branches that are only behind, as ctrl+f does.",
+      explanation: SETTING_EXPLANATIONS.autoFastForward,
     },
     {
       kind: "toggle",
       label: "Tooltips",
       value: () => preferences().tooltips,
       set: value => prefer("tooltips", value),
-      explanation: "A badge's or a cut value's whole text under the mouse.",
+      explanation: SETTING_EXPLANATIONS.tooltips,
     },
     {
       kind: "cycle",
@@ -268,7 +266,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       options: Object.keys(TOOLTIP_DELAY_MS),
       value: () => tooltipDelayLabel(preferences().tooltipDelayMs),
       set: value => prefer("tooltipDelayMs", TOOLTIP_DELAY_MS[value] ?? opened.tooltipDelayMs),
-      explanation: "How long the mouse rests before a tooltip opens.",
+      explanation: SETTING_EXPLANATIONS.tooltipDelay,
     },
   ];
 

@@ -12,13 +12,19 @@ const clipLeft = (value: string, width: number) => (value.length <= width ? valu
 const clipRight = (value: string, width: number) => (value.length <= width ? value : `${value.slice(0, width - 1)}…`);
 
 /**
- * A row's own mouse, with its whole value under the mouse while the row shows it cut (a long command, a job's URL).
+ * A row's own mouse, with a tooltip under the mouse: its whole value while the row shows it cut (a long command, a
+ * job's URL), else what the setting does.
  */
-const withWholeValue = (v: MenuRowsView, mouse: ReturnType<MenuRowsView["rowMouse"]>, whole: () => string | null) => ({
+const withWholeValue = (
+  v: MenuRowsView,
+  mouse: ReturnType<MenuRowsView["rowMouse"]>,
+  whole: () => string | null,
+  explanation?: string,
+) => ({
   ...mouse,
   onMouseOver: (event: MouseEvent) => {
     mouse.onMouseOver();
-    v.hoverTip?.(event.target, whole());
+    v.hoverTip?.(event.target, whole() ?? explanation ?? null);
   },
   onMouseOut: () => {
     mouse.onMouseOut();
@@ -165,7 +171,7 @@ const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "cop
       flexDirection="row"
       width="100%"
       paddingX={4}
-      {...withWholeValue(v, v.rowMouse(item, idx), whole)}
+      {...withWholeValue(v, v.rowMouse(item, idx), whole, item.explanation)}
       backgroundColor={isSel() || v.hoveredItem() === item ? v.t().backgroundElement : undefined}
     >
       {item.visualPrefix ? (
@@ -270,7 +276,7 @@ const renderSettingRow = (
       flexDirection="row"
       width="100%"
       paddingX={4}
-      {...(!isDisabled() ? v.rowMouse(item, idx) : {})}
+      {...(!isDisabled() ? withWholeValue(v, v.rowMouse(item, idx), () => null, item.explanation) : {})}
       backgroundColor={
         isSelected() || (!isDisabled() && v.hoveredItem() === item) ? v.t().backgroundElement : undefined
       }
@@ -337,7 +343,7 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
       flexDirection="row"
       width="100%"
       paddingX={4}
-      {...withWholeValue(v, v.rowMouse(item, idx), whole)}
+      {...withWholeValue(v, v.rowMouse(item, idx), whole, item.explanation)}
       backgroundColor={
         isEditing()
           ? v.t().backgroundElementActive
