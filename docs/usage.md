@@ -227,7 +227,7 @@ Auto fast-forward** (off by default, saved per repository as
 report a branch that stayed behind. Provider request, cache, and diagnostic behavior is described in
 the [provider guide](providers/README.md).
 
-A badge that is cut (a long branch name) or that counts hidden ones (`◂2`, `3▸` beside the projects, `+N` in a graph
+A badge that is cut (a long branch name) or that stands for hidden ones (the arrows `◂` and `▸` beside the projects, `+N` in a graph
 row) shows the rest in a tooltip once the mouse rests on it, and so do a commit's cut subject in the graph, a cut
 search or path term in the command bar, a Dashboard event's cut text or branch, and a cut name in the details (a run,
 job or step, a resource, an event, a pull request's title, a file, a finding or a package). A commit's author shows
@@ -243,7 +243,7 @@ line, muted and after an empty line, names it: `click to open the Info tab`, `cl
 tab's (or provider's) name in the accent and underlined, as the screen it goes to; a badge shown whole says only that.
 The bar's badges say what a click does too: another view (`click to open the GitHub view`), another project of the
 group (`click to switch to shop-web`), a mode (`click to search the commits`, `click to list only the problems`), the
-Dashboard's providers (`click to hide Snyk's events`) and the hidden projects' counts (`click to show the next
+Dashboard's providers (`click to hide Snyk's events`) and the hidden projects' arrows (`click to show the next
 project`). A tooltip holds what the screen has room for above or below what it explains; the rest it counts
 (`and 12 more`). A key, or a click that opens something, closes it; the next thing the mouse moves onto opens one
 again.

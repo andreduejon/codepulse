@@ -26,19 +26,26 @@ import type { JobLogTarget } from "./shared/job-log-dialog";
 import type { TokenChecks } from "./shared/menu-rows";
 
 /**
- * Its step in the guided setup: which of its Menu rows the step shows, by their label, under headers of their own. The
- * step builds them with `menuItems` on a draft of its settings, so they read and change as the Menu's do.
+ * Its step in the guided setup: which of its Menu rows the step shows, by their label, a section at a time. The step
+ * builds them with `menuItems` on a draft of its settings, so they read and change as the Menu's do.
  */
 export interface ProviderSetup<Settings extends SettingsSection> {
-  /** A label ending in `#` stands for each entry of a list (`Job #` for `Job #1`, `Job #2`…). */
-  sections: readonly { header: string; rows: readonly string[] }[];
+  /** What it shows beside each commit (workflow runs, builds): its Enabled says it. */
+  shows: string;
+  /**
+   * The rows its step shows, a section at a time, what it needs first (signing in, its server, its list), each section's
+   * rows in the Menu's order. A header names its rows' list in the Summary's changes (Jobs). A list's `New …` row names
+   * what is still needed while the list is empty (`a job`), and shows ✗ as the badge does. A label ending in `#` stands for each entry of a list (`Job #` for `Job #1`, `Job #2`…).
+   * `optional`: a list that may stay empty (Snyk's branches), which the Summary doesn't ask for.
+   */
+  sections: readonly { header: string; rows: readonly string[]; optional?: boolean }[];
   /** What each row is for, by its label: the setup's banner and the Menu's tooltip say it. */
   explanations: Readonly<Record<string, string>>;
   /**
-   * What other repositories have for a row, by its label: offered in its list. A list (jobs, namespaces) is never
-   * offered: another repository's are its own.
+   * What other repositories have for a row, by its label: offered in its list, what this repository's group uses first.
+   * A list's new entry (New job) is offered their entries to pick one at a time: Copy from never takes them.
    */
-  suggest?: Readonly<Record<string, (other: Partial<Settings>) => string | undefined>>;
+  suggest?: Readonly<Record<string, (other: Partial<Settings>) => string | readonly string[] | undefined>>;
 }
 
 /** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */

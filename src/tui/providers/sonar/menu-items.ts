@@ -15,7 +15,7 @@ import type { SonarSettings } from "../../../core/sonar/definition";
 import { isValidSonarUrl } from "../../../core/sonar/values";
 import type { SettingItem } from "../../hooks/menu-items-types";
 import type { ProviderSetup } from "../module";
-import { NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
+import { dataSetup, NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildSonarProviderItems(
   settings: SonarSettings,
@@ -41,7 +41,7 @@ export function buildSonarProviderItems(
     {
       kind: "editable",
       label: "Server",
-      placeholder: "Enter server URL…",
+      placeholder: "Enter server address…",
       get: () => settings.url,
       set: value => update({ url: value.trim() }),
       valid: () => isValidSonarUrl(settings.url),
@@ -103,17 +103,27 @@ export function buildSonarProviderItems(
 }
 
 /** Its step in the guided setup: these of its rows. */
+const DATA = dataSetup("Sonar", "analyses");
 export const SONAR_SETUP: ProviderSetup<SonarSettings> = {
+  shows: "analyses",
   sections: [
     { header: "Server", rows: ["Server"] },
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
     { header: "Projects", rows: ["New project", "Project #"] },
+    { header: DATA.header, rows: DATA.rows },
   ],
   explanations: {
     ...TOKEN_SETUP.explanations,
+    ...DATA.explanations,
+    // Each of a project's branches has its own window of analyses.
+    "Fetch size": "How many of each branch's newest analyses are fetched.",
     Server: "The SonarQube server's address: https://sonar.example.com.",
     "New project": "The key of a project analysing this repository, as its page in SonarQube shows it.",
-    "Project #": "A project codepulse reads this repository's analyses from.",
+    "Project #": "A project this repository's analyses are fetched from.",
   },
-  suggest: { ...TOKEN_SETUP.suggest, Server: other => other.url },
+  suggest: {
+    ...TOKEN_SETUP.suggest,
+    Server: other => other.url,
+    "New project": other => other.projects?.map(project => project.key),
+  },
 };

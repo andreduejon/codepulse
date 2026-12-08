@@ -25,6 +25,7 @@ export function buildDashboardItems(cfg: DashboardSettings, save: (next: Dashboa
     {
       kind: "cycle",
       label: "Time window",
+      explanation: SETTING_EXPLANATIONS.dashboardWindow,
       options: DASHBOARD_WINDOW_DAYS.map(windowDaysLabel),
       get: () => windowDaysLabel(cfg.windowDays),
       set: value => save({ ...cfg, windowDays: next(DASHBOARD_WINDOW_DAYS, windowDaysLabel, value, cfg.windowDays) }),

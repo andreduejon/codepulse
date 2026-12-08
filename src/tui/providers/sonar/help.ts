@@ -19,7 +19,7 @@ export const SONAR_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
-    key: "Token",
+    key: "Token variable",
     desc: "Environment variable holding a Sonar user token. Default is SONAR_TOKEN.",
     indent: 1,
   },

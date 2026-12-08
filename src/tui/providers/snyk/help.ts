@@ -23,7 +23,7 @@ export const SNYK_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
-    key: "Token",
+    key: "Token variable",
     desc: "Environment variable holding a Snyk API token. Default is SNYK_TOKEN.",
     indent: 1,
   },

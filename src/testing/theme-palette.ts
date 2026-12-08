@@ -3,8 +3,9 @@
  *
  * - Contrast is WCAG 2's ratio (1:1 the same colour, 21:1 black on white): 4.5 for text (1.4.3), 7 for the body text
  *   (1.4.6, AAA), 3 for marks and lane lines (1.4.11, non-text).
- * - Muted text (dates, hashes, calm rows, dimmed badges) needs 3, codepulse's own floor: WCAG has no muted level, and
- *   dark themes keep their grey below 4.5 on purpose; 3 keeps that look and rules out the nearly invisible.
+ * - Muted text (dates, hashes, explanations, footers, placeholders) needs 4.5 as any text, on the page and on the panel
+ *   around it: it carries much of what codepulse says. A dimmed badge needs 3: on its raised fill, 4.5 would take the
+ *   grey so near the text colour that muted and plain no longer read apart.
  * - "Tells apart" is CIEDE2000, the standard colour difference: at least 10 between providers, statuses and severities,
  *   so two of them don't read as the same colour at a glance; and between lanes side by side (each and the next two), as
  *   the graph draws them: twelve lanes from a theme's six to eight hues repeat, but not next to each other. Sonar's
@@ -16,7 +17,7 @@ import { contrast, deltaE2000 } from "./color-metrics";
 
 const TEXT = 4.5;
 const BODY = 7;
-const MUTED = 3;
+const BADGE = 3;
 const MARK = 3;
 const DISTINCT = 10;
 /** The hovered row's background must show against the page's. */
@@ -31,8 +32,9 @@ export function paletteProblems(theme: Theme): string[] {
   };
   ratio("text", theme.foreground, theme.background, BODY);
   ratio("text on the hovered row", theme.foreground, theme.backgroundElement, TEXT);
-  ratio("muted text", theme.foregroundMuted, theme.background, MUTED);
-  ratio("a dimmed badge", theme.foregroundMuted, theme.backgroundElementActive, MUTED);
+  ratio("muted text", theme.foregroundMuted, theme.background, TEXT);
+  ratio("muted text on the panel", theme.foregroundMuted, theme.backgroundPanel, TEXT);
+  ratio("a dimmed badge", theme.foregroundMuted, theme.backgroundElementActive, BADGE);
   ratio("accent text", theme.accent, theme.background, TEXT);
   for (const key of ["success", "error", "info", "warning"] as const)
     ratio(`the ${key} mark`, theme[key], theme.background, MARK);

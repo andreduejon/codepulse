@@ -114,7 +114,7 @@
     │ │                                                              Enabled                                          [on]
     │ █─╮                       5245790  Merge branch 'main' int     Last refresh                                   0s ago
     │ │ │                                                            Token from                                 [variable]
-    │ █ │                       484821c  feat(i18n): add German      Token                                    GITHUB_TOKEN        ✓
+    │ █ │                       484821c  feat(i18n): add German      Token variable                           GITHUB_TOKEN        ✓
     │ │ │                                                            Host                                       github.com        ✓
     │ █ │                       3ad11a2  feat(i18n): extract the     Allow host                                       [on]
     │ │ │                                                            Cache count                                     [200]
@@ -126,7 +126,7 @@
     │ │ │ │                                                          Last refresh                                   0s ago
     │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Username                                         demo        ✓
     │ │ │ │ │                                                        Token from                                 [variable]
-    │ │ │ █ │                   a89a18f  feat(search): highlight     Token                                   JENKINS_TOKEN        ✓
+    │ │ │ █ │                   a89a18f  feat(search): highlight     Token variable                          JENKINS_TOKEN        ✓
     │ │ │ │ │                                                        Cache count                                     [200]
     │ │ │ █ │                   52defc5  feat(search): rank resu
                                                                                        enter toggle · ←/→ switch tab · ↑/↓ navigate
@@ -155,7 +155,7 @@
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Cache count                                     [200]
     │                                                                Stale after                                      [7d]
-    █─╮                         1bb16fb  Merge pull request #23      New branch                          Enter new branch…
+    █─╮                         1bb16fb  Merge pull request #23      New branch                              Enter branch…
     │ │                                                              · main
     │ █                         0166f71  feat(i18n): add French      · dev
     │ │
@@ -164,7 +164,7 @@
     │ █ │                       484821c  feat(i18n): add German      Last refresh                                   0s ago
     │ │ │                                                            Server                     https://sonar.demo.invalid        ✓
     │ █ │                       3ad11a2  feat(i18n): extract the     Token from                                 [variable]
-    │ │ │                                                            Token                                     SONAR_TOKEN        ✓
+    │ │ │                                                            Token variable                            SONAR_TOKEN        ✓
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Cache count                                     [200]
     │ │ │ │                                                          Fetch size                                       [20]
     │ │ │ █                     9d1b361  fix(search): ignore acc     Auto refresh                                     [2m]

@@ -276,7 +276,8 @@ describe("buildOpenShiftProviderItems", () => {
     expect(labels.indexOf("Console")).toBe(labels.indexOf("Server") + 1);
     const console = items.find(item => item.kind === "editable" && item.label === "Console");
     if (console?.kind !== "editable") throw new Error("Expected the Console field");
-    expect(console.valid?.()).toBe(true);
+    // Empty is fine: no mark, as nothing is there to check.
+    expect(console.valid?.()).toBeNull();
     expect(console.isDraftValid?.("")).toBe(true);
     expect(console.isDraftValid?.("https://console-openshift-console.apps.example.com")).toBe(true);
     expect(console.isDraftValid?.("http://console.example.com")).toBe(false);
@@ -563,7 +564,7 @@ describe("provider menu consistency", () => {
       ],
     ] as const;
     for (const [items, fallback] of cases) {
-      const token = editable(items, "Token");
+      const token = editable(items, "Token variable");
       expect(token.placeholder).toBe("Enter variable name…");
       expect(token.isDraftValid?.("MY TOKEN")).toBe(false);
       expect(token.isDraftValid?.("MY_TOKEN")).toBe(true);
@@ -617,8 +618,8 @@ test("every text field in Menu → Providers has the same placeholder style: Ent
     item.kind === "editable" ? [[item.label, item.placeholder ?? ""] as const] : [],
   );
   expect(Object.fromEntries(placeholders)).toMatchObject({
-    Server: "Enter server URL…",
-    Console: "Enter console URL…",
+    Server: "Enter server address…",
+    Console: "Enter console address…",
   });
   for (const [, placeholder] of placeholders) if (placeholder) expect(placeholder).toMatch(/^Enter [^.…]+…$/);
 });

@@ -1,4 +1,4 @@
-import type { BoxRenderable } from "@opentui/core";
+import type { BoxRenderable, Renderable } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { DASHBOARD_MODES } from "../../core/dashboard-settings";
@@ -256,33 +256,56 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         : projectBadges().slice(shown.leftHidden + shown.repos.length);
     return hidden.map(repo => ({ name: repoDisplayName(repo), dimmed: true }));
   };
-  const HiddenProjectCount = (badgeProps: { direction: -1 | 1 }) => (
-    <Badge
-      name={badgeProps.direction === -1 ? `◂${visibleProjects().leftHidden}` : `${visibleProjects().rightHidden}▸`}
-      dimmed
-      noShrink
-      mouseEnabled={props.mouseEnabled}
-      onHover={hoverBadges(
-        () => hiddenProjects(badgeProps.direction),
-        // As wide as the screen holds (its frame and padding, 6): side by side in the row's order, not one a line.
-        () => dimensions().width - 6,
-        () => (badgeProps.direction === -1 ? "click to show the previous project" : "click to show the next project"),
-      )}
-      onClick={() =>
-        setProjectWindow({
-          members: projectBadges(),
-          currentRepo: props.currentRepo,
-          start: Math.max(
-            0,
-            Math.min(
-              visibleProjects().leftHidden + badgeProps.direction,
-              projectBadges().length - visibleProjects().repos.length,
-            ),
+  /**
+   * An arrow at an end of the projects, both there while any is hidden: in the foreground while some are hidden on its
+   * side (named under the mouse, a click shows the next one, the tooltip then naming the rest), muted when none is.
+   */
+  const HiddenProjectCount = (badgeProps: { direction: -1 | 1 }) => {
+    const count = () => (badgeProps.direction === -1 ? visibleProjects().leftHidden : visibleProjects().rightHidden);
+    const showNext = () =>
+      setProjectWindow({
+        members: projectBadges(),
+        currentRepo: props.currentRepo,
+        start: Math.max(
+          0,
+          Math.min(
+            visibleProjects().leftHidden + badgeProps.direction,
+            projectBadges().length - visibleProjects().repos.length,
           ),
-        })
-      }
-    />
-  );
+        ),
+      });
+    let over: Renderable | null = null;
+    const badges = hoverBadges(
+      () => hiddenProjects(badgeProps.direction),
+      // As wide as the screen holds (its frame and padding, 6): side by side in the row's order, not one a line.
+      () => dimensions().width - 6,
+      () => (badgeProps.direction === -1 ? "click to show the previous project" : "click to show the next project"),
+    );
+    const tip = (target: Renderable | null) => {
+      over = target;
+      badges(count() > 0 ? target : null);
+    };
+    return (
+      <Badge
+        name={badgeProps.direction === -1 ? "◂" : "▸"}
+        dimmed
+        noShrink
+        lightens
+        fg={count() > 0 ? t().foreground : undefined}
+        mouseEnabled={props.mouseEnabled}
+        onHover={tip}
+        onClick={
+          count() > 0
+            ? () => {
+                showNext();
+                // What it hides changed: the tooltip names the rest, or closes when none is left.
+                tip(over);
+              }
+            : undefined
+        }
+      />
+    );
+  };
 
   /** The count: the graph's commits, or the dashboard's events where the graph's commit count is. */
   const CountBadge = () => (
@@ -426,7 +449,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         >
           <box flexDirection="row" flexShrink={1} minWidth={0} overflow="hidden">
             <Show when={projectBadges().length > 0}>
-              <Show when={visibleProjects().leftHidden > 0}>
+              <Show when={visibleProjects().leftHidden + visibleProjects().rightHidden > 0}>
                 <HiddenProjectCount direction={-1} />
                 <text flexShrink={0} wrapMode="none">
                   {" "}
@@ -458,7 +481,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                   </>
                 )}
               </For>
-              <Show when={visibleProjects().rightHidden > 0}>
+              <Show when={visibleProjects().leftHidden + visibleProjects().rightHidden > 0}>
                 <text flexShrink={0} wrapMode="none">
                   {" "}
                 </text>

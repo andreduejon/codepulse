@@ -60,7 +60,7 @@ export function buildSnykProviderItems(
     {
       kind: "editable",
       label: "New branch",
-      placeholder: "Enter new branch…",
+      placeholder: "Enter branch…",
       get: () => "",
       set: value => {
         const branch = value.trim();
@@ -87,7 +87,18 @@ export function buildSnykProviderItems(
 
 /** Its step in the guided setup: these of its rows. */
 export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
-  sections: [{ header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows }],
-  explanations: TOKEN_SETUP.explanations,
+  shows: "vulnerability scans",
+  sections: [
+    { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
+    { header: "Branches", rows: ["New branch", "Branch #"], optional: true },
+    { header: "Scans", rows: ["Cache count", "Stale after"] },
+  ],
+  explanations: {
+    ...TOKEN_SETUP.explanations,
+    "New branch": "A local branch whose newest commit is scanned when it has no scan yet.",
+    "Branch #": "A branch whose newest commit codepulse scans.",
+    "Cache count": "How many commits' scans stay cached for this repository.",
+    "Stale after": "A scan older than this shows its age as a warning. Vulnerabilities found since aren't in it.",
+  },
   suggest: TOKEN_SETUP.suggest,
 };

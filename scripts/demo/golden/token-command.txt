@@ -32,7 +32,7 @@
     │ │ │ │                  Last refresh                                   0s ago
     │ │ │ █─╮       ae57     Username                                         demo        ✓            6d ago
     │ │ │ │ │                Token from                                 [variable]
-    │ │ │ █ │       a89a     Token                                   JENKINS_TOKEN        ✓            6d ago
+    │ │ │ █ │       a89a     Token variable                          JENKINS_TOKEN        ✓            6d ago
                              Cache count                                     [200]
   │
   │   Dashboard   Git                            enter edit · ←/→ switch tab · ↑/↓ navigate
@@ -60,7 +60,7 @@
     █─╯             64dd           Repository            Branches            Providers                 7h ago
     │                        ──────────────────────────────────────────────────────────────
     █               917f     Stale after                                      [7d]              k      20h ago
-    │                        New branch                          Enter new branch…
+    │                        New branch                              Enter branch…
     █─╮             1bb1     · main                                                             ien    2d ago
     │ │                      · dev
     │ █             0166                                                                        ien    2d ago
@@ -69,7 +69,7 @@
     │ │ │                    Last refresh                                   0s ago
     │ █ │           4848     Server                     https://sonar.demo.invalid        ✓     ien    3d ago
     │ │ │                    Token from                                 [variable]
-    │ █ │           3ad1     Token                                     SONAR_TOKEN        ✓     ien    3d ago
+    │ █ │           3ad1     Token variable                            SONAR_TOKEN        ✓     ien    3d ago
     │ │ │                    Cache count                                     [200]
     █─┼─┼─╮         fe7d     Fetch size                                       [20]                     2d ago
     │ │ │ │                  Auto refresh                                     [2m]

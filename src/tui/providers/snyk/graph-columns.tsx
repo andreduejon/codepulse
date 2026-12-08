@@ -48,6 +48,9 @@ const SEVERITIES: { severity: SnykSeverity; label: string }[] = [
 ];
 
 /** The date column's width, like CI's Last run: fits absolute dates with the partial marker (`16. Jun 12:30 ?`). */
+/** How much each severity matters where the chips don't all fit: critical most. */
+const SEVERITY_WEIGHT: Readonly<Record<SnykSeverity, number>> = { critical: 4, high: 3, medium: 2, low: 1 };
+
 export const LAST_SCAN_COL_WIDTH = DATE_COL_WIDTH;
 /** Four ` C0 ` chips (16) + three `gap={1}` (3) + padding before the date (2). */
 const SEVERITY_CHIPS_WIDTH = 21;
@@ -76,6 +79,8 @@ function severityChips(theme: Theme, scan: SnykScanResult): StatusChip[] {
       fg: count === 0 ? theme.foregroundMuted : theme.background,
       bg: count === 0 ? theme.backgroundElementActive : severityColor(theme, severity),
       tip: `${count} ${severity}`,
+      // A 0 goes into the `+N` first, then the least severe.
+      weight: count === 0 ? 0 : SEVERITY_WEIGHT[severity],
     };
   });
 }

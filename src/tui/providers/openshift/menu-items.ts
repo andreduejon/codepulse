@@ -15,7 +15,14 @@ import {
 } from "../../../core/provider-settings";
 import type { SettingItem } from "../../hooks/menu-items-types";
 import type { ProviderSetup } from "../module";
-import { NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
+import {
+  commandExplanation,
+  dataSetup,
+  NO_TOKENS,
+  TOKEN_SETUP,
+  type TokenChecks,
+  tokenItems,
+} from "../shared/menu-rows";
 
 export function buildOpenShiftProviderItems(
   cfg: OpenShiftSettings,
@@ -41,7 +48,7 @@ export function buildOpenShiftProviderItems(
     {
       kind: "editable",
       label: "Server",
-      placeholder: "Enter server URL…",
+      placeholder: "Enter server address…",
       get: () => cfg.serverUrl,
       set: v => update({ ...cfg, serverUrl: v.trim() }),
       valid: () => isValidOpenShiftServerUrl(cfg.serverUrl),
@@ -50,10 +57,11 @@ export function buildOpenShiftProviderItems(
     {
       kind: "editable",
       label: "Console",
-      placeholder: "Enter console URL…",
+      placeholder: "Enter console address…",
       get: () => cfg.consoleUrl,
       set: v => update({ ...cfg, consoleUrl: v.trim() }),
-      valid: () => !cfg.consoleUrl || isValidOpenShiftServerUrl(cfg.consoleUrl),
+      // Empty is fine, and no ✓ says it holds something.
+      valid: () => (cfg.consoleUrl ? isValidOpenShiftServerUrl(cfg.consoleUrl) : null),
       isDraftValid: value => !value.trim() || isValidOpenShiftServerUrl(value),
     },
     ...tokenItems({
@@ -119,18 +127,30 @@ export function buildOpenShiftProviderItems(
 }
 
 /** Its step in the guided setup: these of its rows. */
+const DATA = dataSetup("OpenShift", "builds and deployments");
 export const OPENSHIFT_SETUP: ProviderSetup<OpenShiftSettings> = {
+  shows: "builds and deployments",
   sections: [
     { header: "Server", rows: ["Server", "Console"] },
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
-    { header: "Namespaces", rows: ["New namespace", "Namespace #"] },
+    // The annotation with what it needs: it decides which builds and deployments are a commit's.
+    { header: "Namespaces", rows: ["New namespace", "Namespace #", "Annotation"] },
+    { header: DATA.header, rows: DATA.rows },
   ],
   explanations: {
     ...TOKEN_SETUP.explanations,
-    Server: "The cluster's API address, as oc login takes it: https://api.cluster:6443.",
-    Console: "The web console's address, which links open in the browser. It can stay empty.",
+    ...DATA.explanations,
+    Command: commandExplanation("oc whoami -t"),
+    Annotation: "The label or annotation naming the commit of a build or deployment. Empty, it is dev/commit-sha.",
+    Server: "The cluster's server address, as oc login takes it: https://api.cluster:6443.",
+    Console: "The web console's address. Links open there in the browser. It can stay empty.",
     "New namespace": "A namespace this repository is deployed to, by its name.",
-    "Namespace #": "A namespace codepulse reads this repository's deployments from.",
+    "Namespace #": "A namespace this repository's deployments are fetched from.",
   },
-  suggest: { ...TOKEN_SETUP.suggest, Server: other => other.serverUrl, Console: other => other.consoleUrl },
+  suggest: {
+    ...TOKEN_SETUP.suggest,
+    Server: other => other.serverUrl,
+    Console: other => other.consoleUrl,
+    "New namespace": other => other.namespaces,
+  },
 };

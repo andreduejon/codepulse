@@ -417,31 +417,43 @@ function fillWorld(root: string, options: DemoOptions, now: number): DemoWorld {
   // (a short folder name like RUNNER~1 in the temp path, or another letter case): the config uses Git's.
   const known = (repo: string) => resolve(git(repo, ["rev-parse", "--show-toplevel"]));
   const repos: Record<string, unknown> = {
-    // Its Jenkins, OpenShift and Sonar are set up but off: the guided setup offers their values and copies them.
+    // Its Jenkins, OpenShift and Sonar are set up but off: the guided setup offers their values, its job, namespaces and
+    // project too, and copies all but those.
     [known(web)]: {
       appName: "shop-web",
       ...common,
       providers: {
         github: shopProviders.github,
-        jenkins: { enabled: false, username: "demo", tokenEnvVar: TOKEN_ENV.jenkins, jobs: [] },
+        jenkins: {
+          enabled: false,
+          username: "demo",
+          tokenEnvVar: TOKEN_ENV.jenkins,
+          jobs: [{ url: `${JENKINS_ROOT}-web` }],
+        },
         openshift: {
           enabled: false,
           serverUrl: OPENSHIFT_SERVER,
           consoleUrl: OPENSHIFT_CONSOLE,
           tokenEnvVar: TOKEN_ENV.openshift,
-          namespaces: [],
+          namespaces: [...NAMESPACES],
         },
         snyk: { ...shopProviders.snyk, autoScanBranches: ["main"] },
-        sonar: { enabled: false, url: SONAR_SERVER, tokenEnvVar: TOKEN_ENV.sonar, projects: [] },
+        sonar: {
+          enabled: false,
+          url: SONAR_SERVER,
+          tokenEnvVar: TOKEN_ENV.sonar,
+          projects: [{ key: "7_shop:shop-web" }],
+        },
       },
     },
   };
-  // Another theme and GitHub's token from a command: the setup offers them beside shop-web's.
+  // Another theme and GitHub's token from a command: the setup offers them beside shop-web's. A made-up command, never
+  // a real one: the demo never runs it, but a play typing a real credential command alarms endpoint security.
   repos[known(notifications)] = {
     appName: NOTIFICATIONS_APP,
     ...common,
     theme: options.theme ?? "nord",
-    providers: { github: { enabled: false, tokenFrom: "command", tokenCommand: "gh auth token" } },
+    providers: { github: { enabled: false, tokenFrom: "command", tokenCommand: "demo-vault read github" } },
   };
   // --setup: the config leaves shop out, so shop opens on the welcome screen.
   if (!options.setup) repos[known(shop)] = { appName: "shop", ...common, providers: shopProviders };

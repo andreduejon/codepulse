@@ -296,10 +296,10 @@
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Last scan                                      0s ago
     │                                                                Token from                                 [variable]
-    █─╮                         1bb16fb  Merge pull request #23      Token                                      SNYK_TOKEN        ✓
+    █─╮                         1bb16fb  Merge pull request #23      Token variable                             SNYK_TOKEN        ✓
     │ │                                                              Cache count                                     [200]
     │ █                         0166f71  feat(i18n): add French      Stale after                                      [7d]
-    │ │                                                              New branch                          Enter new branch…
+    │ │                                                              New branch                              Enter branch…
     │ █─╮                       5245790  Merge branch 'main' int     · main
     │ │ │                                                            · dev
     │ █ │                       484821c  feat(i18n): add German
@@ -308,16 +308,16 @@
     │ │ │                                                            Last refresh                                   0s ago
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Server                     https://sonar.demo.invalid        ✓
     │ │ │ │                                                          Token from                                 [variable]
-    │ │ │ █                     9d1b361  fix(search): ignore acc     Token                                     SONAR_TOKEN        ✓
+    │ │ │ █                     9d1b361  fix(search): ignore acc     Token variable                            SONAR_TOKEN        ✓
     │ │ │ │                                                          Cache count                                     [200]
     │ │ │ █                     cce93f9  feat(search): search as     Fetch size                                       [20]
     │ │ │ │                                                          Auto refresh                                     [2m]
     │ │ │ █─╮                   ae57e03  Merge branch 'main' int     New project                        Enter project key…
     │ │ │ │ │                                                        · 7_shop:shop-multi-branch-pipeline
     │ │ │ █ │                   a89a18f  feat(search): highlight     · 7_shop:shop-web-multi-branch-pipeline
-    │ │ │ │ │                                                          ┌────────────────────────────────────────────────────────────┐
-    │ │ │ █ │                   52defc5  feat(search): rank resu       │ A project codepulse reads this repository's analyses from. │
-                                                                       └────────────────────────────────────────────────────────────┘
+    │ │ │ │ │                                                          ┌────────────────────────────────────────────────────────┐
+    │ │ │ █ │                   52defc5  feat(search): rank resu       │ A project this repository's analyses are fetched from. │
+                                                                       └────────────────────────────────────────────────────────┘te
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │

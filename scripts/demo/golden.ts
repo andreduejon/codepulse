@@ -258,9 +258,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   {
     name: "guided-setup",
     covers:
-      "the guided setup on a repository codepulse doesn't know: the General step (its introduction, Copy from's list, the remote and folder explained, " +
-      "the group's list of what other repositories use), the Theme step (Nord shown under the cursor and picked), the " +
-      "Providers step (GitHub turned on, its step's badge added), GitHub's step (its token and host), the Preferences " +
+      "the guided setup on a repository codepulse doesn't know: the Welcome step (its introduction, Copy from's list), the Repository step " +
+      "(the remote and folder, the group's list of what other repositories use, each noting them), the Theme step (Nord shown under the cursor and picked), the " +
+      "Dashboard step (Enabled and its time window), GitHub's step (turned on: its sign-in, host and data below Enabled), the Preferences " +
       "step (a switch flipped), the Summary step's changes, and the Menu showing them saved",
     args: [
       "--setup",
@@ -268,17 +268,18 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "100x40",
       "--play",
       [
-        'wait:"App name" shot:general',
-        // Copy from opens on its list: the other repositories, each with its group.
+        'wait:"what is related to each commit" shot:welcome',
+        // Copy from opens on its list: the other repositories, one group, so no header.
         'enter wait:"│ shop-web" shot:copy-from esc esc',
+        'tab wait:"App name" shot:general',
         // A list opens with ↓.
-        'down down down enter down wait:"│ demo" shot:groups',
+        'enter down wait:"│ demo" shot:groups',
         // Typed, with no suggestion chosen: Enter takes what was typed.
-        'down enter down enter type:Shop enter wait:"esc back"',
-        'tab wait:"Predefined" down down down down enter wait:"enter pick" shot:themes',
-        'tab wait:"to sign in" enter wait:"Providers   GitHub" shot:providers',
-        'tab wait:"Sign in" shot:github',
-        'tab wait:"Start in" down down enter wait:"[off]" shot:preferences',
+        'down enter down enter type:Shop enter wait:"esc close"',
+        'tab wait:"Predefined" down down down down enter wait:"enter select" shot:themes',
+        'tab wait:"in one view" shot:dashboard',
+        'tab wait:"beside each commit" enter wait:"Token from" shot:github',
+        'tab tab tab tab tab wait:"Start in" down down enter wait:"[off]" shot:preferences',
         'tab wait:"Changes" shot:summary',
         'enter wait:"commits" type::repo enter wait:"Colour theme" shot:menu',
       ].join("\n"),

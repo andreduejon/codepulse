@@ -22,7 +22,7 @@ const rows = (settings: TokenSettings, failure: string | null = null, ran?: bool
 describe("a provider's token rows", () => {
   test("Token from cycles between a variable and a command, each with its own row", () => {
     const variable = rows({ tokenEnvVar: "GITHUB_TOKEN" });
-    expect(variable.items.map(item => ("label" in item ? item.label : null))).toEqual(["Token from", "Token"]);
+    expect(variable.items.map(item => ("label" in item ? item.label : null))).toEqual(["Token from", "Token variable"]);
     const from = variable.items[0];
     if (from?.kind !== "cycle") throw new Error("expected the Token from row");
     expect(from.options).toEqual(["variable", "command"]);

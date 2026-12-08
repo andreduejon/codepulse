@@ -29,7 +29,7 @@ export const JENKINS_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
-    key: "Token",
+    key: "Token variable",
     desc: "Environment variable holding a Jenkins API token. Default is JENKINS_TOKEN.",
     indent: 1,
   },

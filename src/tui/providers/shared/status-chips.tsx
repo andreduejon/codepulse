@@ -18,7 +18,15 @@ export interface StatusChip {
   tip?: string;
   /** More about it, below its badge in its own tooltip (Sonar's: a rating, its count and how it moved). */
   detail?: string;
+  /**
+   * How much it matters beside the others (a failure more than a pass, a 0 least): where they don't all fit, the
+   * least go into the `+N` first. The same for each, the last first.
+   */
+  weight?: number;
 }
+
+/** How much each status count matters: a failure most, a pass least. */
+const KIND_WEIGHT: Readonly<Record<ChipKind, number>> = { fail: 4, running: 3, neutral: 2, pass: 1 };
 
 export type ChipKind = "fail" | "running" | "neutral" | "pass";
 
@@ -48,6 +56,7 @@ export function statusCountChips(theme: Theme, counts: GraphStatusCounts | undef
     fg: kind === "neutral" ? theme.foreground : theme.background,
     bg: kind === "neutral" ? theme.backgroundElementActive : statusColor(theme, kind),
     tip: `${count} ${words[kind]}`,
+    weight: KIND_WEIGHT[kind],
   }));
 }
 
@@ -70,8 +79,8 @@ export function statusCountChipsWidth(counts: GraphStatusCounts | undefined): nu
 /**
  * A provider graph column of count chips. Dimmed rows (search, path, ancestry) mute the chips like the Git columns. On
  * the selected row they stay as they are: its highlight marks it, as it does the branch badges'. No chips shows the
- * placeholder. Under the mouse a chip's tooltip says what it counts, in words, as a chip in its color; the `…` of chips
- * that didn't fit lists them, as a `+N` does.
+ * placeholder. Under the mouse a chip's tooltip says what it counts, in words, as a chip in its color. Where they don't
+ * all fit, the least weighty go into a muted `+N`, whose tooltip shows them, as the branch badges' does.
  */
 export function StatusChips(
   props: Readonly<{
@@ -121,25 +130,30 @@ export function StatusChips(
       hoverTip(null);
     },
   });
-  // Full chips (` 12 `) when they fit; otherwise compact (`12`); otherwise as many as fit and a muted `…`, so a
-  // tight column never drops a count without saying so.
+  // Every chip when they fit. Otherwise those that matter most, in their order, and a muted `+N` holding the rest,
+  // as the branch badges': each chip keeps its padding, and a tight column never drops a count without saying so.
   const layout = createMemo(() => {
     const available = props.width - (props.paddingRight ?? 0);
-    const texts = props.chips.map(chip => chip.text);
-    const total = (padding: number) =>
-      texts.reduce((sum, text) => sum + text.length + padding, 0) + Math.max(0, texts.length - 1);
-    if (total(2) <= available) return { padded: true, count: texts.length };
-    if (total(0) <= available) return { padded: false, count: texts.length };
-    let used = 2; // " …"
-    let count = 0;
-    for (const text of texts) {
-      const next = text.length + (count > 0 ? 1 : 0);
-      if (used + next > available) break;
-      used += next;
-      count++;
+    const chips = props.chips;
+    const fits = (texts: readonly string[]) => chipsWidth(texts) <= available;
+    if (fits(chips.map(chip => chip.text))) return { shown: chips, hidden: [] as StatusChip[] };
+    // The least weighty first, the last of equals first.
+    const order = chips
+      .map((chip, index) => ({ index, weight: chip.weight ?? 1 }))
+      .sort((a, b) => a.weight - b.weight || b.index - a.index);
+    const hidden = new Set<number>();
+    for (const { index } of order) {
+      hidden.add(index);
+      const kept = chips.filter((_, at) => !hidden.has(at)).map(chip => chip.text);
+      if (fits([...kept, `+${hidden.size}`])) break;
     }
-    return { padded: false, count };
+    return {
+      shown: chips.filter((_, at) => !hidden.has(at)),
+      hidden: chips.filter((_, at) => hidden.has(at)),
+    };
   });
+  /** The `+N` is under the mouse: lighter, as a chip. */
+  const MORE = -1;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip.
     // biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details.
@@ -161,31 +175,36 @@ export function StatusChips(
         </text>
       ) : (
         <>
-          <For each={props.chips.slice(0, layout().count)}>
+          <For each={layout().shown}>
             {(chip, index) => {
               const fg = () => (props.dimmed ? t().foregroundMuted : chip.fg);
               const bg = () =>
                 props.dimmed ? t().backgroundElementActive : hot(index()) ? hoverFill(chip.bg, t()) : chip.bg;
-              const label = () => (layout().padded ? ` ${chip.text} ` : chip.text);
               return (
                 <box flexShrink={0} height={1} backgroundColor={bg()} {...tipOn(index(), () => [chip])}>
                   <text flexShrink={0} wrapMode="none" fg={fg()} bg={bg()}>
-                    {label()}
+                    {` ${chip.text} `}
                   </text>
                 </box>
               );
             }}
           </For>
-          {layout().count < props.chips.length ? (
-            <text
-              flexShrink={0}
-              wrapMode="none"
-              fg={t().foregroundMuted}
-              {...tipOn(-1, () => props.chips.slice(layout().count))}
-            >
-              …
-            </text>
-          ) : null}
+          {layout().hidden.length > 0
+            ? (() => {
+                // Muted, lighter under the mouse whether or not a click opens anything: its tooltip shows the chips.
+                const bg = () =>
+                  hovered() === MORE && !props.dimmed
+                    ? hoverFill(t().backgroundElementActive, t())
+                    : t().backgroundElementActive;
+                return (
+                  <box flexShrink={0} height={1} backgroundColor={bg()} {...tipOn(MORE, () => layout().hidden)}>
+                    <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted} bg={bg()}>
+                      {` +${layout().hidden.length} `}
+                    </text>
+                  </box>
+                );
+              })()
+            : null}
         </>
       )}
     </box>

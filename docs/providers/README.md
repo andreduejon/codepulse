@@ -10,8 +10,9 @@ configuration or its cache.
 **Token from** in each provider's section of Menu → Providers chooses where its
 token comes from:
 
-- **variable** (the default): **Token** names an environment variable
-  (`GITHUB_TOKEN`), read each time a provider asks.
+- **variable** (the default): **Token variable** names an environment variable
+  (`GITHUB_TOKEN`), read each time a provider asks. Its ✓ says the variable is
+  set, not that the server accepts the token.
 - **command**: **Command** is a program and its arguments whose output is the
   token, for a company that allows no personal tokens, or a token kept in a
   password manager. For example `gh auth token`, `gh auth token --user work`

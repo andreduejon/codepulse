@@ -37,46 +37,104 @@ All notable changes to this project will be documented in this file.
   mouse.
 - A guided setup opens on a repository codepulse has no settings for, in
   place of the welcome card. Drawn as the project list is, its steps follow
-  the Menu: **General** says in a few words what codepulse does, offers
-  **Copy from** when another repository has settings (its group, theme,
-  preferences, Dashboard and each provider's switch, sign-in, server and
-  username, never its app name or its jobs, namespaces and projects), shows
-  the remote and the folder, and sets the group and app name, **Theme** shows
-  each colour theme as the cursor reaches it,
-  **Providers** turns each provider and the Dashboard on, each provider on
-  has a step of its own to sign in (its token from a variable or a command,
-  Jenkins' username, a server's address) and list its jobs, namespaces or
-  projects, and **Preferences** sets the view to start in (from the views
+  the Menu: **Welcome** says in a few words what codepulse does, that its
+  providers each have a step, and that every step can be skipped. Its banner
+  greets a repository new to codepulse until **Copy from** opens, offered
+  when another repository has settings (its group, or none, theme,
+  preferences, Dashboard and each provider's settings, never its app name or
+  its jobs, namespaces, projects and branches). It copies once per pick: the
+  same repository again keeps what was changed since, and Enter with nothing
+  chosen closes it. After a pick the banner says what it copied from.
+  **Repository** shows the remote and the folder (Enter copies
+  them, as in the Menu) and sets the group and app name, opening on the
+  group, **Theme** shows
+  each colour theme as the cursor reaches it, the **Dashboard** and each
+  provider have a step with their rows of Menu → Providers, Enabled first
+  (saying what the provider brings) and the rest while on, what it needs
+  first: the Dashboard's time window, and
+  a provider's sign-in (its token from a variable or a command, Jenkins'
+  username), its server, cache count, fetch size and refresh, and its jobs,
+  namespaces, projects or branches (New job shows ✗ while a provider needs
+  one and has none, and stays open after an entry for the next, Esc or Enter
+  on it empty closing it), then what it keeps and fetches (GitHub's Allow host only where it can
+  change, on a GitHub Enterprise server), and **Preferences** sets the view
+  to start in (from the views
   turned on), the page size, the refresh and fetch intervals and the
   tooltips. The banner above explains the selected row. Enter edits a value,
-  with a ▾ list of what other repositories use (their groups, usernames,
-  servers and token commands, never their lists), each value with the
-  repositories using it, narrowed by typing, picks a
-  theme, cycles a value or flips a switch, and f forgets a list's entry. A
-  value the field can't take keeps it open, and the banner says so. A field
-  left for another row or step keeps what was typed, as the Menu's does.
-  ←/→ (or tab and shift tab) switch steps, as the Menu's tabs, j and k move
-  as ↓ and ↑, and the footer reads as the Menu's. A list longer than its
-  step says `↓ more` below it. Every step's badge shows, wrapped over lines kept for
-  all of them, so turning a provider on moves nothing. Nothing is written,
+  with a ▾ list of what other repositories use, each noting them muted after
+  it (their groups, usernames,
+  servers, token commands, and their jobs, namespaces and projects for a new
+  one, those already listed left out), as wide as the field unless a value
+  needs more (then up to the row's width), what this repository's group uses
+  first under a muted header with its name, then Others (no headers with one
+  group alone), narrowed by typing. ↑/↓ and the wheel scroll a list longer
+  than seven lines, and a list with no room below its field inside the card
+  opens above it. Copy from lists the repositories under their groups'
+  names, a name two share with as much of each folder as tells them apart.
+  Enter picks a
+  theme, cycles a value or flips a switch, copies a list's entry (to add it
+  again changed), and f forgets one. A
+  value the field can't take keeps it open, and the banner says so, and why
+  where it knows (a job already in the list). A field left for another row
+  or step keeps what was typed, as the Menu's does. In a field, tab takes what
+  was typed as Enter does. ←/→ (or tab and shift tab) switch steps, as the Menu's tabs, j
+  and k move as ↓ and ↑, and the footer reads as the Menu's, the same on
+  every step and never wider than the card (leaving on a second line of its
+  own, unless a field's keys fit on one, ↑/↓ only where there is a row to
+  move to), with what ↑/↓ and Esc do while a ▾ list is open. A list longer than its
+  step says `↓ more`, `↑ more` or `↑↓ more` below it, as it goes on below,
+  above or both. The steps' badges are one line, a provider's with a red ✗
+  while it still needs something. When they need more room than the card,
+  they scroll between an arrow at each end, a badge at a time: the band
+  starts on a badge, keeps the steps before and after the current one in
+  view, and a badge at its right edge is cut there with `…` (its tooltip
+  names it whole), or left out with less than three letters showing. Only
+  its ✗ past the edge, the name shows whole:
+  ◂ and ▸ go to the previous and next step, as ←/→, and name the badges hidden on their side under
+  the mouse, again after a click. The arrow with no step beyond it is muted.
+  The ▾ after a field lightens under the mouse. Nothing is written,
   run or fetched before Enter on the **Summary** step. It lists what a
-  provider turned on still needs (a username, a server, a job), then every
-  change as Save writes it, each job, namespace or project added or
-  forgotten. A settings file that can't be written keeps the setup open, and
+  provider turned on still needs (A username and a job), and the banner
+  says a provider under it shows nothing until it has what is listed, then
+  every change as Save writes it, in the steps' order, each job, namespace
+  or project added or forgotten, and a provider's rows marked (off) when it
+  stays off (copied from another repository). With nothing changed on a first run, it says Enter saves the
+  defaults. A settings file that can't be written keeps the setup open, and
   a terminal too small for a moment keeps what it holds. Esc goes back to
   the app, in its own theme, without writing anything, so on a repository
   without settings the setup opens again next time. q quits, as from the
-  project list. With changes made, Esc or q asks to be pressed again. Menu → Repository → Guided setup and `:setup` open it again.
-- Menu → Repository's settings, the Dashboard's switch and each provider's
-  sign-in, server and list rows (GitHub's Host too) explain themselves in a
-  tooltip under the mouse, in the same words as the guided setup. A cut value shows whole,
-  its explanation muted below it.
+  project list. With changes made, Esc or q, pressed or clicked in the
+  footer, asks to be pressed again (Close without saving?). Menu → Repository → Guided setup and
+  `:setup` open it again.
+- Menu → Repository's settings, the Dashboard's switch and time window, and
+  each provider's rows (its sign-in, server, lists, cache count, fetch size,
+  refresh, Snyk's Stale after, GitHub's Host) explain themselves in a tooltip
+  under the mouse, in the same words as the guided setup. A cut value shows whole,
+  its explanation muted below it. An empty OpenShift Console shows no ✓, and
+  the address fields ask for an address (Enter server address…).
 - The demo's `later:8d` step moves its clock on at once, to show what an age
   says days later.
 
+### Changed
+
+- Muted text (explanations, footers, placeholders, dates) is readable in
+  every theme: at least 4.5:1 on the page and the panel, as any text. Eight
+  themes' grey is a little lighter for it (Tokyo Night, Dracula, One Dark Pro,
+  Ayu Mirage and Rosé Pine most, Codepulse Original, Olive Garden and
+  Catppuccin Mocha by a shade). Nothing else in them changes.
+- A provider column's counts too many for its room (a narrow terminal) keep
+  their padding: those that matter least (a 0, a pass, a green A rating, the
+  least severe) go into a muted `+N` at the end, as the branch badges', its
+  tooltip showing them. They lost their padding, then ended in `…`.
+- The projects below the graph, when they don't all fit, have an arrow at
+  each end, `◂` and `▸` in place of a count (`◂2`, `3▸`): both there while
+  any is hidden, the one with none beyond it muted, each lighter under the
+  mouse. Its tooltip names the hidden projects, and after a click names those
+  still hidden.
+
 ### Fixed
 
-- The tooltip of the hidden projects' count (`◂2`, `3▸`) shows them side by
+- The tooltip of the hidden projects' arrow (formerly a count) shows them side by
   side in the row's order, as wide as the screen holds. Long names were one
   per line.
 - `/` on the Dashboard did nothing, so the letters typed next ran keys: `p`

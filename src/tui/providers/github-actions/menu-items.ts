@@ -11,7 +11,7 @@ import {
 } from "../../../core/provider-settings";
 import type { SettingItem } from "../../hooks/menu-items-types";
 import type { ProviderSetup } from "../module";
-import { TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
+import { commandExplanation, dataSetup, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildGitHubProviderItems(
   ghCfg: GitHubSettings,
@@ -110,15 +110,20 @@ export function buildGitHubProviderItems(
 }
 
 /** Its step in the guided setup: these of its rows. */
+const DATA = dataSetup("GitHub", "workflow runs");
 export const GITHUB_SETUP: ProviderSetup<GitHubSettings> = {
+  shows: "workflow runs",
   sections: [
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
     { header: "Server", rows: ["Host", "Allow host"] },
+    { header: DATA.header, rows: DATA.rows },
   ],
   explanations: {
     ...TOKEN_SETUP.explanations,
+    ...DATA.explanations,
+    Command: commandExplanation("gh auth token"),
     Host: "The server this repository's remote is on. github.com is always allowed.",
-    "Allow host": "Sends the token to this GitHub Enterprise server. Without it, the token goes only to github.com.",
+    "Allow host": "Lets the token go to a GitHub Enterprise server, the Host above. Not needed on github.com.",
   },
   suggest: TOKEN_SETUP.suggest,
 };

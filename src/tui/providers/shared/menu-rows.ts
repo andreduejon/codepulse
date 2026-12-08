@@ -27,7 +27,7 @@ export function tokenVariableItem(opts: {
 }): SettingItem {
   return {
     kind: "editable",
-    label: "Token",
+    label: "Token variable",
     placeholder: "Enter variable name…",
     get: () => opts.current,
     set: value => opts.save(value.trim() || opts.fallback),
@@ -38,7 +38,7 @@ export function tokenVariableItem(opts: {
 
 /**
  * A provider's token rows: Token from (a variable, or a command where a company allows no personal tokens), then the
- * variable's name (Token) or the command (Command). Each keeps its value when the other is chosen. A command runs once
+ * variable's name (Token variable) or the command (Command). Each keeps its value when the other is chosen. A command runs once
  * entered: its row has no mark until it has run, then ✓ or ✗ as it gave a token.
  */
 export function tokenItems(opts: {
@@ -91,17 +91,37 @@ export function tokenItems(opts: {
   ];
 }
 
+/**
+ * Cache count, Fetch size and Auto refresh in a provider's guided setup step, last: what it keeps and fetches, and how
+ * often. `what` is what it fetches for a commit (builds, analyses).
+ */
+export const dataSetup = (name: string, what: string) =>
+  ({
+    header: "Data",
+    rows: ["Cache count", "Fetch size", "Auto refresh"],
+    explanations: {
+      "Cache count": `How many commits' ${what} stay cached for this repository.`,
+      "Fetch size": `How many of the newest commits have their ${what} fetched.`,
+      "Auto refresh": `How often new ${what} are fetched while ${name}'s view or the Dashboard shows.`,
+    },
+  }) as const;
+
+/** The Command row's explanation, with a command that prints this provider's token (`gh auth token`). */
+export const commandExplanation = (example: string) =>
+  `A command that prints the token, such as ${example}. Its output is kept in memory only.`;
+
 /** The token rows in a provider's guided setup step: under this header, explained, offered what others use. */
 export const TOKEN_SETUP = {
   header: "Sign in",
-  rows: ["Token from", "Token", "Command"],
+  rows: ["Token from", "Token variable", "Command"],
   explanations: {
     "Token from": "Where the token comes from: an environment variable, or a command that prints it.",
-    Token: "The environment variable holding the token, set in your shell. Token from can take a command instead.",
-    Command: "A command that prints the token, such as gh auth token. Its output is kept in memory only.",
+    "Token variable":
+      "The environment variable holding the token. Its ✓ says it is set, not that the server accepts it.",
+    Command: commandExplanation("a password manager's"),
   },
   suggest: {
-    Token: (other: Partial<TokenSettings>) => other.tokenEnvVar,
+    "Token variable": (other: Partial<TokenSettings>) => other.tokenEnvVar,
     Command: (other: Partial<TokenSettings>) => other.tokenCommand,
   },
 } as const;

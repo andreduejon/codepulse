@@ -51,6 +51,9 @@ async function launch(written = true) {
       ),
       { width: 100, height: 40, kittyKeyboard: true, useMouse: true },
     );
+    // It opens on Welcome: General, the repository's rows, is the next step.
+    await waitForFrame(setup, "what is related to each commit");
+    setup.mockInput.pressTab();
     await waitForFrame(setup, "App name");
     return { setup, spies, dispose };
   } catch (error) {
@@ -59,18 +62,15 @@ async function launch(written = true) {
   }
 }
 
-/** The group typed, then Enter on the Summary step, its badge clicked. */
+/** The group typed, then Enter on the Summary step, the last: → goes no further. */
 async function saveGroup(setup: Awaited<ReturnType<typeof launch>>["setup"], group: string) {
-  setup.mockInput.pressArrow("down");
-  setup.mockInput.pressArrow("down");
+  // The Repository step opens on Group.
   setup.mockInput.pressEnter();
   await waitForFrame(setup, "enter confirm");
   await setup.mockInput.typeText(group);
   setup.mockInput.pressEnter();
-  const frame = await waitForFrame(setup, "esc back");
-  const lines = frame.split("\n");
-  const y = lines.findIndex(line => /│\s+Summary\s*$/.test(line));
-  await setup.mockMouse.click(lines[y]?.indexOf("Summary") ?? 0, y);
+  await waitForFrame(setup, "esc close");
+  for (let at = 0; at < 12; at++) setup.mockInput.pressArrow("right");
   await waitForFrame(setup, "Changes");
   setup.mockInput.pressEnter();
 }
@@ -119,13 +119,11 @@ test("a write that fails keeps the setup open, says so, and writes no defaults",
 test("a terminal too small for a moment keeps the setup and what it holds, under the screen saying so", async () => {
   const { setup, dispose } = await launch();
   try {
-    setup.mockInput.pressArrow("down");
-    setup.mockInput.pressArrow("down");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "enter confirm");
     await setup.mockInput.typeText("shop");
     setup.mockInput.pressEnter();
-    await waitForFrame(setup, "esc back");
+    await waitForFrame(setup, "esc close");
     setup.resize(MIN_TERMINAL_WIDTH - 1, 40);
     await waitForFrame(setup, "Terminal too small");
     setup.resize(100, 40);

@@ -13,6 +13,7 @@ import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext, themes } from "../context/theme";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { commandBarPlaceholder } from "../utils/command-bar-utils";
+import { hoverFill } from "../utils/hover-fill";
 import CommandBar from "./command-bar";
 import { HoverTipHost } from "./hover-tip";
 
@@ -314,11 +315,19 @@ test("hidden project counts slide one project per left click, preserve focus, an
     for (const [idx, name] of members.entries()) {
       expect(line.includes(` ${name} `)).toBe(idx >= start && idx < start + 3);
     }
-    expect(line.includes("◂")).toBe(start > 0);
-    if (start > 0) expect(line).toContain(`◂${start}`);
+    // The arrows only while some are hidden, then both: the one with none hidden on its side muted.
     const right = Math.max(0, members.length - start - 3);
-    expect(line.includes("▸")).toBe(right > 0);
-    if (right > 0) expect(line).toContain(`${right}▸`);
+    if (start + right === 0) {
+      expect(line).not.toMatch(/◂|▸/);
+      return;
+    }
+    expect(line).toContain(" ◂ ");
+    expect(line).toContain(" ▸ ");
+    const arrowFg = (arrow: string) =>
+      setup.captureSpans().lines[row()]?.spans.find(span => span.text === ` ${arrow} `)?.fg;
+    const muted = RGBA.fromHex(theme.theme().foregroundMuted);
+    expect(arrowFg("◂")?.equals(muted)).toBe(start === 0);
+    expect(arrowFg("▸")?.equals(muted)).toBe(right === 0);
   };
   try {
     await setup.flush();
@@ -330,34 +339,36 @@ test("hidden project counts slide one project per left click, preserve focus, an
       const providerRow = lines().findIndex(line => line.includes("Git"));
       expect(row()).toBe(providerRow + (width === 100 ? 4 : 2));
       windowAt(2);
-      for (const label of ["◂2", "2▸"]) {
-        expect(span(label)?.fg).toEqual(RGBA.fromHex(theme.theme().foregroundMuted));
-        expect(span(label)?.bg).toEqual(RGBA.fromHex(theme.theme().backgroundElementActive));
+      const rest = RGBA.fromHex(theme.theme().backgroundElementActive);
+      const lit = RGBA.fromHex(hoverFill(theme.theme().backgroundElementActive, theme.theme()));
+      for (const label of ["◂", "▸"]) {
+        // With projects hidden on its side, an arrow is in the foreground, and lightens under the mouse.
+        expect(span(label)?.fg).toEqual(RGBA.fromHex(theme.theme().foreground));
+        expect(span(label)?.bg).toEqual(rest);
         await setup.mockMouse.moveTo(lines()[row()].indexOf(label) + 1, row());
         await setup.flush();
-        expect(span(label)?.fg).toEqual(RGBA.fromHex(theme.theme().foreground));
-        expect(span(label)?.bg).toEqual(RGBA.fromHex(theme.theme().backgroundElementActive));
+        expect(span(label)?.bg).toEqual(lit);
         await click(label, MouseButtons.RIGHT);
         windowAt(2);
         setMouseEnabled(false);
         await setup.flush();
-        expect(span(label)?.fg).toEqual(RGBA.fromHex(theme.theme().foregroundMuted));
+        expect(span(label)?.bg).toEqual(rest);
         await setup.mockMouse.moveTo(0, 0);
         await setup.mockMouse.moveTo(lines()[row()].indexOf(label) + 1, row());
         await setup.flush();
-        expect(span(label)?.fg).toEqual(RGBA.fromHex(theme.theme().foregroundMuted));
+        expect(span(label)?.bg).toEqual(rest);
         await click(label);
         windowAt(2);
         setMouseEnabled(true);
         await setup.mockMouse.moveTo(0, 0);
         await setup.flush();
       }
-      await click("◂2");
+      await click("◂");
       windowAt(1);
-      await click("◂1");
+      await click("◂");
       windowAt(0);
       for (let start = 1; start <= 4; start++) {
-        await click(`${5 - start}▸`);
+        await click("▸");
         windowAt(start);
         expect(currentRepo()).toBe("/repo/d");
         expect(selected).toEqual([]);
@@ -367,12 +378,12 @@ test("hidden project counts slide one project per left click, preserve focus, an
         expect(input()?.focused).toBe(true);
         expect(setup.renderer.getSelection()).toBeNull();
       }
-      await click("◂4");
+      await click("◂");
       windowAt(3);
-      await click("◂3");
+      await click("◂");
       windowAt(2);
     }
-    await click("◂2");
+    await click("◂");
     windowAt(1);
     await click(" d ");
     expect(selected).toEqual([]); // Current repo remains a no-op after sliding.
@@ -382,14 +393,14 @@ test("hidden project counts slide one project per left click, preserve focus, an
     setCurrentRepo("/repo/f");
     await setup.flush();
     windowAt(4);
-    await click("◂4");
+    await click("◂");
     windowAt(3);
-    await click("◂3");
+    await click("◂");
     windowAt(2);
     setKnownRepos(repos.slice(1));
     await setup.flush();
     windowAt(3, names.slice(1)); // Membership resets the shifted window to f.
-    await click("◂3");
+    await click("◂");
     windowAt(2, names.slice(1));
     setKnownRepos(repos.slice(4));
     await setup.flush();
@@ -459,10 +470,10 @@ test("all non-idle modes add a focused inline input above the spaced rows; group
       expect(lineWith("bravo")).toBe(idle ? 5 : 7);
       expect(lineWith("normal")).toBe(idle ? 3 : 5);
       expect(lineWith("bravo")).toBe(lineWith("Git") + 4);
-      expect(lines()[lineWith("bravo")]).toContain("◂1");
+      expect(lines()[lineWith("bravo")]).toContain(" ◂ ");
       expect(lines()[lineWith("bravo")]).toContain("charlie");
       expect(lines()[lineWith("bravo")]).toContain("delta");
-      expect(lines()[lineWith("bravo")]).toContain("1▸");
+      expect(lines()[lineWith("bravo")]).toContain(" ▸ ");
       expect(setup.captureCharFrame()).not.toContain("alpha");
       expect(setup.captureCharFrame()).not.toContain("echo");
       if (!idle) {
@@ -521,8 +532,9 @@ test("all non-idle modes add a focused inline input above the spaced rows; group
     await setup.flush();
     expect(inputs()).toHaveLength(0);
     expect(lineWith("after bar")).toBe(7);
-    expect(lines()[lineWith("echo")]).toContain("◂2");
-    expect(lines()[lineWith("echo")]).not.toContain("▸");
+    expect(lines()[lineWith("echo")]).toContain(" ◂ ");
+    // Nothing hidden after it: the arrow there, muted, with no count.
+    expect(lines()[lineWith("echo")]).toMatch(/echo +▸ /);
     const projectColor = (name: string) =>
       setup.captureSpans().lines[lineWith(name)]?.spans.find(span => span.text.includes(name))?.bg;
     const palette = createThemeState().theme();
@@ -563,8 +575,8 @@ test("all non-idle modes add a focused inline input above the spaced rows; group
     await setup.flush();
     await clickProject("charlie");
     expect(selectedProjects).toEqual(["/repo/delta", "/repo/charlie"]);
-    expect(lines()[lineWith("charlie")]).toContain("◂1");
-    expect(lines()[lineWith("charlie")]).toContain("1▸");
+    expect(lines()[lineWith("charlie")]).toContain(" ◂ ");
+    expect(lines()[lineWith("charlie")]).toContain(" ▸ ");
   } finally {
     await setup.dispose();
   }
@@ -822,16 +834,16 @@ test("projects that do not fit beside the branch and the count show as many as f
   const row = () => lines().find(line => line.includes("e-ant-backend-service")) ?? "";
   try {
     await setup.flush();
-    // Wide enough: all three, no count.
+    // Wide enough: all three, no arrows.
     for (const name of names) expect(row()).toContain(` ${name} `);
-    expect(row()).not.toMatch(/\d▸/);
+    expect(row()).not.toMatch(/◂|▸/);
     // Narrower: the current one and those that fit whole, then how many are hidden; the count, up beside the modes,
     // stays whole.
     setWidth(100);
     setup.resize(100, 14);
     await setup.flush();
     expect(row()).toContain(" e-ant-backend-service ");
-    expect(row()).toMatch(/ [12]▸ /);
+    expect(row()).toMatch(/ ▸ /);
     expect(setup.captureCharFrame()).toContain(" 0 commits ");
     // A long branch shortens to fit beside the projects.
     expect(row()).toMatch(/feature\/payments.*… *$/);
@@ -879,7 +891,7 @@ test("a hidden-project count names the projects it hides under the mouse, in a b
     await setup.flush();
     const lines = () => setup.captureCharFrame().split("\n");
     const y = lines().findIndex(line => line.includes("e-ant-backend-service"));
-    const x = lines()[y]?.search(/\d▸/) ?? -1;
+    const x = lines()[y]?.indexOf("▸") ?? -1;
     expect(x).toBeGreaterThan(0);
     const hidden = names.filter(name => !lines()[y]?.includes(name));
     expect(hidden.length).toBeGreaterThan(0);
@@ -890,6 +902,15 @@ test("a hidden-project count names the projects it hides under the mouse, in a b
     expect(shown[y + 2]).toMatch(new RegExp(`│  ${hidden.join("   ")} *│`));
     // And what a click does, below them.
     expect(shown.some(line => line.includes("click to show the next project"))).toBe(true);
+    // A click shows the next one: the tooltip, still open, names only those hidden after the window now.
+    await setup.mockMouse.click(x, y);
+    await setup.flush();
+    const row = lines()[y] ?? "";
+    const last = Math.max(...names.map((name, at) => (row.includes(` ${name} `) ? at : -1)));
+    const rest = names.slice(last + 1);
+    expect(rest.length).toBeLessThan(hidden.length);
+    if (rest.length > 0) expect(lines()[y + 2]).toMatch(new RegExp(`│  ${rest.join("   ")} *│`));
+    else expect(lines().some(line => line.includes("click to show the next project"))).toBe(false);
     await setup.mockMouse.moveTo(1, 1);
     await setup.flush();
     expect(setup.captureCharFrame()).not.toContain(`│  ${hidden[0]}`);
@@ -931,16 +952,16 @@ test("long hidden project names go side by side in the row's order, as many as t
   try {
     await setup.flush();
     const lines = () => setup.captureCharFrame().split("\n");
-    const y = lines().findIndex(line => /◂\d/.test(line));
-    const x = lines()[y]?.search(/◂\d/) ?? -1;
+    const y = lines().findIndex(line => line.includes("◂"));
+    const x = lines()[y]?.indexOf("◂") ?? -1;
     expect(x).toBeGreaterThan(0);
     const hidden = names.filter(name => !lines()[y]?.includes(name));
     expect(hidden.length).toBeGreaterThan(1);
     await setup.mockMouse.moveTo(x, y);
     await setup.flush();
-    // All on the tooltip's first line, in the row's order: wider than the project row (a long branch beside it), as
-    // wide as the screen holds.
-    expect(lines()[y + 2]).toMatch(new RegExp(`│  ${hidden.join("   ")} *│`));
+    // Side by side on the tooltip's first line, in the row's order: wider than the project row (a long branch beside
+    // it), as many as the screen holds (two of these long names).
+    expect(lines()[y + 2]).toMatch(new RegExp(`│  ${hidden.slice(0, 2).join("   ")} *│`));
   } finally {
     await setup.dispose();
   }
@@ -985,7 +1006,7 @@ test("at the screen's bottom, as in the app, the hidden projects open above thei
     const y = lines().findIndex(line => line.includes("e-ant-backend-service"));
     const hidden = names.filter(name => !lines()[y]?.includes(name));
     expect(hidden.length).toBeGreaterThan(0);
-    await setup.mockMouse.moveTo(lines()[y]?.search(/\d▸/) ?? -1, y);
+    await setup.mockMouse.moveTo(lines()[y]?.indexOf("▸") ?? -1, y);
     await setup.flush();
     expect(lines().some(line => new RegExp(`│  ${hidden.join("   ")} *│`).test(line))).toBe(true);
     expect(lines()[y]).toContain("e-ant-backend-service");
@@ -1038,7 +1059,7 @@ test("many hidden projects wrap into lines of badges, in their order, a line bet
     await setup.flush();
     const lines = () => setup.captureCharFrame().split("\n");
     const y = lines().findIndex(line => line.includes("e-ant-backend-service"));
-    await setup.mockMouse.moveTo(lines()[y]?.search(/\d▸/) ?? -1, y);
+    await setup.mockMouse.moveTo(lines()[y]?.indexOf("▸") ?? -1, y);
     await setup.flush();
     // The box's lines inside its frame, from its top corner's column.
     const top = lines().findIndex(line => line.includes("┌"));

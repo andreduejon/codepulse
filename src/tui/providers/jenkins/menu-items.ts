@@ -11,7 +11,7 @@ import {
 } from "../../../core/provider-settings";
 import type { SettingItem } from "../../hooks/menu-items-types";
 import type { ProviderSetup } from "../module";
-import { NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
+import { dataSetup, NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildJenkinsProviderItems(
   jenkinsCfg: JenkinsSettings,
@@ -101,7 +101,7 @@ export function buildJenkinsProviderItems(
     {
       kind: "editable",
       label: "New job",
-      placeholder: "Enter job URL…",
+      placeholder: "Enter job address…",
       get: () => "",
       set: v => {
         const url = v.trim();
@@ -136,16 +136,24 @@ export function buildJenkinsProviderItems(
 }
 
 /** Its step in the guided setup: these of its rows. */
+const DATA = dataSetup("Jenkins", "builds");
 export const JENKINS_SETUP: ProviderSetup<JenkinsSettings> = {
+  shows: "builds",
   sections: [
     { header: TOKEN_SETUP.header, rows: ["Username", ...TOKEN_SETUP.rows] },
     { header: "Jobs", rows: ["New job", "Job #"] },
+    { header: DATA.header, rows: DATA.rows },
   ],
   explanations: {
     ...TOKEN_SETUP.explanations,
+    ...DATA.explanations,
     Username: "The Jenkins user the token belongs to.",
     "New job": "The address of a job building this repository, as its page in the browser shows it.",
-    "Job #": "A job codepulse reads this repository's builds from.",
+    "Job #": "A job this repository's builds are fetched from.",
   },
-  suggest: { ...TOKEN_SETUP.suggest, Username: other => other.username },
+  suggest: {
+    ...TOKEN_SETUP.suggest,
+    Username: other => other.username,
+    "New job": other => other.jobs?.map(job => job.url),
+  },
 };

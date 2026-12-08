@@ -129,7 +129,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
             views={props.setup.choices().startViews}
             providers={props.setup.providers()}
             sources={props.setup.sources()}
-            dashboardEnabled={props.settings.dashboard().enabled}
+            dashboard={props.settings.dashboard()}
             previewTheme={props.setup.previewTheme}
             firstRun={props.setup.open()?.firstRun ?? false}
             onSave={props.setup.onSave}

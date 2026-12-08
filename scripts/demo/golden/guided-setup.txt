@@ -1,4 +1,4 @@
-=== shot 1: general (100x40) ===
+=== shot 1: welcome (100x40) ===
 
 
                                      ██▌
@@ -10,34 +10,34 @@
 
 
                    │
-                   │     Copy from
-                   │     Takes another repository's group, theme, preferences
-                   │     and sign-ins, never its app name or its lists.
+                   │     New repository
+                   │     This repository is new to codepulse. Its settings
+                   │     follow, a step at a time.
                    │
 
                    │
-                   │      General   Theme   Providers   Preferences
+                   │      ◂   Welcome   Repository   Theme   Dashboard     ▸
                    │
-                   │      Summary
+                   │     Welcome
+                   │     codepulse shows what is related to each commit: its
+                   │     builds, deployments and scans, next to the commit
+                   │     graph. They come from providers, each set up in a
+                   │     step of its own.
                    │
-                   │     codepulse shows this repository's Git graph with its
-                   │     builds, deployments and scans. These steps set it
-                   │     up, and nothing is written before the Summary.
+                   │     Each step can be skipped. Nothing is saved before
+                   │     Enter on the Summary.
                    │
-                   │     Start from
-                   │     Copy from                         Pick a repository…
+                   │     Copy from                         Select repository…
                    │
-                   │     Repository
-                   │     Origin                  git@github.com:demo/shop.git
-                   │     Path             <demo folder>/home/code/shop
-                   │     Group                                   Enter group…
-                   │     App name                                 Enter name…
+                   │
+                   │
+                   │
                    │
                    │                                                  v0.23.0
                    │
 
-                   enter edit · ←/→ switch step · ↑/↓ navigate · esc back · q quit
-
+                                                    enter select · ←/→ switch step
+                                                                esc close · q quit
 
 
 === shot 2: copy-from (100x40) ===
@@ -53,36 +53,36 @@
 
                    │
                    │     Copy from
-                   │     Takes another repository's group, theme, preferences
-                   │     and sign-ins, never its app name or its lists.
+                   │     Takes another repository's settings. Its app name,
+                   │     jobs, namespaces, projects and branches stay there.
                    │
 
                    │
-                   │      General   Theme   Providers   Preferences
+                   │      ◂   Welcome   Repository   Theme   Dashboard     ▸
                    │
-                   │      Summary
+                   │     Welcome
+                   │     codepulse shows what is related to each commit: its
+                   │     builds, deployments and scans, next to the commit
+                   │     graph. They come from providers, each set up in a
+                   │     step of its own.
                    │
-                   │     codepulse shows this repository's Git graph with its
-                   │     builds, deployments and scans. These steps set it
-                   │     up, and nothing is written before the Summary.
+                   │     Each step can be skipped. Nothing is saved before
+                   │     Enter on the Summary.
                    │
-                   │     Start from
-                   │     Copy from         Pick a repository…              ▴
+                   │     Copy from         Select repository…              ▴
                    │                      ┌─────────────────────────────────┐
-                   │     Repository       │ customer-notification-service   │
-                   │     Origin           │ shop-web                   demo │
-                   │     Path             └─────────────────────────────────┘
-                   │     Group                                   Enter group…
-                   │     App name                                 Enter name…
+                   │                      │ customer-notification-service   │
+                   │                      │ shop-web                        │
+                   │                      └─────────────────────────────────┘
                    │
                    │                                                  v0.23.0
                    │
 
-                                        enter confirm · ↓ suggestions · esc cancel
+                                     enter confirm · ↑/↓ navigate · esc close list
 
 
 
-=== shot 3: groups (100x40) ===
+=== shot 3: general (100x40) ===
 
 
                                      ██▌
@@ -95,36 +95,78 @@
 
                    │
                    │     Group
-                   │     Repositories of one group show side by side below
-                   │     the graph. A click or shift ←/→ switches.
+                   │     Repositories in one group show side by side below
+                   │     the graph. A click or shift ←/→ moves between them.
                    │
 
                    │
-                   │      General   Theme   Providers   Preferences
+                   │      ◂   Welcome   Repository   Theme   Dashboard     ▸
                    │
-                   │      Summary
+                   │     Origin                  git@github.com:demo/shop.git
+                   │     Path             <demo folder>/home/code/shop
+                   │     Group                                   Enter group…
+                   │     App name                                 Enter name…
                    │
-                   │     codepulse shows this repository's Git graph with its
-                   │     builds, deployments and scans. These steps set it
-                   │     up, and nothing is written before the Summary.
                    │
-                   │     Start from
-                   │     Copy from                         Pick a repository…
                    │
-                   │     Repository
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.23.0
+                   │
+
+                                       enter edit · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
+
+
+=== shot 4: groups (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     Group
+                   │     Repositories in one group show side by side below
+                   │     the graph. A click or shift ←/→ moves between them.
+                   │
+
+                   │
+                   │      ◂   Welcome   Repository   Theme   Dashboard     ▸
+                   │
                    │     Origin                  git@github.com:demo/shop.git
                    │     Path             <demo folder>/home/code/shop
                    │     Group             Enter group…                    ▴
-                   │     App name         ┌─────────────────────────────────┐
-                   │                      │ demo  customer-notification-se… │
-                   │                      └─────────────────────────────────┘
+                   │     App┌───────────────────────────────────────────────┐
+                   │        │ demo  customer-notification-service, shop-web │
+                   │        └───────────────────────────────────────────────┘
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.23.0
                    │
 
-                                        enter confirm · ↓ suggestions · esc cancel
+                                     enter confirm · ↑/↓ navigate · esc close list
 
 
 
-=== shot 4: themes (100x40) ===
+=== shot 5: themes (100x40) ===
 
 
                                      ██▌
@@ -137,14 +179,12 @@
 
                    │
                    │     Colour theme
-                   │     The colours codepulse draws this repository in, each
-                   │     shown as you reach it. Your own go in themes.json.
+                   │     The colours this repository is drawn in. Your own
+                   │     themes go in themes.json, beside the settings file.
                    │
 
                    │
-                   │      General   Theme   Providers   Preferences
-                   │
-                   │      Summary
+                   │      ◂   Welcome   Repository   Theme   Dashboard     ▸
                    │
                    │     Predefined
                    │     Codepulse Original
@@ -158,15 +198,59 @@
                    │     Ayu Mirage
                    │     Synthwave '84
                    │     Rosé Pine
+                   │     Olive Garden
                    │
-                   │     ↓ more                                       v0.23.0
+                   │
+                   │                                                  v0.23.0
                    │
 
-                   enter pick · ←/→ switch step · ↑/↓ navigate · esc back · q quit
+                                     enter select · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
 
 
+=== shot 6: dashboard (100x40) ===
 
-=== shot 5: providers (100x40) ===
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     Dashboard
+                   │     The newest builds, deployments, scans and analyses
+                   │     of every provider turned on, in one view.
+                   │
+
+                   │
+                   │      ◂   Repository   Theme   Dashboard   GitHub      ▸
+                   │
+                   │     Enabled                                         [on]
+                   │     Time window                                     [7d]
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.23.0
+                   │
+
+                                     enter toggle · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
+
+
+=== shot 7: github (100x40) ===
 
 
                                      ██▌
@@ -179,64 +263,22 @@
 
                    │
                    │     GitHub
-                   │     Shows GitHub in its own view and in the details. Its
-                   │     step follows, to sign in.
+                   │     GitHub's workflow runs beside each commit, in its
+                   │     own view and in the commit's details.
                    │
 
                    │
-                   │      General   Theme   Providers   GitHub   Preferences
+                   │      ◂   Theme   Dashboard   GitHub   Jenkins   Ope…  ▸
                    │
-                   │      Summary
-                   │
-                   │     GitHub                                          [on]
-                   │     Jenkins                                        [off]
-                   │     OpenShift                                      [off]
-                   │     Snyk                                           [off]
-                   │     Sonar                                          [off]
-                   │
-                   │     Dashboard
-                   │     Enabled                                         [on]
-                   │
-                   │
-                   │
-                   │
-                   │
-                   │                                                  v0.23.0
-                   │
-
-                          enter change · ←/→ switch step · ↑/↓ navigate · esc back
-
-
-
-=== shot 6: github (100x40) ===
-
-
-                                     ██▌
-                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
-                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
-                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
-                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
-                                               ██▌
-
-
-                   │
-                   │     Token from
-                   │     Where the token comes from: an environment variable,
-                   │     or a command that prints it.
-                   │
-
-                   │
-                   │      General   Theme   Providers   GitHub   Preferences
-                   │
-                   │      Summary
-                   │
-                   │     Sign in
+                   │     Enabled                                       [on]
                    │     Token from                              [variable]
-                   │     Token                                 GITHUB_TOKEN ✓
-                   │
-                   │     Server
+                   │     Token variable                        GITHUB_TOKEN ✓
                    │     Host                                    github.com ✓
-                   │     Allow host                                    [on]
+                   │     Cache count                                  [200]
+                   │     Fetch size                                    [20]
+                   │     Auto refresh                                  [2m]
+                   │
+                   │
                    │
                    │
                    │
@@ -246,11 +288,11 @@
                    │                                                  v0.23.0
                    │
 
-                          enter change · ←/→ switch step · ↑/↓ navigate · esc back
+                                     enter toggle · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
 
 
-
-=== shot 7: preferences (100x40) ===
+=== shot 8: preferences (100x40) ===
 
 
                                      ██▌
@@ -268,9 +310,7 @@
                    │
 
                    │
-                   │      General   Theme   Providers   GitHub   Preferences
-                   │
-                   │      Summary
+                   │      ◂   Snyk   Sonar   Preferences   Summary         ▸
                    │
                    │     Start in                                       [Git]
                    │     Page size                                      [200]
@@ -285,14 +325,16 @@
                    │
                    │
                    │
+                   │
+                   │
                    │                                                  v0.23.0
                    │
 
-                          enter change · ←/→ switch step · ↑/↓ navigate · esc back
+                                     enter toggle · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
 
 
-
-=== shot 8: summary (100x40) ===
+=== shot 9: summary (100x40) ===
 
 
                                      ██▌
@@ -305,21 +347,21 @@
 
                    │
                    │     Summary
-                   │     Enter writes these changes. Until then, this setup
-                   │     opens with this repository.
+                   │     Enter saves these changes. Until then, this setup
+                   │     opens each time this repository does.
                    │
 
                    │
-                   │      General   Theme   Providers   GitHub   Preferences
-                   │
-                   │      Summary
+                   │      ◂   Snyk   Sonar   Preferences   Summary         ▸
                    │
                    │     Changes
                    │     Group                                  none  →  demo
                    │     App name                               none  →  Shop
-                   │     GitHub                                    off  →  on
                    │     Colour theme             Codepulse Original  →  Nord
+                   │     GitHub                                    off  →  on
                    │     Show all branches                         on  →  off
+                   │
+                   │
                    │
                    │
                    │
@@ -330,11 +372,11 @@
                    │                                                  v0.23.0
                    │
 
-                                  enter save · ←/→ switch step · esc back · q quit
+                                                      enter save · ←/→ switch step
+                                                                esc close · q quit
 
 
-
-=== shot 9: menu (100x40) ===
+=== shot 10: menu (100x40) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────
   Graph             Commit   Description                            Author         Date
   ────────────────────────────────────────────────────────────────────────────────────────────────

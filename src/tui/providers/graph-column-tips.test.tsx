@@ -187,15 +187,15 @@ test("each of Sonar's badges names itself, and below it says its rating, count a
   }
 });
 
-test("the … of counts that didn't fit lists them, as a +N does", async () => {
+test("the +N of counts that didn't fit shows them, as the branch badges' does", async () => {
   const { setup, hover } = await cells(
     CI_GRAPH_COLUMNS,
     badge({ failCount: 2, runningCount: 1, unknownCount: 3, passCount: 4 }),
-    // Room for one count and the …: the other three are under it.
-    6,
+    // Room for one count and the +N: the other three are in it.
+    10,
   );
   try {
-    const hidden = await hover(" …");
+    const hidden = await hover(" +3 ");
     expect(hidden).toContain(" 1 running   3 cancelled or skipped   4 passed ");
     expect(hidden).not.toContain("2 failed");
   } finally {

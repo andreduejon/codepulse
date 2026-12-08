@@ -8,7 +8,7 @@ import type { ToolCheck } from "../../../core/requirements";
 import type { SnykTool } from "../../../core/snyk/requirements";
 import type { SnykAdapters, SnykSettings } from "../../../core/snyk/service";
 import { testRender } from "../../../testing/render";
-import { eventually, settle, waitForFrame } from "../../../testing/wait";
+import { settle, waitForFrame } from "../../../testing/wait";
 import type { RepoSettings } from "../../app/repo-settings";
 import { GitContext } from "../../context/git";
 import { defaultPorts } from "../../context/ports";
@@ -16,6 +16,7 @@ import { ProvidersContext } from "../../context/providers";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { TOKEN_SETUP } from "../../providers/shared/menu-rows";
+import { SNYK_SETUP } from "../../providers/snyk/menu-items";
 import { HoverTipHost } from "../hover-tip";
 import MenuDialog from "./menu-dialog";
 
@@ -413,18 +414,18 @@ test("a value the Menu shows cut says all of itself under the mouse: a long toke
     expect(tooltipText(await waitForFrame(setup, "┌"))).toBe(`${command} ${TOKEN_SETUP.explanations.Command}`);
     const branchRow = row("feature/PLATFORM-1234");
     await setup.mockMouse.moveTo((lines[branchRow]?.indexOf("feature") ?? 0) + 1, branchRow);
-    // A name without spaces wraps where the line ends.
+    // A name without spaces wraps where the line ends, what the row is for below it.
     const branchTip = tooltipText(
       await waitForFrame(setup, frame => tooltipText(frame)?.includes("PLATFORM") ?? false),
     );
-    expect(branchTip?.replaceAll(" ", "")).toBe(branch);
-    // A value that fits says nothing more: no tooltip over its row.
+    expect(branchTip?.replaceAll(" ", "")).toBe(`${branch}${SNYK_SETUP.explanations["Branch #"]}`.replaceAll(" ", ""));
+    // A value that fits: what the row is for alone.
     const cacheRow = row("Cache count");
     await setup.mockMouse.moveTo((lines[cacheRow]?.indexOf("Cache") ?? 0) + 1, cacheRow);
-    await eventually(async () => {
-      await settle(setup);
-      expect(tooltipText(setup.captureCharFrame())).toBeNull();
-    });
+    const cacheTip = tooltipText(
+      await waitForFrame(setup, frame => tooltipText(frame)?.includes("stay cached") ?? false),
+    );
+    expect(cacheTip).toBe(SNYK_SETUP.explanations["Cache count"]);
   } finally {
     await setup.dispose();
     restore();

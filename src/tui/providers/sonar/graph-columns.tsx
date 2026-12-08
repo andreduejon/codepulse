@@ -14,6 +14,7 @@ import {
   type SonarAnalysis,
   type SonarCommitData,
   type SonarQueuedScan,
+  type SonarRating,
   type SonarRatingKind,
 } from "../../../core/sonar/types";
 import { useHoverTip } from "../../components/hover-tip";
@@ -78,6 +79,9 @@ export function qualityColumnWidth(badges: Iterable<GraphBadge>): number {
   return width + 2;
 }
 
+/** How much each rating matters where the chips don't all fit: E most. */
+const RATING_WEIGHT: Readonly<Record<SonarRating, number>> = { A: 1, B: 2, C: 3, D: 4, E: 5 };
+
 /** The badges' names in their tooltips. */
 const BADGE_NAMES: Record<SonarRatingKind, string> = {
   security: "Security",
@@ -102,6 +106,8 @@ export function qualityChips(theme: Theme, analysis: SonarAnalysis): StatusChip[
           : theme.backgroundElementActive,
     tip: "Gate",
     detail: gateDetail(analysis),
+    // A failed gate matters most. A passed one goes into the `+N` after the A ratings beside it.
+    weight: analysis.gate === "failed" ? 6 : analysis.gate === "passed" ? 1 : 0,
   };
   return [
     gate,
@@ -114,6 +120,8 @@ export function qualityChips(theme: Theme, analysis: SonarAnalysis): StatusChip[
         bg: rating ? ratingColor(theme, rating) : theme.backgroundElementActive,
         tip: BADGE_NAMES[kind],
         detail: ratingDetail(analysis, kind),
+        // Nothing open goes into the `+N` first, then the best ratings: E matters most.
+        weight: !rating || !count ? 0 : RATING_WEIGHT[rating],
       };
     }),
   ];

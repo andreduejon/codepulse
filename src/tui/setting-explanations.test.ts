@@ -14,7 +14,10 @@ const BANNER_TEXT_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
 const explanations = (): [string, string][] => [
   ...Object.entries(SETTING_EXPLANATIONS),
   ...builtInProviders.flatMap(({ module }) => [
-    [module.definition.displayName, providerExplanation(module.definition.displayName)] as [string, string],
+    [
+      module.definition.displayName,
+      providerExplanation(module.definition.displayName, module.setup?.shows ?? "results"),
+    ] as [string, string],
     ...Object.entries(module.setup?.explanations ?? {}).map(([label, text]): [string, string] => [
       `${module.definition.displayName} ${label}`,
       text,

@@ -13,10 +13,18 @@ import {
   untrack,
 } from "solid-js";
 import packageJson from "../../../package.json";
+import { type DashboardSettings, windowDaysLabel } from "../../core/dashboard-settings";
 import { type KnownRepoInfo, REPO_METADATA_MAX_LENGTH } from "../../core/settings/config";
 import type { SettingsSection } from "../../core/settings/provider-section";
-import { appNameSuggestions, groupSuggestions, type Suggestion } from "../../core/settings/suggestions";
+import {
+  appNameSuggestions,
+  groupSuggestions,
+  matchingSuggestions,
+  type Suggestion,
+} from "../../core/settings/suggestions";
+import { buildDashboardItems } from "../hooks/menu-dashboard-items";
 import type { SettingItem } from "../hooks/menu-items-types";
+import { useClipboard } from "../hooks/use-clipboard";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import type { ProviderSetup } from "../providers/module";
@@ -35,7 +43,7 @@ import { scheduleScrollIntoView, scrollElementIntoView, useScrollSchedule } from
 import { truncateCells } from "../utils/terminal-text";
 import { wrapWords } from "../utils/wrap-words";
 import { DropdownField } from "./dropdown-field";
-import { useHoverTip } from "./hover-tip";
+import { useBadgeTip, useHintTip, useHoverTip } from "./hover-tip";
 import { fitHints, KeyHint, KeyHintSeparator } from "./key-hint";
 import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
 import MessageBox from "./message-box";
@@ -49,11 +57,11 @@ export interface GuidedSetupValues {
   changed: Partial<RepositoryPreferences>;
   /** Each provider whose settings changed, by its id: its settings whole. */
   providers: Readonly<Record<string, SettingsSection>>;
-  /** The Dashboard turned on or off; undefined when it stays as it was. */
-  dashboardEnabled?: boolean;
+  /** The Dashboard's settings whole when its step changed them; undefined when they stay as they were. */
+  dashboard?: DashboardSettings;
 }
 
-/** A provider as the setup offers it: a switch in the Providers step, and a step of its own while it is on. */
+/** A provider as the setup offers it: a step of its own, Enabled first and its other rows while it is on. */
 export interface SetupProvider {
   /** Its id, its view's. */
   id: string;
@@ -64,18 +72,17 @@ export interface SetupProvider {
   rows: (settings: SettingsSection, update: (next: SettingsSection) => void) => SettingItem[];
   /** Which of its rows its step shows, and what they are for. */
   setup: ProviderSetup<SettingsSection>;
-  /** What other repositories have for a row, by its label in `setup`. */
-  suggestions: (label: string) => Suggestion[];
+  /** What other repositories have for a row, by its label in `setup`: those of `group` (this one's) first. */
+  suggestions: (label: string, group: string) => Suggestion[];
 }
 
 /** Another repository's settings as Copy from takes them, by its name as the project list shows it. */
 export interface CopySource {
   name: string;
-  /** Muted after its name in the list: its group. */
-  note: string;
+  /** Its group: the list's header it is under. */
   group?: string;
   preferences: RepositoryPreferences;
-  dashboardEnabled: boolean;
+  dashboard: DashboardSettings;
   /** Each provider's settings, by its id. */
   providers: Readonly<Record<string, SettingsSection>>;
 }
@@ -95,8 +102,8 @@ export interface GuidedSetupProps {
   views: readonly PreferenceChoice[];
   /** The providers, in the Menu's order. */
   providers: readonly SetupProvider[];
-  /** Whether the Dashboard is on now. */
-  dashboardEnabled: boolean;
+  /** The Dashboard's settings now. */
+  dashboard: DashboardSettings;
   /** The other repositories with settings, to copy from: all but their app name and their lists. */
   sources: readonly CopySource[];
   /** Opened by itself, on a repository codepulse has no settings for. */
@@ -107,16 +114,20 @@ export interface GuidedSetupProps {
   onClose: () => void;
 }
 
-/** A step: General (a word on codepulse, Copy from, the Menu's Repository tab), the themes, the providers turned on, one per provider on, then the Summary. */
+/**
+ * A step: General (a word on codepulse, Copy from, the Menu's Repository tab), the themes, the Dashboard and each
+ * provider as the Menu's Providers tab has them (Enabled first, the rest while on), the preferences, then the Summary.
+ */
 interface StepInfo {
   id: string;
   label: string;
   provider?: SetupProvider;
 }
 const FIXED_STEPS = {
-  general: { id: "general", label: "General" },
+  welcome: { id: "welcome", label: "Welcome" },
+  general: { id: "general", label: "Repository" },
   theme: { id: "theme", label: "Theme" },
-  providers: { id: "providers", label: "Providers" },
+  dashboard: { id: "dashboard", label: "Dashboard" },
   preferences: { id: "preferences", label: "Preferences" },
   save: { id: "save", label: "Summary" },
 } as const satisfies Record<string, StepInfo>;
@@ -137,6 +148,8 @@ type SetupRow =
       explanation: string;
       labelled?: boolean;
       mark?: () => boolean | null;
+      /** Enter copies it, as the Menu's (Origin, Path): read as it is now, the remote known after the setup opens. */
+      copyable?: () => boolean;
     }
   | {
       kind: "text";
@@ -155,6 +168,8 @@ type SetupRow =
       keepStart?: boolean;
       /** Opens on its list: it takes only what the list has (Copy from). */
       listFirst?: boolean;
+      /** Adds to a list (New job): the field stays open for the next one, as the Menu's. */
+      adds?: boolean;
     }
   /** A colour theme, shown as the cursor reaches it, picked with Enter. */
   | { kind: "theme"; id: string; label: string; accent?: string; explanation: string }
@@ -181,6 +196,11 @@ type SetupRow =
   /** An entry of a list (a Jenkins job): `f` forgets it. */
   | { kind: "entry"; label: string; value: () => string; forget: () => void; explanation: string };
 type FooterHint = { key: string; desc: string; rank: number; run?: () => void };
+/** The hints' width as the footer draws them, ` · ` between. */
+const hintsWidth = (hints: readonly FooterHint[]) =>
+  hints.reduce((sum, hint) => sum + hint.key.length + hint.desc.length, 0) + Math.max(0, hints.length - 1) * 3;
+/** The footer's lines: room for two always, so a step whose hints take two moves nothing. */
+const FOOTER_LINES = 2;
 type SelectableRow = Exclude<SetupRow, { kind: "header" } | { kind: "note" }>;
 
 /** The value column, right-aligned at the row's end. */
@@ -192,20 +212,29 @@ const ROW_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
 /** The banner's text: the banner less its frame, padding and indent, as the card's rows. */
 const BANNER_TEXT_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
 /**
- * Every step this tall, the tallest of the Repository's and the Preferences' rows and Save's usual list: the card and
- * the banner above it never move. What is longer (the themes, a provider's jobs, many changes) scrolls.
+ * Every step this tall, each provider's rows and Save's usual list: the card and the banner above it never move, and
+ * with the steps' band it fits 30 rows. What is longer (the themes, many changes) scrolls.
  */
-const STEP_HEIGHT = 12;
-/**
- * The steps' badges' room, the rows': the five steps with no provider on take two lines already, as one or more on do,
- * so neither line is ever empty and turning a provider on moves nothing.
- */
+const STEP_HEIGHT = 14;
+/** The steps' band's room, the rows': the badges, and an arrow at each end when they need more. */
 const BADGE_ROOM = LOGO_WIDTH - 1 - 2 - 8;
-/** General's opening: what codepulse does, and that nothing is written before the Summary. */
-const INTRODUCTION =
-  "codepulse shows this repository's Git graph with its builds, deployments and scans. These steps set it up, and nothing is written before the Summary.";
+/** An arrow at an end of the steps' band: ` ◂ `. */
+const ARROW_WIDTH = 3;
+/** The fewest letters of a name a badge cut at the band's edge shows: fewer, and it isn't drawn. */
+const MIN_BADGE_LETTERS = 3;
+/** Welcome's opening: what codepulse does and where its providers are set up, then that nothing is saved before the Summary. */
+const INTRODUCTION = [
+  "codepulse shows what is related to each commit: its builds, deployments and scans, next to the commit graph. They come from providers, each set up in a step of its own.",
+  "Each step can be skipped. Nothing is saved before Enter on the Summary.",
+];
+/** The Welcome step's header, over the introduction. */
+const WELCOME_TITLE = "Welcome";
 const COPY_EXPLANATION =
-  "Takes another repository's group, theme, preferences and sign-ins, never its app name or its lists.";
+  "Takes another repository's settings. Its app name, jobs, namespaces, projects and branches stay there.";
+/** After an entry Enter copied, a moment, as the Menu's. */
+const COPIED = " ✓ copied ";
+/** `↑↓ more`, the longest the marker under a step's list says. */
+const MORE_WIDTH = 7;
 /** The rows the logo needs above the banner: hidden below, as the cache screen's is. */
 const LOGO_MIN_HEIGHT = 38;
 
@@ -226,32 +255,30 @@ const named = (item: SettingItem, label: string) =>
 /** A row that adds to a list (New job): it holds nothing itself. */
 const adds = (item: SettingItem) => item.kind === "editable" && item.staySelectedOnSave === true;
 
-/** A provider's rows its step shows, from its Menu rows, under the step's headers. */
+/**
+ * A provider's rows its step shows: its Menu rows its setup names, a section at a time in the setup's order (signing in,
+ * its server and its list before what it keeps and fetches), each section's in the Menu's order, each with the label
+ * naming it, and whether its list is needed and empty.
+ */
 function providerItems(provider: SetupProvider, items: readonly SettingItem[]) {
   return provider.setup.sections.flatMap(section => {
-    const found = section.rows.flatMap(label =>
-      items.filter(item => named(item, label)).map(item => ({ item, key: label })),
-    );
-    return found.length > 0 ? [{ header: section.header, found }] : [];
+    const empty = emptyList(section, items);
+    return items.flatMap(item => {
+      const key = section.rows.find(label => named(item, label));
+      return key ? [{ item, key, empty }] : [];
+    });
   });
 }
 
-/** The steps' badges, a line at a time: as many as fit each line, whole, a column between them. */
-function badgeLines<Step extends { label: string }>(steps: readonly Step[]): Step[][] {
-  const lines: Step[][] = [];
-  let width = 0;
-  for (const info of steps) {
-    const own = info.label.length + 2;
-    const last = lines.at(-1);
-    if (last && width + 1 + own <= BADGE_ROOM) {
-      last.push(info);
-      width += 1 + own;
-    } else {
-      lines.push([info]);
-      width = own;
-    }
-  }
-  return lines;
+/** The text of `parts` from column `from` to `to`, each part keeping what it is. */
+function sliceParts<Part extends { text: string }>(parts: readonly Part[], from: number, to: number): Part[] {
+  let at = 0;
+  return parts.flatMap(part => {
+    const start = at;
+    at += part.text.length;
+    const text = part.text.slice(Math.max(0, from - start), Math.max(0, to - start));
+    return text ? [{ ...part, text }] : [];
+  });
 }
 
 /** A provider's values as Save compares them, by label, and each list's entries, by its header. */
@@ -278,6 +305,25 @@ function providerValues(provider: SetupProvider, settings: SettingsSection) {
   return { values, lists };
 }
 
+type SetupSection = ProviderSetup<SettingsSection>["sections"][number];
+/** A list a provider needs that has nothing in it yet (no job): its row to add one shows ✗. */
+function emptyList(section: SetupSection, items: readonly SettingItem[]): boolean {
+  const list = section.rows.find(label => label.endsWith("#"));
+  return !!list && !section.optional && !items.some(item => named(item, list));
+}
+/** What a needed list lacks, as its row to add one names it: `New job`, `a job`. */
+const aNew = (section: SetupSection) =>
+  (section.rows.find(label => label.startsWith("New ")) ?? section.header).replace(/^New /, "a ");
+/** A row a provider still needs, as a thing it lacks: `Username` is `a username`, `a job` stays. */
+const aNeed = (need: string) =>
+  /^an? /.test(need) ? need : `${/^[aeio]/i.test(need) ? "an" : "a"} ${need.toLowerCase()}`;
+/** What a provider still needs, as one phrase: `A username and a job`. */
+export function neededPhrase(needs: readonly string[]): string {
+  const phrases = needs.map(aNeed);
+  const text = phrases.length > 1 ? `${phrases.slice(0, -1).join(", ")} and ${phrases.at(-1)}` : (phrases[0] ?? "");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /**
  * What a provider turned on still needs before it can show anything, by the names its step shows: a value its row marks
  * ✗ (no server, a token's variable not set), a list with nothing in it. Nothing runs to know it.
@@ -295,8 +341,7 @@ function providerNeeds(provider: SetupProvider, settings: SettingsSection): stri
         if ((marked || fact) && "label" in item) needs.push(item.label);
       }
     }
-    const list = section.rows.find(label => label.endsWith("#"));
-    if (list && !items.some(item => named(item, list))) needs.push(section.header);
+    if (emptyList(section, items)) needs.push(aNew(section));
   }
   return needs;
 }
@@ -328,10 +373,29 @@ function copiedSettings(provider: SetupProvider, from: SettingsSection, into: Se
   return { ...next, enabled: from.enabled === true };
 }
 
+/** The repositories under their groups' names, this one's first, those without one last. No group anywhere: no headers. */
+function copyChoices(sources: readonly CopySource[], group: string): Suggestion[] {
+  const own = group.trim();
+  const groupOf = (source: CopySource) => source.group?.trim() || NO_GROUP;
+  // One group (or none): nothing to tell apart, no headers.
+  if (new Set(sources.map(groupOf)).size < 2) return sources.map(source => ({ value: source.name }));
+  const rank = (name: string) => (name === own ? 0 : name === NO_GROUP ? 2 : 1);
+  return [...sources]
+    .sort(
+      (a, b) =>
+        rank(groupOf(a)) - rank(groupOf(b)) || groupOf(a).localeCompare(groupOf(b)) || a.name.localeCompare(b.name),
+    )
+    .map(source => ({ value: source.name, group: groupOf(source) }));
+}
+/** The header of the repositories without a group, in Copy from's list. */
+const NO_GROUP = "No group";
+
 const ARROW = "  →  ";
-/** An address keeps its end (the job, the project), anything else its start. */
+/** An address too long goes without its scheme, then keeps its end (the job, the project), anything else its start. */
 const cut = (value: string, width: number) =>
-  value.includes("://") ? clipLeft(value, width) : truncateCells(value, width);
+  value.includes("://")
+    ? clipLeft(value.length > width ? value.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "") : value, width)
+    : truncateCells(value, width);
 /**
  * A change on one row: its label, then before → after, each cut only as far as the row needs, the shorter whole.
  * `cut` says whether anything was.
@@ -371,11 +435,16 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const dimensions = useTerminalDimensions();
   const renderer = useRenderer();
   const hoverTip = useHoverTip();
+  const badgeTip = useBadgeTip();
+  const hintTip = useHintTip();
   const scrollSchedule = useScrollSchedule();
+  const { copiedId: copiedLabel, copyToClipboard } = useClipboard();
 
-  const [step, setStep] = createSignal<string>(FIXED_STEPS.general.id);
+  const [step, setStep] = createSignal<string>(FIXED_STEPS.welcome.id);
   const [cursor, setCursor] = createSignal(0);
   const [editing, setEditing] = createSignal(false);
+  /** The edited field's list is open: ↑/↓ choose in it and Esc closes it, the footer says. */
+  const [listOpen, setListOpen] = createSignal(false);
   /** What the field being edited holds now: taken when it is left for another row or step, as the Menu's. */
   const [typed, setTyped] = createSignal("");
   /** Enter refused what the field holds: the banner says so until it changes. */
@@ -384,8 +453,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [saveFailed, setSaveFailed] = createSignal(false);
   /** Esc or q pressed once with changes made: the banner asks for it again, any other key forgets it. */
   const [leaving, setLeaving] = createSignal<"escape" | "q" | null>(null);
-  /** Whether the step's list goes on below what shows: "↓ more" says so. */
-  const [moreBelow, setMoreBelow] = createSignal(false);
+  /** The row under the mouse, lit as the selected one. */
   const [hovered, setHovered] = createSignal<SetupRow | null>(null);
   const [hoveredStep, setHoveredStep] = createSignal<string | null>(null);
   const [group, setGroup] = createSignal(props.saved.group ?? "");
@@ -404,7 +472,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const draftOf = (provider: SetupProvider) => drafts()[provider.id] ?? provider.settings;
   const setDraft = (provider: SetupProvider, next: SettingsSection) =>
     setDrafts(current => ({ ...current, [provider.id]: next }));
-  const openedDashboard = untrack(() => props.dashboardEnabled);
+  const openedDashboard = untrack(() => props.dashboard);
   const [dashboard, setDashboard] = createSignal(openedDashboard);
 
   /** The other repositories by name: Copy from takes one of them. */
@@ -414,11 +482,13 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** Another repository's settings taken over: its group, theme, preferences and providers, never its name or lists. */
   const copyFrom = (name: string) => {
     const source = sources.get(name.trim());
-    if (!source) return;
-    if (source.group) setGroup(source.group);
+    // The one already copied, left again: the changes since stay.
+    if (!source || source.name === copied()) return;
+    setGroup(source.group ?? "");
     const known = props.themes.some(theme => theme.id === source.preferences.theme);
     setPreferences(current => ({ ...source.preferences, theme: known ? source.preferences.theme : current.theme }));
-    setDashboard(source.dashboardEnabled);
+    // Its switch and time window: the Dashboard's mode is the footer's, as the Git view's are.
+    setDashboard({ ...dashboard(), enabled: source.dashboard.enabled, windowDays: source.dashboard.windowDays });
     for (const provider of props.providers) {
       const from = source.providers[provider.id];
       if (from) setDraft(provider, copiedSettings(provider, from, draftOf(provider)));
@@ -426,32 +496,42 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     setCopied(source.name);
   };
 
-  /** General: a word on what codepulse does, Copy from when another repository has settings, then the repository. */
-  const generalRows: SetupRow[] = [
-    { kind: "note", text: INTRODUCTION },
+  /** Welcome: a word on what codepulse does, Copy from under it when another repository has settings. */
+  const welcomeRows: SetupRow[] = [
+    { kind: "header", label: WELCOME_TITLE },
+    ...INTRODUCTION.map(text => ({ kind: "note" as const, text })),
     ...(props.sources.length > 0
       ? [
-          { kind: "header" as const, label: "Start from" },
           {
             kind: "text" as const,
             label: "Copy from",
-            placeholder: "Pick a repository…",
+            placeholder: "Select repository…",
             value: copied,
             set: copyFrom,
-            suggestions: () => props.sources.map(source => ({ value: source.name, note: source.note })),
+            suggestions: () => copyChoices(props.sources, group()),
             explanation: COPY_EXPLANATION,
             accepts: (name: string) => sources.has(name.trim()),
             listFirst: true,
           },
         ]
       : []),
-    { kind: "header", label: "Repository" },
+  ];
+  /** Welcome's banner after a pick from Copy from. */
+  const copiedExplanation = "Its settings fill the next steps. Each can still be changed.";
+  /** Welcome's banner, until Copy from opens: a greeting, the first time, or what the steps hold. */
+  const welcomeExplanation = props.firstRun
+    ? "This repository is new to codepulse. Its settings follow, a step at a time."
+    : "This repository's settings, a step at a time. The Menu holds the same ones.";
+
+  /** General: the repository, its group and its app name. */
+  const generalRows: SetupRow[] = [
     {
       kind: "info",
       label: "Origin",
-      value: () => props.remoteUrl || "(none)",
+      value: () => props.remoteUrl || "none",
       explanation: SETTING_EXPLANATIONS.origin,
       labelled: true,
+      copyable: () => !!props.remoteUrl,
     },
     {
       kind: "info",
@@ -459,6 +539,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       value: () => props.repoPath,
       explanation: SETTING_EXPLANATIONS.path,
       labelled: true,
+      copyable: () => true,
     },
     {
       kind: "text",
@@ -482,30 +563,36 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     },
   ];
 
-  /** The Menu's Providers tab, its switches: each provider, then the Dashboard. The badge names the providers. */
-  const providersRows: SetupRow[] = [
-    ...props.providers.map(
-      (provider): SetupRow => ({
-        kind: "toggle",
-        label: provider.name,
-        value: () => draftOf(provider).enabled === true,
-        set: enabled => setDraft(provider, { ...draftOf(provider), enabled }),
-        explanation: providerExplanation(provider.name),
-      }),
-    ),
-    { kind: "header", label: "Dashboard" },
-    {
-      kind: "toggle",
-      label: "Enabled",
-      title: "Dashboard",
-      value: dashboard,
-      set: setDashboard,
-      explanation: SETTING_EXPLANATIONS.dashboard,
-    },
-  ];
+  /** The Dashboard's step, its part of the Menu's Providers tab on a draft: Enabled, then its time window while on. */
+  const dashboardRows = (): SetupRow[] =>
+    buildDashboardItems(dashboard(), setDashboard).flatMap((item): SetupRow[] =>
+      item.kind === "toggle"
+        ? [
+            {
+              kind: "toggle",
+              label: item.label,
+              title: "Dashboard",
+              value: item.get,
+              set: item.set,
+              explanation: item.explanation ?? "",
+            },
+          ]
+        : item.kind === "cycle"
+          ? [
+              {
+                kind: "cycle",
+                label: item.label,
+                options: item.options,
+                value: item.get,
+                set: item.set,
+                explanation: item.explanation ?? "",
+              },
+            ]
+          : [],
+    );
 
   /** A provider's Menu row as the setup's: its explanation, and what other repositories have for it. */
-  const providerRow = (provider: SetupProvider, item: SettingItem, key: string): SetupRow[] => {
+  const providerRow = (provider: SetupProvider, item: SettingItem, key: string, emptyNeeded: boolean): SetupRow[] => {
     const explanation = provider.setup.explanations[key] ?? "";
     switch (item.kind) {
       case "editable":
@@ -516,17 +603,29 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             placeholder: item.placeholder ?? "",
             value: item.get,
             set: item.set,
-            suggestions: () => provider.suggestions(key),
+            suggestions: () => provider.suggestions(key, group().trim()),
             explanation,
             accepts: item.isDraftValid,
-            mark: item.showValidity === false ? undefined : item.valid,
+            // The row adding to a list the provider needs shows ✗ while that list is empty, as the badge does.
+            mark: adds(item) && emptyNeeded ? () => false : item.showValidity === false ? undefined : item.valid,
+            adds: adds(item),
             keepStart: item.keepStart,
           },
         ];
       case "toggle":
-        return [
-          { kind: "toggle", label: item.label, value: item.get, set: item.set, explanation, disabled: item.disabled },
-        ];
+        // A switch that can't change here (GitHub's Allow host on github.com) has nothing to set up.
+        return item.disabled?.()
+          ? []
+          : [
+              {
+                kind: "toggle",
+                label: item.label,
+                value: item.get,
+                set: item.set,
+                explanation,
+                disabled: item.disabled,
+              },
+            ];
       case "cycle":
         return [
           { kind: "cycle", label: item.label, options: item.options, value: item.get, set: item.set, explanation },
@@ -541,21 +640,33 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         return [];
     }
   };
-  /** A provider's step: its Menu rows on its draft, those its setup names, under its headers. */
-  const providerRows = (provider: SetupProvider): SetupRow[] =>
-    providerItems(
-      provider,
-      provider.rows(draftOf(provider), next => setDraft(provider, next)),
-    ).flatMap(({ header, found }): SetupRow[] => [
-      { kind: "header", label: header },
-      ...found.flatMap(({ item, key }) => providerRow(provider, item, key)),
-    ]);
+  /**
+   * A provider's step, as its part of the Menu's Providers tab: Enabled, then while it is on its Menu rows on its
+   * draft, those its setup names, a section at a time, what it needs first.
+   */
+  const providerRows = (provider: SetupProvider): SetupRow[] => [
+    {
+      kind: "toggle",
+      label: "Enabled",
+      title: provider.name,
+      value: () => draftOf(provider).enabled === true,
+      set: enabled => setDraft(provider, { ...draftOf(provider), enabled }),
+      explanation: providerExplanation(provider.name, provider.setup.shows),
+    },
+    ...(draftOf(provider).enabled === true
+      ? providerItems(
+          provider,
+          provider.rows(draftOf(provider), next => setDraft(provider, next)),
+        ).flatMap(({ item, key, empty }) => providerRow(provider, item, key, empty))
+      : []),
+  ];
 
   /** The themes and the views on in the draft, by name: what the rows offer and the changes show. */
   const choices = createMemo<PreferenceChoices>(() => ({
     themes: props.themes,
     startViews: props.views.filter(
-      view => view.id === "git" || (view.id === "dashboard" ? dashboard() : drafts()[view.id]?.enabled === true),
+      view =>
+        view.id === "git" || (view.id === "dashboard" ? dashboard().enabled : drafts()[view.id]?.enabled === true),
     ),
   }));
   /** As the setup opened: what Save's list shows before each change. */
@@ -598,34 +709,30 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     ...(custom.length > 0 ? [{ kind: "header" as const, label: "Custom" }, ...custom.map(themeRow)] : []),
   ];
 
-  /** Each provider's step, made once: the list shows those on. */
-  const providerSteps = new Map(
-    props.providers.map(provider => [provider.id, { id: `provider:${provider.id}`, label: provider.name, provider }]),
-  );
-  const steps = createMemo((): StepInfo[] => [
+  /** Every step, the same however many providers are on: the badges never move. */
+  const allSteps: readonly StepInfo[] = [
+    FIXED_STEPS.welcome,
     FIXED_STEPS.general,
     FIXED_STEPS.theme,
-    FIXED_STEPS.providers,
-    ...props.providers.flatMap(provider => {
-      const own = providerSteps.get(provider.id);
-      // A provider with no rows of its own has its switch only.
-      return own && draftOf(provider).enabled === true && provider.setup.sections.length > 0 ? [own] : [];
-    }),
+    FIXED_STEPS.dashboard,
+    ...props.providers.map(provider => ({ id: `provider:${provider.id}`, label: provider.name, provider })),
     FIXED_STEPS.preferences,
     FIXED_STEPS.save,
-  ]);
-  const current = (): StepInfo => steps().find(info => info.id === step()) ?? FIXED_STEPS.general;
+  ];
+  const current = (): StepInfo => allSteps.find(info => info.id === step()) ?? FIXED_STEPS.welcome;
 
   const rows = createMemo((): SetupRow[] => {
     const info = current();
     if (info.provider) return providerRows(info.provider);
     switch (info.id) {
+      case FIXED_STEPS.welcome.id:
+        return welcomeRows;
       case FIXED_STEPS.general.id:
         return generalRows;
       case FIXED_STEPS.theme.id:
         return themeRows;
-      case FIXED_STEPS.providers.id:
-        return providersRows;
+      case FIXED_STEPS.dashboard.id:
+        return dashboardRows();
       case FIXED_STEPS.preferences.id:
         return preferenceRows();
       default:
@@ -641,34 +748,45 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** What Save changes: each value that differs from what this repository has, as before → after. */
   const changes = createMemo(() => {
     const after = preferences();
+    const preference = (definition: (typeof REPOSITORY_PREFERENCES)[number]) => ({
+      label: definition.label,
+      before: showPreference(definition, opened, openedChoices),
+      after: showPreference(definition, after, choices()),
+    });
+    // In the steps' order: General, Theme, the Dashboard, each provider, Preferences.
+    const isTheme = (definition: (typeof REPOSITORY_PREFERENCES)[number]) => definition.kind === "theme";
     const all = [
       { label: "Group", before: props.saved.group?.trim() || "none", after: group().trim() || "none" },
       { label: "App name", before: props.saved.appName?.trim() || "none", after: appName().trim() || "none" },
-      { label: "Dashboard", before: onOff(openedDashboard), after: onOff(dashboard()) },
+      ...REPOSITORY_PREFERENCES.filter(isTheme).map(preference),
+      { label: "Dashboard", before: onOff(openedDashboard.enabled), after: onOff(dashboard().enabled) },
+      {
+        label: "Dashboard Time window",
+        before: windowDaysLabel(openedDashboard.windowDays),
+        after: windowDaysLabel(dashboard().windowDays),
+      },
       ...props.providers.flatMap(provider => {
         const before = original[provider.id] ?? provider.settings;
         const now = draftOf(provider);
         const own = [
           { label: provider.name, before: onOff(before.enabled === true), after: onOff(now.enabled === true) },
         ];
-        // Off too: Save writes its settings whole, as the Menu keeps them.
+        // Off too: Save writes its settings whole, as the Menu keeps them. Its rows say it stays off (copied from
+        // another repository), so none reads as if it is used.
+        const name = now.enabled === true ? provider.name : `${provider.name} (off)`;
         const was = providerValues(provider, before);
         const is = providerValues(provider, now);
         for (const [label, value] of is.values)
-          own.push({ label: `${provider.name} ${label}`, before: was.values.get(label) ?? "none", after: value });
+          own.push({ label: `${name} ${label}`, before: was.values.get(label) ?? "none", after: value });
         for (const [header, entries] of is.lists) {
           const earlier = was.lists.get(header) ?? [];
-          const label = `${provider.name} ${header}`;
+          const label = `${name} ${header}`;
           for (const entry of earlier) if (!entries.includes(entry)) own.push({ label, before: entry, after: "none" });
           for (const entry of entries) if (!earlier.includes(entry)) own.push({ label, before: "none", after: entry });
         }
         return own;
       }),
-      ...REPOSITORY_PREFERENCES.map(definition => ({
-        label: definition.label,
-        before: showPreference(definition, opened, openedChoices),
-        after: showPreference(definition, after, choices()),
-      })),
+      ...REPOSITORY_PREFERENCES.filter(definition => !isTheme(definition)).map(preference),
     ];
     return all.filter(change => change.before !== change.after);
   });
@@ -683,13 +801,35 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   );
 
   let stepList: ScrollBoxRenderable | undefined;
-  // Before each paint: whether the step's list goes on below (a scroll has no event of its own to follow).
-  const measureMore = async () => {
-    if (!stepList || stepList.isDestroyed) return;
-    setMoreBelow(stepList.scrollHeight - stepList.scrollTop - stepList.viewport.height > 0.5);
+  /** How far the list is scrolled: told at once as it scrolls. */
+  const [scrolled, setScrolled] = createSignal(0);
+  const attachStepList = (box: ScrollBoxRenderable) => {
+    stepList = box;
+    const follow = () => setScrolled(box.scrollTop);
+    box.verticalScrollBar.on("change", follow);
+    // A list grown shorter takes the scroll back with it.
+    box.content.on("resize", follow);
   };
-  renderer.setFrameCallback(measureMore);
-  onCleanup(() => renderer.removeFrameCallback(measureMore));
+  /**
+   * The lines the step's list takes, counted from its rows as they draw (a header with a line above it, a note's
+   * wrapped lines): the more marker knows in the frame a step changes in, without waiting for a layout.
+   */
+  const listHeight = createMemo(() => {
+    const all = rows();
+    let lines = all.reduce((sum, row, at) => {
+      if (row.kind === "header") return sum + (at === 0 ? 1 : 2);
+      if (row.kind !== "note") return sum + 1;
+      const next = all[at + 1];
+      return sum + wrapWords(row.text, ROW_WIDTH).length + (next && next.kind !== "header" ? 1 : 0);
+    }, 0);
+    if (step() === FIXED_STEPS.save.id) {
+      const needed = needs().length;
+      lines += (needed > 0 ? 1 + needed + 2 : 1) + Math.max(1, changes().length);
+    }
+    return lines;
+  });
+  const moreAbove = () => scrolled() > 0.5;
+  const moreBelow = () => listHeight() - scrolled() > STEP_HEIGHT + 0.5;
   const rowRefs = new WeakMap<SetupRow, Renderable>();
   /** A field being left for another row or step: what it holds is taken, as the Menu's tab does, when it can be. */
   const leaveField = () => {
@@ -704,9 +844,12 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     setSaveFailed(false);
     setStep(next);
     if (stepList) stepList.scrollTop = 0;
-    // The themes open on the one picked.
+    setScrolled(0);
+    // The themes open on the one picked, any other step on its first row that changes something (General's Group,
+    // not its Origin, which only copies).
     const picked = selectable().findIndex(row => row.kind === "theme" && row.id === preferences().theme);
-    setCursor(Math.max(0, picked));
+    const first = selectable().findIndex(row => row.kind !== "info");
+    setCursor(Math.max(0, picked >= 0 ? picked : first));
   };
 
   // The app in the theme under the cursor while the themes are open, else in the one picked. Closing, the setup puts
@@ -717,19 +860,22 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   });
   onCleanup(() => props.previewTheme?.(opened.theme));
 
-  // The row with the keyboard in view: the themes, a provider's long list.
+  // The row with the keyboard in view: the themes, a provider's long list. Only as the cursor or the step moves: rows
+  // built again for a changed value are new, not laid out yet, and would read as at the top.
+  let scrolledTo = "";
   createEffect(() => {
     const row = selected();
     if (!row) return;
+    const where = `${step()} ${cursor()}`;
+    if (where === scrolledTo) return;
+    scrolledTo = where;
     scheduleScrollIntoView(scrollSchedule, () => {
       const el = rowRefs.get(row);
       return !!stepList && !!el && scrollElementIntoView(stepList, el);
     });
   });
   const moveStep = (by: number) => {
-    const all = steps();
-    const at = all.findIndex(info => info.id === step()) + by;
-    const next = all[at];
+    const next = allSteps[allSteps.findIndex(info => info.id === step()) + by];
     if (next) goTo(next.id);
   };
   const save = () => {
@@ -751,12 +897,15 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       preferences: after,
       changed,
       providers,
-      dashboardEnabled: dashboard() === openedDashboard ? undefined : dashboard(),
+      dashboard: dashboard() === openedDashboard ? undefined : dashboard(),
     });
     setSaveFailed(!written);
   };
 
-  /** Enter on a row: a value opens its field, a theme is picked, a value cycles, a switch flips. Information stays. */
+  /**
+   * Enter on a row: a value opens its field, a theme is picked, a value cycles, a switch flips, a list's entry is copied
+   * (to add again changed, as New job takes it). Information stays.
+   */
   const activate = (row: SelectableRow | undefined) => {
     if (!row) return;
     if (row.kind === "text") {
@@ -766,12 +915,21 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     } else if (row.kind === "theme") prefer("theme", row.id);
     else if (row.kind === "cycle" && !isFixed(row)) row.set(nextOption(row.options, row.value()));
     else if (row.kind === "toggle" && !row.disabled?.()) row.set(!row.value());
+    else if (row.kind === "entry" || (row.kind === "info" && row.copyable?.())) copyToClipboard(row.value(), row.label);
   };
-  /** `f` on a list's entry: it leaves the list, the cursor stays where it was. */
+  /** `f` on a list's entry: it leaves the list, the next entry takes its place, after the last the row before it. */
   const forget = (row: SelectableRow | undefined) => {
     if (row?.kind !== "entry") return;
+    const at = cursor();
     row.forget();
-    setCursor(at => Math.min(at, Math.max(0, selectable().length - 1)));
+    setCursor(selectable()[at]?.kind === "entry" ? at : Math.max(0, at - 1));
+  };
+
+  /** Esc or q, pressed or clicked: with changes made, the first asks for a second, so nothing typed in is lost by habit. */
+  const leave = (key: "escape" | "q") => {
+    if (changes().length > 0 && leaving() !== key) setLeaving(key);
+    else if (key === "q") renderer.destroy();
+    else props.onClose();
   };
 
   // While a value is edited, its field has the keys (it is newer, and modal).
@@ -785,14 +943,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     // j and k as ↓ and ↑, as on the project list: a field being edited types them.
     const down = name === "down" || (name === "j" && !editing());
     const up = name === "up" || (name === "k" && !editing());
-    const leave = name === "escape" || (name === "q" && !editing());
-    if (!leave) setLeaving(null);
-    if (leave) {
+    const isLeave = name === "escape" || (name === "q" && !editing());
+    if (!isLeave) setLeaving(null);
+    if (isLeave) {
       own();
-      // With changes made, the first Esc or q asks for a second: nothing typed in is lost by habit.
-      if (changes().length > 0 && leaving() !== name) setLeaving(name === "q" ? "q" : "escape");
-      else if (name === "q") renderer.destroy();
-      else props.onClose();
+      leave(name === "q" ? "q" : "escape");
     } else if (name === "f" && !editing() && selected()?.kind === "entry") {
       own();
       forget(selected());
@@ -820,45 +975,83 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
   /** The banner above the card: what the row with the keyboard is for, or what Save does. */
   const saveExplanation = props.firstRun
-    ? "Enter writes these changes. Until then, this setup opens with this repository."
-    : "Enter writes these changes. Esc leaves without saving.";
+    ? "Enter saves these changes. Until then, this setup opens each time this repository does."
+    : "Enter saves these changes. Esc closes the setup without them.";
+  /** Something still needed: what saving it as it is means. */
+  const neededExplanation =
+    "Enter saves these changes. A provider under Still needed shows nothing until it has what is listed.";
+  /** Nothing changed: the first time, Save still writes the defaults, and the setup doesn't open again. */
+  const unchangedExplanation = props.firstRun
+    ? "Nothing changed. Enter saves the defaults, and this setup doesn't open again."
+    : "Nothing changed. Esc closes the setup.";
   const failedExplanation = "The settings file couldn't be written. Nothing is saved yet. Enter tries again.";
   const leaveExplanation = (key: "Esc" | "q") =>
-    `${key} again ${key === "q" ? "quits" : "leaves"} without these changes. Enter on the Summary writes them.`;
+    `${key} again ${key === "q" ? "quits codepulse" : "closes the setup"} without these changes. Enter on the Summary saves them.`;
   /** The banner's text lines: as many as the longest explanation takes, so the card under it never moves. */
   const bannerLines = Math.max(
     ...[
-      ...[...generalRows, ...themeRows, ...providersRows, ...untrack(preferenceRows)].map(row =>
+      ...[...welcomeRows, ...generalRows, ...themeRows, ...untrack(preferenceRows)].map(row =>
         row.kind === "header" || row.kind === "note" ? "" : row.explanation,
       ),
-      ...props.providers.flatMap(provider => Object.values(provider.setup.explanations)),
+      SETTING_EXPLANATIONS.dashboard,
+      SETTING_EXPLANATIONS.dashboardWindow,
+      ...props.providers.flatMap(provider => [
+        providerExplanation(provider.name, provider.setup.shows),
+        ...Object.values(provider.setup.explanations),
+      ]),
+      welcomeExplanation,
+      copiedExplanation,
       saveExplanation,
+      neededExplanation,
+      unchangedExplanation,
       failedExplanation,
       leaveExplanation("Esc"),
       COPY_EXPLANATION,
     ].map(text => wrapWords(text, BANNER_TEXT_WIDTH).length),
   );
+  /** Why a field refused what it holds: Copy from takes only its list's, a list's new entry no entry it has. */
+  const refusal = (row: SelectableRow): string => {
+    if (row.kind !== "text") return row.explanation;
+    if (row.listFirst) return `${row.label} takes only a repository in its list.`;
+    const value = typed().trim();
+    const listed = selectable().some(other => other.kind === "entry" && other.value() === value);
+    return value && listed ? "Already in the list." : row.explanation;
+  };
   const banner = (): { kind: "info" | "error" | "warning"; title: string; message: string } => {
     const row = selected();
     const away = leaving();
     const [kind, title, explanation]: ["info" | "error" | "warning", string, string] = away
       ? [
           "warning",
-          away === "q" ? "Quit without saving?" : "Leave without saving?",
+          away === "q" ? "Quit without saving?" : "Close without saving?",
           leaveExplanation(away === "q" ? "q" : "Esc"),
         ]
-      : step() !== FIXED_STEPS.save.id && row
-        ? editing() && refused()
-          ? // Why Enter did nothing: what the field is for says what it takes.
-            ["error", `${row.label} can't take this value`, row.explanation]
-          : [
-              "info",
-              row.kind === "theme" ? "Colour theme" : row.kind === "toggle" && row.title ? row.title : row.label,
-              row.explanation,
-            ]
-        : saveFailed()
-          ? ["error", FIXED_STEPS.save.label, failedExplanation]
-          : ["info", FIXED_STEPS.save.label, saveExplanation];
+      : row && editing() && refused()
+        ? // Why Enter did nothing: the reason where it is known, else what the field is for says what it takes.
+          ["error", `${row.label} can't take this value`, refusal(row)]
+        : step() === FIXED_STEPS.welcome.id && !editing()
+          ? // A welcome, until Copy from opens: then what it takes.
+            copied()
+            ? // After a pick, what it did.
+              ["info", `Copied from ${copied()}`, copiedExplanation]
+            : ["info", props.firstRun ? "New repository" : "Guided setup", welcomeExplanation]
+          : step() !== FIXED_STEPS.save.id && row
+            ? [
+                "info",
+                row.kind === "theme" ? "Colour theme" : row.kind === "toggle" && row.title ? row.title : row.label,
+                row.explanation,
+              ]
+            : saveFailed()
+              ? ["error", FIXED_STEPS.save.label, failedExplanation]
+              : [
+                  "info",
+                  FIXED_STEPS.save.label,
+                  changes().length === 0
+                    ? unchangedExplanation
+                    : needs().length > 0
+                      ? neededExplanation
+                      : saveExplanation,
+                ];
     const lines = wrapWords(explanation, BANNER_TEXT_WIDTH);
     // A blank line is a space: an empty one takes no room.
     return {
@@ -869,57 +1062,92 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   };
 
   /** As the Menu's: what Enter does first, then switching steps and moving, then leaving. The least needed go first. */
-  const footer = (): FooterHint[] => {
+  const footer = (): { action: FooterHint[]; rest: FooterHint[]; widest: FooterHint[] } => {
     if (editing()) {
       const row = selected();
-      const listed = row?.kind === "text" && row.suggestions().length > 0;
-      return [
-        { key: "enter", desc: " confirm", rank: 1 },
-        ...(listed ? [{ key: "↓", desc: " suggestions", rank: 2 }] : []),
-        { key: "esc", desc: " cancel", rank: 1 },
-      ];
+      // What its list offers: not what it would refuse (a job already listed), as the list leaves it out, and only what
+      // holds the text typed since it opened, as the list narrows.
+      const listed =
+        row?.kind === "text" &&
+        matchingSuggestions(
+          row.suggestions().filter(suggestion => !row.accepts || row.accepts(suggestion.value)),
+          typed() === row.value() ? "" : typed(),
+        ).length > 0;
+      // As the list is: open, ↑/↓ choose in it and Esc closes it; closed, ↓ opens it and Esc leaves the field.
+      return {
+        action: [],
+        widest: [],
+        rest: listOpen()
+          ? [
+              { key: "enter", desc: " confirm", rank: 1 },
+              { key: "↑/↓", desc: " navigate", rank: 1 },
+              { key: "esc", desc: " close list", rank: 1 },
+            ]
+          : [
+              { key: "enter", desc: " confirm", rank: 1 },
+              ...(listed ? [{ key: "↓", desc: " open list", rank: 2 }] : []),
+              // A list's field, open again after an entry: Esc keeps what was added, so it is done, not cancelling.
+              { key: "esc", desc: row?.kind === "text" && row.adds ? " done" : " cancel", rank: 1 },
+            ],
+      };
     }
     const switching = { key: "←/→", desc: " switch step", rank: 2 };
-    const navigate = { key: "↑/↓", desc: " navigate", rank: 2 };
-    const back = { key: "esc", desc: " back", rank: 1, run: props.onClose };
-    // As the project list and the cache screen: nothing is written. The first to go where the room is short.
-    const quit = { key: "q", desc: " quit", rank: 3, run: () => renderer.destroy() };
-    if (step() === FIXED_STEPS.save.id)
-      return [{ key: "enter", desc: " save", rank: 1, run: save }, switching, back, quit];
+    const navigate = { key: "↑/↓", desc: " navigate", rank: 1 };
+    // As the Menu's: Esc closes. Pressed or clicked, the same question with changes made.
+    const close = { key: "esc", desc: " close", rank: 1, run: () => leave("escape") };
+    // As the project list and the cache screen: the app can always be left.
+    const quit = { key: "q", desc: " quit", rank: 1, run: () => leave("q") };
+    if (step() === FIXED_STEPS.save.id) {
+      // ↑/↓ scroll the Summary when it is longer than the step.
+      const scroll = moreAbove() || moreBelow() ? [{ key: "↑/↓", desc: " scroll", rank: 1 }] : [];
+      const action = [{ key: "enter", desc: " save", rank: 1, run: save }];
+      return { action, widest: action, rest: [switching, ...scroll, close, quit] };
+    }
     const enterOf = (row: SelectableRow | undefined): FooterHint[] =>
       row?.kind === "text"
-        ? [{ key: "enter", desc: " edit", rank: 1, run: () => activate(row) }]
-        : (row?.kind === "cycle" && !isFixed(row)) || (row?.kind === "toggle" && !row.disabled?.())
-          ? [{ key: "enter", desc: " change", rank: 1, run: () => activate(row) }]
-          : row?.kind === "theme"
-            ? [{ key: "enter", desc: " pick", rank: 1, run: () => activate(row) }]
-            : row?.kind === "entry"
-              ? [{ key: "f", desc: " forget", rank: 1, run: () => forget(row) }]
-              : [];
-    // The rest fits beside the step's widest action, so moving between its rows changes only the action.
-    const rest = [switching, navigate, back, quit];
-    const width = (hints: FooterHint[]) => hints.reduce((sum, hint) => sum + hint.key.length + hint.desc.length, 0);
+        ? // A field that takes only what its list has (Copy from) selects, as the theme dialog does.
+          [{ key: "enter", desc: row.listFirst ? " select" : " edit", rank: 1, run: () => activate(row) }]
+        : // As the Menu's footer says them.
+          row?.kind === "cycle" && !isFixed(row)
+          ? [{ key: "enter", desc: " cycle", rank: 1, run: () => activate(row) }]
+          : row?.kind === "toggle" && !row.disabled?.()
+            ? [{ key: "enter", desc: " toggle", rank: 1, run: () => activate(row) }]
+            : row?.kind === "theme"
+              ? [{ key: "enter", desc: " select", rank: 1, run: () => activate(row) }]
+              : row?.kind === "info" && row.copyable?.()
+                ? [{ key: "enter", desc: " copy", rank: 1, run: () => activate(row) }]
+                : row?.kind === "entry"
+                  ? [
+                      { key: "enter", desc: " copy", rank: 1, run: () => activate(row) },
+                      { key: "f", desc: " forget", rank: 1, run: () => forget(row) },
+                    ]
+                  : [];
+    // The same on every row and step: only the action before them changes, on its left.
     const widest = selectable()
       .map(enterOf)
-      .reduce((most, hints) => (width(hints) > width(most) ? hints : most), []);
-    const kept = new Set(fitHints([...widest, ...rest], LOGO_WIDTH));
-    return [...enterOf(selected()), ...rest.filter(hint => kept.has(hint))];
+      .reduce((most, hints) => (hintsWidth(hints) > hintsWidth(most) ? hints : most), []);
+    // ↑/↓ only where there is another row to move to (not on Welcome with Copy from alone, or a provider turned off).
+    const moves = selectable().length > 1 || moreAbove() || moreBelow() ? [navigate] : [];
+    return { action: enterOf(selected()), widest, rest: [switching, ...moves, close, quit] };
+  };
+  /**
+   * The footer's lines, never wider than the card: one when the step's widest action and the rest fit it, else what
+   * Enter does with switching steps and moving, then leaving under them. Decided for the step, so moving between its
+   * rows changes only the action.
+   */
+  const footerLines = (): FooterHint[][] => {
+    const { action, rest, widest } = footer();
+    const fit = (hints: FooterHint[]) => {
+      const kept = new Set(fitHints(hints, LOGO_WIDTH));
+      return hints.filter(hint => kept.has(hint));
+    };
+    // A field's hints are its own, on one line while they fit. A step's leave on the second line on every step (the
+    // Summary's too), so esc and q stay where they were.
+    if (editing() && hintsWidth([...widest, ...rest]) <= LOGO_WIDTH) return [fit([...action, ...rest])];
+    const leaving = rest.filter(hint => hint.key === "esc" || hint.key === "q");
+    return [fit([...action, ...rest.filter(hint => !leaving.includes(hint))]), fit(leaving)];
   };
 
-  /** The steps' badges, wrapped: every step shows. */
-  const stepLines = createMemo(() => badgeLines(steps()));
-  /** The lines the badges take with every provider on, an empty one between each: kept, so the card doesn't move. */
-  const badgeHeight =
-    2 *
-      badgeLines([
-        FIXED_STEPS.general,
-        FIXED_STEPS.theme,
-        FIXED_STEPS.providers,
-        ...props.providers.map(provider => ({ label: provider.name })),
-        FIXED_STEPS.preferences,
-        FIXED_STEPS.save,
-      ]).length -
-    1;
   /** Whether a step's rows have a ✓ or ✗ column, as the Menu's provider rows have. */
   const marked = () => current().provider !== undefined;
 
@@ -960,7 +1188,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     </text>
   );
 
-  const renderRow = (row: SetupRow, first: boolean) => {
+  const renderRow = (row: SetupRow, first: boolean, next: SetupRow | undefined) => {
     if (row.kind === "note")
       return (
         <box flexDirection="column" paddingX={4}>
@@ -971,6 +1199,10 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
               </text>
             )}
           </For>
+          {/* A line between it and a row: a header brings its own. */}
+          <Show when={next && next.kind !== "header"}>
+            <box height={1} />
+          </Show>
         </box>
       );
     if (row.kind === "header")
@@ -1052,22 +1284,52 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
               columns(
                 info().label,
                 labelColor,
-                valueText(info().value, () => t().foregroundMuted),
+                // As the Menu's: ✓ copied in its place a moment after Enter.
+                <Show
+                  when={copiedLabel() === info().label}
+                  fallback={valueText(info().value, () => t().foregroundMuted)}
+                >
+                  <text selectable={false} wrapMode="none" bg={t().primary} fg={t().background}>
+                    {COPIED}
+                  </text>
+                </Show>,
                 info().mark,
               )
             }
           </Match>
           <Match when={row.kind === "entry" && row}>
-            {entry => (
-              <text selectable={false} flexGrow={1} wrapMode="none" fg={isSelected() ? t().accent : t().foreground}>
-                {`· ${clipLeft(entry().value(), ROW_WIDTH - 2)}`}
-              </text>
-            )}
+            {entry => {
+              // As the Menu's: ✓ copied at its end a moment, the value cut to make room.
+              const copied = () => copiedLabel() === entry().label;
+              return (
+                <>
+                  <text
+                    selectable={false}
+                    flexGrow={1}
+                    flexShrink={1}
+                    wrapMode="none"
+                    fg={isSelected() ? t().accent : t().foreground}
+                  >
+                    {`· ${clipLeft(entry().value(), ROW_WIDTH - 2 - (copied() ? COPIED.length : 0))}`}
+                  </text>
+                  <Show when={copied()}>
+                    <text selectable={false} flexShrink={0} wrapMode="none" bg={t().primary} fg={t().background}>
+                      {COPIED}
+                    </text>
+                  </Show>
+                </>
+              );
+            }}
           </Match>
           <Match when={edited() && row.kind === "text" && row}>
             {field => {
               // Worked out once as the field opens, not at each key typed.
-              const offered = createMemo(() => field().suggestions());
+              // What it would refuse (a job already listed) isn't offered.
+              const offered = createMemo(() => {
+                const { accepts } = field();
+                const all = field().suggestions();
+                return accepts ? all.filter(suggestion => accepts(suggestion.value)) : all;
+              });
               return (
                 <>
                   <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().accent}>
@@ -1078,17 +1340,39 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                     placeholder={field().placeholder}
                     maxLength={field().maxLength}
                     width={valueRoom()}
+                    // Wider than the field only as a value needs, at most to the label's column: a job's address.
+                    listRoom={ROW_WIDTH - (marked() ? MARK_WIDTH : 0) - 2}
                     suggestions={offered()}
                     listFirst={field().listFirst}
+                    // Over the ✓ or ✗ column too, and above the field when it would run past the step.
+                    listOverhang={marked() ? MARK_WIDTH : 0}
+                    // Inside the card, its version line covered whole: past the card, the list opens above.
+                    listBottom={() => (stepList ? stepList.screenY + STEP_HEIGHT + 3 : undefined)}
+                    onListChange={setListOpen}
                     onSubmit={value => {
+                      // The row, read once: closing the field ends this branch, and reading `field` after it is stale.
+                      const row = field();
+                      // Nothing chosen in a list it takes only from (Copy from), or what it holds, or nothing more to
+                      // add to a list (New job, open again after an entry): closed, as Esc.
+                      const nothing = !value.trim() || value.trim() === row.value();
+                      if ((row.listFirst && nothing) || (row.adds && !value.trim())) {
+                        setEditing(false);
+                        setRefused(false);
+                        return;
+                      }
                       // What it can't take (a job already listed) keeps the field open, as the Menu's, and the banner
                       // says why.
-                      if (field().accepts && !field().accepts?.(value)) {
+                      if (row.accepts && !row.accepts(value)) {
                         setRefused(true);
                         return;
                       }
-                      field().set(value.trim());
+                      row.set(value.trim());
                       setEditing(false);
+                      // A field adding to a list opens again, empty, for the next one: letters typed next are its.
+                      if (row.adds && value.trim()) {
+                        setTyped("");
+                        setEditing(true);
+                      }
                     }}
                     onCancel={() => {
                       setEditing(false);
@@ -1223,21 +1507,199 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     );
   };
 
-  /** A step's badge, as the Menu's tabs: muted, lighter under the mouse, the current one in the accent. */
-  const stepBadge = (info: StepInfo) => {
+  /** Whether a step's badge shows ✗: a provider turned on that still needs something (the Summary says what). */
+  const missing = (info: StepInfo) =>
+    info.provider !== undefined && needs().some(need => need.name === info.provider?.name);
+  /** A step's badge: its name, a provider's ✗ while it still needs something, a column of padding either side. */
+  const badgeParts = (info: StepInfo) => [
+    { text: ` ${info.label}`, mark: false },
+    ...(missing(info) ? [{ text: " ✗", mark: true }] : []),
+    { text: " ", mark: false },
+  ];
+  /** Each badge's column in the band's whole line, one column between them. */
+  const bandLayout = createMemo(() => {
+    let x = 0;
+    return allSteps.map(info => {
+      const width = badgeParts(info).reduce((sum, part) => sum + part.text.length, 0);
+      const at = { info, x, width };
+      x += width + 1;
+      return at;
+    });
+  });
+  /** Whether the badges need more than the room: then an arrow at each end, the band between them. */
+  const overflows = createMemo(() => {
+    const last = bandLayout().at(-1);
+    return last !== undefined && last.x + last.width > BADGE_ROOM;
+  });
+  /** The band: the room, less the arrows (` ◂ `) and a column beside each when they are there. */
+  const bandWidth = () => (overflows() ? BADGE_ROOM - 2 * (ARROW_WIDTH + 1) : BADGE_ROOM);
+  /**
+   * The band's first column, always a badge's start, so its left edge never cuts one: where it was, moved a badge at a
+   * time as little as shows the current step's badge whole with its neighbours on both sides (a click on an arrow or a
+   * badge, ←/→, a ✗ appearing), so the step a move goes to next is in view. A badge cut at the right edge sits beside ▸.
+   */
+  const bandPosition = createMemo<{ at: number; index: number }>(
+    previous => {
+      const all = bandLayout();
+      const index = all.findIndex(badge => badge.info.id === step());
+      if (index < 0) return { at: 0, index: 0 };
+      const starts = all.map(badge => badge.x);
+      // The first badge start from which `end` shows: the band's end at or past it.
+      const showing = (end: number) => starts.find(start => start + bandWidth() >= end) ?? 0;
+      // Where it was, on a badge's start (a ✗ appearing moves the badges).
+      let at = [...starts].reverse().find(start => start <= previous.at) ?? 0;
+      const before = all[Math.max(0, index - 1)];
+      const after = all[Math.min(all.length - 1, index + 1)];
+      const showBefore = () => {
+        if (before.x < at) at = before.x;
+      };
+      const showAfter = () => {
+        if (after.x + after.width > at + bandWidth()) at = showing(after.x + after.width);
+      };
+      // Where both neighbours don't fit, the one the move goes on to wins: the later the one that stays.
+      if (index < previous.index) {
+        showAfter();
+        showBefore();
+      } else {
+        showBefore();
+        showAfter();
+      }
+      // Never past the current badge's start: it shows whole even where its neighbours don't fit beside it.
+      if (all[index].x < at) at = all[index].x;
+      return { at, index };
+    },
+    { at: 0, index: 0 },
+  );
+  const bandScroll = () => bandPosition().at;
+  /** The badges not shown whole before the band (`-1`) or after it (`1`), in the steps' order. */
+  const hiddenSteps = (direction: -1 | 1) =>
+    bandLayout()
+      // Its name and ✗, not the padding around them: a badge missing only a column of padding shows whole.
+      .filter(badge =>
+        direction < 0 ? badge.x + 1 < bandScroll() : badge.x + badge.width - 1 > bandScroll() + bandWidth(),
+      )
+      .map(badge => badge.info);
+  /**
+   * What of each badge the band shows. A badge at its edge is cut there, with `…` where its name or ✗ is cut, as every
+   * cut value in the app: drawn only while it shows at least three letters of its name, so a scrap never reads as a
+   * word (`Git` of GitHub) or a lone ✗.
+   */
+  const bandPieces = createMemo(() => {
+    const from = bandScroll();
+    return bandLayout().flatMap(badge => {
+      const start = Math.max(badge.x, from);
+      let end = Math.min(badge.x + badge.width, from + bandWidth());
+      const nameStart = badge.x + 1;
+      const nameEnd = nameStart + badge.info.label.length;
+      const cutStart = start > badge.x + 1;
+      // Only its ✗ past the edge: the name shows whole, without the ✗ (the arrow's tooltip names it), never `Jenkin…`.
+      const markOnly = end < badge.x + badge.width - 1 && end >= nameEnd;
+      if (markOnly) end = nameEnd;
+      const cutEnd = !markOnly && end < badge.x + badge.width - 1;
+      // The letters left once a cut edge's is `…`.
+      const letters =
+        Math.min(end, nameEnd) - Math.max(start, nameStart) - (cutStart ? 1 : 0) - (cutEnd && end <= nameEnd ? 1 : 0);
+      if (letters < MIN_BADGE_LETTERS) return [];
+      return [{ info: badge.info, left: start - from, from: start - badge.x, to: end - badge.x, cutStart, cutEnd }];
+    });
+  });
+  const stepIndex = () => allSteps.findIndex(info => info.id === step());
+  /**
+   * An arrow at an end of the band, there while the badges overflow: the previous or next step, as ←/→, in the
+   * foreground while there is one, muted when not. Under the mouse, the badges not shown whole on its side, as the
+   * project bar's, again after a click.
+   */
+  const stepArrow = (direction: -1 | 1) => {
+    const id = direction < 0 ? "◂" : "▸";
+    const enabled = () => (direction < 0 ? stepIndex() > 0 : stepIndex() < allSteps.length - 1);
+    const lit = () => enabled() && hoveredStep() === id;
+    const hint = () => (direction < 0 ? "click for the previous step" : "click for the next step");
+    const tip = badgeTip(
+      () => hiddenSteps(direction).map(info => ({ name: `${info.label}${missing(info) ? " ✗" : ""}`, dimmed: true })),
+      undefined,
+      hint,
+    );
+    const showTip = (target: Renderable | null) => {
+      if (!enabled()) tip(null);
+      else if (hiddenSteps(direction).length > 0) tip(target);
+      else hintTip(hint)(target);
+    };
+    return (
+      // biome-ignore lint/a11y/noStaticElementInteractions: ←/→ move between steps.
+      // biome-ignore lint/a11y/useKeyWithMouseEvents: ←/→ move between steps.
+      <box
+        flexShrink={0}
+        width={ARROW_WIDTH}
+        backgroundColor={lit() ? t().backgroundElementActive : t().backgroundElement}
+        onMouseOver={(event: MouseEvent) => {
+          if (!enabled()) return;
+          setHoveredStep(id);
+          showTip(event.target);
+        }}
+        onMouseOut={() => {
+          setHoveredStep(null);
+          tip(null);
+        }}
+        onMouseDown={(event: MouseEvent) => {
+          if (event.button !== MouseButton.LEFT || !enabled()) return;
+          event.stopPropagation();
+          moveStep(direction);
+          // What it hides changed: the tooltip says so, or closes at the end.
+          showTip(event.target);
+        }}
+      >
+        <text selectable={false} wrapMode="none" fg={enabled() ? t().foreground : t().foregroundMuted}>
+          {` ${id} `}
+        </text>
+      </box>
+    );
+  };
+  /**
+   * A step's badge in the band, or what of it shows at an edge: as the Menu's tabs, muted, lighter under the mouse, the
+   * current one in the accent, a provider's ✗ in red.
+   */
+  const stepBadge = (piece: {
+    info: StepInfo;
+    left: number;
+    from: number;
+    to: number;
+    cutStart: boolean;
+    cutEnd: boolean;
+  }) => {
+    const info = piece.info;
     const isCurrent = () => step() === info.id;
     const lit = () => !isCurrent() && hoveredStep() === info.id;
+    /** What shows of it, `…` where it is cut. */
+    const parts = () => {
+      const shown = sliceParts(badgeParts(info), piece.from, piece.to);
+      const first = shown[0];
+      const last = shown[shown.length - 1];
+      if (piece.cutStart && first) shown[0] = { ...first, text: `…${first.text.slice(1)}`, mark: false };
+      if (piece.cutEnd && last) shown[shown.length - 1] = { ...last, text: `${last.text.slice(0, -1)}…`, mark: false };
+      return shown;
+    };
+    /** A cut badge under the mouse: its whole name in the tooltip, as a cut value's. */
+    const tip = badgeTip(() => [{ name: `${info.label}${missing(info) ? " ✗" : ""}`, dimmed: true }]);
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: ←/→, tab and shift tab move between steps.
       // biome-ignore lint/a11y/useKeyWithMouseEvents: ←/→, tab and shift tab move between steps.
       <box
+        position="absolute"
+        left={piece.left}
         flexShrink={0}
         backgroundColor={isCurrent() ? t().accent : lit() ? t().backgroundElementActive : t().backgroundElement}
-        onMouseOver={() => setHoveredStep(info.id)}
-        onMouseOut={() => setHoveredStep(null)}
+        onMouseOver={(event: MouseEvent) => {
+          setHoveredStep(info.id);
+          if (piece.cutStart || piece.cutEnd) tip(event.target);
+        }}
+        onMouseOut={() => {
+          setHoveredStep(null);
+          tip(null);
+        }}
         onMouseDown={(event: MouseEvent) => {
           if (event.button !== MouseButton.LEFT) return;
           event.stopPropagation();
+          tip(null);
           goTo(info.id);
         }}
       >
@@ -1246,7 +1708,17 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           wrapMode="none"
           fg={isCurrent() ? t().background : lit() ? t().foreground : t().foregroundMuted}
         >
-          {isCurrent() ? <strong>{` ${info.label} `}</strong> : ` ${info.label} `}
+          <For each={parts()}>
+            {part =>
+              part.mark ? (
+                <span style={{ fg: isCurrent() ? t().background : t().error }}>{part.text}</span>
+              ) : isCurrent() ? (
+                <strong>{part.text}</strong>
+              ) : (
+                part.text
+              )
+            }
+          </For>
         </text>
       </box>
     );
@@ -1275,30 +1747,25 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           borderStyle="single"
           borderColor={t().accent}
         >
-          {/* Every step's badge, wrapped, an empty line between: as many lines as all take, so turning one on moves nothing. */}
-          <box flexDirection="column" height={badgeHeight} flexShrink={0} paddingX={4}>
-            <For each={stepLines()}>
-              {(line, row) => (
-                <box flexDirection="row" height={1} marginTop={row() > 0 ? 1 : 0}>
-                  <For each={line}>
-                    {(info, at) => (
-                      <>
-                        <Show when={at() > 0}>
-                          <text wrapMode="none"> </text>
-                        </Show>
-                        {stepBadge(info)}
-                      </>
-                    )}
-                  </For>
-                </box>
-              )}
-            </For>
+          {/* The steps in one line: when they need more room, an arrow at each end, the badges between them cut at the edges. */}
+          <box flexDirection="row" height={1} flexShrink={0} paddingX={4}>
+            <Show when={overflows()}>
+              {stepArrow(-1)}
+              <box width={1} />
+            </Show>
+            <box width={bandWidth()} height={1} flexShrink={0}>
+              <For each={bandPieces()}>{piece => stepBadge(piece)}</For>
+            </box>
+            <Show when={overflows()}>
+              <box width={1} />
+              {stepArrow(1)}
+            </Show>
           </box>
           <box height={1} />
 
           {/* Every step as tall: the card and the banner above it never move. What is longer scrolls. */}
           <scrollbox
-            ref={stepList}
+            ref={attachStepList}
             height={STEP_HEIGHT}
             flexShrink={0}
             scrollY
@@ -1306,12 +1773,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             verticalScrollbarOptions={{ visible: false }}
           >
             <box flexDirection="column">
-              <For each={rows()}>{(row, at) => renderRow(row, at() === 0)}</For>
+              <For each={rows()}>{(row, at) => renderRow(row, at() === 0, rows()[at() + 1])}</For>
               <Show when={step() === FIXED_STEPS.save.id}>
                 {/* What a provider on still needs, first: Enter saves anyway, it shows once it has them. */}
                 <Show when={needs().length > 0}>
                   {summaryHeader("Still needed", false)}
-                  <For each={needs()}>{need => summaryRow(need.name, need.missing.join(", "), () => t().warning)}</For>
+                  <For each={needs()}>
+                    {need => summaryRow(need.name, neededPhrase(need.missing), () => t().warning)}
+                  </For>
                 </Show>
                 {summaryHeader("Changes", needs().length > 0)}
                 <Show
@@ -1319,7 +1788,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                   fallback={
                     <box paddingX={4}>
                       <text wrapMode="none" fg={t().foregroundMuted}>
-                        Nothing to change
+                        No changes
                       </text>
                     </box>
                   }
@@ -1332,11 +1801,10 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
           <box height={1} />
           <box flexDirection="row" paddingX={4}>
-            <Show when={moreBelow()}>
-              <text wrapMode="none" fg={t().foregroundMuted}>
-                ↓ more
-              </text>
-            </Show>
+            {/* Always there, its width fixed: one arrow first, the second only both ways, so `more` never moves. */}
+            <text wrapMode="none" width={MORE_WIDTH} fg={t().foregroundMuted}>
+              {moreAbove() && moreBelow() ? "↑↓ more" : moreAbove() ? "↑  more" : moreBelow() ? "↓  more" : ""}
+            </text>
             <box flexGrow={1} />
             <text wrapMode="none" fg={t().foregroundMuted}>
               {`v${packageJson.version}`}
@@ -1345,16 +1813,23 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         </box>
 
         <box height={1} />
-        <box flexDirection="row" width={LOGO_WIDTH} height={1}>
-          <box flexGrow={1} />
-          <For each={footer()}>
-            {(hint, at) => (
-              <>
-                <Show when={at() > 0}>
-                  <KeyHintSeparator />
-                </Show>
-                <KeyHint key={hint.key} desc={hint.desc} onClick={hint.run} />
-              </>
+        {/* As wide as the card, its right edge the card's: a second line when one doesn't hold it, room for it always. */}
+        <box flexDirection="column" width={LOGO_WIDTH} height={FOOTER_LINES}>
+          <For each={footerLines()}>
+            {line => (
+              <box flexDirection="row" height={1}>
+                <box flexGrow={1} />
+                <For each={line}>
+                  {(hint, at) => (
+                    <>
+                      <Show when={at() > 0}>
+                        <KeyHintSeparator />
+                      </Show>
+                      <KeyHint key={hint.key} desc={hint.desc} onClick={hint.run} />
+                    </>
+                  )}
+                </For>
+              </box>
             )}
           </For>
         </box>

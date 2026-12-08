@@ -26,7 +26,7 @@ export const GITHUB_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
-    key: "Token",
+    key: "Token variable",
     desc: "Environment variable holding a GitHub token. Default is GITHUB_TOKEN.",
     indent: 1,
   },

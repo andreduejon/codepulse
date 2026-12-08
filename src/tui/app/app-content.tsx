@@ -4,7 +4,7 @@ import { dashboardSettings } from "../../core/dashboard-settings";
 import type { ProviderView } from "../../core/provider-model";
 import type { CodepulseConfig, ProviderSection } from "../../core/settings/config";
 import { DEFAULT_MAX_COUNT, providerSettings } from "../../core/settings/config";
-import { settingsChanges } from "../../core/settings/provider-section";
+import { type SettingsSection, settingsChanges } from "../../core/settings/provider-section";
 import { copySources, sharedValueSuggestions } from "../../core/settings/suggestions";
 import { createDetailMemory } from "../components/detail-memory";
 import type { DetailNavRef } from "../components/detail-types";
@@ -23,6 +23,7 @@ import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { providerAccent } from "../providers/colors";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
+import type { ProviderSetup } from "../providers/module";
 import type { TokenChecks } from "../providers/shared/menu-rows";
 import {
   applyPreferences,
@@ -170,10 +171,6 @@ export function AppContent(props: Readonly<AppContentProps>) {
    * before: nothing the setup shows asks a server or runs a program.
    */
   const setupTokens: TokenChecks = { isSet: ports.system.tokens.isSet, failure: () => null, ran: () => false };
-  /**
-   * Each provider as the setup offers it, read as it opens: its settings, its Menu rows on a draft, and what the other
-   * repositories have for each row it suggests (their lists are their own).
-   */
   /** The other repositories and their settings as the setup opens, read from the file once: Copy from and suggestions. */
   const setupOthers = createMemo(() => {
     if (!guidedSetup()) return { others: [], configs: new Map<string, CodepulseConfig>() };
@@ -186,14 +183,13 @@ export function AppContent(props: Readonly<AppContentProps>) {
   const setupSources = createMemo((): CopySource[] => {
     const { others, configs } = setupOthers();
     return untrack(() =>
-      copySources(others, activeRepoPath()).map(({ path, name, note }) => {
+      copySources(others, activeRepoPath()).map(({ path, name }) => {
         const config = configs.get(path) ?? {};
         return {
           name,
-          note,
           group: config.group,
           preferences: preferencesIn(config),
-          dashboardEnabled: dashboardSettings(config.dashboard).enabled,
+          dashboard: dashboardSettings(config.dashboard),
           providers: Object.fromEntries(
             providerModules.map(module => [module.definition.id, resolvedSettings(module.definition, config)]),
           ),
@@ -201,6 +197,10 @@ export function AppContent(props: Readonly<AppContentProps>) {
       }),
     );
   });
+  /**
+   * Each provider as the setup offers it, read as it opens: its settings, its Menu rows on a draft, and what the other
+   * repositories have for each row it suggests, a list's entries one at a time (Copy from never takes them).
+   */
   const setupProviders = createMemo((): SetupProvider[] => {
     const { others, configs } = setupOthers();
     if (!guidedSetup()) return [];
@@ -210,7 +210,11 @@ export function AppContent(props: Readonly<AppContentProps>) {
       return providerModules.flatMap((module): SetupProvider[] => {
         const { definition } = module;
         // Without steps of its own, a provider still has its switch.
-        const setup = module.setup ?? { sections: [], explanations: {} };
+        const setup: ProviderSetup<SettingsSection> = module.setup ?? {
+          shows: "results",
+          sections: [],
+          explanations: {},
+        };
         return [
           {
             id: definition.id,
@@ -219,11 +223,14 @@ export function AppContent(props: Readonly<AppContentProps>) {
             rows: (draft, update) =>
               module.menuItems({ settings: draft, update, lastRefresh: () => "never", tokens: setupTokens, state }),
             setup,
-            suggestions: label => {
+            suggestions: (label, group) => {
               const suggest = setup.suggest?.[label];
               return suggest
-                ? sharedValueSuggestions(others, repoPath, repo =>
-                    suggest(providerSettings(configOf(repo.path), definition) ?? {}),
+                ? sharedValueSuggestions(
+                    others,
+                    repoPath,
+                    repo => suggest(providerSettings(configOf(repo.path), definition) ?? {}),
+                    group,
                   )
                 : [];
             },
@@ -245,8 +252,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
       const next = values.providers[module.definition.id];
       return next ? [{ module, next, changes: settingsChanges(settings.of(module.definition)(), next) }] : [];
     });
-    const dashboard =
-      values.dashboardEnabled === undefined ? undefined : { ...settings.dashboard(), enabled: values.dashboardEnabled };
+    const { dashboard } = values;
     const written = settingsPort.write(
       {
         ...(values.group === (saved.group ?? "") ? {} : { group: values.group }),
