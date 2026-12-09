@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseBlameOutput, parseUnifiedDiff } from "../src/adapters/git/repo";
+import type { DiffHunk } from "../src/core/git/types";
 import {
   buildDisplayLines,
   buildFileDisplayLines,
@@ -17,324 +18,132 @@ import {
   padLineNo,
 } from "../src/tui/components/dialogs/diff-utils";
 
+const hunk = (
+  oldStart: number,
+  oldCount: number,
+  newStart: number,
+  newCount: number,
+  lines: DiffHunk["lines"],
+  header = `@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`,
+): DiffHunk => ({ oldStart, oldCount, newStart, newCount, header, lines });
+
 describe("parseUnifiedDiff", () => {
-  test("parses a simple single-hunk diff", () => {
-    const stdout = `diff --git a/src/app.ts b/src/app.ts
-index abc1234..def5678 100644
---- a/src/app.ts
-+++ b/src/app.ts
-@@ -10,6 +10,7 @@ function main() {
-   const a = 1;
-   const b = 2;
-+  const c = 3;
-   return a + b;
- }
- 
-`;
-    const result = parseUnifiedDiff(stdout, "src/app.ts");
+  test("parses single-hunk, add/delete, multi-hunk, implicit count=1, new/deleted files, and no-newline markers", () => {
+    const simple = parseUnifiedDiff(
+      `diff --git a/src/app.ts b/src/app.ts\nindex abc1234..def5678 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -10,6 +10,7 @@ function main() {\n   const a = 1;\n   const b = 2;\n+  const c = 3;\n   return a + b;\n }\n \n`,
+      "src/app.ts",
+    );
+    expect(simple).toMatchObject({ filePath: "src/app.ts", isBinary: false });
+    expect(simple.truncated).toBeUndefined();
+    expect(simple.hunks).toHaveLength(1);
+    expect(simple.hunks[0]).toMatchObject({ oldStart: 10, oldCount: 6, newStart: 10, newCount: 7 });
+    expect(simple.hunks[0].header).toContain("@@ -10,6 +10,7 @@");
+    expect(simple.hunks[0].lines.filter(l => l.type === "add")).toEqual([
+      { type: "add", content: "  const c = 3;", newLineNo: 12 },
+    ]);
+    expect(simple.hunks[0].lines.filter(l => l.type === "context")[0]).toEqual({
+      type: "context",
+      content: "  const a = 1;",
+      oldLineNo: 10,
+      newLineNo: 10,
+    });
 
-    expect(result.filePath).toBe("src/app.ts");
-    expect(result.isBinary).toBe(false);
-    expect(result.hunks).toHaveLength(1);
+    const multi = parseUnifiedDiff(
+      `diff --git a/file.txt b/file.txt\n--- a/file.txt\n+++ b/file.txt\n@@ -1,3 +1,4 @@\n line1\n+added\n line2\n line3\n@@ -10,3 +11,4 @@ function foo() {\n line10\n+another\n line11\n line12\n`,
+      "file.txt",
+    );
+    expect(multi.hunks.map(h => [h.oldStart, h.newStart, h.lines.filter(l => l.type === "add").length])).toEqual([
+      [1, 1, 1],
+      [10, 11, 1],
+    ]);
 
-    const hunk = result.hunks[0];
-    expect(hunk.oldStart).toBe(10);
-    expect(hunk.oldCount).toBe(6);
-    expect(hunk.newStart).toBe(10);
-    expect(hunk.newCount).toBe(7);
-    expect(hunk.header).toContain("@@ -10,6 +10,7 @@");
+    const implicit = parseUnifiedDiff(
+      `diff --git a/new.txt b/new.txt\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1 @@\n+single line\n`,
+      "new.txt",
+    );
+    expect(implicit.hunks[0]).toMatchObject({
+      oldStart: 0,
+      oldCount: 0,
+      newStart: 1,
+      newCount: 1,
+      lines: [{ type: "add", content: "single line", newLineNo: 1 }],
+    });
 
-    // 2 context + 1 add + 1 context + empty context + empty context
-    const addLines = hunk.lines.filter(l => l.type === "add");
-    expect(addLines).toHaveLength(1);
-    expect(addLines[0].content).toBe("  const c = 3;");
-    expect(addLines[0].newLineNo).toBe(12);
+    const noNewline = parseUnifiedDiff(
+      `diff --git a/file.txt b/file.txt\n--- a/file.txt\n+++ b/file.txt\n@@ -1,2 +1,2 @@\n line1\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n`,
+      "file.txt",
+    );
+    expect(noNewline.hunks[0].lines.map(l => l.type)).toEqual(["context", "delete", "add"]);
 
-    const contextLines = hunk.lines.filter(l => l.type === "context");
-    expect(contextLines.length).toBeGreaterThanOrEqual(2);
-    expect(contextLines[0].content).toBe("  const a = 1;");
-    expect(contextLines[0].oldLineNo).toBe(10);
-    expect(contextLines[0].newLineNo).toBe(10);
-  });
+    const added = parseUnifiedDiff(
+      `diff --git a/new.txt b/new.txt\nnew file mode 100644\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,3 @@\n+line1\n+line2\n+line3\n`,
+      "new.txt",
+    );
+    expect(added.hunks[0]).toMatchObject({ oldStart: 0, oldCount: 0, newStart: 1, newCount: 3 });
+    expect(added.hunks[0].lines.every(l => l.type === "add")).toBe(true);
 
-  test("parses a diff with additions and deletions", () => {
-    const stdout = `diff --git a/file.txt b/file.txt
---- a/file.txt
-+++ b/file.txt
-@@ -1,4 +1,4 @@
- line1
--old line2
-+new line2
- line3
- line4
-`;
-    const result = parseUnifiedDiff(stdout, "file.txt");
-
-    expect(result.hunks).toHaveLength(1);
-    const hunk = result.hunks[0];
-
-    const delLines = hunk.lines.filter(l => l.type === "delete");
-    expect(delLines).toHaveLength(1);
-    expect(delLines[0].content).toBe("old line2");
-    expect(delLines[0].oldLineNo).toBe(2);
-
-    const addLines = hunk.lines.filter(l => l.type === "add");
-    expect(addLines).toHaveLength(1);
-    expect(addLines[0].content).toBe("new line2");
-    expect(addLines[0].newLineNo).toBe(2);
-  });
-
-  test("parses multi-hunk diff", () => {
-    const stdout = `diff --git a/file.txt b/file.txt
---- a/file.txt
-+++ b/file.txt
-@@ -1,3 +1,4 @@
- line1
-+added
- line2
- line3
-@@ -10,3 +11,4 @@ function foo() {
- line10
-+another
- line11
- line12
-`;
-    const result = parseUnifiedDiff(stdout, "file.txt");
-
-    expect(result.hunks).toHaveLength(2);
-    expect(result.hunks[0].oldStart).toBe(1);
-    expect(result.hunks[0].newStart).toBe(1);
-    expect(result.hunks[1].oldStart).toBe(10);
-    expect(result.hunks[1].newStart).toBe(11);
-
-    expect(result.hunks[0].lines.filter(l => l.type === "add")).toHaveLength(1);
-    expect(result.hunks[1].lines.filter(l => l.type === "add")).toHaveLength(1);
-  });
-
-  test("detects binary files", () => {
-    const stdout = `diff --git a/image.png b/image.png
-Binary files a/image.png and b/image.png differ
-`;
-    const result = parseUnifiedDiff(stdout, "image.png");
-
-    expect(result.isBinary).toBe(true);
-    expect(result.hunks).toHaveLength(0);
-  });
-
-  test("handles empty output", () => {
-    const result = parseUnifiedDiff("", "empty.txt");
-
-    expect(result.filePath).toBe("empty.txt");
-    expect(result.isBinary).toBe(false);
-    expect(result.hunks).toHaveLength(0);
-  });
-
-  test("handles hunk with count=1 implicit (no comma)", () => {
-    const stdout = `diff --git a/new.txt b/new.txt
---- /dev/null
-+++ b/new.txt
-@@ -0,0 +1 @@
-+single line
-`;
-    const result = parseUnifiedDiff(stdout, "new.txt");
-
-    expect(result.hunks).toHaveLength(1);
-    expect(result.hunks[0].oldStart).toBe(0);
-    expect(result.hunks[0].oldCount).toBe(0);
-    expect(result.hunks[0].newStart).toBe(1);
-    expect(result.hunks[0].newCount).toBe(1);
-    expect(result.hunks[0].lines).toHaveLength(1);
-    expect(result.hunks[0].lines[0].type).toBe("add");
-    expect(result.hunks[0].lines[0].content).toBe("single line");
-  });
-
-  test("handles 'No newline at end of file' marker", () => {
-    const stdout = `diff --git a/file.txt b/file.txt
---- a/file.txt
-+++ b/file.txt
-@@ -1,2 +1,2 @@
- line1
--old
-\\ No newline at end of file
-+new
-\\ No newline at end of file
-`;
-    const result = parseUnifiedDiff(stdout, "file.txt");
-
-    expect(result.hunks).toHaveLength(1);
-    // The backslash lines should be skipped
-    const allTypes = result.hunks[0].lines.map(l => l.type);
-    expect(allTypes).toEqual(["context", "delete", "add"]);
+    const deleted = parseUnifiedDiff(
+      `diff --git a/old.txt b/old.txt\ndeleted file mode 100644\n--- a/old.txt\n+++ /dev/null\n@@ -1,3 +0,0 @@\n-line1\n-line2\n-line3\n`,
+      "old.txt",
+    );
+    expect(deleted.hunks[0]).toMatchObject({ oldStart: 1, oldCount: 3, newStart: 0, newCount: 0 });
+    expect(deleted.hunks[0].lines.every(l => l.type === "delete")).toBe(true);
   });
 
   test("correctly tracks line numbers across add/delete sequences", () => {
-    const stdout = `diff --git a/file.txt b/file.txt
---- a/file.txt
-+++ b/file.txt
-@@ -5,7 +5,8 @@ header
- ctx1
--del1
--del2
-+add1
-+add2
-+add3
- ctx2
- ctx3
-`;
-    const result = parseUnifiedDiff(stdout, "file.txt");
-
-    expect(result.hunks).toHaveLength(1);
-    const hunk = result.hunks[0];
-
-    // ctx1: old=5, new=5
-    expect(hunk.lines[0]).toEqual({
-      type: "context",
-      content: "ctx1",
-      oldLineNo: 5,
-      newLineNo: 5,
-    });
-    // del1: old=6
-    expect(hunk.lines[1]).toEqual({
-      type: "delete",
-      content: "del1",
-      oldLineNo: 6,
-    });
-    // del2: old=7
-    expect(hunk.lines[2]).toEqual({
-      type: "delete",
-      content: "del2",
-      oldLineNo: 7,
-    });
-    // add1: new=6
-    expect(hunk.lines[3]).toEqual({
-      type: "add",
-      content: "add1",
-      newLineNo: 6,
-    });
-    // add2: new=7
-    expect(hunk.lines[4]).toEqual({
-      type: "add",
-      content: "add2",
-      newLineNo: 7,
-    });
-    // add3: new=8
-    expect(hunk.lines[5]).toEqual({
-      type: "add",
-      content: "add3",
-      newLineNo: 8,
-    });
-    // ctx2: old=8, new=9
-    expect(hunk.lines[6]).toEqual({
-      type: "context",
-      content: "ctx2",
-      oldLineNo: 8,
-      newLineNo: 9,
-    });
+    const result = parseUnifiedDiff(
+      `diff --git a/file.txt b/file.txt\n--- a/file.txt\n+++ b/file.txt\n@@ -5,7 +5,8 @@ header\n ctx1\n-del1\n-del2\n+add1\n+add2\n+add3\n ctx2\n ctx3\n`,
+      "file.txt",
+    );
+    expect(result.hunks[0].lines.slice(0, 7)).toEqual([
+      { type: "context", content: "ctx1", oldLineNo: 5, newLineNo: 5 },
+      { type: "delete", content: "del1", oldLineNo: 6 },
+      { type: "delete", content: "del2", oldLineNo: 7 },
+      { type: "add", content: "add1", newLineNo: 6 },
+      { type: "add", content: "add2", newLineNo: 7 },
+      { type: "add", content: "add3", newLineNo: 8 },
+      { type: "context", content: "ctx2", oldLineNo: 8, newLineNo: 9 },
+    ]);
   });
 
-  test("new file diff (--- /dev/null)", () => {
-    const stdout = `diff --git a/new.txt b/new.txt
-new file mode 100644
-index 0000000..abc1234
---- /dev/null
-+++ b/new.txt
-@@ -0,0 +1,3 @@
-+line1
-+line2
-+line3
-`;
-    const result = parseUnifiedDiff(stdout, "new.txt");
-
-    expect(result.isBinary).toBe(false);
-    expect(result.hunks).toHaveLength(1);
-    expect(result.hunks[0].oldStart).toBe(0);
-    expect(result.hunks[0].oldCount).toBe(0);
-    expect(result.hunks[0].newStart).toBe(1);
-    expect(result.hunks[0].newCount).toBe(3);
-    expect(result.hunks[0].lines).toHaveLength(3);
-    expect(result.hunks[0].lines.every(l => l.type === "add")).toBe(true);
-  });
-
-  test("deleted file diff (+++ /dev/null)", () => {
-    const stdout = `diff --git a/old.txt b/old.txt
-deleted file mode 100644
-index abc1234..0000000
---- a/old.txt
-+++ /dev/null
-@@ -1,3 +0,0 @@
--line1
--line2
--line3
-`;
-    const result = parseUnifiedDiff(stdout, "old.txt");
-
-    expect(result.isBinary).toBe(false);
-    expect(result.hunks).toHaveLength(1);
-    expect(result.hunks[0].oldStart).toBe(1);
-    expect(result.hunks[0].oldCount).toBe(3);
-    expect(result.hunks[0].newStart).toBe(0);
-    expect(result.hunks[0].newCount).toBe(0);
-    expect(result.hunks[0].lines).toHaveLength(3);
-    expect(result.hunks[0].lines.every(l => l.type === "delete")).toBe(true);
-  });
-
-  test("sets truncated flag when diff exceeds 5000 lines", () => {
-    // Build a diff with 6000 add lines (well over MAX_DIFF_LINES = 5000)
-    const addLines = Array.from({ length: 6000 }, (_, i) => `+line${i + 1}`).join("\n");
-    const stdout = `diff --git a/big.txt b/big.txt\n--- a/big.txt\n+++ b/big.txt\n@@ -0,0 +1,6000 @@\n${addLines}\n`;
-    const result = parseUnifiedDiff(stdout, "big.txt");
-
-    // Should have capped at 5000 stored lines
-    const storedLines = result.hunks.flatMap(h => h.lines).length;
-    expect(storedLines).toBe(5000);
-
-    // truncated flag should be set
-    expect(result.truncated).toBe(true);
-  });
-
-  test("does not set truncated flag for diffs under the limit", () => {
-    const stdout = `diff --git a/small.txt b/small.txt\n--- a/small.txt\n+++ b/small.txt\n@@ -1,1 +1,2 @@\n context\n+added\n`;
-    const result = parseUnifiedDiff(stdout, "small.txt");
-    expect(result.truncated).toBeUndefined();
+  test("detects binary files, handles empty output, and truncates over 5000 lines", () => {
+    expect(
+      parseUnifiedDiff("diff --git a/i.png b/i.png\nBinary files a/i.png and b/i.png differ\n", "i.png"),
+    ).toMatchObject({ isBinary: true, hunks: [] });
+    expect(parseUnifiedDiff("", "empty.txt")).toMatchObject({ filePath: "empty.txt", isBinary: false, hunks: [] });
+    const big = parseUnifiedDiff(
+      `diff --git a/b.txt b/b.txt\n--- a/b.txt\n+++ b/b.txt\n@@ -0,0 +1,6000 @@\n${Array.from({ length: 6000 }, (_, i) => `+line${i + 1}`).join("\n")}\n`,
+      "b.txt",
+    );
+    expect(big.hunks.flatMap(h => h.lines)).toHaveLength(5000);
+    expect(big.truncated).toBe(true);
   });
 });
 
-describe("buildFileDisplayLines", () => {
-  test("maps full file lines to neutral context display lines", () => {
-    const result = buildFileDisplayLines({ filePath: "f.ts", lines: ["one", "two"], isBinary: false });
-
-    expect(result).toEqual([
+describe("buildFileDisplayLines & buildDisplayLines", () => {
+  test("maps full file lines and overlays diff styling between hunks", () => {
+    expect(buildFileDisplayLines({ filePath: "f.ts", lines: ["one", "two"], isBinary: false })).toEqual([
       { kind: "spacer", content: "" },
       { kind: "context", content: "one", newLineNo: 1 },
       { kind: "context", content: "two", newLineNo: 2 },
       { kind: "spacer", content: "" },
     ]);
-  });
-
-  test("overlays diff styling while adding unchanged rows between hunks", () => {
-    const result = buildFileDisplayLines(
-      { filePath: "f.ts", lines: ["before", "same", "new", "after"], isBinary: false },
-      {
-        filePath: "f.ts",
-        isBinary: false,
-        hunks: [
-          {
-            oldStart: 2,
-            oldCount: 2,
-            newStart: 2,
-            newCount: 2,
-            header: "@@ -2,2 +2,2 @@",
-            lines: [
+    expect(
+      buildFileDisplayLines(
+        { filePath: "f.ts", lines: ["before", "same", "new", "after"], isBinary: false },
+        {
+          filePath: "f.ts",
+          isBinary: false,
+          hunks: [
+            hunk(2, 2, 2, 2, [
               { type: "context", content: "same", oldLineNo: 2, newLineNo: 2 },
               { type: "delete", content: "old", oldLineNo: 3 },
               { type: "add", content: "new", newLineNo: 3 },
-            ],
-          },
-        ],
-      },
-    );
-
-    expect(result).toEqual([
+            ]),
+          ],
+        },
+      ),
+    ).toEqual([
       { kind: "spacer", content: "" },
       { kind: "context", content: "before", newLineNo: 1 },
       { kind: "context", content: "same", oldLineNo: 2, newLineNo: 2 },
@@ -344,557 +153,267 @@ describe("buildFileDisplayLines", () => {
       { kind: "spacer", content: "" },
     ]);
   });
+
+  test("buildDisplayLines handles empty, single-hunk, and multi-hunk diffs", () => {
+    expect(buildDisplayLines({ filePath: "f.ts", hunks: [], isBinary: false })).toEqual([]);
+    const single = buildDisplayLines({
+      filePath: "f.ts",
+      isBinary: false,
+      hunks: [
+        hunk(1, 2, 1, 3, [
+          { type: "context", content: "ctx", oldLineNo: 1, newLineNo: 1 },
+          { type: "add", content: "new", newLineNo: 2 },
+          { type: "context", content: "ctx2", oldLineNo: 2, newLineNo: 3 },
+        ]),
+      ],
+    });
+    expect(single.map(l => l.kind)).toEqual(["spacer", "hunk-header", "context", "add", "context", "spacer"]);
+    expect(single[1].content).toBe("@@ -1,2 +1,3 @@");
+    expect(single[2]).toMatchObject({ content: "ctx", oldLineNo: 1, newLineNo: 1 });
+    expect(single[3]).toMatchObject({ content: "new", newLineNo: 2 });
+
+    const two = buildDisplayLines({
+      filePath: "f.ts",
+      isBinary: false,
+      hunks: [
+        hunk(1, 1, 1, 1, [{ type: "delete", content: "old", oldLineNo: 1 }]),
+        hunk(10, 1, 10, 1, [{ type: "add", content: "new", newLineNo: 10 }]),
+      ],
+    });
+    expect(two.map(l => l.kind)).toEqual(["spacer", "hunk-header", "delete", "spacer", "hunk-header", "add", "spacer"]);
+  });
 });
 
 describe("parseBlameOutput", () => {
-  test("parses a simple blame output", () => {
-    const stdout = `abc123456789012345678901234567890123abc0 1 1 3
-author Alice
-author-mail <alice@example.com>
-author-time 1700000000
-author-tz +0000
-committer Alice
-committer-mail <alice@example.com>
-committer-time 1700000000
-committer-tz +0000
-summary Initial commit
-filename file.txt
-\tline one content
-abc123456789012345678901234567890123abc0 2 2
-\tline two content
-abc123456789012345678901234567890123abc0 3 3
-\tline three content
-`;
-    const result = parseBlameOutput(stdout);
+  test("parses single/multiple commits, tabs, empty content, and empty output", () => {
+    const single = parseBlameOutput(
+      `abc123456789012345678901234567890123abc0 1 1 3\nauthor Alice\nauthor-mail <alice@example.com>\nauthor-time 1700000000\nauthor-tz +0000\ncommitter Alice\ncommitter-mail <alice@example.com>\ncommitter-time 1700000000\ncommitter-tz +0000\nsummary Initial commit\nfilename file.txt\n\tline one content\nabc123456789012345678901234567890123abc0 2 2\n\tline two content\nabc123456789012345678901234567890123abc0 3 3\n\tline three content\n`,
+    );
+    expect(single).toHaveLength(3);
+    expect(single[0]).toMatchObject({
+      commitHash: "abc123456789012345678901234567890123abc0",
+      shortHash: "abc1234",
+      author: "Alice",
+      lineNo: 1,
+      content: "line one content",
+    });
+    expect(single.slice(1).map(r => [r.lineNo, r.content])).toEqual([
+      [2, "line two content"],
+      [3, "line three content"],
+    ]);
 
-    expect(result).toHaveLength(3);
-
-    expect(result[0].commitHash).toBe("abc123456789012345678901234567890123abc0");
-    expect(result[0].shortHash).toBe("abc1234");
-    expect(result[0].author).toBe("Alice");
-    expect(result[0].lineNo).toBe(1);
-    expect(result[0].content).toBe("line one content");
-
-    expect(result[1].lineNo).toBe(2);
-    expect(result[1].content).toBe("line two content");
-    // Subsequent lines from the same commit may not repeat author
-    // (git blame --porcelain only shows full headers for first occurrence)
-
-    expect(result[2].lineNo).toBe(3);
-    expect(result[2].content).toBe("line three content");
-  });
-
-  test("parses blame with multiple commits", () => {
-    const stdout = `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1 1 1
-author Alice
-filename file.txt
-\tfirst line
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 2 2 2
-author Bob
-filename file.txt
-\tsecond line
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3 3
-\tthird line
-`;
-    const result = parseBlameOutput(stdout);
-
-    expect(result).toHaveLength(3);
-    expect(result[0].author).toBe("Alice");
-    expect(result[0].commitHash).toBe("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-
-    expect(result[1].author).toBe("Bob");
-    expect(result[1].commitHash).toBe("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
-    expect(result[1].lineNo).toBe(2);
-
-    // Third line is from same commit as second, but in porcelain format
-    // the author is only listed on first occurrence
-    expect(result[2].commitHash).toBe("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
-    expect(result[2].lineNo).toBe(3);
-  });
-
-  test("handles empty output", () => {
+    const multi = parseBlameOutput(
+      `${"a".repeat(40)} 1 1 1\nauthor Alice\nfilename f\n\tfirst\n${"b".repeat(40)} 2 2 2\nauthor Bob\nfilename f\n\tsecond\n${"b".repeat(40)} 3 3\n\tthird\n`,
+    );
+    expect(multi.map(r => [r.commitHash[0], r.lineNo])).toEqual([
+      ["a", 1],
+      ["b", 2],
+      ["b", 3],
+    ]);
+    expect([multi[0].author, multi[1].author]).toEqual(["Alice", "Bob"]);
     expect(parseBlameOutput("")).toEqual([]);
     expect(parseBlameOutput("  \n  ")).toEqual([]);
-  });
-
-  test("handles tab in content", () => {
-    const stdout = `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1 1 1
-author Dev
-filename main.ts
-\t\tindented with tab
-`;
-    const result = parseBlameOutput(stdout);
-
-    expect(result).toHaveLength(1);
-    // The leading tab is stripped (porcelain format), but the content tab remains
-    expect(result[0].content).toBe("\tindented with tab");
-  });
-
-  test("handles empty content lines", () => {
-    const stdout = `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1 1 1
-author Dev
-filename file.txt
-\t
-`;
-    const result = parseBlameOutput(stdout);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].content).toBe("");
+    expect(
+      parseBlameOutput(`${"a".repeat(40)} 1 1 1\nauthor Dev\nfilename m.ts\n\t\tindented with tab\n`)[0].content,
+    ).toBe("\tindented with tab");
+    expect(parseBlameOutput(`${"a".repeat(40)} 1 1 1\nauthor Dev\nfilename f\n\t\n`)[0].content).toBe("");
   });
 });
 
-describe("formatHunkHeader", () => {
+test.each([
+  ["standard hunk", "@@ -5,6 +12,8 @@", "Lines 5–10 → 12–19"],
+  ["with function context", "@@ -10,6 +10,7 @@ function main() {", "Lines 10–15 → 10–16 · function main() {"],
+  ["count of 1", "@@ -3,1 +3,1 @@", "Lines 3 → 3"],
+  ["implicit count of 1", "@@ -3 +3 @@", "Lines 3 → 3"],
+  ["count of 0", "@@ -5,0 +5,2 @@", "Lines (none) → 5–6"],
+  ["unparseable", "not a hunk header", "not a hunk header"],
+])("formatHunkHeader(%s)", (_l, header, expected) => expect(formatHunkHeader(header)).toBe(expected));
+
+const dl = (kind: DisplayLineKind) => ({ kind });
+
+describe("buildRowOffsets & findLineAtRow", () => {
   test.each([
-    ["formats a standard hunk header with both ranges", "@@ -5,6 +12,8 @@", "Lines 5\u201310 \u2192 12\u201319"],
-    [
-      "includes function context when present",
-      "@@ -10,6 +10,7 @@ function main() {",
-      "Lines 10\u201315 \u2192 10\u201316 \u00b7 function main() {",
-    ],
-    ["handles count of 1 (single line)", "@@ -3,1 +3,1 @@", "Lines 3 \u2192 3"],
-    ["handles implicit count of 1 (no comma)", "@@ -3 +3 @@", "Lines 3 \u2192 3"],
-    ["handles count of 0 (empty range)", "@@ -5,0 +5,2 @@", "Lines (none) \u2192 5\u20136"],
-    ["falls back to raw string for unparseable input", "not a hunk header", "not a hunk header"],
-  ])("%s", (_label, header, expected) => {
-    expect(formatHunkHeader(header)).toBe(expected);
-  });
-});
-
-// ── Windowed rendering helpers ────────────────────────────────────────
-
-function dl(kind: DisplayLineKind): { kind: DisplayLineKind } {
-  return { kind };
-}
-
-describe("buildRowOffsets", () => {
-  test.each([
-    ["empty array produces single zero entry", [], [0]],
-    ["all regular lines (height 1 each)", [dl("context"), dl("add"), dl("delete"), dl("hunk-header")], [0, 1, 2, 3, 4]],
-    ["spacer lines are 1 row", [dl("context"), dl("spacer"), dl("add")], [0, 1, 2, 3]],
+    ["empty", [], [0]],
+    ["regular lines", [dl("context"), dl("add"), dl("delete"), dl("hunk-header")], [0, 1, 2, 3, 4]],
+    ["with spacer", [dl("context"), dl("spacer"), dl("add")], [0, 1, 2, 3]],
     ["multiple spacers", [dl("spacer"), dl("spacer")], [0, 1, 2]],
-  ])("%s", (_label, lines, expected) => {
-    expect(buildRowOffsets(lines)).toEqual(expected);
-  });
+    ["5 lines", [dl("context"), dl("spacer"), dl("context"), dl("spacer"), dl("context")], [0, 1, 2, 3, 4, 5]],
+  ])("buildRowOffsets(%s)", (_l, lines, expected) => expect(buildRowOffsets(lines)).toEqual(expected));
 
-  test("total row count is last element", () => {
-    const lines = [dl("context"), dl("spacer"), dl("context"), dl("spacer"), dl("context")];
-    const offsets = buildRowOffsets(lines);
-    // 1 + 1 + 1 + 1 + 1 = 5
-    expect(offsets[offsets.length - 1]).toBe(5);
-  });
-});
-
-describe("findLineAtRow", () => {
-  test("finds first line for row 0", () => {
-    const offsets = buildRowOffsets([dl("context"), dl("add"), dl("delete")]);
-    expect(findLineAtRow(offsets, 0)).toBe(0);
-  });
-
-  test("finds correct line for exact row boundary", () => {
-    const offsets = buildRowOffsets([dl("context"), dl("add"), dl("delete")]);
-    // Row 1 starts at line index 1
-    expect(findLineAtRow(offsets, 1)).toBe(1);
-    // Row 2 starts at line index 2
-    expect(findLineAtRow(offsets, 2)).toBe(2);
-  });
-
-  test("finds line at spacer boundary", () => {
-    // context(h=1), spacer(h=1), add(h=1) → offsets [0,1,2,3]
+  test("findLineAtRow handles boundaries, clamping, single line, and large arrays", () => {
     const offsets = buildRowOffsets([dl("context"), dl("spacer"), dl("add")]);
-    // Row 0 → line 0 (context)
-    expect(findLineAtRow(offsets, 0)).toBe(0);
-    // Row 1 → line 1 (spacer)
-    expect(findLineAtRow(offsets, 1)).toBe(1);
-    // Row 2 → line 2 (add)
-    expect(findLineAtRow(offsets, 2)).toBe(2);
-  });
-
-  test("clamps to last line for row beyond total", () => {
-    const offsets = buildRowOffsets([dl("context"), dl("add")]);
-    // Total is 2 rows, asking for row 10 → last line index (1)
-    expect(findLineAtRow(offsets, 10)).toBe(1);
-  });
-
-  test("works with single line", () => {
-    const offsets = buildRowOffsets([dl("add")]);
-    expect(findLineAtRow(offsets, 0)).toBe(0);
-  });
-
-  test("works with large array", () => {
-    const lines: { kind: DisplayLineKind }[] = [];
-    for (let i = 0; i < 1000; i++) {
-      lines.push(dl(i % 10 === 0 ? "spacer" : "context"));
-    }
-    const offsets = buildRowOffsets(lines);
-    // Verify a few known positions
-    // First line is spacer (h=1), second is context (h=1)
-    expect(findLineAtRow(offsets, 0)).toBe(0); // spacer at row 0
-    expect(findLineAtRow(offsets, 1)).toBe(1); // context at row 1
-
-    // Total rows: all kinds are 1 row each → 1000
-    expect(offsets[offsets.length - 1]).toBe(1000);
-
-    // Last line is context (index 999), starts at row 999
-    expect(findLineAtRow(offsets, 999)).toBe(999);
+    expect([0, 1, 2, 10].map(r => findLineAtRow(offsets, r))).toEqual([0, 1, 2, 2]);
+    expect(findLineAtRow(buildRowOffsets([dl("add")]), 0)).toBe(0);
+    const large = buildRowOffsets(Array.from({ length: 1000 }, (_, i) => dl(i % 10 === 0 ? "spacer" : "context")));
+    expect(large.at(-1)).toBe(1000);
+    expect([0, 1, 999].map(r => findLineAtRow(large, r))).toEqual([0, 1, 999]);
   });
 });
 
-describe("computeDiffStats", () => {
-  test("counts additions and deletions across a single hunk", () => {
-    const stats = computeDiffStats([
-      {
-        oldStart: 1,
-        oldCount: 3,
-        newStart: 1,
-        newCount: 4,
-        header: "@@ -1,3 +1,4 @@",
-        lines: [
-          { type: "context", content: "a" },
-          { type: "delete", content: "b" },
-          { type: "add", content: "b2" },
-          { type: "add", content: "b3" },
-          { type: "context", content: "c" },
-        ],
-      },
-    ]);
-    expect(stats.additions).toBe(2);
-    expect(stats.deletions).toBe(1);
-  });
-
-  test("counts across multiple hunks", () => {
-    const stats = computeDiffStats([
-      {
-        oldStart: 1,
-        oldCount: 1,
-        newStart: 1,
-        newCount: 2,
-        header: "@@ -1,1 +1,2 @@",
-        lines: [
-          { type: "add", content: "new" },
-          { type: "context", content: "x" },
-        ],
-      },
-      {
-        oldStart: 10,
-        oldCount: 2,
-        newStart: 11,
-        newCount: 1,
-        header: "@@ -10,2 +11,1 @@",
-        lines: [
-          { type: "delete", content: "old1" },
-          { type: "delete", content: "old2" },
-        ],
-      },
-    ]);
-    expect(stats.additions).toBe(1);
-    expect(stats.deletions).toBe(2);
-  });
-
-  test("returns zeros for empty hunk list", () => {
-    const stats = computeDiffStats([]);
-    expect(stats.additions).toBe(0);
-    expect(stats.deletions).toBe(0);
-  });
-
-  test("returns zeros for hunks with only context lines", () => {
-    const stats = computeDiffStats([
-      {
-        oldStart: 1,
-        oldCount: 2,
-        newStart: 1,
-        newCount: 2,
-        header: "@@ -1,2 +1,2 @@",
-        lines: [
-          { type: "context", content: "a" },
-          { type: "context", content: "b" },
-        ],
-      },
-    ]);
-    expect(stats.additions).toBe(0);
-    expect(stats.deletions).toBe(0);
-  });
-
-  test("pure addition (new file)", () => {
-    const stats = computeDiffStats([
-      {
-        oldStart: 0,
-        oldCount: 0,
-        newStart: 1,
-        newCount: 3,
-        header: "@@ -0,0 +1,3 @@",
-        lines: [
-          { type: "add", content: "line1" },
-          { type: "add", content: "line2" },
-          { type: "add", content: "line3" },
-        ],
-      },
-    ]);
-    expect(stats.additions).toBe(3);
-    expect(stats.deletions).toBe(0);
-  });
-
-  test("pure deletion (deleted file)", () => {
-    const stats = computeDiffStats([
-      {
-        oldStart: 1,
-        oldCount: 2,
-        newStart: 0,
-        newCount: 0,
-        header: "@@ -1,2 +0,0 @@",
-        lines: [
-          { type: "delete", content: "gone1" },
-          { type: "delete", content: "gone2" },
-        ],
-      },
-    ]);
-    expect(stats.additions).toBe(0);
-    expect(stats.deletions).toBe(2);
-  });
-});
+test.each([
+  [
+    "single hunk",
+    [
+      hunk(1, 3, 1, 4, [
+        { type: "context", content: "a" },
+        { type: "delete", content: "b" },
+        { type: "add", content: "b2" },
+        { type: "add", content: "b3" },
+        { type: "context", content: "c" },
+      ]),
+    ],
+    { additions: 2, deletions: 1 },
+  ],
+  [
+    "multiple hunks",
+    [
+      hunk(1, 1, 1, 2, [
+        { type: "add", content: "n" },
+        { type: "context", content: "x" },
+      ]),
+      hunk(10, 2, 11, 1, [
+        { type: "delete", content: "o1" },
+        { type: "delete", content: "o2" },
+      ]),
+    ],
+    { additions: 1, deletions: 2 },
+  ],
+  ["empty", [], { additions: 0, deletions: 0 }],
+  [
+    "context only",
+    [
+      hunk(1, 2, 1, 2, [
+        { type: "context", content: "a" },
+        { type: "context", content: "b" },
+      ]),
+    ],
+    { additions: 0, deletions: 0 },
+  ],
+  [
+    "pure addition",
+    [
+      hunk(0, 0, 1, 3, [
+        { type: "add", content: "1" },
+        { type: "add", content: "2" },
+        { type: "add", content: "3" },
+      ]),
+    ],
+    { additions: 3, deletions: 0 },
+  ],
+  [
+    "pure deletion",
+    [
+      hunk(1, 2, 0, 0, [
+        { type: "delete", content: "1" },
+        { type: "delete", content: "2" },
+      ]),
+    ],
+    { additions: 0, deletions: 2 },
+  ],
+])("computeDiffStats(%s)", (_l, hunks, expected) => expect(computeDiffStats(hunks)).toEqual(expected));
 
 describe("expandWithContinuations", () => {
-  /** Build a minimal DisplayLine-like object for testing. */
   const line = (kind: DisplayLineKind, content: string) => ({ kind, content });
-
-  test("zero-length content emits 1 row", () => {
-    const result = expandWithContinuations([line("context", "")], 10);
-    expect(result).toHaveLength(1);
-    expect(result[0].kind).toBe("context");
+  test.each([
+    ["empty", [line("context", "")], 10, [["context", ""]]],
+    ["shorter", [line("add", "short")], 10, [["add", "short"]]],
+    ["exact fit", [line("delete", "1234567890")], 10, [["delete", "1234567890"]]],
+    [
+      "1 char over",
+      [line("context", "12345678901")],
+      10,
+      [
+        ["context", "1234567890"],
+        ["continuation", "1"],
+      ],
+    ],
+    [
+      "3 rows",
+      [line("add", "abcdefghijklmnopqrstu")],
+      7,
+      [
+        ["add", "abcdefg"],
+        ["continuation", "hijklmn"],
+        ["continuation", "opqrstu"],
+      ],
+    ],
+    [
+      "hunk-header never wraps",
+      [line("hunk-header", "@@ -1,100 +1,200 @@ ".padEnd(200, "x"))],
+      10,
+      [["hunk-header", "@@ -1,100 +1,200 @@ ".padEnd(200, "x")]],
+    ],
+    ["spacer never wraps", [line("spacer", "x".repeat(100))], 10, [["spacer", "x".repeat(100)]]],
+  ] as const)("%s", (_l, input, width, expected) => {
+    const result = expandWithContinuations([...input], width);
+    expect(result.map(r => [r.kind, r.content])).toEqual(expected.map(([k, c]) => [k, c]));
+    if (result[1]?.kind === "continuation")
+      expect((result[1] as { originalKind: DisplayLineKind }).originalKind).toBe(input[0].kind);
   });
 
-  test("content shorter than maxWidth emits 1 row", () => {
-    const result = expandWithContinuations([line("add", "short")], 10);
-    expect(result).toHaveLength(1);
-    expect(result[0].content).toBe("short");
-  });
-
-  test("content exactly fitting maxWidth emits 1 row", () => {
-    const result = expandWithContinuations([line("delete", "1234567890")], 10);
-    expect(result).toHaveLength(1);
-    expect(result[0].content).toBe("1234567890");
-  });
-
-  test("content 1 char over maxWidth emits 2 rows (1 real + 1 continuation)", () => {
-    const result = expandWithContinuations([line("context", "12345678901")], 10);
-    expect(result).toHaveLength(2);
-    expect(result[0].kind).toBe("context");
-    expect(result[0].content).toBe("1234567890");
-    expect(result[1].kind).toBe("continuation");
-    expect((result[1] as { originalKind: DisplayLineKind }).originalKind).toBe("context");
-    expect(result[1].content).toBe("1");
-  });
-
-  test("content requiring 3 rows emits 1 real + 2 continuations", () => {
-    const result = expandWithContinuations([line("add", "abcdefghijklmnopqrstu")], 7);
-    // 21 chars / 7 = 3 rows exactly
-    expect(result).toHaveLength(3);
-    expect(result[0].content).toBe("abcdefg");
-    expect(result[1].kind).toBe("continuation");
-    expect(result[1].content).toBe("hijklmn");
-    expect(result[2].kind).toBe("continuation");
-    expect(result[2].content).toBe("opqrstu");
-  });
-
-  test("hunk-header is always 1 row regardless of length", () => {
-    const longHeader = "@@ -1,100 +1,200 @@ ".padEnd(200, "x");
-    const result = expandWithContinuations([line("hunk-header", longHeader)], 10);
-    expect(result).toHaveLength(1);
-    expect(result[0].kind).toBe("hunk-header");
-  });
-
-  test("spacer is always 1 row regardless of content", () => {
-    const result = expandWithContinuations([line("spacer", "x".repeat(100))], 10);
-    expect(result).toHaveLength(1);
-    expect(result[0].kind).toBe("spacer");
-  });
-
-  test("mixed lines: short, long, hunk-header produces correct total rows", () => {
-    const input = [
-      line("hunk-header", "@@ -1,2 +1,2 @@"),
-      line("context", "short"), // 1 row
-      line("add", "a".repeat(25)), // 3 rows at width=10 (10+10+5)
-      line("delete", "b".repeat(10)), // 1 row (exact fit)
-    ];
-    const result = expandWithContinuations(input, 10);
-    // 1 (hunk-header) + 1 (context) + 3 (add expanded) + 1 (delete exact) = 6
-    expect(result).toHaveLength(6);
-    expect(result[0].kind).toBe("hunk-header");
-    expect(result[1].kind).toBe("context");
-    expect(result[2].kind).toBe("add");
-    expect(result[3].kind).toBe("continuation");
-    expect(result[4].kind).toBe("continuation");
-    expect(result[5].kind).toBe("delete");
+  test("mixed lines produce expected kinds", () => {
+    const result = expandWithContinuations(
+      [
+        line("hunk-header", "@@ -1,2 +1,2 @@"),
+        line("context", "short"),
+        line("add", "a".repeat(25)),
+        line("delete", "b".repeat(10)),
+      ],
+      10,
+    );
+    expect(result.map(r => r.kind)).toEqual([
+      "hunk-header",
+      "context",
+      "add",
+      "continuation",
+      "continuation",
+      "delete",
+    ]);
   });
 });
 
-// ── Gutter helpers ────────────────────────────────────────────────────
-
-describe("gutterWidth", () => {
+describe("gutter & line style helpers", () => {
   test.each([
-    [0, 1], // string '0' has length 1
+    [0, 1],
     [9, 1],
     [10, 2],
     [99, 2],
     [100, 3],
     [1000, 4],
-  ])("width of %p is %p", (maxLineNo, expected) => {
-    expect(gutterWidth(maxLineNo)).toBe(expected);
-  });
-});
-
-describe("padLineNo", () => {
+  ])("gutterWidth(%p) → %p", (n, exp) => expect(gutterWidth(n)).toBe(exp));
   test.each([
-    ["pads single digit to width 3", 5, 3, "  5"],
-    ["exact width — no padding added", 42, 2, "42"],
-    ["returns spaces when lineNo is undefined", undefined, 4, "    "],
-    ["width 1, lineNo 1", 1, 1, "1"],
-    ["width 0 with defined value produces unpadded number string", 7, 0, "7"],
-  ])("%s", (_label, lineNo, width, expected) => {
-    expect(padLineNo(lineNo, width)).toBe(expected);
-  });
-});
-
-describe("buildGutter", () => {
+    [5, 3, "  5"],
+    [42, 2, "42"],
+    [undefined, 4, "    "],
+    [1, 1, "1"],
+    [7, 0, "7"],
+  ] as const)("padLineNo(%p, %p)", (n, w, exp) => expect(padLineNo(n, w)).toBe(exp));
   test.each([
-    ["both line numbers present", { oldLineNo: 3, newLineNo: 5 }, 2, 2, " 3  5"],
-    ["only old line number (delete line)", { oldLineNo: 10, newLineNo: undefined }, 2, 2, "10   "],
-    ["only new line number (add line)", { oldLineNo: undefined, newLineNo: 10 }, 2, 2, "   10"],
-    // padLineNo(undefined, 3) + " " + padLineNo(undefined, 3) = "   " + " " + "   " = 7 spaces
-    ["neither line number (hunk header / spacer)", { oldLineNo: undefined, newLineNo: undefined }, 3, 3, "       "],
-    ["asymmetric widths", { oldLineNo: 5, newLineNo: 123 }, 1, 3, "5 123"],
-  ])("%s", (_label, line, oldWidth, newWidth, expected) => {
-    expect(buildGutter(line, oldWidth, newWidth)).toBe(expected);
-  });
-});
+    [{ oldLineNo: 3, newLineNo: 5 }, 2, 2, " 3  5"],
+    [{ oldLineNo: 10, newLineNo: undefined }, 2, 2, "10   "],
+    [{ oldLineNo: undefined, newLineNo: 10 }, 2, 2, "   10"],
+    [{ oldLineNo: undefined, newLineNo: undefined }, 3, 3, "       "],
+    [{ oldLineNo: 5, newLineNo: 123 }, 1, 3, "5 123"],
+  ])("buildGutter(%o)", (l, ow, nw, exp) => expect(buildGutter(l, ow, nw)).toBe(exp));
 
-// ── Per-line style helpers ─────────────────────────────────────────────
-
-const mockColors = {
-  diffAdded: "#00ff00",
-  diffRemoved: "#ff0000",
-  accent: "#8888ff",
-  foreground: "#ffffff",
-  diffAddedBg: "#002200",
-  diffRemovedBg: "#220000",
-};
-
-describe("diffLineColor", () => {
-  test.each<[DisplayLineKind, string]>([
-    ["add", "#00ff00"], // diffAdded
-    ["delete", "#ff0000"], // diffRemoved
-    ["hunk-header", "#8888ff"], // accent
-    ["context", "#ffffff"], // foreground
-    ["spacer", "#ffffff"],
-    ["continuation", "#ffffff"],
-  ])("%s returns %p", (kind, expected) => {
-    expect(diffLineColor(kind, mockColors)).toBe(expected);
-  });
-});
-
-describe("diffLinePrefix", () => {
-  test.each<[DisplayLineKind, string]>([
-    ["add", "+"],
-    ["delete", "-"],
-    ["context", " "],
-    ["hunk-header", ""],
-    ["spacer", ""],
-    ["continuation", ""],
-  ])("%s returns %p", (kind, expected) => {
-    expect(diffLinePrefix(kind)).toBe(expected);
-  });
-});
-
-describe("diffLineBg", () => {
-  test.each<[DisplayLineKind, string | undefined]>([
-    ["add", "#002200"], // diffAddedBg
-    ["delete", "#220000"], // diffRemovedBg
-    ["context", undefined],
-    ["hunk-header", undefined],
-    ["spacer", undefined],
-    ["continuation", undefined],
-  ])("%s returns %p", (kind, expected) => {
-    expect(diffLineBg(kind, mockColors)).toBe(expected);
-  });
-});
-
-// ── buildDisplayLines ─────────────────────────────────────────────────
-
-describe("buildDisplayLines", () => {
-  test("empty diff (no hunks) returns empty array", () => {
-    const result = buildDisplayLines({ filePath: "f.ts", hunks: [], isBinary: false });
-    expect(result).toHaveLength(0);
-  });
-
-  test("single-hunk diff produces spacer + header + lines + trailing spacer", () => {
-    const result = buildDisplayLines({
-      filePath: "f.ts",
-      isBinary: false,
-      hunks: [
-        {
-          oldStart: 1,
-          oldCount: 2,
-          newStart: 1,
-          newCount: 3,
-          header: "@@ -1,2 +1,3 @@",
-          lines: [
-            { type: "context", content: "ctx", oldLineNo: 1, newLineNo: 1 },
-            { type: "add", content: "new", newLineNo: 2 },
-            { type: "context", content: "ctx2", oldLineNo: 2, newLineNo: 3 },
-          ],
-        },
-      ],
-    });
-
-    // spacer + hunk-header + 3 lines + trailing spacer = 6
-    expect(result).toHaveLength(6);
-    expect(result[0].kind).toBe("spacer");
-    expect(result[1].kind).toBe("hunk-header");
-    expect(result[1].content).toBe("@@ -1,2 +1,3 @@");
-    expect(result[2].kind).toBe("context");
-    expect(result[2].content).toBe("ctx");
-    expect(result[2].oldLineNo).toBe(1);
-    expect(result[2].newLineNo).toBe(1);
-    expect(result[3].kind).toBe("add");
-    expect(result[3].content).toBe("new");
-    expect(result[3].newLineNo).toBe(2);
-    expect(result[5].kind).toBe("spacer");
-  });
-
-  test("two hunks produce two sets of spacer+header+lines, plus trailing spacer", () => {
-    const result = buildDisplayLines({
-      filePath: "f.ts",
-      isBinary: false,
-      hunks: [
-        {
-          oldStart: 1,
-          oldCount: 1,
-          newStart: 1,
-          newCount: 1,
-          header: "@@ -1,1 +1,1 @@",
-          lines: [{ type: "delete", content: "old", oldLineNo: 1 }],
-        },
-        {
-          oldStart: 10,
-          oldCount: 1,
-          newStart: 10,
-          newCount: 1,
-          header: "@@ -10,1 +10,1 @@",
-          lines: [{ type: "add", content: "new", newLineNo: 10 }],
-        },
-      ],
-    });
-
-    // hunk1: spacer + header + 1 line = 3
-    // hunk2: spacer + header + 1 line = 3
-    // trailing spacer: 1
-    // total: 7
-    expect(result).toHaveLength(7);
-    expect(result[0].kind).toBe("spacer");
-    expect(result[1].kind).toBe("hunk-header");
-    expect(result[2].kind).toBe("delete");
-    expect(result[3].kind).toBe("spacer");
-    expect(result[4].kind).toBe("hunk-header");
-    expect(result[5].kind).toBe("add");
-    expect(result[6].kind).toBe("spacer");
+  const mockColors = {
+    diffAdded: "#00ff00",
+    diffRemoved: "#ff0000",
+    accent: "#8888ff",
+    foreground: "#ffffff",
+    diffAddedBg: "#002200",
+    diffRemovedBg: "#220000",
+  };
+  test.each<[DisplayLineKind, string, string, string | undefined]>([
+    ["add", "#00ff00", "+", "#002200"],
+    ["delete", "#ff0000", "-", "#220000"],
+    ["context", "#ffffff", " ", undefined],
+    ["hunk-header", "#8888ff", "", undefined],
+    ["spacer", "#ffffff", "", undefined],
+    ["continuation", "#ffffff", "", undefined],
+  ])("styles for %s", (kind, fg, prefix, bg) => {
+    expect(diffLineColor(kind, mockColors)).toBe(fg);
+    expect(diffLinePrefix(kind)).toBe(prefix);
+    expect(diffLineBg(kind, mockColors)).toBe(bg);
   });
 });
