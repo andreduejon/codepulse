@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { SNYK_BANNER } from "../../core/snyk/banner";
 import type { SnykDependencyGraph, SnykScanResult } from "../../core/snyk/types";
+import { removeFolder } from "../../testing/remove-folder";
 import { pause, waitFor } from "../../testing/wait";
 import { closeProviderCaches } from "../cache/sha-sqlite-cache";
 import { SnykCache } from "./cache";
@@ -28,9 +29,7 @@ afterEach(async () => {
     closeProviderCaches(join(path, "cache"));
   }
   // Windows keeps a file locked a moment after the fake Snyk that used it exits (ARM64 longer): up to 5 s.
-  await Promise.all(
-    roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(path => removeFolder(path)));
 });
 
 async function root(): Promise<string> {
@@ -1394,7 +1393,7 @@ test("direct dependency scopes come from package.json, falling back to Snyk's fl
     await applyManifestScopes(invalid, root);
     expect(scopes(invalid)).toEqual(scopes(graph("yarn")));
   } finally {
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root);
   }
 });
 

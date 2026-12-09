@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TokenSettings } from "../../core/token";
+import { removeFolder } from "../../testing/remove-folder";
 import { waitFor } from "../../testing/wait";
 import { type CommandToken, locateTokenProgram, runTokenCommand, tokenStore, withoutSecrets } from "./token";
 
@@ -98,7 +99,7 @@ describe("a token command", () => {
       if (running()) process.kill(pid);
       // Gone, not only told to go: until then it holds the home it runs in.
       await waitFor(() => !running());
-      rmSync(folder, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+      await removeFolder(folder);
     }
   });
 });

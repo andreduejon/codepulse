@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getFileBlame, getFileContent, getFileDiff } from "../src/adapters/git/repo-diff";
 import { runGit } from "../src/adapters/git/repo-git";
+import { removeFolder } from "../src/testing/remove-folder";
 
 test("file, diff, and blame views stop reading at the byte cap", async () => {
   const root = await mkdtemp(join(tmpdir(), "codepulse-git-large-file-"));
@@ -44,6 +45,6 @@ test("file, diff, and blame views stop reading at the byte cap", async () => {
     }
     expect((await getFileBlame(root, head, "big.txt", "commit")).map(line => line.content)).toEqual(["short"]);
   } finally {
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root);
   }
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { projectOverrideRules } from "../src/adapters/snyk/overrides";
@@ -16,6 +16,7 @@ import {
 } from "../src/core/snyk/overrides";
 import type { PackageRanges, RegistryLookup } from "../src/core/snyk/registry-lookup";
 import type { SnykDependencyGraph } from "../src/core/snyk/types";
+import { removeFolder } from "../src/testing/remove-folder";
 
 describe("overrideTarget", () => {
   test("is the last step of a selector, without its version", () => {
@@ -125,7 +126,7 @@ describe("projectOverrideRules", () => {
       await writeFile(join(root, "package.json"), JSON.stringify(manifest));
       await run(root);
     } finally {
-      await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+      await removeFolder(root);
     }
   };
   const manifest = { overrides: { a: "1.0.0" }, resolutions: { b: "2.0.0" } };

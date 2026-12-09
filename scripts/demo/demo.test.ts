@@ -7,9 +7,10 @@
  * other test workers starved a 4-core runner until a play's wait ran out.
  */
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { removeFolder } from "../../src/testing/remove-folder";
 import { waitFor } from "../../src/testing/wait";
 import { END_TO_END_PLAY, keptScreens, screenDifferences, withoutDemoFolder } from "./golden";
 import { parseDemoOptions } from "./options";
@@ -20,7 +21,7 @@ const atOnce = process.platform === "win32" ? test : test.concurrent;
 
 const repoRoot = join(import.meta.dir, "..", "..");
 const sandbox = mkdtempSync(join(tmpdir(), "codepulse-demo-test-"));
-afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
+afterAll(() => removeFolder(sandbox));
 
 /** A home and temp folder of the sandbox's own, standing in for the user's. */
 function userEnv(name: string) {
@@ -236,7 +237,7 @@ atOnce(
       // a loaded Windows ARM64 runner took 14 to start Bun and quit.)
       expect(performance.now() - started).toBeLessThan(45_000);
     } finally {
-      rmSync(world.root, { recursive: true, force: true });
+      await removeFolder(world.root);
     }
   },
   { timeout: 120_000 },

@@ -4,9 +4,10 @@
  * once at startup, so `homedir()` itself is replaced.
  */
 import { afterAll, mock, setDefaultTimeout } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import * as os from "node:os";
 import { join } from "node:path";
+import { removeFolder } from "../src/testing/remove-folder";
 
 // A test cut at its time limit keeps running beside the next one: its renderer and the next test's overlap, and its
 // errors land there (OpenTUI's WrongContext, counts read from the wrong screen). The UI tests mount large screens, which
@@ -38,5 +39,5 @@ afterAll(async () => {
   const { closeProviderCaches } = await import("../src/adapters/cache/sha-sqlite-cache");
   closeProviderCaches();
   // A file stays locked a moment after the process that used it ends: Windows gets up to 5 s to let go of it.
-  rmSync(home, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+  await removeFolder(home);
 });

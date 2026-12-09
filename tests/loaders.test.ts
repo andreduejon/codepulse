@@ -7,6 +7,7 @@ import { gitCli } from "../src/adapters/git/git-cli";
 import { runGit } from "../src/adapters/git/repo";
 import { BANNER } from "../src/core/banner";
 import { isUncommittedHash } from "../src/core/git/types";
+import { removeFolder } from "../src/testing/remove-folder";
 import { pause, settle, waitFor } from "../src/testing/wait";
 import type { DetailNavRef } from "../src/tui/components/detail-types";
 import { createAppState } from "../src/tui/context/state";
@@ -18,10 +19,8 @@ const disposers: (() => void)[] = [];
 
 afterEach(async () => {
   for (const dispose of disposers.splice(0)) dispose();
-  // Windows keeps a folder busy while a Git process of a load that just ended is still closing: retry a moment.
-  await Promise.all(
-    roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  // Windows keeps a folder busy while a Git process of a load that just ended is still closing: removeFolder retries.
+  await Promise.all(roots.splice(0).map(root => removeFolder(root)));
 });
 
 /** Temp repo on `main`; `commits` are subjects committed in order, each touching file.txt. */

@@ -4,10 +4,11 @@
  * Maven and Go look further up for settings of their own: `MAVEN_BASEDIR` stops Maven's search (`.mvn/jvm.config`)
  * at the folder, and `GOTOOLCHAIN=local` keeps Go from starting another toolchain a `go.mod` above it names.
  */
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { DEFAULT_PROVIDER_CACHE_ROOT } from "../cache/sha-sqlite-cache";
 import { batchCommand, isBatch, NODE_TOOLS, nodeToolCommand } from "./launch";
+import { removeFolder } from "./remove-folder";
 
 const TIMEOUT_MS = 10_000;
 /** How long its output may go on after it ended (a child still holding the pipes): then what was read is the answer. */
@@ -120,6 +121,7 @@ export async function runVersionCommand(
     }
     return { exitCode, stdout: stdout.text(), stderr: stderr.text() };
   } finally {
-    await rm(folder, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    // A folder Windows still holds after 5 s stays behind: the answer counts more than a tidy cache.
+    await removeFolder(folder).catch(() => {});
   }
 }

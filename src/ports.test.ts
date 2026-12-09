@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onProviderCacheWrite, ProviderCacheRegistry } from "./adapters/cache/sha-sqlite-cache";
@@ -7,6 +7,7 @@ import { githubProvider } from "./core/github/definition";
 import { jenkinsProvider } from "./core/jenkins/definition";
 import { openShiftProvider } from "./core/openshift/definition";
 import { terminalPorts } from "./ports";
+import { removeFolder } from "./testing/remove-folder";
 
 const SHA = "a".repeat(40);
 const REPO = "/repo/own-registry";
@@ -18,7 +19,7 @@ afterEach(async () => {
 async function ownPorts() {
   const root = await mkdtemp(join(tmpdir(), "codepulse-ports-"));
   const registry = new ProviderCacheRegistry();
-  cleanup.push(() => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 }));
+  cleanup.push(() => removeFolder(root));
   cleanup.push(() => registry.close());
   return { root, registry, ports: terminalPorts({ cacheRoot: root, registry }) };
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { getKnownRepoInfos, loadConfig, loadConfigs, resolveConfigInfo } from "../src/adapters/settings/config";
@@ -15,6 +15,7 @@ import {
   reportConfigWarnings,
   startViewFor,
 } from "../src/core/settings/config";
+import { removeFolder } from "../src/testing/remove-folder";
 import { BUILT_IN_PROVIDERS } from "./test-helpers";
 
 /** The built-in providers: the settings read and backfill their sections. */
@@ -43,8 +44,8 @@ function makeRepoConfig(name: string, repoPath: string, repoConfig: Record<strin
   });
 }
 
-afterEach(() => {
-  rmSync(TEST_ROOT, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+afterEach(async () => {
+  await removeFolder(TEST_ROOT);
 });
 
 describe("provider defaults", () => {

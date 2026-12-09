@@ -2,17 +2,18 @@
  * The world the demo builds: what the app finds on its PATH and where what it hands the host ends up.
  */
 import { afterAll, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getRepoRoot } from "../../src/adapters/git/repo";
 import { resolveConfigInfo } from "../../src/adapters/settings/config";
 import { storageRoot } from "../../src/adapters/system/storage-path";
+import { removeFolder } from "../../src/testing/remove-folder";
 import { parseDemoOptions } from "./options";
 import { FIXED_NOW } from "./scenario";
 import { buildWorld, windowsGitFolder } from "./world";
 
 const world = buildWorld(parseDemoOptions(["--play", "shot"]), FIXED_NOW);
-afterAll(() => rmSync(world.root, { recursive: true, force: true }));
+afterAll(() => removeFolder(world.root));
 
 test("the config knows both repositories under the path the app looks them up by, the one Git names", async () => {
   const configPath = join(storageRoot("config", process.platform, join(world.root, "home"), world.env), "config.json");
@@ -43,7 +44,7 @@ test("o and copy reach the demo's own browser and clipboard commands, which writ
   );
 });
 
-test("the app gets none of the user's credentials, proxies, agents or folders outside the demo", () => {
+test("the app gets none of the user's credentials, proxies, agents or folders outside the demo", async () => {
   const hostile: Record<string, string> = {
     SSH_AUTH_SOCK: "/tmp/agent.sock",
     KUBECONFIG: "/home/someone/.kube/config",
@@ -77,7 +78,7 @@ test("the app gets none of the user's credentials, proxies, agents or folders ou
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
-    if (other) rmSync(other.root, { recursive: true, force: true });
+    if (other) await removeFolder(other.root);
   }
 }, 60_000);
 
