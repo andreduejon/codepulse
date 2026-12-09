@@ -131,6 +131,14 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Every predefined theme tells its statuses, severities, a diff's added and
+  removed lines, its providers' badges and its graph's lanes apart with
+  colour blindness too (red-weak, green-weak and blue-weak), with no setting
+  to turn on. A test checks each theme as colour blindness sees it, and 93
+  colours moved a little for it, most only in lightness (a passed green
+  lighter, a warning yellow brighter), a few to another of the theme's own
+  colours (Tokyo Night's passed is its teal). A colour with several jobs (the
+  failed status and a critical severity) moved in each.
 - Muted text (explanations, footers, placeholders, dates) is readable in
   every theme: at least 4.5:1 on the page and the panel, as any text. Eight
   themes' grey is a little lighter for it (Tokyo Night, Dracula, One Dark Pro,

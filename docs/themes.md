@@ -97,6 +97,19 @@ measures are WCAG 2's contrast ratio and CIEDE2000, the standard colour differen
 - marks (`✓ ✗ ● !`, the severities' `▲`) and lane lines on the background: 3
 - the providers' colours, the statuses' and the severities' each apart by 10, and each lane from the next two
 
+`src/testing/theme-color-blind.ts` checks the same pairs as colour blindness sees them (Machado et al. 2009, red-weak,
+green-weak and blue-weak, each at its fullest), so no setting is needed for it:
+
+- the statuses, the severities and a diff's added and removed text: apart by 10, as in normal vision
+- the providers' badges and each lane from the next two: apart by 5, since a badge says its name and a lane has its
+  place
+- blue-weak sight needs half of each (5 and 2.5): it is rare, about one in ten thousand, where one man in twelve sees
+  red and green weakly
+
+`bun run scripts/theme-colors.ts <theme>` suggests the smallest changes that make a theme pass: lightness first, the
+hue turned at most 15 degrees for a status or severity (a warning stays yellow), and the theme still passing the rest.
+Custom themes aren't checked.
+
 ## Loading and diagnostics
 
 Themes load at startup. Restart Codepulse after editing `themes.json`. Invalid

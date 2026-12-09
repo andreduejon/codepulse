@@ -20,21 +20,21 @@
     «snykBg:│ »«graphColors[3]:│ »
     «snykBg:│ »«graphColors[3]:█ »                        «foregroundMuted:0166f71»  feat(i18n): add French                                       «foregroundMuted:·······»              «foregroundMuted:·······»            «foregroundMuted:▸ NEW  vs parent 3447db9»                              «foregroundMuted: 1»
     «snykBg:│ »«graphColors[3]:│ »                                                                                                                                      «foregroundMuted:· FIXED  vs parent 3447db9»                            «foregroundMuted: 0»
-    «snykBg:│ »«graphColors[3]:█»«gitBg|accent|warning|+1:─╮ »                      «foregroundMuted:5245790»  Merge branch 'main' into feature/i18n                        «foregroundMuted:·······»              «foregroundMuted:·······»
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »
-    «snykBg:│ »«graphColors[3]:█ »«gitBg|accent|warning|+1:│ »                      «foregroundMuted:484821c»  feat(i18n): add German                                       «foregroundMuted:·······»              «foregroundMuted:·······»
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »
-    «snykBg:│ »«graphColors[3]:█ »«gitBg|accent|warning|+1:│ »                      «foregroundMuted:3ad11a2»  feat(i18n): extract the checkout strings                     «foregroundMuted:·······»              «foregroundMuted:·······»
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »
-    «snykBg:█»«graphColors[5]:─»«graphColors[3]:┼»«graphColors[5]:─»«gitBg|accent|warning|+1:┼»«graphColors[5]:─╮ »                    «foregroundMuted:fe7db4d»  Merge pull request #9 from demo/feature/search               «foregroundMuted:·······»              «foregroundMuted:·······»
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »«graphColors[5]:│ »
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »«graphColors[5]:█ »                    «foregroundMuted:9d1b361»  fix(search): ignore accents                                  «foregroundMuted:·······»              «foregroundMuted:·······»
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »«graphColors[5]:│ »
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »«graphColors[5]:█ »                    «foregroundMuted:cce93f9»  feat(search): search as you type                             «foregroundMuted:·······»              «foregroundMuted:·······»
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »«graphColors[5]:│ »
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »«graphColors[5]:█»«primary|severityHigh|jenkinsBg:─╮ »                  «foregroundMuted:ae57e03»  Merge branch 'main' into feature/search                      «foregroundMuted:·······»              «foregroundMuted:·······»
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »«graphColors[5]:│ »«primary|severityHigh|jenkinsBg:│ »
-    «snykBg:│ »«graphColors[3]:│ »«gitBg|accent|warning|+1:│ »«graphColors[5]:█ »«primary|severityHigh|jenkinsBg:│ »                  «foregroundMuted:a89a18f»  feat(search): highlight matching words                       «foregroundMuted:·······»              «foregroundMuted:·······»
+    «snykBg:│ »«graphColors[3]:█»«graphColors[4]:─╮ »                      «foregroundMuted:5245790»  Merge branch 'main' into feature/i18n                        «foregroundMuted:·······»              «foregroundMuted:·······»
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »
+    «snykBg:│ »«graphColors[3]:█ »«graphColors[4]:│ »                      «foregroundMuted:484821c»  feat(i18n): add German                                       «foregroundMuted:·······»              «foregroundMuted:·······»
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »
+    «snykBg:│ »«graphColors[3]:█ »«graphColors[4]:│ »                      «foregroundMuted:3ad11a2»  feat(i18n): extract the checkout strings                     «foregroundMuted:·······»              «foregroundMuted:·······»
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »
+    «snykBg:█»«graphColors[5]:─»«graphColors[3]:┼»«graphColors[5]:─»«graphColors[4]:┼»«graphColors[5]:─╮ »                    «foregroundMuted:fe7db4d»  Merge pull request #9 from demo/feature/search               «foregroundMuted:·······»              «foregroundMuted:·······»
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »«graphColors[5]:│ »
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »«graphColors[5]:█ »                    «foregroundMuted:9d1b361»  fix(search): ignore accents                                  «foregroundMuted:·······»              «foregroundMuted:·······»
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »«graphColors[5]:│ »
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »«graphColors[5]:█ »                    «foregroundMuted:cce93f9»  feat(search): search as you type                             «foregroundMuted:·······»              «foregroundMuted:·······»
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »«graphColors[5]:│ »
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »«graphColors[5]:█»«primary|severityHigh|jenkinsBg:─╮ »                  «foregroundMuted:ae57e03»  Merge branch 'main' into feature/search                      «foregroundMuted:·······»              «foregroundMuted:·······»
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »«graphColors[5]:│ »«primary|severityHigh|jenkinsBg:│ »
+    «snykBg:│ »«graphColors[3]:│ »«graphColors[4]:│ »«graphColors[5]:█ »«primary|severityHigh|jenkinsBg:│ »                  «foregroundMuted:a89a18f»  feat(search): highlight matching words                       «foregroundMuted:·······»              «foregroundMuted:·······»
 
   «backgroundElementActive|border:│»
   «backgroundElementActive|border:│»  «foregroundMuted/backgroundElementActive|border: Dashboard » «foregroundMuted/backgroundElementActive|border: Git » «foregroundMuted/backgroundElementActive|border: GitHub » «foregroundMuted/backgroundElementActive|border: Jenkins » «foregroundMuted/backgroundElementActive|border: OpenShift » «backgroundPanel|githubActionsFg|jenkinsFg|+3/snykBg: Snyk » «foregroundMuted/backgroundElementActive|border: Sonar »                                 «snykBg/backgroundElementActive|border: normal » «foregroundMuted/backgroundElementActive|border: search » «foregroundMuted/backgroundElementActive|border: path » «foregroundMuted/backgroundElementActive|border: ancestry »
