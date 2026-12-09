@@ -7,7 +7,6 @@ import {
   fetchOpenPullRequests,
   fetchRunJobs,
   fetchUpdatedPullRequests,
-  isGitHubJobsFieldSchemaError,
   MAX_CHECK_SUITE_PAGES,
   MAX_JOB_PAGES,
   mapApiPullRequest,
@@ -451,17 +450,6 @@ describe("fetchRunJobs", () => {
   });
 });
 
-describe("isGitHubJobsFieldSchemaError", () => {
-  it("matches GHE WorkflowRun.jobs schema errors", () => {
-    expect(isGitHubJobsFieldSchemaError("Field 'jobs' doesn't exist on type 'WorkflowRun'")).toBe(true);
-    expect(isGitHubJobsFieldSchemaError('Field "jobs" does not exist on type WorkflowRun')).toBe(true);
-    expect(isGitHubJobsFieldSchemaError("Field jobs does not exist on type WorkFloRun")).toBe(true);
-    expect(isGitHubJobsFieldSchemaError('Cannot query field "jobs" on type "WorkflowRun".')).toBe(true);
-    expect(isGitHubJobsFieldSchemaError("Not Found")).toBe(false);
-    expect(isGitHubJobsFieldSchemaError("Field 'steps' doesn't exist on type 'WorkflowRun'")).toBe(false);
-  });
-});
-
 describe("nextGithubLink", () => {
   it("returns next URL when origin matches", () => {
     expect(nextGithubLink('<https://api.github.com/repos/o/r/jobs?page=2>; rel="next"', "https://api.github.com")).toBe(
@@ -495,13 +483,6 @@ function makeBatchResponse(
       wfRunNumber?: number;
       wfName?: string;
       event?: string;
-      jobs?: Array<{
-        databaseId: number;
-        name: string;
-        status?: string;
-        conclusion?: string | null;
-        steps?: Array<{ name: string; number: number; status?: string; conclusion?: string | null }>;
-      }>;
     }>;
   }>,
 ) {
@@ -522,7 +503,6 @@ function makeBatchResponse(
                   event: s.event ?? "push",
                   updatedAt: "2024-01-02T00:00:00Z",
                   workflow: { name: s.wfName ?? "CI" },
-                  jobs: s.jobs ? { nodes: s.jobs } : undefined,
                 }
               : null,
         })),
@@ -566,51 +546,6 @@ describe("fetchCIDataForSHAs", () => {
     expect(result.data[1].headSha).toBe("bbb");
     expect(result.data[1].status).toBe("in_progress");
     expect(result.data[1].conclusion).toBeNull();
-  });
-
-  it("maps workflow jobs and steps from the GraphQL batch", async () => {
-    const sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    const response = makeBatchResponse([
-      {
-        sha,
-        suites: [
-          {
-            wfRunId: 9,
-            jobs: [
-              {
-                databaseId: 91,
-                name: "test",
-                status: "COMPLETED",
-                conclusion: "SUCCESS",
-                steps: [{ name: "Checkout", number: 1, status: "COMPLETED", conclusion: "SUCCESS" }],
-              },
-            ],
-          },
-        ],
-      },
-    ]);
-    mockFetch(mock(async () => new Response(JSON.stringify(response), { status: 200 })));
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, [sha]);
-    expect(result.jobs.get(9)).toEqual([
-      {
-        id: 91,
-        name: "test",
-        status: "completed",
-        conclusion: "success",
-        startedAt: null,
-        completedAt: null,
-        steps: [
-          {
-            name: "Checkout",
-            status: "completed",
-            conclusion: "success",
-            number: 1,
-            startedAt: null,
-            completedAt: null,
-          },
-        ],
-      },
-    ]);
   });
 
   it("skips check suites with no workflowRun (non-Actions checks)", async () => {
@@ -666,38 +601,7 @@ describe("fetchCIDataForSHAs", () => {
     expect(getDebugEvents().some(event => event.message.includes("Not Found"))).toBe(true);
   });
 
-  it("retries without jobs when WorkflowRun.jobs is missing from the schema", async () => {
-    const queries: string[] = [];
-    const retryResponse = makeBatchResponse([{ sha: "abc", suites: [{ wfRunId: 1, wfName: "CI" }] }]);
-    mockFetch(
-      mock(async (_url: string, init: RequestInit) => {
-        queries.push(JSON.parse(init.body as string).query as string);
-        if (queries.length === 1) {
-          return new Response(
-            JSON.stringify({
-              errors: [
-                { message: "Field 'jobs' doesn't exist on type 'WorkflowRun'" },
-                { message: "Field 'jobs' doesn't exist on type 'WorkflowRun'" },
-              ],
-            }),
-            { status: 200 },
-          );
-        }
-        return new Response(JSON.stringify(retryResponse), { status: 200 });
-      }),
-    );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
-    expect(result.error).toBeNull();
-    expect(result.jobsUnsupported).toBe(true);
-    expect(result.data).toHaveLength(1);
-    expect(result.data[0].name).toBe("CI");
-    expect(result.jobs.size).toBe(0);
-    expect(queries).toHaveLength(2);
-    expect(queries[0]).toContain("jobs(first: 30)");
-    expect(queries[1]).not.toContain("jobs(");
-  });
-
-  it("omits WorkflowRun.jobs when includeJobs is false", async () => {
+  it("omits WorkflowRun.jobs from GraphQL queries", async () => {
     let query = "";
     mockFetch(
       mock(async (_url: string, init: RequestInit) => {
@@ -708,91 +612,10 @@ describe("fetchCIDataForSHAs", () => {
         );
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: false });
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
     expect(result.error).toBeNull();
     expect(result.data).toHaveLength(1);
     expect(query).not.toContain("jobs(");
-  });
-
-  it("handles ten repeated unquoted jobs schema errors without reporting a failure", async () => {
-    const queries: string[] = [];
-    mockFetch(
-      mock(async (_url: string, init: RequestInit) => {
-        queries.push(JSON.parse(init.body as string).query as string);
-        return new Response(
-          JSON.stringify(
-            queries.length === 1
-              ? {
-                  errors: Array.from({ length: 10 }, () => ({
-                    message: "Field jobs does not exist on type WorkFloRun",
-                  })),
-                }
-              : makeBatchResponse([{ sha: "abc", suites: [{ wfRunId: 1 }] }]),
-          ),
-          { status: 200 },
-        );
-      }),
-    );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
-    expect(result.error).toBeNull();
-    expect(result.jobsUnsupported).toBe(true);
-    expect(result.data).toHaveLength(1);
-    expect(queries).toHaveLength(2);
-    expect(queries[1]).not.toContain("jobs(");
-    expect(getDebugEvents().filter(event => event.status === "error")).toEqual([]);
-  });
-
-  it("keeps runs when jobs schema errors arrive with data", async () => {
-    const response = {
-      ...makeBatchResponse([{ sha: "abc", suites: [{ wfRunId: 3, wfName: "CI" }] }]),
-      errors: [{ message: "Field 'jobs' doesn't exist on type 'WorkflowRun'" }],
-    };
-    let calls = 0;
-    mockFetch(
-      mock(async () => {
-        calls++;
-        return new Response(JSON.stringify(response), { status: 200 });
-      }),
-    );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
-    expect(calls).toBe(1);
-    expect(result.error).toBeNull();
-    expect(result.jobsUnsupported).toBe(true);
-    expect(result.data).toHaveLength(1);
-    expect(result.data[0].id).toBe(3);
-  });
-
-  it.each([1, 2])("stops querying jobs after partial schema errors on page %i", async rejectedPage => {
-    const queries: string[] = [];
-    mockFetch(
-      mock(async (_url: string, init: RequestInit) => {
-        queries.push(JSON.parse(init.body as string).query as string);
-        const page = queries.length;
-        const response = makeBatchResponse([{ sha: "abc", suites: [{ wfRunId: page }] }]);
-        const commit = response.data.repository.c0 as {
-          checkSuites: { pageInfo: { hasNextPage: boolean; endCursor: string | null } };
-        };
-        commit.checkSuites.pageInfo = { hasNextPage: page < 3, endCursor: page < 3 ? `PAGE${page}` : null };
-        return new Response(
-          JSON.stringify({
-            ...response,
-            ...(page === rejectedPage
-              ? { errors: [{ message: "Field jobs does not exist on type WorkflowRun" }] }
-              : {}),
-          }),
-          { status: 200 },
-        );
-      }),
-    );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
-    expect(result.error).toBeNull();
-    expect(result.jobsUnsupported).toBe(true);
-    expect(result.data.map(run => run.id)).toEqual([1, 2, 3]);
-    expect(queries).toHaveLength(3);
-    queries.forEach((query, index) => {
-      expect(query.includes("jobs(")).toBe(index < rejectedPage);
-    });
-    expect(getDebugEvents().filter(event => event.status === "error")).toEqual([]);
   });
 
   it("keeps check suites found before the page limit and logs the truncation", async () => {
@@ -808,14 +631,14 @@ describe("fetchCIDataForSHAs", () => {
         return new Response(JSON.stringify(response), { status: 200 });
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"], { includeJobs: true });
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
     expect(result.error).toBeNull();
     expect(result.data).toHaveLength(MAX_CHECK_SUITE_PAGES);
     expect(page).toBe(MAX_CHECK_SUITE_PAGES);
     expect(getDebugEvents().some(event => event.message.includes("Check suites truncated"))).toBe(true);
   });
 
-  it("keeps unrelated GraphQL failures visible and deduplicates their messages", async () => {
+  it("keeps GraphQL failures visible and deduplicates their messages", async () => {
     let calls = 0;
     mockFetch(
       mock(async () => {
@@ -834,7 +657,6 @@ describe("fetchCIDataForSHAs", () => {
     );
     const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
     expect(result.error).toBe(GITHUB_BANNER.fetchFailed);
-    expect(result.jobsUnsupported).not.toBe(true);
     expect(calls).toBe(1);
     const errors = getDebugEvents().filter(event => event.status === "error");
     expect(errors).toHaveLength(1);

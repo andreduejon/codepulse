@@ -32,7 +32,7 @@ export interface GitHubApiPort {
     repo: GitHubRepo,
     token: string,
     shas: string[],
-    opts?: { signal?: AbortSignal; includeJobs?: boolean },
+    opts?: { signal?: AbortSignal },
   ) => Promise<GraphQLFetchResult>;
   fetchRunJobs: (repo: GitHubRepo, token: string, runId: number, signal?: AbortSignal) => Promise<GitHubJobFetchResult>;
   fetchJobAnnotations: (
@@ -213,9 +213,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const batches: string[][] = [];
     for (let i = 0; i < shas.length; i += GQL_BATCH_SIZE) batches.push(shas.slice(i, i + GQL_BATCH_SIZE));
     const results = await Promise.all(
-      // Without the runs' jobs: github.com's schema has no WorkflowRun.jobs (nor GitHub Enterprise Server 3.16 to 3.22),
-      // so asking cost every session a rejected query and a second round trip. A run's jobs come from REST when it opens.
-      batches.map(batch => ports.api.fetchCIDataForSHAs(repo, token, batch, { signal, includeJobs: false })),
+      batches.map(batch => ports.api.fetchCIDataForSHAs(repo, token, batch, { signal })),
     );
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { firstError: null, failedSHAs: [] };
     const failed = results.find(r => r.error);
@@ -226,13 +224,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
 
     // Merge all batch results (include successful batches even if others errored)
     const allRuns: GitHubWorkflowRun[] = [];
-    for (const result of results) {
-      allRuns.push(...result.data);
-      for (const [runId, jobs] of result.jobs) {
-        const listed = result.data.find(candidate => candidate.id === runId);
-        if (jobs.length > 0 && listed) cacheJobs(listed, jobs);
-      }
-    }
+    for (const result of results) allRuns.push(...result.data);
     const newCommitData = buildCommitDataMap(allRuns);
     for (const sha of shas) {
       if (failedShaSet.has(sha)) continue;

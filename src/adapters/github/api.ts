@@ -117,25 +117,6 @@ function mapApiJob(j: GitHubApiJob): GitHubJob {
 // ── GraphQL types ─────────────────────────────────────────────────────────
 
 /** Raw GraphQL CheckSuite node (maps to a single workflow run). */
-interface GqlWorkflowJobStep {
-  name?: string;
-  number?: number;
-  status?: string;
-  conclusion?: string | null;
-  startedAt?: string | null;
-  completedAt?: string | null;
-}
-
-interface GqlWorkflowJob {
-  databaseId?: number;
-  name?: string;
-  status?: string;
-  conclusion?: string | null;
-  startedAt?: string | null;
-  completedAt?: string | null;
-  steps?: GqlWorkflowJobStep[];
-}
-
 interface GqlCheckSuite {
   status: string;
   conclusion: string | null;
@@ -148,7 +129,6 @@ interface GqlCheckSuite {
     createdAt: string;
     updatedAt: string;
     workflow: { name: string };
-    jobs?: { nodes?: GqlWorkflowJob[] };
   } | null;
 }
 
@@ -188,27 +168,6 @@ function gqlNormalise(status: string, conclusion: string | null): { status: stri
   return { status: status.toLowerCase(), conclusion: conclusion ? conclusion.toLowerCase() : null };
 }
 
-function mapGqlJob(job: GqlWorkflowJob): GitHubJob | null {
-  if (typeof job.databaseId !== "number" || !job.name) return null;
-  const { status, conclusion } = gqlNormalise(job.status ?? "COMPLETED", job.conclusion ?? null);
-  return {
-    id: job.databaseId,
-    name: job.name,
-    status,
-    conclusion,
-    startedAt: job.startedAt ?? null,
-    completedAt: job.completedAt ?? null,
-    steps: (job.steps ?? []).map((step, index) => ({
-      name: step.name ?? "step",
-      status: (step.status ?? "COMPLETED").toLowerCase(),
-      conclusion: step.conclusion ? step.conclusion.toLowerCase() : null,
-      number: step.number ?? index + 1,
-      startedAt: step.startedAt ?? null,
-      completedAt: step.completedAt ?? null,
-    })),
-  };
-}
-
 function mapGqlCheckSuiteToRun(suite: GqlCheckSuite, sha: string): GitHubWorkflowRun | null {
   // Suites without a workflowRun are non-Actions checks (e.g. Dependabot) — skip.
   if (!suite.workflowRun) return null;
@@ -235,28 +194,7 @@ export const GQL_CHECK_SUITE_PAGE_SIZE = 100;
 export const MAX_CHECK_SUITE_PAGES = 5;
 export const MAX_JOB_PAGES = 10;
 
-const WORKFLOW_RUN_JOBS_FIELD = `
-        jobs(first: 30) {
-          nodes {
-            databaseId
-            name
-            status
-            conclusion
-            startedAt
-            completedAt
-            steps {
-              name
-              number
-              status
-              conclusion
-              startedAt
-              completedAt
-            }
-          }
-        }`;
-
-function checkSuiteNodeFields(includeJobs: boolean): string {
-  return `
+const CHECK_SUITE_NODE_FIELDS = `
       status
       conclusion
       branch { name }
@@ -267,24 +205,10 @@ function checkSuiteNodeFields(includeJobs: boolean): string {
         createdAt
         updatedAt
         url
-        workflow { name }${includeJobs ? WORKFLOW_RUN_JOBS_FIELD : ""}
+        workflow { name }
       }`;
-}
 
-export function isGitHubJobsFieldSchemaError(message: string): boolean {
-  return (
-    /field ['"]?jobs['"]? does(?:n't| not) exist/i.test(message) ||
-    /unknown field ['"]?jobs\b['"]?/i.test(message) ||
-    /['"]?\bjobs\b['"]? is not defined/i.test(message) ||
-    /cannot query field ['"]?jobs['"]? on type/i.test(message)
-  );
-}
-
-function graphqlJobsFieldUnsupported(errors: Array<{ message: string }> | undefined): boolean {
-  return !!errors?.length && errors.every(error => isGitHubJobsFieldSchemaError(error.message));
-}
-
-function commitFragment(includeJobs: boolean, afterVar?: string): string {
+function commitFragment(afterVar?: string): string {
   const args = afterVar
     ? `first: ${GQL_CHECK_SUITE_PAGE_SIZE}, after: ${afterVar}`
     : `first: ${GQL_CHECK_SUITE_PAGE_SIZE}`;
@@ -293,7 +217,7 @@ function commitFragment(includeJobs: boolean, afterVar?: string): string {
   oid
   checkSuites(${args}) {
     pageInfo { hasNextPage endCursor }
-    nodes {${checkSuiteNodeFields(includeJobs)}
+    nodes {${CHECK_SUITE_NODE_FIELDS}
     }
   }
 }`.trim();
@@ -306,18 +230,18 @@ function commitFragment(includeJobs: boolean, afterVar?: string): string {
  * Each alias is `c<index>` so the response keys are predictable.
  * Works for any commit on any branch — no branch restriction.
  */
-function buildBatchQuery(shas: string[], includeJobs: boolean): string {
-  const fragment = commitFragment(includeJobs);
+function buildBatchQuery(shas: string[]): string {
+  const fragment = commitFragment();
   const aliases = shas.map((sha, i) => `  c${i}: object(oid: "${sha}") { ${fragment} }`).join("\n");
   return `query CIBatch($owner: String!, $repo: String!) {\n  repository(owner: $owner, name: $repo) {\n${aliases}\n  }\n}`;
 }
 
-function buildCheckSuitePageQuery(count: number, includeJobs: boolean): string {
+function buildCheckSuitePageQuery(count: number): string {
   const varDecls = ["$owner: String!", "$repo: String!"];
   const aliases: string[] = [];
   for (let i = 0; i < count; i++) {
     varDecls.push(`$oid${i}: GitObjectID!`, `$after${i}: String`);
-    aliases.push(`  c${i}: object(oid: $oid${i}) { ${commitFragment(includeJobs, `$after${i}`)} }`);
+    aliases.push(`  c${i}: object(oid: $oid${i}) { ${commitFragment(`$after${i}`)} }`);
   }
   return `query CISuitePage(${varDecls.join(", ")}) {\n  repository(owner: $owner, name: $repo) {\n${aliases.join("\n")}\n  }\n}`;
 }
@@ -326,7 +250,6 @@ function collectRunsFromRepoData(
   repoData: Record<string, GqlCommitObject | null>,
   shas: string[],
   runs: GitHubWorkflowRun[],
-  jobs: Map<number, GitHubJob[]>,
 ): Array<{ sha: string; cursor: string }> {
   const next: Array<{ sha: string; cursor: string }> = [];
   for (let i = 0; i < shas.length; i++) {
@@ -335,13 +258,7 @@ function collectRunsFromRepoData(
     const sha = commitObj.oid;
     for (const suite of commitObj.checkSuites?.nodes ?? []) {
       const run = mapGqlCheckSuiteToRun(suite, sha);
-      if (run) {
-        runs.push(run);
-        const mappedJobs = (suite.workflowRun?.jobs?.nodes ?? [])
-          .map(mapGqlJob)
-          .filter((job): job is GitHubJob => job !== null);
-        if (mappedJobs.length > 0) jobs.set(run.id, mappedJobs);
-      }
+      if (run) runs.push(run);
     }
     const pageInfo = commitObj.checkSuites?.pageInfo;
     if (pageInfo?.hasNextPage && pageInfo.endCursor) next.push({ sha, cursor: pageInfo.endCursor });
@@ -349,25 +266,32 @@ function collectRunsFromRepoData(
   return next;
 }
 
-async function fetchCIDataForSHAsOnce(
+/**
+ * Fetch CI check-suite data for a batch of commit SHAs using the GitHub
+ * GraphQL API. Works for commits on ANY branch — not limited to a single
+ * branch's history.
+ *
+ * Callers should split large SHA arrays into chunks of ≤ GQL_BATCH_SIZE
+ * before calling this function. Jobs load via REST when a run opens.
+ * Falls back gracefully on errors (returns empty result, never throws).
+ */
+export async function fetchCIDataForSHAs(
   repo: GitHubRepo,
   token: string,
   shas: string[],
-  opts: { signal?: AbortSignal; includeJobs: boolean },
-): Promise<GraphQLFetchResult & { jobsSchemaRejected?: boolean }> {
+  opts: { signal?: AbortSignal } = {},
+): Promise<GraphQLFetchResult> {
   const { signal } = opts;
-  let includeJobs = opts.includeJobs;
-  const empty: GraphQLFetchResult = { data: [], jobs: new Map(), error: null };
+  const empty: GraphQLFetchResult = { data: [], error: null };
+  if (shas.length === 0) return empty;
   const runs: GitHubWorkflowRun[] = [];
-  const jobs = new Map<number, GitHubJob[]>();
-  let jobsUnsupported = false;
 
   try {
     const res = await fetchWithRetry(graphqlEndpoint(repo), {
       method: "POST",
       headers: { ...createHeaders(token), "Content-Type": "application/json" },
       body: JSON.stringify({
-        query: buildBatchQuery(shas, includeJobs),
+        query: buildBatchQuery(shas),
         variables: { owner: repo.owner, repo: repo.repo },
       }),
       signal,
@@ -383,18 +307,11 @@ async function fetchCIDataForSHAsOnce(
 
     const json = (await res.json()) as GqlBatchQueryResult;
     if (json.errors?.length) {
-      if (includeJobs && graphqlJobsFieldUnsupported(json.errors)) {
-        jobsUnsupported = true;
-        if (!json.data?.repository) return { ...empty, jobsSchemaRejected: true, jobsUnsupported: true };
-        includeJobs = false;
-      } else {
-        debugError("GitHub", [...new Set(json.errors.map(e => e.message))].join(". "));
-        return { ...empty, error: GITHUB_BANNER.fetchFailed };
-      }
+      debugError("GitHub", [...new Set(json.errors.map(e => e.message))].join(". "));
+      return { ...empty, error: GITHUB_BANNER.fetchFailed };
     }
 
-    const repoData = json.data?.repository ?? {};
-    let pending = collectRunsFromRepoData(repoData, shas, runs, jobs);
+    let pending = collectRunsFromRepoData(json.data?.repository ?? {}, shas, runs);
 
     for (let page = 1; page < MAX_CHECK_SUITE_PAGES && pending.length > 0; page++) {
       const variables: Record<string, string> = { owner: repo.owner, repo: repo.repo };
@@ -405,36 +322,25 @@ async function fetchCIDataForSHAsOnce(
       const pageRes = await fetchWithRetry(graphqlEndpoint(repo), {
         method: "POST",
         headers: { ...createHeaders(token), "Content-Type": "application/json" },
-        body: JSON.stringify({ query: buildCheckSuitePageQuery(pending.length, includeJobs), variables }),
+        body: JSON.stringify({ query: buildCheckSuitePageQuery(pending.length), variables }),
         signal,
       });
       if (!pageRes.ok) {
         return {
           data: runs,
-          jobs,
           error: debugGitHubHttp(pageRes, "fetch", `GraphQL HTTP ${pageRes.status} for ${repo.owner}/${repo.repo}`),
           ...httpFailure(pageRes),
-          jobsUnsupported: jobsUnsupported || undefined,
         };
       }
       const pageJson = (await pageRes.json()) as GqlBatchQueryResult;
       if (pageJson.errors?.length) {
-        if (includeJobs && graphqlJobsFieldUnsupported(pageJson.errors)) {
-          jobsUnsupported = true;
-          if (!pageJson.data?.repository) {
-            return { data: runs, jobs, error: null, jobsSchemaRejected: true, jobsUnsupported: true };
-          }
-          includeJobs = false;
-        } else {
-          debugError("GitHub", [...new Set(pageJson.errors.map(e => e.message))].join(". "));
-          return { data: runs, jobs, error: GITHUB_BANNER.fetchFailed, jobsUnsupported: jobsUnsupported || undefined };
-        }
+        debugError("GitHub", [...new Set(pageJson.errors.map(e => e.message))].join(". "));
+        return { data: runs, error: GITHUB_BANNER.fetchFailed };
       }
       pending = collectRunsFromRepoData(
         pageJson.data?.repository ?? {},
         pending.map(p => p.sha),
         runs,
-        jobs,
       );
     }
 
@@ -445,52 +351,13 @@ async function fetchCIDataForSHAsOnce(
         `Check suites truncated after ${MAX_CHECK_SUITE_PAGES} pages for ${pending.length} commit(s)`,
       );
     }
-    return { data: runs, jobs, error: null, jobsUnsupported: jobsUnsupported || undefined };
+    return { data: runs, error: null };
   } catch (err) {
     if (signal?.aborted) throw err;
     return {
       data: runs,
-      jobs,
       error: bannerOrFallback(err, GITHUB_BANNER.fetchFailed, "GitHub"),
-      jobsUnsupported: jobsUnsupported || undefined,
     };
-  }
-}
-
-/**
- * Fetch CI check-suite data for a batch of commit SHAs using the GitHub
- * GraphQL API.  Works for commits on ANY branch — not limited to a single
- * branch's history.
- *
- * Callers should split large SHA arrays into chunks of ≤ GQL_BATCH_SIZE
- * before calling this function.
- *
- * Returns runs + pre-populated jobs map in a single HTTP request.
- * Schemas without WorkflowRun.jobs retry once without that field.
- * Expand still loads jobs via REST.
- * Falls back gracefully on errors (returns empty result, never throws).
- */
-export async function fetchCIDataForSHAs(
-  repo: GitHubRepo,
-  token: string,
-  shas: string[],
-  opts: { signal?: AbortSignal; includeJobs?: boolean } = {},
-): Promise<GraphQLFetchResult> {
-  const empty: GraphQLFetchResult = { data: [], jobs: new Map(), error: null };
-  if (shas.length === 0) return empty;
-  // Off unless asked: github.com's schema has none (nor GitHub Enterprise Server 3.16 to 3.22).
-  const includeJobs = opts.includeJobs === true;
-  try {
-    const result = await fetchCIDataForSHAsOnce(repo, token, shas, { signal: opts.signal, includeJobs });
-    if (result.jobsSchemaRejected && includeJobs) {
-      const retry = await fetchCIDataForSHAsOnce(repo, token, shas, { signal: opts.signal, includeJobs: false });
-      return { ...retry, jobsUnsupported: true };
-    }
-    if (result.jobsSchemaRejected) return { ...result, jobsUnsupported: true };
-    return result;
-  } catch (err) {
-    if (opts.signal?.aborted) throw err;
-    return { ...empty, error: bannerOrFallback(err, GITHUB_BANNER.fetchFailed, "GitHub") };
   }
 }
 

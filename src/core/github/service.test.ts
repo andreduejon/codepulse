@@ -69,7 +69,7 @@ function harness(tokens = fixedTokens()) {
     error: null,
   };
   const api = {
-    fetchCIDataForSHAs: mock(async () => ({ ...answer, jobs: new Map() })),
+    fetchCIDataForSHAs: mock(async () => ({ ...answer })),
     fetchRunJobs: mock(async (): Promise<GitHubJobFetchResult> => ({ jobs: [job], error: null })),
     fetchJobAnnotations: mock(async () => []),
     fetchJobLog: mock(async () => "log"),

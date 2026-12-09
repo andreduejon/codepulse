@@ -180,9 +180,5 @@ export const DEFAULT_GITHUB_CONFIG: GitHubProviderConfig = {
   autoRefreshSeconds: DEFAULT_PROVIDER_AUTO_REFRESH_SECONDS,
 };
 
-/** One GraphQL listing of the runs of some commits, with their jobs when asked for. */
-export type GraphQLFetchResult = GitHubResult<GitHubWorkflowRun[]> & {
-  jobs: Map<number, GitHubJob[]>;
-  /** True when the host GraphQL schema has no WorkflowRun.jobs. REST fills jobs on expand. */
-  jobsUnsupported?: boolean;
-};
+/** One GraphQL listing of the runs of some commits. */
+export type GraphQLFetchResult = GitHubResult<GitHubWorkflowRun[]>;

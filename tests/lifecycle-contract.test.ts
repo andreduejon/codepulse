@@ -146,7 +146,6 @@ const github: ContractFixture = {
     const list = spyOn(githubApi, "fetchCIDataForSHAs").mockImplementation((_repo, _token, _shas, opts = {}) =>
       options.backend.request(untrack(repoPath), opts.signal, (hasData, failure) => ({
         data: hasData && !failure ? [githubRun] : [],
-        jobs: new Map(),
         error: errorFor(failure, { auth: GITHUB_BANNER.tokenExpired, server: GITHUB_BANNER.fetchFailed }),
         failure: kindFor(failure),
       })),
