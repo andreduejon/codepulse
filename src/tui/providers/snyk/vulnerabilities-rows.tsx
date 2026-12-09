@@ -64,8 +64,6 @@ function Field(fieldProps: {
           {fieldProps.branch}
           {textIndex === 0 ? (fieldProps.last ? "└─ " : "├─ ") : fieldProps.last ? "   " : "│  "}
         </text>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!v.mouseEnabled()}
           flexGrow={1}
@@ -148,8 +146,6 @@ function Entry(entryProps: {
         >
           {expanded() ? "▾ " : "▸ "}
         </text>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!v.mouseEnabled()}
           flexGrow={1}
@@ -248,8 +244,6 @@ function PackageView(packageProps: { view: VulnerabilityRowsView; pkg: PackageRo
         >
           {isEmpty() ? "· " : expanded() ? "▾ " : "▸ "}
         </text>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!v.mouseEnabled() || isEmpty()}
           flexGrow={1}

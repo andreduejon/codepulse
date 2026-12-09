@@ -273,8 +273,6 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
             grow={false}
           />
           <box flexGrow={1} />
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
-          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
           <text
             selectable={!props.mouseEnabled}
             flexShrink={0}

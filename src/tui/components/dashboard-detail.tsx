@@ -154,8 +154,6 @@ export function DashboardDetail(
                 focused() ? t().accent : hovered() ? t().foreground : active() ? t().foregroundMuted : t().border;
               const label = () => (focused() ? t().accent : hovered() ? t().foreground : t().foregroundMuted);
               return (
-                // biome-ignore lint/a11y/noStaticElementInteractions: TUI tabs also support Left/Right.
-                // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard-selected tabs already use accent colors.
                 <box
                   flexGrow={1}
                   flexBasis={tab.label.length + 2}
@@ -200,8 +198,6 @@ export function DashboardDetail(
             <box flexDirection="column" width="100%">
               <Show when={props.onShowInGraph}>
                 {/* The first row, like a provider tab's Reload commit: here, the way to the event's commit. */}
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: TUI row; Enter does the same. */}
-                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: Hover only shades the row. */}
                 <box
                   flexDirection="row"
                   width="100%"

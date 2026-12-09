@@ -214,8 +214,6 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
                           </text>
                         </box>
                       </Show>
-                      {/* biome-ignore lint/a11y/noStaticElementInteractions: TUI themes support arrows and Enter. */}
-                      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: Arrows and Enter provide keyboard preview and selection. */}
                       <box
                         ref={(el: Renderable) => {
                           itemRefs[optIndex()] = el;

@@ -39,8 +39,6 @@ export function KeyHint(props: Readonly<KeyHintProps>) {
         </>
       }
     >
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: TUI action also has its displayed keyboard shortcut. */}
-      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard invokes the same action. */}
       <text
         selectable={false}
         flexShrink={0}

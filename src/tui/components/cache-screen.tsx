@@ -385,8 +385,6 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
             <box flexDirection="column">
               <Index each={rows()}>
                 {(row, index) => (
-                  // biome-ignore lint/a11y/noStaticElementInteractions: TUI rows support keyboard navigation and Enter.
-                  // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard invokes the same actions.
                   <box
                     id={row().id}
                     ref={(el: Renderable) => {
@@ -460,7 +458,6 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                           >
                             {file().name}
                           </text>
-                          {/* biome-ignore lint/a11y/noStaticElementInteractions: Enter copies the selected file path. */}
                           <text
                             id={`${row().id}-path`}
                             selectable

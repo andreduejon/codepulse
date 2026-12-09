@@ -341,8 +341,6 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
         <box flexGrow={1} />
         <Show when={warned()}>
           {set => (
-            // biome-ignore lint/a11y/noStaticElementInteractions: hover only says what the mark means.
-            // biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard.
             <text
               selectable={!props.mouseEnabled}
               flexShrink={0}
@@ -358,8 +356,6 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
             </text>
           )}
         </Show>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only says what the mark means. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
         <text
           selectable={!props.mouseEnabled}
           flexShrink={0}

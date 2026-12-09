@@ -46,8 +46,6 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
   const [hovered, setHovered] = createSignal(false);
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: TUI rows also support cursor navigation and Enter.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: Hover does not change keyboard focus.
     <box
       ref={props.ref}
       flexDirection="row"
@@ -84,8 +82,6 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
 
       {/* File/directory name (with banner scroll when cursored + overflow) */}
       <box flexGrow={1}>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!props.mouseEnabled}
           fg={

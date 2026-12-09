@@ -388,8 +388,6 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
               const textColor = () =>
                 selected() ? t().accent : hoveredTab() === tab ? t().foreground : t().foregroundMuted;
               return (
-                // biome-ignore lint/a11y/noStaticElementInteractions: TUI tabs also support Left/Right.
-                // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard-selected tab already uses accent colors.
                 <box
                   width={tabWidth(idx())}
                   flexShrink={0}

@@ -85,8 +85,6 @@ export default function Badge(
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: A badge's click also has a key.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: Hover only brightens the badge or opens its tooltip.
     <text
       selectable={interactive() ? false : undefined}
       flexShrink={props.noShrink ? 0 : undefined}

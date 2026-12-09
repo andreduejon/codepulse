@@ -171,7 +171,6 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: TUI panel focus also supports keyboard navigation.
     <box
       flexDirection="column"
       flexGrow={1}
@@ -206,8 +205,6 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
                     ? t().foreground
                     : t().foregroundMuted;
             return (
-              // biome-ignore lint/a11y/noStaticElementInteractions: TUI tabs also support Left/Right.
-              // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard-selected tabs already use accent colors.
               <box
                 flexGrow={1}
                 flexBasis={tab.label.length + 2}

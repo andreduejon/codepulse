@@ -84,8 +84,6 @@ const renderInfo = (v: MenuRowsView, item: Extract<SettingItem, { kind: "info" }
   const isValid = () => item.valid?.() ?? false;
   return (
     // A fact, not a row to select: under the mouse, what it is (GitHub's Host), as the guided setup says it.
-    // biome-ignore lint/a11y/noStaticElementInteractions: the tooltip only explains it.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: the tooltip only explains it.
     <box
       ref={v.itemRef(item)}
       flexDirection="row"
@@ -125,8 +123,6 @@ const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "
   const mark = () => (check() ? (missing() ? "✗" : "✓") : "");
   const mouse = v.rowMouse(item, idx);
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: a menu row; the keyboard selects it and Enter checks again.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: the selected row shows the same; only the tooltip is the mouse's.
     <box
       ref={v.itemRef(item)}
       flexDirection="row"

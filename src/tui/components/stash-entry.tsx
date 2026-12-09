@@ -67,8 +67,6 @@ export function StashEntry(props: Readonly<StashEntryProps>) {
       </Show>
 
       {/* Stash entry header — label + file count only */}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: TUI headers also support cursor navigation and Enter. */}
-      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: Hover does not change keyboard focus. */}
       <box
         ref={props.headerRef}
         backgroundColor={

@@ -306,8 +306,6 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
     const mark = pullMark(pr.state, pr.draft);
     return (
       <>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
         <text
           selectable={!props.mouseEnabled}
           flexShrink={0}
@@ -318,8 +316,6 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
         >
           {at ? `  ${formatRelativeDate(at)} ` : "  "}
         </text>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only says what the mark means. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
         <text
           selectable={!props.mouseEnabled}
           flexShrink={0}

@@ -186,8 +186,6 @@ export function DashboardView(
               /** The selected row's text is bold: the Dashboard's rows are words, a whole row of them reads as one. */
               const strong = (text: string) => (active() ? <strong>{text}</strong> : text);
               return (
-                // biome-ignore lint/a11y/noStaticElementInteractions: TUI rows use the dashboard's keyboard navigation.
-                // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard selection already highlights the row.
                 <box
                   flexDirection="row"
                   width="100%"
@@ -241,8 +239,6 @@ export function DashboardView(
                             <box flexShrink={0} width={providerWidth()} overflow="hidden" flexDirection="row">
                               {/* Under the mouse it lightens as a clickable badge does (a muted word brightens) and says what a
                                   click does: the event in its provider's view, as `s`. */}
-                              {/* biome-ignore lint/a11y/noStaticElementInteractions: `s` does the same from the keyboard. */}
-                              {/* biome-ignore lint/a11y/useKeyWithMouseEvents: `s` does the same from the keyboard. */}
                               <text
                                 wrapMode="none"
                                 fg={
@@ -281,8 +277,6 @@ export function DashboardView(
                                   else a muted word where the badge's text is. One text either way: 1000 rows stay light.
                                   A click opens the event's Info, as a branch badge in the graph does: lighter under the
                                   mouse (a muted word brightens), whole there when it is cut, and saying so. */}
-                              {/* biome-ignore lint/a11y/noStaticElementInteractions: the details' Info tab is a key away. */}
-                              {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details name the branch to the keyboard. */}
                               <text
                                 wrapMode="none"
                                 fg={
@@ -337,8 +331,6 @@ export function DashboardView(
                               </text>
                             </box>
                             <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
-                              {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the time's tooltip. */}
-                              {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details give the date to the keyboard. */}
                               <text
                                 wrapMode="none"
                                 // A stale scan's time keeps the warning colour on every row, as a problem's mark does.

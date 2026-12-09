@@ -70,8 +70,6 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
     running() && !props.dimmed ? statusColor(t(), "running") : providerTextColor(t(), props.active, props.dimmed);
   return (
     <box flexShrink={0} width={props.width} overflow="hidden">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
-      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
       <text
         fg={fg()}
         wrapMode="none"

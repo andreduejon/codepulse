@@ -256,8 +256,6 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
           />
         </box>
         <Show when={hasList()}>
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: ↓ opens the list and Esc closes it. */}
-          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: ↓ opens the list and Esc closes it. */}
           <box
             width={DROPDOWN_BADGE_WIDTH}
             flexShrink={0}
@@ -317,8 +315,6 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                   const { item } = line;
                   const position = () => line.at;
                   return (
-                    // biome-ignore lint/a11y/noStaticElementInteractions: ↑/↓ and Enter choose from the keyboard.
-                    // biome-ignore lint/a11y/useKeyWithMouseEvents: ↑/↓ and Enter choose from the keyboard.
                     <box
                       height={1}
                       backgroundColor={

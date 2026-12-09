@@ -715,8 +715,6 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                   fg={runTextColor()}
                 />
                 <box flexShrink={0} width={1} />
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
-                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
                 <text
                   selectable={!props.mouseEnabled}
                   flexShrink={0}
@@ -727,8 +725,6 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                 >
                   {relTime().padStart(rightInfoWidth())}
                 </text>
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only names the mark's status. */}
-                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
                 <text
                   selectable={!props.mouseEnabled}
                   flexShrink={0}
@@ -814,8 +810,6 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                             active={isJobCursored()}
                             fg={jobTextColor()}
                           />
-                          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only names the mark's status. */}
-                          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
                           <text
                             selectable={!props.mouseEnabled}
                             flexShrink={0}
@@ -845,8 +839,6 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                                     {stepConnector()}
                                   </text>
                                   <ScrollingLabel text={step.name} active={false} fg={t().foregroundMuted} />
-                                  {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only names the mark's status. */}
-                                  {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
                                   <text
                                     flexShrink={0}
                                     width={STATUS_COL_WIDTH}
@@ -976,8 +968,6 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                             active={isAttemptCursored()}
                             fg={isAttemptCursored() ? t().accent : t().foreground}
                           />
-                          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
-                          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
                           <text
                             selectable={!props.mouseEnabled}
                             flexShrink={0}
@@ -996,8 +986,6 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                           >
                             {(finished() ? formatRelativeDate(finished() ?? "") : "").padStart(rightInfoWidth())}
                           </text>
-                          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only names the mark's status. */}
-                          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
                           <text
                             selectable={!props.mouseEnabled}
                             flexShrink={0}
@@ -1040,8 +1028,6 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                                     active={isJobCursored()}
                                     fg={isJobCursored() ? t().accent : t().foreground}
                                   />
-                                  {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only names the mark's status. */}
-                                  {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
                                   <text
                                     selectable={!props.mouseEnabled}
                                     flexShrink={0}

@@ -1392,8 +1392,6 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     };
     const labelColor = () => (isSelected() ? t().accent : t().foreground);
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: ↑/↓ and Enter do the same from the keyboard.
-      // biome-ignore lint/a11y/useKeyWithMouseEvents: ↑/↓ and Enter do the same from the keyboard.
       <box
         ref={(el: Renderable) => rowRefs.set(row, el)}
         flexDirection="row"
@@ -1686,8 +1684,6 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       ? `${change.section} ${change.label}: ${change.after}`
       : `${change.section} ${change.label}: ${change.before} → ${change.after}`;
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: the tooltip only shows what is cut.
-      // biome-ignore lint/a11y/useKeyWithMouseEvents: the tooltip only shows what is cut.
       <box
         flexDirection="row"
         height={1}
@@ -1860,8 +1856,6 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       else hintTip(hint, cardEnd)(target);
     };
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: ←/→ move between steps.
-      // biome-ignore lint/a11y/useKeyWithMouseEvents: ←/→ move between steps.
       <box
         flexShrink={0}
         width={ARROW_WIDTH}
@@ -1938,8 +1932,6 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     );
     const tipped = piece.cutStart || piece.cutEnd || piece.markOnly || piece.stub;
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: ←/→, tab and shift tab move between steps.
-      // biome-ignore lint/a11y/useKeyWithMouseEvents: ←/→, tab and shift tab move between steps.
       <box
         position="absolute"
         left={piece.left}

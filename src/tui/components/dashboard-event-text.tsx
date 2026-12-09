@@ -162,8 +162,6 @@ export function DashboardEventText(
       <box flexDirection="row" width="100%" minWidth={0}>
         <Show when={mark()}>
           {found => (
-            // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the mark's tooltip.
-            // biome-ignore lint/a11y/useKeyWithMouseEvents: the side panel's legend explains the marks to the keyboard.
             <text
               flexShrink={0}
               wrapMode="none"
@@ -187,8 +185,6 @@ export function DashboardEventText(
             setWidth(this.width);
           }}
         >
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details show the whole text to the keyboard. */}
           <text
             position="absolute"
             left={0}

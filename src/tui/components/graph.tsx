@@ -131,8 +131,6 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
     budgetedColumnWidths(providerColumns(), state.graphBadges(), dimensions().width, graphWidth());
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the graph takes the focus from the keyboard with Tab and Esc.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: hover only lightens the header; the keyboard focus shows in the accent.
     <box
       flexDirection="column"
       width="100%"
@@ -481,8 +479,6 @@ function GraphLine(
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: TUI block uses existing keyboard graph navigation, not DOM roles.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard selection already highlights the active commit block.
     <box
       flexDirection="column"
       width="100%"
@@ -550,8 +546,6 @@ function GraphLine(
             <>
               {/* Author, with their email in a tooltip */}
               <box flexShrink={0} width={AUTHOR_COL_WIDTH} paddingRight={2} overflow="hidden">
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the author's tooltip. */}
-                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details show the author to the keyboard. */}
                 <text
                   fg={secondaryColumnColor()}
                   wrapMode="none"
@@ -579,8 +573,6 @@ function GraphLine(
 
               {/* Date, whole in a tooltip */}
               <box flexShrink={0} width={DATE_COL_WIDTH} overflow="hidden">
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the date's tooltip. */}
-                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details show the date to the keyboard. */}
                 <text
                   fg={secondaryColumnColor()}
                   wrapMode="none"
@@ -606,7 +598,6 @@ function GraphLine(
           }
         >
           {columns => (
-            // biome-ignore lint/a11y/noStaticElementInteractions: a click on a column opens its tab; Enter opens the details.
             <box ref={cellsBox} flexDirection="row" flexShrink={0} onMouseDown={pointColumn}>
               <columns.Cells
                 sha={commit().hash}

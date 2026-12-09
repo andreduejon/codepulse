@@ -74,8 +74,6 @@ export function DialogTitleBar(props: Readonly<{ title: string | JSX.Element; on
         </text>
         <box width={1} flexShrink={0} />
         <Show when={props.onClose} fallback={<KeyHint key="esc" desc=" close" />}>
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: TUI close also supports Escape. */}
-          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: Escape invokes the same close action. */}
           <text
             selectable={false}
             flexShrink={0}

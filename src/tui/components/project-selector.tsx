@@ -257,8 +257,6 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
             <box flexDirection="column">
               <For each={rows()}>
                 {(row, idx) => (
-                  // biome-ignore lint/a11y/noStaticElementInteractions: TUI rows also support keyboard navigation and Enter.
-                  // biome-ignore lint/a11y/useKeyWithMouseEvents: Arrow keys and Enter provide the same actions.
                   <box
                     ref={(el: Renderable) => {
                       rowRefs.set(row, el);

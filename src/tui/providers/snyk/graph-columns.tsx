@@ -128,8 +128,6 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
 
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
-      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
       <text
         fg={fg()}
         wrapMode="none"

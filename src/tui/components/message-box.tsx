@@ -70,8 +70,6 @@ export default function MessageBox(props: Readonly<MessageBoxProps>) {
         </text>
         <Show when={props.onDismiss}>
           {dismiss => (
-            // biome-ignore lint/a11y/noStaticElementInteractions: TUI banners also close with `:clear`.
-            // biome-ignore lint/a11y/useKeyWithMouseEvents: `:clear` provides the keyboard equivalent.
             <box
               flexShrink={0}
               onMouseOver={() => setCloseHovered(true)}

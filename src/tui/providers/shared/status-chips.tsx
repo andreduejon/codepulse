@@ -163,8 +163,6 @@ export function StatusChips(
   /** The `+N` is under the mouse: lighter, as a chip. */
   const MORE = -1;
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details.
     <box
       flexShrink={0}
       width={props.width}

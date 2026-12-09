@@ -44,8 +44,6 @@ export function CopyableRow(
   const itemIdx = () => props.view.findItemIndex("copyable", props.field);
   const cursored = () => props.view.isCursored(itemIdx());
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: TUI rows also support cursor navigation and Enter.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: Hover does not change keyboard focus.
     <box
       ref={props.ref}
       flexDirection="row"
@@ -98,8 +96,6 @@ export function InteractiveSectionHeader(
   const [hovered, setHovered] = createSignal(false);
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: TUI headers also support cursor navigation and Enter.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: Hover does not change keyboard focus.
     <box
       ref={props.ref}
       backgroundColor={
@@ -163,8 +159,6 @@ export function InteractiveCommitEntry(
       : undefined;
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: TUI entries also support cursor navigation and Enter.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: Hover does not change keyboard focus.
     <box
       ref={el => {
         entry = el;

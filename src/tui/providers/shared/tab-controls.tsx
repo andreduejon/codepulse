@@ -204,8 +204,6 @@ export function TabFilterRow(props: {
       ? t().backgroundElement
       : t().background;
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: TUI filter row also supports keyboard Enter.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard selection and Enter provide equivalent input access.
     <box
       ref={props.rowRef}
       height={1}

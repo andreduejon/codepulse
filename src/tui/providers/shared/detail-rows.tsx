@@ -178,8 +178,6 @@ export function ScrollingLabel(
         setWidth(this.width);
       }}
     >
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
       <text
         position="absolute"
         left={0}
