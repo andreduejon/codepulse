@@ -85,11 +85,14 @@ export function useRepoSettings(opts: {
     reportConfigWarnings(warnings);
     return config;
   };
+  const initialPath = untrack(opts.repoPath);
+  const startConfig = read(initialPath);
+  const initialProviders = opts.initial ? { providers: opts.initial } : startConfig;
   /** Each provider's settings by its key. */
   const sections = new Map<string, ReturnType<typeof createSignal<SettingsSection>>>(
     providers.definitions.map(definition => [
       definition.key,
-      createSignal<SettingsSection>(resolvedSettings(definition, { providers: opts.initial })),
+      createSignal<SettingsSection>(resolvedSettings(definition, initialProviders)),
     ]),
   );
   const section = <Settings extends SettingsSection>(definition: SettingsOwner<Settings>) => {
@@ -97,13 +100,12 @@ export function useRepoSettings(opts: {
     if (!found) throw new Error(`Provider "${definition.id}" is not in the app's provider set`);
     return found;
   };
-  const startConfig = read(untrack(opts.repoPath));
   const [dashboard, setDashboard] = createSignal(dashboardSettings(startConfig.dashboard));
   const [startView, setStartView] = createSignal<ProviderView>(startConfig.startView ?? "git");
   const [autoFastForward, setAutoFastForward] = createSignal(startConfig.autoFastForward ?? false);
   const [tooltips, setTooltips] = createSignal(startConfig.tooltips ?? true);
   const [tooltipDelay, setTooltipDelay] = createSignal(startConfig.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS);
-  const [display, setDisplay] = createSignal(opts.port.display(untrack(opts.repoPath)));
+  const [display, setDisplay] = createSignal(opts.port.display(initialPath));
   actions.setActiveProviderView(startViewFor(startConfig, providers.definitions));
 
   // Menu → Providers → Dashboard → Enabled, per repository: off, it has no tab, and leaving it shows Git.
@@ -129,9 +131,17 @@ export function useRepoSettings(opts: {
     const theme = config.theme ?? defaultConfig().theme;
     themeState.setTheme(Object.hasOwn(themeState.themes, theme) ? theme : defaultConfig().theme);
   };
-  // Another repository: its settings, with the missing keys written into its config so they can be edited there.
+  // First mount already read startConfig above; only backfill missing keys unless switching repositories.
+  let initialized = false;
   createEffect(() => {
-    opts.repoPath();
+    const path = opts.repoPath();
+    if (!initialized) {
+      initialized = true;
+      if (path === initialPath) {
+        if (!opts.holdBackfill?.()) opts.port.backfill(path);
+        return;
+      }
+    }
     reload();
   });
 

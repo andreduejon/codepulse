@@ -46,9 +46,10 @@ export async function startupProps(
     }
     cacheStore.tidy?.().catch(cleanupFailed);
   };
+  const [repoRoot, version] = await Promise.all([git.getRepoRoot(cli.repoPath), git.gitVersion()]);
   const normalizedCli = {
     ...cli,
-    repoPath: (await git.getRepoRoot(cli.repoPath)) ?? cli.repoPath,
+    repoPath: repoRoot ?? cli.repoPath,
   };
 
   const configInfo = settings.info(normalizedCli.repoPath);
@@ -59,7 +60,7 @@ export async function startupProps(
 
   let startupMode: StartupMode;
 
-  const gitTrouble = gitProblem(await git.gitVersion());
+  const gitTrouble = gitProblem(version);
   if (gitTrouble) {
     // Fatal — can't do anything without git, or with one too old for what codepulse asks of it
     startupMode = { kind: "error", message: gitTrouble };
@@ -79,7 +80,7 @@ export async function startupProps(
       messagePath: opts.repoPath,
       knownRepos: settings.knownRepos(),
     };
-  } else if (!(await git.isGitRepo(opts.repoPath))) {
+  } else if (repoRoot === null && !(await git.isGitRepo(opts.repoPath))) {
     // Not a git repo — show project selector with message
     startupMode = {
       kind: "selector",
