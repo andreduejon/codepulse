@@ -426,5 +426,3 @@ export function createSnykService(ports: SnykServicePorts) {
     },
   };
 }
-
-export type SnykService = ReturnType<typeof createSnykService>;

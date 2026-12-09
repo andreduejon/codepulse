@@ -1004,5 +1004,3 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     },
   };
 }
-
-export type OpenShiftService = ReturnType<typeof createOpenShiftService>;

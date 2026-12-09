@@ -136,5 +136,3 @@ export function useGraphController(opts: {
     },
   };
 }
-
-export type GraphController = ReturnType<typeof useGraphController>;

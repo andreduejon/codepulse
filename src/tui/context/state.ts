@@ -118,7 +118,6 @@ export function createAppState(
   // ── Navigation & selection ────────────────────────────────────────
   const [cursorIndex, setCursorIndex] = createSignal(0);
   const [scrollTargetIndex, setScrollTargetIndex] = createSignal(0);
-  const [pendingScrollHash, setPendingScrollHash] = createSignal<string | null>(null);
   const [commitDetail, setCommitDetail] = createSignal<CommitDetail | null>(null);
   const [searchQuery, setSearchQuery] = createSignal("");
   const [viewingBranch, setViewingBranch] = createSignal<string | null>(null);
@@ -309,7 +308,6 @@ export function createAppState(
     detailFocused: () => shownDetail().state.detailFocused(),
     detailCursorIndex: () => shownDetail().state.detailCursorIndex(),
     scrollTargetIndex,
-    pendingScrollHash,
     lastFetchTime,
     fetching,
     fetchingHistory,
@@ -344,7 +342,6 @@ export function createAppState(
     setCursorIndex,
     moveCursor,
     setScrollTargetIndex,
-    setPendingScrollHash,
     setCommitDetail,
     setLoading,
     setShowAllBranches,

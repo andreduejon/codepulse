@@ -15,10 +15,6 @@ export function openShiftStatusColor(t: Theme, status: OpenShiftStatus): string 
   return statusColor(t, status);
 }
 
-export function lookupOpenShiftBadge(badges: ReadonlyMap<string, GraphBadge>, sha: string): GraphBadge | undefined {
-  return badges.get(sha) ?? badges.get(sha.toLowerCase());
-}
-
 /** What a resource count counts, as the tree's legend names them. */
 const RESOURCE_WORDS = {
   fail: "failed",

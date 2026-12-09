@@ -40,7 +40,6 @@ export interface NavState {
   commitDetail: Accessor<CommitDetail | null>;
   searchQuery: Accessor<string>;
   scrollTargetIndex: Accessor<number>;
-  pendingScrollHash: Accessor<string | null>;
   viewingBranch: Accessor<string | null>;
 }
 
@@ -134,7 +133,6 @@ export interface NavActions {
   setCursorIndex: (index: number) => void;
   moveCursor: (delta: number) => void;
   setScrollTargetIndex: (index: number) => void;
-  setPendingScrollHash: (hash: string | null) => void;
   setCommitDetail: (detail: CommitDetail | null) => void;
   setSearchQuery: (query: string) => void;
   setViewingBranch: (branch: string | null) => void;

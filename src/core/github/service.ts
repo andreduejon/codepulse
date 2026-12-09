@@ -663,5 +663,3 @@ export function createGitHubService(ports: GitHubServicePorts) {
     fetchJobLogForJob,
   };
 }
-
-export type GitHubService = ReturnType<typeof createGitHubService>;

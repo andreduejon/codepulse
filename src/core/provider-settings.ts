@@ -45,10 +45,6 @@ export function isProviderCacheLimit(value: unknown): value is ProviderCacheLimi
   return PROVIDER_CACHE_LIMIT_OPTIONS.some(limit => limit === value);
 }
 
-export function isProviderAutoRefreshSeconds(value: unknown): value is ProviderAutoRefreshSeconds {
-  return value === 0 || value === 120 || value === 300 || value === 600;
-}
-
 export function cycleProviderLimit(value: string): ProviderLimit {
   return value === "10" ? 10 : value === "50" ? 50 : 20;
 }

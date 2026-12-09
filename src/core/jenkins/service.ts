@@ -551,5 +551,3 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     fetchCommitDataForSHA,
   };
 }
-
-export type JenkinsService = ReturnType<typeof createJenkinsService>;

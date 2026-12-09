@@ -80,8 +80,6 @@ export interface GitDataPorts {
 
 export function createGitDataService(ports: GitDataPorts) {
   const { git, repoPath, state, actions, batch, autoFastForward, onFastForward } = ports;
-  const _loadAbortCtrl: AbortController | null = null;
-  const _loadMoreAbortCtrl: AbortController | null = null;
 
   let loadAbortCtrl: AbortController | null = null;
   /** Whether the running load shows its loading (not a quiet one). */
@@ -365,5 +363,3 @@ export function createGitDataService(ports: GitDataPorts) {
     },
   };
 }
-
-export type GitDataService = ReturnType<typeof createGitDataService>;

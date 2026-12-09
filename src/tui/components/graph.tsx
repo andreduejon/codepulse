@@ -8,7 +8,7 @@ import {
   type TextRenderable,
 } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
-import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSelector, createSignal, For, Show, untrack } from "solid-js";
 import { commitRowHasConnections, computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
 import type { GraphRow } from "../../core/git/types";
 import type { GraphBadge } from "../../core/provider-model";
@@ -713,7 +713,7 @@ export default function GraphView(
     onOpenRow?: (index: number, opens?: RefOpens) => void;
   }>,
 ) {
-  const { state, actions } = useAppState();
+  const { state } = useAppState();
   const isDoubleClick = doubleClicks();
   /** What a click opens is on screen: the tooltip that said so goes, and what came with it (a merge preview). */
   const hoverTip = useHoverTip();
@@ -777,42 +777,6 @@ export default function GraphView(
     const idx = state.scrollTargetIndex();
     if (idx < 0) return;
     scrollRowIntoView(idx);
-  });
-
-  // Deferred scroll-into-view after filter clear: polls until Yoga layout is ready.
-  // When clearing a search filter, the graph's new height isn't laid out yet
-  // because @opentui's requestAnimationFrame fires BEFORE the render pass.
-  // We poll every 16ms until the content reaches the target row, then scroll to it.
-  let pendingScrollPollId: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(pendingScrollPollId));
-  createEffect(() => {
-    const hash = state.pendingScrollHash();
-    clearTimeout(pendingScrollPollId);
-    if (!hash) return;
-
-    const MAX_ATTEMPTS = 30; // ~480ms max
-    let attempts = 0;
-
-    const poll = () => {
-      attempts++;
-      const rows = state.graphRows();
-      const idx = rows.findIndex(r => r.commit.hash === hash);
-      if (idx < 0) {
-        actions.setPendingScrollHash(null);
-        return;
-      }
-      if (rowWindow.scrollIntoView(idx)) {
-        actions.setPendingScrollHash(null);
-        return;
-      }
-      if (attempts >= MAX_ATTEMPTS) {
-        actions.setPendingScrollHash(null);
-        return;
-      }
-      pendingScrollPollId = setTimeout(poll, 16);
-    };
-
-    pendingScrollPollId = setTimeout(poll, 16);
   });
 
   // Trigger pagination when cursor approaches the end of loaded rows.

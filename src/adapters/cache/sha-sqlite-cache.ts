@@ -229,7 +229,6 @@ export interface CacheLocation {
 /** See ProviderCacheRegistry.onWrite. */
 export const onProviderCacheWrite = (listener: (repoPath: string) => void): (() => void) =>
   providerCacheRegistry.onWrite(listener);
-export const invalidateProviderCacheWrites = (root?: string): void => providerCacheRegistry.invalidateWrites(root);
 export const setProviderCacheSuspended = (suspended: boolean, root?: string): void =>
   providerCacheRegistry.setSuspended(suspended, root);
 export const providerCacheDatabase = (root?: string): Database => providerCacheRegistry.database(root);

@@ -88,5 +88,3 @@ export function useScrollWindow(opts: {
     },
   };
 }
-
-export type ScrollWindow = ReturnType<typeof useScrollWindow>;
