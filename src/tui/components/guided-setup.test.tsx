@@ -100,7 +100,7 @@ const press = async (
   times = 1,
 ) => {
   for (let at = 0; at < times; at++) setup.mockInput.pressArrow(key);
-  await settle();
+  await settle(setup);
 };
 
 test("the Repository step shows the Menu's sections, and Esc goes back to the app without saving anything", async () => {

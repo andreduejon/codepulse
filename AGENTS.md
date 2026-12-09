@@ -96,6 +96,9 @@ fails now and then, often only at the release. It waits for what it expects, wit
 
 - After a change that loads something, read the screen with `settle(setup)` or `waitForFrame`, not after one
   `renderOnce`: the frame the data arrives in may not show it yet.
+- A screen read in the middle of a draw fails (OpenTUI's `OutputBusy`), and the app draws on its own after a key. So
+  `settle()`, `waitFor` and `eventually` return only once no screen `testRender` opened is mid-draw. Read the screen
+  after one of them or after `renderOnce`, never right after a key press.
 - "Opens at once" is checked with a time limit well under the delay it skips (`waitForFrame(…, { timeoutMs })`), so
   it can't pass by waiting the delay out.
 - A UI test opens its screen with `testRender` from `src/testing/render.ts` and ends with `await setup.dispose()`:

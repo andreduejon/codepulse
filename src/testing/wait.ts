@@ -30,17 +30,31 @@ const SETTLE_FRAMES = 20;
 const turn = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
 /**
+ * Waits until no screen is in the middle of a draw. A screen read mid-draw fails (OpenTUI's `OutputBusy`), and the app
+ * draws on its own after a key or a change, so a test that reads right after `settle()` or `waitFor` could meet one.
+ * `src/testing/render.ts` sets it for the screens it opens; this file stays free of OpenTUI for the core's tests.
+ */
+let drawsDone: () => Promise<void> = async () => {};
+
+/** Called by `src/testing/render.ts`: how to wait until no screen it opened is mid-draw. */
+export function setDrawsDone(wait: () => Promise<void>): void {
+  drawsDone = wait;
+}
+
+/**
  * Waits a fixed time. Only for a fake's own delay, time the app must see pass (past a double click's window), or before
  * checking that something did not happen.
  */
 export const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 /**
- * Lets what resolves now run: promises (a mock's `mockResolvedValue`) and timers of 0 ms, a few turns deep. Given the
- * test renderer, it then draws frames until two in a row are the same.
+ * Lets what resolves now run: promises (a mock's `mockResolvedValue`) and timers of 0 ms, a few turns deep, and waits
+ * out a draw under way, so the screen can be read. Given the test renderer, it then draws frames until two in a row are
+ * the same.
  */
 export async function settle(screen?: Screen): Promise<void> {
   for (let each = 0; each < SETTLE_TURNS; each++) await turn();
+  await drawsDone();
   if (!screen) return;
   let last: string | undefined;
   for (let frame = 0; frame < SETTLE_FRAMES; frame++) {
@@ -55,8 +69,8 @@ export async function settle(screen?: Screen): Promise<void> {
 type Truthy<T> = Exclude<T, false | null | undefined | 0 | "">;
 
 /**
- * Waits until `check` returns a truthy value, and returns it. A check that throws counts as not yet. After `timeoutMs`
- * (5 s) it fails with the check's last error, or says what it waited for.
+ * Waits until `check` returns a truthy value, and returns it once no screen is mid-draw. A check that throws counts as
+ * not yet. After `timeoutMs` (5 s) it fails with the check's last error, or says what it waited for.
  */
 export async function waitFor<T>(
   check: () => T | Promise<T>,
@@ -68,7 +82,10 @@ export async function waitFor<T>(
     let failure: unknown;
     try {
       const result = await check();
-      if (result) return result as Truthy<T>;
+      if (result) {
+        await drawsDone();
+        return result as Truthy<T>;
+      }
     } catch (error) {
       failure = error;
     }

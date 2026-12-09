@@ -80,7 +80,8 @@ test("the app gets none of the user's credentials, proxies, agents or folders ou
     }
     if (other) await removeFolder(other.root);
   }
-}, 60_000);
+  // As long as the demo's plays (`demo.test.ts`): building the world spawns git about thirty times, slow on Windows.
+}, 120_000);
 
 test("on Windows the PATH gets Git's own cmd folder, not a package manager's folder of shims next to a real snyk", () => {
   const root = join("C:", "Users", "dev", "scoop", "apps", "git", "2.47.0");

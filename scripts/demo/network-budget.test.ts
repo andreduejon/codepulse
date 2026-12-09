@@ -51,4 +51,6 @@ test("each provider asks its server no more than its budget: on a cold start, a 
   } finally {
     await removeFolder(world.root);
   }
-}, 60_000);
+  // As long as the demo's plays (`demo.test.ts`): building the world spawns git about thirty times, slow on Windows with
+  // three other test files beside it, and the child runs four stages.
+}, 120_000);
