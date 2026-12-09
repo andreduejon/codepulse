@@ -117,7 +117,7 @@ export const SONAR_SETUP: ProviderSetup<SonarSettings> = {
     ...TOKEN_SETUP.explanations,
     ...DATA.explanations,
     // Each of a project's branches has its own window of analyses.
-    "Fetch size": "How many of the newest analyses to fetch per branch.",
+    "Fetch size": "Fetches this many of the newest analyses for each branch.",
     Server: "The Sonar server's address: https://sonar.example.com.",
     "New project": "The key of this repository's project in Sonar, as its page there shows it.",
     "Project #": "Analyses are fetched from this project.",

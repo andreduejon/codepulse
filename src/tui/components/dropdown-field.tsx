@@ -7,13 +7,16 @@ import { hoverFill } from "../utils/hover-fill";
 import { truncateCells } from "../utils/terminal-text";
 import { anchorOf, type TooltipAnchor, TooltipBox } from "./tooltip";
 
+/** An address's scheme (`https://`): the first it loses when cut. */
+const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+
 /**
  * A value cut to its room: an address too long goes without its scheme, then keeps its end (the job, the project),
  * anything else its start. The setup's Summary cuts its values the same.
  */
 export function cutValue(value: string, width: number): string {
   if (!value.includes("://")) return truncateCells(value, width);
-  const shown = value.length > width ? value.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "") : value;
+  const shown = value.length > width ? value.replace(SCHEME, "") : value;
   return shown.length > width ? `…${shown.slice(-(width - 1))}` : shown;
 }
 
@@ -21,13 +24,18 @@ export function cutValue(value: string, width: number): string {
 const MIN_NOTE = 4;
 
 /**
- * A value and its note in the list's room: both whole where they fit, a column of two between them. Otherwise the note
- * takes what the value leaves, at least half the room when the value is longer, the value the rest, each cut as it is
- * cut.
+ * A value and its note in the list's room: both whole where they fit, a column of two between them. Otherwise an
+ * address whole without its scheme keeps that, the note what it leaves. Else the note takes what the value leaves, at
+ * least half the room when the value is longer, the value the rest, each cut as it is cut.
  */
 function noteRooms(value: string, note: string | undefined, room: number): { value: number; note: number } {
   if (!note) return { value: room, note: 0 };
   if (value.length + 2 + note.length <= room) return { value: value.length, note: note.length };
+  const bare = value.replace(SCHEME, "");
+  if (bare !== value && bare.length + 2 + MIN_NOTE <= room) {
+    const noteRoom = Math.min(note.length, room - bare.length - 2);
+    return { value: room - noteRoom - 2, note: noteRoom };
+  }
   const noteRoom = Math.min(note.length, Math.max(room - value.length - 2, Math.floor(room / 2)));
   if (noteRoom < MIN_NOTE) return { value: room, note: 0 };
   return { value: room - noteRoom - 2, note: noteRoom };
@@ -231,6 +239,8 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             placeholder={props.placeholder}
             maxLength={props.maxLength}
             onInput={next => {
+              // The input reports the value it opens with: nothing was typed, so the choice the list opened on stays.
+              if (next === value()) return;
               setValue(next);
               // What was typed is what Enter takes, but in a list it takes only from (Copy from): its first match.
               setChosen(props.listFirst ? 0 : -1);

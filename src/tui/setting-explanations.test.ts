@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { createRoot } from "solid-js";
 import type { SettingsSection } from "../core/settings/provider-section";
+import { snykRequirements } from "../core/snyk/requirements";
+import { tokenCommandRequirements } from "../core/token";
 import { builtInProviders } from "../providers";
 import { LOGO_WIDTH } from "./components/logo-banner";
 import { createAppState } from "./context/state";
@@ -30,6 +32,32 @@ test("every explanation fits the guided setup's banner in two lines, and has no 
     expect(wrapWords(text, BANNER_TEXT_WIDTH).length, setting).toBeLessThanOrEqual(2);
     expect(text, setting).not.toContain(";");
   }
+});
+
+test("every requirement's texts fit the banner in two lines, with every kind of project at once", () => {
+  const never = () => new Promise<never>(() => {});
+  const files = [
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "package.json",
+    "bun.lock",
+    "go.mod",
+    "web/package.json",
+  ];
+  const requirements = [
+    ...snykRequirements([...files, "web/package-lock.json", "web/pnpm-lock.yaml"], never),
+    ...tokenCommandRequirements(
+      ["GitHub", "Jenkins", "OpenShift"].map(provider => ({ provider, command: "demo-vault read token" })),
+      never,
+    ),
+  ];
+  expect(requirements.length).toBeGreaterThan(5);
+  for (const { label, neededFor, missing } of requirements)
+    for (const text of [neededFor, missing]) {
+      expect(wrapWords(text, BANNER_TEXT_WIDTH).length, `${label}: ${text}`).toBeLessThanOrEqual(2);
+      expect(text, label).not.toContain(";");
+    }
 });
 
 test("each provider's step names rows its Menu has, and explains each", () => {

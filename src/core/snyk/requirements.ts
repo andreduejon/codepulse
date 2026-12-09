@@ -87,7 +87,8 @@ export function snykRequirements(
   // Bun reads bun.lock for a project scans read it of: one with no npm or pnpm lockfile beside it (unless its
   // package.json's packageManager says bun, which only the scan reads).
   const bun = projects.npm.some(project => project.lockfiles[0] === "bun.lock") ? ["bun.lock"] : [];
-  const jvm = [...maven, ...gradle];
+  // Java names the kinds of project, not their files: three files would take a third line.
+  const jvm = [...(maven.length > 0 ? ["Maven"] : []), ...(gradle.length > 0 ? ["Gradle"] : [])];
   const hints = projects.npm.length > 0;
   const both = (list: readonly string[]) => list.join(" and ");
   const all: (Omit<Requirement, "id" | "check"> & { tool: SnykTool; needed: boolean })[] = [
@@ -97,14 +98,14 @@ export function snykRequirements(
       noun: "the Snyk CLI",
       needed: true,
       neededFor: "Snyk uses its CLI to scan the repository.",
-      missing: "Scans can't run without it. Install the Snyk CLI.",
+      missing: "Scans can't run without it. Install it with npm or Homebrew.",
     },
     {
       tool: "java",
       label: "Java",
       needed: jvm.length > 0,
-      neededFor: `Snyk uses Java to read the dependencies in ${both(jvm)}.`,
-      missing: `Scans skip ${both(jvm)}. Install a Java Development Kit or set JAVA_HOME.`,
+      neededFor: `Snyk uses Java to read the dependencies of ${both(jvm)} projects.`,
+      missing: `Scans skip ${both(jvm)} projects. Install a Java Development Kit or set JAVA_HOME.`,
     },
     {
       tool: "maven",

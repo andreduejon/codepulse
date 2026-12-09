@@ -86,6 +86,8 @@ describe("what token commands need", () => {
         "OpenShift has no token. Install oc, or change Token from.",
       ],
     ]);
+    // Still needed names it as what it is: a program.
+    expect(needs.map(need => need.noun)).toEqual(["the program gh", "the program oc"]);
     await needs[1]?.check();
     expect(checked).toEqual(["oc"]);
   });

@@ -42,8 +42,7 @@ All notable changes to this project will be documented in this file.
   greets a repository new to codepulse until **Copy from** opens, offered
   when another repository has settings (its group, or none, theme,
   preferences, Dashboard and each provider's settings, never its app name or
-  its jobs, namespaces, projects and branches, nor a group typed when it has
-  none). It copies once per pick: the same repository again keeps what was
+  its jobs, namespaces, projects and branches). It copies once per pick: the same repository again keeps what was
   changed since. After a pick the banner says what it copied from.
   **Repository** shows the remote and the folder (Enter copies
   them, as in the Menu) and sets the group and app name, opening on the
@@ -101,15 +100,17 @@ All notable changes to this project will be documented in this file.
   a single column. Only
   its ✗ past the edge, the name shows whole, its tooltip with the ✗:
   ◂ and ▸ go to the previous and next step, as ←/→, and name the badges hidden on their side under
-  the mouse, again after a click (above the band on the Summary). The arrow with no step beyond it is muted.
+  the mouse (above the band on the Summary). After a click on the band its tooltips wait for the mouse to move, so
+  none opens over the step it opened. The arrow with no step beyond it is muted.
   The ▾ after a field lightens under the mouse. Nothing is written,
   run or fetched before Enter on the **Summary** step. It lists what a
   provider turned on still needs (A username and a job, then the tools it
-  lacks: A token, Java and Maven), and the banner
-  says Enter saves anyway and a provider shows nothing until it has it, then
+  lacks: The program gh, Java and Maven), and the banner
+  says Enter saves anyway and a provider shows less, or nothing, until it has it, then
   every change as Save writes it, under its step's name in the steps' order
   (a provider's with `stays off` when it does, copied from another
-  repository), its arrow in one column with every other's, the new value
+  repository), its arrow in one column with every other's (a step the shared
+  columns would cut has its own), the new value
   whole before the one it replaces, and each job, namespace or project
   added or removed (`Job added`). With nothing changed it says None, and on
   a first run that Enter saves the defaults. A settings file that can't be written keeps the setup open, and
@@ -145,11 +146,13 @@ All notable changes to this project will be documented in this file.
   mouse. Its tooltip names the hidden projects, and after a click names those
   still hidden.
 - The Menu's and the setup's explanations are shorter and plainer, each
-  saying what a setting does (Fetch size "Fetches analyses for this many of
-  the newest commits", a provider's Enabled "Shows Sonar analyses next to
-  each commit"). Snyk's requirements say what each tool reads, and what a
-  scan skips without it. A job, namespace, project or branch in the Menu
-  says `f remove`, where it said `f forget`.
+  saying what a setting does (Cache count "Caches the builds of this many
+  commits", a provider's Enabled "Shows Sonar analyses next to each commit,
+  in the Sonar view and commit details"). Snyk's requirements say what each
+  tool reads, what a scan skips without it and how to install the Snyk CLI.
+  A refused value's title says what is wrong (`Not a valid job`, `Already
+  listed`). A job, namespace, project or branch in the Menu says `f remove`,
+  where it said `f forget`.
 
 ### Fixed
 

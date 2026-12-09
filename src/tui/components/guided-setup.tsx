@@ -230,7 +230,7 @@ const MIN_BADGE_LETTERS = 1;
  * is saved before the Summary.
  */
 const introduction = (providers: readonly string[]) => [
-  `codepulse shows the builds, deployments, scans and analyses of each commit next to the commit graph. They come from providers${providers.length > 0 ? ` (${providers.join(", ")})` : ""}, each with a step of its own.`,
+  `codepulse shows the builds, deployments, scans and analyses of each commit next to the commit graph. ${providers.length > 0 ? `Each provider (${providers.join(", ")}) has` : "Each provider has"} a step of its own.`,
   "Each step can be skipped. Nothing is saved before Enter on the Summary.",
 ];
 /** The Welcome step's header, over the introduction. */
@@ -426,8 +426,8 @@ interface Change {
 }
 
 /**
- * The Summary's columns, the same on every row so the arrows line up: the labels', then before and after in the room
- * left. The new value whole first, the one before cut first.
+ * The Summary's columns for these changes, the same on each row so the arrows line up: the labels', then before and
+ * after in the room left. The new value whole first, the one before cut first.
  */
 function changeColumns(changes: readonly Change[]) {
   const label = Math.min(SUMMARY_LABEL, Math.max(0, ...changes.map(change => change.label.length)));
@@ -537,15 +537,13 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const sources = new Map(props.sources.map(source => [source.name, source]));
   /** The one copied from, by name: Copy from shows it. */
   const [copied, setCopied] = createSignal("");
-  /** The group before the first copy: one from a repository without a group leaves it, not blank. */
-  let groupBeforeCopy: string | undefined;
   /** Another repository's settings taken over: its group, theme, preferences and providers, never its name or lists. */
   const copyFrom = (name: string) => {
     const source = sources.get(name.trim());
     // The one already copied, left again: the changes since stay.
     if (!source || source.name === copied()) return;
-    groupBeforeCopy ??= group();
-    setGroup(source.group || groupBeforeCopy);
+    // A copy is the source's: without a group, none.
+    setGroup(source.group ?? "");
     const known = props.themes.some(theme => theme.id === source.preferences.theme);
     setPreferences(current => ({ ...source.preferences, theme: known ? source.preferences.theme : current.theme }));
     // Its switch and time window: the Dashboard's mode is the footer's, as the Git view's are.
@@ -1110,7 +1108,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     ? "Enter saves these changes. Until then, this setup opens each time this repository does."
     : "Enter saves these changes. Esc closes the setup without them.";
   /** Something still needed: what saving it as it is means. */
-  const neededExplanation = "You can save now. Providers under Still needed show nothing until they're complete.";
+  const neededExplanation =
+    "Enter saves anyway. A provider under Still needed shows less, or nothing, until it has it.";
   /** Nothing changed: the first time, Save still writes the defaults, and the setup doesn't open again. */
   const unchangedExplanation = props.firstRun
     ? "Nothing changed. Enter saves the defaults, and this setup doesn't open again."
@@ -1142,13 +1141,23 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     ].map(text => wrapWords(text, BANNER_TEXT_WIDTH).length),
   );
   /** Why a field refused what it holds: Copy from takes only its list's, a list's new entry no entry it has. */
+  /** What a refused value is in the field's words: a list's new entry its noun (`job`), another field its label. */
+  const refusedNoun = (row: SelectableRow) =>
+    (row.label.startsWith("New ") ? row.label.slice(4) : row.label).toLowerCase();
+  /** The typed value is one the list has already. */
+  const listedAlready = () => {
+    const value = typed().trim();
+    return value !== "" && selectable().some(other => other.kind === "entry" && other.value() === value);
+  };
+  /** The banner's title for a refused value: what is wrong with it. */
+  const refusalTitle = (row: SelectableRow): string => {
+    if (row.kind === "text" && row.listFirst) return "No repository with settings has this name";
+    return listedAlready() ? "Already listed" : `Not a valid ${refusedNoun(row)}`;
+  };
   const refusal = (row: SelectableRow): string => {
     if (row.kind !== "text") return row.explanation;
-    // The title names the field: the text doesn't again.
-    if (row.listFirst) return "Pick a repository from the list.";
-    const value = typed().trim();
-    const listed = selectable().some(other => other.kind === "entry" && other.value() === value);
-    return value && listed ? "Already in the list." : row.explanation;
+    if (row.listFirst) return "Only a repository with settings can be copied. The list names each one.";
+    return listedAlready() ? `The list has this ${refusedNoun(row)} already.` : row.explanation;
   };
   const banner = (): { kind: "info" | "error" | "warning"; title: string; message: string } => {
     const row = selected();
@@ -1161,11 +1170,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         ]
       : row && editing() && refused()
         ? // Why Enter did nothing: the reason where it is known, else what the field is for says what it takes.
-          [
-            "error",
-            row.kind === "text" && row.listFirst ? "Unknown repository" : `${row.label} can't take this value`,
-            refusal(row),
-          ]
+          ["error", refusalTitle(row), refusal(row)]
         : step() === FIXED_STEPS.welcome.id && !editing()
           ? // A welcome, until Copy from opens: then what it takes.
             copied()
@@ -1625,8 +1630,21 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       </text>
     </box>
   );
-  /** The Summary's columns for what changes now: the arrows line up on every row. */
-  const summaryColumns = createMemo(() => changeColumns(changes()));
+  /**
+   * The Summary's columns for what changes now: one for every step, so the arrows line up, but a step whose values the
+   * shared columns would cut (a long label elsewhere) gets its own.
+   */
+  const summaryColumns = createMemo(() => {
+    const shared = changeColumns(changes());
+    const fits = (change: Change) =>
+      change.label.length <= shared.label &&
+      (change.entry
+        ? change.after.length <= shared.before + ARROW.length + shared.after
+        : change.before.length <= shared.before && change.after.length <= shared.after);
+    const bySection = new Map<string, Change[]>();
+    for (const change of changes()) bySection.set(change.section, [...(bySection.get(change.section) ?? []), change]);
+    return new Map([...bySection].map(([section, rows]) => [section, rows.every(fits) ? shared : changeColumns(rows)]));
+  });
   /** A step's name over its changes in the Summary, what it notes muted after it (`stays off`). */
   const changeSection = (change: Change) => (
     <box flexDirection="row" height={1} flexShrink={0} paddingX={4}>
@@ -1643,7 +1661,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
    * alone. Each cut only as far as its column needs, whole under the mouse.
    */
   const changeRow = (change: Change) => {
-    const columns = summaryColumns();
+    const columns = summaryColumns().get(change.section) ?? changeColumns([change]);
     const label = truncateCells(change.label, columns.label);
     // An entry takes the room of both values and the arrow.
     const entryRoom = columns.before + ARROW.length + columns.after;
@@ -1797,9 +1815,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   });
   const stepIndex = () => allSteps.findIndex(info => info.id === step());
   /**
+   * After a click on the band its tooltips wait for the mouse to move: the band scrolls under a still pointer, and what
+   * lands there was never pointed at (a ref, not a signal: nothing redraws for it).
+   */
+  const bandTips = { quiet: false };
+  /**
    * An arrow at an end of the band, there while the badges overflow: the previous or next step, as ←/→, in the
    * foreground while there is one, muted when not. Under the mouse, the badges not shown whole on its side, as the
-   * project bar's, again after a click.
+   * project bar's, again once the mouse moves after a click.
    */
   const stepArrow = (direction: -1 | 1) => {
     const id = direction < 0 ? "◂" : "▸";
@@ -1828,6 +1851,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         onMouseOver={(event: MouseEvent) => {
           if (!enabled()) return;
           setHoveredStep(id);
+          if (!bandTips.quiet) showTip(event.target);
+        }}
+        onMouseMove={(event: MouseEvent) => {
+          if (!bandTips.quiet || !enabled()) return;
+          bandTips.quiet = false;
           showTip(event.target);
         }}
         onMouseOut={() => {
@@ -1838,8 +1866,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           if (event.button !== MouseButton.LEFT || !enabled()) return;
           event.stopPropagation();
           moveStep(direction);
-          // What it hides changed: the tooltip says so, or closes at the end.
-          showTip(event.target);
+          // Over the step it opened: closed until the mouse moves, then naming what it hides now.
+          bandTips.quiet = true;
+          tip(null);
         }}
       >
         <text selectable={false} wrapMode="none" fg={enabled() ? t().foreground : t().foregroundMuted}>
@@ -1883,6 +1912,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     };
     /** A cut badge under the mouse, or one whose ✗ is past the edge: its whole name in the tooltip, as a cut value's. */
     const tip = badgeTip(() => [{ name: `${info.label}${missing(info) ? " ✗" : ""}`, dimmed: true }]);
+    const tipped = piece.cutStart || piece.cutEnd || piece.markOnly || piece.stub;
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: ←/→, tab and shift tab move between steps.
       // biome-ignore lint/a11y/useKeyWithMouseEvents: ←/→, tab and shift tab move between steps.
@@ -1893,7 +1923,12 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         backgroundColor={isCurrent() ? t().accent : lit() ? t().backgroundElementActive : t().backgroundElement}
         onMouseOver={(event: MouseEvent) => {
           setHoveredStep(info.id);
-          if (piece.cutStart || piece.cutEnd || piece.markOnly || piece.stub) tip(event.target);
+          if (!bandTips.quiet && tipped) tip(event.target);
+        }}
+        onMouseMove={(event: MouseEvent) => {
+          if (!bandTips.quiet) return;
+          bandTips.quiet = false;
+          if (tipped) tip(event.target);
         }}
         onMouseOut={() => {
           setHoveredStep(null);
@@ -1902,6 +1937,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         onMouseDown={(event: MouseEvent) => {
           if (event.button !== MouseButton.LEFT) return;
           event.stopPropagation();
+          bandTips.quiet = true;
           tip(null);
           goTo(info.id);
         }}

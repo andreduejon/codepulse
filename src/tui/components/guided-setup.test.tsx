@@ -547,17 +547,17 @@ test("an arrow names the badges it hides under the mouse, and what a click does"
     const shown = await waitForFrame(setup, "click for the next step");
     expect(tip(shown)).toContain("Summary");
     expect(tip(shown)).toContain("Preferences");
-    // Each click goes to the next step. On Dashboard, the band shows the steps to its end, Preferences beside it, and
-    // the tooltip, again after the click, names none hidden.
+    // Each click goes to the next step, the tooltip closed over it. On Dashboard, the band shows the steps to its end,
+    // Preferences beside it, and the tooltip, once the mouse moves, names none hidden.
     const x = shown.split("\n")[y].indexOf("▸");
     for (let at = 0; at < 3; at++) await setup.mockMouse.click(x, y);
-    const after = await waitForFrame(
-      setup,
-      frame => frame.includes("in one view") && !tip(frame).includes("Preferences"),
-    );
-    expect(after.split("\n")[y]).toMatch(/Dashboard\s+Preferences\s+Summary/);
+    const clicked = await waitForFrame(setup, frame => frame.includes("in one view"));
+    expect(clicked.split("\n")[y]).toMatch(/Dashboard\s+Preferences\s+Summary/);
+    expect(clicked).not.toContain("click for the next step");
+    await setup.mockMouse.moveTo(x + 1, y);
+    const after = await waitForFrame(setup, "click for the next step");
     expect(tip(after)).not.toContain("Summary");
-    expect(tip(after)).toContain("click for the next step");
+    expect(tip(after)).not.toContain("Preferences");
   } finally {
     await setup.dispose();
   }
@@ -806,7 +806,7 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
     // The same job again: refused, the field stays open, as the Menu's.
     await setup.mockInput.typeText(job);
     setup.mockInput.pressEnter();
-    await waitForFrame(setup, "Already in the list.");
+    await waitForFrame(setup, "The list has this job already.");
     expect(setup.captureCharFrame()).toContain("enter confirm");
     setup.mockInput.pressEscape();
     await waitForFrame(setup, "esc close");
@@ -990,11 +990,11 @@ test("a value a field refuses keeps it open, and the banner says so until it cha
     await waitForFrame(setup, "enter confirm");
     await setup.mockInput.typeText(" x");
     setup.mockInput.pressEnter();
-    const frame = await waitForFrame(setup, "Token variable can't take this value");
+    const frame = await waitForFrame(setup, "Not a valid token variable");
     expect(frame).toContain("enter confirm");
     expect(lineOf(frame, "Token variable")).toContain("✗");
     await setup.mockInput.typeText("y");
-    await eventually(() => expect(setup.captureCharFrame()).not.toContain("can't take this value"));
+    await eventually(() => expect(setup.captureCharFrame()).not.toContain("Not a valid"));
   } finally {
     await setup.dispose();
   }
@@ -1011,8 +1011,8 @@ test("a list's new entry it already has is refused, and the banner says it is in
     await waitForFrame(setup, "enter confirm");
     await setup.mockInput.typeText(job);
     setup.mockInput.pressEnter();
-    const frame = await waitForFrame(setup, "New job can't take this value");
-    expect(frame).toContain("Already in the list.");
+    const frame = await waitForFrame(setup, "Already listed");
+    expect(frame).toContain("The list has this job already.");
   } finally {
     await setup.dispose();
   }
@@ -1088,7 +1088,7 @@ test("a provider copied but left off says it stays off once, above its changes",
   }
 });
 
-test("Copy from a repository without a group keeps the group typed before it", async () => {
+test("Copy from a repository without a group copies that too: the group typed before it goes", async () => {
   const source = { name: "notes", preferences: PREFERENCES, dashboard: DEFAULT_DASHBOARD_SETTINGS, providers: {} };
   const { setup } = await open({ sources: [source] });
   try {
@@ -1105,7 +1105,7 @@ test("Copy from a repository without a group keeps the group typed before it", a
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "Copied from notes");
     const frame = await tabTo(setup, 1, "App name");
-    expect(lineOf(frame, "Group ")).toMatch(/mine\s*$/);
+    expect(lineOf(frame, "Group ")).not.toContain("mine");
   } finally {
     await setup.dispose();
   }
@@ -1118,7 +1118,9 @@ test("Welcome names the providers, each with a step of its own", async () => {
   );
   try {
     const frame = setup.captureCharFrame();
-    expect(frame.replace(/\s*\n\s*│?\s*/g, " ")).toContain("providers (Jenkins, Jenkins East), each with a step");
+    expect(frame.replace(/\s*\n\s*│?\s*/g, " ")).toContain(
+      "Each provider (Jenkins, Jenkins East) has a step of its own.",
+    );
   } finally {
     await setup.dispose();
   }
@@ -1216,7 +1218,7 @@ test("the Summary lists what a provider turned on still needs, before the change
     const summary = await tabTo(setup, 2, "Still needed");
     expect(summary).toMatch(/│\s+Jenkins\s+A username and a job\s*\n/);
     // The banner says what saving it as it is means.
-    expect(summary).toContain("You can save now. Providers under Still needed");
+    expect(summary).toContain("Enter saves anyway. A provider under Still needed");
     const lines = summary.split("\n");
     expect(lines.findIndex(line => line.includes("Still needed"))).toBeLessThan(
       lines.findIndex(line => line.includes("Changes")),
@@ -1287,7 +1289,7 @@ test("Copy from takes another repository's group, theme, preferences and sign-in
   }
 });
 
-test("Copy from copies once per pick: its list opens on the first, Esc leaves it, the same again keeps changes, one without a group keeps the group", async () => {
+test("Copy from copies once per pick: its list opens on the first, Esc leaves it, the same again keeps changes, one without a group leaves none", async () => {
   const source = (name: string, group?: string) => ({
     name,
     group,
@@ -1334,7 +1336,7 @@ test("Copy from copies once per pick: its list opens on the first, Esc leaves it
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "esc close");
     expect(await group()).toMatch(/shop-team\s*$/);
-    // notes, without a group: the group as it was before the first copy (none), not shop-web's.
+    // notes, without a group: none, as notes has.
     await back();
     setup.mockInput.pressEnter();
     frame = await waitForFrame(setup, "│ notes");
@@ -1342,6 +1344,14 @@ test("Copy from copies once per pick: its list opens on the first, Esc leaves it
     setup.mockInput.pressEnter();
     await waitForFrame(setup, shown => lineOf(shown, "Copy from").includes("notes"));
     expect(await group()).not.toContain("shop");
+    // Opened again, the list is on notes, the one held: Enter keeps it, not the first.
+    await back();
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "│ shop-web");
+    setup.mockInput.pressEnter();
+    frame = await waitForFrame(setup, "esc close");
+    expect(lineOf(frame, "Copy from")).toContain("notes");
+    expect(frame).toContain("Copied from notes");
   } finally {
     await setup.dispose();
   }

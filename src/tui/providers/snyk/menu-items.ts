@@ -98,7 +98,7 @@ export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
     ...TOKEN_SETUP.explanations,
     "New branch": "A local branch to scan. Its newest commit is scanned if it has no scan yet.",
     "Branch #": "codepulse scans the newest commit of this branch.",
-    "Cache count": "Keeps scans for this many commits.",
+    "Cache count": "Caches the scans of this many commits.",
     "Stale after": "Scans older than this get a warning. They miss vulnerabilities found since then.",
   },
   suggest: TOKEN_SETUP.suggest,

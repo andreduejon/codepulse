@@ -163,6 +163,7 @@ export function tokenCommandRequirements(
     return {
       id: `token-command:${program}`,
       label: program,
+      noun: `the program ${program}`,
       neededFor: `${who} ${one ? "uses" : "use"} ${program} to get ${one ? "its token" : "their tokens"}.`,
       missing: `${who} ${one ? "has" : "have"} no token. Install ${program}, or change Token from.`,
       check: () => check(program),

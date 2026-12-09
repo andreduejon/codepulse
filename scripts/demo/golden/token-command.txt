@@ -21,11 +21,11 @@
     │ █─╮           5245     Last refresh                                   0s ago              ien    2d ago
     │ │ │                    Token from                                  [command]
     │ █ │           4848     Command            codepulse-test-vault read --field…        ✗     ien    3d ago
-    │ │ │                    Ho┌───────────────────────────────────────────────────────────────────────────────────────┐
-    │ █ │           3ad1     Al│ codepulse-test-vault read --field=token secret/ci/github                              │
-    │ │ │                    Ca│                                                                                       │
-    █─┼─┼─╮         fe7d     Fe│ A command that prints the token, for example gh auth token. The token is never saved. │
-    │ │ │ │                  Au└───────────────────────────────────────────────────────────────────────────────────────┘
+    │ │ │                    Host  ┌───────────────────────────────────────────────────────────────────────────────────┐
+    │ █ │           3ad1     Allow │ codepulse-test-vault read --field=token secret/ci/github                          │
+    │ │ │                    Cache │                                                                                   │
+    █─┼─┼─╮         fe7d     Fetch │ A command that prints the token, as gh auth token does. The token is never saved. │
+    │ │ │ │                  Auto r└───────────────────────────────────────────────────────────────────────────────────┘
     │ │ │ █         9d1b                                                                               2d ago
     │ │ │ │                  Jenkins
     │ │ │ █         cce9     Enabled                                          [on]                     4d ago

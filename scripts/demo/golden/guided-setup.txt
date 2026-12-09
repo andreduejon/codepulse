@@ -21,14 +21,14 @@
                    │     Welcome
                    │     codepulse shows the builds, deployments, scans and
                    │     analyses of each commit next to the commit graph.
-                   │     They come from providers (GitHub, Jenkins,
-                   │     OpenShift, Snyk, Sonar), each with a step of its
-                   │     own.
+                   │     Each provider (GitHub, Jenkins, OpenShift, Snyk,
+                   │     Sonar) has a step of its own.
                    │
                    │     Each step can be skipped. Nothing is saved before
                    │     Enter on the Summary.
                    │
                    │     Copy from                         Select repository…
+                   │
                    │
                    │
                    │
@@ -63,9 +63,8 @@
                    │     Welcome
                    │     codepulse shows the builds, deployments, scans and
                    │     analyses of each commit next to the commit graph.
-                   │     They come from providers (GitHub, Jenkins,
-                   │     OpenShift, Snyk, Sonar), each with a step of its
-                   │     own.
+                   │     Each provider (GitHub, Jenkins, OpenShift, Snyk,
+                   │     Sonar) has a step of its own.
                    │
                    │     Each step can be skipped. Nothing is saved before
                    │     Enter on the Summary.
@@ -75,6 +74,7 @@
                    │                      │ customer-notification-service   │
                    │                      │ shop-web                        │
                    │                      └─────────────────────────────────┘
+                   │
                    │                                                  v0.23.0
                    │
 
@@ -222,7 +222,7 @@
                    │
                    │     Dashboard
                    │     Shows the newest builds, deployments, scans and
-                   │     analyses from all turned-on providers in one view.
+                   │     analyses of every provider turned on, in one view.
                    │
 
                    │
@@ -264,7 +264,7 @@
                    │
                    │     GitHub
                    │     Shows GitHub workflow runs next to each commit, in
-                   │     its view and in the commit details.
+                   │     the GitHub view and commit details.
                    │
 
                    │

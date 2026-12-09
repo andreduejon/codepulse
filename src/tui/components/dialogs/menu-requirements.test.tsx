@@ -369,7 +369,7 @@ test("checking again reads the paths anew: a build file just added names itself 
     const y2 = after.split("\n").findIndex(line => /Java\s+not on PATH/.test(line));
     await setup.mockMouse.moveTo(x, y2);
     await settle(setup);
-    expect(setup.captureCharFrame()).toContain("Scans skip pom.xml and build.gradle.kts");
+    expect(setup.captureCharFrame()).toContain("Scans skip Maven and Gradle projects");
   } finally {
     await setup.dispose();
     restore();
@@ -423,7 +423,7 @@ test("a value the Menu shows cut says all of itself under the mouse: a long toke
     const cacheRow = row("Cache count");
     await setup.mockMouse.moveTo((lines[cacheRow]?.indexOf("Cache") ?? 0) + 1, cacheRow);
     const cacheTip = tooltipText(
-      await waitForFrame(setup, frame => tooltipText(frame)?.includes("for this many commits") ?? false),
+      await waitForFrame(setup, frame => tooltipText(frame)?.includes("of this many commits") ?? false),
     );
     expect(cacheTip).toBe(SNYK_SETUP.explanations["Cache count"]);
   } finally {

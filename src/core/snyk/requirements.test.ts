@@ -64,10 +64,8 @@ test("every tooltip follows one pattern: who needs it to do what; without it, wh
     expect(`${need.neededFor} ${need.missing}`).not.toMatch(/npm install|snyk auth|\bJDK\b|;/);
   }
   const java = snykRequirements(["api/pom.xml", "web/build.gradle.kts"]).find(need => need.id === "java");
-  expect(java?.neededFor).toBe("Snyk uses Java to read the dependencies in pom.xml and build.gradle.kts.");
-  expect(java?.missing).toBe(
-    "Scans skip pom.xml and build.gradle.kts. Install a Java Development Kit or set JAVA_HOME.",
-  );
+  expect(java?.neededFor).toBe("Snyk uses Java to read the dependencies of Maven and Gradle projects.");
+  expect(java?.missing).toBe("Scans skip Maven and Gradle projects. Install a Java Development Kit or set JAVA_HOME.");
   // pnpm's and npm's each stand alone.
   const pnpm = all.find(need => need.id === "pnpm");
   expect(`${pnpm?.neededFor} ${pnpm?.missing}`).not.toMatch(/\bnpm\b/);

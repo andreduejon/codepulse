@@ -16,10 +16,10 @@ export const SETTING_EXPLANATIONS = {
   autoFastForward: "After each fetch, updates local branches that are behind and have no new local commits.",
   tooltips: "Shows details when the mouse is over a badge or a cut value.",
   tooltipDelay: "How long the mouse rests on something before its tooltip opens.",
-  dashboard: "Shows the newest builds, deployments, scans and analyses from all turned-on providers in one view.",
+  dashboard: "Shows the newest builds, deployments, scans and analyses of every provider turned on, in one view.",
   dashboardWindow: "How far back the Dashboard goes.",
 } as const;
 
 /** A provider's Enabled, first on its step of the guided setup: what it brings (`shows`: its workflow runs, its builds). */
 export const providerExplanation = (name: string, shows: string): string =>
-  `Shows ${name} ${shows} next to each commit, in its view and in the commit details.`;
+  `Shows ${name} ${shows} next to each commit, in the ${name} view and commit details.`;
