@@ -1,3 +1,5 @@
+import { clockNow } from "./clock";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Absolute graph date, including future dates: same-year time or different-year year. */
@@ -59,7 +61,8 @@ function evictDateCache(): void {
 export function formatRelativeDate(dateStr: string): string {
   if (!dateStr) return "";
 
-  const now = Date.now();
+  // Read through the clock, so the age draws again as time passes.
+  const now = clockNow();
   const year = new Date(now).getFullYear();
   const cached = dateFormatCache.get(dateStr);
   if (cached) {

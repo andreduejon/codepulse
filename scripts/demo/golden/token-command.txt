@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                          main
   │
 
-                                                  tab GitHub · enter details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 2: requirements (120x45) ===
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                          main
   │
 
-                                                  tab GitHub · enter details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 3: banner (120x45) ===
@@ -136,6 +136,6 @@
   │   customer-notification-service   shop   shop-web                                                          main
   │
 
-                                                 tab Jenkins · enter details · shift ←/→ switch project · ↑/↓ navigate
+                                              tab Jenkins · enter details · shift ←/→ switch repository · ↑/↓ navigate
 
 

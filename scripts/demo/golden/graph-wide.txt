@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 
 === shot 2: selected (200x45) ===
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 
 === shot 3: files (200x45) ===
@@ -183,7 +183,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                                   tab GitHub · enter view diff · esc back · ←/→ switch tab · ↑/↓ navigate
+
 
 
 === shot 5: back (200x45) ===
@@ -324,6 +324,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 

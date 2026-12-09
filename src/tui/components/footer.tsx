@@ -32,6 +32,8 @@ export default function Footer(
     dashboard?: DashboardState;
     /** The dashboard's `r`: fetch its providers again and read its events (only reading without it). */
     onDashboardRefresh?: () => void;
+    /** A dialog is open over the screen: it takes every key, so the screen's hints go (the spinner stays). */
+    covered?: boolean;
     /** How long work runs before the spinner and its label show (tests: 0). */
     busyDelayMs?: number;
   }>,
@@ -153,6 +155,7 @@ export default function Footer(
   const click = (handler?: () => void) => (props.mouseEnabled === false ? undefined : handler);
   /** The hints of the current mode, in display order. `rank`: 1 is needed most, 6 least. */
   const hints = (): FooterHint[] => {
+    if (props.covered) return [];
     const next = nextProviderLabel();
     const viewHint = next ? [{ key: "tab", desc: ` ${next}`, rank: 5 }] : [];
     if (state.detailFocused()) {
@@ -208,7 +211,7 @@ export default function Footer(
       return [
         { key: "enter", desc: " confirm", rank: 1, onClick: click(props.onConfirm) },
         { key: "esc", desc: " cancel", rank: 1, onClick: click(props.onClose) },
-        { key: "shift ←/→", desc: " switch project", rank: 6 },
+        { key: "shift ←/→", desc: " switch repository", rank: 6 },
       ];
     const action = enterAction();
     return [
@@ -224,7 +227,7 @@ export default function Footer(
         disabled: !state.selectedCommit(),
         onClick: click(props.onOpenDetails),
       },
-      { key: "shift ←/→", desc: " switch project", rank: 6 },
+      { key: "shift ←/→", desc: " switch repository", rank: 6 },
       { key: "↑/↓", desc: " navigate", rank: 3 },
     ];
   };

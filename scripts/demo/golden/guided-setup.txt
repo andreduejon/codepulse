@@ -347,8 +347,8 @@
 
                    │
                    │     Summary
-                   │     Enter saves these changes. Until then, this setup
-                   │     opens each time this repository does.
+                   │     Enter saves these changes. Esc keeps the defaults
+                   │     instead, and this setup doesn't open again.
                    │
 
                    │
@@ -415,6 +415,6 @@
   │   customer-notification-service   Shop   shop-web                                      main
   │
 
-                              tab GitHub · enter details · shift ←/→ switch project · ↑/↓ navigate
+
 
 

@@ -42,7 +42,7 @@
   │   customer-notification-service   shop                                                                          ift   Snyk   Sonar   filter   58 events
   │
 
-                                                                                  tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate
+
 
 
 === shot 2: closed (160x45) ===
@@ -136,6 +136,6 @@
   │   customer-notification-service   shop                                                                                                main   86 commits
   │
 
-                                                                              tab Jenkins · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate
+
 
 

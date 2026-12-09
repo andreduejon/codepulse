@@ -67,15 +67,18 @@ If no path is given, the current directory is used.
 Navigate commits with `↑`/`↓` or `j`/`k`, inspect details with `→` (or `enter`
 in narrow terminals, where details open as a dialog), and press `?` for help. Use `codepulse --help` for CLI help or `--version` for the version.
 
-Settings are saved per repository. Remote fetching is manual by default.
+A repository Codepulse doesn't know yet opens in a guided setup, a step at a
+time, with a Summary before anything is saved. Settings are saved per
+repository. Remote fetching is manual by default.
 See the [usage guide](docs/usage.md) for shortcuts, commands, configuration,
 and refresh behavior.
 
 ## Providers
 
 Provider integrations are disabled by default and configured per repository from
-the Providers menu (`:providers`). Credentials are read from environment
-variables and are never stored in configuration. See
+the Providers menu (`:providers`) or the guided setup (`:setup`). A token comes
+from an environment variable or from a command that prints it (`gh auth token`),
+and is never stored in configuration. See
 [common provider behavior](docs/providers/README.md) for refresh, cache, and
 diagnostic conventions.
 

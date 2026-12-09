@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate         ✓ passed  ✗ failed  A B C D E rating, best to worst
+                                                         tab Dashboard · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate         ✓ passed  ✗ failed  A B C D E rating, best to worst
 
 
 === shot 2: running (200x45) ===
@@ -324,6 +324,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                            tab Dashboard · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate                  ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
+                                                                                                                                                            ▲ blocker  ▲ high  ▲ medium  ▲ low  ▲ info
 
 

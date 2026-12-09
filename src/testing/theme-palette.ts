@@ -86,6 +86,11 @@ export function paletteProblems(theme: Theme): string[] {
     ["passed", theme.success],
     ["running", theme.info],
   ]);
+  // A selected row's text is the accent: a warning on it (a stale scan's age, a partial scan's `?`) must still show.
+  distinct("the selected row", [
+    ["its text", theme.accent],
+    ["a warning", theme.warning],
+  ]);
   distinct("severities", [
     ["critical", theme.severityCritical],
     ["high", theme.severityHigh],

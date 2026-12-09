@@ -235,7 +235,7 @@ test("Theme shows each theme under the cursor, Enter picks one, and Esc shows th
     await eventually(() => expect(shown.at(-1)).toBe("nord"));
     // A change made: the first Esc asks, the second leaves.
     setup.mockInput.pressEscape();
-    await waitForFrame(setup, "Close without saving?");
+    await waitForFrame(setup, "Keep the defaults?");
     expect(onClose).not.toHaveBeenCalled();
     setup.mockInput.pressEscape();
     await eventually(() => expect(onClose).toHaveBeenCalledTimes(1));

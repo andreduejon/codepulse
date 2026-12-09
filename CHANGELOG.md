@@ -20,7 +20,12 @@ All notable changes to this project will be documented in this file.
   since, so a clean result weeks ago may not be one today. Its counts keep
   their colours. Under the mouse, its date is in the warning colour too, and
   says to rescan the commit. **Stale after** in Menu → Providers → Snyk sets
-  when a scan counts as stale: 1d, 3d, 5d, 7d, 10d or 14d, 7d by default.
+  when a scan counts as stale: 1d, 3d, 5d, 7d, 10d or 14d, 7d by default. On
+  the Dashboard, a stale scan of a branch's tip stays however far back its
+  window reaches, under its own date: what that branch has may not be safe
+  today.
+- Ages on screen (`5m ago`, a scan going stale) move on as the clock does,
+  once a minute, without waiting for something else to change.
 - **Token from** in each provider's section of Menu → Providers takes its
   token from a command instead of an environment variable: `gh auth token`
   (`--user` for one of several accounts), `oc whoami --show-token`, or a
@@ -115,11 +120,12 @@ All notable changes to this project will be documented in this file.
   added or removed (`Job added`). With nothing changed it says None, and on
   a first run that Enter saves the defaults. A settings file that can't be written keeps the setup open, and
   a terminal too small for a moment keeps what it holds. Esc goes back to
-  the app, in its own theme, without writing anything, so on a repository
-  without settings the setup opens again next time. q quits, as from the
-  project list. With changes made, Esc or q, pressed or clicked in the
-  footer, asks to be pressed again (Close without saving?). Menu → Repository → Guided setup and
-  `:setup` open it again.
+  the app, in its own theme, without the changes. On a first run it keeps
+  the defaults, as Enter with nothing changed does, so the setup doesn't
+  open again. q quits, as from the project list, and a first run opens again
+  next time. With changes made, Esc or q, pressed or clicked in the footer,
+  asks to be pressed again (Close without saving?, on a first run Keep the
+  defaults?). Menu → Repository → Guided setup and `:setup` open it again.
 - Menu → Repository's settings, the Dashboard's switch and time window, and
   each provider's rows (its sign-in, server, lists, cache count, fetch size,
   refresh, Snyk's Stale after, GitHub's Host) explain themselves in a tooltip
@@ -170,6 +176,30 @@ All notable changes to this project will be documented in this file.
 - `/` on the Dashboard did nothing, so the letters typed next ran keys: `p`
   changed the saved mode, `m` opened the Menu.
 - shift+tab moves to the previous view. It moved to the next, as tab does.
+- With a dialog open (the Menu, Help, a commit's details in a narrow
+  terminal), the footer shows no keys: the dialog has them all, and its own
+  footer says which. It showed the screen's keys, and the details' two
+  footers named Esc twice (`esc back`, `esc close`).
+- The footer says `switch repository` for shift ←/→, as Help and the Menu
+  do. It said `switch project`.
+- The Menu cuts a long path with `…` in the middle, as the rest of the app
+  does. It wrote `...`.
+- The Dashboard's Provider and Branch columns fit every event read, so a
+  filter, a hidden provider or `problems only` no longer moves them.
+- Help's Enabled rows say what a provider shows, as the Menu and the setup
+  do, `:setup` is in its place in the commands, and `→ or l` says it focuses
+  the details only in the wide layout.
+- In Codepulse Original and Ayu Mirage, a warning on the selected row (a
+  stale scan's age, a partial scan's `?`) showed in the selected row's own
+  colour, so it couldn't be seen there. Their accent (the Git badge too) is
+  a lighter yellow, their warning a deeper amber, and the themes' test
+  checks the pair.
+- The settings file and a folder made for it are readable by you only, as
+  the cache is: it names servers, usernames and token commands.
+- The Dashboard's filter badge reads only `filter` where its term would hide
+  a project below the graph. It showed its term and hid the project.
+- The guided setup's tooltips on its steps' band stay on the card. The ▸
+  arrow's went past its right edge.
 
 ## [0.23.0] - 2026-12-06
 

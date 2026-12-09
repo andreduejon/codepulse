@@ -3,13 +3,15 @@
  * requests in the graph, the details and the Dashboard.
  */
 import type { HelpRow } from "../../keybinds";
+import { providerExplanation } from "../../setting-explanations";
+import { GITHUB_SETUP } from "./menu-items";
 
 export const GITHUB_HELP: readonly HelpRow[] = [
   { kind: "section", label: "GitHub" },
   {
     kind: "binding",
     key: "Enabled",
-    desc: "Allow switching to the GitHub view in the graph. Data loads once the token is set and the host is allowed.",
+    desc: `${providerExplanation("GitHub", GITHUB_SETUP.shows)} Data loads once the token is set and the host is allowed.`,
     indent: 1,
   },
   {

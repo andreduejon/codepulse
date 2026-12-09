@@ -188,13 +188,23 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     return (current ? cellWidth(repoDisplayName(current)) + 2 : 0) + 10;
   };
   /**
-   * On the project row, the filter's term gives way first: with it whole, the projects would have less room than the
-   * current one's name, so the badge reads `filter` (the term in its tooltip, and in the bar while it is typed).
+   * On the project row, the filter's term gives way first: where with it whole the projects would have less room than
+   * the current one's name, or fewer of them would show than beside `filter` alone, the badge reads `filter` (the term
+   * in its tooltip, and in the bar while it is typed).
    */
   const filterShort = () => {
     if (!dashboardShown() || filterBesideModes() || !props.dashboard?.filter()) return false;
     const count = countBesideModes() ? 0 : countWidth() + 1;
-    return contentWidth() - (sourceBadgesWidth() + count + fullFilterWidth()) - 2 < currentProjectRoom();
+    const roomBeside = (filter: number) => contentWidth() - (sourceBadgesWidth() + count + filter) - 2;
+    if (roomBeside(fullFilterWidth()) < currentProjectRoom()) return true;
+    const members = projectBadges();
+    const current = Math.max(
+      0,
+      members.findIndex(repo => isSameRepo(repo.path, props.currentRepo)),
+    );
+    const shown = (filter: number) =>
+      fitProjectWindow(members.map(repoDisplayName), current, roomBeside(filter), null, cellWidth).size;
+    return shown(fullFilterWidth()) < shown("filter".length + 3);
   };
   /**
    * In the narrow layout, the count goes up beside the modes (the Dashboard's providers), right-aligned, when it fits

@@ -1,12 +1,14 @@
 /** Jenkins's section of Help → Providers and of `codepulse --help`: its Menu rows explained. */
 import type { HelpRow } from "../../keybinds";
+import { providerExplanation } from "../../setting-explanations";
+import { JENKINS_SETUP } from "./menu-items";
 
 export const JENKINS_HELP: readonly HelpRow[] = [
   { kind: "section", label: "Jenkins" },
   {
     kind: "binding",
     key: "Enabled",
-    desc: "Allow switching to the Jenkins view in the graph. Data loads once username, token and a job are set.",
+    desc: `${providerExplanation("Jenkins", JENKINS_SETUP.shows)} Data loads once username, token and a job are set.`,
     indent: 1,
   },
   {

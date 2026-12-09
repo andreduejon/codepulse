@@ -1,12 +1,14 @@
 /** Snyk's section of Help → Providers and of `codepulse --help`: its Menu rows explained. */
 import type { HelpRow } from "../../keybinds";
+import { providerExplanation } from "../../setting-explanations";
+import { SNYK_SETUP } from "./menu-items";
 
 export const SNYK_HELP: readonly HelpRow[] = [
   { kind: "section", label: "Snyk" },
   {
     kind: "binding",
     key: "Enabled",
-    desc: "Allow switching to the Snyk view and scanning exact commits with Snyk Open Source. Scans need the token.",
+    desc: `${providerExplanation("Snyk", SNYK_SETUP.shows)} Scans need the token.`,
     indent: 1,
   },
   {

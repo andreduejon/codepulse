@@ -1,12 +1,14 @@
 /** OpenShift's section of Help → Providers and of `codepulse --help`: its Menu rows explained. */
 import type { HelpRow } from "../../keybinds";
+import { providerExplanation } from "../../setting-explanations";
+import { OPENSHIFT_SETUP } from "./menu-items";
 
 export const OPENSHIFT_HELP: readonly HelpRow[] = [
   { kind: "section", label: "OpenShift" },
   {
     kind: "binding",
     key: "Enabled",
-    desc: "Allow switching to the OpenShift view in the graph. Data loads once server, token and a namespace are set.",
+    desc: `${providerExplanation("OpenShift", OPENSHIFT_SETUP.shows)} Data loads once server, token and a namespace are set.`,
     indent: 1,
   },
   {

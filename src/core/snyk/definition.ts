@@ -22,7 +22,8 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
   moreTabs: [{ id: "snyk-deps", label: "Dependencies" }],
   // A scan of the working tree, only when asked: never cached.
   workingTree: true,
-  storedEvents: async (adapters, app) => snykEvents(app, await adapters.storedScans(app)),
+  storedEvents: async (adapters, app, settings) =>
+    snykEvents(app, await adapters.storedScans(app), settings?.staleAfterDays ?? DEFAULT_SNYK_STALE_DAYS),
   settings: {
     defaults: {
       enabled: false,

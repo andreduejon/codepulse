@@ -16,7 +16,7 @@ test("Git badge defaults to original accent and supports its own color independe
 
 test("Codepulse Original's Git keeps its yellow, distinct from Jenkins orange", () => {
   const theme = themes["codepulse-original"];
-  expect(providerColors(theme, "git", BUILT_IN_MODULES).bg).toBe("#f3bd65");
+  expect(providerColors(theme, "git", BUILT_IN_MODULES).bg).toBe("#ffdf8f");
   expect(providerColors(theme, "git", BUILT_IN_MODULES).bg).not.toBe(
     providerColors(theme, "jenkins", BUILT_IN_MODULES).bg,
   );

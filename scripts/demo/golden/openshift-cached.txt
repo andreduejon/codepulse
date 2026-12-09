@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                                        tab Snyk · enter events · esc back · ←/→ switch tab · ↑/↓ navigate         ■ failure  ■ warning  ■ normal  ■ only in the cache
+                                                                                                                                                   ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
 === shot 3: no-saved-log (200x45) ===
@@ -136,7 +136,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                                        tab Snyk · enter events · esc back · ←/→ switch tab · ↑/↓ navigate         ■ failure  ■ warning  ■ normal  ■ only in the cache
+                                                                                                                                                   ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
 === shot 4: replicaset (200x45) ===
@@ -183,7 +183,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate         ■ failure  ■ warning  ■ normal  ■ only in the cache
+                                                                                                                                                   ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
 === shot 5: recreated (200x45) ===

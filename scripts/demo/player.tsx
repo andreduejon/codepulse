@@ -10,6 +10,7 @@ import { DEFAULT_TOOLTIP_DELAY_MS } from "../../src/core/settings/config";
 import { startupProps } from "../../src/main";
 import App from "../../src/tui/app/app";
 import { themes } from "../../src/tui/context/theme";
+import { tickClock } from "../../src/tui/utils/clock";
 import { advanceDemoClock } from "./clock";
 import { colorLines } from "./colors";
 import { advancePhase } from "./phase";
@@ -168,10 +169,12 @@ export async function play(config: PlayConfig): Promise<number> {
       case "later":
         // Only the wall clock: nothing waits, and what the app draws next reads the new time.
         advanceDemoClock(step.ms);
+        tickClock();
         return settle();
       case "sleep": {
         // The wall clock moves on by exactly the sleep, so ages after it are the same every run.
         advanceDemoClock(step.ms);
+        tickClock();
         // In short naps, so a stopped app (a signal) ends the play at once rather than after the whole sleep.
         const end = performance.now() + step.ms;
         while (performance.now() < end && !setup.renderer.isDestroyed)

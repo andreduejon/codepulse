@@ -260,6 +260,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                     commandBarMode={props.commandBar.commandBarMode}
                     filterActive={!!state.highlightSet() || !!state.viewingBranch()}
                     compact={props.layoutMode() === "compact"}
+                    covered={props.dialogs.dialog() !== null}
                     dashboard={dashboard()}
                     onDashboardRefresh={props.dashboard.refreshDashboard}
                   />

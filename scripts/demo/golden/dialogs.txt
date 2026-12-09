@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 2: branches (200x45) ===
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 3: providers (200x45) ===
@@ -136,7 +136,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 4: requirements (200x45) ===
@@ -183,7 +183,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 5: help (200x45) ===
@@ -220,7 +220,7 @@
     │ │ │ │                                                      shift ←/→                   Switch repository
     │ │ │ █─╮                   ae57e03  Merge branch 'main'     shift ↑/↓                   Jump 10 commits
     │ │ │ │ │                                                    ↑/↓  or  j/k                Navigate commits
-    │ │ │ █ │                   a89a18f  feat(search): highl     →  or  l                    Focus details
+    │ │ │ █ │                   a89a18f  feat(search): highl     →  or  l                    Focus details (wide layout)
     │ │ │ │ │
     │ │ │ █ │                   52defc5  feat(search): rank
                                                                  codepulse v0.23.0                          ←/→ switch tab · ↑/↓ scroll
@@ -230,7 +230,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 6: theme (200x45) ===
@@ -277,7 +277,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 7: closed (200x45) ===
@@ -324,6 +324,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 

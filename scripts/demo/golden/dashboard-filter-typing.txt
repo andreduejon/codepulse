@@ -42,7 +42,7 @@
   │   customer-notification-service   shop                                                                          ift   Snyk   Sonar   filter   58 events
   │
 
-                                                                                               tab Git · enter done · esc back · ←/→ switch tab · ↑/↓ navigate
+
 
 
 === shot 2: wide (230x50) ===

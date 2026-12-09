@@ -35,6 +35,7 @@ import {
   type RepositoryPreferences,
   readPreferences,
 } from "../settings/repository-preferences";
+import { CLOCK_TICK_MS, tickClock } from "../utils/clock";
 import { runAppCommand } from "./app-commands";
 import type { AppContentProps } from "./app-types";
 import { useCommandBar } from "./command-bar";
@@ -76,6 +77,9 @@ export function AppContent(props: Readonly<AppContentProps>) {
     renderer.off("focus", onFocus);
     renderer.off("blur", onBlur);
   });
+  // Ages on screen ("5m ago", a scan going stale) move on with the clock, not only when something else draws.
+  const clock = setInterval(tickClock, CLOCK_TICK_MS);
+  onCleanup(() => clearInterval(clock));
   const [activeRepoPath, setActiveRepoPath] = createSignal(props.repoPath);
   const [cacheScreenVisible, setCacheScreenVisible] = createSignal(false);
   let disposed = false;
@@ -603,7 +607,11 @@ export function AppContent(props: Readonly<AppContentProps>) {
                       openFromApp: openGuidedSetup,
                       previewTheme: themeState.setTheme,
                       onSave: saveGuidedSetup,
-                      onClose: () => setGuidedSetup(null),
+                      // The first run's Esc keeps the defaults, as a Save without changes does: it doesn't open again.
+                      onClose: () => {
+                        if (guidedSetup()?.firstRun) settingsPort.backfill(activeRepoPath());
+                        setGuidedSetup(null);
+                      },
                     }}
                     session={session}
                     cacheScreenVisible={cacheScreenVisible}

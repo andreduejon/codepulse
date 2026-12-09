@@ -1,4 +1,10 @@
-import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
+import {
+  type BoxRenderable,
+  MouseButton,
+  type MouseEvent,
+  type Renderable,
+  type ScrollBoxRenderable,
+} from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import {
   createEffect,
@@ -221,6 +227,8 @@ const BANNER_TEXT_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
 const STEP_HEIGHT = 14;
 /** The steps' band's room, the rows': the badges, and an arrow at each end when they need more. */
 const BADGE_ROOM = LOGO_WIDTH - 1 - 2 - 8;
+/** A tooltip's lines of badges on the card: the card less its frame, and the tooltip's own frame and padding. */
+const CARD_TIP_ROOM = LOGO_WIDTH - 1 - 4;
 /** An arrow at an end of the steps' band: ` ◂ `. */
 const ARROW_WIDTH = 3;
 /** The fewest letters of a name a badge cut at the band's edge shows before its `…`: none, and it shows `…` alone. */
@@ -1105,19 +1113,19 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
   /** The banner above the card: what the row with the keyboard is for, or what Save does. */
   const saveExplanation = props.firstRun
-    ? "Enter saves these changes. Until then, this setup opens each time this repository does."
+    ? "Enter saves these changes. Esc keeps the defaults instead, and this setup doesn't open again."
     : "Enter saves these changes. Esc closes the setup without them.";
   /** Something still needed: what saving it as it is means. */
   const neededExplanation =
     "Enter saves anyway. A provider under Still needed shows less, or nothing, until it has it.";
   /** Nothing changed: the first time, Save still writes the defaults, and the setup doesn't open again. */
   const unchangedExplanation = props.firstRun
-    ? "Nothing changed. Enter saves the defaults, and this setup doesn't open again."
+    ? "Nothing changed. Enter or Esc keeps the defaults, and this setup doesn't open again."
     : "Nothing changed. Enter or Esc closes the setup.";
   const failedExplanation = "The settings file couldn't be written. Nothing is saved yet. Enter tries again.";
   /** On the Summary, Enter is beside it: it says so without naming the step. */
   const leaveExplanation = (key: "Esc" | "q", onSummary = false) =>
-    `${key} again ${key === "q" ? "quits codepulse" : "closes the setup"} without these changes. Enter${onSummary ? "" : " on the Summary"} saves them.`;
+    `${key} again ${key === "q" ? "quits codepulse" : props.firstRun ? "keeps the defaults" : "closes the setup"} without these changes. Enter${onSummary ? "" : " on the Summary"} saves them.`;
   /** The banner's text lines: as many as the longest explanation takes, so the card under it never moves. */
   const bannerLines = Math.max(
     ...[
@@ -1165,7 +1173,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const [kind, title, explanation]: ["info" | "error" | "warning", string, string] = away
       ? [
           "warning",
-          away === "q" ? "Quit without saving?" : "Close without saving?",
+          away === "q" ? "Quit without saving?" : props.firstRun ? "Keep the defaults?" : "Close without saving?",
           leaveExplanation(away === "q" ? "q" : "Esc", step() === FIXED_STEPS.save.id),
         ]
       : row && editing() && refused()
@@ -1819,6 +1827,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
    * lands there was never pointed at (a ref, not a signal: nothing redraws for it).
    */
   const bandTips = { quiet: false };
+  /** The card, so the band's tooltips stay on it: they end by its right edge. */
+  let card: BoxRenderable | undefined;
+  const cardEnd = () => (card ? card.screenX + card.width : undefined);
   /**
    * An arrow at an end of the band, there while the badges overflow: the previous or next step, as ←/→, in the
    * foreground while there is one, muted when not. Under the mouse, the badges not shown whole on its side, as the
@@ -1831,15 +1842,16 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const hint = () => (direction < 0 ? "click for the previous step" : "click for the next step");
     const tip = badgeTip(
       () => hiddenSteps(direction).map(info => ({ name: `${info.label}${missing(info) ? " ✗" : ""}`, dimmed: true })),
-      undefined,
+      () => CARD_TIP_ROOM,
       hint,
       // Over the banner on the Summary, not over what it still needs.
       () => step() === FIXED_STEPS.save.id,
+      cardEnd,
     );
     const showTip = (target: Renderable | null) => {
       if (!enabled()) tip(null);
       else if (hiddenSteps(direction).length > 0) tip(target);
-      else hintTip(hint)(target);
+      else hintTip(hint, cardEnd)(target);
     };
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: ←/→ move between steps.
@@ -1911,7 +1923,13 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       return shown;
     };
     /** A cut badge under the mouse, or one whose ✗ is past the edge: its whole name in the tooltip, as a cut value's. */
-    const tip = badgeTip(() => [{ name: `${info.label}${missing(info) ? " ✗" : ""}`, dimmed: true }]);
+    const tip = badgeTip(
+      () => [{ name: `${info.label}${missing(info) ? " ✗" : ""}`, dimmed: true }],
+      () => CARD_TIP_ROOM,
+      undefined,
+      undefined,
+      cardEnd,
+    );
     const tipped = piece.cutStart || piece.cutEnd || piece.markOnly || piece.stub;
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: ←/→, tab and shift tab move between steps.
@@ -1977,6 +1995,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         <box height={1} />
 
         <box
+          ref={box => {
+            card = box;
+          }}
           width={LOGO_WIDTH}
           flexDirection="column"
           backgroundColor={t().background}

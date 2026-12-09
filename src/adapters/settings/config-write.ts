@@ -58,10 +58,10 @@ export function writeConfig(config: CodepulseConfig, repoPath: string, configPat
 
     const merged = withRepoSettings(existing, resolve(repoPath), config);
 
-    // Create parent directories if needed
+    // Create parent directories if needed: the user's own, as the cache's are (it names servers and token commands).
     const dir = dirname(globalPath);
     if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true });
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
     }
 
     writeJsonAtomic(globalPath, merged);
@@ -72,11 +72,14 @@ export function writeConfig(config: CodepulseConfig, repoPath: string, configPat
   }
 }
 
-/** Write via temp file + rename so a crash mid-write never leaves a truncated config. */
+/**
+ * Write via temp file + rename so a crash mid-write never leaves a truncated config. Readable by the user only, as the
+ * cache is: it names servers, usernames and token commands (never a token).
+ */
 function writeJsonAtomic(path: string, value: unknown): void {
   const tmp = `${path}.${process.pid}.tmp`;
   try {
-    writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, "utf-8");
+    writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { encoding: "utf-8", mode: 0o600 });
     renameSync(tmp, path);
   } catch (err) {
     rmSync(tmp, { force: true });

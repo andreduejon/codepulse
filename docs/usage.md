@@ -8,6 +8,22 @@ With no path, Codepulse opens the current directory. Use `-h` / `--help` for
 CLI help and `-v` / `--version` to show the version. Press `?` in the app for
 the full shortcut and provider setup reference.
 
+## First run
+
+A repository Codepulse has no settings for opens in the guided setup: a step for
+the repository (its group and app name), the theme, the Dashboard, each provider
+and the preferences, then a Summary of what changes. **Copy from** on its first
+step takes another repository's settings (its theme, preferences and each
+provider's sign-in and server, never its jobs, namespaces or projects). Every
+step can be skipped. Nothing is written, run or fetched before Enter on the
+Summary saves. Esc keeps the defaults instead, so the setup doesn't open again.
+Menu → Repository → Guided setup, or `:setup`, opens it again later.
+
+A provider's token comes from an environment variable or, where personal tokens
+aren't allowed, from a command that prints it (`gh auth token`, `oc whoami
+--show-token`, a password manager's command line). See
+[common provider behavior](providers/README.md).
+
 ## Keyboard shortcuts
 
 ### General
@@ -167,6 +183,7 @@ Theme controls and custom configuration are in the [theme guide](themes.md).
 | `:reload` | Reload repository data from disk |
 | `:repo` | Open menu dialog on Repository tab |
 | `:search` | Switch to search mode |
+| `:setup` | Open the guided setup |
 | `:show <provider>` | Show a provider's events on the dashboard. Without a provider, all of them |
 | `:switch` | Open repository switcher |
 | `:theme` | Open theme dialog |

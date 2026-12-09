@@ -53,6 +53,8 @@ export interface DashboardState {
   eventCount: Accessor<number>;
   /** Every event read, shown or not. */
   totalCount: Accessor<number>;
+  /** The events counted in `totalCount`: the columns fit any of them, so a filter or a hidden provider moves none. */
+  allEvents: Accessor<readonly DashboardEvent[]>;
   /** The providers whose events are left out, from their badges. */
   hidden: Accessor<ReadonlySet<EventSource>>;
   /** A provider badge's click: hides its events, or shows them again. */
@@ -126,11 +128,13 @@ export function useDashboard(
     const current = new AbortController();
     controller = current;
     const app = untrack(opts.app);
-    const since = (opts.now ?? Date.now)() - untrack(windowDays) * DAY;
+    const now = (opts.now ?? Date.now)();
+    const since = now - untrack(windowDays) * DAY;
     setLoading(true);
     try {
       const loaded = await opts.load(app.path, {
         since,
+        now,
         signal: current.signal,
       });
       if (current.signal.aborted) return;
@@ -268,6 +272,7 @@ export function useDashboard(
     setFilter: (next: string) => setFilter(next.trim()),
     eventCount: () => shown().length,
     totalCount: () => all().length,
+    allEvents: all,
     hidden,
     toggleSource,
     cursor,

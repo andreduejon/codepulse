@@ -119,7 +119,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate                              ■ failure  ■ warning  ■ normal
+                                                                                                                                                                        ■ failure  ■ warning  ■ normal
 
 
 === shot 3: build-pod (200x60) ===
@@ -181,6 +181,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                               tab Snyk · enter events · o open · esc back · ←/→ switch tab · ↑/↓ navigate                              ■ failure  ■ warning  ■ normal
+                                                                                                                                                                        ■ failure  ■ warning  ■ normal
 
 

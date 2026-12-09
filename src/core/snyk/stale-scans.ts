@@ -16,6 +16,9 @@ export function isStaleSnykScan(scannedAt: string | number, now: number, days: n
   return Number.isFinite(time) && now - time > days * DAY_MS;
 }
 
+/** When a scan made at `time` (ms) goes stale. */
+export const snykStaleAt = (time: number, days: number): number => time + days * DAY_MS;
+
 /** A menu value (`7d`) as days; one it doesn't know is the default. */
 export function snykStaleDaysOf(label: string): SnykStaleDays {
   return SNYK_STALE_DAYS.find(days => snykStaleDaysLabel(days) === label) ?? DEFAULT_SNYK_STALE_DAYS;

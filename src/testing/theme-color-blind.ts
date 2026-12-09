@@ -53,6 +53,16 @@ const GROUPS = (theme: Theme): Group[] => [
     ],
   },
   {
+    // A selected row's text is the accent: a warning on it (a stale scan's age, a partial scan's `?`) must still show.
+    name: "the selected row",
+    min: MEANING,
+    hue: 15,
+    colors: [
+      { name: "its text", slot: "accent" },
+      { name: "a warning", slot: "warning" },
+    ],
+  },
+  {
     name: "severities",
     min: MEANING,
     hue: 15,

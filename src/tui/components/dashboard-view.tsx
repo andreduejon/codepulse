@@ -11,6 +11,7 @@ import { getColorForColumn } from "../graph/render";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
+import { clockNow } from "../utils/clock";
 import { formatClock, formatDateTime, formatDayLabel } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { hoverFill } from "../utils/hover-fill";
@@ -79,16 +80,18 @@ export function DashboardView(
     const lane = props.branchLane?.(name) ?? null;
     return lane === null ? t().accent : getColorForColumn(lane, t().graphColors);
   };
-  /** Once per set of rows, not once per row: every row's Branch column (its name as a badge) has this width. */
-  const branchWidth = createMemo(() => branchColumnWidth(d.rows()));
+  /**
+   * Once per set of events, not once per row: every row's Branch column (its name as a badge) has this width. From every
+   * event read, not only those shown, so a filter or a provider's badge never moves the columns.
+   */
+  const branchWidth = createMemo(() => branchColumnWidth(d.allEvents()));
   /**
    * The Provider column: its longest name as a badge (a column each side) or its header, with the padding before it and
    * one more column after, so two columns part it from the event as they part the other columns.
    */
   const providerWidth = createMemo(() => {
     let longest = "Provider".length;
-    for (const row of d.rows())
-      if (row.kind === "event") longest = Math.max(longest, eventSourceName(row.event, modules).length + 2);
+    for (const event of d.allEvents()) longest = Math.max(longest, eventSourceName(event, modules).length + 2);
     return longest + 2;
   });
 
@@ -229,7 +232,7 @@ export function DashboardView(
                         const colors = () => providerColors(t(), eventRow().event.source, modules);
                         const name = () => ` ${eventSourceName(eventRow().event, modules)} `;
                         /** Its time's tooltip when its provider calls it too old to trust (a stale scan). */
-                        const oldTip = () => props.staleEventTip?.(eventRow().event, (props.now ?? Date.now)()) ?? null;
+                        const oldTip = () => props.staleEventTip?.(eventRow().event, (props.now ?? clockNow)()) ?? null;
                         return (
                           <>
                             {/* Its tab's badge: in its colour while selected, else a muted word (its text where the badge's is).

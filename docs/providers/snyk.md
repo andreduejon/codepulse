@@ -134,9 +134,9 @@ there may be more now. Under the mouse, its date is in the warning colour too,
 and it says that new vulnerabilities may have been published since. **Rescan commit** in its details
 scans it again. Nothing is rescanned on its own.
 
-The Dashboard reads 7 days back by default, as long as a scan stays recent by
-default: a stale scan shows there with a shorter **Stale after** or a longer
-Dashboard window.
+On the Dashboard, a stale scan of a branch's tip stays however far back its
+window reaches: what that branch has may not be safe today. A stale scan of
+an older commit leaves it with the window, as every event does.
 
 Snyk Open Source only scans supported manifests and lockfiles. Unsupported ecosystems or lockfiles produce no usable project result. Add a lockfile Snyk supports, then scan again.
 

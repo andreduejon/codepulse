@@ -31,6 +31,11 @@ export interface DashboardEvent {
   partial?: boolean;
   /** A warning (OpenShift's): not how something ended, but a problem all the same. */
   warning?: boolean;
+  /**
+   * When it stops being trusted (ms): a Snyk scan past Stale after. A stale one on a branch's tip stays on the Dashboard
+   * older than its window, as what that branch has: a scan read before it doesn't say what is known today.
+   */
+  staleAt?: number;
   /** Still to start (a scan waiting in a queue), not running yet: its provider marks it apart from a running one. */
   waiting?: boolean;
   /** What happened, without the commit (shown beside it). */

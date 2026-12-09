@@ -8,6 +8,7 @@ import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
+import { clockNow } from "../../utils/clock";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { severityColor } from "../../utils/severity";
 import { cachedWidths } from "../graph-column-widths";
@@ -119,7 +120,7 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
       !props.scanning &&
       !!scan &&
       props.staleAfterDays !== undefined &&
-      isStaleSnykScan(scan.scannedAt, (props.now ?? Date.now)(), props.staleAfterDays)
+      isStaleSnykScan(scan.scannedAt, (props.now ?? clockNow)(), props.staleAfterDays)
     );
   };
   // A stale scan's age in the warning colour, as its partial `?`: the counts beside it may be fewer than today's.

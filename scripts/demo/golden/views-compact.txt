@@ -42,7 +42,7 @@
   │   customer-notification-service   shop                                                                                                main   86 commits
   │
 
-                                                                                        tab GitHub · enter collapse · esc back · ←/→ switch tab · ↑/↓ navigate
+
 
 
 === shot 2: dashboard (160x45) ===
@@ -136,7 +136,7 @@
   │   customer-notification-service   shop                                                                                                main   86 commits
   │
 
-                                                                                        tab GitHub · enter collapse · esc back · ←/→ switch tab · ↑/↓ navigate
+
 
 
 === shot 4: after-j (160x45) ===
@@ -183,6 +183,6 @@
   │   customer-notification-service   shop                                                                                                main   86 commits
   │
 
-                                                                                       tab GitHub · enter view diff · esc back · ←/→ switch tab · ↑/↓ navigate
+
 
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { getKnownRepoInfos, loadConfig, loadConfigs, resolveConfigInfo } from "../src/adapters/settings/config";
 import { backfillRepoConfig, writeConfig } from "../src/adapters/settings/config-write";
 import { clearDebugEvents, getDebugEvents } from "../src/core/debug-events";
@@ -1213,4 +1213,20 @@ describe("config warnings", () => {
     expect(getDebugEvents()[0]?.source).toBe("error");
     clearDebugEvents();
   });
+});
+
+describe("the settings file's permissions", () => {
+  test.skipIf(process.platform === "win32")(
+    "a written settings file and a folder made for it are the user's only, as the cache is",
+    () => {
+      const repoPath = "/tmp/repo";
+      const configPath = makeTempConfig("permissions", {});
+      expect(writeConfig({ dashboard: { mode: "problems only" } }, repoPath, configPath)).toBe(true);
+      expect(statSync(configPath).mode & 0o777).toBe(0o600);
+      const fresh = join(makeTempDir("permissions-new"), "codepulse", "config.json");
+      expect(writeConfig({ dashboard: { mode: "problems only" } }, repoPath, fresh)).toBe(true);
+      expect(statSync(fresh).mode & 0o777).toBe(0o600);
+      expect(statSync(dirname(fresh)).mode & 0o777).toBe(0o700);
+    },
+  );
 });

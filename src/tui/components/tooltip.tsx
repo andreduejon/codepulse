@@ -28,6 +28,8 @@ export interface TooltipAnchor {
   x: number;
   y: number;
   width: number;
+  /** The column it ends by (a card's right edge): it opens further left where it must. The screen's edge without. */
+  end?: number;
 }
 
 /** The anchor of the renderable under the mouse: its place on the screen. */
@@ -249,7 +251,11 @@ export function TooltipBox(
   /** The content, a column of padding on both sides, inside a frame; never wider than the screen. */
   const width = () => Math.min(props.width + 4, dimensions().width);
   const height = () => props.height + 2;
-  const left = () => Math.max(0, Math.min(props.anchor.x, dimensions().width - width()));
+  const left = () =>
+    Math.max(
+      0,
+      Math.min(props.anchor.x, Math.min(props.anchor.end ?? dimensions().width, dimensions().width) - width()),
+    );
   const top = () => {
     const below = props.anchor.y + 1;
     const above = props.anchor.y - height();

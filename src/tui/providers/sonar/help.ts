@@ -1,12 +1,14 @@
 /** Sonar's section of Help → Providers and of `codepulse --help`: its Menu rows explained. */
 import type { HelpRow } from "../../keybinds";
+import { providerExplanation } from "../../setting-explanations";
+import { SONAR_SETUP } from "./menu-items";
 
 export const SONAR_HELP: readonly HelpRow[] = [
   { kind: "section", label: "Sonar" },
   {
     kind: "binding",
     key: "Enabled",
-    desc: "Allow switching to the Sonar view in the graph. Data loads once the server, token and a project are set.",
+    desc: `${providerExplanation("Sonar", SONAR_SETUP.shows)} Data loads once the server, token and a project are set.`,
     indent: 1,
   },
   { kind: "binding", key: "Last refresh", desc: "When Sonar data last loaded successfully.", indent: 1 },

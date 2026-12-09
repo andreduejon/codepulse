@@ -91,16 +91,20 @@ without its pair shows in the `accent`, its text in the `background`, so a theme
 `src/testing/theme-palette.ts` checks each predefined theme, and the test suite fails on one that falls short. The
 measures are WCAG 2's contrast ratio and CIEDE2000, the standard colour difference:
 
-- text: 7 on the background, 4.5 on a hovered row; muted text and a dimmed badge's text: 3
+- text: 7 on the background, 4.5 on a hovered row; muted text: 4.5 on the background and on a panel; a dimmed badge's
+  text: 3
 - the accent as text, every badge's text on its fill, a selected row's text in its view's colour, a branch badge on
   each lane colour, and diff text: 4.5
 - marks (`✓ ✗ ● !`, the severities' `▲`) and lane lines on the background: 3
 - the providers' colours, the statuses' and the severities' each apart by 10, and each lane from the next two
+- a selected row's text (the accent) and the warning colour apart by 10, so a warning on that row (a stale scan's
+  age, a partial scan's `?`) still shows
 
 `src/testing/theme-color-blind.ts` checks the same pairs as colour blindness sees them (Machado et al. 2009, red-weak,
 green-weak and blue-weak, each at its fullest), so no setting is needed for it:
 
-- the statuses, the severities and a diff's added and removed text: apart by 10, as in normal vision
+- the statuses, the severities, a diff's added and removed text, and a selected row's text and a warning: apart by
+  10, as in normal vision
 - the providers' badges and each lane from the next two: apart by 5, since a badge says its name and a lane has its
   place
 - blue-weak sight needs half of each (5 and 2.5): it is rare, about one in ten thousand, where one man in twelve sees

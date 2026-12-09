@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                  main   7 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 
 === shot 2: fast-forward (200x45) ===
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                                  main   7 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 
 === shot 3: shop (200x45) ===
@@ -136,6 +136,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 

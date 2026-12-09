@@ -75,14 +75,14 @@ async function saveGroup(setup: Awaited<ReturnType<typeof launch>>["setup"], gro
   setup.mockInput.pressEnter();
 }
 
-test("the first run writes nothing before Save: Esc leaves the repository without settings, so it opens again", async () => {
+test("the first run writes nothing while it is open, and its Esc keeps the defaults, so it doesn't open again", async () => {
   const { setup, spies, dispose } = await launch();
   try {
     expect(spies.backfill).not.toHaveBeenCalled();
     expect(spies.write).not.toHaveBeenCalled();
     setup.mockInput.pressEscape();
     await eventually(() => expect(setup.captureCharFrame()).not.toContain("App name"));
-    expect(spies.backfill).not.toHaveBeenCalled();
+    expect(spies.backfill).toHaveBeenCalledWith(repo, undefined, expect.anything());
     expect(spies.write).not.toHaveBeenCalled();
   } finally {
     await dispose();
