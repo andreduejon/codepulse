@@ -2,7 +2,7 @@
  * The app process of `bun run demo --play`: registers the Solid transform first (like src/index.tsx), then plays.
  * The launcher (run.ts) starts it with the fake servers and the fixed clock preloaded.
  */
-import "@opentui/solid/preload";
+import "../../tests/solid-cache";
 import { plugin } from "bun";
 import { PLAY_ENV } from "./scenario";
 
