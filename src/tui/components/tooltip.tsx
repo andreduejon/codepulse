@@ -72,6 +72,8 @@ export function Tooltip(
     notes?: readonly string[];
     /** The screen resized while it is open: what it pointed at has moved, so its owner closes it. */
     onResize?: () => void;
+    /** Opens above its anchor where that has room: what is below matters more (the setup's Summary under its band). */
+    above?: boolean;
     children: JSX.Element;
   }>,
 ) {
@@ -118,6 +120,7 @@ export function Tooltip(
         <TooltipBox
           anchor={anchor()}
           onResize={props.onResize}
+          bottom={props.above ? anchor().y + 1 : undefined}
           width={Math.max(props.width, ...(props.notes ?? []).map(note => cellWidth(plainNote(note))))}
           height={props.height + (props.notes?.length ?? 0)}
         >

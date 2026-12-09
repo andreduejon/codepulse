@@ -14,6 +14,7 @@ import {
 } from "solid-js";
 import packageJson from "../../../package.json";
 import { type DashboardSettings, windowDaysLabel } from "../../core/dashboard-settings";
+import type { Requirement, ToolCheck } from "../../core/requirements";
 import { type KnownRepoInfo, REPO_METADATA_MAX_LENGTH } from "../../core/settings/config";
 import type { SettingsSection } from "../../core/settings/provider-section";
 import {
@@ -42,7 +43,7 @@ import {
 import { scheduleScrollIntoView, scrollElementIntoView, useScrollSchedule } from "../utils/scroll";
 import { truncateCells } from "../utils/terminal-text";
 import { wrapWords } from "../utils/wrap-words";
-import { DropdownField } from "./dropdown-field";
+import { cutValue, DropdownField } from "./dropdown-field";
 import { useBadgeTip, useHintTip, useHoverTip } from "./hover-tip";
 import { fitHints, KeyHint, KeyHintSeparator } from "./key-hint";
 import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
@@ -74,6 +75,8 @@ export interface SetupProvider {
   setup: ProviderSetup<SettingsSection>;
   /** What other repositories have for a row, by its label in `setup`: those of `group` (this one's) first. */
   suggestions: (label: string, group: string) => Suggestion[];
+  /** What it needs on this machine on these settings (its tools, its token command's program): none while it is off. */
+  requirements?: (settings: SettingsSection) => Requirement[];
 }
 
 /** Another repository's settings as Copy from takes them, by its name as the project list shows it. */
@@ -220,17 +223,20 @@ const STEP_HEIGHT = 14;
 const BADGE_ROOM = LOGO_WIDTH - 1 - 2 - 8;
 /** An arrow at an end of the steps' band: ` ◂ `. */
 const ARROW_WIDTH = 3;
-/** The fewest letters of a name a badge cut at the band's edge shows: fewer, and it isn't drawn. */
-const MIN_BADGE_LETTERS = 3;
-/** Welcome's opening: what codepulse does and where its providers are set up, then that nothing is saved before the Summary. */
-const INTRODUCTION = [
-  "codepulse shows what is related to each commit: its builds, deployments and scans, next to the commit graph. They come from providers, each set up in a step of its own.",
+/** The fewest letters of a name a badge cut at the band's edge shows before its `…`: none, and it shows `…` alone. */
+const MIN_BADGE_LETTERS = 1;
+/**
+ * Welcome's opening: what codepulse does and its providers, by name, each set up in a step of its own, then that nothing
+ * is saved before the Summary.
+ */
+const introduction = (providers: readonly string[]) => [
+  `codepulse shows the builds, deployments, scans and analyses of each commit next to the commit graph. They come from providers${providers.length > 0 ? ` (${providers.join(", ")})` : ""}, each with a step of its own.`,
   "Each step can be skipped. Nothing is saved before Enter on the Summary.",
 ];
 /** The Welcome step's header, over the introduction. */
 const WELCOME_TITLE = "Welcome";
 const COPY_EXPLANATION =
-  "Takes another repository's settings. Its app name, jobs, namespaces, projects and branches stay there.";
+  "Copies another repository's settings, but not its app name, jobs, namespaces, projects or branches.";
 /** After an entry Enter copied, a moment, as the Menu's. */
 const COPIED = " ✓ copied ";
 /** `↑↓ more`, the longest the marker under a step's list says. */
@@ -281,7 +287,12 @@ function sliceParts<Part extends { text: string }>(parts: readonly Part[], from:
   });
 }
 
-/** A provider's values as Save compares them, by label, and each list's entries, by its header. */
+/** What an entry of a section's list is, as its row to add one names it: `New job` is `Job`. */
+const entryNoun = (section: SetupSection) => {
+  const noun = section.rows.find(label => label.startsWith("New "))?.replace(/^New /, "");
+  return noun ? noun.charAt(0).toUpperCase() + noun.slice(1) : section.header;
+};
+/** A provider's values as Save compares them, by label, and each list's entries, by what an entry is (`Job`). */
 function providerValues(provider: SetupProvider, settings: SettingsSection) {
   // Built on: a provider off has only its switch in the Menu.
   const items = provider.rows({ ...settings, enabled: true }, () => {});
@@ -292,7 +303,7 @@ function providerValues(provider: SetupProvider, settings: SettingsSection) {
       const matching = items.filter(item => named(item, label));
       if (label.endsWith("#"))
         lists.set(
-          section.header,
+          entryNoun(section),
           matching.flatMap(item => ("get" in item && item.get ? [String(item.get())] : [])),
         );
       else
@@ -317,11 +328,14 @@ const aNew = (section: SetupSection) =>
 /** A row a provider still needs, as a thing it lacks: `Username` is `a username`, `a job` stays. */
 const aNeed = (need: string) =>
   /^an? /.test(need) ? need : `${/^[aeio]/i.test(need) ? "an" : "a"} ${need.toLowerCase()}`;
-/** What a provider still needs, as one phrase: `A username and a job`. */
-export function neededPhrase(needs: readonly string[]): string {
-  const phrases = needs.map(aNeed);
+/**
+ * What a provider still needs, as one phrase: `A username and a job`, its settings first, then the tools it lacks by
+ * their names (`A token, Java and Maven`), a program's as it is typed (`gh`).
+ */
+export function neededPhrase(needs: readonly string[], tools: readonly string[] = []): string {
+  const phrases = [...needs.map(aNeed), ...tools];
   const text = phrases.length > 1 ? `${phrases.slice(0, -1).join(", ")} and ${phrases.at(-1)}` : (phrases[0] ?? "");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return /^(an? |the )/.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 /**
@@ -391,34 +405,38 @@ function copyChoices(sources: readonly CopySource[], group: string): Suggestion[
 const NO_GROUP = "No group";
 
 const ARROW = "  →  ";
-/** An address too long goes without its scheme, then keeps its end (the job, the project), anything else its start. */
-const cut = (value: string, width: number) =>
-  value.includes("://")
-    ? clipLeft(value.length > width ? value.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "") : value, width)
-    : truncateCells(value, width);
+/** A Summary row's indent under its step's name. */
+const SUMMARY_INDENT = 2;
+/** The widest a Summary label's column gets: a longer label is cut. */
+const SUMMARY_LABEL = 20;
+/** The fewest columns the value before a change keeps when the new one needs the rest. */
+const MIN_BEFORE = 8;
+
 /**
- * A change on one row: its label, then before → after, each cut only as far as the row needs, the shorter whole.
- * `cut` says whether anything was.
+ * A value Save changes, under its step's name in the Summary: before → after, or an entry added to or removed from a
+ * list (`Job added`), shown alone. `note` follows the step's name (a provider that stays off).
  */
-function changeLine(change: { label: string; before: string; after: string }) {
-  const label = truncateCells(change.label, 24);
-  const room = ROW_WIDTH - label.length - 2 - ARROW.length;
-  const { before, after } = change;
-  const half = Math.floor(room / 2);
-  const [shownBefore, shownAfter] =
-    before.length + after.length <= room
-      ? [before, after]
-      : before.length <= half
-        ? [before, cut(after, room - before.length)]
-        : after.length <= room - half
-          ? [cut(before, room - after.length), after]
-          : [cut(before, half), cut(after, room - half)];
-  return {
-    label,
-    before: shownBefore,
-    after: shownAfter,
-    cut: label !== change.label || shownBefore !== before || shownAfter !== after,
-  };
+interface Change {
+  section: string;
+  note?: string;
+  label: string;
+  before: string;
+  after: string;
+  entry?: boolean;
+}
+
+/**
+ * The Summary's columns, the same on every row so the arrows line up: the labels', then before and after in the room
+ * left. The new value whole first, the one before cut first.
+ */
+function changeColumns(changes: readonly Change[]) {
+  const label = Math.min(SUMMARY_LABEL, Math.max(0, ...changes.map(change => change.label.length)));
+  const room = ROW_WIDTH - SUMMARY_INDENT - label - 2 - ARROW.length;
+  const pairs = changes.filter(change => !change.entry);
+  const longestBefore = Math.max(0, ...pairs.map(change => change.before.length));
+  const longestAfter = Math.max(0, ...pairs.map(change => change.after.length));
+  const before = Math.min(longestBefore, Math.max(room - longestAfter, MIN_BEFORE));
+  return { label, before, after: room - before };
 }
 
 /**
@@ -447,6 +465,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [listOpen, setListOpen] = createSignal(false);
   /** What the field being edited holds now: taken when it is left for another row or step, as the Menu's. */
   const [typed, setTyped] = createSignal("");
+  /** A list's field (New job) added an entry since it opened: Esc ends it, done, not cancelling. */
+  const [added, setAdded] = createSignal(false);
   /** Enter refused what the field holds: the banner says so until it changes. */
   const [refused, setRefused] = createSignal(false);
   /** Save couldn't write the settings: the Summary says so until Enter tries again. */
@@ -472,6 +492,44 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const draftOf = (provider: SetupProvider) => drafts()[provider.id] ?? provider.settings;
   const setDraft = (provider: SetupProvider, next: SettingsSection) =>
     setDrafts(current => ({ ...current, [provider.id]: next }));
+  /**
+   * Each tool a provider on needs, by its id, as looked up (on PATH, a wrapper committed): one two providers need looked
+   * up once. Nothing runs: a broken install shows here as found, and in Menu → Providers as it is.
+   */
+  const [located, setLocated] = createSignal<ReadonlyMap<string, ToolCheck>>(new Map());
+  const locating = new Set<string>();
+  /** Looks a tool up, unless it was (`again`: once more, as its provider's step opens, after an install). */
+  const locate = (need: Requirement, again = false) => {
+    if (!need.locate || locating.has(need.id) || (!again && untrack(located).has(need.id))) return;
+    locating.add(need.id);
+    void need
+      .locate()
+      .catch((): ToolCheck => ({ found: false, version: null }))
+      .then(result => {
+        locating.delete(need.id);
+        setLocated(previous => new Map(previous).set(need.id, result));
+      });
+  };
+  /**
+   * What a provider on its draft needs on this machine, as Menu → Providers lists it: of tools doing the same job (pnpm
+   * and npm), one found is enough, the others missing left out.
+   */
+  const requirementsOf = (provider: SetupProvider): Requirement[] => {
+    const list = provider.requirements?.(draftOf(provider)) ?? [];
+    const checks = located();
+    const covered = new Set(list.filter(need => need.oneOf && checks.get(need.id)?.found).map(need => need.oneOf));
+    return list.filter(need => !(need.oneOf && covered.has(need.oneOf) && checks.get(need.id)?.found === false));
+  };
+  // Each tool looked up once it is needed: a provider turned on, the repository's paths read.
+  createEffect(() => {
+    for (const provider of props.providers)
+      for (const need of provider.requirements?.(draftOf(provider)) ?? []) locate(need);
+  });
+  /** The tools a provider on lacks, by the name Still needed gives them: those of a job another does too (npm) only add hints. */
+  const missingTools = (provider: SetupProvider): string[] =>
+    requirementsOf(provider)
+      .filter(need => !need.oneOf && located().get(need.id)?.found === false)
+      .map(need => need.noun ?? need.label);
   const openedDashboard = untrack(() => props.dashboard);
   const [dashboard, setDashboard] = createSignal(openedDashboard);
 
@@ -479,12 +537,15 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const sources = new Map(props.sources.map(source => [source.name, source]));
   /** The one copied from, by name: Copy from shows it. */
   const [copied, setCopied] = createSignal("");
+  /** The group before the first copy: one from a repository without a group leaves it, not blank. */
+  let groupBeforeCopy: string | undefined;
   /** Another repository's settings taken over: its group, theme, preferences and providers, never its name or lists. */
   const copyFrom = (name: string) => {
     const source = sources.get(name.trim());
     // The one already copied, left again: the changes since stay.
     if (!source || source.name === copied()) return;
-    setGroup(source.group ?? "");
+    groupBeforeCopy ??= group();
+    setGroup(source.group || groupBeforeCopy);
     const known = props.themes.some(theme => theme.id === source.preferences.theme);
     setPreferences(current => ({ ...source.preferences, theme: known ? source.preferences.theme : current.theme }));
     // Its switch and time window: the Dashboard's mode is the footer's, as the Git view's are.
@@ -499,7 +560,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** Welcome: a word on what codepulse does, Copy from under it when another repository has settings. */
   const welcomeRows: SetupRow[] = [
     { kind: "header", label: WELCOME_TITLE },
-    ...INTRODUCTION.map(text => ({ kind: "note" as const, text })),
+    ...introduction(props.providers.map(provider => provider.name)).map(text => ({ kind: "note" as const, text })),
     ...(props.sources.length > 0
       ? [
           {
@@ -517,11 +578,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       : []),
   ];
   /** Welcome's banner after a pick from Copy from. */
-  const copiedExplanation = "Its settings fill the next steps. Each can still be changed.";
+  const copiedExplanation = "The next steps are filled in with its settings. You can still change them.";
   /** Welcome's banner, until Copy from opens: a greeting, the first time, or what the steps hold. */
   const welcomeExplanation = props.firstRun
     ? "This repository is new to codepulse. Its settings follow, a step at a time."
-    : "This repository's settings, a step at a time. The Menu holds the same ones.";
+    : "Change this repository's settings one step at a time. You can also change them in the Menu.";
 
   /** General: the repository, its group and its app name. */
   const generalRows: SetupRow[] = [
@@ -654,12 +715,43 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       explanation: providerExplanation(provider.name, provider.setup.shows),
     },
     ...(draftOf(provider).enabled === true
-      ? providerItems(
-          provider,
-          provider.rows(draftOf(provider), next => setDraft(provider, next)),
-        ).flatMap(({ item, key, empty }) => providerRow(provider, item, key, empty))
-      : []),
+      ? [
+          ...providerItems(
+            provider,
+            provider.rows(draftOf(provider), next => setDraft(provider, next)),
+          ).flatMap(({ item, key, empty }) => providerRow(provider, item, key, empty)),
+          ...requirementRows(provider),
+        ]
+      : // Off: what it would need, before it is turned on.
+        provider.setup.needs
+        ? [{ kind: "note" as const, text: `It needs ${provider.setup.needs}.` }]
+        : []),
   ];
+  /**
+   * What it needs on this machine, last, as on Menu → Providers: each tool ✓ where it was found, ✗ where not, the
+   * banner saying what it is for, or what is missing without it and how to get it.
+   */
+  const requirementRows = (provider: SetupProvider): SetupRow[] => {
+    const list = requirementsOf(provider);
+    if (list.length === 0) return [];
+    return [
+      { kind: "header", label: "Requirements" },
+      ...list.map((need): SetupRow => {
+        const check = () => located().get(need.id);
+        return {
+          kind: "info",
+          label: need.label,
+          value: () => {
+            const found = check();
+            return found === undefined ? "" : found.found ? (found.version ?? "found") : "not found";
+          },
+          explanation: check()?.found === false ? need.missing : need.neededFor,
+          labelled: true,
+          mark: () => check()?.found ?? null,
+        };
+      }),
+    ];
+  };
 
   /** The themes and the views on in the draft, by name: what the rows offer and the changes show. */
   const choices = createMemo<PreferenceChoices>(() => ({
@@ -745,58 +837,91 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     return all[Math.min(cursor(), all.length - 1)];
   };
 
-  /** What Save changes: each value that differs from what this repository has, as before → after. */
-  const changes = createMemo(() => {
+  /**
+   * What Save changes: each value that differs from what this repository has, as before → after, under its step's name
+   * in the steps' order (Repository, Theme, Dashboard, each provider, Preferences).
+   */
+  const changes = createMemo((): Change[] => {
     const after = preferences();
-    const preference = (definition: (typeof REPOSITORY_PREFERENCES)[number]) => ({
-      label: definition.label,
-      before: showPreference(definition, opened, openedChoices),
-      after: showPreference(definition, after, choices()),
-    });
-    // In the steps' order: General, Theme, the Dashboard, each provider, Preferences.
+    const preference =
+      (section: string) =>
+      (definition: (typeof REPOSITORY_PREFERENCES)[number]): Change => ({
+        section,
+        label: definition.label,
+        before: showPreference(definition, opened, openedChoices),
+        after: showPreference(definition, after, choices()),
+      });
     const isTheme = (definition: (typeof REPOSITORY_PREFERENCES)[number]) => definition.kind === "theme";
-    const all = [
-      { label: "Group", before: props.saved.group?.trim() || "none", after: group().trim() || "none" },
-      { label: "App name", before: props.saved.appName?.trim() || "none", after: appName().trim() || "none" },
-      ...REPOSITORY_PREFERENCES.filter(isTheme).map(preference),
-      { label: "Dashboard", before: onOff(openedDashboard.enabled), after: onOff(dashboard().enabled) },
+    const repository = FIXED_STEPS.general.label;
+    const board = FIXED_STEPS.dashboard.label;
+    const all: Change[] = [
       {
-        label: "Dashboard Time window",
+        section: repository,
+        label: "Group",
+        before: props.saved.group?.trim() || "none",
+        after: group().trim() || "none",
+      },
+      {
+        section: repository,
+        label: "App name",
+        before: props.saved.appName?.trim() || "none",
+        after: appName().trim() || "none",
+      },
+      ...REPOSITORY_PREFERENCES.filter(isTheme).map(preference(FIXED_STEPS.theme.label)),
+      { section: board, label: "Enabled", before: onOff(openedDashboard.enabled), after: onOff(dashboard().enabled) },
+      {
+        section: board,
+        label: "Time window",
         before: windowDaysLabel(openedDashboard.windowDays),
         after: windowDaysLabel(dashboard().windowDays),
       },
       ...props.providers.flatMap(provider => {
         const before = original[provider.id] ?? provider.settings;
         const now = draftOf(provider);
-        const own = [
-          { label: provider.name, before: onOff(before.enabled === true), after: onOff(now.enabled === true) },
-        ];
-        // Off too: Save writes its settings whole, as the Menu keeps them. Its rows say it stays off (copied from
+        // Off too: Save writes its settings whole, as the Menu keeps them. Its name says it stays off (copied from
         // another repository), so none reads as if it is used.
-        const name = now.enabled === true ? provider.name : `${provider.name} (off)`;
+        const section = provider.name;
+        const note = before.enabled !== true && now.enabled !== true ? "stays off" : undefined;
+        const own: Change[] = [
+          {
+            section,
+            note,
+            label: "Enabled",
+            before: onOff(before.enabled === true),
+            after: onOff(now.enabled === true),
+          },
+        ];
         const was = providerValues(provider, before);
         const is = providerValues(provider, now);
         for (const [label, value] of is.values)
-          own.push({ label: `${name} ${label}`, before: was.values.get(label) ?? "none", after: value });
-        for (const [header, entries] of is.lists) {
-          const earlier = was.lists.get(header) ?? [];
-          const label = `${name} ${header}`;
-          for (const entry of earlier) if (!entries.includes(entry)) own.push({ label, before: entry, after: "none" });
-          for (const entry of entries) if (!earlier.includes(entry)) own.push({ label, before: "none", after: entry });
+          own.push({ section, note, label, before: was.values.get(label) ?? "none", after: value });
+        for (const [noun, entries] of is.lists) {
+          const earlier = was.lists.get(noun) ?? [];
+          for (const entry of earlier)
+            if (!entries.includes(entry))
+              own.push({ section, note, label: `${noun} removed`, before: "", after: entry, entry: true });
+          for (const entry of entries)
+            if (!earlier.includes(entry))
+              own.push({ section, note, label: `${noun} added`, before: "", after: entry, entry: true });
         }
         return own;
       }),
-      ...REPOSITORY_PREFERENCES.filter(definition => !isTheme(definition)).map(preference),
+      ...REPOSITORY_PREFERENCES.filter(definition => !isTheme(definition)).map(
+        preference(FIXED_STEPS.preferences.label),
+      ),
     ];
     return all.filter(change => change.before !== change.after);
   });
+  /** The steps the changes are under, each counted once: a line of its own above its changes. */
+  const changeSections = () => new Set(changes().map(change => change.section)).size;
   /** Each provider turned on and what it still needs: the Summary lists them before Save. */
   const needs = createMemo(() =>
     props.providers.flatMap(provider => {
       const settings = draftOf(provider);
       if (settings.enabled !== true) return [];
       const missing = providerNeeds(provider, settings);
-      return missing.length > 0 ? [{ name: provider.name, missing }] : [];
+      const tools = missingTools(provider);
+      return missing.length + tools.length > 0 ? [{ name: provider.name, missing, tools }] : [];
     }),
   );
 
@@ -824,13 +949,16 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     }, 0);
     if (step() === FIXED_STEPS.save.id) {
       const needed = needs().length;
-      lines += (needed > 0 ? 1 + needed + 2 : 1) + Math.max(1, changes().length);
+      lines += (needed > 0 ? 1 + needed + 2 : 1) + Math.max(1, changes().length + changeSections());
     }
     return lines;
   });
   const moreAbove = () => scrolled() > 0.5;
   const moreBelow = () => listHeight() - scrolled() > STEP_HEIGHT + 0.5;
   const rowRefs = new WeakMap<SetupRow, Renderable>();
+  /** A list's field holding an entry it takes: Esc or leaving the field adds it. */
+  const canAdd = (row: Extract<SelectableRow, { kind: "text" }>) =>
+    typed().trim() !== "" && (!row.accepts || row.accepts(typed()));
   /** A field being left for another row or step: what it holds is taken, as the Menu's tab does, when it can be. */
   const leaveField = () => {
     const row = selected();
@@ -840,6 +968,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   };
   const goTo = (next: string) => {
     leaveField();
+    // A provider's tools looked up again as its step opens: one installed since shows ✓.
+    const provider = allSteps.find(info => info.id === next)?.provider;
+    if (provider) for (const need of requirementsOf(provider)) locate(need, true);
     setLeaving(null);
     setSaveFailed(false);
     setStep(next);
@@ -911,6 +1042,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     if (row.kind === "text") {
       setTyped(row.value());
       setRefused(false);
+      setAdded(false);
       setEditing(true);
     } else if (row.kind === "theme") prefer("theme", row.id);
     else if (row.kind === "cycle" && !isFixed(row)) row.set(nextOption(row.options, row.value()));
@@ -978,15 +1110,15 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     ? "Enter saves these changes. Until then, this setup opens each time this repository does."
     : "Enter saves these changes. Esc closes the setup without them.";
   /** Something still needed: what saving it as it is means. */
-  const neededExplanation =
-    "Enter saves these changes. A provider under Still needed shows nothing until it has what is listed.";
+  const neededExplanation = "You can save now. Providers under Still needed show nothing until they're complete.";
   /** Nothing changed: the first time, Save still writes the defaults, and the setup doesn't open again. */
   const unchangedExplanation = props.firstRun
     ? "Nothing changed. Enter saves the defaults, and this setup doesn't open again."
-    : "Nothing changed. Esc closes the setup.";
+    : "Nothing changed. Enter or Esc closes the setup.";
   const failedExplanation = "The settings file couldn't be written. Nothing is saved yet. Enter tries again.";
-  const leaveExplanation = (key: "Esc" | "q") =>
-    `${key} again ${key === "q" ? "quits codepulse" : "closes the setup"} without these changes. Enter on the Summary saves them.`;
+  /** On the Summary, Enter is beside it: it says so without naming the step. */
+  const leaveExplanation = (key: "Esc" | "q", onSummary = false) =>
+    `${key} again ${key === "q" ? "quits codepulse" : "closes the setup"} without these changes. Enter${onSummary ? "" : " on the Summary"} saves them.`;
   /** The banner's text lines: as many as the longest explanation takes, so the card under it never moves. */
   const bannerLines = Math.max(
     ...[
@@ -1012,7 +1144,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** Why a field refused what it holds: Copy from takes only its list's, a list's new entry no entry it has. */
   const refusal = (row: SelectableRow): string => {
     if (row.kind !== "text") return row.explanation;
-    if (row.listFirst) return `${row.label} takes only a repository in its list.`;
+    // The title names the field: the text doesn't again.
+    if (row.listFirst) return "Pick a repository from the list.";
     const value = typed().trim();
     const listed = selectable().some(other => other.kind === "entry" && other.value() === value);
     return value && listed ? "Already in the list." : row.explanation;
@@ -1024,11 +1157,15 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       ? [
           "warning",
           away === "q" ? "Quit without saving?" : "Close without saving?",
-          leaveExplanation(away === "q" ? "q" : "Esc"),
+          leaveExplanation(away === "q" ? "q" : "Esc", step() === FIXED_STEPS.save.id),
         ]
       : row && editing() && refused()
         ? // Why Enter did nothing: the reason where it is known, else what the field is for says what it takes.
-          ["error", `${row.label} can't take this value`, refusal(row)]
+          [
+            "error",
+            row.kind === "text" && row.listFirst ? "Unknown repository" : `${row.label} can't take this value`,
+            refusal(row),
+          ]
         : step() === FIXED_STEPS.welcome.id && !editing()
           ? // A welcome, until Copy from opens: then what it takes.
             copied()
@@ -1086,8 +1223,12 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           : [
               { key: "enter", desc: " confirm", rank: 1 },
               ...(listed ? [{ key: "↓", desc: " open list", rank: 2 }] : []),
-              // A list's field, open again after an entry: Esc keeps what was added, so it is done, not cancelling.
-              { key: "esc", desc: row?.kind === "text" && row.adds ? " done" : " cancel", rank: 1 },
+              // A list's field after an entry, or holding one it takes: Esc keeps it, so it is done, not cancelling.
+              {
+                key: "esc",
+                desc: row?.kind === "text" && row.adds && (added() || canAdd(row)) ? " done" : " cancel",
+                rank: 1,
+              },
             ],
       };
     }
@@ -1119,7 +1260,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                 : row?.kind === "entry"
                   ? [
                       { key: "enter", desc: " copy", rank: 1, run: () => activate(row) },
-                      { key: "f", desc: " forget", rank: 1, run: () => forget(row) },
+                      { key: "f", desc: " remove", rank: 1, run: () => forget(row) },
                     ]
                   : [];
     // The same on every row and step: only the action before them changes, on its left.
@@ -1371,10 +1512,15 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                       // A field adding to a list opens again, empty, for the next one: letters typed next are its.
                       if (row.adds && value.trim()) {
                         setTyped("");
+                        setAdded(true);
                         setEditing(true);
                       }
                     }}
                     onCancel={() => {
+                      // A list's field: what it holds is added, as leaving it for another row does. Elsewhere Esc
+                      // cancels, as the Menu's.
+                      const row = field();
+                      if (row.adds && canAdd(row)) row.set(typed().trim());
                       setEditing(false);
                       setRefused(false);
                     }}
@@ -1475,13 +1621,38 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       </text>
       <box flexGrow={1} />
       <text wrapMode="none" fg={color()}>
-        {cut(value, ROW_WIDTH - Math.min(label.length, 24) - 2)}
+        {cutValue(value, ROW_WIDTH - Math.min(label.length, 24) - 2)}
       </text>
     </box>
   );
-  /** A change: before → after, each cut only as far as the row needs, whole under the mouse. */
-  const changeRow = (change: { label: string; before: string; after: string }) => {
-    const line = changeLine(change);
+  /** The Summary's columns for what changes now: the arrows line up on every row. */
+  const summaryColumns = createMemo(() => changeColumns(changes()));
+  /** A step's name over its changes in the Summary, what it notes muted after it (`stays off`). */
+  const changeSection = (change: Change) => (
+    <box flexDirection="row" height={1} flexShrink={0} paddingX={4}>
+      <text wrapMode="none" fg={t().foreground}>
+        <strong>{change.section}</strong>
+        <Show when={change.note}>
+          <span style={{ fg: t().foregroundMuted }}>{`  ${change.note}`}</span>
+        </Show>
+      </text>
+    </box>
+  );
+  /**
+   * A change, under its step's name: its label, then before → after in the columns every row shares, or a list's entry
+   * alone. Each cut only as far as its column needs, whole under the mouse.
+   */
+  const changeRow = (change: Change) => {
+    const columns = summaryColumns();
+    const label = truncateCells(change.label, columns.label);
+    // An entry takes the room of both values and the arrow.
+    const entryRoom = columns.before + ARROW.length + columns.after;
+    const before = change.entry ? "" : cutValue(change.before, columns.before);
+    const after = cutValue(change.after, change.entry ? entryRoom : columns.after);
+    const isCut = label !== change.label || (!change.entry && before !== change.before) || after !== change.after;
+    const whole = change.entry
+      ? `${change.section} ${change.label}: ${change.after}`
+      : `${change.section} ${change.label}: ${change.before} → ${change.after}`;
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: the tooltip only shows what is cut.
       // biome-ignore lint/a11y/useKeyWithMouseEvents: the tooltip only shows what is cut.
@@ -1489,20 +1660,28 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         flexDirection="row"
         height={1}
         flexShrink={0}
-        paddingX={4}
-        onMouseOver={(event: MouseEvent) =>
-          hoverTip(event.target, line.cut ? { text: `${change.label}: ${change.before} → ${change.after}` } : null)
-        }
+        paddingLeft={4 + SUMMARY_INDENT}
+        paddingRight={4}
+        onMouseOver={(event: MouseEvent) => hoverTip(event.target, isCut ? { text: whole } : null)}
         onMouseOut={() => hoverTip(null)}
       >
-        <text wrapMode="none" fg={t().foreground}>
-          {line.label}
+        <text wrapMode="none" width={columns.label + 2} flexShrink={0} fg={t().foreground}>
+          {label}
         </text>
-        <box flexGrow={1} />
-        <text wrapMode="none" fg={t().foregroundMuted}>
-          {`${line.before}${ARROW}`}
-          <span style={{ fg: t().foreground }}>{line.after}</span>
-        </text>
+        <Show
+          when={!change.entry}
+          fallback={
+            <text wrapMode="none" fg={t().foreground}>
+              {after}
+            </text>
+          }
+        >
+          {/* The value before right-aligned in its column, so the arrows line up. */}
+          <text wrapMode="none" fg={t().foregroundMuted}>
+            {`${before.padStart(columns.before)}${ARROW}`}
+            <span style={{ fg: t().foreground }}>{after}</span>
+          </text>
+        </Show>
       </box>
     );
   };
@@ -1581,8 +1760,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       .map(badge => badge.info);
   /**
    * What of each badge the band shows. A badge at its edge is cut there, with `…` where its name or ✗ is cut, as every
-   * cut value in the app: drawn only while it shows at least three letters of its name, so a scrap never reads as a
-   * word (`Git` of GitHub) or a lone ✗.
+   * cut value in the app (`S…`), so a scrap never reads as a word (`Git` of GitHub) or a lone ✗. Too little of it for a
+   * letter, it is drawn without (`stub`): `…` alone where it has the room, empty in a column, so the band never ends in
+   * a gap before ▸.
    */
   const bandPieces = createMemo(() => {
     const from = bandScroll();
@@ -1599,8 +1779,20 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       // The letters left once a cut edge's is `…`.
       const letters =
         Math.min(end, nameEnd) - Math.max(start, nameStart) - (cutStart ? 1 : 0) - (cutEnd && end <= nameEnd ? 1 : 0);
-      if (letters < MIN_BADGE_LETTERS) return [];
-      return [{ info: badge.info, left: start - from, from: start - badge.x, to: end - badge.x, cutStart, cutEnd }];
+      const stub = letters < MIN_BADGE_LETTERS;
+      if (stub && end <= start) return [];
+      return [
+        {
+          info: badge.info,
+          left: start - from,
+          from: start - badge.x,
+          to: end - badge.x,
+          cutStart,
+          cutEnd,
+          markOnly,
+          stub,
+        },
+      ];
     });
   });
   const stepIndex = () => allSteps.findIndex(info => info.id === step());
@@ -1618,6 +1810,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       () => hiddenSteps(direction).map(info => ({ name: `${info.label}${missing(info) ? " ✗" : ""}`, dimmed: true })),
       undefined,
       hint,
+      // Over the banner on the Summary, not over what it still needs.
+      () => step() === FIXED_STEPS.save.id,
     );
     const showTip = (target: Renderable | null) => {
       if (!enabled()) tip(null);
@@ -1665,20 +1859,29 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     to: number;
     cutStart: boolean;
     cutEnd: boolean;
+    /** Its name whole, its ✗ past the edge. */
+    markOnly: boolean;
+    /** Too little of it to show letters: drawn empty. */
+    stub: boolean;
   }) => {
     const info = piece.info;
     const isCurrent = () => step() === info.id;
     const lit = () => !isCurrent() && hoveredStep() === info.id;
     /** What shows of it, `…` where it is cut. */
     const parts = () => {
-      const shown = sliceParts(badgeParts(info), piece.from, piece.to);
+      const sliced = sliceParts(badgeParts(info), piece.from, piece.to);
+      // No letter shows: blank, its `…` where it has more than its padding's column.
+      const shown = piece.stub
+        ? sliced.map(part => ({ ...part, text: " ".repeat(part.text.length), mark: false }))
+        : sliced;
+      if (piece.stub && piece.to - piece.from < 2) return shown;
       const first = shown[0];
       const last = shown[shown.length - 1];
       if (piece.cutStart && first) shown[0] = { ...first, text: `…${first.text.slice(1)}`, mark: false };
       if (piece.cutEnd && last) shown[shown.length - 1] = { ...last, text: `${last.text.slice(0, -1)}…`, mark: false };
       return shown;
     };
-    /** A cut badge under the mouse: its whole name in the tooltip, as a cut value's. */
+    /** A cut badge under the mouse, or one whose ✗ is past the edge: its whole name in the tooltip, as a cut value's. */
     const tip = badgeTip(() => [{ name: `${info.label}${missing(info) ? " ✗" : ""}`, dimmed: true }]);
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: ←/→, tab and shift tab move between steps.
@@ -1690,7 +1893,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         backgroundColor={isCurrent() ? t().accent : lit() ? t().backgroundElementActive : t().backgroundElement}
         onMouseOver={(event: MouseEvent) => {
           setHoveredStep(info.id);
-          if (piece.cutStart || piece.cutEnd) tip(event.target);
+          if (piece.cutStart || piece.cutEnd || piece.markOnly || piece.stub) tip(event.target);
         }}
         onMouseOut={() => {
           setHoveredStep(null);
@@ -1779,7 +1982,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                 <Show when={needs().length > 0}>
                   {summaryHeader("Still needed", false)}
                   <For each={needs()}>
-                    {need => summaryRow(need.name, neededPhrase(need.missing), () => t().warning)}
+                    {need => summaryRow(need.name, neededPhrase(need.missing, need.tools), () => t().warning)}
                   </For>
                 </Show>
                 {summaryHeader("Changes", needs().length > 0)}
@@ -1788,12 +1991,20 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                   fallback={
                     <box paddingX={4}>
                       <text wrapMode="none" fg={t().foregroundMuted}>
-                        No changes
+                        None
                       </text>
                     </box>
                   }
                 >
-                  <For each={changes()}>{change => changeRow(change)}</For>
+                  {/* Each step's name above its first change. */}
+                  <For each={changes()}>
+                    {(change, at) => (
+                      <>
+                        <Show when={changes()[at() - 1]?.section !== change.section}>{changeSection(change)}</Show>
+                        {changeRow(change)}
+                      </>
+                    )}
+                  </For>
                 </Show>
               </Show>
             </box>

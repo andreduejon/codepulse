@@ -131,6 +131,11 @@ export async function checkTokenProgram(program: string): Promise<ToolCheck> {
   return { found: true, version: version ? `${program} ${version}` : program };
 }
 
+/** Whether a token command's program is on PATH, without running it: the guided setup's. */
+export async function locateTokenProgram(program: string): Promise<ToolCheck> {
+  return { found: Bun.which(program) !== null, version: null };
+}
+
 /**
  * The app's tokens: a variable read each time, a command's token kept until refused, and a command that gave none
  * giving none again until an explicit Reload (`retry`): a password manager asks once, not at every refresh.
@@ -198,6 +203,7 @@ export function tokenStore(
       return () => listeners.delete(listener);
     },
     checkProgram,
+    locateProgram: locateTokenProgram,
   };
 }
 

@@ -315,9 +315,9 @@
     │ │ │ █─╮                   ae57e03  Merge branch 'main' int     New project                        Enter project key…
     │ │ │ │ │                                                        · 7_shop:shop-multi-branch-pipeline
     │ │ │ █ │                   a89a18f  feat(search): highlight     · 7_shop:shop-web-multi-branch-pipeline
-    │ │ │ │ │                                                          ┌────────────────────────────────────────────────────────┐
-    │ │ │ █ │                   52defc5  feat(search): rank resu       │ A project this repository's analyses are fetched from. │
-                                                                       └────────────────────────────────────────────────────────┘te
+    │ │ │ │ │                                                          ┌─────────────────────────────────────────┐
+    │ │ │ █ │                   52defc5  feat(search): rank resu       │ Analyses are fetched from this project. │
+                                                                       └─────────────────────────────────────────┘ab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │

@@ -268,7 +268,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "100x40",
       "--play",
       [
-        'wait:"what is related to each commit" shot:welcome',
+        'wait:"codepulse shows the builds" shot:welcome',
         // Copy from opens on its list: the other repositories, one group, so no header.
         'enter wait:"│ shop-web" shot:copy-from esc esc',
         'tab wait:"App name" shot:general',
@@ -278,7 +278,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'down enter down enter type:Shop enter wait:"esc close"',
         'tab wait:"Predefined" down down down down enter wait:"enter select" shot:themes',
         'tab wait:"in one view" shot:dashboard',
-        'tab wait:"beside each commit" enter wait:"Token from" shot:github',
+        'tab wait:"next to each commit" enter wait:"Token from" shot:github',
         'tab tab tab tab tab wait:"Start in" down down enter wait:"[off]" shot:preferences',
         'tab wait:"Changes" shot:summary',
         'enter wait:"commits" type::repo enter wait:"Colour theme" shot:menu',

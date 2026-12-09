@@ -139,6 +139,7 @@ export function buildJenkinsProviderItems(
 const DATA = dataSetup("Jenkins", "builds");
 export const JENKINS_SETUP: ProviderSetup<JenkinsSettings> = {
   shows: "builds",
+  needs: "a username, a token and a job",
   sections: [
     { header: TOKEN_SETUP.header, rows: ["Username", ...TOKEN_SETUP.rows] },
     { header: "Jobs", rows: ["New job", "Job #"] },
@@ -148,8 +149,8 @@ export const JENKINS_SETUP: ProviderSetup<JenkinsSettings> = {
     ...TOKEN_SETUP.explanations,
     ...DATA.explanations,
     Username: "The Jenkins user the token belongs to.",
-    "New job": "The address of a job building this repository, as its page in the browser shows it.",
-    "Job #": "A job this repository's builds are fetched from.",
+    "New job": "The address of a Jenkins job that builds this repository, as the browser shows it.",
+    "Job #": "Builds are fetched from this job.",
   },
   suggest: {
     ...TOKEN_SETUP.suggest,

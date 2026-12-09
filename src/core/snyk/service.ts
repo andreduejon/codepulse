@@ -74,6 +74,8 @@ export interface SnykAdapters {
   storedScans: (app: string) => Promise<SnykScanSummary[]>;
   /** Whether a tool it needs is on this machine and runs, for a repository with these tracked paths (Menu → Providers). */
   checkTool: (tool: SnykTool, files: readonly string[]) => Promise<ToolCheck>;
+  /** The same, looked up without running it (the guided setup's). */
+  locateTool: (tool: SnykTool, files: readonly string[]) => Promise<ToolCheck>;
 }
 
 export interface SnykServicePorts {

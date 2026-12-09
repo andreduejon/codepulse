@@ -152,10 +152,10 @@ test("Providers ends with the requirements: what this repository needs for Snyk;
     for (const tool of ["Gradle", "Bun", "Go", "pnpm", "npm"]) expect(at(tool)).toBe(-1);
     expect([...checked].sort()).toEqual(["java", "maven", "snyk"]);
     // Who needs it, for which files: in its tooltip.
-    expect(frame).not.toContain("Snyk needs");
+    expect(frame).not.toContain("Snyk uses");
     await setup.mockMouse.moveTo((lines[at("mvnw")]?.indexOf("Maven") ?? 0) + 1, at("mvnw"));
     await settle(setup);
-    expect(setup.captureCharFrame()).toContain("Snyk needs Maven or mvnw to resolve pom.xml.");
+    expect(setup.captureCharFrame()).toContain("Snyk uses Maven or mvnw to read the dependencies in pom.xml.");
     // A missing one's tooltip: what happens without it, and the fix.
     expect(frame).not.toContain("Install a Java Development Kit");
     await setup.mockMouse.moveTo((lines[at("not on PATH")]?.indexOf("Java") ?? 0) + 1, at("not on PATH"));
@@ -227,7 +227,7 @@ test("pnpm and npm each have a row: one found is enough, so the other missing is
         await setup.mockMouse.moveTo((lines[y]?.indexOf("pnpm") ?? 0) + 1, y);
         await settle(setup);
         const tip = setup.captureCharFrame();
-        expect(tip).toContain("Without pnpm, there are no override hints");
+        expect(tip).toContain("Scans still run, but without override suggestions.");
         expect(tip).not.toMatch(/Install (pnpm or )?npm/);
       }
     } finally {
@@ -369,7 +369,7 @@ test("checking again reads the paths anew: a build file just added names itself 
     const y2 = after.split("\n").findIndex(line => /Java\s+not on PATH/.test(line));
     await setup.mockMouse.moveTo(x, y2);
     await settle(setup);
-    expect(setup.captureCharFrame()).toContain("scans skip pom.xml and build.gradle.kts");
+    expect(setup.captureCharFrame()).toContain("Scans skip pom.xml and build.gradle.kts");
   } finally {
     await setup.dispose();
     restore();
@@ -423,7 +423,7 @@ test("a value the Menu shows cut says all of itself under the mouse: a long toke
     const cacheRow = row("Cache count");
     await setup.mockMouse.moveTo((lines[cacheRow]?.indexOf("Cache") ?? 0) + 1, cacheRow);
     const cacheTip = tooltipText(
-      await waitForFrame(setup, frame => tooltipText(frame)?.includes("stay cached") ?? false),
+      await waitForFrame(setup, frame => tooltipText(frame)?.includes("for this many commits") ?? false),
     );
     expect(cacheTip).toBe(SNYK_SETUP.explanations["Cache count"]);
   } finally {

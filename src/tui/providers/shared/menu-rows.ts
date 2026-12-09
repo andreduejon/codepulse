@@ -100,25 +100,24 @@ export const dataSetup = (name: string, what: string) =>
     header: "Data",
     rows: ["Cache count", "Fetch size", "Auto refresh"],
     explanations: {
-      "Cache count": `How many commits' ${what} stay cached for this repository.`,
-      "Fetch size": `How many of the newest commits have their ${what} fetched.`,
-      "Auto refresh": `How often new ${what} are fetched while ${name}'s view or the Dashboard shows.`,
+      "Cache count": `Keeps ${what} for this many commits.`,
+      "Fetch size": `Fetches ${what} for this many of the newest commits.`,
+      "Auto refresh": `How often new ${what} are fetched while ${name}'s view or the Dashboard is open.`,
     },
   }) as const;
 
 /** The Command row's explanation, with a command that prints this provider's token (`gh auth token`). */
 export const commandExplanation = (example: string) =>
-  `A command that prints the token, such as ${example}. Its output is kept in memory only.`;
+  `A command that prints the token, for example ${example}. The token is never saved.`;
 
 /** The token rows in a provider's guided setup step: under this header, explained, offered what others use. */
 export const TOKEN_SETUP = {
   header: "Sign in",
   rows: ["Token from", "Token variable", "Command"],
   explanations: {
-    "Token from": "Where the token comes from: an environment variable, or a command that prints it.",
-    "Token variable":
-      "The environment variable holding the token. Its ✓ says it is set, not that the server accepts it.",
-    Command: commandExplanation("a password manager's"),
+    "Token from": "Where to get the token: from an environment variable, or from a command that prints it.",
+    "Token variable": "The environment variable holding the token. ✓ means it is set, not that the token works.",
+    Command: commandExplanation("from a password manager"),
   },
   suggest: {
     "Token variable": (other: Partial<TokenSettings>) => other.tokenEnvVar,

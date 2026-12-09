@@ -19,16 +19,16 @@
                    │      ◂   Welcome   Repository   Theme   Dashboard     ▸
                    │
                    │     Welcome
-                   │     codepulse shows what is related to each commit: its
-                   │     builds, deployments and scans, next to the commit
-                   │     graph. They come from providers, each set up in a
-                   │     step of its own.
+                   │     codepulse shows the builds, deployments, scans and
+                   │     analyses of each commit next to the commit graph.
+                   │     They come from providers (GitHub, Jenkins,
+                   │     OpenShift, Snyk, Sonar), each with a step of its
+                   │     own.
                    │
                    │     Each step can be skipped. Nothing is saved before
                    │     Enter on the Summary.
                    │
                    │     Copy from                         Select repository…
-                   │
                    │
                    │
                    │
@@ -53,18 +53,19 @@
 
                    │
                    │     Copy from
-                   │     Takes another repository's settings. Its app name,
-                   │     jobs, namespaces, projects and branches stay there.
+                   │     Copies another repository's settings, but not its
+                   │     app name, jobs, namespaces, projects or branches.
                    │
 
                    │
                    │      ◂   Welcome   Repository   Theme   Dashboard     ▸
                    │
                    │     Welcome
-                   │     codepulse shows what is related to each commit: its
-                   │     builds, deployments and scans, next to the commit
-                   │     graph. They come from providers, each set up in a
-                   │     step of its own.
+                   │     codepulse shows the builds, deployments, scans and
+                   │     analyses of each commit next to the commit graph.
+                   │     They come from providers (GitHub, Jenkins,
+                   │     OpenShift, Snyk, Sonar), each with a step of its
+                   │     own.
                    │
                    │     Each step can be skipped. Nothing is saved before
                    │     Enter on the Summary.
@@ -74,7 +75,6 @@
                    │                      │ customer-notification-service   │
                    │                      │ shop-web                        │
                    │                      └─────────────────────────────────┘
-                   │
                    │                                                  v0.23.0
                    │
 
@@ -96,7 +96,7 @@
                    │
                    │     Group
                    │     Repositories in one group show side by side below
-                   │     the graph. A click or shift ←/→ moves between them.
+                   │     the graph. Click one or press shift ←/→ to switch.
                    │
 
                    │
@@ -138,7 +138,7 @@
                    │
                    │     Group
                    │     Repositories in one group show side by side below
-                   │     the graph. A click or shift ←/→ moves between them.
+                   │     the graph. Click one or press shift ←/→ to switch.
                    │
 
                    │
@@ -147,9 +147,9 @@
                    │     Origin                  git@github.com:demo/shop.git
                    │     Path             <demo folder>/home/code/shop
                    │     Group             Enter group…                    ▴
-                   │     App┌───────────────────────────────────────────────┐
-                   │        │ demo  customer-notification-service, shop-web │
-                   │        └───────────────────────────────────────────────┘
+                   │     App name         ┌─────────────────────────────────┐
+                   │                      │ demo  customer-notification-se… │
+                   │                      └─────────────────────────────────┘
                    │
                    │
                    │
@@ -179,8 +179,8 @@
 
                    │
                    │     Colour theme
-                   │     The colours this repository is drawn in. Your own
-                   │     themes go in themes.json, beside the settings file.
+                   │     The colours of this repository. Your own themes go
+                   │     in themes.json, next to the settings file.
                    │
 
                    │
@@ -221,12 +221,12 @@
 
                    │
                    │     Dashboard
-                   │     The newest builds, deployments, scans and analyses
-                   │     of every provider turned on, in one view.
+                   │     Shows the newest builds, deployments, scans and
+                   │     analyses from all turned-on providers in one view.
                    │
 
                    │
-                   │      ◂   Repository   Theme   Dashboard   GitHub      ▸
+                   │      ◂   Repository   Theme   Dashboard   GitHub   …  ▸
                    │
                    │     Enabled                                         [on]
                    │     Time window                                     [7d]
@@ -263,8 +263,8 @@
 
                    │
                    │     GitHub
-                   │     GitHub's workflow runs beside each commit, in its
-                   │     own view and in the commit's details.
+                   │     Shows GitHub workflow runs next to each commit, in
+                   │     its view and in the commit details.
                    │
 
                    │
@@ -355,15 +355,15 @@
                    │      ◂   Snyk   Sonar   Preferences   Summary         ▸
                    │
                    │     Changes
-                   │     Group                                  none  →  demo
-                   │     App name                               none  →  Shop
-                   │     Colour theme             Codepulse Original  →  Nord
-                   │     GitHub                                    off  →  on
-                   │     Show all branches                         on  →  off
-                   │
-                   │
-                   │
-                   │
+                   │     Repository
+                   │       Group                            none  →  demo
+                   │       App name                         none  →  Shop
+                   │     Theme
+                   │       Colour theme       Codepulse Original  →  Nord
+                   │     GitHub
+                   │       Enabled                           off  →  on
+                   │     Preferences
+                   │       Show all branches                  on  →  off
                    │
                    │
                    │

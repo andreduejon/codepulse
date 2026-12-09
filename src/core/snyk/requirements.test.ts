@@ -57,15 +57,16 @@ test("every tooltip follows one pattern: who needs it to do what; without it, wh
   ]);
   expect(all).toHaveLength(8);
   for (const need of all) {
-    expect(need.neededFor).toMatch(/^(codepulse|Snyk) needs .+ to (read|resolve|scan|look up) .+\.$/);
-    expect(need.missing).toMatch(/^Without (the )?\S+( CLI)?, .+\. Install .+\.$/);
+    expect(need.neededFor).toMatch(/^(codepulse|Snyk) uses .+ to (read|scan|suggest) .+\.$/);
+    // Under the tool's name: what happens, then the fix.
+    expect(need.missing).toMatch(/^Scans .+\. Install .+\.$/);
     // No commands to copy, no abbreviations, no semicolons.
     expect(`${need.neededFor} ${need.missing}`).not.toMatch(/npm install|snyk auth|\bJDK\b|;/);
   }
   const java = snykRequirements(["api/pom.xml", "web/build.gradle.kts"]).find(need => need.id === "java");
-  expect(java?.neededFor).toBe("Snyk needs Java to resolve pom.xml and build.gradle.kts.");
+  expect(java?.neededFor).toBe("Snyk uses Java to read the dependencies in pom.xml and build.gradle.kts.");
   expect(java?.missing).toBe(
-    "Without Java, scans skip pom.xml and build.gradle.kts. Install a Java Development Kit or set JAVA_HOME.",
+    "Scans skip pom.xml and build.gradle.kts. Install a Java Development Kit or set JAVA_HOME.",
   );
   // pnpm's and npm's each stand alone.
   const pnpm = all.find(need => need.id === "pnpm");

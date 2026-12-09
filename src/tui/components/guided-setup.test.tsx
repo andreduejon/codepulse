@@ -3,6 +3,7 @@ import { RGBA } from "@opentui/core";
 import { DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import { type JenkinsSettings, jenkinsProvider } from "../../core/jenkins/definition";
 import { JENKINS_ID } from "../../core/jenkins/id";
+import type { Requirement, ToolCheck } from "../../core/requirements";
 import type { SettingsSection } from "../../core/settings/provider-section";
 import { testRender } from "../../testing/render";
 import { eventually, settle, waitFor, waitForFrame } from "../../testing/wait";
@@ -12,7 +13,13 @@ import { createThemeState, ThemeContext } from "../context/theme";
 import { buildJenkinsProviderItems, JENKINS_SETUP } from "../providers/jenkins/menu-items";
 import type { ProviderSetup } from "../providers/module";
 import type { RepositoryPreferences } from "../settings/repository-preferences";
-import GuidedSetup, { type GuidedSetupProps, type GuidedSetupValues, type SetupProvider } from "./guided-setup";
+import { cutValue } from "./dropdown-field";
+import GuidedSetup, {
+  type GuidedSetupProps,
+  type GuidedSetupValues,
+  neededPhrase,
+  type SetupProvider,
+} from "./guided-setup";
 import { HoverTipHost } from "./hover-tip";
 
 const KNOWN = [
@@ -72,14 +79,14 @@ async function open(overrides: Partial<GuidedSetupProps> = {}, start: "general" 
     ),
     { width: 100, height: 40, useMouse: true, enableMouseMovement: true },
   );
-  await waitForFrame(setup, "what is related to each commit");
+  await waitForFrame(setup, "codepulse shows the builds");
   if (start === "general") {
     setup.mockInput.pressTab();
     await waitForFrame(setup, "App name");
     // The step opens on Group, the first row that changes something: the tests count their moves from Origin.
     setup.mockInput.pressArrow("up");
     setup.mockInput.pressArrow("up");
-    await waitForFrame(setup, "This repository's remote");
+    await waitForFrame(setup, "The remote this repository fetches from");
   }
   return { setup, onSave, onClose };
 }
@@ -121,7 +128,7 @@ test("the remote and the folder are explained, and Enter copies them, as the Men
   const { setup } = await open();
   try {
     await press(setup, "down");
-    let frame = await waitForFrame(setup, "The folder this repository is read from");
+    let frame = await waitForFrame(setup, "The repository's folder");
     // As the Menu's footer: what Enter does, switching steps and moving, then leaving on a line of its own: all of it
     // is wider than the card. Its right edge the card's.
     const footer = frame.split("\n");
@@ -143,7 +150,7 @@ test("the remote and the folder are explained, and Enter copies them, as the Men
   }
 });
 
-test("Enter edits a label with its list open, typing narrows it, Esc closes the list, then leaves the value", async () => {
+test("Enter edits a label with its list open, Esc closes the list, typing what no value holds hides ▾, Esc then leaves", async () => {
   const { setup, onClose } = await open({ saved: { appName: "old" }, firstRun: false });
   try {
     await press(setup, "down", 3);
@@ -153,17 +160,19 @@ test("Enter edits a label with its list open, typing narrows it, Esc closes the 
     expect(frame).not.toContain("│ storefront");
     await press(setup, "down");
     frame = await waitForFrame(setup, "│ storefront");
-    // Each value notes where it comes from, muted after it.
+    // Each value notes where it comes from, muted after it. The folder's name isn't offered: it shows without one.
     expect(lineOf(frame, "│ storefront")).toContain("name on the remote");
-    expect(lineOf(frame, "│ shop ")).toContain("folder name");
+    expect(frame).not.toMatch(/│ shop\s/);
     // Open, the footer says what ↑/↓ and Esc do in it.
     expect(frame).toContain("enter confirm · ↑/↓ navigate · esc close list");
-    await setup.mockInput.typeText("-st");
-    frame = await waitForFrame(setup, "old-st");
-    expect(frame).not.toMatch(/│ shop\s+│/);
     setup.mockInput.pressEscape();
     // The list closed: its badge points down again. Two Esc presses at once would read as one alt+Esc.
     await eventually(() => expect(lineOf(setup.captureCharFrame(), "App name")).toContain("▾"));
+    // Typed so nothing matches: no ▾, nothing to open.
+    await setup.mockInput.typeText("x");
+    frame = await waitForFrame(setup, "oldx");
+    expect(lineOf(frame, "App name")).not.toMatch(/[▾▴]/);
+    expect(frame).not.toContain("↓ open list");
     setup.mockInput.pressEscape();
     frame = await waitForFrame(setup, "esc close");
     expect(lineOf(frame, "App name")).toMatch(/old\s*$/);
@@ -404,7 +413,7 @@ test("a provider's badge shows a red ✗ while it still needs something, as wide
     expect(band(before)).not.toContain("✓");
     // Turned off: nothing missing, the ✗ gone and its room with it.
     setup.mockInput.pressTab({ shift: true });
-    await waitForFrame(setup, "beside each commit");
+    await waitForFrame(setup, "next to each commit");
     setup.mockInput.pressEnter();
     await tabTo(setup, 1, "Start in");
     await eventually(() => expect(mark()).toBeUndefined());
@@ -486,7 +495,7 @@ test("a cut value shows whole in a tooltip under the mouse", async () => {
     { width: 100, height: 40, useMouse: true, enableMouseMovement: true },
   );
   try {
-    await waitForFrame(setup, "what is related to each commit");
+    await waitForFrame(setup, "codepulse shows the builds");
     setup.mockInput.pressTab();
     const frame = await waitForFrame(setup, "App name");
     const y = frame.split("\n").findIndex(line => line.includes("/shop") && line.includes("…"));
@@ -527,7 +536,7 @@ test("an arrow names the badges it hides under the mouse, and what a click does"
     { width: 100, height: 40, useMouse: true, enableMouseMovement: true },
   );
   try {
-    const frame = await waitForFrame(setup, "what is related to each commit");
+    const frame = await waitForFrame(setup, "codepulse shows the builds");
     const y = frame.split("\n").findIndex(line => line.includes("◂"));
     const tip = (frame: string) =>
       frame
@@ -554,7 +563,48 @@ test("an arrow names the badges it hides under the mouse, and what a click does"
   }
 });
 
-test("a badge cut at the band's edge ends in …, three letters at least before it, and its tooltip names it whole", async () => {
+test("on the Summary, an arrow's tooltip opens above the band, over the banner, not over what is still needed", async () => {
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <GuidedSetup
+            repoPath="/code/shop"
+            remoteUrl=""
+            knownRepos={[]}
+            saved={{}}
+            preferences={PREFERENCES}
+            themes={[{ id: "original", name: "Codepulse Original" }]}
+            views={[{ id: "git", name: "Git" }]}
+            providers={[jenkins({ enabled: true })]}
+            dashboard={DEFAULT_DASHBOARD_SETTINGS}
+            sources={[]}
+            firstRun
+            onSave={() => true}
+            onClose={() => {}}
+          />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 40, useMouse: true, enableMouseMovement: true },
+  );
+  try {
+    await waitForFrame(setup, "codepulse shows the builds");
+    for (let at = 0; at < 6; at++) setup.mockInput.pressArrow("right");
+    const frame = await waitForFrame(setup, "Still needed");
+    const y = frame.split("\n").findIndex(line => line.includes("◂"));
+    await setup.mockMouse.moveTo(frame.split("\n")[y].indexOf("◂"), y);
+    const shown = await waitForFrame(setup, "click for the previous step");
+    const lines = shown.split("\n");
+    expect(lines.findIndex(line => line.includes("click for the previous step"))).toBeLessThan(y);
+    // What it still needs stays in view under it.
+    expect(shown).toMatch(/│\s+Jenkins\s+A username and a job/);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a badge cut at the band's edge ends in …, and its tooltip names it whole", async () => {
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
@@ -580,7 +630,7 @@ test("a badge cut at the band's edge ends in …, three letters at least before 
     { width: 100, height: 40, useMouse: true, enableMouseMovement: true },
   );
   try {
-    await waitForFrame(setup, "what is related to each commit");
+    await waitForFrame(setup, "codepulse shows the builds");
     // On Jenkins East: Preferences beside it, Summary cut at the band's right edge.
     for (let at = 0; at < 5; at++) setup.mockInput.pressArrow("right");
     const frame = await waitForFrame(setup, shown => /│\s+Jenkins East\s+│/.test(shown));
@@ -685,8 +735,8 @@ test("the Dashboard and each provider have a step, Enabled first and the rest wh
     expect(frame).toContain("enter toggle");
     await press(setup, "down");
     expect(await waitForFrame(setup, "How far back")).toContain("enter cycle");
-    frame = await tabTo(setup, 1, "beside each commit");
-    expect(frame).toMatch(/│\s+Jenkins\s+│\s+Jenkins's builds/);
+    frame = await tabTo(setup, 1, "next to each commit");
+    expect(frame).toMatch(/│\s+Jenkins\s+│\s+Shows Jenkins builds/);
     expect(lineOf(frame, "Enabled")).toContain("[off]");
     expect(frame).not.toContain("Token from");
     expect(frame).toContain("enter toggle · ←/→ switch step");
@@ -702,7 +752,7 @@ test("the Dashboard and each provider have a step, Enabled first and the rest wh
     // No job yet: New job's ✗, as Username's.
     expect(lineOf(frame, "New job")).toMatch(/✗\s*│?\s*$/);
     await press(setup, "down", 6);
-    frame = await waitForFrame(setup, "How many of the newest commits have their");
+    frame = await waitForFrame(setup, "for this many of the newest commits");
     setup.mockInput.pressEnter();
     frame = await waitForFrame(setup, shown => lineOf(shown, "Fetch size").includes("[50]"));
     await tabTo(setup, 1, "Start in");
@@ -723,7 +773,7 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
     firstRun: false,
   });
   try {
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     await press(setup, "down");
     await waitForFrame(setup, "The Jenkins user the token belongs to");
     // The token's variable is set: ✓, as the Menu shows it.
@@ -744,7 +794,7 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
     let frame = await waitForFrame(setup, "esc close");
     expect(lineOf(frame, "Username")).toMatch(/ci-bot ✓/);
     await press(setup, "down", 3);
-    await waitForFrame(setup, "The address of a job building this repository");
+    await waitForFrame(setup, "The address of a Jenkins job");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "enter confirm");
     await setup.mockInput.typeText(job);
@@ -768,14 +818,14 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
     expect(setup.captureCharFrame().split(`· ${job}`).length).toBe(2);
     // The entry: Enter copies it, to add again changed, and f forgets it.
     await press(setup, "down");
-    frame = await waitForFrame(setup, "enter copy · f forget");
+    frame = await waitForFrame(setup, "enter copy · f remove");
     setup.mockInput.pressEnter();
     frame = await waitForFrame(setup, "✓ copied");
     expect(copied).toHaveBeenCalledWith(job);
     await setup.mockInput.typeText("f");
     await eventually(() => expect(setup.captureCharFrame()).not.toContain(`· ${job}`));
     // The cursor goes back to New job, the list's row left.
-    await waitForFrame(setup, "The address of a job building this repository");
+    await waitForFrame(setup, "The address of a Jenkins job");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "enter confirm");
     await setup.mockInput.typeText(job);
@@ -784,8 +834,10 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "esc close");
     const save = await tabTo(setup, 2, "Changes");
-    expect(lineOf(save, "Jenkins Username")).toMatch(/none {2}→ {2}ci-bot/);
-    expect(lineOf(save, "Jenkins Jobs")).toMatch(/none {2}→ {2}\S*job\/shop/);
+    // Under the provider's name, the arrows in one column, a job added as such.
+    expect(save).toMatch(
+      /│ {5}Jenkins\s*\n.*│ {7}Username {3}none {2}→ {2}ci-bot\s*\n.*│ {7}Job added {2}https:\/\/ci\.example\.com\/job\/shop/,
+    );
     setup.mockInput.pressEnter();
     await settle();
     const values = onSave.mock.calls[0]?.[0];
@@ -801,7 +853,8 @@ test("the steps show in one band, an arrow at each end when they need more room"
   const providers = names.map(name => jenkins({}, { id: `jenkins-${name}`, name: `Jenkins ${name}` }));
   const { setup } = await open({ providers });
   const band = (frame: string) => lineOf(frame, "◂");
-  const banner = (name: string) => (shown: string) => new RegExp(`│\\s+${name}\\s+│\\s+${name}'s builds`).test(shown);
+  const banner = (name: string) => (shown: string) =>
+    new RegExp(`│\\s+${name}\\s+│\\s+Shows ${name} builds`).test(shown);
   const clickAt = async (text: string) => {
     const lines = setup.captureCharFrame().split("\n");
     const y = lines.findIndex(line => line.includes("◂"));
@@ -814,7 +867,7 @@ test("the steps show in one band, an arrow at each end when they need more room"
     // From the start: the first badges, the last cut at the band's edge, an arrow at each end.
     expect(band(frame)).toMatch(/│\s+◂\s+Welcome\s+Repository\s+Theme\s+Dashboard\s/);
     expect(band(frame)).toMatch(/ ▸ \s*$/);
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     for (const name of names) {
       setup.mockInput.pressEnter();
       await waitForFrame(setup, shown => banner(`Jenkins ${name}`)(shown) && shown.includes("Token from"));
@@ -849,7 +902,7 @@ test("the steps show in one band, an arrow at each end when they need more room"
     await waitForFrame(setup, "Welcome");
     await clickAt("◂");
     await settle(setup);
-    expect(setup.captureCharFrame()).toContain("what is related to each commit");
+    expect(setup.captureCharFrame()).toContain("codepulse shows the builds");
   } finally {
     await setup.dispose();
   }
@@ -858,7 +911,7 @@ test("the steps show in one band, an arrow at each end when they need more room"
 test("Start in on a view turned off again is Git: the Summary and Save agree, nothing to write", async () => {
   const { setup, onSave } = await open({ providers: [jenkins()] });
   try {
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "Token from");
     await tabTo(setup, 1, "The view this repository opens in");
@@ -868,11 +921,12 @@ test("Start in on a view turned off again is Git: the Summary and Save agree, no
     await waitForFrame(setup, "[Jenkins]");
     // Jenkins off: Start in shows Git, as the app opens it.
     setup.mockInput.pressTab({ shift: true });
-    await waitForFrame(setup, "beside each commit");
+    await waitForFrame(setup, "next to each commit");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, shown => !shown.includes("Token from"));
     const summary = await tabTo(setup, 2, "Changes");
-    expect(summary).toContain("No changes");
+    // A header, and None under it.
+    expect(summary).toMatch(/│ {5}Changes\s*\n.*│ {5}None/);
     setup.mockInput.pressEnter();
     await waitFor(() => onSave.mock.calls.length > 0);
     expect(onSave.mock.calls[0]?.[0].changed).toEqual({});
@@ -884,7 +938,7 @@ test("Start in on a view turned off again is Git: the Summary and Save agree, no
 test("what changed on a provider then turned off is listed, as Save writes it", async () => {
   const { setup } = await open({ providers: [jenkins({ enabled: true })], firstRun: false });
   try {
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     await press(setup, "down");
     await waitForFrame(setup, "The Jenkins user the token belongs to");
     setup.mockInput.pressEnter();
@@ -893,13 +947,14 @@ test("what changed on a provider then turned off is listed, as Save writes it", 
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "esc close");
     await press(setup, "up");
-    await waitForFrame(setup, "beside each commit");
+    await waitForFrame(setup, "next to each commit");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, shown => !shown.includes("Token from"));
     const summary = await tabTo(setup, 2, "Changes");
-    expect(summary).toMatch(/│\s+Jenkins\s+on {2}→ {2}off/);
-    // Its rows say it stays off: none reads as if it is used.
-    expect(lineOf(summary, "Jenkins (off) Username")).toMatch(/none {2}→ {2}ci-bot/);
+    // Under its name: turned off, then what changed while it was on.
+    expect(summary).toMatch(
+      /│ {5}Jenkins\s*\n.*│ {7}Enabled\s+on {2}→ {2}off\s*\n.*│ {7}Username\s+none {2}→ {2}ci-bot/,
+    );
   } finally {
     await setup.dispose();
   }
@@ -928,7 +983,7 @@ test("a field left for another step keeps what was typed, as the Menu's does", a
 test("a value a field refuses keeps it open, and the banner says so until it changes", async () => {
   const { setup } = await open({ providers: [jenkins({ enabled: true })] });
   try {
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     await press(setup, "down", 3);
     await waitForFrame(setup, "The environment variable holding the token");
     setup.mockInput.pressEnter();
@@ -949,9 +1004,9 @@ test("a list's new entry it already has is refused, and the banner says it is in
   const job = "https://ci.example.com/job/shop";
   const { setup } = await open({ providers: [jenkins({ enabled: true, jobs: [{ url: job }] })] });
   try {
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     await press(setup, "down", 4);
-    await waitForFrame(setup, "The address of a job building this repository");
+    await waitForFrame(setup, "The address of a Jenkins job");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "enter confirm");
     await setup.mockInput.typeText(job);
@@ -969,13 +1024,169 @@ test("New job with every suggestion already listed has no list, and its footer o
     providers: [jenkins({ enabled: true, jobs: [{ url: job }] }, { suggestions: { "New job": [{ value: job }] } })],
   });
   try {
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     await press(setup, "down", 4);
-    await waitForFrame(setup, "The address of a job building this repository");
+    await waitForFrame(setup, "The address of a Jenkins job");
     setup.mockInput.pressEnter();
     const frame = await waitForFrame(setup, "enter confirm");
     expect(frame).not.toContain("open list");
     expect(lineOf(frame, "New job")).not.toContain("▾");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Esc on New job adds what it holds, as leaving it does: the footer says cancel until there is something to add", async () => {
+  const job = "https://ci.example.com/job/shop";
+  const { setup, onSave } = await open({ providers: [jenkins({ enabled: true })] });
+  try {
+    await tabTo(setup, 3, "next to each commit");
+    await press(setup, "down", 4);
+    await waitForFrame(setup, "The address of a Jenkins job");
+    setup.mockInput.pressEnter();
+    let frame = await waitForFrame(setup, "enter confirm");
+    expect(frame).toContain("esc cancel");
+    // Something it wouldn't take: Esc drops it, so it still cancels.
+    await setup.mockInput.typeText("x");
+    frame = await waitForFrame(setup, shown => lineOf(shown, "New job").includes("x"));
+    expect(frame).toContain("esc cancel");
+    setup.mockInput.pressBackspace();
+    await setup.mockInput.typeText(job);
+    await waitForFrame(setup, "esc done");
+    setup.mockInput.pressEscape();
+    frame = await waitForFrame(setup, `· ${job}`);
+    expect(frame).toContain("esc close");
+    const summary = await tabTo(setup, 2, "Changes");
+    expect(lineOf(summary, "Job added")).toContain("job/shop");
+    setup.mockInput.pressEnter();
+    await waitFor(() => onSave.mock.calls.length > 0);
+    expect(onSave.mock.calls[0]?.[0].providers[JENKINS_ID]).toMatchObject({ jobs: [{ url: job }] });
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a provider copied but left off says it stays off once, above its changes", async () => {
+  const source = {
+    name: "shop-web",
+    preferences: PREFERENCES,
+    dashboard: DEFAULT_DASHBOARD_SETTINGS,
+    providers: { [JENKINS_ID]: { ...jenkinsProvider.settings.defaults, enabled: false, username: "ci-bot" } },
+  };
+  const { setup } = await open({ providers: [jenkins()], sources: [source] }, "welcome");
+  try {
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "│ shop-web");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "Copied from shop-web");
+    for (let at = 0; at < 6; at++) setup.mockInput.pressArrow("right");
+    const summary = await waitForFrame(setup, "Changes");
+    expect(summary).toMatch(/│ {5}Jenkins {2}stays off\s*\n.*│ {7}Username\s+none {2}→ {2}ci-bot/);
+    expect(summary).not.toContain("(off)");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Copy from a repository without a group keeps the group typed before it", async () => {
+  const source = { name: "notes", preferences: PREFERENCES, dashboard: DEFAULT_DASHBOARD_SETTINGS, providers: {} };
+  const { setup } = await open({ sources: [source] });
+  try {
+    await press(setup, "down", 2);
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "enter confirm");
+    await setup.mockInput.typeText("mine");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, shown => lineOf(shown, "Group ").includes("mine"));
+    await press(setup, "left");
+    await waitForFrame(setup, "codepulse shows the builds");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "│ notes");
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "Copied from notes");
+    const frame = await tabTo(setup, 1, "App name");
+    expect(lineOf(frame, "Group ")).toMatch(/mine\s*$/);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Welcome names the providers, each with a step of its own", async () => {
+  const { setup } = await open(
+    { providers: [jenkins(), jenkins({}, { id: "jenkins-east", name: "Jenkins East" })] },
+    "welcome",
+  );
+  try {
+    const frame = setup.captureCharFrame();
+    expect(frame.replace(/\s*\n\s*│?\s*/g, " ")).toContain("providers (Jenkins, Jenkins East), each with a step");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a list's note never widens it over the label: it takes what the value leaves", async () => {
+  const { setup } = await open();
+  try {
+    await press(setup, "down", 2);
+    setup.mockInput.pressEnter();
+    await waitForFrame(setup, "↓ open list");
+    await press(setup, "down");
+    const frame = await waitForFrame(setup, "│ payments");
+    const field = lineOf(frame, "Group ");
+    const top = frame.split("\n").find(line => line.includes("┐")) ?? "";
+    expect(top.indexOf("┌")).toBe(field.indexOf("Enter group") - 1);
+    expect(lineOf(frame, "│ shop ")).toContain("shop-web");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a list cuts an address without its scheme first, as the Summary does", () => {
+  expect(cutValue("https://jenkins.example.com/job/shop-web", 34)).toBe("jenkins.example.com/job/shop-web");
+  expect(cutValue("https://jenkins.example.com/job/shop-web", 20)).toBe("…le.com/job/shop-web");
+  expect(cutValue("https://x.io/a", 40)).toBe("https://x.io/a");
+  expect(cutValue("a long group name", 8)).toBe("a long …");
+});
+
+test("what a provider still needs: its settings, then the tools it lacks by their names", () => {
+  expect(neededPhrase(["Username", "a job"])).toBe("A username and a job");
+  expect(neededPhrase(["Token variable"], ["Java", "Maven"])).toBe("A token variable, Java and Maven");
+  expect(neededPhrase([], ["the Snyk CLI"])).toBe("The Snyk CLI");
+  expect(neededPhrase([], ["gh"])).toBe("gh");
+});
+
+test("a provider off says what it needs, on lists the tools it needs found or not, nothing run, and Still needed names those missing", async () => {
+  const ran = mock(async (): Promise<ToolCheck> => ({ found: true, version: "x 1.0" }));
+  const need = (id: string, label: string, found: boolean): Requirement => ({
+    id,
+    label,
+    neededFor: `Jenkins needs ${label} to build.`,
+    missing: `Without ${label}, nothing builds. Install ${label}.`,
+    check: ran,
+    locate: async () => ({ found, version: null }),
+  });
+  const provider: SetupProvider = {
+    ...jenkins({ username: "ci-bot", jobs: [{ url: "https://ci.example.com/job/shop" }] }),
+    setup: { ...(JENKINS_SETUP as unknown as ProviderSetup<SettingsSection>), needs: "a username, a token and a job" },
+    requirements: settings =>
+      settings.enabled === true ? [need("java", "Java", true), need("maven", "Maven", false)] : [],
+  };
+  const { setup } = await open({ providers: [provider] });
+  try {
+    let frame = await tabTo(setup, 3, "next to each commit");
+    expect(frame).toContain("It needs a username, a token and a job.");
+    setup.mockInput.pressEnter();
+    frame = await waitForFrame(setup, "not found ✗");
+    expect(frame).not.toContain("It needs");
+    expect(frame).toMatch(/Requirements\s*\n.*│ {5}Java\s+found ✓\s*\n.*│ {5}Maven\s+not found ✗/);
+    // The badge says it still needs something, and the row's banner what is missing without it.
+    expect(frame).toMatch(/Jenkins ✗/);
+    // ↑ from Enabled: the last row, Maven's.
+    await press(setup, "up");
+    await waitForFrame(setup, "Without Maven, nothing builds. Install Maven.");
+    const summary = await tabTo(setup, 2, "Still needed");
+    expect(summary).toMatch(/│\s+Jenkins\s+Maven\s*\n/);
+    expect(ran).not.toHaveBeenCalled();
   } finally {
     await setup.dispose();
   }
@@ -999,13 +1210,13 @@ test("the Summary lists what a provider turned on still needs, before the change
   const { setup } = await open({ providers: [jenkins()] });
   try {
     // Turned on here: a change, and what it still needs.
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "Token from");
     const summary = await tabTo(setup, 2, "Still needed");
     expect(summary).toMatch(/│\s+Jenkins\s+A username and a job\s*\n/);
     // The banner says what saving it as it is means.
-    expect(summary).toContain("Enter saves these changes. A provider under Still");
+    expect(summary).toContain("You can save now. Providers under Still needed");
     const lines = summary.split("\n");
     expect(lines.findIndex(line => line.includes("Still needed"))).toBeLessThan(
       lines.findIndex(line => line.includes("Changes")),
@@ -1046,7 +1257,7 @@ test("Copy from takes another repository's group, theme, preferences and sign-in
     frame = await tabTo(setup, 1, "App name");
     expect(lineOf(frame, "Group ")).toMatch(/shop\s*$/);
     // Jenkins is on, with its username, without shop-web's job.
-    frame = await tabTo(setup, 3, "beside each commit");
+    frame = await tabTo(setup, 3, "next to each commit");
     expect(lineOf(frame, "Enabled")).toContain("[on]");
     expect(lineOf(frame, "Username")).toMatch(/ci-bot/);
     // The Summary longer than the step: all of it, ↓ to its end.
@@ -1057,12 +1268,13 @@ test("Copy from takes another repository's group, theme, preferences and sign-in
     }
     const summary = shown.join("\n");
     // In the steps' order: the theme before the Dashboard and the providers.
-    expect(summary.indexOf("Colour theme")).toBeLessThan(summary.indexOf("Dashboard Time window"));
-    expect(lineOf(summary, "Jenkins Username")).toMatch(/none {2}→ {2}ci-bot/);
+    expect(summary.indexOf("Colour theme")).toBeLessThan(summary.indexOf("Time window"));
+    expect(lineOf(summary, "Username")).toMatch(/none {2}→ {2}ci-bot/);
     expect(lineOf(summary, "Colour theme")).toMatch(/→ {2}Nord/);
     expect(lineOf(summary, "Page size")).toMatch(/200 {2}→ {2}500/);
-    expect(summary).toMatch(/│\s+Dashboard\s+on {2}→ {2}off/);
-    expect(lineOf(summary, "Dashboard Time window")).toMatch(/7d {2}→ {2}30d/);
+    expect(summary).toMatch(
+      /│ {5}Dashboard\s*\n.*│ {7}Enabled\s+on {2}→ {2}off\s*\n.*│ {7}Time window\s+7d {2}→ {2}30d/,
+    );
     expect(summary).not.toContain("App name");
     expect(summary).not.toContain("job/shop-web");
     setup.mockInput.pressEnter();
@@ -1075,7 +1287,7 @@ test("Copy from takes another repository's group, theme, preferences and sign-in
   }
 });
 
-test("Copy from copies once per pick: Enter on nothing closes it, the same again keeps changes, one without a group clears it", async () => {
+test("Copy from copies once per pick: its list opens on the first, Esc leaves it, the same again keeps changes, one without a group keeps the group", async () => {
   const source = (name: string, group?: string) => ({
     name,
     group,
@@ -1087,28 +1299,28 @@ test("Copy from copies once per pick: Enter on nothing closes it, the same again
   const group = async () => lineOf(await tabTo(setup, 1, "App name"), "Group ");
   const back = async () => {
     await press(setup, "left");
-    return waitForFrame(setup, "what is related to each commit");
+    return waitForFrame(setup, "codepulse shows the builds");
   };
   try {
     // Welcome's banner greets until Copy from opens, then says what it takes.
     expect(setup.captureCharFrame()).toContain("New repository");
-    // Enter with nothing chosen: closed, as Esc, nothing refused.
+    // Esc closes the list, then the field: nothing copied.
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "│ notes");
     expect(setup.captureCharFrame()).not.toContain("New repository");
-    setup.mockInput.pressEnter();
+    setup.mockInput.pressEscape();
+    await waitForFrame(setup, shown => !shown.includes("│ notes"));
+    setup.mockInput.pressEscape();
     let frame = await waitForFrame(setup, "esc close");
-    expect(frame).not.toContain("can't take");
     expect(frame).toContain("New repository");
-    // shop-web: its group.
+    // The list opens on its first, shop-web: Enter takes it, and its group.
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "│ notes");
-    setup.mockInput.pressArrow("down");
     setup.mockInput.pressEnter();
     // The banner says what the pick did.
     frame = await waitForFrame(setup, shown => lineOf(shown, "Copy from").includes("shop-web"));
     expect(frame).toContain("Copied from shop-web");
-    expect(frame).toContain("Its settings fill the next steps.");
+    expect(frame).toContain("The next steps are filled in with its settings.");
     expect(await group()).toMatch(/shop\s*$/);
     // The group changed (the step opens on Group), then shop-web picked again: copied once, the change kept.
     setup.mockInput.pressEnter();
@@ -1119,15 +1331,14 @@ test("Copy from copies once per pick: Enter on nothing closes it, the same again
     await back();
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "│ notes");
-    setup.mockInput.pressArrow("down");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "esc close");
     expect(await group()).toMatch(/shop-team\s*$/);
-    // notes, without a group: the group cleared, as notes has none.
+    // notes, without a group: the group as it was before the first copy (none), not shop-web's.
     await back();
     setup.mockInput.pressEnter();
     frame = await waitForFrame(setup, "│ notes");
-    await press(setup, "down", 2);
+    await press(setup, "down");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, shown => lineOf(shown, "Copy from").includes("notes"));
     expect(await group()).not.toContain("shop");
@@ -1158,9 +1369,9 @@ test("New job offers other repositories' jobs under muted group headers, this on
     ],
   });
   try {
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     await press(setup, "down", 4);
-    await waitForFrame(setup, "The address of a job building this repository");
+    await waitForFrame(setup, "The address of a Jenkins job");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "↓ open list");
     await press(setup, "down");
@@ -1179,7 +1390,7 @@ test("New job offers other repositories' jobs under muted group headers, this on
     expect(at("job/shop-web")).toBeLessThan(at("│ Others"));
     expect(at("│ Others")).toBeLessThan(at("job/billing"));
     expect(lines.some(line => /│ \S*job\/shop-api/.test(line))).toBe(false);
-    // A header is muted, and ↓ goes past it: the first job is chosen, Enter adds it.
+    // A header is muted. The list opened on the first job, past its header: Enter adds it.
     const header = setup
       .captureSpans()
       .lines.find(line => line.spans.some(span => span.text.includes("Others")))
@@ -1189,7 +1400,6 @@ test("New job offers other repositories' jobs under muted group headers, this on
       .lines.find(line => line.spans.some(span => span.text.includes("job/billing")))
       ?.spans.find(span => span.text.includes("job/billing"));
     expect(String(header?.fg)).not.toBe(String(job?.fg));
-    await press(setup, "down");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "· https://ci.example.com/job/shop-web");
   } finally {
@@ -1216,12 +1426,12 @@ test("a long list never ends on a header without its values, and its last line s
     ],
   });
   try {
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     await press(setup, "down", 4);
-    await waitForFrame(setup, "The address of a job building this repository");
+    await waitForFrame(setup, "The address of a Jenkins job");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "↓ open list");
-    // Open, nothing chosen: the group's four, then where Others would start an empty line, and more below.
+    // Open on the first: the group's four, then where Others would start an empty line, and more below.
     await press(setup, "down");
     let frame = await waitForFrame(setup, "│ ↓  more");
     expect(frame).toContain("job/search");
@@ -1241,7 +1451,7 @@ test("a long list never ends on a header without its values, and its last line s
     frame = await waitForFrame(setup, "│ ↓  more");
     expect(frame).toContain("job/web");
     // The first of Others chosen: its header comes with it, more both ways.
-    await press(setup, "down", 5);
+    await press(setup, "down", 4);
     frame = await waitForFrame(setup, "│ ↑↓ more");
     const lines = frame.split("\n");
     expect(lines.findIndex(line => line.includes("│ Others"))).toBe(
@@ -1289,7 +1499,7 @@ test("without another repository's settings, Welcome has no Copy from, and its b
   const { setup } = await open({}, "welcome");
   try {
     const frame = setup.captureCharFrame();
-    expect(frame).toContain("what is related to each commit");
+    expect(frame).toContain("codepulse shows the builds");
     expect(frame).toContain("New repository");
     expect(frame).toContain("This repository is new to codepulse.");
     expect(frame).not.toContain("Copy from");
@@ -1343,7 +1553,7 @@ test("j and k move as ↓ and ↑, as on the project list", async () => {
     await setup.mockInput.typeText("j");
     await waitForFrame(setup, "Repositories in one group");
     await setup.mockInput.typeText("k");
-    await waitForFrame(setup, "The folder this repository is read from");
+    await waitForFrame(setup, "The repository's folder");
   } finally {
     await setup.dispose();
   }
@@ -1358,7 +1568,7 @@ test("a provider with no rows of its own has its step, with Enabled alone", asyn
   };
   const { setup } = await open({ providers: [bare] });
   try {
-    await tabTo(setup, 3, "beside each commit");
+    await tabTo(setup, 3, "next to each commit");
     setup.mockInput.pressEnter();
     const frame = await waitForFrame(setup, shown => lineOf(shown, "Enabled").includes("[on]"));
     expect(frame).toMatch(/Dashboard\s+Bare\s+Preferences/);

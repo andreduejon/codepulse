@@ -103,6 +103,8 @@ export interface TokenPort {
   subscribe: (listener: () => void) => () => void;
   /** Whether a command's program is on this machine, and its version when it says one (`gh 2.63.0`). */
   checkProgram: (program: string) => Promise<ToolCheck>;
+  /** Whether it is on PATH, without running it (the guided setup's). */
+  locateProgram: (program: string) => Promise<ToolCheck>;
 }
 
 /**
@@ -145,6 +147,7 @@ export const tokenProgramOf = (command: string): string | null => splitCommand(c
 export function tokenCommandRequirements(
   uses: readonly { provider: string; command: string }[],
   check: (program: string) => Promise<ToolCheck>,
+  locate?: (program: string) => Promise<ToolCheck>,
 ): Requirement[] {
   const byProgram = new Map<string, string[]>();
   for (const use of uses) {
@@ -160,9 +163,10 @@ export function tokenCommandRequirements(
     return {
       id: `token-command:${program}`,
       label: program,
-      neededFor: `${who} ${one ? "needs" : "need"} ${program} to get ${one ? "its token" : "their tokens"}.`,
-      missing: `Without ${program}, ${who} ${one ? "has" : "have"} no token. Install ${program}, or change Token from.`,
+      neededFor: `${who} ${one ? "uses" : "use"} ${program} to get ${one ? "its token" : "their tokens"}.`,
+      missing: `${who} ${one ? "has" : "have"} no token. Install ${program}, or change Token from.`,
       check: () => check(program),
+      ...(locate ? { locate: () => locate(program) } : {}),
     };
   });
 }

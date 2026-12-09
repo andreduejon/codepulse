@@ -64,7 +64,12 @@ export const snykModule = providerModule({
   setup: SNYK_SETUP,
   menuItems: menu =>
     buildSnykProviderItems(menu.settings, menu.state.branches, undefined, menu.update, menu.lastRefresh, menu.tokens),
-  requirements: (files, adapters) => snykRequirements(files, tool => adapters.checkTool(tool, files)),
+  requirements: (files, adapters) =>
+    snykRequirements(
+      files,
+      tool => adapters.checkTool(tool, files),
+      tool => adapters.locateTool(tool, files),
+    ),
   detailEntries: { [snykProvider.id]: snykVulnerabilitiesDetail, [DEPENDENCIES_TAB]: snykDependenciesDetail },
   help: SNYK_HELP,
   legend: SNYK_SEVERITY_LEGEND,

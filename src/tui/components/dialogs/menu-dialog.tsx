@@ -459,7 +459,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
                 return item?.kind === "copyable" && item.onForget ? (
                   <>
                     <KeyHintSeparator />
-                    <KeyHint key="f" desc=" forget" onClick={forgetSelected} />
+                    <KeyHint key="f" desc=" remove" onClick={forgetSelected} />
                   </>
                 ) : null;
               })()}

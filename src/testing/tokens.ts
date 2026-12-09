@@ -21,5 +21,6 @@ export function fixedTokens(
     },
     subscribe: () => () => {},
     checkProgram: async program => ({ found: true, version: program }),
+    locateProgram: async () => ({ found: true, version: null }),
   };
 }

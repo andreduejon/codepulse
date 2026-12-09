@@ -3,23 +3,23 @@
  * same text, so the two can't say different things.
  */
 export const SETTING_EXPLANATIONS = {
-  origin: "This repository's remote, used for fetching and fast-forwarding. Read from Git, not set here.",
-  path: "The folder this repository is read from. Its settings don't follow it if it moves.",
-  group: "Repositories in one group show side by side below the graph. A click or shift ←/→ moves between them.",
-  appName: "Shown for this repository in place of its folder's name.",
-  colorTheme: "The colours this repository is drawn in. Your own themes go in themes.json, beside the settings file.",
+  origin: "The remote this repository fetches from. It comes from Git and can't be changed here.",
+  path: "The repository's folder. If you move the folder, its settings stay behind.",
+  group: "Repositories in one group show side by side below the graph. Click one or press shift ←/→ to switch.",
+  appName: "Shown in place of this repository's folder name.",
+  colorTheme: "The colours of this repository. Your own themes go in themes.json, next to the settings file.",
   startView: "The view this repository opens in: Git, or a view turned on.",
   pageSize: "Commits read at a time. More are read as you scroll.",
   showAllBranches: "Every branch in the graph, or only the current one.",
-  autoRefresh: "How often the graph reads this repository again. No requests are made to a remote server.",
+  autoRefresh: "How often the graph reads this repository again. Nothing is fetched from the remote.",
   autoFetch: "How often new commits are fetched from the remote.",
-  autoFastForward: "After each fetch, fast-forwards branches that are only behind.",
-  tooltips: "More about a badge or a cut value, in a tooltip under the mouse.",
+  autoFastForward: "After each fetch, updates local branches that are behind and have no new local commits.",
+  tooltips: "Shows details when the mouse is over a badge or a cut value.",
   tooltipDelay: "How long the mouse rests on something before its tooltip opens.",
-  dashboard: "The newest builds, deployments, scans and analyses of every provider turned on, in one view.",
-  dashboardWindow: "How far back the Dashboard shows builds, deployments, scans and analyses.",
+  dashboard: "Shows the newest builds, deployments, scans and analyses from all turned-on providers in one view.",
+  dashboardWindow: "How far back the Dashboard goes.",
 } as const;
 
 /** A provider's Enabled, first on its step of the guided setup: what it brings (`shows`: its workflow runs, its builds). */
 export const providerExplanation = (name: string, shows: string): string =>
-  `${name}'s ${shows} beside each commit, in its own view and in the commit's details.`;
+  `Shows ${name} ${shows} next to each commit, in its view and in the commit details.`;

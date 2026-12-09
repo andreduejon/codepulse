@@ -5,7 +5,7 @@ export interface Suggestion {
   value: string;
   /** The list's muted header it is under: this repository's group, `Others`. None: the list has no headers. */
   group?: string;
-  /** Muted after it: where it comes from (`shop-web, shop-api`, `folder name`). */
+  /** Muted after it: where it comes from (`shop-web, shop-api`, `name on the remote`). */
   note?: string;
 }
 
@@ -104,14 +104,13 @@ export function remoteRepoName(remoteUrl: string): string {
   return lastPart(remoteUrl.trim().replace(/:/g, "/")).replace(/\.git$/, "");
 }
 
-/** Names this repository could go by: its folder's, and its remote's when that differs. */
+/**
+ * A name this repository could go by: its remote's, when that differs from its folder's. The folder's isn't offered: it
+ * shows without an app name, and set as one it would no longer follow the folder.
+ */
 export function appNameSuggestions(repoPath: string, remoteUrl: string): Suggestion[] {
-  const folder = lastPart(repoPath);
   const remote = remoteRepoName(remoteUrl);
-  const all: Suggestion[] = [];
-  if (folder) all.push({ value: folder, note: "folder name" });
-  if (remote && remote !== folder) all.push({ value: remote, note: "name on the remote" });
-  return all;
+  return remote && remote !== lastPart(repoPath) ? [{ value: remote, note: "name on the remote" }] : [];
 }
 
 /**

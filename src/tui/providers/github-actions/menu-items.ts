@@ -113,6 +113,7 @@ export function buildGitHubProviderItems(
 const DATA = dataSetup("GitHub", "workflow runs");
 export const GITHUB_SETUP: ProviderSetup<GitHubSettings> = {
   shows: "workflow runs",
+  needs: "a token",
   sections: [
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
     { header: "Server", rows: ["Host", "Allow host"] },
@@ -122,8 +123,8 @@ export const GITHUB_SETUP: ProviderSetup<GitHubSettings> = {
     ...TOKEN_SETUP.explanations,
     ...DATA.explanations,
     Command: commandExplanation("gh auth token"),
-    Host: "The server this repository's remote is on. github.com is always allowed.",
-    "Allow host": "Lets the token go to a GitHub Enterprise server, the Host above. Not needed on github.com.",
+    Host: "The server from this repository's remote. The token is only sent to github.com, unless Allow host is on.",
+    "Allow host": "Sends the token to the Host above (GitHub Enterprise). Not needed for github.com.",
   },
   suggest: TOKEN_SETUP.suggest,
 };

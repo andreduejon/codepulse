@@ -76,14 +76,14 @@ describe("what token commands need", () => {
       [
         "token-command:gh",
         "gh",
-        "GitHub and Sonar need gh to get their tokens.",
-        "Without gh, GitHub and Sonar have no token. Install gh, or change Token from.",
+        "GitHub and Sonar use gh to get their tokens.",
+        "GitHub and Sonar have no token. Install gh, or change Token from.",
       ],
       [
         "token-command:oc",
         "oc",
-        "OpenShift needs oc to get its token.",
-        "Without oc, OpenShift has no token. Install oc, or change Token from.",
+        "OpenShift uses oc to get its token.",
+        "OpenShift has no token. Install oc, or change Token from.",
       ],
     ]);
     await needs[1]?.check();

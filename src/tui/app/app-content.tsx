@@ -6,6 +6,7 @@ import type { CodepulseConfig, ProviderSection } from "../../core/settings/confi
 import { DEFAULT_MAX_COUNT, providerSettings } from "../../core/settings/config";
 import { type SettingsSection, settingsChanges } from "../../core/settings/provider-section";
 import { copySources, sharedValueSuggestions } from "../../core/settings/suggestions";
+import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
 import { createDetailMemory } from "../components/detail-memory";
 import type { DetailNavRef } from "../components/detail-types";
 import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup";
@@ -171,6 +172,39 @@ export function AppContent(props: Readonly<AppContentProps>) {
    * before: nothing the setup shows asks a server or runs a program.
    */
   const setupTokens: TokenChecks = { isSet: ports.system.tokens.isSet, failure: () => null, ran: () => false };
+  /**
+   * The repository's tracked paths, read from Git as the setup opens: the tools its providers need for them (Snyk's for
+   * its projects). Null until read.
+   */
+  const [setupFiles, setSetupFiles] = createSignal<readonly string[] | null>(null);
+  createEffect(() => {
+    if (!guidedSetup()) return setSetupFiles(null);
+    const repoPath = untrack(activeRepoPath);
+    void gitPort.trackedFiles(repoPath).then(files => {
+      if (guidedSetup() && untrack(activeRepoPath) === repoPath) setSetupFiles(files ?? []);
+    });
+  });
+  /**
+   * What a provider on these settings needs on this machine, as Menu → Providers lists it: its token command's program,
+   * then its tools. The setup only looks each up (`locate`): nothing runs before Save.
+   */
+  const setupRequirements = (module: (typeof providerModules)[number], draft: SettingsSection) => {
+    const files = setupFiles();
+    if (files === null || draft.enabled !== true) return [];
+    const token = draft as Partial<TokenSettings>;
+    const command = token.tokenEnvVar !== undefined ? tokenCommandOf(token as TokenSettings) : null;
+    const { tokens } = ports.system;
+    return [
+      ...(command
+        ? tokenCommandRequirements(
+            [{ provider: module.definition.displayName, command }],
+            tokens.checkProgram,
+            tokens.locateProgram,
+          )
+        : []),
+      ...(module.requirements?.(files, ports.providers.adapters(module.definition)) ?? []),
+    ];
+  };
   /** The other repositories and their settings as the setup opens, read from the file once: Copy from and suggestions. */
   const setupOthers = createMemo(() => {
     if (!guidedSetup()) return { others: [], configs: new Map<string, CodepulseConfig>() };
@@ -223,6 +257,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
             rows: (draft, update) =>
               module.menuItems({ settings: draft, update, lastRefresh: () => "never", tokens: setupTokens, state }),
             setup,
+            requirements: draft => setupRequirements(module, draft),
             suggestions: (label, group) => {
               const suggest = setup.suggest?.[label];
               return suggest

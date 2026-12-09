@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TokenSettings } from "../../core/token";
 import { waitFor } from "../../testing/wait";
-import { type CommandToken, runTokenCommand, tokenStore, withoutSecrets } from "./token";
+import { type CommandToken, locateTokenProgram, runTokenCommand, tokenStore, withoutSecrets } from "./token";
 
 /** Bun itself, as a command any machine running the tests has: `"<bun>" -e "<script>"`. */
 const bun = (script: string) => `"${process.execPath}" -e "${script}"`;
@@ -205,4 +205,9 @@ describe("the token store", () => {
     answers[1]?.({ token: "new" });
     expect(await second).toBe("new");
   });
+});
+
+test("a token command's program is looked up on PATH without running it: the guided setup's", async () => {
+  expect(await locateTokenProgram("git")).toEqual({ found: true, version: null });
+  expect(await locateTokenProgram("codepulse-no-such-program")).toEqual({ found: false, version: null });
 });

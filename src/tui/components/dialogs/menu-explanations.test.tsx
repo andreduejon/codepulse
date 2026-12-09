@@ -66,10 +66,10 @@ test("a Repository setting under the mouse explains itself in a tooltip, as the 
     const y = lines.findIndex(line => line.includes("/repo/nested"));
     expect(lines[y]).not.toContain(DEEP);
     await setup.mockMouse.moveTo((lines[y]?.indexOf("/repo") ?? 0) + 1, y);
-    const shown = await waitForFrame(setup, "The folder this repository");
+    const shown = await waitForFrame(setup, "The repository's folder");
     expect(shown.replace(/[\s│]/g, "")).toContain(DEEP);
     const valueAt = shown.split("\n").findIndex(line => line.includes("/repo/nested"));
-    const noteAt = shown.split("\n").findIndex(line => line.includes("The folder this repository"));
+    const noteAt = shown.split("\n").findIndex(line => line.includes("The repository's folder"));
     expect(noteAt).toBeGreaterThan(valueAt);
   } finally {
     await setup.dispose();

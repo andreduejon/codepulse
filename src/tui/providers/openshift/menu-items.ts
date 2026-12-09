@@ -130,6 +130,7 @@ export function buildOpenShiftProviderItems(
 const DATA = dataSetup("OpenShift", "builds and deployments");
 export const OPENSHIFT_SETUP: ProviderSetup<OpenShiftSettings> = {
   shows: "builds and deployments",
+  needs: "a server, a token and a namespace",
   sections: [
     { header: "Server", rows: ["Server", "Console"] },
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
@@ -141,11 +142,11 @@ export const OPENSHIFT_SETUP: ProviderSetup<OpenShiftSettings> = {
     ...TOKEN_SETUP.explanations,
     ...DATA.explanations,
     Command: commandExplanation("oc whoami -t"),
-    Annotation: "The label or annotation naming the commit of a build or deployment. Empty, it is dev/commit-sha.",
+    Annotation: "The label or annotation holding the commit of a build or deployment. If empty, dev/commit-sha.",
     Server: "The cluster's server address, as oc login takes it: https://api.cluster:6443.",
     Console: "The web console's address. Links open there in the browser. It can stay empty.",
-    "New namespace": "A namespace this repository is deployed to, by its name.",
-    "Namespace #": "A namespace this repository's deployments are fetched from.",
+    "New namespace": "The name of a namespace this repository deploys to.",
+    "Namespace #": "Deployments are fetched from this namespace.",
   },
   suggest: {
     ...TOKEN_SETUP.suggest,

@@ -188,6 +188,10 @@ the repository, whose own settings would apply (Maven's `.mvn/jvm.config`, a Go 
 a click) on a row checks that tool again, after you installed it or committed a wrapper. Git isn't listed: codepulse checks it at
 startup and doesn't start without Git 2.17 or newer.
 
+The guided setup shows the same tools in each provider's step, under *Requirements*, and lists those missing under
+*Still needed* on its Summary. There they are only looked up (on PATH, a wrapper committed, `JAVA_HOME`'s Java), never
+run, as nothing runs before its Save: a tool on PATH whose version command fails shows ✓ there and `doesn't run` here.
+
 Settings are saved per repository. Menu → Repository → Configuration shows the
 full config path. Click it or press Enter to copy. Windows AppData locations
 fall back to the corresponding folders under your home if environment variables

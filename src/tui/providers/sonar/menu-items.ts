@@ -106,6 +106,7 @@ export function buildSonarProviderItems(
 const DATA = dataSetup("Sonar", "analyses");
 export const SONAR_SETUP: ProviderSetup<SonarSettings> = {
   shows: "analyses",
+  needs: "a server, a token and a project",
   sections: [
     { header: "Server", rows: ["Server"] },
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
@@ -116,10 +117,10 @@ export const SONAR_SETUP: ProviderSetup<SonarSettings> = {
     ...TOKEN_SETUP.explanations,
     ...DATA.explanations,
     // Each of a project's branches has its own window of analyses.
-    "Fetch size": "How many of each branch's newest analyses are fetched.",
-    Server: "The SonarQube server's address: https://sonar.example.com.",
-    "New project": "The key of a project analysing this repository, as its page in SonarQube shows it.",
-    "Project #": "A project this repository's analyses are fetched from.",
+    "Fetch size": "How many of the newest analyses to fetch per branch.",
+    Server: "The Sonar server's address: https://sonar.example.com.",
+    "New project": "The key of this repository's project in Sonar, as its page there shows it.",
+    "Project #": "Analyses are fetched from this project.",
   },
   suggest: {
     ...TOKEN_SETUP.suggest,

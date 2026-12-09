@@ -98,17 +98,15 @@ describe("copySources", () => {
 });
 
 describe("appNameSuggestions", () => {
-  test("the folder's name, then the remote's when it differs", () => {
+  test("the remote's name when it differs from the folder's", () => {
     expect(appNameSuggestions("/code/shop", "git@github.com:acme/shop-web.git")).toEqual([
-      { value: "shop", note: "folder name" },
       { value: "shop-web", note: "name on the remote" },
     ]);
   });
 
-  test("the folder's name once when the remote has the same", () => {
-    expect(appNameSuggestions("C:\\code\\shop", "https://github.com/acme/shop")).toEqual([
-      { value: "shop", note: "folder name" },
-    ]);
+  test("nothing when the remote has the folder's name: that shows without an app name", () => {
+    expect(appNameSuggestions("C:\\code\\shop", "https://github.com/acme/shop")).toEqual([]);
+    expect(appNameSuggestions("/code/shop", "")).toEqual([]);
   });
 
   test("reads the remote's name from each form of address", () => {

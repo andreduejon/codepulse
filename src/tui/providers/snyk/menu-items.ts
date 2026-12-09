@@ -88,6 +88,7 @@ export function buildSnykProviderItems(
 /** Its step in the guided setup: these of its rows. */
 export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
   shows: "vulnerability scans",
+  needs: "a token and the Snyk CLI",
   sections: [
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
     { header: "Branches", rows: ["New branch", "Branch #"], optional: true },
@@ -95,10 +96,10 @@ export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
   ],
   explanations: {
     ...TOKEN_SETUP.explanations,
-    "New branch": "A local branch whose newest commit is scanned when it has no scan yet.",
-    "Branch #": "A branch whose newest commit codepulse scans.",
-    "Cache count": "How many commits' scans stay cached for this repository.",
-    "Stale after": "A scan older than this shows its age as a warning. Vulnerabilities found since aren't in it.",
+    "New branch": "A local branch to scan. Its newest commit is scanned if it has no scan yet.",
+    "Branch #": "codepulse scans the newest commit of this branch.",
+    "Cache count": "Keeps scans for this many commits.",
+    "Stale after": "Scans older than this get a warning. They miss vulnerabilities found since then.",
   },
   suggest: TOKEN_SETUP.suggest,
 };

@@ -71,11 +71,12 @@ export function wrapperCovers(tracked: ReadonlySet<string>, buildFiles: readonly
 
 /**
  * What Snyk needs for this repository, in one order: its CLI, then each tool its projects need, each checked by
- * `check`.
+ * `check`, or looked up by `locate` without running it.
  */
 export function snykRequirements(
   paths: readonly string[],
   check: (tool: SnykTool) => Promise<ToolCheck>,
+  locate?: (tool: SnykTool) => Promise<ToolCheck>,
 ): Requirement[] {
   const projects = snykProjectFiles(paths);
   /** Which of `order` these files are, in that order. */
@@ -93,65 +94,71 @@ export function snykRequirements(
     {
       tool: "snyk",
       label: "Snyk CLI",
+      noun: "the Snyk CLI",
       needed: true,
-      neededFor: "Snyk needs its CLI to scan the repository.",
-      missing: "Without the Snyk CLI, there are no scans. Install the Snyk CLI.",
+      neededFor: "Snyk uses its CLI to scan the repository.",
+      missing: "Scans can't run without it. Install the Snyk CLI.",
     },
     {
       tool: "java",
       label: "Java",
       needed: jvm.length > 0,
-      neededFor: `Snyk needs Java to resolve ${both(jvm)}.`,
-      missing: `Without Java, scans skip ${both(jvm)}. Install a Java Development Kit or set JAVA_HOME.`,
+      neededFor: `Snyk uses Java to read the dependencies in ${both(jvm)}.`,
+      missing: `Scans skip ${both(jvm)}. Install a Java Development Kit or set JAVA_HOME.`,
     },
     {
       tool: "maven",
       label: "Maven",
       needed: maven.length > 0,
-      neededFor: "Snyk needs Maven or mvnw to resolve pom.xml.",
-      missing: "Without Maven, scans skip pom.xml. Install Maven or commit mvnw.",
+      neededFor: "Snyk uses Maven or mvnw to read the dependencies in pom.xml.",
+      missing: "Scans skip pom.xml. Install Maven or commit mvnw.",
     },
     {
       tool: "gradle",
       label: "Gradle",
       needed: gradle.length > 0,
-      neededFor: `Snyk needs Gradle or gradlew to resolve ${both(gradle)}.`,
-      missing: `Without Gradle, scans fail on ${both(gradle)}. Install Gradle or commit gradlew.`,
+      neededFor: `Snyk uses Gradle or gradlew to read the dependencies in ${both(gradle)}.`,
+      missing: `Scans fail on ${both(gradle)}. Install Gradle or commit gradlew.`,
     },
     {
       tool: "bun",
       label: "Bun",
       needed: bun.length > 0,
-      neededFor: "codepulse needs Bun to read bun.lock.",
-      missing: "Without Bun, scans skip bun.lock. Install Bun.",
+      neededFor: "codepulse uses Bun to read bun.lock.",
+      missing: "Scans skip bun.lock. Install Bun.",
     },
     {
       tool: "go",
       label: "Go",
       needed: projects.go.length > 0,
-      neededFor: "Snyk needs Go to resolve go.mod.",
-      missing: "Without Go, scans fail on go.mod. Install Go.",
+      neededFor: "Snyk uses Go to read the dependencies in go.mod.",
+      missing: "Scans fail on go.mod. Install Go.",
     },
     {
       tool: "pnpm",
       label: "pnpm",
       needed: hints,
       oneOf: "override hints",
-      neededFor: "Snyk needs pnpm to look up override hints.",
-      missing: "Without pnpm, there are no override hints. Scans still run. Install pnpm.",
+      neededFor: "Snyk uses pnpm to suggest overrides for vulnerable packages.",
+      missing: "Scans still run, but without override suggestions. Install pnpm.",
     },
     {
       tool: "npm",
       label: "npm",
       needed: hints,
       oneOf: "override hints",
-      neededFor: "Snyk needs npm to look up override hints.",
-      missing: "Without npm, there are no override hints. Scans still run. Install npm.",
+      neededFor: "Snyk uses npm to suggest overrides for vulnerable packages.",
+      missing: "Scans still run, but without override suggestions. Install npm.",
     },
   ];
   return all
     .filter(need => need.needed)
-    .map(({ needed: _, tool, ...need }) => ({ ...need, id: tool, check: () => check(tool) }));
+    .map(({ needed: _, tool, ...need }) => ({
+      ...need,
+      id: tool,
+      check: () => check(tool),
+      ...(locate ? { locate: () => locate(tool) } : {}),
+    }));
 }
 
 /** How each tool prints its version, and the name the row shows before it. */

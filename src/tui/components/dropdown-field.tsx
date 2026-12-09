@@ -7,16 +7,23 @@ import { hoverFill } from "../utils/hover-fill";
 import { truncateCells } from "../utils/terminal-text";
 import { anchorOf, type TooltipAnchor, TooltipBox } from "./tooltip";
 
-/** A value cut to its room: an address keeps its end (the job, the project), anything else its start. */
-const cutValue = (value: string, width: number) =>
-  value.includes("://") && value.length > width ? `…${value.slice(-(width - 1))}` : truncateCells(value, width);
+/**
+ * A value cut to its room: an address too long goes without its scheme, then keeps its end (the job, the project),
+ * anything else its start. The setup's Summary cuts its values the same.
+ */
+export function cutValue(value: string, width: number): string {
+  if (!value.includes("://")) return truncateCells(value, width);
+  const shown = value.length > width ? value.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "") : value;
+  return shown.length > width ? `…${shown.slice(-(width - 1))}` : shown;
+}
 
 /** A note shorter than this isn't drawn: a scrap of names says nothing. */
 const MIN_NOTE = 4;
 
 /**
  * A value and its note in the list's room: both whole where they fit, a column of two between them. Otherwise the note
- * takes at most half the room (less where the value leaves more), the value the rest, each cut as it is cut.
+ * takes what the value leaves, at least half the room when the value is longer, the value the rest, each cut as it is
+ * cut.
  */
 function noteRooms(value: string, note: string | undefined, room: number): { value: number; note: number } {
   if (!note) return { value: room, note: 0 };
@@ -72,28 +79,38 @@ export interface DropdownFieldProps {
 }
 
 /**
- * A row's value being edited: `[input][ ▾ ]`, the ▾ only when there are values to pick from. Both take the edited row's
+ * A row's value being edited: `[input][ ▾ ]`, the ▾ only when there are values to pick from (what was typed matching
+ * one). Both take the edited row's
  * colour, as the Menu's input does: only the arrow stands out, in the accent while the list is open. It opens with the list closed. ↓ or a click on ▾
  * opens it, all of it, under each group's muted header, each value with its note muted after it, and typing narrows it to what holds the typed text. ↑/↓ choose in it, Enter
  * takes the chosen one, or what was typed when none is chosen, and Esc closes the list, then leaves the field as it
- * was. Nothing is chosen by itself. It has the keys while it is open: what isn't its own (a letter) reaches the input.
+ * was. Opening, the list chooses the value the field holds, else its first: typing since chooses none. It has the keys while it is open: what isn't its own (a letter) reaches the input.
  */
 export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const t = useT();
   /** Where the field is on the screen, once laid out (its size set): the list hangs under it. */
   const [anchor, setAnchor] = createSignal<TooltipAnchor | null>(null);
   const [value, setValue] = createSignal(untrack(() => props.initial));
+  /** Values to pick from at all: the ▾'s room is kept for them, so typing never moves the field. */
   const hasList = () => props.suggestions.length > 0;
+  /** What the field held: all of it. Typed since: what holds it. */
+  const items = createMemo(() => matchingSuggestions(props.suggestions, value() === props.initial ? "" : value()));
+  /** Something to pick now: the ▾ shows, as the footer's `↓ open list` does, only then. */
+  const listable = () => items().length > 0;
+  /** Opening, the value it holds where the list has it, else the first: Enter takes it at once. */
+  const firstChoice = () =>
+    Math.max(
+      0,
+      items().findIndex(item => item.value === value()),
+    );
   const [open, setOpen] = createSignal(untrack(() => props.listFirst === true && props.suggestions.length > 0));
   /** Open with values to show: typing that narrows it to none closes what shows, not what was asked for. */
   const shown = () => open() && items().length > 0;
-  const [chosen, setChosen] = createSignal(-1);
+  const [chosen, setChosen] = createSignal(untrack(() => (props.listFirst === true ? firstChoice() : -1)));
   const [badgeHovered, setBadgeHovered] = createSignal(false);
   const [hovered, setHovered] = createSignal<number | null>(null);
 
-  /** What the field held: all of it. Typed since: what holds it. */
-  const items = createMemo(() => matchingSuggestions(props.suggestions, value() === props.initial ? "" : value()));
-  /** The chosen one, kept inside the list as it narrows. -1: none, Enter takes what was typed. */
+  /** The chosen one, kept inside the list as it narrows. -1: none (typed since it opened), Enter takes what was typed. */
   const index = () => Math.min(chosen(), items().length - 1);
   /** The list's lines: each group's muted header (this repository's group, Others) before its first value. */
   const lines = createMemo(() =>
@@ -140,17 +157,13 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const fieldInner = () => Math.max(1, props.width + (props.listOverhang ?? 0) - 4);
   /**
    * The list's content: as wide as the field, wider only as its longest value, header or `↑↓ more` needs, up to its
-   * room. Measured on all it offers, so narrowing it by typing doesn't change it.
+   * room. A note never widens it (over the row's label): it takes what its value leaves. Measured on all it offers, so
+   * narrowing it by typing doesn't change it.
    */
   const inner = createMemo(() => {
     const longest = Math.max(
       MORE_WIDTH,
-      ...props.suggestions.map(suggestion =>
-        Math.max(
-          suggestion.value.length + (suggestion.note ? 2 + suggestion.note.length : 0),
-          suggestion.group?.length ?? 0,
-        ),
-      ),
+      ...props.suggestions.map(suggestion => Math.max(suggestion.value.length, suggestion.group?.length ?? 0)),
     );
     return Math.max(fieldInner(), Math.min(longest, props.listRoom ?? fieldInner()));
   });
@@ -158,9 +171,11 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   createEffect(() => props.onListChange?.(shown()));
 
   const setOpenList = (next: boolean) => {
-    setChosen(-1);
+    const opening = next && listable();
     setView(0);
-    setOpen(next && hasList());
+    setOpen(opening);
+    setChosen(opening ? firstChoice() : -1);
+    if (opening) follow();
   };
   const pick = (picked: string) => {
     setValue(picked);
@@ -217,7 +232,8 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             maxLength={props.maxLength}
             onInput={next => {
               setValue(next);
-              setChosen(-1);
+              // What was typed is what Enter takes, but in a list it takes only from (Copy from): its first match.
+              setChosen(props.listFirst ? 0 : -1);
               setView(0);
               props.onInput?.(next);
             }}
@@ -235,11 +251,13 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
           <box
             width={DROPDOWN_BADGE_WIDTH}
             flexShrink={0}
-            backgroundColor={badgeHovered() ? hoverFill(t().backgroundElementActive, t()) : t().backgroundElementActive}
+            backgroundColor={
+              badgeHovered() && listable() ? hoverFill(t().backgroundElementActive, t()) : t().backgroundElementActive
+            }
             onMouseOver={() => setBadgeHovered(true)}
             onMouseOut={() => setBadgeHovered(false)}
             onMouseDown={(event: MouseEvent) => {
-              if (event.button !== MouseButton.LEFT) return;
+              if (event.button !== MouseButton.LEFT || !listable()) return;
               event.preventDefault();
               event.stopPropagation();
               setOpenList(!shown());
@@ -250,7 +268,8 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
               wrapMode="none"
               fg={shown() ? t().accent : badgeHovered() ? t().foreground : t().foregroundMuted}
             >
-              {shown() ? " ▴ " : " ▾ "}
+              {/* Nothing typed matches: no arrow, its room kept. */}
+              {shown() ? " ▴ " : listable() ? " ▾ " : "   "}
             </text>
           </box>
         </Show>

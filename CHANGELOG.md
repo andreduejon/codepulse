@@ -37,37 +37,46 @@ All notable changes to this project will be documented in this file.
   mouse.
 - A guided setup opens on a repository codepulse has no settings for, in
   place of the welcome card. Drawn as the project list is, its steps follow
-  the Menu: **Welcome** says in a few words what codepulse does, that its
-  providers each have a step, and that every step can be skipped. Its banner
+  the Menu: **Welcome** says in a few words what codepulse does, names its
+  providers, each with a step, and says that every step can be skipped. Its banner
   greets a repository new to codepulse until **Copy from** opens, offered
   when another repository has settings (its group, or none, theme,
   preferences, Dashboard and each provider's settings, never its app name or
-  its jobs, namespaces, projects and branches). It copies once per pick: the
-  same repository again keeps what was changed since, and Enter with nothing
-  chosen closes it. After a pick the banner says what it copied from.
+  its jobs, namespaces, projects and branches, nor a group typed when it has
+  none). It copies once per pick: the same repository again keeps what was
+  changed since. After a pick the banner says what it copied from.
   **Repository** shows the remote and the folder (Enter copies
   them, as in the Menu) and sets the group and app name, opening on the
   group, **Theme** shows
   each colour theme as the cursor reaches it, the **Dashboard** and each
   provider have a step with their rows of Menu → Providers, Enabled first
-  (saying what the provider brings) and the rest while on, what it needs
+  (saying what the provider brings, and under it while off what it needs:
+  a username, a token and a job) and the rest while on, what it needs
   first: the Dashboard's time window, and
   a provider's sign-in (its token from a variable or a command, Jenkins'
   username), its server, cache count, fetch size and refresh, and its jobs,
   namespaces, projects or branches (New job shows ✗ while a provider needs
-  one and has none, and stays open after an entry for the next, Esc or Enter
-  on it empty closing it), then what it keeps and fetches (GitHub's Allow host only where it can
-  change, on a GitHub Enterprise server), and **Preferences** sets the view
+  one and has none, and stays open after an entry for the next: Esc adds
+  what it holds and closes it, Enter on it empty closes it), then what it keeps and fetches (GitHub's Allow host only where it can
+  change, on a GitHub Enterprise server), then under Requirements what it
+  needs on this machine, as Menu → Providers lists it (the Snyk CLI and what
+  the repository's projects need, a token command's program), each ✓ or ✗
+  with what it is for or how to get it. They are only looked up (on PATH, a
+  wrapper committed), never run, so a broken install shows only in the Menu.
+  **Preferences** sets the view
   to start in (from the views
   turned on), the page size, the refresh and fetch intervals and the
   tooltips. The banner above explains the selected row. Enter edits a value,
   with a ▾ list of what other repositories use, each noting them muted after
-  it (their groups, usernames,
+  it, the note never widening the list (their groups, usernames,
   servers, token commands, and their jobs, namespaces and projects for a new
   one, those already listed left out), as wide as the field unless a value
   needs more (then up to the row's width), what this repository's group uses
   first under a muted header with its name, then Others (no headers with one
-  group alone), narrowed by typing. ↑/↓ and the wheel scroll a list longer
+  group alone), the remote's name for the app name when it differs from the
+  folder's. It opens on the value the field holds, else its first, so Enter
+  takes it, and typing narrows it (the ▾ goes while nothing matches). An
+  address too long goes without its scheme first. ↑/↓ and the wheel scroll a list longer
   than seven lines, and a list with no room below its field inside the card
   opens above it. Copy from lists the repositories under their groups'
   names, a name two share with as much of each folder as tells them apart.
@@ -88,18 +97,22 @@ All notable changes to this project will be documented in this file.
   they scroll between an arrow at each end, a badge at a time: the band
   starts on a badge, keeps the steps before and after the current one in
   view, and a badge at its right edge is cut there with `…` (its tooltip
-  names it whole), or left out with less than three letters showing. Only
-  its ✗ past the edge, the name shows whole:
+  names it whole), as far as one letter (`S…`), or `…` alone, or empty in
+  a single column. Only
+  its ✗ past the edge, the name shows whole, its tooltip with the ✗:
   ◂ and ▸ go to the previous and next step, as ←/→, and name the badges hidden on their side under
-  the mouse, again after a click. The arrow with no step beyond it is muted.
+  the mouse, again after a click (above the band on the Summary). The arrow with no step beyond it is muted.
   The ▾ after a field lightens under the mouse. Nothing is written,
   run or fetched before Enter on the **Summary** step. It lists what a
-  provider turned on still needs (A username and a job), and the banner
-  says a provider under it shows nothing until it has what is listed, then
-  every change as Save writes it, in the steps' order, each job, namespace
-  or project added or forgotten, and a provider's rows marked (off) when it
-  stays off (copied from another repository). With nothing changed on a first run, it says Enter saves the
-  defaults. A settings file that can't be written keeps the setup open, and
+  provider turned on still needs (A username and a job, then the tools it
+  lacks: A token, Java and Maven), and the banner
+  says Enter saves anyway and a provider shows nothing until it has it, then
+  every change as Save writes it, under its step's name in the steps' order
+  (a provider's with `stays off` when it does, copied from another
+  repository), its arrow in one column with every other's, the new value
+  whole before the one it replaces, and each job, namespace or project
+  added or removed (`Job added`). With nothing changed it says None, and on
+  a first run that Enter saves the defaults. A settings file that can't be written keeps the setup open, and
   a terminal too small for a moment keeps what it holds. Esc goes back to
   the app, in its own theme, without writing anything, so on a repository
   without settings the setup opens again next time. q quits, as from the
@@ -131,6 +144,12 @@ All notable changes to this project will be documented in this file.
   any is hidden, the one with none beyond it muted, each lighter under the
   mouse. Its tooltip names the hidden projects, and after a click names those
   still hidden.
+- The Menu's and the setup's explanations are shorter and plainer, each
+  saying what a setting does (Fetch size "Fetches analyses for this many of
+  the newest commits", a provider's Enabled "Shows Sonar analyses next to
+  each commit"). Snyk's requirements say what each tool reads, and what a
+  scan skips without it. A job, namespace, project or branch in the Menu
+  says `f remove`, where it said `f forget`.
 
 ### Fixed
 

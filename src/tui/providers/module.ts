@@ -30,8 +30,10 @@ import type { TokenChecks } from "./shared/menu-rows";
  * builds them with `menuItems` on a draft of its settings, so they read and change as the Menu's do.
  */
 export interface ProviderSetup<Settings extends SettingsSection> {
-  /** What it shows beside each commit (workflow runs, builds): its Enabled says it. */
+  /** What it shows next to each commit (workflow runs, builds): its Enabled says it. */
   shows: string;
+  /** What it needs before it shows anything (`a username, a token and a job`): its step says it while it is off. */
+  needs?: string;
   /**
    * The rows its step shows, a section at a time, what it needs first (signing in, its server, its list), each section's
    * rows in the Menu's order. A header names its rows' list in the Summary's changes (Jobs). A list's `New …` row names

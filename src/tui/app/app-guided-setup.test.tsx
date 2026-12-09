@@ -52,7 +52,7 @@ async function launch(written = true) {
       { width: 100, height: 40, kittyKeyboard: true, useMouse: true },
     );
     // It opens on Welcome: General, the repository's rows, is the next step.
-    await waitForFrame(setup, "what is related to each commit");
+    await waitForFrame(setup, "codepulse shows the builds");
     setup.mockInput.pressTab();
     await waitForFrame(setup, "App name");
     return { setup, spies, dispose };

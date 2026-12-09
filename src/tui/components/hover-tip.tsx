@@ -21,7 +21,7 @@ import { anchorOf, type MarkedPart, newTooltipClock, TextTooltip, type TooltipAn
 export type { MarkedPart } from "./tooltip";
 export type HoverTipContent = (
   | { text: string; marked?: MarkedPart }
-  | { badges: readonly TipBadge[]; room?: number }
+  | { badges: readonly TipBadge[]; room?: number; above?: boolean }
   | { titled: readonly TitledBadge[] }
 ) & { hint?: string };
 
@@ -90,6 +90,7 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
           badges: current.content.badges,
           room: current.content.room,
           hint: current.content.hint,
+          above: current.content.above,
         }
       : null;
   };
@@ -161,13 +162,21 @@ export function useBadgeTip(): (
   badges: () => readonly TipBadge[],
   room?: () => number,
   hint?: () => string | null,
+  above?: () => boolean,
 ) => (target: Renderable | null) => void {
   const hoverTip = useHoverTip();
-  return (badges, room, hint) => target => {
+  return (badges, room, hint, above) => target => {
     const said = hint?.();
     hoverTip(
       target,
-      target ? { badges: badges(), ...(room ? { room: room() } : {}), ...(said ? { hint: said } : {}) } : null,
+      target
+        ? {
+            badges: badges(),
+            ...(room ? { room: room() } : {}),
+            ...(said ? { hint: said } : {}),
+            ...(above?.() ? { above: true } : {}),
+          }
+        : null,
     );
   };
 }
