@@ -223,7 +223,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highl     →  or  l                    Focus details (wide layout)
     │ │ │ │ │
     │ │ │ █ │                   52defc5  feat(search): rank
-                                                                 codepulse v0.23.0                          ←/→ switch tab · ↑/↓ scroll
+                                                                 codepulse v0.24.0                          ←/→ switch tab · ↑/↓ scroll
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │

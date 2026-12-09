@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-09
+
 ### Added
 
 - `/` on the Dashboard filters its events: only those with every word of the
