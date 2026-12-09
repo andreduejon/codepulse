@@ -1,11 +1,12 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { type KeyEvent, RGBA } from "@opentui/core";
+import type { KeyEvent } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
+import { makeNavRef } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
+import { rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
 import { eventually, pause, settle, waitForFrame } from "../../../testing/wait";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
-import type { DetailNavRef } from "../../components/detail-types";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import {
@@ -19,7 +20,7 @@ const date = "2026-01-01T00:00:00Z";
 const RUN_URL = "https://github.com/o/r/actions/runs/1";
 const JOB_URL = "https://github.com/o/r/actions/runs/1/job/2";
 
-const run = (status: string, conclusion: string | null, updatedAt: string): ProviderTreeRun<null> => ({
+const run = (status: string, conclusion: string | null, updatedAt = date): ProviderTreeRun<null> => ({
   id: "run-1",
   label: "CI",
   status,
@@ -38,54 +39,59 @@ const job = (status: string, conclusion: string | null, stepStatus: string): Pro
   completedAt: status === "completed" ? date : null,
   url: JOB_URL,
   steps: [
-    {
-      id: "step-1",
-      name: "compile",
-      status: stepStatus,
-      conclusion: stepStatus === "completed" ? "success" : null,
-    },
+    { id: "step-1", name: "compile", status: stepStatus, conclusion: stepStatus === "completed" ? "success" : null },
   ],
   raw: null,
 });
 
+const attemptJob = (id: string, name: string, attempt: number, conclusion: string) => ({
+  ...job("completed", conclusion, "completed"),
+  id,
+  name,
+  attempt,
+});
+
 async function renderTree(
   options: {
+    runs?: ProviderTreeRun<null>[];
+    jobs?: ProviderTreeJob<null>[];
+    fetchJobs?: (run: ProviderTreeRun<null>) => Promise<{ jobs: ProviderTreeJob<null>[]; error: string | null }>;
     onOpenNote?: (note: ProviderTreeNote) => void;
+    onReloadCommit?: (() => Promise<void>) | null;
     memory?: DetailMemory;
-    /** Jenkins's word for a cancelled run. */
     cancelled?: "cancelled" | "aborted";
-    /** Mouse movement on, for tooltips. */
     mouse?: boolean;
+    focused?: boolean;
+    width?: number;
+    boxWidth?: number;
+    height?: number;
+    openFailedRun?: boolean;
+    targetRunId?: string;
+    targetColor?: string;
+    skipSettle?: boolean;
   } = {},
 ) {
-  const [runs, setRuns] = createSignal([run("in_progress", null, "2026-01-01T00:01:00Z")]);
+  const [runs, setRuns] = createSignal(options.runs ?? [run("in_progress", null, "2026-01-01T00:01:00Z")]);
   const [cursor, setCursor] = createSignal(0);
-  /** Off and on again: what a tab switch or a switch between the two layouts does to the tree. */
+  const [focused, setFocused] = createSignal(options.focused ?? true);
   const [mounted, setMounted] = createSignal(true);
   const [dataKey, setDataKey] = createSignal("sha");
-  let jobs = [job("in_progress", null, "in_progress")];
-  const fetchJobs = mock(async () => ({ jobs, error: null }));
+  let jobs = options.jobs ?? [job("in_progress", null, "in_progress")];
+  const fetchJobs = mock(options.fetchJobs ?? (async () => ({ jobs, error: null })));
   const reload = mock(async () => {});
   const shortcut = mock((_shortcut: { key: string; desc: string } | null) => {});
-  const navRef: DetailNavRef = {
-    itemCount: 0,
-    itemRefs: [],
-    activateCurrentItem: () => false,
-    lastJumpFrom: null,
-    pendingJumpDirection: null,
-    scrollToFile: () => {},
-  };
+  const navRef = makeNavRef();
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
         <HoverTipHost>
-          <box width={70} flexDirection="column">
+          <box width={options.boxWidth ?? 70} flexDirection="column">
             <Show when={mounted()}>
               <ProviderRunTree
                 runs={runs()}
                 navRef={navRef}
                 detailCursorIndex={cursor}
-                detailFocused={() => true}
+                detailFocused={focused}
                 setDetailCursorAction={() => {}}
                 setDetailCursorIndex={setCursor}
                 setDetailCursorShortcut={shortcut}
@@ -94,65 +100,68 @@ async function renderTree(
                 dataKey={dataKey()}
                 memory={options.memory}
                 summaryLabel="total workflow runs"
-                onReloadCommit={reload}
+                onReloadCommit={options.onReloadCommit === null ? undefined : (options.onReloadCommit ?? reload)}
                 onOpenNote={options.onOpenNote}
                 noteAction="view in log"
                 cancelled={options.cancelled}
+                openFailedRun={options.openFailedRun}
+                targetRunId={options.targetRunId}
+                targetColor={options.targetColor}
               />
             </Show>
           </box>
         </HoverTipHost>
       </ThemeContext.Provider>
     ),
-    { width: 80, height: 20, ...(options.mouse ? { useMouse: true, enableMouseMovement: true } : {}) },
+    {
+      width: options.width ?? 80,
+      height: options.height ?? 20,
+      ...(options.mouse ? { useMouse: true, enableMouseMovement: true } : {}),
+    },
   );
-  await settle(setup);
+  if (!options.skipSettle) await settle(setup);
+  const s = screenHelpers(setup);
+  const press = (name: string) => navRef.handleKey?.({ name, ctrl: false, meta: false } as KeyEvent) ?? false;
   return {
     ...setup,
+    ...s,
     navRef,
     fetchJobs,
     reload,
     shortcut,
-    setRuns,
+    cursor,
     setCursor,
+    setFocused,
+    setRuns,
     setMounted,
     setDataKey,
+    press,
     settle: () => settle(setup),
-    setJobs: (next: ProviderTreeJob<null>[]) => {
-      jobs = next;
-    },
+    setJobs: (next: ProviderTreeJob<null>[]) => (jobs = next),
   };
 }
 
 test("Reload commit refreshes the jobs and steps of an expanded run that was still running", async () => {
-  const t = await renderTree();
-  try {
+  await withSetup(await renderTree(), async t => {
     t.setCursor(1);
     t.navRef.activateCurrentItem();
     await t.settle();
     expect(t.fetchJobs).toHaveBeenCalledTimes(1);
-    expect(t.captureCharFrame()).toContain("compile");
+    expect(t.frame()).toContain("compile");
     t.setJobs([job("completed", "success", "completed")]);
     t.setCursor(0);
     t.navRef.activateCurrentItem();
     await t.settle();
     expect(t.reload).toHaveBeenCalledTimes(1);
     expect(t.fetchJobs).toHaveBeenCalledTimes(2);
-    // The job passed now: one row, its steps folded away.
-    expect(t.captureCharFrame()).not.toContain("compile");
-    const childRows = t
-      .captureCharFrame()
-      .split("\n")
-      .filter(line => line.includes("build"));
+    expect(t.frame()).not.toContain("compile");
+    const childRows = t.rows().filter(line => line.includes("build"));
     expect(childRows).toHaveLength(1);
     expect(childRows[0]).toContain("✓");
-  } finally {
-    await t.dispose();
-  }
+  });
 });
 
 test("rows give names and marks only; a passed job is one row, a failed or running one lists its steps", async () => {
-  const t = await renderTree();
   const step = (id: string, name: string, conclusion: string, completedAt = "2026-01-01T00:01:30Z") => ({
     id,
     name,
@@ -161,7 +170,7 @@ test("rows give names and marks only; a passed job is one row, a failed or runni
     startedAt: date,
     completedAt,
   });
-  try {
+  await withSetup(await renderTree(), async t => {
     t.setJobs([
       {
         ...job("completed", "success", "completed"),
@@ -185,148 +194,124 @@ test("rows give names and marks only; a passed job is one row, a failed or runni
     t.setCursor(1);
     t.navRef.activateCurrentItem();
     await t.settle();
-    const frame = t.captureCharFrame();
-    const row = (text: string) => frame.split("\n").find(line => line.includes(text)) ?? "";
-    // No step counts and no times: they are in the log viewer.
-    expect(frame).not.toMatch(/\d+ steps?\b|\b\d+s\b|\b\d+m \d+s\b|~/);
-    expect(row("CI #7")).toMatch(/✗\s*$/);
-    expect(row("build")).toMatch(/├─ build\s+✓\s*$/);
-    expect(frame).not.toContain("compile");
-    expect(row("test")).toMatch(/└─ test\s+✗\s*$/);
-    expect(row("Run tests")).toMatch(/├─ Run tests\s+✗\s*$/);
-    expect(row("Upload coverage")).toMatch(/├─ Upload coverage\s+–\s*$/);
-    expect(row("Annotations")).toMatch(/└─ Annotations\s*$/);
-  } finally {
-    await t.dispose();
-  }
+    expect(t.frame()).not.toMatch(/\d+ steps?\b|\b\d+s\b|\b\d+m \d+s\b|~/);
+    expect(t.line("CI #7")).toMatch(/✗\s*$/);
+    expect(t.line("build")).toMatch(/├─ build\s+✓\s*$/);
+    expect(t.frame()).not.toContain("compile");
+    expect(t.line("test")).toMatch(/└─ test\s+✗\s*$/);
+    expect(t.line("Run tests")).toMatch(/├─ Run tests\s+✗\s*$/);
+    expect(t.line("Upload coverage")).toMatch(/├─ Upload coverage\s+–\s*$/);
+    expect(t.line("Annotations")).toMatch(/└─ Annotations\s*$/);
+  });
 });
 
 test("o opens the selected run or job page, and the footer offers it only on rows that have one", async () => {
   const openUrl = spyOn(browser, "openUrl").mockImplementation(() => {});
-  const t = await renderTree();
-  const press = (name: string) => t.navRef.handleKey?.({ name, ctrl: false, meta: false } as KeyEvent) ?? false;
   try {
-    expect(t.shortcut).toHaveBeenLastCalledWith(null);
-    expect(press("o")).toBe(false);
-    t.setCursor(1);
-    await t.settle();
-    expect(t.shortcut).toHaveBeenLastCalledWith({ key: "o", desc: "open" });
-    expect(press("o")).toBe(true);
-    expect(openUrl).toHaveBeenLastCalledWith(RUN_URL);
-    t.navRef.activateCurrentItem();
-    await t.settle();
-    t.setCursor(2);
-    await t.settle();
-    expect(press("o")).toBe(true);
-    expect(openUrl).toHaveBeenLastCalledWith(JOB_URL);
-    t.setRuns([{ ...run("completed", "success", "2026-01-01T00:05:00Z"), url: undefined }]);
-    t.setCursor(1);
-    await t.settle();
-    expect(t.shortcut).toHaveBeenLastCalledWith(null);
-    expect(press("o")).toBe(false);
-    expect(openUrl).toHaveBeenCalledTimes(2);
+    await withSetup(await renderTree(), async t => {
+      expect(t.shortcut).toHaveBeenLastCalledWith(null);
+      expect(t.press("o")).toBe(false);
+      t.setCursor(1);
+      await t.settle();
+      expect(t.shortcut).toHaveBeenLastCalledWith({ key: "o", desc: "open" });
+      expect(t.press("o")).toBe(true);
+      expect(openUrl).toHaveBeenLastCalledWith(RUN_URL);
+      t.navRef.activateCurrentItem();
+      await t.settle();
+      t.setCursor(2);
+      await t.settle();
+      expect(t.press("o")).toBe(true);
+      expect(openUrl).toHaveBeenLastCalledWith(JOB_URL);
+      t.setRuns([{ ...run("completed", "success", "2026-01-01T00:05:00Z"), url: undefined }]);
+      t.setCursor(1);
+      await t.settle();
+      expect(t.shortcut).toHaveBeenLastCalledWith(null);
+      expect(t.press("o")).toBe(false);
+      expect(openUrl).toHaveBeenCalledTimes(2);
+    });
   } finally {
     openUrl.mockRestore();
-    await t.dispose();
   }
 });
 
 test("a job's notes follow its steps under their label; Enter opens one and o opens its page", async () => {
   const openUrl = spyOn(browser, "openUrl").mockImplementation(() => {});
   const opened = mock((_note: ProviderTreeNote) => {});
-  const t = await renderTree({ onOpenNote: opened });
-  const press = (name: string) => t.navRef.handleKey?.({ name, ctrl: false, meta: false } as KeyEvent) ?? false;
   try {
-    t.setJobs([
-      {
-        ...job("completed", "failure", "completed"),
-        notesLabel: "Annotations",
-        notes: [
-          { id: "a1", mark: "fail", text: "src/auth.test.ts:42  Expected 200, received 401" },
-          { id: "a2", mark: "warning", text: "src/api.ts:17  'token' is deprecated", url: "https://example.com/a2" },
-        ],
-      },
-    ]);
-    t.setRuns([run("completed", "failure", "2026-01-01T00:05:00Z")]);
-    t.setCursor(1);
-    await t.settle();
-    t.navRef.activateCurrentItem();
-    await t.settle();
-    const rows = t.captureCharFrame().split("\n");
-    const at = (text: string) => rows.findIndex(row => row.includes(text));
-    expect(at("compile")).toBeLessThan(at("Annotations"));
-    expect(rows[at("compile")]).toContain("├─ compile");
-    expect(rows[at("Annotations")]).toMatch(/└─ Annotations\s*$/);
-    expect(rows[at("Expected 200")]).toContain("├─ ✗ src/auth.test.ts:42  Expected 200, received 401");
-    expect(rows[at("deprecated")]).toContain("└─ ! src/api.ts:17");
-    // Reload, run, job, then the two notes.
-    t.setCursor(3);
-    await t.settle();
-    t.navRef.activateCurrentItem();
-    expect(opened.mock.calls.at(-1)?.[0]).toMatchObject({ id: "a1" });
-    expect(press("o")).toBe(true);
-    expect(openUrl).toHaveBeenLastCalledWith(JOB_URL);
-    t.setCursor(4);
-    await t.settle();
-    expect(press("o")).toBe(true);
-    expect(openUrl).toHaveBeenLastCalledWith("https://example.com/a2");
+    await withSetup(await renderTree({ onOpenNote: opened }), async t => {
+      t.setJobs([
+        {
+          ...job("completed", "failure", "completed"),
+          notesLabel: "Annotations",
+          notes: [
+            { id: "a1", mark: "fail", text: "src/auth.test.ts:42  Expected 200, received 401" },
+            { id: "a2", mark: "warning", text: "src/api.ts:17  'token' is deprecated", url: "https://example.com/a2" },
+          ],
+        },
+      ]);
+      t.setRuns([run("completed", "failure", "2026-01-01T00:05:00Z")]);
+      t.setCursor(1);
+      await t.settle();
+      t.navRef.activateCurrentItem();
+      await t.settle();
+      expect(t.lineIndex("compile")).toBeLessThan(t.lineIndex("Annotations"));
+      expect(t.line("compile")).toContain("├─ compile");
+      expect(t.line("Annotations")).toMatch(/└─ Annotations\s*$/);
+      expect(t.line("Expected 200")).toContain("├─ ✗ src/auth.test.ts:42  Expected 200, received 401");
+      expect(t.line("deprecated")).toContain("└─ ! src/api.ts:17");
+      t.setCursor(3);
+      await t.settle();
+      t.navRef.activateCurrentItem();
+      expect(opened.mock.calls.at(-1)?.[0]).toMatchObject({ id: "a1" });
+      expect(t.press("o")).toBe(true);
+      expect(openUrl).toHaveBeenLastCalledWith(JOB_URL);
+      t.setCursor(4);
+      await t.settle();
+      expect(t.press("o")).toBe(true);
+      expect(openUrl).toHaveBeenLastCalledWith("https://example.com/a2");
+    });
   } finally {
     openUrl.mockRestore();
-    await t.dispose();
   }
 });
 
 test("a re-run shows its latest attempt's jobs; earlier attempts fold into rows at the end", async () => {
   const openUrl = spyOn(browser, "openUrl").mockImplementation(() => {});
-  const t = await renderTree();
-  const press = (name: string) => t.navRef.handleKey?.({ name, ctrl: false, meta: false } as KeyEvent) ?? false;
-  const attemptJob = (id: string, name: string, attempt: number, conclusion: string) => ({
-    ...job("completed", conclusion, "completed"),
-    id,
-    name,
-    attempt,
-  });
   try {
-    t.setJobs([
-      attemptJob("j1", "lint", 1, "success"),
-      attemptJob("j2", "test-first", 1, "failure"),
-      attemptJob("j3", "lint", 2, "success"),
-      attemptJob("j4", "test-again", 2, "success"),
-    ]);
-    t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
-    t.setCursor(1);
-    await t.settle();
-    t.navRef.activateCurrentItem();
-    await t.settle();
-    let rows = t.captureCharFrame().split("\n");
-    expect(rows.find(row => row.includes("CI #7"))).toContain("CI #7  attempt 2");
-    expect(rows.some(row => row.includes("test-again"))).toBe(true);
-    expect(rows.some(row => row.includes("test-first"))).toBe(false);
-    const attemptRow = rows.find(row => row.includes("attempt 1")) ?? "";
-    expect(attemptRow).toMatch(/└─ ▸ attempt 1/);
-    expect(attemptRow).toContain("✗");
-    // Reload, run, two jobs, then the attempt row.
-    t.setCursor(4);
-    await t.settle();
-    expect(press("o")).toBe(true);
-    expect(openUrl).toHaveBeenLastCalledWith(`${RUN_URL}/attempts/1`);
-    t.navRef.activateCurrentItem();
-    await t.settle();
-    rows = t.captureCharFrame().split("\n");
-    expect(rows.find(row => row.includes("attempt 1"))).toMatch(/└─ ▾ attempt 1/);
-    expect(rows.find(row => row.includes("test-first"))).toMatch(/ {6}└─ test-first/);
-    expect(rows.findIndex(row => row.includes("test-again"))).toBeLessThan(
-      rows.findIndex(row => row.includes("attempt 1")),
-    );
+    await withSetup(await renderTree(), async t => {
+      t.setJobs([
+        attemptJob("j1", "lint", 1, "success"),
+        attemptJob("j2", "test-first", 1, "failure"),
+        attemptJob("j3", "lint", 2, "success"),
+        attemptJob("j4", "test-again", 2, "success"),
+      ]);
+      t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
+      t.setCursor(1);
+      await t.settle();
+      t.navRef.activateCurrentItem();
+      await t.settle();
+      expect(t.line("CI #7")).toContain("CI #7  attempt 2");
+      expect(t.frame()).toContain("test-again");
+      expect(t.frame()).not.toContain("test-first");
+      expect(t.line("attempt 1")).toMatch(/└─ ▸ attempt 1/);
+      expect(t.line("attempt 1")).toContain("✗");
+      t.setCursor(4);
+      await t.settle();
+      expect(t.press("o")).toBe(true);
+      expect(openUrl).toHaveBeenLastCalledWith(`${RUN_URL}/attempts/1`);
+      t.navRef.activateCurrentItem();
+      await t.settle();
+      expect(t.line("attempt 1")).toMatch(/└─ ▾ attempt 1/);
+      expect(t.line("test-first")).toMatch(/ {6}└─ test-first/);
+      expect(t.lineIndex("test-again")).toBeLessThan(t.lineIndex("attempt 1"));
+    });
   } finally {
     openUrl.mockRestore();
-    await t.dispose();
   }
 });
 
 test("an expanded run whose status changes on auto refresh reloads its jobs", async () => {
-  const t = await renderTree();
-  try {
+  await withSetup(await renderTree(), async t => {
     t.setCursor(1);
     t.navRef.activateCurrentItem();
     await t.settle();
@@ -335,16 +320,12 @@ test("an expanded run whose status changes on auto refresh reloads its jobs", as
     t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
     await t.settle();
     expect(t.fetchJobs).toHaveBeenCalledTimes(2);
-    expect(t.captureCharFrame()).not.toContain("●");
-  } finally {
-    await t.dispose();
-  }
+    expect(t.frame()).not.toContain("●");
+  });
 });
 
 test("an expanded run still running reloads its jobs on every auto refresh, also when nothing about it changed", async () => {
-  // Jenkins: a running build's end is its start (its duration is 0 until it ends), so its status line stays the same.
-  const t = await renderTree();
-  try {
+  await withSetup(await renderTree(), async t => {
     t.setCursor(1);
     t.navRef.activateCurrentItem();
     await t.settle();
@@ -352,7 +333,6 @@ test("an expanded run still running reloads its jobs on every auto refresh, also
     t.setRuns([run("in_progress", null, "2026-01-01T00:01:00Z")]);
     await t.settle();
     expect(t.fetchJobs).toHaveBeenCalledTimes(2);
-    // A finished run whose jobs are final is not read again.
     t.setJobs([job("completed", "success", "completed")]);
     t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
     await t.settle();
@@ -360,211 +340,118 @@ test("an expanded run still running reloads its jobs on every auto refresh, also
     t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
     await t.settle();
     expect(t.fetchJobs).toHaveBeenCalledTimes(3);
-  } finally {
-    await t.dispose();
-  }
+  });
 });
 
 test("failure first: focusing the tab opens the first failed run with the cursor on its failed job", async () => {
-  const [runs] = createSignal([
-    { ...run("completed", "success", "2026-01-01T00:01:00Z"), id: "ok", label: "Lint" },
-    { ...run("completed", "failure", "2026-01-01T00:02:00Z"), id: "bad", label: "Tests" },
-  ]);
-  const [cursor, setCursor] = createSignal(0);
-  const [focused, setFocused] = createSignal(false);
-  const fetchJobs = mock(async (_run: ProviderTreeRun<null>) => ({
-    jobs: [
-      { ...job("completed", "success", "completed"), id: "unit", name: "unit" },
-      { ...job("completed", "failure", "completed"), id: "e2e", name: "e2e" },
-    ],
-    error: null,
-  }));
-  const navRef: DetailNavRef = {
-    itemCount: 0,
-    itemRefs: [],
-    activateCurrentItem: () => false,
-    lastJumpFrom: null,
-    pendingJumpDirection: null,
-    scrollToFile: () => {},
-  };
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={createThemeState()}>
-        <box width={70} flexDirection="column">
-          <ProviderRunTree
-            runs={runs()}
-            navRef={navRef}
-            detailCursorIndex={cursor}
-            detailFocused={focused}
-            setDetailCursorAction={() => {}}
-            setDetailCursorIndex={setCursor}
-            fetchJobsForRun={fetchJobs}
-            debugSource="GitHub"
-            dataKey="sha"
-            summaryLabel="total workflow runs"
-          />
-        </box>
-      </ThemeContext.Provider>
-    ),
-    { width: 80, height: 20 },
+  await withSetup(
+    await renderTree({
+      runs: [
+        { ...run("completed", "success", "2026-01-01T00:01:00Z"), id: "ok", label: "Lint" },
+        { ...run("completed", "failure", "2026-01-01T00:02:00Z"), id: "bad", label: "Tests" },
+      ],
+      jobs: [
+        { ...job("completed", "success", "completed"), id: "unit", name: "unit" },
+        { ...job("completed", "failure", "completed"), id: "e2e", name: "e2e" },
+      ],
+      focused: false,
+      onReloadCommit: null,
+      skipSettle: true,
+    }),
+    async t => {
+      await t.flush();
+      expect(t.fetchJobs).not.toHaveBeenCalled();
+      t.setFocused(true);
+      for (let i = 0; i < 5; i++) {
+        await settle();
+        await t.flush();
+      }
+      expect(t.fetchJobs).toHaveBeenCalledTimes(1);
+      expect(t.fetchJobs.mock.calls[0]?.[0]).toMatchObject({ id: "bad" });
+      expect(t.cursor()).toBe(3);
+    },
   );
-  try {
-    await setup.flush();
-    // Browsing commits in the graph (no detail focus) fetches nothing.
-    expect(fetchJobs).not.toHaveBeenCalled();
-    setFocused(true);
-    for (let i = 0; i < 5; i++) {
-      await settle();
-      await setup.flush();
-    }
-    expect(fetchJobs).toHaveBeenCalledTimes(1);
-    expect(fetchJobs.mock.calls[0]?.[0]).toMatchObject({ id: "bad" });
-    // Runs: Lint (0), Tests (1), then Tests' jobs unit (2), e2e (3).
-    expect(cursor()).toBe(3);
-  } finally {
-    await setup.dispose();
-  }
 });
 
 test("a cursored run whose name does not fit banner-scrolls instead of truncating", async () => {
   const long = "Workflow-with-a-name-far-too-long-for-this-panel-END";
-  const [cursor, setCursor] = createSignal(0);
-  const [focused, setFocused] = createSignal(false);
-  const navRef: DetailNavRef = {
-    itemCount: 0,
-    itemRefs: [],
-    activateCurrentItem: () => false,
-    lastJumpFrom: null,
-    pendingJumpDirection: null,
-    scrollToFile: () => {},
-  };
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={createThemeState()}>
-        <box width={40} flexDirection="column">
-          <ProviderRunTree
-            runs={[{ ...run("completed", "success", "2026-01-01T00:01:00Z"), label: long }]}
-            navRef={navRef}
-            detailCursorIndex={cursor}
-            detailFocused={focused}
-            setDetailCursorAction={() => {}}
-            setDetailCursorIndex={setCursor}
-            fetchJobsForRun={async () => ({ jobs: [], error: null })}
-            debugSource="GitHub"
-            dataKey="sha"
-            summaryLabel="total workflow runs"
-            openFailedRun={false}
-          />
-        </box>
-      </ThemeContext.Provider>
-    ),
-    { width: 50, height: 8 },
+  await withSetup(
+    await renderTree({
+      runs: [{ ...run("completed", "success", "2026-01-01T00:01:00Z"), label: long }],
+      jobs: [],
+      focused: false,
+      onReloadCommit: null,
+      openFailedRun: false,
+      boxWidth: 40,
+      width: 50,
+      height: 8,
+      skipSettle: true,
+    }),
+    async t => {
+      await t.flush();
+      await settle();
+      await t.flush();
+      const row = () => t.line("▸");
+      expect(row()).toContain("…");
+      const width = row().length;
+      t.setFocused(true);
+      await eventually(async () => {
+        await t.flush();
+        expect(row()).not.toContain("…");
+      });
+      expect(row()).not.toContain("Workflow-with-a-name-far");
+      expect(row().trimEnd().length).toBeLessThanOrEqual(width);
+    },
   );
-  try {
-    // Without detail focus nothing is cursored: the name is cut with …
-    // (the label measures its box after the first layout, so let a second pass draw it).
-    await setup.flush();
-    await settle();
-    await setup.flush();
-    const row = () =>
-      setup
-        .captureCharFrame()
-        .split("\n")
-        .find(line => line.includes("▸")) ?? "";
-    expect(row()).toContain("…");
-    const width = row().length;
-    setFocused(true);
-    // Cursored: the label scrolls within the same width; the row never grows past the panel.
-    await eventually(async () => {
-      await setup.flush();
-      expect(row()).not.toContain("…");
-    });
-    expect(row()).not.toContain("Workflow-with-a-name-far");
-    expect(row().trimEnd().length).toBeLessThanOrEqual(width);
-  } finally {
-    await setup.dispose();
-  }
 });
 
 test("jobs that fail to load show the reason under the run", async () => {
-  const [cursor, setCursor] = createSignal(0);
-  const navRef: DetailNavRef = {
-    itemCount: 0,
-    itemRefs: [],
-    activateCurrentItem: () => false,
-    lastJumpFrom: null,
-    pendingJumpDirection: null,
-    scrollToFile: () => {},
-  };
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={createThemeState()}>
-        <box width={70} flexDirection="column">
-          <ProviderRunTree
-            runs={[run("completed", "success", "2026-01-01T00:01:00Z")]}
-            navRef={navRef}
-            detailCursorIndex={cursor}
-            detailFocused={() => true}
-            setDetailCursorAction={() => {}}
-            setDetailCursorIndex={setCursor}
-            fetchJobsForRun={async () => ({ jobs: [], error: "GitHub jobs failed." })}
-            debugSource="GitHub"
-            dataKey="sha"
-            summaryLabel="total workflow runs"
-          />
-        </box>
-      </ThemeContext.Provider>
-    ),
-    { width: 80, height: 10 },
+  await withSetup(
+    await renderTree({
+      runs: [run("completed", "success", "2026-01-01T00:01:00Z")],
+      fetchJobs: async () => ({ jobs: [], error: "GitHub jobs failed." }),
+      onReloadCommit: null,
+      height: 10,
+      skipSettle: true,
+    }),
+    async t => {
+      await t.flush();
+      t.navRef.activateCurrentItem();
+      for (let i = 0; i < 5; i++) {
+        await settle();
+        await t.flush();
+      }
+      expect(t.frame()).toContain("└─ GitHub jobs failed.");
+      expect(t.frame()).not.toContain("Unavailable");
+    },
   );
-  try {
-    await setup.flush();
-    navRef.activateCurrentItem();
-    for (let i = 0; i < 5; i++) {
-      await settle();
-      await setup.flush();
-    }
-    expect(setup.captureCharFrame()).toContain("└─ GitHub jobs failed.");
-    expect(setup.captureCharFrame()).not.toContain("Unavailable");
-  } finally {
-    await setup.dispose();
-  }
 });
 
 test("a run that changes while its jobs are loading loads them again once that request settles", async () => {
-  const t = await renderTree();
-  try {
+  await withSetup(await renderTree(), async t => {
     let release!: () => void;
     t.fetchJobs.mockImplementationOnce(
       () =>
-        new Promise(resolve => {
-          release = () => resolve({ jobs: [job("in_progress", null, "in_progress")], error: null });
-        }),
+        new Promise(
+          resolve => (release = () => resolve({ jobs: [job("in_progress", null, "in_progress")], error: null })),
+        ),
     );
     t.setCursor(1);
     t.navRef.activateCurrentItem();
     await t.settle();
     expect(t.fetchJobs).toHaveBeenCalledTimes(1);
-    // The run completes while its first job request is still pending.
     t.setJobs([job("completed", "success", "completed")]);
     t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
     await t.settle();
     release();
     await t.settle();
     expect(t.fetchJobs).toHaveBeenCalledTimes(2);
-    const childRows = t
-      .captureCharFrame()
-      .split("\n")
-      .filter(line => line.includes("build") || line.includes("compile"));
-    for (const line of childRows) expect(line).toContain("✓");
-  } finally {
-    await t.dispose();
-  }
+    for (const line of t.rows().filter(l => l.includes("build") || l.includes("compile"))) expect(line).toContain("✓");
+  });
 });
 
 test("Reload refreshes a completed job whose step was still running", async () => {
-  const t = await renderTree();
-  try {
+  await withSetup(await renderTree(), async t => {
     t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
     t.setJobs([job("completed", "success", "in_progress")]);
     await t.settle();
@@ -577,114 +464,72 @@ test("Reload refreshes a completed job whose step was still running", async () =
     t.navRef.activateCurrentItem();
     await t.settle();
     expect(t.fetchJobs).toHaveBeenCalledTimes(2);
-  } finally {
-    await t.dispose();
-  }
+  });
 });
 
 test("wide-character run names are cut by terminal columns, keeping the ellipsis visible", async () => {
-  const [cursor, setCursor] = createSignal(0);
-  const navRef: DetailNavRef = {
-    itemCount: 0,
-    itemRefs: [],
-    activateCurrentItem: () => false,
-    lastJumpFrom: null,
-    pendingJumpDirection: null,
-    scrollToFile: () => {},
-  };
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={createThemeState()}>
-        <box width={40} flexDirection="column">
-          <ProviderRunTree
-            runs={[{ ...run("completed", "success", "2026-01-01T00:01:00Z"), label: `${"界".repeat(30)}END` }]}
-            navRef={navRef}
-            detailCursorIndex={cursor}
-            detailFocused={() => false}
-            setDetailCursorAction={() => {}}
-            setDetailCursorIndex={setCursor}
-            fetchJobsForRun={async () => ({ jobs: [], error: null })}
-            debugSource="GitHub"
-            dataKey="sha"
-            summaryLabel="total workflow runs"
-          />
-        </box>
-      </ThemeContext.Provider>
-    ),
-    { width: 50, height: 8 },
+  await withSetup(
+    await renderTree({
+      runs: [{ ...run("completed", "success", "2026-01-01T00:01:00Z"), label: `${"界".repeat(30)}END` }],
+      jobs: [],
+      focused: false,
+      onReloadCommit: null,
+      boxWidth: 40,
+      width: 50,
+      height: 8,
+      skipSettle: true,
+    }),
+    async t => {
+      for (let i = 0; i < 3; i++) {
+        await settle();
+        await t.flush();
+      }
+      expect(t.line("▸")).toContain("…");
+      expect(t.line("▸")).toContain("✓");
+    },
   );
-  try {
-    for (let i = 0; i < 3; i++) {
-      await settle();
-      await setup.flush();
-    }
-    const row =
-      setup
-        .captureCharFrame()
-        .split("\n")
-        .find(line => line.includes("▸")) ?? "";
-    expect(row).toContain("…");
-    expect(row).toContain("✓");
-  } finally {
-    await setup.dispose();
-  }
 });
 
 test("open runs and attempts come back as they were when the tree mounts again, without reading the jobs again", async () => {
-  const t = await renderTree({ memory: createDetailMemory() });
-  const attemptJob = (id: string, name: string, attempt: number, conclusion: string) => ({
-    ...job("completed", conclusion, "completed"),
-    id,
-    name,
-    attempt,
-  });
-  try {
+  await withSetup(await renderTree({ memory: createDetailMemory() }), async t => {
     t.setJobs([attemptJob("j1", "test-first", 1, "failure"), attemptJob("j2", "test-again", 2, "success")]);
     t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
     t.setCursor(1);
     await t.settle();
     t.navRef.activateCurrentItem();
     await t.settle();
-    // Reload, run, the job, then the attempt row.
     t.setCursor(3);
     t.navRef.activateCurrentItem();
     await t.settle();
-    expect(t.captureCharFrame()).toContain("test-first");
+    expect(t.frame()).toContain("test-first");
     expect(t.fetchJobs).toHaveBeenCalledTimes(1);
-
     t.setMounted(false);
     await t.settle();
-    expect(t.captureCharFrame()).not.toContain("CI #7");
+    expect(t.frame()).not.toContain("CI #7");
     t.setMounted(true);
     await t.settle();
-    const rows = t.captureCharFrame().split("\n");
-    expect(rows.find(row => row.includes("CI #7"))).toContain("▾");
-    expect(rows.find(row => row.includes("attempt 1"))).toContain("▾");
-    expect(rows.some(row => row.includes("test-first"))).toBe(true);
+    expect(t.line("CI #7")).toContain("▾");
+    expect(t.line("attempt 1")).toContain("▾");
+    expect(t.frame()).toContain("test-first");
     expect(t.fetchJobs).toHaveBeenCalledTimes(1);
-
-    // Another commit starts closed.
     t.setMounted(false);
     t.setDataKey("other");
     await t.settle();
     t.setMounted(true);
     await t.settle();
-    expect(t.captureCharFrame()).not.toContain("test-again");
-  } finally {
-    await t.dispose();
-  }
+    expect(t.frame()).not.toContain("test-again");
+  });
 });
 
 test("a run whose jobs were still loading when the tree went away loads them when it mounts again", async () => {
-  const t = await renderTree({ memory: createDetailMemory() });
-  let answer: (() => void) | undefined;
-  t.fetchJobs.mockImplementation(
-    () =>
-      new Promise(resolve => {
-        answer = () => resolve({ jobs: [job("in_progress", null, "in_progress")], error: null });
-      }),
-  );
-  try {
+  await withSetup(await renderTree({ memory: createDetailMemory() }), async t => {
+    let answer: (() => void) | undefined;
+    t.fetchJobs.mockImplementation(
+      () =>
+        new Promise(
+          resolve => (answer = () => resolve({ jobs: [job("in_progress", null, "in_progress")], error: null })),
+        ),
+    );
     t.setCursor(1);
     t.navRef.activateCurrentItem();
     await t.settle();
@@ -697,143 +542,92 @@ test("a run whose jobs were still loading when the tree went away loads them whe
     expect(t.fetchJobs).toHaveBeenCalledTimes(2);
     answer?.();
     await t.settle();
-    expect(t.captureCharFrame()).toContain("compile");
-  } finally {
-    await t.dispose();
-  }
+    expect(t.frame()).toContain("compile");
+  });
 });
 
 test("the dashboard's event: its run opens at once and is marked, and the tab's focus starts on it", async () => {
-  const runs: ProviderTreeRun<null>[] = [
-    { ...run("completed", "failure", "2026-01-01T00:03:00Z"), id: "failed", label: "Lint", runNumber: 9 },
-    { ...run("completed", "success", "2026-01-01T00:02:00Z"), id: "event", label: "Deploy", runNumber: 8 },
-  ];
-  const [cursor, setCursor] = createSignal(0);
-  const [focused, setFocused] = createSignal(false);
-  const fetchJobs = mock(async () => ({ jobs: [job("completed", "success", "completed")], error: null }));
-  const themeState = createThemeState();
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={themeState}>
-        <box width={70} flexDirection="column">
-          <ProviderRunTree
-            runs={runs}
-            detailCursorIndex={cursor}
-            detailFocused={focused}
-            setDetailCursorAction={() => {}}
-            setDetailCursorIndex={setCursor}
-            fetchJobsForRun={fetchJobs}
-            debugSource="GitHub"
-            dataKey="sha"
-            summaryLabel="total workflow runs"
-            targetRunId="event"
-            targetColor="#00ff00"
-          />
-        </box>
-      </ThemeContext.Provider>
-    ),
-    { width: 70, height: 20 },
+  await withSetup(
+    await renderTree({
+      runs: [
+        { ...run("completed", "failure", "2026-01-01T00:03:00Z"), id: "failed", label: "Lint", runNumber: 9 },
+        { ...run("completed", "success", "2026-01-01T00:02:00Z"), id: "event", label: "Deploy", runNumber: 8 },
+      ],
+      jobs: [job("completed", "success", "completed")],
+      focused: false,
+      onReloadCommit: null,
+      targetRunId: "event",
+      targetColor: "#00ff00",
+      width: 70,
+      skipSettle: true,
+    }),
+    async t => {
+      const frame = await waitForFrame(t, "▾ Deploy #8");
+      expect(frame).toContain("▾ Deploy #8");
+      expect(frame).toContain("▸ Lint #9");
+      expect(t.fetchJobs).toHaveBeenCalledTimes(1);
+      const y = frame.split("\n").findIndex(line => line.includes("Deploy #8"));
+      expect(t.captureSpans().lines[y]?.spans.find(span => span.text.includes("Deploy"))?.fg).toEqual(rgba("#00ff00"));
+      t.setFocused(true);
+      await t.renderOnce();
+      expect(t.cursor()).toBe(1);
+      expect(t.frame()).toContain("▸ Lint #9");
+    },
   );
-  try {
-    // Once the event stays selected (browsing past it would load nothing).
-    const frame = await waitForFrame(setup, "▾ Deploy #8");
-    // Open before any focus, the other run (even a failed one) stays closed.
-    expect(frame).toContain("▾ Deploy #8");
-    expect(frame).toContain("▸ Lint #9");
-    expect(fetchJobs).toHaveBeenCalledTimes(1);
-    const lines = frame.split("\n");
-    const y = lines.findIndex(line => line.includes("Deploy #8"));
-    const label = setup.captureSpans().lines[y]?.spans.find(span => span.text.includes("Deploy"));
-    expect(label?.fg).toEqual(RGBA.fromHex("#00ff00"));
-    // Focus lands on the event's run, and failure-first leaves the other run closed.
-    setFocused(true);
-    await setup.renderOnce();
-    // Lint is item 0 (no Reload row here), Deploy item 1.
-    expect(cursor()).toBe(1);
-    expect(setup.captureCharFrame()).toContain("▸ Lint #9");
-  } finally {
-    await setup.dispose();
-  }
 });
 
 test("browsing past an event loads nothing: its run opens once the selection stays on it, or at once with the focus", async () => {
-  const runs: ProviderTreeRun<null>[] = [{ ...run("completed", "success", date), id: "event", label: "Deploy" }];
-  const [shown, setShown] = createSignal(true);
-  const [focused] = createSignal(false);
-  const fetchJobs = mock(async () => ({ jobs: [job("completed", "success", "completed")], error: null }));
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={createThemeState()}>
-        <Show when={shown()}>
-          <ProviderRunTree
-            runs={runs}
-            detailCursorIndex={() => 0}
-            detailFocused={focused}
-            setDetailCursorAction={() => {}}
-            setDetailCursorIndex={() => {}}
-            fetchJobsForRun={fetchJobs}
-            debugSource="GitHub"
-            dataKey="sha"
-            summaryLabel="total workflow runs"
-            targetRunId="event"
-          />
-        </Show>
-      </ThemeContext.Provider>
-    ),
-    { width: 70, height: 12 },
+  await withSetup(
+    await renderTree({
+      runs: [{ ...run("completed", "success", date), id: "event", label: "Deploy" }],
+      jobs: [job("completed", "success", "completed")],
+      focused: false,
+      onReloadCommit: null,
+      targetRunId: "event",
+      width: 70,
+      height: 12,
+      skipSettle: true,
+    }),
+    async t => {
+      await pause(100);
+      t.setMounted(false);
+      await pause(500);
+      expect(t.fetchJobs).not.toHaveBeenCalled();
+      t.setMounted(true);
+      await waitForFrame(t, "▾ Deploy");
+      expect(t.fetchJobs).toHaveBeenCalledTimes(1);
+    },
   );
-  try {
-    // Shown briefly (the next event selected right away): nothing loads.
-    await pause(100);
-    setShown(false);
-    await pause(500);
-    expect(fetchJobs).not.toHaveBeenCalled();
-    // Shown long enough: it opens and loads once.
-    setShown(true);
-    await waitForFrame(setup, "▾ Deploy");
-    expect(fetchJobs).toHaveBeenCalledTimes(1);
-  } finally {
-    await setup.dispose();
-  }
 });
 
 test("a tree that is gone leaves no Enter action behind for what shows next (the dashboard's Info)", async () => {
-  const t = await renderTree();
-  try {
+  await withSetup(await renderTree(), async t => {
     t.setCursor(0);
     t.setMounted(false);
     await t.settle();
     t.navRef.activateCurrentItem();
     await t.settle();
     expect(t.reload).not.toHaveBeenCalled();
-  } finally {
-    await t.dispose();
-  }
+  });
 });
 
 test("a run's, job's or step's mark says its status under the mouse, in the tab legend's words", async () => {
   const hoverMark = async (tree: Awaited<ReturnType<typeof renderTree>>, mark: string) => {
-    const lines = tree.captureCharFrame().split("\n");
+    const lines = tree.rows();
     const row = lines.findIndex(line => line.trimEnd().endsWith(mark));
     await tree.mockMouse.moveTo(lines[row]?.lastIndexOf(mark) ?? 0, row);
     await tree.renderOnce();
-    return tree.captureCharFrame();
+    return tree.frame();
   };
-  const t = await renderTree({ mouse: true });
-  try {
+  await withSetup(await renderTree({ mouse: true }), async t => {
     expect(await hoverMark(t, "●")).toContain("│ running │");
     t.setRuns([run("completed", "failure", "2026-01-01T00:02:00Z")]);
     await t.settle();
     expect(await hoverMark(t, "✗")).toContain("│ failed │");
-  } finally {
-    await t.dispose();
-  }
-  const jenkins = await renderTree({ mouse: true, cancelled: "aborted" });
-  try {
+  });
+  await withSetup(await renderTree({ mouse: true, cancelled: "aborted" }), async jenkins => {
     jenkins.setRuns([run("completed", "cancelled", "2026-01-01T00:02:00Z")]);
     await jenkins.settle();
     expect(await hoverMark(jenkins, "○")).toContain("│ aborted │");
-  } finally {
-    await jenkins.dispose();
-  }
+  });
 });

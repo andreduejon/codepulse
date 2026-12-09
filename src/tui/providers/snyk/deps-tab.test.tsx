@@ -1,75 +1,53 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { InputRenderable, type Renderable, RGBA, TextAttributes, TextRenderable } from "@opentui/core";
+import { InputRenderable, type Renderable, TextAttributes, TextRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import { useKeyboard } from "@opentui/solid";
 import { batch, createSignal, Show } from "solid-js";
 import type { SnykDependencyGraph, SnykDependencyProjectResult, SnykScanResult } from "../../../core/snyk/types";
+import { makeNavRef, makeSnykDepProject, makeSnykFinding, makeSnykScan } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
-import type { DetailNavRef } from "../../components/detail-types";
+import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
 import { createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { handleDetailKey } from "../../hooks/handle-detail-keys";
 import * as clipboard from "../../hooks/use-clipboard";
 import { SnykDependenciesTab } from "./deps-tab";
 
-function graphFixture(): SnykDependencyGraph {
-  return {
-    targetFile: "web/package.json",
-    packageManager: "yarn",
-    rootNodeId: "root",
-    packages: [
-      { id: "root-pkg", name: "fixture-app", version: "1.0.0" },
-      { id: "parent-pkg", name: "parent", version: "1.0.0" },
+const graphFixture = (): SnykDependencyGraph =>
+  makeSnykDepProject(
+    [
+      { id: "root-pkg", name: "fixture-app" },
+      { id: "parent-pkg", name: "parent" },
       { id: "dev-pkg", name: "dev-only", version: "2.0.0" },
       { id: "unknown-pkg", name: "mystery", version: "3.0.0" },
       { id: "shared-pkg", name: "@fixture/shared", version: "4.0.0" },
       { id: "leaf-pkg", name: "leaf", version: "5.0.0" },
     ],
-    nodes: [
-      {
-        nodeId: "root",
-        pkgId: "root-pkg",
-        deps: ["parent", "dev", "unknown"],
-        scope: "unknown",
-        referenceNodeId: null,
-      },
-      { nodeId: "parent", pkgId: "parent-pkg", deps: ["shared", "parent"], scope: "prod", referenceNodeId: null },
-      { nodeId: "dev", pkgId: "dev-pkg", deps: ["shared:pruned"], scope: "dev", referenceNodeId: null },
-      { nodeId: "unknown", pkgId: "unknown-pkg", deps: [], scope: "unknown", referenceNodeId: null },
-      { nodeId: "shared", pkgId: "shared-pkg", deps: ["leaf"], scope: "prod", referenceNodeId: null },
-      { nodeId: "shared:pruned", pkgId: "shared-pkg", deps: [], scope: "dev", referenceNodeId: "shared" },
-      { nodeId: "leaf", pkgId: "leaf-pkg", deps: [], scope: "unknown", referenceNodeId: null },
+    [
+      { nodeId: "root", pkgId: "root-pkg", deps: ["parent", "dev", "unknown"], scope: "unknown" },
+      { nodeId: "parent", pkgId: "parent-pkg", deps: ["shared", "parent"] },
+      { nodeId: "dev", pkgId: "dev-pkg", deps: ["shared:pruned"], scope: "dev" },
+      { nodeId: "unknown", pkgId: "unknown-pkg", scope: "unknown" },
+      { nodeId: "shared", pkgId: "shared-pkg", deps: ["leaf"] },
+      { nodeId: "shared:pruned", pkgId: "shared-pkg", scope: "dev", referenceNodeId: "shared" },
+      { nodeId: "leaf", pkgId: "leaf-pkg", scope: "unknown" },
     ],
-  };
-}
+    { targetFile: "web/package.json", packageManager: "yarn" },
+  ).graphs[0];
 
-function scanFixture(): SnykScanResult {
-  return {
+const scanFixture = (): SnykScanResult =>
+  makeSnykScan({
     sha: "a".repeat(40),
     scannedAt: "2026-10-19T12:00:00Z",
-    includesDev: true,
+    findings: [],
     dependencyProjects: [
       { targetFile: "web/bun.lock", packageManager: "bun", status: "scanned", graphs: [graphFixture()], reason: null },
     ],
-    counts: { critical: 0, high: 0, medium: 0, low: 0 },
-    findings: [],
-  };
-}
-
-const descendants = (node: Renderable): Renderable[] =>
-  node.getChildren().flatMap(child => [child, ...descendants(child)]);
+  });
 
 async function renderDependencies(initial: SnykScanResult | null = scanFixture(), width = 110, mouseEnabled = true) {
   const theme = createThemeState();
-  const navRef: DetailNavRef = {
-    itemCount: 0,
-    itemRefs: [],
-    activateCurrentItem: () => false,
-    lastJumpFrom: null,
-    pendingJumpDirection: null,
-    scrollToFile: () => {},
-  };
-  // Leaf rows copy on Enter; never spawn the real clipboard tool in tests.
+  const navRef = makeNavRef();
   const copy = mock((_text: string, _id: string) => {});
   const clipboardSpy = spyOn(clipboard, "useClipboard").mockImplementation(() => ({
     copiedId: () => null,
@@ -120,20 +98,12 @@ async function renderDependencies(initial: SnykScanResult | null = scanFixture()
         </ThemeContext.Provider>
       );
     },
-    { width, height: 80, useMouse: true, enableMouseMovement: true, kittyKeyboard: true },
+    { ...MOUSE_RENDER_OPTS, width, height: 80 },
   );
-  const flush = () => setup.flush({ maxPasses: 20 });
-  const frame = () => setup.captureCharFrame();
-  const text = (label: string) => {
-    const node = descendants(setup.renderer.root).find(
-      node => node instanceof TextRenderable && node.plainText.includes(label),
-    );
-    if (!(node instanceof TextRenderable)) throw new Error(`Missing text: ${label}`);
-    return node;
-  };
+  const s = screenHelpers(setup, 20);
+  const input = () => descendants(setup.renderer.root).find((n): n is InputRenderable => n instanceof InputRenderable);
   const index = (label: string) => {
-    const element = label === "filter" ? input()?.parent : text(label).parent;
-    const result = navRef.itemRefs.indexOf(element as Renderable);
+    const result = navRef.itemRefs.indexOf((label === "filter" ? input()?.parent : s.text(label).parent) as Renderable);
     expect(result).toBeGreaterThanOrEqual(0);
     return result;
   };
@@ -143,27 +113,13 @@ async function renderDependencies(initial: SnykScanResult | null = scanFixture()
       if (!row) throw new Error("Filter row missing.");
       return { x: row.x + 1, y: row.screenY };
     }
-    const lines = frame().split("\n");
-    const y = lines.findIndex(line => line.includes(label));
-    expect(y).toBeGreaterThanOrEqual(0);
-    return { x: lines[y].indexOf(label) + 1, y };
+    return s.point(label);
   };
   const click = async (
     label: string,
     button: typeof MouseButtons.LEFT | typeof MouseButtons.RIGHT = MouseButtons.LEFT,
   ) => {
-    const { x, y } = point(label);
-    await setup.mockMouse.click(x, y, button);
-    await flush();
-  };
-  const key = async (name: string) => {
-    setup.mockInput.pressKey(name);
-    await flush();
-  };
-  const input = () => descendants(setup.renderer.root).find(node => node instanceof InputRenderable);
-  const type = async (value: string) => {
-    await setup.mockInput.typeText(value);
-    await flush();
+    await s.click(point(label), button);
   };
   const dispose = async () => {
     if (navRef.scrollTimer) clearTimeout(navRef.scrollTimer);
@@ -174,7 +130,7 @@ async function renderDependencies(initial: SnykScanResult | null = scanFixture()
     }
   };
   try {
-    await flush();
+    await s.flush();
   } catch (error) {
     await dispose();
     throw error;
@@ -182,6 +138,11 @@ async function renderDependencies(initial: SnykScanResult | null = scanFixture()
   return {
     ...setup,
     ...app,
+    ...s,
+    point,
+    click,
+    index,
+    input,
     navRef,
     theme: theme.theme(),
     scan,
@@ -192,53 +153,42 @@ async function renderDependencies(initial: SnykScanResult | null = scanFixture()
     onScan,
     onShowVulnerabilities,
     onMouseFocus,
-    flush,
-    frame,
-    text,
-    index,
-    point,
-    click,
-    key,
-    input,
-    type,
     dispose,
     copy,
   };
 }
 
 test("dependency browser has an inline filter, folded file root, right-aligned dev flags and central navigation", async () => {
-  const d = await renderDependencies();
-  try {
-    const lines = d.frame().split("\n");
-    const scanLine = lines.findIndex(line => line.includes("Rescan commit"));
+  await withSetup(await renderDependencies(), async d => {
+    const lines = d.rows();
+    const scanLine = d.lineIndex("Rescan commit");
     expect(lines[scanLine + 1]).toMatch(/^Copy dependencies as JSON\s*$/);
     expect(lines[scanLine + 2].trim()).toBe("");
     expect(lines[scanLine + 3]).toMatch(/^Group by\s+\[tree\]\s*$/);
     expect(lines[scanLine + 4]).toMatch(/^Scope\s+\[all\]\s*$/);
     expect(lines[scanLine + 5]).toContain("Enter dependency filter…");
-    expect(d.frame()).not.toContain("Filter:");
-    expect(d.frame()).not.toContain("supported projects scanned");
-    expect(d.frame()).not.toContain("Snapshot:");
-    expect(d.frame()).not.toContain("2026-10-19");
-    expect(d.frame()).not.toContain("dev/test");
-    expect(d.frame()).not.toContain("[prod]");
-    expect(d.frame()).not.toContain("[unknown]");
-    expect(d.frame()).toContain("web/bun.lock (converted)");
-    expect(d.frame()).toContain("parent@1.0.0");
-    expect(d.frame()).toContain("mystery@3.0.0");
-    expect(d.frame()).toContain("├");
-    expect(d.frame()).toContain("└");
+    for (const absent of [
+      "Filter:",
+      "supported projects scanned",
+      "Snapshot:",
+      "2026-10-19",
+      "dev/test",
+      "[prod]",
+      "[unknown]",
+      "@fixture/shared",
+    ])
+      expect(d.frame()).not.toContain(absent);
+    for (const present of ["web/bun.lock (converted)", "parent@1.0.0", "mystery@3.0.0", "├", "└"])
+      expect(d.frame()).toContain(present);
     const devLabel = d.text("dev-only@2.0.0");
     expect(devLabel.plainText).toBe("dev-only@2.0.0");
-    const devFlag = devLabel.parent
-      ?.getChildren()
-      .find(node => node instanceof TextRenderable && node.plainText === " dev");
+    const devFlag = devLabel.parent?.getChildren().find(n => n instanceof TextRenderable && n.plainText === " dev");
     expect(devFlag).toBeDefined();
     expect((devFlag?.x ?? 0) + (devFlag?.width ?? 0)).toBe(110);
     expect(devFlag?.x).toBeGreaterThanOrEqual(devLabel.x + devLabel.width);
-    const devSpans = d.captureSpans().lines[d.point("dev-only@2.0.0").y]?.spans;
-    expect(devSpans?.find(span => span.text.trim() === "dev")?.fg).toEqual(RGBA.fromHex(d.theme.foregroundMuted));
-    expect(d.frame()).not.toContain("@fixture/shared");
+    expect(d.captureSpans().lines[d.point("dev-only@2.0.0").y]?.spans.find(s => s.text.trim() === "dev")?.fg).toEqual(
+      rgba(d.theme.foregroundMuted),
+    );
     expect(d.navRef.itemCount).toBe(9);
     expect(d.navRef.itemRefs).toHaveLength(9);
     expect(d.navRef.itemRefs.every(ref => ref?.getChildren().length > 0)).toBe(true);
@@ -247,13 +197,13 @@ test("dependency browser has an inline filter, folded file root, right-aligned d
     expect(d.index("parent@1.0.0")).toBe(6);
     expect(d.input()?.focused).toBe(false);
     expect(d.state.detailCursorAction()).toBe("rescan");
-    for (const [index, action] of [
+    for (const [idx, action] of [
       [1, "copy"],
       [2, "switch"],
       [3, "switch"],
     ] as const) {
       await d.key("ARROW_DOWN");
-      expect(d.state.detailCursorIndex()).toBe(index);
+      expect(d.state.detailCursorIndex()).toBe(idx);
       expect(d.state.detailCursorAction()).toBe(action);
     }
     await d.key("ARROW_DOWN");
@@ -284,15 +234,13 @@ test("dependency browser has an inline filter, folded file root, right-aligned d
     expect(d.input()?.focused).toBe(true);
     await d.key("ARROW_DOWN");
     expect(d.state.detailCursorIndex()).toBe(5);
-    await d.key("ARROW_DOWN");
-    await d.key("RETURN");
+    await d.keys("ARROW_DOWN", "RETURN");
     expect(d.navRef.itemCount).toBe(11);
     await d.key("RETURN");
     expect(d.navRef.itemCount).toBe(9);
     const leafIndex = d.index("mystery@3.0.0");
     d.actions.setDetailCursorIndex(leafIndex);
     await d.flush();
-    // Leaves copy their full name@version instead of toggling.
     expect(d.state.detailCursorAction()).toBe("copy");
     await d.key("RETURN");
     expect(d.copy).toHaveBeenLastCalledWith("mystery@3.0.0", expect.any(String));
@@ -300,25 +248,16 @@ test("dependency browser has an inline filter, folded file root, right-aligned d
     expect(d.onScan).not.toHaveBeenCalled();
     await d.key("ARROW_UP");
     expect(d.state.detailCursorIndex()).toBe(leafIndex - 1);
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("left-click focuses rows; hover, right-click and modal ownership do not activate them", async () => {
-  const d = await renderDependencies();
-  try {
+  await withSetup(await renderDependencies(), async d => {
     d.actions.setDetailFocused(false);
     await d.flush();
-    const { x, y } = d.point("parent@1.0.0");
-    await d.mockMouse.moveTo(x, y);
-    await d.flush();
-    let column = 0;
-    const span = d.captureSpans().lines[y]?.spans.find(span => {
-      column += span.text.length;
-      return column > x;
-    });
-    expect(span?.bg).toEqual(RGBA.fromHex(d.theme.backgroundElement));
+    const p = d.point("parent@1.0.0");
+    await d.move(p);
+    expect(d.cellAt(p.x, p.y)?.bg).toEqual(rgba(d.theme.backgroundElement));
     expect(d.text("parent@1.0.0").selectable).toBe(false);
     await d.click("parent@1.0.0", MouseButtons.RIGHT);
     expect(d.navRef.itemCount).toBe(9);
@@ -341,14 +280,11 @@ test("left-click focuses rows; hover, right-click and modal ownership do not act
     expect(d.state.detailCursorIndex()).toBe(cursor);
     expect(d.onMouseFocus).toHaveBeenCalledTimes(1);
     expect(d.onScan).not.toHaveBeenCalled();
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("mouse actions are opt-in and a busy Scan row is inert without blocking cached tree inspection", async () => {
-  const sidebar = await renderDependencies(scanFixture(), 110, false);
-  try {
+  await withSetup(await renderDependencies(scanFixture(), 110, false), async sidebar => {
     expect(sidebar.text("parent@1.0.0").selectable).toBe(true);
     await sidebar.click("parent@1.0.0");
     await sidebar.click("Rescan commit");
@@ -356,11 +292,8 @@ test("mouse actions are opt-in and a busy Scan row is inert without blocking cac
     expect(sidebar.state.detailCursorIndex()).toBe(0);
     expect(sidebar.onMouseFocus).not.toHaveBeenCalled();
     expect(sidebar.onScan).not.toHaveBeenCalled();
-  } finally {
-    await sidebar.dispose();
-  }
-  const d = await renderDependencies();
-  try {
+  });
+  await withSetup(await renderDependencies(), async d => {
     d.actions.setDetailCursorIndex(d.index("parent@1.0.0"));
     d.setLoading(true);
     await d.flush();
@@ -382,9 +315,7 @@ test("mouse actions are opt-in and a busy Scan row is inert without blocking cac
     await d.click("Rescan commit");
     expect(d.onScan).toHaveBeenCalledTimes(1);
     expect(d.state.detailCursorAction()).toBe("rescan");
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("live filtering expands ancestors, preserves native typing and reports incomplete no-match coverage", async () => {
@@ -415,11 +346,9 @@ test("live filtering expands ancestors, preserves native typing and reports inco
     { targetFile: "empty/yarn.lock", packageManager: "yarn", status: "scanned", graphs: [empty], reason: null },
   ];
   scan.dependencyProjects.push(...extra);
-  const d = await renderDependencies(scan);
-  try {
+  await withSetup(await renderDependencies(scan), async d => {
     expect(d.frame()).not.toContain("supported projects scanned");
     expect(d.text("broken/pnpm-lock.yaml").plainText).toContain("incomplete");
-    // Reasons live in the panel's pinned notice, not in the tab.
     expect(d.frame()).not.toContain("Graph extraction incomplete");
     await d.click("broken/pnpm-lock.yaml");
     expect(d.state.detailCursorAction()).toBe("expand");
@@ -434,16 +363,13 @@ test("live filtering expands ancestors, preserves native typing and reports inco
     expect(input?.value).toBe("leaf");
     expect(input?.cursorOffset).toBe(4);
     expect(d.state.detailCursorIndex()).toBe(4);
-    expect(d.frame()).toContain("parent@1.0.0");
-    expect(d.frame()).toContain("@fixture/shared@4.0.0");
-    expect(d.frame()).toContain("leaf@5.0.0");
+    for (const s of ["parent@1.0.0", "@fixture/shared@4.0.0", "leaf@5.0.0"]) expect(d.frame()).toContain(s);
     expect(d.frame()).not.toContain("mystery@3.0.0");
     await d.key("ARROW_LEFT");
     await d.type("x");
     expect(d.input()).toBe(input);
     expect(input?.value).toBe("leaxf");
     expect(input?.cursorOffset).toBe(4);
-    // No "no match" message: headers stay listed with zero counts.
     expect(d.frame()).not.toContain("No matching dependencies");
     expect(d.frame()).toMatch(/0\/\d+/);
     await d.key("ESCAPE");
@@ -464,46 +390,40 @@ test("live filtering expands ancestors, preserves native typing and reports inco
     expect(d.state.detailCursorIndex()).toBe(4);
     expect(d.state.detailActiveTab()).toBe(tab);
     expect(d.onScan).not.toHaveBeenCalled();
-    await d.key("ESCAPE");
-    await d.key("ESCAPE");
+    await d.keys("ESCAPE", "ESCAPE");
     await d.click("filter");
     await d.type("leaf");
     await d.click("web/bun.lock");
     expect(d.input()?.focused).toBe(false);
     expect(d.state.detailCursorIndex()).toBe(5);
     expect(d.state.detailCursorAction()).toBe("expand");
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("references expand canonical children with their own dev flag, cycles stop, and selected paths wrap", async () => {
-  const d = await renderDependencies();
-  // Repeated/circular rows carry a muted, right-aligned word instead of an arrow marker.
-  const marked = (label: string, marker: string) => {
-    const row = d.navRef.itemRefs.find(
-      ref =>
-        ref?.getChildren().some(node => node instanceof TextRenderable && node.plainText === label) &&
-        ref.getChildren().some(node => node instanceof TextRenderable && node.plainText === ` ${marker}`),
-    );
-    if (!row) throw new Error(`Missing ${marker} row: ${label}`);
-    return row;
-  };
-  try {
+  await withSetup(await renderDependencies(), async d => {
+    const marked = (label: string, marker: string) => {
+      const row = d.navRef.itemRefs.find(
+        ref =>
+          ref?.getChildren().some(n => n instanceof TextRenderable && n.plainText === label) &&
+          ref.getChildren().some(n => n instanceof TextRenderable && n.plainText === ` ${marker}`),
+      );
+      if (!row) throw new Error(`Missing ${marker} row: ${label}`);
+      return row;
+    };
     await d.click("parent@1.0.0");
     expect(d.frame()).not.toContain("↩");
     expect(d.frame()).toMatch(/parent@1\.0\.0\s+circular\s*$/m);
     const circular = marked("parent@1.0.0", "circular");
-    const word = circular.getChildren().find(node => node instanceof TextRenderable && node.plainText === " circular");
+    const word = circular.getChildren().find(n => n instanceof TextRenderable && n.plainText === " circular");
     expect((word?.x ?? 0) + (word?.width ?? 0)).toBe(110);
-    const wordSpan = d.captureSpans().lines[circular.screenY]?.spans.find(span => span.text.trim() === "circular");
-    expect(wordSpan?.fg).toEqual(RGBA.fromHex(d.theme.foregroundMuted));
+    expect(d.captureSpans().lines[circular.screenY]?.spans.find(s => s.text.trim() === "circular")?.fg).toEqual(
+      rgba(d.theme.foregroundMuted),
+    );
     await d.click("dev-only@2.0.0");
     expect(d.frame()).not.toContain("↪");
     const reference = marked("@fixture/shared@4.0.0", "repeated");
-    expect(reference.getChildren().some(node => node instanceof TextRenderable && node.plainText === " dev")).toBe(
-      true,
-    );
+    expect(reference.getChildren().some(n => n instanceof TextRenderable && n.plainText === " dev")).toBe(true);
     expect(d.frame()).toMatch(/@fixture\/shared@4\.0\.0\s+repeated dev\s*$/m);
     d.actions.setDetailCursorIndex(d.navRef.itemRefs.indexOf(reference));
     await d.flush();
@@ -519,16 +439,12 @@ test("references expand canonical children with their own dev flag, cycles stop,
     d.navRef.activateCurrentItem();
     await d.flush();
     expect(d.navRef.itemCount).toBe(count);
-    // Nesting shows the path; no extra Path line.
     expect(d.frame()).not.toContain("Path:");
-  } finally {
-    await d.dispose();
-  }
+  });
   const scan = scanFixture();
   const longName = "@fixture/a-very-long-transitive-dependency";
   scan.dependencyProjects[0].graphs[0].packages[5].name = longName;
-  const narrow = await renderDependencies(scan, 20);
-  try {
+  await withSetup(await renderDependencies(scan, 20), async narrow => {
     for (const label of ["parent@1.0.0", "@fixture/shared@4.0.0"]) {
       narrow.actions.setDetailCursorIndex(narrow.index(label));
       narrow.navRef.activateCurrentItem();
@@ -536,21 +452,17 @@ test("references expand canonical children with their own dev flag, cycles stop,
     }
     narrow.actions.setDetailCursorIndex(narrow.index(`${longName}@5.0.0`));
     await narrow.flush();
-    // A clipped name on the cursor row banner-scrolls from its start instead of a Path line.
     expect(narrow.frame()).not.toContain("Path:");
     const visible = narrow.text("@fixture/a").plainText;
     expect(`${longName}@5.0.0`.startsWith(visible)).toBe(true);
     expect(visible.length).toBeLessThan(`${longName}@5.0.0`.length);
-    expect(narrow.frame()).not.toContain("�");
+    expect(narrow.frame()).not.toContain("\uFFFD");
     expect(narrow.state.detailCursorAction()).toBe("copy");
-  } finally {
-    await narrow.dispose();
-  }
+  });
 });
 
 test("collapse clamps cursors, scan identity resets filter/expansion to Scan, and cleanup respects nav ownership", async () => {
-  const d = await renderDependencies();
-  try {
+  await withSetup(await renderDependencies(), async d => {
     await d.click("parent@1.0.0");
     const parentIndex = d.index("parent@1.0.0");
     const oldLast = d.navRef.itemCount - 1;
@@ -608,10 +520,12 @@ test("collapse clamps cursors, scan identity resets filter/expansion to Scan, an
     const newerActivate = () => true;
     const newerFilterKey = () => true;
     const newerRefs = [d.navRef.itemRefs[0]];
-    d.navRef.activateCurrentItem = newerActivate;
-    d.navRef.handleFilterKey = newerFilterKey;
-    d.navRef.itemRefs = newerRefs;
-    d.navRef.itemCount = 1;
+    Object.assign(d.navRef, {
+      activateCurrentItem: newerActivate,
+      handleFilterKey: newerFilterKey,
+      itemRefs: newerRefs,
+      itemCount: 1,
+    });
     d.actions.setDetailCursorAction("new owner");
     d.setMounted(false);
     await d.flush();
@@ -620,15 +534,11 @@ test("collapse clamps cursors, scan identity resets filter/expansion to Scan, an
     expect(d.navRef.itemRefs).toBe(newerRefs);
     expect(d.navRef.itemCount).toBe(1);
     expect(d.state.detailCursorAction()).toBe("new owner");
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("unscanned commits and snapshots with no supported projects have clear Scan/Rescan states", async () => {
-  const d = await renderDependencies(null);
-  try {
-    // Like Vulnerabilities: only the Scan commit row, no placeholder text.
+  await withSetup(await renderDependencies(null), async d => {
     expect(d.frame().trim()).toBe("Scan commit");
     expect(d.navRef.itemCount).toBe(1);
     expect(d.state.detailCursorAction()).toBe("scan");
@@ -648,21 +558,18 @@ test("unscanned commits and snapshots with no supported projects have clear Scan
     expect(d.frame()).not.toContain("Snapshot:");
     expect(d.frame()).toContain("No supported dependency project.");
     expect(d.state.detailCursorAction()).toBe("rescan");
-    // Nothing to browse: Rescan only, no Copy, Group by, Scope or filter (like Vulnerabilities without findings).
     expect(d.navRef.itemCount).toBe(1);
     for (const hidden of ["Copy dependencies as JSON", "Group by", "Scope", "Enter dependency filter…"])
       expect(d.frame()).not.toContain(hidden);
     expect(d.input()).toBeUndefined();
-    for (let step = 0; step < 3; step++) await d.key("ARROW_DOWN");
+    await d.keys("ARROW_DOWN", "ARROW_DOWN", "ARROW_DOWN");
     expect(d.state.detailCursorIndex()).toBe(0);
     expect(d.state.detailCursorAction()).toBe("rescan");
     expect(d.input()).toBeUndefined();
     d.actions.setDetailFocused(false);
     await d.flush();
     expect(d.state.detailCursorAction()).toBeNull();
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("large trees expose their dependency cap and filtering can reach matches beyond it", async () => {
@@ -670,18 +577,16 @@ test("large trees expose their dependency cap and filtering can reach matches be
   const graph = scan.dependencyProjects[0].graphs[0];
   graph.nodes = [{ ...graph.nodes[0], deps: [] }];
   graph.packages = graph.packages.slice(0, 1);
-  for (let index = 0; index < 1001; index++) {
-    const id = `dependency-${index}`;
+  for (let i = 0; i < 1001; i++) {
+    const id = `dependency-${i}`;
     graph.packages.push({ id, name: id, version: "1.0.0" });
     graph.nodes.push({ nodeId: id, pkgId: id, deps: [], scope: "prod", referenceNodeId: null });
     graph.nodes[0].deps.push(id);
   }
-  const d = await renderDependencies(scan);
-  try {
+  await withSetup(await renderDependencies(scan), async d => {
     expect(d.navRef.itemCount).toBe(1006);
     expect(d.navRef.itemRefs).toHaveLength(1006);
-    const frame = d.frame();
-    for (let index = 0; index < 36; index++) expect(frame).toContain(`dependency-${index}@1.0.0`);
+    for (let i = 0; i < 36; i++) expect(d.frame()).toContain(`dependency-${i}@1.0.0`);
     expect(d.text("Dependency tree truncated").plainText).toContain("1,000 dependencies");
     await d.click("filter");
     await d.mockInput.pasteBracketedText("dependency-1000");
@@ -694,44 +599,25 @@ test("large trees expose their dependency cap and filtering can reach matches be
     expect(d.frame()).not.toContain("No matching dependencies");
     expect(d.frame()).toMatch(/0\/\d+/);
     expect(d.frame()).not.toContain("coverage incomplete");
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("headers count packages like severity headers; short Maven names, full name on the cursor and copy; closing cascades", async () => {
   const scan = scanFixture();
   const mystery = scan.dependencyProjects[0].graphs[0].packages.find(pkg => pkg.name === "mystery");
   if (mystery) mystery.name = "org.fixture:mystery";
-  const d = await renderDependencies(scan);
-  try {
-    const row = (text: string) =>
-      d
-        .frame()
-        .split("\n")
-        .find(line => line.includes(text)) ?? "";
-    // Header at column 0, bold, with the package count (root excluded); filter row shows the total.
-    // The manifest path alone names the project; no root package name.
-    expect(row("web/bun.lock (converted)")).toMatch(/^▾ web\/bun\.lock \(converted\)\s{2,}5$/);
-    const header = d.point("web/bun.lock");
-    let column = 0;
-    const span = d.captureSpans().lines[header.y]?.spans.find(item => {
-      column += item.text.length;
-      return column > header.x;
-    });
-    expect(((span?.attributes ?? 0) & TextAttributes.BOLD) !== 0).toBe(true);
-    expect(row("Enter dependency filter…")).toMatch(/Enter dependency filter…\s+5\s*$/);
-    // Maven coordinates: short label, full coordinates in the Path line and in the copied text.
+  await withSetup(await renderDependencies(scan), async d => {
+    expect(d.line("web/bun.lock (converted)")).toMatch(/^▾ web\/bun\.lock \(converted\)\s{2,}5$/);
+    expect(((d.cellOf("web/bun.lock")?.attributes ?? 0) & TextAttributes.BOLD) !== 0).toBe(true);
+    expect(d.line("Enter dependency filter…")).toMatch(/Enter dependency filter…\s+5\s*$/);
     expect(d.frame()).toContain("mystery@3.0.0");
     expect(d.frame()).not.toContain("org.fixture");
     d.actions.setDetailCursorIndex(d.index("mystery@3.0.0"));
     await d.flush();
-    // The cursor row shows full Maven coordinates (no separate Path line).
     expect(d.frame()).toContain("org.fixture:mystery@3.0.0");
     expect(d.frame()).not.toContain("Path:");
     await d.key("RETURN");
     expect(d.copy).toHaveBeenLastCalledWith("org.fixture:mystery@3.0.0", expect.any(String));
-    // Closing a node closes everything below it.
     await d.click("parent@1.0.0");
     await d.click("@fixture/shared@4.0.0");
     expect(d.frame()).toContain("leaf@5.0.0");
@@ -740,35 +626,27 @@ test("headers count packages like severity headers; short Maven names, full name
     await d.click("parent@1.0.0");
     expect(d.frame()).toContain("@fixture/shared@4.0.0");
     expect(d.frame()).not.toContain("leaf@5.0.0");
-    // Filtering: N/M on header and filter row; zero keeps the header listed, muted and not a cursor stop.
     await d.click("filter");
     await d.type("leaf");
-    expect(row("(converted)")).toMatch(/\(converted\)\s{2,}1\/5$/);
+    expect(d.line("(converted)")).toMatch(/\(converted\)\s{2,}1\/5$/);
     expect(d.frame()).toMatch(/leaf\s+1\/5/);
     await d.type("zzz");
-    expect(row("(converted)")).toMatch(/^· web\/bun\.lock \(converted\)\s{2,}0\/5$/);
+    expect(d.line("(converted)")).toMatch(/^· web\/bun\.lock \(converted\)\s{2,}0\/5$/);
     expect(d.navRef.itemCount).toBe(5);
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("unchanged rows keep their renderables across tree rebuilds", async () => {
-  const d = await renderDependencies();
-  try {
+  await withSetup(await renderDependencies(), async d => {
     const before = d.text("mystery@3.0.0");
-    // Opening a sibling rebuilds the tree; the unchanged row must not be re-created.
     await d.click("dev-only@2.0.0");
     expect(d.frame()).toContain("dev-only@2.0.0");
     expect(d.text("mystery@3.0.0")).toBe(before);
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("Scope cycles all, prod and dev like Group by and keeps the cursor on its row", async () => {
-  const d = await renderDependencies();
-  try {
+  await withSetup(await renderDependencies(), async d => {
     d.actions.setDetailCursorIndex(3);
     await d.flush();
     expect(d.state.detailCursorAction()).toBe("switch");
@@ -785,9 +663,7 @@ test("Scope cycles all, prod and dev like Group by and keeps the cursor on its r
     await d.click("Scope");
     expect(d.frame()).toMatch(/^Scope\s+\[all\]\s*$/m);
     expect(d.frame()).toContain("mystery@3.0.0");
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("opening a row past the row cap closes other branches instead of truncating", async () => {
@@ -798,15 +674,14 @@ test("opening a row past the row cap closes other branches instead of truncating
   for (const branch of ["a", "b"]) {
     graph.packages.push({ id: branch, name: `branch-${branch}`, version: "1.0.0" });
     graph.nodes.push({ nodeId: branch, pkgId: branch, deps: [], scope: "prod", referenceNodeId: null });
-    for (let index = 0; index < 600; index++) {
-      const id = `${branch}-${index}`;
+    for (let i = 0; i < 600; i++) {
+      const id = `${branch}-${i}`;
       graph.packages.push({ id, name: id, version: "1.0.0" });
       graph.nodes.push({ nodeId: id, pkgId: id, deps: [], scope: "prod", referenceNodeId: null });
-      graph.nodes[graph.nodes.length - 1 - index - 1].deps.push(id);
+      graph.nodes[graph.nodes.length - 1 - i - 1].deps.push(id);
     }
   }
-  const d = await renderDependencies(scan);
-  try {
+  await withSetup(await renderDependencies(scan), async d => {
     await d.click("branch-a@1.0.0");
     expect(d.frame()).toContain("a-0@1.0.0");
     d.actions.setDetailCursorIndex(d.index("branch-b@1.0.0"));
@@ -816,25 +691,21 @@ test("opening a row past the row cap closes other branches instead of truncating
       d
         .text("branch-a@1.0.0")
         .parent?.getChildren()
-        .some(node => node instanceof TextRenderable && node.plainText === "▸ "),
+        .some(n => n instanceof TextRenderable && n.plainText === "▸ "),
     ).toBe(true);
     expect(d.frame()).not.toContain("Dependency tree truncated");
-    expect(d.navRef.itemCount).toBe(5 + 1 + 2 + 600);
-  } finally {
-    await d.dispose();
-  }
+    expect(d.navRef.itemCount).toBe(608);
+  });
 });
 
 test("Group by switches between the tree and a package list with direct markers", async () => {
-  const d = await renderDependencies();
-  try {
+  await withSetup(await renderDependencies(), async d => {
     d.actions.setDetailCursorIndex(2);
     await d.flush();
     expect(d.state.detailCursorAction()).toBe("switch");
     await d.key("RETURN");
     expect(d.frame()).toMatch(/^Group by\s+\[package\]\s*$/m);
     expect(d.state.detailCursorIndex()).toBe(2);
-    // A–Z unique packages; direct dependencies carry a muted `direct`, dev-only ones `dev`.
     expect(d.frame()).toMatch(/├─ ▸ @fixture\/shared@4\.0\.0\s*$/m);
     expect(d.frame()).toMatch(/├─ dev-only@2\.0\.0\s+direct dev$/m);
     expect(d.frame()).toMatch(/└─ parent@1\.0\.0\s+direct$/m);
@@ -844,23 +715,20 @@ test("Group by switches between the tree and a package list with direct markers"
     await d.click("Group by");
     expect(d.frame()).toMatch(/^Group by\s+\[tree\]\s*$/m);
     expect(d.frame()).toContain("▸ parent@1.0.0");
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("Copy dependencies as JSON copies the flat package list with scope and filter", async () => {
-  const d = await renderDependencies();
-  try {
+  await withSetup(await renderDependencies(), async d => {
     await d.click("filter");
     await d.type("shared");
     d.actions.setDetailCursorIndex(1);
     await d.flush();
     expect(d.state.detailCursorAction()).toBe("copy");
     await d.key("RETURN");
-    const [text, id] = d.copy.mock.calls[d.copy.mock.calls.length - 1];
+    const [text, id] = d.copy.mock.calls.at(-1) ?? [];
     expect(id).toBe("copyJson");
-    const json = JSON.parse(text);
+    const json = JSON.parse(text ?? "{}");
     expect(json).toMatchObject({ commit: "a".repeat(40), scope: "all", filter: "shared", includesDev: true });
     expect(json.projects[0].packages).toEqual([
       {
@@ -873,60 +741,44 @@ test("Copy dependencies as JSON copies the flat package list with scope and filt
         vulnerabilities: [],
       },
     ]);
-  } finally {
-    await d.dispose();
-  }
+  });
 });
+
+const depFinding = (id: string, path: string[], severity: "critical" | "low") => {
+  const [dependency, installedVersion] = (path.at(-1) ?? "").split(/@(?=[^@]+$)/);
+  return makeSnykFinding({
+    id,
+    title: id,
+    severity,
+    dependency,
+    installedVersion,
+    fixedVersion: null,
+    cvssScore: 5,
+    dependencyType: path.length === 1 ? "direct" : "transitive",
+    dependencyPath: path,
+    upgradeDependency: null,
+    upgradeVersion: null,
+    cves: [id],
+    project: "fixture-app",
+    targetFile: "web/package.json",
+  });
+};
 
 test("vulnerable packages show a triangle in their worst severity colour; v opens their findings", async () => {
   const scan = scanFixture();
-  const finding = (id: string, path: string[], severity: "critical" | "low") => {
-    const [dependency, version] = (path[path.length - 1] ?? "").split(/@(?=[^@]+$)/);
-    return {
-      id,
-      title: id,
-      severity,
-      dependency,
-      installedVersion: version,
-      fixedVersion: null,
-      fixedIn: [],
-      exploit: null,
-      cvssScore: 5,
-      dependencyType: path.length === 1 ? ("direct" as const) : ("transitive" as const),
-      dependencyPath: path,
-      upgradeDependency: null,
-      upgradeVersion: null,
-      cves: [id],
-      project: "fixture-app",
-      targetFile: "web/package.json",
-    };
-  };
   scan.findings = [
-    finding("CVE-1", ["mystery@3.0.0"], "low"),
-    // Worst severity wins.
-    finding("CVE-2", ["mystery@3.0.0"], "critical"),
-    finding("CVE-3", ["dev-only@2.0.0"], "low"),
+    depFinding("CVE-1", ["mystery@3.0.0"], "low"),
+    depFinding("CVE-2", ["mystery@3.0.0"], "critical"),
+    depFinding("CVE-3", ["dev-only@2.0.0"], "low"),
   ];
-  const d = await renderDependencies(scan);
-  try {
-    const line = (text: string) =>
-      d
-        .frame()
-        .split("\n")
-        .find(row => row.includes(text)) ?? "";
+  await withSetup(await renderDependencies(scan), async d => {
     const spans = (text: string) => d.captureSpans().lines[d.point(text).y]?.spans ?? [];
-    // Nothing opens for findings; only the package itself is marked, flush right after `dev`.
     expect(d.frame()).toMatch(/▸ parent@1\.0\.0\s*$/m);
-    expect(line("mystery@3.0.0")).toMatch(/mystery@3\.0\.0\s+▲$/);
-    expect(line("dev-only@2.0.0")).toMatch(/dev-only@2\.0\.0\s+dev ▲$/);
-    expect(spans("mystery@3.0.0").find(span => span.text.includes("▲"))?.fg).toEqual(
-      RGBA.fromHex(d.theme.severityCritical),
-    );
-    expect(spans("dev-only@2.0.0").find(span => span.text.includes("▲"))?.fg).toEqual(
-      RGBA.fromHex(d.theme.severityLow),
-    );
+    expect(d.line("mystery@3.0.0")).toMatch(/mystery@3\.0\.0\s+▲$/);
+    expect(d.line("dev-only@2.0.0")).toMatch(/dev-only@2\.0\.0\s+dev ▲$/);
+    expect(spans("mystery@3.0.0").find(s => s.text.includes("▲"))?.fg).toEqual(rgba(d.theme.severityCritical));
+    expect(spans("dev-only@2.0.0").find(s => s.text.includes("▲"))?.fg).toEqual(rgba(d.theme.severityLow));
     expect(d.frame()).not.toMatch(/\d\.\d$|!/m);
-    // `v` on a vulnerable row hands its full `name@version` over; elsewhere it does nothing.
     d.actions.setDetailCursorIndex(d.index("mystery@3.0.0"));
     await d.flush();
     expect(d.state.detailCursorShortcut()).toEqual({ key: "v", desc: "vulnerabilities" });
@@ -936,79 +788,40 @@ test("vulnerable packages show a triangle in their worst severity colour; v open
     expect(d.state.detailCursorShortcut()).toBeNull();
     await d.key("v");
     expect(d.onShowVulnerabilities).toHaveBeenCalledTimes(1);
-    // Copy dependencies as JSON carries each package's own findings.
     d.actions.setDetailCursorIndex(1);
     await d.flush();
     await d.key("RETURN");
-    const json = JSON.parse(d.copy.mock.calls[d.copy.mock.calls.length - 1][0]);
-    const mystery = json.projects[0].packages.find((pkg: { name: string }) => pkg.name === "mystery");
-    expect(mystery).toMatchObject({ severity: "critical", vulnerabilities: ["CVE-2", "CVE-1"] });
-  } finally {
-    await d.dispose();
-  }
+    const json = JSON.parse(d.copy.mock.calls.at(-1)?.[0] ?? "{}");
+    expect(json.projects[0].packages.find((pkg: { name: string }) => pkg.name === "mystery")).toMatchObject({
+      severity: "critical",
+      vulnerabilities: ["CVE-2", "CVE-1"],
+    });
+  });
 });
 
 test("leaves sit one space after the connector", async () => {
-  const d = await renderDependencies();
-  try {
-    const line = d
-      .frame()
-      .split("\n")
-      .find(row => row.includes("mystery@3.0.0"));
-    expect(line).toMatch(/^└─ mystery@3\.0\.0\s*$/);
-  } finally {
-    await d.dispose();
-  }
+  await withSetup(await renderDependencies(), async d => {
+    expect(d.line("mystery@3.0.0")).toMatch(/^└─ mystery@3\.0\.0\s*$/);
+  });
 });
 
 test("filter hits are highlighted in package names, not versions", async () => {
-  const d = await renderDependencies();
-  try {
+  await withSetup(await renderDependencies(), async d => {
     await d.click("filter");
     await d.type("aren");
     const spans = d.captureSpans().lines[d.point("parent@1.0.0").y]?.spans ?? [];
-    expect(spans.find(span => span.text === "aren")?.fg).toEqual(RGBA.fromHex(d.theme.snykBg));
-    expect(spans.find(span => span.text.includes("@1.0.0"))?.fg).toEqual(RGBA.fromHex(d.theme.foreground));
-  } finally {
-    await d.dispose();
-  }
+    expect(spans.find(s => s.text === "aren")?.fg).toEqual(rgba(d.theme.snykBg));
+    expect(spans.find(s => s.text.includes("@1.0.0"))?.fg).toEqual(rgba(d.theme.foreground));
+  });
 });
 
 test("a triangle in a sibling group reserves its column on every sibling, so dev lines up", async () => {
   const scan = scanFixture();
-  scan.findings = [
-    {
-      id: "CVE-1",
-      title: "CVE-1",
-      severity: "low",
-      dependency: "mystery",
-      installedVersion: "3.0.0",
-      fixedVersion: null,
-      fixedIn: [],
-      exploit: null,
-      cvssScore: 3,
-      dependencyType: "direct",
-      dependencyPath: ["mystery@3.0.0"],
-      upgradeDependency: null,
-      upgradeVersion: null,
-      cves: ["CVE-1"],
-      project: "fixture-app",
-      targetFile: "web/package.json",
-    },
-  ];
-  const d = await renderDependencies(scan);
-  try {
-    const line = (text: string) =>
-      d
-        .frame()
-        .split("\n")
-        .find(row => row.includes(text)) ?? "";
-    expect(line("mystery@3.0.0")).toMatch(/mystery@3\.0\.0\s+▲$/);
-    // dev-only has no triangle, but its sibling does: dev moves into the same column as a marked row's dev.
-    expect(line("dev-only@2.0.0")).toMatch(/dev-only@2\.0\.0\s+dev {2}$/);
-  } finally {
-    await d.dispose();
-  }
+  scan.findings = [depFinding("CVE-1", ["mystery@3.0.0"], "low")];
+  await withSetup(await renderDependencies(scan), async d => {
+    expect(d.line("mystery@3.0.0")).toMatch(/mystery@3\.0\.0\s+▲$/);
+    expect(d.line("dev-only@2.0.0")).toMatch(/dev-only@2\.0\.0\s+dev {2}$/);
+  });
 });
 
 test("pinned packages carry muted override and removable keywords, and the filter finds them", async () => {
@@ -1016,22 +829,19 @@ test("pinned packages carry muted override and removable keywords, and the filte
   const packages = scan.dependencyProjects[0].graphs[0].packages;
   packages[1] = { ...packages[1], pin: "override" };
   packages[3] = { ...packages[3], pin: "override", removable: true };
-  const d = await renderDependencies(scan);
-  try {
+  await withSetup(await renderDependencies(scan), async d => {
     expect(d.frame()).toMatch(/parent@1\.0\.0\s+override\s*$/m);
     expect(d.frame()).toMatch(/mystery@3\.0\.0\s+override removable\s*$/m);
     const spans = d.captureSpans().lines[d.point("mystery@3.0.0").y]?.spans ?? [];
-    const muted = RGBA.fromHex(d.theme.foregroundMuted);
-    expect(spans.find(span => span.text.includes("override"))?.fg).toEqual(muted);
-    expect(spans.find(span => span.text.includes("removable"))?.fg).toEqual(muted);
+    const muted = rgba(d.theme.foregroundMuted);
+    expect(spans.find(s => s.text.includes("override"))?.fg).toEqual(muted);
+    expect(spans.find(s => s.text.includes("removable"))?.fg).toEqual(muted);
     await d.click("filter");
     await d.type("removable");
     expect(d.frame()).toContain("mystery@3.0.0");
     expect(d.frame()).not.toContain("parent@1.0.0");
     expect(d.frame()).not.toContain("dev-only@2.0.0");
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("the pinned filter finds override and managed packages alike", async () => {
@@ -1039,16 +849,12 @@ test("the pinned filter finds override and managed packages alike", async () => 
   const packages = scan.dependencyProjects[0].graphs[0].packages;
   packages[1] = { ...packages[1], pin: "override" };
   packages[3] = { ...packages[3], pin: "managed" };
-  const d = await renderDependencies(scan);
-  try {
+  await withSetup(await renderDependencies(scan), async d => {
     await d.click("filter");
     await d.type("pinned");
     expect(d.frame()).toMatch(/parent@1\.0\.0\s+override\s*$/m);
     expect(d.frame()).toMatch(/mystery@3\.0\.0\s+managed\s*$/m);
     expect(d.frame()).not.toContain("dev-only@2.0.0");
-    // `pinned` is a filter word only; rows keep their own keyword.
     expect(d.frame()).not.toMatch(/\spinned\s*$/m);
-  } finally {
-    await d.dispose();
-  }
+  });
 });
