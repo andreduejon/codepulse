@@ -112,7 +112,7 @@ async function renderDiff(long = false, height = 30) {
 test("diff footer mouse actions share keyboard toggles, text-only hover and close at minimum width", async () => {
   await withSetup(await renderDiff(), async d => {
     expect(d.diffSpy).toHaveBeenCalledTimes(1);
-    expect(d.contentSpy).toHaveBeenCalledTimes(1);
+    expect(d.contentSpy).not.toHaveBeenCalled();
     expect(d.blameSpy).not.toHaveBeenCalled();
     for (const s of ["unified", "removed-line", "added-line"]) expect(d.frame()).toContain(s);
     expect(d.rowTexts()).toContain("  ↵ ");
@@ -155,11 +155,15 @@ test("diff footer mouse actions share keyboard toggles, text-only hover and clos
     expect(d.frame()).toContain("unified");
 
     await d.click("v file");
+    expect(d.contentSpy).toHaveBeenCalledTimes(1);
     expect(d.frame()).toContain("file-only-before");
     expect(d.frame()).toContain("file-only-after");
     await d.key("v");
     expect(d.frame(), "keyboard v returns to hunks").not.toContain("file-only-before");
     expect(d.frame()).toContain("Lines 2");
+    await d.key("v");
+    expect(d.contentSpy).toHaveBeenCalledTimes(1);
+    await d.key("v");
     await d.click("w nowrap");
     expect(d.rowTexts(), "mouse w removes continuation rows").not.toContain("  ↵ ");
     expect(d.frame(), "nowrap clips the long line").not.toContain("WRAP-END");

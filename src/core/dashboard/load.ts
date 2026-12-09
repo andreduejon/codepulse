@@ -149,7 +149,10 @@ export async function readAppEvents(
   const unnamed = new Set(events.filter(event => !event.branch).map(event => event.sha));
   if (unnamed.size === 0 && stale.length === 0) return events;
   const [read] = await quietly(async () => {
-    const [walk, branch] = await Promise.all([git.getBranchWalk(app, signal), git.getMainBranch(app, signal)]);
+    const [walk, branch] = await Promise.all([
+      git.getBranchWalk(app, signal),
+      main[0] ? Promise.resolve(main[0].branch) : git.getMainBranch(app, signal),
+    ]);
     if (!walk) return [null];
     const mainRefname = branch.ref === "HEAD" ? null : `refs/remotes/${branch.ref}`;
     const tip =

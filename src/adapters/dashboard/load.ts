@@ -2,8 +2,15 @@
  * The terminal app's Dashboard reads: core/dashboard/load.ts with each provider's stored events (through its adapters,
  * on the provider caches) and the Git command line (or the app's Git port). Tests spy on these two functions.
  */
-import type { DashboardEvent } from "../../core/dashboard/events";
-import { type CommitInfo, type ReadOptions, readAppEvents } from "../../core/dashboard/load";
+import type { DashboardEvent, GitCommitEvent } from "../../core/dashboard/events";
+import {
+  type BranchWalk,
+  type CommitInfo,
+  type DashboardGit,
+  type MainBranch,
+  type ReadOptions,
+  readAppEvents,
+} from "../../core/dashboard/load";
 import type { GitPort } from "../../core/git/port";
 import type { ProviderSet } from "../../core/provider-set";
 import type { SettingsPort } from "../../core/settings/port";
@@ -11,12 +18,65 @@ import { gitCli } from "../git/git-cli";
 
 export type { CommitInfo } from "../../core/dashboard/load";
 
+interface RepoGitCache {
+  fingerprint: string;
+  mainBranch?: MainBranch;
+  mainCommits?: { since: number; commits: GitCommitEvent[] };
+  branchWalk?: BranchWalk | null;
+  resolved: Map<string, string>;
+}
+
+const gitCacheByPort = new WeakMap<GitPort, Map<string, RepoGitCache>>();
+
+/** Caches Dashboard Git reads per GitPort instance while the repository's `.git` fingerprint is unchanged. */
+async function cachedDashboardGit(app: string, git: GitPort): Promise<DashboardGit> {
+  const fingerprint = await git.repoFingerprint?.(app).catch(() => null);
+  if (!fingerprint) return git;
+  let byRepo = gitCacheByPort.get(git);
+  if (!byRepo) {
+    byRepo = new Map();
+    gitCacheByPort.set(git, byRepo);
+  }
+  let entry = byRepo.get(app);
+  if (!entry || entry.fingerprint !== fingerprint) {
+    entry = { fingerprint, resolved: new Map() };
+    byRepo.set(app, entry);
+  }
+  const active = entry;
+  return {
+    getMainBranch: async (repo, signal) => {
+      if (repo === app && active.mainBranch) return active.mainBranch;
+      const result = await git.getMainBranch(repo, signal);
+      if (repo === app) active.mainBranch = result;
+      return result;
+    },
+    getMainBranchCommits: async (repo, branch, since, signal) => {
+      if (repo === app && active.mainCommits?.since === since) return active.mainCommits.commits;
+      const commits = await git.getMainBranchCommits(repo, branch, since, signal);
+      if (repo === app) active.mainCommits = { since, commits };
+      return commits;
+    },
+    getBranchWalk: async (repo, signal) => {
+      if (repo === app && active.branchWalk !== undefined) return active.branchWalk;
+      const walk = await git.getBranchWalk(repo, signal);
+      if (repo === app) active.branchWalk = walk;
+      return walk;
+    },
+    resolveCommit: async (repo, ref, signal) => {
+      if (repo === app && active.resolved.has(ref)) return active.resolved.get(ref) ?? "";
+      const sha = await git.resolveCommit(repo, ref, signal);
+      if (repo === app) active.resolved.set(ref, sha);
+      return sha;
+    },
+  };
+}
+
 /**
  * One app's events since the window starts: the commits on its main branch, and the finished runs, builds and scans
  * its provider caches hold. Nothing is fetched: the caches are as fresh as the last time the app was open. With the
  * settings, each provider leaves out what the app no longer follows (a Sonar project forgotten).
  */
-export function loadAppEvents(
+export async function loadAppEvents(
   app: string,
   options: ReadOptions,
   providers: ProviderSet,
@@ -32,7 +92,8 @@ export function loadAppEvents(
         return loaded.providers[key] ?? {};
       }
     : undefined;
-  return readAppEvents(app, options, { git, sources: providers.storedEvents(sectionOf) });
+  const dashboardGit = await cachedDashboardGit(app, git);
+  return readAppEvents(app, options, { git: dashboardGit, sources: providers.storedEvents(sectionOf) });
 }
 
 /** An event's commit as the app's repository knows it; null when it does not (a commit only CI saw). */

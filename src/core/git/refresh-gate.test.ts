@@ -16,16 +16,21 @@ test("an idle, watched repository skips; a ref, the working tree or the safety n
   expect(gate.due("b", true)).toBe(true);
   // An edit in the working tree.
   gate.treeChanged();
+  expect(gate.dueKind("a", true)).toBe("worktree");
   expect(gate.due("a", true)).toBe(true);
   gate.begin();
   gate.read("a", "a");
+  expect(gate.dueKind("a", true)).toBe("none");
   expect(gate.due("a", true)).toBe(false);
-  // Not watched (the system can't, or the watch failed): the working tree is read every time, as before.
+  // Not watched (the system can't, or the watch failed): only the working tree needs reading while .git is unchanged.
+  expect(gate.dueKind("a", false)).toBe("worktree");
   expect(gate.due("a", false)).toBe(true);
   // No fingerprint: everything is read.
+  expect(gate.dueKind(null, true)).toBe("full");
   expect(gate.due(null, true)).toBe(true);
   // The safety net.
   time += FULL_REFRESH_MS;
+  expect(gate.dueKind("a", true)).toBe("full");
   expect(gate.due("a", true)).toBe(true);
 });
 

@@ -63,7 +63,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   const [diff, setDiff] = createSignal<FileDiff | null>(null);
   const [fileContent, setFileContent] = createSignal<FileContent | null>(null);
   const [loading, setLoading] = createSignal(true);
-  const [fileLoading, setFileLoading] = createSignal(true);
+  const [fileLoading, setFileLoading] = createSignal(false);
   const [diffError, setDiffError] = createSignal<string | null>(null);
   const [fileError, setFileError] = createSignal<string | null>(null);
   const [blameLines, setBlameLines] = createSignal<BlameLine[]>([]);
@@ -76,22 +76,29 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   /** Whether line wrapping is enabled (default on). */
   const [wrapEnabled, setWrapEnabled] = createSignal(true);
   const diffRequestState: AbortableRequestState = { currentId: 0, abortCtrl: null };
+  const fileRequestState: AbortableRequestState = { currentId: 0, abortCtrl: null };
   const blameRequestState: AbortableRequestState = { currentId: 0, abortCtrl: null };
-  /** Tracks which target already triggered lazy blame fetch. */
+  /** Tracks which target already triggered lazy file/blame fetches. */
+  let fileFetchedForKey: string | null = null;
   let blameFetchedForKey: string | null = null;
 
   let scrollboxRef: ScrollBoxRenderable | undefined;
   const targetKey = () =>
     `${props.target.source}:${props.target.base ?? ""}:${props.target.commitHash}:${props.target.filePath}`;
+  const fileFetched = () => fileFetchedForKey === targetKey();
   const blameFetched = () => blameFetchedForKey === targetKey();
 
   // ── Load diff reactively (re-runs when target changes) ─────────────
   createEffect(() => {
     const { commitHash, filePath, source, base } = props.target;
     const request = startAbortableRequest(diffRequestState);
-    // Reset blame data for new file (but preserve visibility toggle)
+    // Reset lazy file & blame data for new file (but preserve visibility toggles)
+    fileFetchedForKey = null;
     blameFetchedForKey = null;
+    abortActiveRequest(fileRequestState);
     abortActiveRequest(blameRequestState);
+    setFileContent(null);
+    setFileLoading(false);
     setBlameLines([]);
     setBlameLoading(false);
     setDiffError(null);
@@ -99,30 +106,60 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     setBlameError(null);
 
     setLoading(true);
-    setFileLoading(true);
     (async () => {
       try {
-        const [diffResult, fileResult] = await Promise.all([
-          git.getFileDiff(state.repoPath(), commitHash, filePath, source, request.controller.signal, base),
-          git.getFileContent(state.repoPath(), commitHash, filePath, source, request.controller.signal, base),
-        ]);
+        const diffResult = await git.getFileDiff(
+          state.repoPath(),
+          commitHash,
+          filePath,
+          source,
+          request.controller.signal,
+          base,
+        );
         if (!isActiveAbortableRequest(diffRequestState, request)) return;
         setDiff(diffResult);
-        setFileContent(fileResult);
       } catch (err) {
         if (!isActiveAbortableRequest(diffRequestState, request)) return;
         setDiff(null);
-        setFileContent(null);
         setDiffError(err instanceof Error ? err.message : String(err));
-        setFileError(err instanceof Error ? err.message : String(err));
       } finally {
-        if (isActiveAbortableRequest(diffRequestState, request)) {
-          setLoading(false);
-          setFileLoading(false);
-        }
+        if (isActiveAbortableRequest(diffRequestState, request)) setLoading(false);
         finishAbortableRequest(diffRequestState, request);
       }
     })();
+  });
+
+  // ── Lazy full-file content fetch (only when full-file mode is on) ──
+  const fetchFileContent = async () => {
+    if (fileFetched()) return;
+    fileFetchedForKey = targetKey();
+    const request = startAbortableRequest(fileRequestState);
+    setFileLoading(true);
+    setFileError(null);
+    try {
+      const result = await git.getFileContent(
+        state.repoPath(),
+        props.target.commitHash,
+        props.target.filePath,
+        props.target.source,
+        request.controller.signal,
+        props.target.base,
+      );
+      if (!isActiveAbortableRequest(fileRequestState, request)) return;
+      setFileContent(result);
+    } catch (err) {
+      if (!isActiveAbortableRequest(fileRequestState, request)) return;
+      setFileContent(null);
+      setFileError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (isActiveAbortableRequest(fileRequestState, request)) setFileLoading(false);
+      finishAbortableRequest(fileRequestState, request);
+    }
+  };
+
+  createEffect(() => {
+    const _target = props.target;
+    if (fullFileMode() && !fileFetched()) void fetchFileContent();
   });
 
   // ── Lazy blame fetch ───────────────────────────────────────────────
@@ -270,6 +307,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
 
   onCleanup(() => {
     abortActiveRequest(diffRequestState);
+    abortActiveRequest(fileRequestState);
     abortActiveRequest(blameRequestState);
     if (listenerRef.cleanup) listenerRef.cleanup();
   });

@@ -6,11 +6,15 @@
 /** A full read at least this often, whatever the fingerprint and the watch say: a change neither sees still shows. */
 export const FULL_REFRESH_MS = 5 * 60_000;
 
+export type RefreshKind = "none" | "worktree" | "full";
+
 export interface RefreshGate {
   /** A file of the working tree changed (the watch). */
   treeChanged: () => void;
   /** Whether this tick reads: `fingerprint` is the repository's now, `watching` whether the working tree is watched. */
   due: (fingerprint: string | null, watching: boolean) => boolean;
+  /** Whether this tick needs no read, a working-tree-only status check, or a full Git reload. */
+  dueKind: (fingerprint: string | null, watching: boolean) => RefreshKind;
   /** A read starts: a change of the working tree from now on is a change after it. */
   begin: () => void;
   /**
@@ -26,15 +30,17 @@ export function createRefreshGate(now: () => number, fullEveryMs = FULL_REFRESH_
   let known: string | null = null;
   let readAt = Number.NEGATIVE_INFINITY;
   let treeChanged = true;
+  const dueKind = (fingerprint: string | null, watching: boolean): RefreshKind => {
+    if (fingerprint === null || known === null || fingerprint !== known) return "full";
+    if (now() - readAt >= fullEveryMs) return "full";
+    return !watching || treeChanged ? "worktree" : "none";
+  };
   return {
     treeChanged: () => {
       treeChanged = true;
     },
-    due: (fingerprint, watching) => {
-      if (fingerprint === null || known === null || fingerprint !== known) return true;
-      if (now() - readAt >= fullEveryMs) return true;
-      return !watching || treeChanged;
-    },
+    dueKind,
+    due: (fingerprint, watching) => dueKind(fingerprint, watching) !== "none",
     begin: () => {
       treeChanged = false;
     },
