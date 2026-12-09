@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
+  cpSync,
   existsSync,
   linkSync,
   mkdirSync,
@@ -192,6 +193,140 @@ function demoPath(bin: string): string {
   return [bin, "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(delimiter);
 }
 
+export const DEMO_TEMPLATE_ENV = "CODEPULSE_DEMO_TEMPLATE";
+
+/** Builds the deterministic Git repositories once so repeated headless runs (goldens) can clone the folder instead of running Git ~35 times each. */
+export function createWorldTemplate(now: number): string {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), "codepulse-demo-template-"));
+  try {
+    const code = join(root, "code");
+    const remotes = join(root, "remotes");
+    const bin = join(root, "bin");
+    const home = join(root, "home");
+    for (const d of [join(code, "shop"), join(code, "shop-web"), join(code, NOTIFICATIONS_APP), remotes, bin, home])
+      mkdirSync(d, { recursive: true });
+    writeFileSync(join(home, ".gitconfig"), "");
+    const env: Record<string, string> = {};
+    for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !LEFT_OUT_ENV.test(k)) env[k] = v;
+    for (const [k, v] of Object.entries({
+      HOME: home,
+      USERPROFILE: home,
+      PATH: demoPath(bin),
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: join(home, ".gitconfig"),
+      GIT_TERMINAL_PROMPT: "0",
+      GIT_SSH_VARIANT: "simple",
+      GIT_SSH_COMMAND: `"${process.execPath.replaceAll("\\", "/")}" "${join(here, "fake-ssh.ts").replaceAll("\\", "/")}"`,
+      [REMOTES_ENV]: remotes,
+    }))
+      setEnv(env, k, v);
+    const { shas, webShas } = populateRepos(code, remotes, now, gitRunner(env));
+    writeFileSync(join(root, "template.json"), JSON.stringify({ now, shas, webShas }));
+    return root;
+  } catch (error) {
+    rmSync(root, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+function populateRepos(
+  code: string,
+  remotes: string,
+  now: number,
+  git: ReturnType<typeof gitRunner>,
+): { shas: Record<string, string>; webShas: Record<string, string> } {
+  const shop = join(code, "shop");
+  const web = join(code, "shop-web");
+  const notifications = join(code, NOTIFICATIONS_APP);
+
+  // ── shop: the repository the demo opens (its history: repositories.ts) ──
+  for (const repo of GITHUB_REPOS)
+    git(remotes, ["init", "-q", "--bare", "-b", "main", `${repo.owner}/${repo.repo}.git`]);
+  git(shop, ["init", "-q", "-b", "main"]);
+  git(shop, ["remote", "add", "origin", "git@github.com:demo/shop.git"]);
+  const shas = importHistory(shop, shopHistory(), now, git);
+  // On origin: the shared branches, the remote-only dashboard branch, and the commit phase 2 lands on origin/dev.
+  git(shop, [
+    "push",
+    "-q",
+    "origin",
+    "main",
+    "dev",
+    FEATURE_BRANCH,
+    "release/1.x",
+    "gh-pages",
+    "feature/metrics-dashboard",
+    "refs/demo/next-dev",
+    "--tags",
+  ]);
+  git(shop, ["update-ref", "-d", "refs/demo/next-dev"]);
+  git(shop, ["branch", "-q", "-D", "feature/metrics-dashboard"]);
+  git(shop, ["fetch", "-q", "origin"]);
+  for (const branch of ["main", "dev", FEATURE_BRANCH, "release/1.x", "gh-pages"])
+    git(shop, ["branch", "-q", "-u", `origin/${branch}`, branch]);
+  // release/1.x is one commit behind origin: someone else pushed the 1.4.2 release.
+  git(shop, ["branch", "-q", "-f", "release/1.x", shas.rel141]);
+  // staging is on origin only, one commit past main, never fetched here: PR #127's target. Opening the pull request
+  // fetches it, with refs/pull/127/head (GitHub keeps one for every pull request, a fork's too).
+  const shopRemote = join(remotes, "demo/shop.git");
+  const stagingDate = new Date(now - 26 * 60 * 60_000).toISOString();
+  shas.staging = git(
+    shopRemote,
+    ["commit-tree", `${shas.readme}^{tree}`, "-p", shas.readme ?? "", "-m", "chore(staging): deploy main"],
+    {
+      GIT_AUTHOR_NAME: "Demo Dev",
+      GIT_AUTHOR_EMAIL: "demo.dev@demo.invalid",
+      GIT_COMMITTER_NAME: "Demo Dev",
+      GIT_COMMITTER_EMAIL: "demo.dev@demo.invalid",
+      GIT_AUTHOR_DATE: stagingDate,
+      GIT_COMMITTER_DATE: stagingDate,
+    },
+  );
+  git(shopRemote, ["update-ref", "refs/heads/staging", shas.staging]);
+  git(shopRemote, ["update-ref", "refs/pull/127/head", shas.dash3 ?? ""]);
+
+  writeFileSync(join(shop, "README.md"), `${SHOP_README}\nTODO: say how long the retry waits before giving up.\n`);
+  const stashDate = new Date(now - 2 * 60_000).toISOString();
+  git(
+    shop,
+    ["stash", "push", "-q", "-m", "WIP on payments: try a shorter retry delay before giving up on the payment gateway"],
+    {
+      GIT_AUTHOR_NAME: "Demo Dev",
+      GIT_AUTHOR_EMAIL: "demo.dev@demo.invalid",
+      GIT_COMMITTER_NAME: "Demo Dev",
+      GIT_COMMITTER_EMAIL: "demo.dev@demo.invalid",
+      GIT_AUTHOR_DATE: stashDate,
+      GIT_COMMITTER_DATE: stashDate,
+    },
+  );
+
+  // ── shop-web: a second repository in the group, for the project switcher ──
+  git(web, ["init", "-q", "-b", "main"]);
+  git(web, ["remote", "add", "origin", "git@github.com:demo/shop-web.git"]);
+  const webShas = importHistory(web, webHistory(), now, git);
+  git(web, ["push", "-q", "origin", "main", "dev"]);
+  git(web, ["fetch", "-q", "origin"]);
+  git(web, ["branch", "-q", "-u", "origin/main", "main"]);
+  git(web, ["branch", "-q", "-u", "origin/dev", "dev"]);
+  // For ctrl+f's warnings: main is behind origin/main while a file has changes, and dev has a commit of its own.
+  git(web, ["reset", "-q", "--hard", webShas.prices]);
+  git(web, ["update-ref", "refs/heads/dev", webShas.carousel]);
+  git(web, ["update-ref", "-d", "refs/demo/local-dev"]);
+  writeFileSync(join(web, "README.md"), "# shop-web\n\nThe shop's storefront. Run `bun run dev` to start it.\n");
+
+  // ── customer-notification-service: a third app with a long name, Git only ──
+  const notificationsRemote = join(remotes, `${NOTIFICATIONS_APP}.git`);
+  git(remotes, ["init", "-q", "--bare", "-b", "main", notificationsRemote]);
+  git(notifications, ["init", "-q", "-b", "main"]);
+  git(notifications, ["remote", "add", "origin", notificationsRemote]);
+  importHistory(notifications, notificationsHistory(), now, git);
+  git(notifications, ["push", "-q", "origin", "main"]);
+  git(notifications, ["fetch", "-q", "origin"]);
+  git(notifications, ["branch", "-q", "-u", "origin/main", "main"]);
+
+  return { shas, webShas };
+}
+
 /**
  * Builds the folder. `now` dates the commits: the real time for the interactive demo, a fixed one for `--play`, so
  * commit hashes and dates come out the same every run.
@@ -267,66 +402,29 @@ function fillWorld(root: string, options: DemoOptions, now: number): DemoWorld {
   installFakeCli(bin, [...cliNames, ...BROWSER_COMMANDS, ...CLIPBOARD_COMMANDS]);
 
   const git = gitRunner(env);
-  // ── shop: the repository the demo opens (its history: repositories.ts) ──
-  for (const repo of GITHUB_REPOS)
-    git(remotes, ["init", "-q", "--bare", "-b", "main", `${repo.owner}/${repo.repo}.git`]);
-  git(shop, ["init", "-q", "-b", "main"]);
-  git(shop, ["remote", "add", "origin", "git@github.com:demo/shop.git"]);
-  const shas = importHistory(shop, shopHistory(), now, git);
-  // On origin: the shared branches, the remote-only dashboard branch, and the commit phase 2 lands on origin/dev.
-  git(shop, [
-    "push",
-    "-q",
-    "origin",
-    "main",
-    "dev",
-    FEATURE_BRANCH,
-    "release/1.x",
-    "gh-pages",
-    "feature/metrics-dashboard",
-    "refs/demo/next-dev",
-    "--tags",
-  ]);
-  git(shop, ["update-ref", "-d", "refs/demo/next-dev"]);
-  git(shop, ["branch", "-q", "-D", "feature/metrics-dashboard"]);
-  git(shop, ["fetch", "-q", "origin"]);
-  for (const branch of ["main", "dev", FEATURE_BRANCH, "release/1.x", "gh-pages"])
-    git(shop, ["branch", "-q", "-u", `origin/${branch}`, branch]);
-  // release/1.x is one commit behind origin: someone else pushed the 1.4.2 release.
-  git(shop, ["branch", "-q", "-f", "release/1.x", shas.rel141]);
-  // staging is on origin only, one commit past main, never fetched here: PR #127's target. Opening the pull request
-  // fetches it, with refs/pull/127/head (GitHub keeps one for every pull request, a fork's too).
-  const shopRemote = join(remotes, "demo/shop.git");
-  const stagingDate = new Date(now - 26 * 60 * 60_000).toISOString();
-  shas.staging = git(
-    shopRemote,
-    ["commit-tree", `${shas.readme}^{tree}`, "-p", shas.readme ?? "", "-m", "chore(staging): deploy main"],
-    {
-      GIT_AUTHOR_NAME: "Demo Dev",
-      GIT_AUTHOR_EMAIL: "demo.dev@demo.invalid",
-      GIT_COMMITTER_NAME: "Demo Dev",
-      GIT_COMMITTER_EMAIL: "demo.dev@demo.invalid",
-      GIT_AUTHOR_DATE: stagingDate,
-      GIT_COMMITTER_DATE: stagingDate,
-    },
-  );
-  git(shopRemote, ["update-ref", "refs/heads/staging", shas.staging]);
-  git(shopRemote, ["update-ref", "refs/pull/127/head", shas.dash3 ?? ""]);
-
-  writeFileSync(join(shop, "README.md"), `${SHOP_README}\nTODO: say how long the retry waits before giving up.\n`);
-  const stashDate = new Date(now - 2 * 60_000).toISOString();
-  git(
-    shop,
-    ["stash", "push", "-q", "-m", "WIP on payments: try a shorter retry delay before giving up on the payment gateway"],
-    {
-      GIT_AUTHOR_NAME: "Demo Dev",
-      GIT_AUTHOR_EMAIL: "demo.dev@demo.invalid",
-      GIT_COMMITTER_NAME: "Demo Dev",
-      GIT_COMMITTER_EMAIL: "demo.dev@demo.invalid",
-      GIT_AUTHOR_DATE: stashDate,
-      GIT_COMMITTER_DATE: stashDate,
-    },
-  );
+  const templateDir = process.env[DEMO_TEMPLATE_ENV];
+  let shas: Record<string, string>;
+  let webShas: Record<string, string>;
+  let fromTemplate = false;
+  if (templateDir && existsSync(join(templateDir, "template.json"))) {
+    const meta = JSON.parse(readFileSync(join(templateDir, "template.json"), "utf8")) as {
+      now: number;
+      shas: Record<string, string>;
+      webShas: Record<string, string>;
+    };
+    if (meta.now === now) {
+      cpSync(join(templateDir, "code"), code, { recursive: true });
+      cpSync(join(templateDir, "remotes"), remotes, { recursive: true });
+      git(notifications, ["remote", "set-url", "origin", join(remotes, `${NOTIFICATIONS_APP}.git`)]);
+      shas = meta.shas;
+      webShas = meta.webShas;
+      fromTemplate = true;
+    } else {
+      ({ shas, webShas } = populateRepos(code, remotes, now, git));
+    }
+  } else {
+    ({ shas, webShas } = populateRepos(code, remotes, now, git));
+  }
 
   // --dirty: changes not committed yet, for the uncommitted node and Snyk's scan of the working tree: axios pinned
   // back to a version with a known advisory, an edited file and a new one.
@@ -337,30 +435,6 @@ function fillWorld(root: string, options: DemoOptions, now: number): DemoWorld {
     writeFileSync(join(shop, "README.md"), `${SHOP_README}\nTODO: say how long the retry waits before giving up.\n`);
     writeFileSync(join(shop, "retry-notes.md"), "# Retry\n\nThree tries, a second apart, then give up.\n");
   }
-
-  // ── shop-web: a second repository in the group, for the project switcher ──
-  git(web, ["init", "-q", "-b", "main"]);
-  git(web, ["remote", "add", "origin", "git@github.com:demo/shop-web.git"]);
-  const webShas = importHistory(web, webHistory(), now, git);
-  git(web, ["push", "-q", "origin", "main", "dev"]);
-  git(web, ["fetch", "-q", "origin"]);
-  git(web, ["branch", "-q", "-u", "origin/main", "main"]);
-  git(web, ["branch", "-q", "-u", "origin/dev", "dev"]);
-  // For ctrl+f's warnings: main is behind origin/main while a file has changes, and dev has a commit of its own.
-  git(web, ["reset", "-q", "--hard", webShas.prices]);
-  git(web, ["update-ref", "refs/heads/dev", webShas.carousel]);
-  git(web, ["update-ref", "-d", "refs/demo/local-dev"]);
-  writeFileSync(join(web, "README.md"), "# shop-web\n\nThe shop's storefront. Run `bun run dev` to start it.\n");
-
-  // ── customer-notification-service: a third app with a long name, Git only ──
-  const notificationsRemote = join(remotes, `${NOTIFICATIONS_APP}.git`);
-  git(remotes, ["init", "-q", "--bare", "-b", "main", notificationsRemote]);
-  git(notifications, ["init", "-q", "-b", "main"]);
-  git(notifications, ["remote", "add", "origin", notificationsRemote]);
-  importHistory(notifications, notificationsHistory(), now, git);
-  git(notifications, ["push", "-q", "origin", "main"]);
-  git(notifications, ["fetch", "-q", "origin"]);
-  git(notifications, ["branch", "-q", "-u", "origin/main", "main"]);
 
   // The last fetch, 12 minutes before the demo's now: Git dates it by the real clock, the headless app runs on the
   // demo's, so the menu's Fetch remote age would not make sense.
@@ -415,7 +489,8 @@ function fillWorld(root: string, options: DemoOptions, now: number): DemoWorld {
   const common = { group: "demo", autoFetchSeconds, ...(options.theme ? { theme: options.theme } : {}) };
   // The app looks a repository up under the folder Git names, which on Windows can be spelled other than the one here
   // (a short folder name like RUNNER~1 in the temp path, or another letter case): the config uses Git's.
-  const known = (repo: string) => resolve(git(repo, ["rev-parse", "--show-toplevel"]));
+  const known = (repo: string) =>
+    fromTemplate && process.platform !== "win32" ? resolve(repo) : resolve(git(repo, ["rev-parse", "--show-toplevel"]));
   const repos: Record<string, unknown> = {
     // Its Jenkins, OpenShift and Sonar are set up but off: the guided setup offers their values, its job, namespaces and
     // project too, and copies all but those.

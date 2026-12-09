@@ -9,7 +9,11 @@
  * Screens are a fixed grid, so a changed screen is shown line by line: `-` as kept, `+` as printed now.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
+import { removeFolder } from "../../src/adapters/system/remove-folder";
+import { FIXED_NOW } from "./scenario";
+import { createWorldTemplate, DEMO_TEMPLATE_ENV } from "./world";
 
 interface GoldenPlay {
   name: string;
@@ -85,7 +89,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...WIDE,
       "--dirty",
       "--play",
-      'click:Snyk sleep:1500 g wait:"Scan working tree" shot:before l enter wait:"Rescan working tree" shot:scanned',
+      'click:Snyk wait:"just now" gone:"Snyk scanning" g wait:"Scan working tree" shot:before l enter wait:"Rescan working tree" shot:scanned',
     ],
   },
   {
@@ -98,7 +102,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--dirty",
       "--colors",
       "--play",
-      'click:Snyk sleep:1500 g wait:"Scan working tree" l enter wait:"Rescan working tree" shot:scanned',
+      'click:Snyk wait:"just now" gone:"Snyk scanning" g wait:"Scan working tree" l enter wait:"Rescan working tree" shot:scanned',
     ],
   },
   {
@@ -318,7 +322,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         // No commit holds a ReplicaSet: its warning opens it all the same.
         'esc click:"30m ago" enter wait:"exceeded quota" shot:replicaset',
         // shop-cache-0 is recreated once more: a (cached) row for each earlier one, then today's.
-        'esc advance type::reload enter sleep:2000 click:64ddc8a enter right wait:"shop-cache-0 (cached)" shot:recreated',
+        'esc advance type::reload enter click:64ddc8a enter right wait:"5m ago" shot:recreated',
       ].join("\n"),
     ],
   },
@@ -374,7 +378,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--play",
       [
         'click:Dashboard wait:"events" shot:dashboard',
-        "j j shot:selected",
+        'j j wait:"deploy" shot:selected',
         "right shot:panel-focused down shot:panel-down left shot:back",
         "enter shot:shown-in-provider",
       ].join("\n"),
@@ -487,9 +491,14 @@ const goldenDir = join(here, "golden");
 /** The screens a golden play keeps, as written by `--update`. */
 export const keptScreens = (name: string): string => readFileSync(join(goldenDir, `${name}.txt`), "utf8");
 
-async function playOnce(play: GoldenPlay): Promise<{ code: number; stdout: string; stderr: string }> {
-  const child = Bun.spawn([process.execPath, join(here, "run.ts"), ...play.args], {
+async function playOnce(
+  play: GoldenPlay,
+  templateDir?: string,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  const args = play.args.includes("--latency") ? play.args : ["--latency", "0", ...play.args];
+  const child = Bun.spawn([process.execPath, join(here, "run.ts"), ...args], {
     cwd: repoRoot,
+    env: templateDir ? { ...process.env, [DEMO_TEMPLATE_ENV]: templateDir } : process.env,
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -557,14 +566,20 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
   mkdirSync(goldenDir, { recursive: true });
-  // A few at a time: each is a whole app with its own Git repositories.
+  const templateDir = plays.length > 1 ? createWorldTemplate(FIXED_NOW) : undefined;
   const results = new Map<string, Awaited<ReturnType<typeof playOnce>>>();
   const queue = [...plays];
-  await Promise.all(
-    Array.from({ length: 4 }, async () => {
-      for (let play = queue.shift(); play; play = queue.shift()) results.set(play.name, await playOnce(play));
-    }),
-  );
+  const workers = Math.min(plays.length, Math.max(4, Math.min(8, availableParallelism())));
+  try {
+    await Promise.all(
+      Array.from({ length: workers }, async () => {
+        for (let play = queue.shift(); play; play = queue.shift())
+          results.set(play.name, await playOnce(play, templateDir));
+      }),
+    );
+  } finally {
+    if (templateDir) await removeFolder(templateDir);
+  }
 
   let failed = false;
   for (const play of plays) {
