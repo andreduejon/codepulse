@@ -22,13 +22,14 @@ import type { GitHubWorkflowRun } from "../src/core/github/types";
 import { JENKINS_BANNER } from "../src/core/jenkins/banner";
 import type { JenkinsRun } from "../src/core/jenkins/types";
 import { OPENSHIFT_BANNER } from "../src/core/openshift/banner";
+import { commitDataFromCacheEntry } from "../src/core/openshift/commit-data";
 import type { OpenShiftWatchResult } from "../src/core/openshift/types";
 import { removeFolder } from "../src/testing/remove-folder";
 import { settle } from "../src/testing/wait";
 import { createAppState } from "../src/tui/context/state";
 import { useGitHubCI } from "../src/tui/providers/github-actions/use-github-ci";
 import { useJenkinsCI } from "../src/tui/providers/jenkins/use-jenkins-ci";
-import { commitDataFromCacheEntry, useOpenShift } from "../src/tui/providers/openshift/use-openshift";
+import { useOpenShift } from "../src/tui/providers/openshift/use-openshift";
 import {
   type ContractFailure,
   type ContractFixture,
