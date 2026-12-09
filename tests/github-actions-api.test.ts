@@ -203,6 +203,13 @@ function makeRun(
 }
 
 describe("aggregateRunsToGraphBadge", () => {
+  it("a queued run counts as running, so the commit is read again until it ends, and its column says queued", () => {
+    const badge = aggregateRunsToGraphBadge("abc123", [makeRun({ status: "queued", conclusion: null })]);
+    expect(badge.badge).toBe("running");
+    expect(badge.runningCount).toBe(1);
+    expect(badge.latestStatus).toBe("queued");
+  });
+
   it("all passing → badge=pass, correct counts", () => {
     const runs = [makeRun({ id: 1 }), makeRun({ id: 2 }), makeRun({ id: 3 })];
     const badge = aggregateRunsToGraphBadge("abc123", runs);

@@ -82,7 +82,7 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
       };
       return Array.isArray(value)
         ? value.map((hex, index) =>
-            entry(`Graph color ${index + 1}`, hex, Array.isArray(baseValue) ? baseValue[index] : undefined),
+            entry(`Graph colour ${index + 1}`, hex, Array.isArray(baseValue) ? baseValue[index] : undefined),
           )
         : [
             entry(

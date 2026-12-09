@@ -16,7 +16,7 @@ import { useAppState } from "../context/state";
 import { useSystem } from "../context/system";
 import type { Theme } from "../context/theme";
 import type { TokenChecks } from "../providers/shared/menu-rows";
-import { SETTING_EXPLANATIONS } from "../setting-explanations";
+import { providerExplanation, SETTING_EXPLANATIONS } from "../setting-explanations";
 import {
   livePreferenceStore,
   type PreferenceChoices,
@@ -29,17 +29,17 @@ import {
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
 
-/** `5s ago`, `3h ago`; a time the clock puts ahead of now (a clock that is off) is `just now`. */
+/**
+ * `just now`, `5m ago`, `3h ago`, `4d ago`: as the graph says a commit's age, whole minutes, hours and days. A time the
+ * clock puts ahead of now (a clock that is off) is `just now` too.
+ */
 export const relativeAgeLabel = (time: Date): string => {
-  const secs = Math.round((Date.now() - time.getTime()) / 1000);
-  if (secs < 0) return "just now";
-  if (secs < 60) return `${secs}s ago`;
-  const mins = Math.round(secs / 60);
+  const mins = Math.floor((Date.now() - time.getTime()) / 60_000);
+  if (mins < 1) return "just now";
   if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
+  const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  return `${days}d ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 };
 
 export const REPO_METADATA_MAX_LENGTH = 64;
@@ -495,7 +495,10 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
           state,
         });
         // Its rows explained as its guided setup step explains them: the same text under the mouse.
-        const explanations = module.setup?.explanations ?? {};
+        const setup = module.setup;
+        const explanations: Readonly<Record<string, string>> = setup
+          ? { Enabled: providerExplanation(definition.displayName, setup.shows), ...setup.explanations }
+          : {};
         return own.map(item => {
           if (!("label" in item) || item.kind === "header" || "explanation" in item) return item;
           const key = Object.keys(explanations).find(label =>

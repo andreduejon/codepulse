@@ -50,9 +50,13 @@ export function hasStatusCounts(counts: GraphStatusCounts | undefined): boolean 
 }
 
 /** Status-count chips for CI runs and runtime resources, in the shared status colours, each saying what it counts. */
+/** Each count's mark before it, as the trees mark a run (`✗2`): what it counts shows without its colour too. */
+const KIND_MARK: Readonly<Record<ChipKind, string>> = { fail: "✗", running: "●", neutral: "○", pass: "✓" };
+const countText = (kind: ChipKind, count: number) => `${KIND_MARK[kind]}${count}`;
+
 export function statusCountChips(theme: Theme, counts: GraphStatusCounts | undefined, words: ChipWords): StatusChip[] {
   return countEntries(counts).map(({ kind, count }) => ({
-    text: String(count),
+    text: countText(kind, count),
     fg: kind === "neutral" ? theme.foreground : theme.background,
     bg: kind === "neutral" ? theme.backgroundElementActive : statusColor(theme, kind),
     tip: `${count} ${words[kind]}`,
@@ -71,9 +75,13 @@ export function chipsWidth(texts: readonly string[]): number {
   return texts.reduce((sum, text) => sum + text.length + 2, 0) + Math.max(0, texts.length - 1);
 }
 
+/** The texts of the chips `statusCountChips` would draw for these counts (theme-independent), for a column's width. */
+export const statusCountTexts = (counts: GraphStatusCounts | undefined): string[] =>
+  countEntries(counts).map(entry => countText(entry.kind, entry.count));
+
 /** Width of the chips `statusCountChips` would draw for these counts (theme-independent). */
 export function statusCountChipsWidth(counts: GraphStatusCounts | undefined): number {
-  return chipsWidth(countEntries(counts).map(entry => String(entry.count)));
+  return chipsWidth(statusCountTexts(counts));
 }
 
 /**

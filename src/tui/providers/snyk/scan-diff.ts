@@ -74,8 +74,8 @@ export function findSnykBaseline(
   return null;
 }
 
-/** `vs parent 4c5d6e7`, or `vs 1a2b3c4, 3 commits back`. */
+/** `against parent 4c5d6e7`, or `against 1a2b3c4, 3 commits back`. */
 export function snykBaselineNote(baseline: SnykBaseline): string {
   const short = baseline.sha.slice(0, 7);
-  return baseline.stepsBack === 1 ? `vs parent ${short}` : `vs ${short}, ${baseline.stepsBack} commits back`;
+  return baseline.stepsBack === 1 ? `against parent ${short}` : `against ${short}, ${baseline.stepsBack} commits back`;
 }

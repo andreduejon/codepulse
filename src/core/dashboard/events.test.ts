@@ -13,6 +13,7 @@ import {
   gitEvents,
   isDashboardProblem,
   keepUnchangedRows,
+  markFixed,
   matchesDashboardFilter,
 } from "./events";
 
@@ -96,7 +97,7 @@ describe("events", () => {
         },
       ]),
     ).toEqual([
-      expect.objectContaining({ source: "openshift", status: "pass", text: "build shop-api-12 complete in shop-dev" }),
+      expect.objectContaining({ source: "openshift", status: "pass", text: "shop-api #12 passed in shop-dev" }),
     ]);
     // A cancelled build says so, in the neutral status.
     expect(
@@ -116,7 +117,7 @@ describe("events", () => {
           ],
         },
       ]),
-    ).toEqual([expect.objectContaining({ status: "cancelled", text: "build shop-api-13 cancelled in shop-dev" })]);
+    ).toEqual([expect.objectContaining({ status: "cancelled", text: "shop-api #13 cancelled in shop-dev" })]);
     // One cached as failed before cancelled was a status of its own: its saved object says it was cancelled.
     expect(
       openShiftEvents("/repo/shop", [
@@ -136,7 +137,7 @@ describe("events", () => {
           ],
         },
       ]),
-    ).toEqual([expect.objectContaining({ status: "cancelled", text: "build shop-api-14 cancelled in shop-dev" })]);
+    ).toEqual([expect.objectContaining({ status: "cancelled", text: "shop-api #14 cancelled in shop-dev" })]);
     // A finished build's own end time, also when the build carries no creation time.
     expect(
       openShiftEvents("/repo/shop", [
@@ -163,7 +164,7 @@ describe("events", () => {
       // The build's Git ref is the branch it built.
       expect.objectContaining({
         time: at("2026-03-02T10:25:00Z"),
-        text: "build shop-api-13 failed in shop-dev",
+        text: "shop-api #13 failed in shop-dev",
         branch: "develop",
       }),
     ]);
@@ -229,6 +230,112 @@ describe("Snyk scans as problems", () => {
     // Incomplete, its `?`: zero findings is not a clean result.
     expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 0 }, true))).toBe(true);
     expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 0 }))).toBe(false);
+  });
+});
+
+describe("open problems: a failure a later run of the same thing on its branch passed", () => {
+  const APP = "/repo/shop";
+  const ci = (id: number, runNumber: number, minute: number, conclusion: string | null, overrides = {}) =>
+    githubEvents(APP, [
+      {
+        sha: SHA,
+        runs: [
+          run({
+            id,
+            runNumber,
+            conclusion,
+            status: conclusion === null ? "in_progress" : "completed",
+            headBranch: "main",
+            updatedAt: `2026-03-02T10:${String(minute).padStart(2, "0")}:00Z`,
+            ...overrides,
+          }),
+        ],
+      },
+    ])[0] as DashboardEvent;
+  const NOW = at("2026-03-02T12:00:00Z");
+  const fixedBy = (events: DashboardEvent[]) => markFixed(events, NOW).map(event => event.fixedBy);
+
+  test("a later pass of the same workflow on the same branch fixes it: muted with what fixed it, no problem", () => {
+    const marked = markFixed([ci(1, 812, 10, "failure"), ci(2, 813, 20, "success")], NOW);
+    expect(marked.map(event => event.fixedBy)).toEqual(["#813", undefined]);
+    expect(isDashboardProblem(marked[0] as DashboardEvent)).toBe(false);
+    // Two failures before the pass: both fixed by it. One after it stays open.
+    expect(
+      fixedBy([
+        ci(1, 811, 5, "failure"),
+        ci(2, 812, 10, "failure"),
+        ci(3, 813, 20, "success"),
+        ci(4, 814, 30, "failure"),
+      ]),
+    ).toEqual(["#813", "#813", undefined, undefined]);
+  });
+
+  test("another workflow, another branch, or a pass before it fixes nothing", () => {
+    expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 9, 20, "success", { name: "Deploy" })])).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, "success", { headBranch: "dev" })])).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(fixedBy([ci(1, 812, 20, "failure"), ci(2, 813, 10, "success")])).toEqual([undefined, undefined]);
+  });
+
+  test("a cancelled, queued or running run fixes nothing", () => {
+    expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, "cancelled")])).toEqual([undefined, undefined]);
+    expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, null)])).toEqual([undefined, undefined]);
+    expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, null, { status: "queued" })])).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  test("Jenkins: a later pass of the same job; OpenShift: of the same BuildConfig in the same namespace", () => {
+    const build = (id: string, runNumber: number, minute: number, conclusion: string) =>
+      jenkinsEvents(APP, [
+        {
+          sha: SHA,
+          runs: [
+            {
+              id,
+              name: "main",
+              status: "completed",
+              conclusion,
+              headSha: SHA,
+              runNumber,
+              updatedAt: `2026-03-02T10:${minute}:00Z`,
+              startedAt: null,
+              url: `https://ci.example.com/job/shop/job/main/${runNumber}/`,
+              jobLabel: "main",
+              jobUrl: "https://ci.example.com/job/shop/job/main/",
+              branch: "main",
+            } as unknown as JenkinsRun,
+          ],
+        },
+      ])[0] as DashboardEvent;
+    expect(fixedBy([build("a", 41, 10, "failure"), build("b", 42, 20, "success")])).toEqual(["#42", undefined]);
+  });
+
+  test("Snyk: only a later clean scan, whole and fresh, fixes the findings of one before it", () => {
+    const scan = (sha: string, minute: number, counts: { critical: number; high: number }, partial = false) =>
+      ({
+        ...(snykEvents(
+          APP,
+          [{ sha, scannedAt: `2026-03-02T10:${minute}:00Z`, counts: { ...counts, medium: 0, low: 0 }, partial }],
+          7,
+        )[0] as DashboardEvent),
+        branch: "main",
+      }) as DashboardEvent;
+    const found = scan("a".repeat(40), 10, { critical: 1, high: 0 });
+    const clean = scan("b".repeat(40), 20, { critical: 0, high: 0 });
+    expect(fixedBy([found, clean])).toEqual(["bbbbbbb", undefined]);
+    expect(fixedBy([found, scan("b".repeat(40), 20, { critical: 0, high: 0 }, true)])).toEqual([undefined, undefined]);
+    // A clean scan past Stale after doesn't say what is known today.
+    expect(markFixed([found, clean], at("2026-03-12T12:00:00Z")).map(event => event.fixedBy)).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 });
 
@@ -444,7 +551,7 @@ describe("dashboardRows", () => {
     ]);
   });
 
-  test("a problem is a failure, a warning or something still running; what passed, was cancelled or is a commit is not", () => {
+  test("a problem is a failure, a warning or something still running; what passed, is queued, was cancelled or is a commit is not", () => {
     const of = (status: DashboardEvent["status"], warning?: boolean) => ({
       ...event("shop", 0),
       status,
@@ -453,8 +560,20 @@ describe("dashboardRows", () => {
     expect(isDashboardProblem(of("fail"))).toBe(true);
     expect(isDashboardProblem(of("running"))).toBe(true);
     expect(isDashboardProblem(of("unknown", true))).toBe(true);
-    for (const status of ["pass", "cancelled", "skipped", "unknown", null] as const)
+    for (const status of ["pass", "queued", "cancelled", "skipped", "unknown", null] as const)
       expect(isDashboardProblem(of(status))).toBe(false);
+  });
+
+  test("a run GitHub hasn't started yet is queued, not running: no problem until it runs", () => {
+    for (const status of ["queued", "waiting", "requested", "pending"]) {
+      const [queued] = githubEvents("/repo/shop", [{ sha: SHA, runs: [run({ status, conclusion: null })] }]);
+      expect(queued).toMatchObject({ status: "queued", text: "CI #812 queued" });
+      expect(queued && isDashboardProblem(queued)).toBe(false);
+    }
+    const [running] = githubEvents("/repo/shop", [
+      { sha: SHA, runs: [run({ status: "in_progress", conclusion: null })] },
+    ]);
+    expect(running).toMatchObject({ status: "running", text: "CI #812 running" });
   });
 });
 

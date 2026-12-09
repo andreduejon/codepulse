@@ -181,7 +181,7 @@ async function fetchJson<T>(
     throw jenkinsAuthError(`login redirect ${url}`);
   }
   const contentType = res.headers.get("content-type") ?? "";
-  if (res.status === 401) throw new ProviderAuthError(JENKINS_BANNER.tokenExpired);
+  if (res.status === 401) throw new ProviderAuthError(JENKINS_BANNER.authFailed);
   if (!res.ok) {
     debugError("Jenkins", `${res.status} ${res.statusText} ${url}`);
     throw Object.assign(new Error(JENKINS_BANNER.fetchFailed), { status: res.status });
@@ -831,7 +831,7 @@ export async function fetchJenkinsConsoleLog(
   if (res.status >= 300 && res.status < 400 && isJenkinsLoginRedirect(res.headers.get("location"))) {
     throw jenkinsAuthError(`login redirect ${url}`);
   }
-  if (res.status === 401) throw new ProviderAuthError(JENKINS_BANNER.tokenExpired);
+  if (res.status === 401) throw new ProviderAuthError(JENKINS_BANNER.authFailed);
   if (!res.ok) {
     debugError("Jenkins", `${res.status} ${res.statusText} ${url}`);
     throw new Error(JENKINS_BANNER.logFailed);

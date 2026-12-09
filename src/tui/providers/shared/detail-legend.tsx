@@ -43,7 +43,7 @@ export const runMark = (status: StatusCategory, cancelled: CancelledWord): Event
 
 /** The marks of a CI tree (GitHub runs, Jenkins builds). Each names a cancelled run its own way. */
 export function runLegend(cancelled: CancelledWord): LegendItem[] {
-  return (["pass", "running", "fail", "skipped", "cancelled"] as const).map(category => [
+  return (["pass", "running", "queued", "fail", "skipped", "cancelled"] as const).map(category => [
     [[statusIcon(category), theme => statusColor(theme, category)]],
     runStatusWord(category, cancelled),
   ]);

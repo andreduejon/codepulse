@@ -1,6 +1,6 @@
 === shot 1: saved (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
+  Graph                         Commit   Description                                                       Resources       Events                   Resources             Events            Info
   ──────────────────                                                                                                                                                                ──────────────────
     █                    OpenShift · Pod · shop-test · shop-api-7d9f8-x2k4q · events · 2 warnings                                                                     esc close                   live
     │                                                                                                                                                                                               21

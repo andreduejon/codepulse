@@ -380,7 +380,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────
   Graph             Commit   Description                            Author         Date
   ────────────────────────────────────────────────────────────────────────────────────────────────
-    █               3447db9   main   +3   +1  docs: rewrite the RE  Noah Park      1h ago
+    █               3447db9   main   +3   +1  docs: rewrite the R…  Noah Park      1h ago
     │
     █               64ddc8a  feat(payments): retry failed payment…  Demo Dev       7h ago
     │

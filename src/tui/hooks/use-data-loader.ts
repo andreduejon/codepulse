@@ -86,7 +86,10 @@ export function useDataLoader({
         initialBranchShown = true;
         actions.setViewingBranch(initialBranch);
       }
-      void loadData(undefined, stickyHash);
+      // A repository shown before comes back with its graph (repo-session.ts): it stays on screen while it is read
+      // again, as a refresh is, instead of blanking until the read ends.
+      const restored = state.graphRows().length > 0 && !state.loading();
+      void (restored ? loadData(undefined, stickyHash, true, true) : loadData(undefined, stickyHash));
     });
     // Load initial fetch time
     git.getLastFetchTime(path).then(time => {

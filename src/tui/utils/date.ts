@@ -1,6 +1,7 @@
 import { clockNow } from "./clock";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** Absolute graph date, including future dates: same-year time or different-year year. */
 export function formatGraphDate(dateStr: string): string {
@@ -107,18 +108,14 @@ const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /**
- * A day as the dashboard's divider names it: `Today · Mon, Mar 2`, `Yesterday · Sun, Mar 1`, else `Wed, Feb 11`, with
- * the year when it is another one.
+ * A day as the dashboard's divider names it, day first as every date on screen: `Today · Mon, 2 Mar`,
+ * `Yesterday · Sun, 1 Mar`, else `Wed, 11 Feb`, with the year when it is another one.
  */
-export function formatDayLabel(time: number, now: number = Date.now()): string {
+export function formatDayLabel(time: number, now: number = clockNow()): string {
   const date = new Date(time);
   const today = new Date(now);
-  const label = date.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }),
-  });
+  const year = date.getFullYear() === today.getFullYear() ? "" : ` ${date.getFullYear()}`;
+  const label = `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]}${year}`;
   if (sameDay(date, today)) return `Today · ${label}`;
   if (sameDay(date, new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)))
     return `Yesterday · ${label}`;

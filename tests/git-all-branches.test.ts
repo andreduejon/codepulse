@@ -59,27 +59,28 @@ test("all branches load an empty repository and a file named HEAD", async () => 
   }
 });
 
-test("the commits and the branches of one refresh share one read of the remotes; another read's abort is its own", async () => {
+test("a refresh reads no remotes, and a local branch named origin/x stays local beside a remote called origin", async () => {
   const { root, git } = await repo();
   try {
     await git("commit", "--allow-empty", "-m", "first");
     await git("remote", "add", "origin", "https://example.invalid/r.git");
     await git("update-ref", "refs/remotes/origin/main", "HEAD");
+    await git("checkout", "-b", "origin/topic");
     const remoteReads = () => debugLog.all().filter(event => event.message === "git remote").length;
     const before = remoteReads();
-    const refresh = new AbortController();
-    const [commits, branches] = await Promise.all([
-      getCommits(root, { all: true }, refresh.signal),
-      getBranches(root, refresh.signal),
-    ]);
-    expect(remoteReads() - before).toBe(1);
+    const [commits, branches] = await Promise.all([getCommits(root, { all: true }), getBranches(root)]);
+    expect(remoteReads() - before).toBe(0);
     expect(branches.find(branch => branch.name === "origin/main")?.isRemote).toBe(true);
-    expect(commits[0]?.refs).toEqual(expect.arrayContaining([expect.objectContaining({ name: "origin/main" })]));
-    // A read with a signal of its own asks again: an abort elsewhere cannot leave it without remotes.
-    const other = new AbortController();
-    const reading = getBranches(root, other.signal);
-    refresh.abort();
-    expect((await reading).find(branch => branch.name === "origin/main")?.isRemote).toBe(true);
+    expect(branches.find(branch => branch.name === "origin/topic")).toEqual(
+      expect.objectContaining({ isRemote: false, isCurrent: true }),
+    );
+    expect(commits[0]?.refs).toEqual(
+      expect.arrayContaining([
+        { name: "origin/main", type: "remote", isCurrent: false },
+        { name: "origin/topic", type: "branch", isCurrent: true },
+        { name: "main", type: "branch", isCurrent: false },
+      ]),
+    );
   } finally {
     await removeFolder(root);
   }

@@ -16,8 +16,9 @@ const here = import.meta.dir;
 /** Requests per stage and provider (`scripts/demo/network-budget.ts`). */
 const BUDGET = {
   // GitHub: the runs of the newest commits and both pull request lists. Jenkins: the branch jobs' listing and each
-  // job's builds. Sonar: its branches, analyses, measures, gates and issues. OpenShift: each namespace's resources.
-  cold: { github: 3, jenkins: 26, sonar: 18, openshift: 11 },
+  // job's builds. Sonar: its branches, analyses, measures, gates and issues. OpenShift: each namespace's resources, and
+  // once its whole Build list (builds with the commit only in their annotation, beside labelled ones).
+  cold: { github: 3, jenkins: 26, sonar: 18, openshift: 12 },
   // GitHub asks only for the pull requests updated since it read them (one short list); a Jenkins job whose last build
   // hasn't changed isn't listed again (a job never built neither); Sonar asks only whether a branch has a newer
   // analysis.

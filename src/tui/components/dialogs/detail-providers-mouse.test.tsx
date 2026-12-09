@@ -579,17 +579,18 @@ test("OpenShift explains its row marks in a legend below the tree, only while it
   const d = await renderProvider("openshift");
   try {
     const rows = d.frame().split("\n");
-    const legend = rows.findIndex(line => line.includes("in progress"));
-    expect(rows[legend]).toMatch(/✓ ok {2}● in progress {2}✗ failing/);
+    // In the CI tabs' words.
+    const legend = rows.findIndex(line => line.includes("● running"));
+    expect(rows[legend]).toMatch(/✓ passed {2}● running {2}✗ failed/);
     for (const [marker, label, color] of [
-      ["✓", "ok", d.theme.success],
-      ["●", "in progress", d.theme.info],
-      ["✗", "failing", d.theme.error],
+      ["✓", "passed", d.theme.success],
+      ["●", "running", d.theme.info],
+      ["✗", "failed", d.theme.error],
     ])
       expect(d.cell(rows[legend].indexOf(`${marker} ${label}`), legend)?.fg).toEqual(RGBA.fromHex(color));
     d.setOpenshiftEmpty(true);
     await d.flush();
-    expect(d.frame()).not.toContain("in progress");
+    expect(d.frame()).not.toContain("● running");
   } finally {
     await d.dispose();
   }
@@ -615,8 +616,12 @@ test("GitHub explains its marks in a legend below the tree, only while it lists 
   try {
     const rows = d.frame().split("\n");
     const legend = rows.findIndex(line => line.includes("skipped"));
-    expect(rows[legend]).toMatch(/✓ passed {2}● running {2}✗ failed {2}– skipped {2}○ cancelled/);
-    expect(d.cell(rows[legend].indexOf("○ cancelled"), legend)?.fg).toEqual(RGBA.fromHex(d.theme.foregroundMuted));
+    // Items wrap whole: cancelled goes to the line below.
+    expect(rows[legend]).toMatch(/✓ passed {2}● running {2}● queued {2}✗ failed {2}– skipped/);
+    expect(rows[legend + 1]).toContain("○ cancelled");
+    expect(d.cell(rows[legend + 1]?.indexOf("○ cancelled") ?? -1, legend + 1)?.fg).toEqual(
+      RGBA.fromHex(d.theme.foregroundMuted),
+    );
     d.setHasData(false);
     await d.flush();
     expect(d.frame()).not.toContain("skipped");
@@ -630,10 +635,11 @@ test("Jenkins explains its marks in a legend below the tree, only while it lists
   try {
     const rows = d.frame().split("\n");
     const legend = rows.findIndex(line => line.includes("skipped"));
-    expect(rows[legend]).toMatch(/✓ passed {2}● running {2}✗ failed {2}– skipped {2}○ aborted/);
+    expect(rows[legend]).toMatch(/✓ passed {2}● running {2}● queued {2}✗ failed {2}– skipped {2}○ aborted/);
     for (const [marker, label, color] of [
       ["✓", "passed", d.theme.success],
       ["●", "running", d.theme.info],
+      ["●", "queued", d.theme.foregroundMuted],
       ["✗", "failed", d.theme.error],
       ["–", "skipped", d.theme.foregroundMuted],
       ["○", "aborted", d.theme.foregroundMuted],

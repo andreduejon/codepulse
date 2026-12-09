@@ -19,6 +19,9 @@ export function githubEvents(
       return {
         status,
         text: `${run.name} #${run.runNumber} ${VERBS[status]}`,
+        // A run of its workflow: a later one on the same branch passing fixes a failure before it.
+        subject: `workflow:${run.name}`,
+        label: `#${run.runNumber}`,
         ...(run.url ? { url: run.url } : {}),
         ...(run.headBranch ? { branch: run.headBranch } : {}),
         facts: [

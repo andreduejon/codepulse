@@ -611,7 +611,7 @@ export async function fetchJobAnnotations(
  * The GitHub API returns a redirect to a temporary pre-signed URL for the log
  * content.  We follow the redirect and return the raw text.
  *
- * An empty string is a job without output. A failed request throws its banner (`GitHub token expired. …`,
+ * An empty string is a job without output. A failed request throws its banner (`GitHub refused the token. …`,
  * `GitHub log failed.`), so the log dialog can say why instead of showing an empty log.
  */
 export async function fetchJobLog(

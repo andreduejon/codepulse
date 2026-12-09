@@ -41,6 +41,7 @@ function dashboard(
   const [app, setApp] = createSignal(SHOP);
   const [config, setConfig] = createSignal(settings);
   const [graph, setGraph] = createSignal(0);
+  const [now, setNow] = createSignal(NOW);
   const loads: { app: string; since: number }[] = [];
   const state = createRoot(dispose => {
     cleanup.push(dispose);
@@ -51,15 +52,27 @@ function dashboard(
       settings: config,
       onSettingsChange: setConfig,
       changes: graph,
-      now: () => NOW,
+      now,
       load: async (path, options) => {
         loads.push({ app: path, since: options.since });
         return events.filter(item => item.app === path && item.time >= options.since);
       },
     });
   });
-  return { state, setActive, setApp, setConfig, setGraph, loads };
+  return { state, setActive, setApp, setConfig, setGraph, setNow, loads };
 }
+
+test("an open Dashboard drops what grows older than its window as time passes, without reading again", async () => {
+  const stale = { ...event("/shop", 6 * 24 * 60), id: "stale tip", staleAt: NOW - 24 * 60 * 60_000 };
+  const d = dashboard([event("/shop", 5), event("/shop", 3 * 24 * 60), stale]);
+  d.setActive(true);
+  await settle();
+  expect(d.state.allEvents().map(item => item.id)).toEqual(["/shop:5", "/shop:4320", "stale tip"]);
+  // Five days on: the three-day-old event is past the 7-day window, the stale tip scan stays (what the branch has).
+  d.setNow(NOW + 5 * 24 * 60 * 60_000);
+  expect(d.state.allEvents().map(item => item.id)).toEqual(["/shop:5", "stale tip"]);
+  expect(d.loads).toHaveLength(1);
+});
 
 test("reads only once shown; the cursor starts on the newest event and skips date rows", async () => {
   const d = dashboard([event("/shop", 5), event("/shop", 10), event("/shop", 25 * 60)]);

@@ -149,12 +149,12 @@ scan's findings this commit no longer has. Both headings are muted, so the
 severities keep the attention, and name the scan they compare with:
 
 ```text
-▸ NEW  vs parent 4c5d6e7                1
-▸ FIXED  vs parent 4c5d6e7              1
+▸ NEW  against parent 4c5d6e7           1
+▸ FIXED  against parent 4c5d6e7         1
 ```
 
 When nothing changed, both show `0`. The compared scan is the first parent's. Without one, the nearest scanned commit further
-down the first-parent line stands in: `vs 1a2b3c4, 3 commits back`. The further
+down the first-parent line stands in: `against 1a2b3c4, 3 commits back`. The further
 back it is, the more of the commits in between the changes include, and scans from
 different days can also differ because Snyk's database changed. Nothing is scanned
 for the comparison: with no scanned commit below, NEW and FIXED do not show. Merge

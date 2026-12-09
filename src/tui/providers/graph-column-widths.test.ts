@@ -20,10 +20,10 @@ const badge = (overrides: Partial<GraphBadge>): GraphBadge => ({
 });
 
 describe("status chips", () => {
-  test("measure ` n ` per chip with one column between chips", () => {
+  test("measure ` n ` per chip with one column between chips, a status count with its mark (` ✗1 `)", () => {
     expect(chipsWidth(["1", "12"])).toBe(3 + 4 + 1);
     expect(statusCountChipsWidth({ failCount: 1, runningCount: 2, unknownCount: 3, passCount: 40 })).toBe(
-      3 + 3 + 3 + 4 + 3,
+      4 + 4 + 4 + 5 + 3,
     );
     expect(statusCountChipsWidth(undefined)).toBe(0);
   });
@@ -38,16 +38,16 @@ describe("provider column widths", () => {
 
   test("CI columns grow to fit every chip instead of clipping the last one", () => {
     const wide = new Map([["a", badge({ failCount: 12, runningCount: 10, unknownCount: 11, passCount: 140 })]]);
-    // ` 12 ` ` 10 ` ` 11 ` ` 140 ` + 3 gaps + 2 padding
-    expect(CI_GRAPH_COLUMNS.widths(wide).first).toBe(4 + 4 + 4 + 5 + 3 + 2);
+    // ` ✗12 ` ` ●10 ` ` ○11 ` ` ✓140 ` + 3 gaps + 2 padding
+    expect(CI_GRAPH_COLUMNS.widths(wide).first).toBe(5 + 5 + 5 + 6 + 3 + 2);
   });
 
-  test("OpenShift Resources fits four single-digit chips (15 + padding), and the muted cached count after", () => {
+  test("OpenShift Resources fits four single-digit chips (19 + padding), and the muted cached count after", () => {
     const lanes = { live: { failCount: 1, runningCount: 1, unknownCount: 1, passCount: 1 } };
-    expect(OPENSHIFT_GRAPH_COLUMNS.widths(new Map([["a", badge({ lanes })]])).first).toBe(15 + 2);
-    // Four ` 1 ` chips (15), a gap and ` 12 `, then the padding.
+    expect(OPENSHIFT_GRAPH_COLUMNS.widths(new Map([["a", badge({ lanes })]])).first).toBe(19 + 2);
+    // Four ` ✗1 ` chips (19), a gap and ` 12 ` (no mark: only in the cache), then the padding.
     const cached = OPENSHIFT_GRAPH_COLUMNS.widths(new Map([["a", badge({ lanes, counts: { cached: 12 } })]]));
-    expect(cached.first).toBe(15 + 1 + 4 + 2);
+    expect(cached.first).toBe(19 + 1 + 4 + 2);
   });
 
   test("OpenShift Events fits the warning count and the muted cached one", () => {

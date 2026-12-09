@@ -990,7 +990,7 @@ test("a value a field refuses keeps it open, and the banner says so until it cha
     await waitForFrame(setup, "enter confirm");
     await setup.mockInput.typeText(" x");
     setup.mockInput.pressEnter();
-    const frame = await waitForFrame(setup, "Not a valid token variable");
+    const frame = await waitForFrame(setup, "Not a valid variable name");
     expect(frame).toContain("enter confirm");
     expect(lineOf(frame, "Token variable")).toContain("✗");
     await setup.mockInput.typeText("y");
@@ -1000,7 +1000,7 @@ test("a value a field refuses keeps it open, and the banner says so until it cha
   }
 });
 
-test("a list's new entry it already has is refused, and the banner says it is in the list", async () => {
+test("a list's new entry it already has (with a trailing slash too) is refused, and the banner says it is in the list", async () => {
   const job = "https://ci.example.com/job/shop";
   const { setup } = await open({ providers: [jenkins({ enabled: true, jobs: [{ url: job }] })] });
   try {
@@ -1009,7 +1009,7 @@ test("a list's new entry it already has is refused, and the banner says it is in
     await waitForFrame(setup, "The address of a Jenkins job");
     setup.mockInput.pressEnter();
     await waitForFrame(setup, "enter confirm");
-    await setup.mockInput.typeText(job);
+    await setup.mockInput.typeText(`${job}/`);
     setup.mockInput.pressEnter();
     const frame = await waitForFrame(setup, "Already listed");
     expect(frame).toContain("The list has this job already.");

@@ -229,7 +229,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'esc click:64ddc8a enter wait:"Conditions" shot:quality-gate',
         'right wait:"Group by" shot:issues',
         // main's analysis before: Sonar keeps no issues of it.
-        'esc click:3447db9 enter right wait:"only for a branch" shot:older',
+        'esc click:3447db9 enter right wait:"only for the newest" shot:older',
         // Sonar's rows come last, before the requirements: down to them, and to the project added below the last.
         'esc type::providers enter down*45 wait:"New project" click:"New project" type:7_shop:shop-web-multi-branch-pipeline enter down*2 wait:"· 7_shop:shop-web" shot:project',
       ].join("\n"),
@@ -253,6 +253,16 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'down*60 wait:"not on PATH" shot:requirements',
         'esc click:GitHub wait:"No token from" shot:banner',
       ].join("\n"),
+    ],
+  },
+  {
+    name: "menu-provider-enabled",
+    covers: "A provider's Enabled under the mouse in Menu → Providers explains what it shows, as its setup step does",
+    args: [
+      "--size",
+      "130x45",
+      "--play",
+      'wait:"86 commits" type::providers enter wait:"Token from" hover:Enabled#2 wait:"Shows GitHub workflow runs" shot',
     ],
   },
   {
@@ -288,7 +298,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   {
     name: "sonar-error",
     covers: "Sonar refusing the token: its banner in the Sonar view",
-    args: [...WIDE, "--sonar", "error:401", "--play", 'click:Sonar wait:"Authentication failed · Sonar" shot:auth'],
+    args: [...WIDE, "--sonar", "error:401", "--play", 'click:Sonar wait:"Refused the token · Sonar" shot:auth'],
   },
   {
     name: "openshift-cached",

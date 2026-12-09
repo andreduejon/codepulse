@@ -1,6 +1,6 @@
 /** Jenkins' builds per commit: the details' data and the graph's badges. */
 import type { GraphBadge } from "../provider-model";
-import { categorize } from "../status";
+import { categorize, underway } from "../status";
 import type { JenkinsCommitData, JenkinsRun } from "./types";
 
 export function buildJenkinsCommitDataMap(runs: JenkinsRun[], resolved: boolean): Map<string, JenkinsCommitData> {
@@ -27,14 +27,16 @@ export function buildJenkinsGraphBadges(runs: JenkinsRun[]): Map<string, GraphBa
       latestRunAt: run.updatedAt,
       latestStatus: "unknown" as const,
     };
-    const category = categorize(run.status, run.conclusion);
+    const own = categorize(run.status, run.conclusion);
+    // Queued counts as running here: the graph reads a running commit again until it ends.
+    const category = underway(own) ? "running" : own;
     if (category === "running") badge.runningCount++;
     else if (category === "pass") badge.passCount++;
     else if (category === "fail") badge.failCount++;
     else badge.unknownCount = (badge.unknownCount ?? 0) + 1;
     if (run.updatedAt >= badge.latestRunAt) {
       badge.latestRunAt = run.updatedAt;
-      badge.latestStatus = category === "pass" || category === "fail" || category === "running" ? category : "unknown";
+      badge.latestStatus = own === "pass" || own === "fail" || own === "running" || own === "queued" ? own : "unknown";
     }
     badge.badge =
       badge.failCount > 0 ? "fail" : badge.runningCount > 0 ? "running" : badge.passCount > 0 ? "pass" : "unknown";

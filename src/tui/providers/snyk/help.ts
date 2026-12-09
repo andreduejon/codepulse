@@ -65,4 +65,5 @@ export const SNYK_HELP: readonly HelpRow[] = [
     desc: "On the uncommitted node: scans the files as they are now, new ones too, and marks what is new against HEAD. Only when asked. Never cached, it goes once a dependency file or HEAD changes.",
     indent: 1,
   },
+  { kind: "spacer" },
 ];

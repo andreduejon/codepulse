@@ -328,6 +328,7 @@ export function DashboardView(
                                 color={active() ? providerColors(t(), "dashboard", modules).bg : undefined}
                                 bold={active()}
                                 muted={!active() && !isDashboardProblem(eventRow().event)}
+                                now={props.now?.()}
                               />
                             </box>
                             <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">

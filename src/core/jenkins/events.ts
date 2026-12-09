@@ -19,6 +19,9 @@ export function jenkinsEvents(
       return {
         status,
         text: `${run.jobLabel || run.name} #${run.runNumber} ${verb}`,
+        // A build of its job: a later one on the same branch passing fixes a failure before it.
+        subject: `job:${run.jobUrl || run.jobLabel || run.name}`,
+        label: `#${run.runNumber}`,
         ...(run.url ? { url: run.url } : {}),
         ...(run.branch ? { branch: run.branch } : {}),
         facts: [

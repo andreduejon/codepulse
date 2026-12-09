@@ -2,7 +2,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
    Provider     Branch                  Event                                                                                                  Commit   Time
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────
+  ───────────────────────────────────── Today · Mon, 2 Mar ───────────────────────────────────────────────────────────────────────────────────────────────────
    Snyk         main                    ▲ sc                                                                                                   3447db9  09:30
    Snyk         dev                     ▲ sc     Details                                              esc close                                bf08113  09:30
    GitHub       dev                     ● De                                                                                                   bf08113  09:30
@@ -10,7 +10,7 @@
    Sonar        dev                     ● sh           Actions             Pull requests             Info                                      bf08113  09:29
    Sonar        main                    ● sh     ──────────────────────────────────────────────────────────────                                917f7b3  09:29
    Jenkins      dev                     ● de     Show in GitHub                                                                                bf08113  09:28
-   OpenShift    dev                     ✓ bu     Reload commit                                                                                 bf08113  09:27
+   OpenShift    dev                     ✓ sh     Reload commit                                                                                 bf08113  09:27
    GitHub       main                    ✓ De     total pull requests                                          2                                3447db9  09:01
    Jenkins      main                    ✓ ma     ├─ ▸ PR #124 release: dev into main                   5m ago ◀                                3447db9  09:00
    OpenShift    main                    ! Ba     └─ ▸ PR #125 release: dev into release/1.x            5m ago ◀                                64ddc8a  09:00
@@ -21,7 +21,7 @@
    GitHub       dev                     ○ CI                                                                                                   e6209dd  08:44
    Jenkins      dev                     ○ de                                                                                                   e6209dd  08:43
    OpenShift    main                    ! OO                                                                                                   64ddc8a  08:42
-   OpenShift    main                    ✓ bu                                                                                                   3447db9  08:40
+   OpenShift    main                    ✓ sh                                                                                                   3447db9  08:40
    GitHub       dev                     ◀ PR                                                                                                   bf08113  08:40
    GitHub       dev                     ◀ PR                                                                                                   bf08113  08:40
    GitHub       main                    ✗ CI                                                                                                   64ddc8a  08:38
@@ -96,7 +96,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
    Provider     Branch                  Event                                                                                                  Commit   Time
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────────────────────────
+  ───────────────────────────────────── Today · Mon, 2 Mar ───────────────────────────────────────────────────────────────────────────────────────────────────
    Snyk         main                    ▲ sc                                                                                                   3447db9  09:30
    Snyk         dev                     ▲ sc     Details                                              esc close                                bf08113  09:30
    GitHub       dev                     ● De                                                                                                   bf08113  09:30
@@ -104,7 +104,7 @@
    Sonar        dev                     ● sh           Actions             Pull requests             Info                                      bf08113  09:29
    Sonar        main                    ● sh     ──────────────────────────────────────────────────────────────                                917f7b3  09:29
    Jenkins      dev                     ● de     Show in GitHub                                                                                bf08113  09:28
-   OpenShift    dev                     ✓ bu     Reload commit                                                                                 bf08113  09:27
+   OpenShift    dev                     ✓ sh     Reload commit                                                                                 bf08113  09:27
    GitHub       main                    ✓ De     total pull requests                                          2                                3447db9  09:01
    Jenkins      main                    ✓ ma     ├─ ▾ PR #124 release: dev into main                   5m ago ◀                                3447db9  09:00
    OpenShift    main                    ! Ba     │  ├─ dev → main                                                                              64ddc8a  09:00
@@ -115,7 +115,7 @@
    GitHub       dev                     ○ CI     │     │  └─ metrics.ts                                A +19 -0                                e6209dd  08:44
    Jenkins      dev                     ○ de     │     └─ index.ts                                     M  +5 -0                                e6209dd  08:43
    OpenShift    main                    ! OO     └─ ▸ PR #125 release: dev into release/1.x            5m ago ◀                                64ddc8a  08:42
-   OpenShift    main                    ✓ bu                                                                                                   3447db9  08:40
+   OpenShift    main                    ✓ sh                                                                                                   3447db9  08:40
    GitHub       dev                     ◀ PR                                                                                                   bf08113  08:40
    GitHub       dev                     ◀ PR                                                                                                   bf08113  08:40
    GitHub       main                    ✗ CI                                                                                                   64ddc8a  08:38

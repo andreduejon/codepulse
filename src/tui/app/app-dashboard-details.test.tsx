@@ -434,7 +434,7 @@ test("in the compact dialog, the o open hint shows for a row with its own page a
     ...outsideEvent,
     sha: "e".repeat(40),
     source: "openshift",
-    text: "build shop-api-43 complete in shop-dev",
+    text: "shop-api #43 passed in shop-dev",
   };
   const d = await launchDashboard({ width: 120, shas: ["e".repeat(40)], events: [event] });
   try {

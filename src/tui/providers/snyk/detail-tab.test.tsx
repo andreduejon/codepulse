@@ -98,12 +98,12 @@ async function renderSnyk(
 test("NEW and FIXED: folded trees after a blank line, compared with the parent; new findings keep their mark", async () => {
   const t = await renderSnyk(scanOf(PARENT, [kept, gone]));
   try {
-    expect(t.row("NEW")).toMatch(/▸ NEW\s+vs parent bbbbbbb\s+1\s*$/);
-    expect(t.row("FIXED")).toMatch(/▸ FIXED\s+vs parent bbbbbbb\s+1\s*$/);
+    expect(t.row("NEW")).toMatch(/▸ NEW\s+against parent bbbbbbb\s+1\s*$/);
+    expect(t.row("FIXED")).toMatch(/▸ FIXED\s+against parent bbbbbbb\s+1\s*$/);
     expect(t.rows()[t.indexOf("NEW") - 1]?.trim()).toBe("");
     expect(t.indexOf("FIXED")).toBe(t.indexOf("NEW") + 1);
     // The comparison lives in the two headings: no row of its own.
-    expect(t.rows().filter(line => line.includes("vs parent"))).toHaveLength(2);
+    expect(t.rows().filter(line => line.includes("against parent"))).toHaveLength(2);
     expect(t.row("LODASH")).toMatch(/SNYK-JS-LODASH-1\s+new\s+7\.5/);
     expect(t.row("MINIMIST")).not.toMatch(/\bnew\b/);
     expect(t.indexOf("AXIOS")).toBe(-1);
@@ -130,7 +130,7 @@ test("NEW and FIXED stay muted, also under the cursor, so the severities keep th
   try {
     expect(t.fgOf("NEW")).toBe(t.color("foregroundMuted"));
     expect(t.fgOf("FIXED")).toBe(t.color("foregroundMuted"));
-    expect(t.fgOf("vs parent")).toBe(t.color("foregroundMuted"));
+    expect(t.fgOf("against parent")).toBe(t.color("foregroundMuted"));
     t.setCursor(8);
     await t.settle();
     expect(t.fgOf("FIXED")).toBe(t.color("foregroundMuted"));
@@ -225,8 +225,8 @@ test("no NEW and no FIXED against a partial scan that does not say which project
 test("an older scanned commit stands in for an unscanned parent, and the headings say how far back", async () => {
   const t = await renderSnyk(scanOf(PARENT, [kept, gone]), undefined, 3);
   try {
-    expect(t.row("NEW")).toMatch(/▸ NEW\s+vs bbbbbbb, 3 commits back\s+1\s*$/);
-    expect(t.row("FIXED")).toMatch(/▸ FIXED\s+vs bbbbbbb, 3 commits back\s+1\s*$/);
+    expect(t.row("NEW")).toMatch(/▸ NEW\s+against bbbbbbb, 3 commits back\s+1\s*$/);
+    expect(t.row("FIXED")).toMatch(/▸ FIXED\s+against bbbbbbb, 3 commits back\s+1\s*$/);
   } finally {
     await t.dispose();
   }
@@ -235,8 +235,8 @@ test("an older scanned commit stands in for an unscanned parent, and the heading
 test("nothing changed still names the compared scan, with NEW and FIXED at 0", async () => {
   const t = await renderSnyk(scanOf(PARENT, [kept, added]));
   try {
-    expect(t.row("NEW")).toMatch(/· NEW\s+vs parent bbbbbbb\s+0\s*$/);
-    expect(t.row("FIXED")).toMatch(/· FIXED\s+vs parent bbbbbbb\s+0\s*$/);
+    expect(t.row("NEW")).toMatch(/· NEW\s+against parent bbbbbbb\s+0\s*$/);
+    expect(t.row("FIXED")).toMatch(/· FIXED\s+against parent bbbbbbb\s+0\s*$/);
     expect(t.rows()[t.indexOf("NEW") - 1]?.trim()).toBe("");
   } finally {
     await t.dispose();

@@ -55,15 +55,16 @@ export function ActionsCountsColumn(props: Readonly<ActionsColumnProps>) {
   );
 }
 
-/** The latest run's relative time (or `running`) in the date column. */
+/** The latest run's relative time (or `running`, `queued`) in the date column. */
 export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
   const t = useT();
   const hoverTip = useHoverTip();
   const running = () => props.badge?.latestStatus === "running";
+  const queued = () => props.badge?.latestStatus === "queued";
   const label = () => {
     const b = props.badge;
     if (!b?.latestRunAt) return UNCOMMITTED_PLACEHOLDER;
-    return running() ? "running" : formatRelativeDate(b.latestRunAt);
+    return running() ? "running" : queued() ? "queued" : formatRelativeDate(b.latestRunAt);
   };
   const fg = () =>
     running() && !props.dimmed ? statusColor(t(), "running") : providerTextColor(t(), props.active, props.dimmed);

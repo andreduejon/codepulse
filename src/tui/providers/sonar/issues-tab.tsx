@@ -367,8 +367,8 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
           // none.
           const view = createMemo(() => parts(row.value, row.key));
           const value = row.value;
-          // An issue's message whole, wrapped: its row is cut.
-          if (value.kind === "field" && value.wrap)
+          // An issue's message whole, wrapped: its row is cut. A note too: the cursor never reaches it to scroll it.
+          if ((value.kind === "field" && value.wrap) || value.kind === "note")
             return (
               <SonarTreeText
                 rows={tabRows}
@@ -379,6 +379,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
                 text={value.text}
                 width={props.contentWidth ?? DEFAULT_WIDTH}
                 right={view().right}
+                color={value.kind === "note" && value.tone === "error" ? t().error : undefined}
               />
             );
           return (

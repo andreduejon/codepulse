@@ -40,8 +40,8 @@ test("compares with the first parent's scan, or else the nearest scanned commit 
 
 test("the note names the parent, or how far back the compared commit is", () => {
   const scan = { sha: "x" } as SnykScanResult;
-  expect(snykBaselineNote({ sha: "4c5d6e7f".repeat(5), scan, stepsBack: 1 })).toBe("vs parent 4c5d6e7");
-  expect(snykBaselineNote({ sha: "1a2b3c4d".repeat(5), scan, stepsBack: 3 })).toBe("vs 1a2b3c4, 3 commits back");
+  expect(snykBaselineNote({ sha: "4c5d6e7f".repeat(5), scan, stepsBack: 1 })).toBe("against parent 4c5d6e7");
+  expect(snykBaselineNote({ sha: "1a2b3c4d".repeat(5), scan, stepsBack: 3 })).toBe("against 1a2b3c4, 3 commits back");
 });
 
 const scanOf = (findings: SnykFinding[], extra: Partial<SnykScanResult> = {}) =>

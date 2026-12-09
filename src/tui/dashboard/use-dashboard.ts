@@ -6,6 +6,7 @@ import {
   dashboardRows,
   isDashboardProblem,
   keepUnchangedRows,
+  markFixed,
   matchesDashboardFilter,
 } from "../../core/dashboard/events";
 import type { ReadOptions } from "../../core/dashboard/load";
@@ -17,6 +18,7 @@ import {
 } from "../../core/dashboard-settings";
 import type { EventSource } from "../../core/provider-model";
 import { RECENT_APPS } from "../constants";
+import { clockNow } from "../utils/clock";
 import { rememberRecent } from "../utils/recent";
 
 export interface DashboardApp {
@@ -177,22 +179,32 @@ export function useDashboard(
   });
 
   /** The events read, without those of providers turned off. */
+  /**
+   * The window's start, on the clock: an open Dashboard drops what grew older than its window as the minutes pass,
+   * without reading again.
+   */
+  const since = () => (opts.now ?? clockNow)() - windowDays() * DAY;
   const readOn = createMemo(() => {
     const read = events();
     const on = opts.shownSources?.();
-    return !on || read.every(event => on.has(event.source)) ? read : read.filter(event => on.has(event.source));
+    const start = since();
+    // A stale scan the read kept older than the window (a branch tip's) stays: what that branch has.
+    const keep = (event: DashboardEvent) =>
+      (!on || on.has(event.source)) && (event.time >= start || event.staleAt !== undefined);
+    return read.every(keep) ? read : read.filter(keep);
   });
-  const all = createMemo(() => {
+  /** The events read and those the providers hold now, one per id. */
+  const merged = createMemo(() => {
     const read = readOn();
     const on = opts.shownSources?.();
     const held = (opts.live?.() ?? []).filter(event => !on || on.has(event.source));
     if (held.length === 0) return read;
-    const since = (opts.now ?? Date.now)() - windowDays() * DAY;
+    const start = since();
     const byId = new Map(read.map(event => [event.id, event] as const));
     const branches = new Map(read.flatMap(event => (event.branch ? [[event.sha, event.branch] as const] : [])));
     let changed = false;
     for (const event of held) {
-      if (event.time < since) continue;
+      if (event.time < start) continue;
       // The newer wins: a run going again under its id (a GitHub re-run) over its cached end, a cached end over a
       // provider's older copy. At the same time the provider's own, when it changed (a warning keeps its first time:
       // its count, or the commit of its newest copy).
@@ -206,6 +218,8 @@ export function useDashboard(
     }
     return changed ? [...byId.values()].sort((a, b) => b.time - a.time) : read;
   });
+  /** Each failure a later run of the same thing on its branch passed: marked with what passed, no problem any more. */
+  const all = createMemo(() => markFixed(merged(), (opts.now ?? clockNow)()));
   const mode = () => settings().mode;
   const shown = createMemo(() => {
     const left = hidden();

@@ -449,7 +449,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     if (cached && jobsSettled(cached.jobs) && reportsKnown(cached.jobs)) return cached;
     if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
     // Frozen after an auth failure: no requests until Reload; say why instead of asking Jenkins again.
-    if (authFrozen) return { jobs: [], error: authError ?? JENKINS_BANNER.tokenExpired };
+    if (authFrozen) return { jobs: [], error: authError ?? JENKINS_BANNER.authFailed };
     const config = ports.config();
     const token = await ports.token.get(config);
     if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
@@ -462,7 +462,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     // An expired token here freezes automatic requests as the builds' own failure does, and says so.
     if (result.failure === "auth") {
       rememberAuthError(result.error, result.failure);
-      app.setStatus(providerError(result.error ?? JENKINS_BANNER.tokenExpired));
+      app.setStatus(providerError(result.error ?? JENKINS_BANNER.authFailed));
     }
     if (run.status === "completed" && result.error === null && jobsSettled(result.jobs) && reportsKnown(result.jobs)) {
       jobsCache.set(run.id, result);

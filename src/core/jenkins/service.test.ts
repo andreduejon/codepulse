@@ -217,10 +217,10 @@ test("a running build's refresh without a token (its command gave none) says why
 test("a log Jenkins refuses the token for forgets a command's token, so the next request runs it again", async () => {
   const h = harness();
   h.api.fetchJenkinsConsoleLog.mockImplementation(async () => {
-    throw new ProviderAuthError(JENKINS_BANNER.tokenExpired);
+    throw new ProviderAuthError(JENKINS_BANNER.authFailed);
   });
   const running: JenkinsRun = { ...build, id: `${JOB}#4`, runNumber: 4, status: "running", conclusion: null };
-  await expect(h.service.fetchRunLog(running)).rejects.toThrow(JENKINS_BANNER.tokenExpired);
+  await expect(h.service.fetchRunLog(running)).rejects.toThrow(JENKINS_BANNER.authFailed);
   expect(h.tokens.refusals).toHaveLength(1);
 });
 

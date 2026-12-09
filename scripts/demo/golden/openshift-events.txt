@@ -1,55 +1,55 @@
 === shot 1: tab (200x60) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
+  Graph                         Commit   Description                                                       Resources       Events                   Resources             Events            Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics     2   2          2                 Reload commit                                       live
+    █                           bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics    ●2   ✓2         2                 Reload commit                                       live
     │                                                                                                                                         total events                                          21
-    █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······            ├─ ▾ shop-dev                                          5
+    █                           e6209dd  feat(api): add a health endpoint                                  ·······         ·······            ├─ ▾ shop-dev                                          5
     │                                                                                                                                         │  ├─ ▾ DockerBuildFailed                              1
-    █                           3447db9   main   +3   shop-prod  docs: rewrite the README for the new car…   5             ·······            │  │  └─ shop-api-41                              Failed
+    █                           3447db9   main   +3   shop-prod  docs: rewrite the README for the new ca…   ✓5             ·······            │  │  └─ shop-api-41                              Failed
     │                                                                                                                                         │  ├─ ▾ Error                                          1
-    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  ·······        ·······            │  │  └─ shop-api-41-build            ended docker-build
+    │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy typ…  ·······         ·······            │  │  └─ shop-api-41-build            ended docker-build
     │ │                                                                                                                                       │  ├─ ▾ BuildFailed                                    1
-    █─╯                         64ddc8a   shop-test  feat(payments): retry failed payments with exponentia   5   1   3      8   8   5         │  │  └─ shop-api-41                              2h ago
+    █─╯                         64ddc8a   shop-test  feat(payments): retry failed payments with exponent…   ✗5   ○1   ✓3    8   8   5         │  │  └─ shop-api-41                              2h ago
     │                                                                                                                                         │  ├─ ▾ FailedMount                                    1
-    █                           917f7b3  perf(cart): cache price lookups                                    ·······        ·······            │  │  └─ shop-api-41-build                        2h ago
+    █                           917f7b3  perf(cart): cache price lookups                                   ·······         ·······            │  │  └─ shop-api-41-build                        2h ago
     │                                                                                                                                         │  └─ ▾ BuildStarted                                   1
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                      ·······        ·······            │     └─ shop-api-41                              2h ago
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                     ·······         ·······            │     └─ shop-api-41                              2h ago
     │ │                                                                                                                                       └─ ▾ shop-test                                        16
-    │ █                         0166f71  feat(i18n): add French                                             ·······        ·······               ├─ ▾ MinimumReplicasUnavailable                     1
+    │ █                         0166f71  feat(i18n): add French                                            ·······         ·······               ├─ ▾ MinimumReplicasUnavailable                     1
     │ │                                                                                                                                          │  └─ shop-api                        Available False
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              ·······        ·······               ├─ ▾ ProgressDeadlineExceeded                       1
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                             ·······         ·······               ├─ ▾ ProgressDeadlineExceeded                       1
     │ │ │                                                                                                                                        │  └─ shop-api                      Progressing False
-    │ █ │                       484821c  feat(i18n): add German                                             ·······        ·······               ├─ ▾ CrashLoopBackOff                               1
+    │ █ │                       484821c  feat(i18n): add German                                            ·······         ·······               ├─ ▾ CrashLoopBackOff                               1
     │ │ │                                                                                                                                        │  └─ shop-api-7d9f8-x2k4q                    waiting
-    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                           ·······        ·······               ├─ ▾ Error                                          1
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                          ·······         ·······               ├─ ▾ Error                                          1
     │ │ │                                                                                                                                        │  └─ shop-api-7d9f8-x2k4q                   last run
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                     ·······        ·······               ├─ ▾ OOMKilled                                      1
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                    ·······         ·······               ├─ ▾ OOMKilled                                      1
     │ │ │ │                                                                                                                                      │  └─ shop-api-7d9f8-oom7k                      ended
-    │ │ │ █                     9d1b361  fix(search): ignore accents                                        ·······        ·······               ├─ ▾ Evicted                                        1
+    │ │ │ █                     9d1b361  fix(search): ignore accents                                       ·······         ·······               ├─ ▾ Evicted                                        1
     │ │ │ │                                                                                                                                      │  └─ shop-api-7d9f8-ev1ct                     Failed
-    │ │ │ █                     cce93f9  feat(search): search as you type                                   ·······        ·······               ├─ ▾ BackOff                                        2
+    │ │ │ █                     cce93f9  feat(search): search as you type                                  ·······         ·······               ├─ ▾ BackOff                                        2
     │ │ │ │                                                                                                                                      │  ├─ shop-api-7d9f8-x2k4q                   just now
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                            ·······        ·······               │  └─ shop-cache-0                            25m ago
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                           ·······         ·······               │  └─ shop-cache-0                            25m ago
     │ │ │ │ │                                                                                                                                    ├─ ▾ Unhealthy                                      1
-    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                             ·······        ·······               │  └─ shop-api-7d9f8-x2k4q                     1m ago
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                            ·······         ·······               │  └─ shop-api-7d9f8-x2k4q                     1m ago
     │ │ │ │ │                                                                                                                                    ├─ ▾ OOMKilling                                     1
-    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······               │  └─ shop-api-7d9f8-oom7k                    18m ago
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                          ·······         ·······               │  └─ shop-api-7d9f8-oom7k                    18m ago
     │ │ │ │ │                                                                                                                                    ├─ ▾ FailedCreate                                   1
-    │ │ │ █ │                   9cc5545  feat(search): index product names                                  ·······        ·······               │  └─ shop-api-7d9f8                          30m ago
+    │ │ │ █ │                   9cc5545  feat(search): index product names                                 ·······         ·······               │  └─ shop-api-7d9f8                          30m ago
     │ │ │ │ │                                                                                                                                    ├─ ▾ ProgressDeadlineExceeded                       1
-    █─┼─┼─┼─┼─╮                 179f8b7  Merge pull request #20 from demo/feature/a11y                      ·······        ·······               │  └─ shop-api                                40m ago
+    █─┼─┼─┼─┼─╮                 179f8b7  Merge pull request #20 from demo/feature/a11y                     ·······         ·······               │  └─ shop-api                                40m ago
     │ │ │ │ │ │                                                                                                                                  ├─ ▾ Pulled                                         1
-    │ │ │ │ │ █                 cac0f32  fix(a11y): announce cart updates                                   ·······        ·······               │  └─ shop-api-7d9f8-x2k4q                     2m ago
+    │ │ │ │ │ █                 cac0f32  fix(a11y): announce cart updates                                  ·······         ·······               │  └─ shop-api-7d9f8-x2k4q                     2m ago
     │ │ │ │ │ │                                                                                                                                  ├─ ▾ Started                                        2
-    │ │ │ │ │ █                 ef3bff7  fix(a11y): label the cart buttons                                  ·······        ·······               │  ├─ shop-api-7d9f8-x2k4q                     2m ago
+    │ │ │ │ │ █                 ef3bff7  fix(a11y): label the cart buttons                                 ·······         ·······               │  ├─ shop-api-7d9f8-x2k4q                     2m ago
     │ │ │ │ │ │                                                                                                                                  │  └─ shop-api-7d9f8-oom7k                    20m ago
     ├─┼─╯ │ │ │                                                                                                                                  └─ ▾ Scheduled                                      1
-    █─┼─╮ │ │ │                 0d02d96  Merge pull request #22 from demo/chore/eslint-9                    ·······        ·······                  └─ shop-api-7d9f8-x2k4q                    44m ago
+    █─┼─╮ │ │ │                 0d02d96  Merge pull request #22 from demo/chore/eslint-9                   ·······         ·······                  └─ shop-api-7d9f8-x2k4q                    44m ago
     │ │ │ │ │ │
-    │ │ █ │ │ │                 337db73  chore(lint): move to ESLint 9                                      ·······        ·······
+    │ │ █ │ │ │                 337db73  chore(lint): move to ESLint 9                                     ·······         ·······
     │ │ │ │ │ │
-    █─┼─┼─┼─┼─┼─╮               bd35bdd  Merge pull request #21 from demo/bugfix/cart-badge                 ·······        ·······
+    █─┼─┼─┼─┼─┼─╮               bd35bdd  Merge pull request #21 from demo/bugfix/cart-badge                ·······         ·······
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │
@@ -62,7 +62,7 @@
 
 === shot 2: failing-pod (200x60) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
+  Graph                         Commit   Description                                                       Resources       Events                   Resources             Events            Info
   ──────────────────                                                                                                                                                                ──────────────────
     █                    OpenShift · Pod · shop-test · shop-api-7d9f8-x2k4q · events · 2 warnings                                                                     esc close                   live
     │                                                                                                                                                                                               21
@@ -124,7 +124,7 @@
 
 === shot 3: build-pod (200x60) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
+  Graph                         Commit   Description                                                       Resources       Events                   Resources             Events            Info
   ──────────────────                                                                                                                                                                ──────────────────
     █                    OpenShift · Pod · shop-dev · shop-api-41-build · events · 1 warning                                                                          esc close                   live
     │                                                                                                                                                                                               21

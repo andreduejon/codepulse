@@ -224,11 +224,11 @@ test("selected custom details show metadata, mark only colors that differ from t
     expect(seen).not.toContain("*");
     expect(seen).not.toContain("—");
     derivedTheme.theme.graphColors.forEach((hex, index) => {
-      const label = `graph color ${index + 1}`;
+      const label = `graph colour ${index + 1}`;
       const baseHex = themes.nord.graphColors[index];
       // Changed: old → new. Same as the base: just the value. Added beyond the base: just the new value.
       const value = baseHex !== undefined && baseHex !== hex ? `${baseHex} → ${hex}` : hex;
-      expect(seen).toMatch(new RegExp(`graph color ${index + 1}\\s+${value} █`));
+      expect(seen).toMatch(new RegExp(`graph colour ${index + 1}\\s+${value} █`));
       const labelSpan = captures
         .flatMap(capture => capture.lines)
         .find(line => line.spans.some(span => span.text.trim() === label))
@@ -807,7 +807,7 @@ test("details replace theme list without resizing, pin predefined metadata, and 
       if (field === "name") continue;
       if (Array.isArray(value)) {
         value.forEach((hex, index) => {
-          expect(seen).toMatch(new RegExp(`graph color ${index + 1}\\s+${hex} █`));
+          expect(seen).toMatch(new RegExp(`graph colour ${index + 1}\\s+${hex} █`));
         });
       } else {
         expect(seen).toContain(value);

@@ -18,9 +18,15 @@ const EXPECTED_FORMAT = `%H${RS}%h${RS}%P${RS}%D${RS}%s${RS}%an${RS}%ae${RS}%aI$
 describe("buildCommitLogArgs", () => {
   // ── Baseline ──────────────────────────────────────────────────────
 
-  test("default options produce log + topo-order + format + default max-count", () => {
+  test("default options produce log + topo-order + full decorations + format + default max-count", () => {
     const args = buildCommitLogArgs({});
-    expect(args).toEqual(["log", "--topo-order", `--format=${EXPECTED_FORMAT}`, `--max-count=${DEFAULT_MAX_COUNT}`]);
+    expect(args).toEqual([
+      "log",
+      "--topo-order",
+      "--decorate=full",
+      `--format=${EXPECTED_FORMAT}`,
+      `--max-count=${DEFAULT_MAX_COUNT}`,
+    ]);
   });
 
   // ── maxCount ──────────────────────────────────────────────────────
@@ -100,6 +106,7 @@ describe("buildCommitLogArgs", () => {
     expect(args).toEqual([
       "log",
       "--topo-order",
+      "--decorate=full",
       `--format=${EXPECTED_FORMAT}`,
       "--max-count=100",
       "--skip=300",
@@ -117,6 +124,7 @@ describe("buildCommitLogArgs", () => {
     expect(args).toEqual([
       "log",
       "--topo-order",
+      "--decorate=full",
       `--format=${EXPECTED_FORMAT}`,
       "--max-count=50",
       "--skip=100",

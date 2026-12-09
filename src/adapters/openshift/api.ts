@@ -6,11 +6,13 @@ import {
   buildOpenShiftCommitMap,
   buildPath,
   commitLabelSelector,
+  commitShaFromItem,
   extractBuild,
   extractController,
   extractImageStreamTag,
   extractPod,
   extractWorkload,
+  labelValue,
   matchLabelsSelector,
   metadata,
   obj,
@@ -378,25 +380,35 @@ async function runRequests(ctx: NsCtx, requests: InventoryRequest[], acc: ListAc
   });
 }
 
+/**
+ * Namespaces (by server, namespace and annotation key) whose full Build list held a build with the commit only in its
+ * annotation: a label query misses those, so the list is read in full each time. Another namespace is read in full
+ * once, then by label while labelled builds come back.
+ */
+const annotatedBuildNamespaces = new Map<string, boolean>();
+
+const buildNamespaceKey = (ctx: NsCtx) => `${ctx.config.serverUrl}|${ctx.ns}|${ctx.key}`;
+
+/** Lists every Build in the namespace and keeps those the label query didn't bring. */
 async function fetchUnlabeledBuilds(ctx: NsCtx, acc: ListAcc): Promise<void> {
   const path = buildPath(ctx.encoded, "Build");
+  const known = new Set(acc.resources.filter(r => r.kind === "Build" && r.namespace === ctx.ns).map(r => r.id));
+  const fresh = (items: unknown[], complete: boolean) => {
+    const annotatedOnly = items.some(
+      item => commitShaFromItem(item, ctx.key) !== undefined && labelValue(item, ctx.key) === undefined,
+    );
+    // A list cut short can't tell that no such build exists.
+    if (annotatedOnly || complete) annotatedBuildNamespaces.set(buildNamespaceKey(ctx), annotatedOnly);
+    return items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []).filter(build => !known.has(build.id));
+  };
   try {
     const { items, resourceVersion } = await fetchList(ctx.config.serverUrl, ctx.token, path, ctx.signal);
     if (resourceVersion) acc.resourceVersions.set(`${ctx.ns}:Build`, resourceVersion);
-    absorb(
-      acc,
-      "Build",
-      items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []),
-    );
+    absorb(acc, "Build", fresh(items, true));
   } catch (reason) {
     if (isAbortError(reason, ctx.signal)) throw reason;
     if (reason instanceof OpenShiftListError && reason.items.length > 0) {
-      absorb(
-        acc,
-        "Build",
-        reason.items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []),
-        false,
-      );
+      absorb(acc, "Build", fresh(reason.items, false), false);
     }
     const error = reason instanceof Error ? reason.message : String(reason);
     recordFailure(acc, ctx.ns, "Build", path, error, reason);
@@ -454,9 +466,12 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
   await runRequests(ctx, requests, acc);
   if (acc.authFailed) return;
   const labeledBuilds = acc.resources.filter(resource => resource.kind === "Build" && resource.namespace === ctx.ns);
+  // A namespace may hold labelled builds beside builds with only the annotation (a failed one among them): it is
+  // listed in full while none came back by label, on its first read, and each time its full list held such a build.
+  const listInFull = labeledBuilds.length === 0 || annotatedBuildNamespaces.get(buildNamespaceKey(ctx)) !== false;
   if (
     commitQuery &&
-    labeledBuilds.length === 0 &&
+    listInFull &&
     !acc.failures.some(failure => failure.namespace === ctx.ns && failure.kind === "Build")
   ) {
     await fetchUnlabeledBuilds(ctx, acc);

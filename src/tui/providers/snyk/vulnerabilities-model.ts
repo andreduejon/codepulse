@@ -22,7 +22,7 @@ export type Section = {
   original: number;
   /** NEW or FIXED: what changed against an earlier scan. Its own tree with a muted heading. */
   change?: "new" | "fixed";
-  /** Muted text after the label: the scan NEW and FIXED compare with (`vs parent 4c5d6e7`). */
+  /** Muted text after the label: the scan NEW and FIXED compare with (`against parent 4c5d6e7`). */
   note?: string;
 };
 export type PackageRow = {

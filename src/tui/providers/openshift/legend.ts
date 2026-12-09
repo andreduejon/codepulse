@@ -6,8 +6,8 @@ import type { LegendItem } from "../shared/detail-legend";
 import { statusColor } from "../shared/status";
 import type { EventsRow } from "./events-tree";
 
-/** The row marks, explained below the tree (the namespace badges in the graph carry none). */
-const LABELS = { pass: "ok", running: "in progress", fail: "failing", cancelled: "cancelled" } as const;
+/** The row marks, explained below the tree (the namespace badges in the graph carry none), in the CI tabs' words. */
+const LABELS = { pass: "passed", running: "running", fail: "failed", cancelled: "cancelled" } as const;
 
 /** A resource's status in words, as the legend and its mark's tooltip say it. */
 export const openShiftStatusWord = (category: StatusCategory): string =>

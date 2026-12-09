@@ -69,7 +69,7 @@ test("the side panel shows the event, its facts, its commit and its provider's m
       "Demo Dev <demo.dev@demo.invalid>",
     ])
       expect(frame).toContain(text);
-    expect(frame).toMatch(/✓ passed\s+● running\s+✗ failed/);
+    expect(frame).toMatch(/✓ passed\s+● running\s+● queued\s+✗ failed/);
     // The branch, whole, under the headline with the app and the time.
     expect(frame.indexOf("feature/payments")).toBeGreaterThan(frame.indexOf("CI #812 failed"));
     expect(frame.indexOf("feature/payments")).toBeLessThan(frame.indexOf("Workflow"));

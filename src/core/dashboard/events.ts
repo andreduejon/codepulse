@@ -36,8 +36,6 @@ export interface DashboardEvent {
    * older than its window, as what that branch has: a scan read before it doesn't say what is known today.
    */
   staleAt?: number;
-  /** Still to start (a scan waiting in a queue), not running yet: its provider marks it apart from a running one. */
-  waiting?: boolean;
   /** What happened, without the commit (shown beside it). */
   text: string;
   /** The branch it happened on: the provider's own (GitHub), else the one Git finds holding the commit. */
@@ -51,6 +49,19 @@ export interface DashboardEvent {
   tab?: string;
   /** What the side panel shows beside the commit. */
   facts?: DashboardFact[];
+  /**
+   * What it is a run of, so a later one on its branch is the same thing again: a GitHub workflow, a Jenkins job, an
+   * OpenShift BuildConfig in its namespace, a Sonar project, Snyk's scans. None for what no later run settles (a
+   * warning about a pod, a pull request).
+   */
+  subject?: string;
+  /** How it is named as the run that fixed one before it (`#813`); its commit's short hash without. */
+  label?: string;
+  /**
+   * A failure (or a scan's findings) that a later run of the same thing on its branch passed: what passed (`#813`). It
+   * is no problem any more: muted, and out of `problems only`.
+   */
+  fixedBy?: string;
 }
 
 /** A fact for the side panel, when it has a value. */
@@ -64,6 +75,7 @@ export const VERBS: Record<StatusCategory, string> = {
   cancelled: "cancelled",
   skipped: "skipped",
   running: "running",
+  queued: "queued",
   unknown: "finished",
 };
 
@@ -99,13 +111,8 @@ export function runEvents<T extends { id: string | number; updatedAt: string; he
   app: string,
   source: EventSource,
   runs: readonly T[],
-  describe: (run: T) => {
+  describe: (run: T) => Pick<DashboardEvent, "text" | "url" | "branch" | "subject" | "label"> & {
     status: StatusCategory;
-    /** Still to start: see `DashboardEvent.waiting`. */
-    waiting?: boolean;
-    text: string;
-    url?: string;
-    branch?: string;
     facts: DashboardFact[];
   },
 ): DashboardEvent[] {
@@ -134,11 +141,52 @@ const DAY = 86_400_000;
 const localOffset = (time: number) => -new Date(time).getTimezoneOffset() * 60_000;
 
 /**
- * What needs someone: a failure, a warning, or something still running. A scan still waiting its turn in a queue
- * (hours in Sonar's) needs nobody yet: it is muted as the rest, and a problem once it runs.
+ * What needs someone: a failure or a warning no later run fixed, or something still running. A run or scan still
+ * queued (hours in Sonar's queue) needs nobody yet: it is muted as the rest, and a problem once it runs.
  */
 export const isDashboardProblem = (event: DashboardEvent): boolean =>
-  event.status === "fail" || (event.status === "running" && !event.waiting) || event.warning === true;
+  event.status === "running" || ((event.status === "fail" || event.warning === true) && event.fixedBy === undefined);
+
+/**
+ * Whether a run settles the failures of the same thing before it on its branch: it passed, whole (a partial scan left
+ * projects out) and still trusted (a scan past Stale after is not). Cancelled, queued, running and partial runs never do.
+ */
+const settles = (event: DashboardEvent, now: number): boolean =>
+  event.status === "pass" && event.partial !== true && (event.staleAt === undefined || event.staleAt > now);
+
+/**
+ * The events, each failure (or scan with findings) that a later run of the same thing on the same branch settled
+ * marked with what settled it (`fixedBy`): the first such run after it. Only events with a subject and a branch take
+ * part, so nothing is settled by a run of something else, or on another branch.
+ */
+export function markFixed(events: readonly DashboardEvent[], now: number): readonly DashboardEvent[] {
+  const groups = new Map<string, DashboardEvent[]>();
+  for (const event of events) {
+    if (!event.subject || !event.branch || event.status === null) continue;
+    const key = `${event.app}\n${event.source}\n${event.subject}\n${event.branch}`;
+    const group = groups.get(key);
+    if (group) group.push(event);
+    else groups.set(key, [event]);
+  }
+  const fixed = new Map<string, string>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    let open: DashboardEvent[] = [];
+    for (const event of [...group].sort((a, b) => a.time - b.time)) {
+      if (event.status === "fail" || event.warning === true) open.push(event);
+      else if (settles(event, now) && open.length > 0) {
+        const by = event.label ?? event.sha.slice(0, 7);
+        for (const failure of open) fixed.set(failure.id, by);
+        open = [];
+      }
+    }
+  }
+  if (fixed.size === 0) return events;
+  return events.map(event => {
+    const by = fixed.get(event.id);
+    return by === undefined ? event : { ...event, fixedBy: by };
+  });
+}
 
 /** A Dashboard filter's words (`/`): what it is typed as, split at spaces, in lower case. */
 export const dashboardFilterWords = (filter: string): string[] => filter.toLowerCase().split(/\s+/).filter(Boolean);

@@ -1,24 +1,29 @@
 /** Sonar's marks, explained below its detail tabs and beside its events on the Dashboard. */
 import { SONAR_SEVERITIES, type SonarRating } from "../../../core/sonar/types";
+import { statusIcon } from "../../utils/status-icon";
 import type { LegendItem } from "../shared/detail-legend";
 import { statusColor } from "../shared/status";
 import { ratingColor, sonarSeverityColor } from "./colors";
 
-/** The gate's marks, then the ratings' letters in their colors. */
+const mark = (category: "pass" | "fail" | "running" | "queued", word: string): LegendItem => [
+  [[statusIcon(category), theme => statusColor(theme, category)]],
+  word,
+];
+
+/**
+ * The Quality tab's marks, every one whatever the commit shows, in the CI tabs' order: how a gate ended, a scan Sonar
+ * analyses (running) or that waits in its queue (queued); then the ratings' letters in their colors.
+ */
 export const SONAR_GATE_LEGEND: LegendItem[] = [
-  [[["✓", theme => theme.success]], "passed"],
-  [[["✗", theme => theme.error]], "failed"],
+  mark("pass", "passed"),
+  mark("running", "running"),
+  mark("queued", "queued"),
+  mark("fail", "failed"),
   [
     (["A", "B", "C", "D", "E"] as SonarRating[]).map(rating => [rating, theme => ratingColor(theme, rating)]),
     "rating, best to worst",
   ],
 ];
-
-/** A scan still waiting in Sonar's queue. */
-export const SONAR_QUEUED_LEGEND: LegendItem[] = [[[["●", theme => theme.foregroundMuted]], "queued"]];
-
-/** A scan Sonar has started on: running, as a CI run is. */
-export const SONAR_RUNNING_LEGEND: LegendItem[] = [[[["●", theme => statusColor(theme, "running")]], "running"]];
 
 /** An issue's triangle in its severity's color, worst first: a blocker in Snyk's critical. */
 export const SONAR_ISSUES_LEGEND: LegendItem[] = SONAR_SEVERITIES.map(severity => [
@@ -28,8 +33,8 @@ export const SONAR_ISSUES_LEGEND: LegendItem[] = SONAR_SEVERITIES.map(severity =
 
 /** Its events on the Dashboard: how the gate ended, or a scan still to come, queued or running in Sonar. */
 export const SONAR_EVENTS_LEGEND: LegendItem[] = [
-  [[["✓", theme => theme.success]], "gate passed"],
-  [[["✗", theme => theme.error]], "gate failed"],
-  [[["●", theme => theme.foregroundMuted]], "queued"],
-  [[["●", theme => statusColor(theme, "running")]], "running"],
+  mark("pass", "gate passed"),
+  mark("running", "running"),
+  mark("queued", "queued"),
+  mark("fail", "gate failed"),
 ];

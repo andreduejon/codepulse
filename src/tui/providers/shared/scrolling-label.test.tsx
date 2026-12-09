@@ -69,3 +69,23 @@ test("a label whose room shrinks after it was drawn (the row's badges laid out a
     await setup.dispose();
   }
 });
+
+test("the selected row's label that is cut ends in … while it rests at its start", async () => {
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <box flexDirection="row" width={20}>
+          <ScrollingLabel text={LONG} active fg="#ffffff" />
+        </box>
+      </ThemeContext.Provider>
+    ),
+    { width: 40, height: 4 },
+  );
+  try {
+    await setup.renderOnce();
+    await setup.flush();
+    expect(setup.captureCharFrame().split("\n")[0]?.trimEnd()).toBe("deploy-payments-api…");
+  } finally {
+    await setup.dispose();
+  }
+});

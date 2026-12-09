@@ -199,7 +199,7 @@ const jenkinsRun: JenkinsRun = {
 const jenkins: ContractFixture = {
   name: "Jenkins",
   view: "jenkins",
-  tokenExpired: JENKINS_BANNER.tokenExpired,
+  tokenExpired: JENKINS_BANNER.authFailed,
   mount(options) {
     const tokenEnv = "CODEPULSE_CONTRACT_JENKINS_TOKEN";
     let repoPath = () => options.repo;
@@ -208,7 +208,7 @@ const jenkins: ContractFixture = {
         const data = hasData && !failure ? [jenkinsRun] : [];
         return {
           data,
-          error: errorFor(failure, { auth: JENKINS_BANNER.tokenExpired, server: JENKINS_BANNER.fetchFailed }),
+          error: errorFor(failure, { auth: JENKINS_BANNER.authFailed, server: JENKINS_BANNER.fetchFailed }),
           failure: kindFor(failure),
           jobUrls: [JOB_URL],
           discoveryComplete: true,

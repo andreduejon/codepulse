@@ -1,0 +1,47 @@
+=== shot 1 (130x45) ===
+  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description                                                          Author         Date
+  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    █               bf08113   dev   origin/dev  feat(api): export request metrics                 Demo Dev       5m ago
+    │
+    █               e6209dd  feat(api): add a health endpoint                                     Demo Dev       50m ago
+    │
+    █               3447db9                                                                          h Park      1h ago
+    │                             Menu                                                 esc close
+    │ █             6adc455                                                                           Chen       6h ago
+    │ │                           ──────────────────────────────────────────────────────────────
+    █─╯             64ddc8a             Repository            Branches            Providers          o Dev       7h ago
+    │                             ──────────────────────────────────────────────────────────────
+    █               917f7b3       Dashboard                                                          h Park      20h ago
+    │                             Enabled                                          [on]
+    █─╮             1bb16fb       Time window                                      [7d]               O'Brien    2d ago
+    │ │
+    │ █             0166f71       GitHub                                                              O'Brien    2d ago
+    │ │                           Enabled                                          [on]
+    │ █─╮           5245790       ┌────────────────────────────────────────────────────────┐          O'Brien    2d ago
+    │ │ │                         │ Shows GitHub workflow runs next to each commit, in the │
+    │ █ │           484821c       │ GitHub view and commit details.                        │   ✓      O'Brien    3d ago
+    │ │ │                         └────────────────────────────────────────────────────────┘   ✓
+    │ █ │           3ad11a2       Allow host                                       [on]               O'Brien    3d ago
+    │ │ │                         Cache count                                     [200]
+    █─┼─┼─╮         fe7db4d       Fetch size                                       [20]               Chen       2d ago
+    │ │ │ │                       Auto refresh                                     [2m]
+    │ │ │ █         9d1b361                                                                           Chen       2d ago
+    │ │ │ │                       Jenkins
+    │ │ │ █         cce93f9       Enabled                                          [on]               Chen       4d ago
+    │ │ │ │                       Last refresh                                 just now
+    │ │ │ █─╮       ae57e03       Username                                         demo        ✓      Chen       6d ago
+    │ │ │ │ │                     Token from                                 [variable]
+    │ │ │ █ │       a89a18f       Token variable                          JENKINS_TOKEN        ✓      Chen       6d ago
+    │ │ │ │ │                     Cache count                                     [200]
+    │ │ │ █ │       52defc5                                                                           Chen       20. Feb 13:30
+                                                    enter toggle · ←/→ switch tab · ↑/↓ navigate
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                         normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                       main   86 commits
+  │
+
+
+
+

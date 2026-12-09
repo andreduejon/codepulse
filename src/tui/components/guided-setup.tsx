@@ -1148,14 +1148,20 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       COPY_EXPLANATION,
     ].map(text => wrapWords(text, BANNER_TEXT_WIDTH).length),
   );
-  /** Why a field refused what it holds: Copy from takes only its list's, a list's new entry no entry it has. */
-  /** What a refused value is in the field's words: a list's new entry its noun (`job`), another field its label. */
-  const refusedNoun = (row: SelectableRow) =>
+  /**
+   * What a refused value is in the field's words: what its placeholder asks for (`Enter console address…`: console
+   * address), else its list's noun (`job`, which says a duplicate is listed) or its label.
+   */
+  const listNoun = (row: SelectableRow) =>
     (row.label.startsWith("New ") ? row.label.slice(4) : row.label).toLowerCase();
+  const refusedNoun = (row: SelectableRow) =>
+    (row.kind === "text" ? /^Enter (.+?)…$/.exec(row.placeholder)?.[1] : undefined) ?? listNoun(row);
+  /** The same entry, as the lists compare them: an address with or without its trailing slash. */
+  const sameEntry = (value: string) => value.trim().replace(/\/+$/, "");
   /** The typed value is one the list has already. */
   const listedAlready = () => {
-    const value = typed().trim();
-    return value !== "" && selectable().some(other => other.kind === "entry" && other.value() === value);
+    const value = sameEntry(typed());
+    return value !== "" && selectable().some(other => other.kind === "entry" && sameEntry(other.value()) === value);
   };
   /** The banner's title for a refused value: what is wrong with it. */
   const refusalTitle = (row: SelectableRow): string => {
@@ -1165,7 +1171,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const refusal = (row: SelectableRow): string => {
     if (row.kind !== "text") return row.explanation;
     if (row.listFirst) return "Only a repository with settings can be copied. The list names each one.";
-    return listedAlready() ? `The list has this ${refusedNoun(row)} already.` : row.explanation;
+    return listedAlready() ? `The list has this ${listNoun(row)} already.` : row.explanation;
   };
   const banner = (): { kind: "info" | "error" | "warning"; title: string; message: string } => {
     const row = selected();

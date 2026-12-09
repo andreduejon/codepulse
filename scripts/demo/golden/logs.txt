@@ -13,7 +13,7 @@
     █─╯                  366  (pass) sales dashboard > counts the weekly total (2) [1.85ms]                                                                                                          ✗
     │                    367  (pass) sales dashboard > counts the weekly total (3) [2.03ms]                                                                                                          –
     █                    368  (pass) sales dashboard > handles the CSV export [0.45ms]
-    │                    369  (pass) sales dashboard > rounds the CSV export (2) [1.82ms]                                                                                           ts:40  Expected
+    │                    369  (pass) sales dashboard > rounds the CSV export (2) [1.82ms]                                                                                           ts:40  Expected…
     █─╮                  371  src/payments/retry.test.ts:                                                                                                                           ent-with-a-long…
     │ │                  372  (pass) retry > rounds the first case [2.22ms]                                                                                                           'delay' is as…
     │ █                  373  (pass) retry > reads the first case (2) [2.19ms]                                                                                                      xit code 1.
@@ -41,8 +41,8 @@
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-
-                                                                                                                                                 ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                                                                                                                                                           ○ cancelled
 
 
 === shot 2: issues (200x45) ===
@@ -60,7 +60,7 @@
     █─╯                  411  error: request to https://payments.internal.example/v2/charge failed after 3 retries (attempt=3, backoff=4000ms, idempotency-key=7f3a9c1e-2b4d-4e                      ✗
     │                    413        at <anonymous> (/home/runner/work/shop/shop/src/payments/gateway-client-with-a-long-file-name.test.ts:166:3)                                                     –
     █                    414  PaymentGateway timed out after 30000ms and refused the request
-    │                    415  (fail) gateway > gives up after three retries [30012.40ms]                                                                                            ts:40  Expected
+    │                    415  (fail) gateway > gives up after three retries [30012.40ms]                                                                                            ts:40  Expected…
     █─╮                  417  2 tests failed:                                                                                                                                       ent-with-a-long…
     │ │                  418  (fail) retry > charges once after a timeout [12.10ms]                                                                                                   'delay' is as…
     │ █                  419  (fail) gateway > gives up after three retries [30012.40ms]                                                                                            xit code 1.
@@ -88,8 +88,8 @@
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-
-                                                                                                                                                 ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                                                                                                                                                           ○ cancelled
 
 
 === shot 3: search (200x45) ===
@@ -107,7 +107,7 @@
     █─╯                  366  (pass) sales dashboard > counts the weekly total (2) [1.85ms]                                                                                                          ✗
     │                    367  (pass) sales dashboard > counts the weekly total (3) [2.03ms]                                                                                                          –
     █                    368  (pass) sales dashboard > handles the CSV export [0.45ms]
-    │                    369  (pass) sales dashboard > rounds the CSV export (2) [1.82ms]                                                                                           ts:40  Expected
+    │                    369  (pass) sales dashboard > rounds the CSV export (2) [1.82ms]                                                                                           ts:40  Expected…
     █─╮                  371  src/payments/retry.test.ts:                                                                                                                           ent-with-a-long…
     │ │                  372  (pass) retry > rounds the first case [2.22ms]                                                                                                           'delay' is as…
     │ █                  373  (pass) retry > reads the first case (2) [2.19ms]                                                                                                      xit code 1.
@@ -135,26 +135,26 @@
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-
-                                                                                                                                                 ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                                                                                                                                                           ○ cancelled
 
 
 === shot 4: back (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                      Actions                       Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    2             running            Reload commit
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
     │                                                                                                                                         total workflow runs                                    1
-    █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            └─ ▾ CI #812  attempt 2                        51m ago ✗
+    █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            └─ ▾ CI #812  attempt 2                        51m ago ✗
     │                                                                                                                                            ├─ build                                            ✓
-    █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   2             28m ago               ├─ test                                             ✗
+    █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   ✓2            28m ago               ├─ test                                             ✗
     │                                                                                                                                            │  ├─ Set up job                                    ✓
-    │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   1             4h ago                │  ├─ Checkout                                      ✓
+    │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   ✗1            4h ago                │  ├─ Checkout                                      ✓
     │ │                                                                                                                                          │  ├─ Install dependencies                          ✓
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a   1             51m ago               │  ├─ Run tests                                     ✗
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …   ✗1            51m ago               │  ├─ Run tests                                     ✗
     │                                                                                                                                            │  ├─ Upload coverage                               –
     █                           917f7b3  perf(cart): cache price lookups                                    ·······        ·······               │  └─ Annotations
-    │                                                                                                                                            │     ├─ ✗ src/payments/retry.test.ts:40  Expected
+    │                                                                                                                                            │     ├─ ✗ src/payments/retry.test.ts:40  Expected…
     █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                      ·······        ·······               │     ├─ ✗ src/payments/gateway-client-with-a-long…
     │ │                                                                                                                                          │     ├─ ! src/payments/retry.ts:19  'delay' is as…
     │ █                         0166f71   PR #23  feat(i18n): add French                                    ·······        ·······               │     └─ ✗ Process completed with exit code 1.
@@ -182,7 +182,7 @@
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-
-                                                       tab Jenkins · enter view in log · o open · esc back · ←/→ switch tab · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                       tab Jenkins · enter view in log · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                                 ○ cancelled
 
 

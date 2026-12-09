@@ -85,6 +85,7 @@ function attemptStatus<TJobRaw>(jobs: ProviderTreeJob<TJobRaw>[]): { status: str
   const categories = jobs.map(job => categorize(job.status, job.conclusion));
   if (categories.includes("fail")) return { status: "completed", conclusion: "failure" };
   if (categories.includes("running")) return { status: "in_progress", conclusion: null };
+  if (categories.includes("queued")) return { status: "queued", conclusion: null };
   if (categories.length > 0 && categories.every(category => category === "cancelled"))
     return { status: "completed", conclusion: "cancelled" };
   return { status: "completed", conclusion: "success" };

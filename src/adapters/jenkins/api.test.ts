@@ -1001,7 +1001,7 @@ describe("resolveJenkinsJobs", () => {
 });
 
 describe("fetchJenkinsGraphDataForSHAs auth", () => {
-  test("maps HTTP 401 to token expired", async () => {
+  test("maps HTTP 401 to the token refused", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (async () => new Response("nope", { status: 401 })) as unknown as typeof fetch;
     try {
@@ -1011,7 +1011,7 @@ describe("fetchJenkinsGraphDataForSHAs auth", () => {
         "token",
         ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
       );
-      expect(result.error).toBe(JENKINS_BANNER.tokenExpired);
+      expect(result.error).toBe(JENKINS_BANNER.authFailed);
       expect(result.data).toEqual([]);
     } finally {
       globalThis.fetch = originalFetch;
@@ -1130,7 +1130,7 @@ describe("fetchJenkinsConsoleLog failures", () => {
     const originalFetch = globalThis.fetch;
     try {
       globalThis.fetch = (async () => new Response("nope", { status: 401 })) as unknown as typeof fetch;
-      await expect(fetchJenkinsConsoleLog(run, "user", "token")).rejects.toThrow(JENKINS_BANNER.tokenExpired);
+      await expect(fetchJenkinsConsoleLog(run, "user", "token")).rejects.toThrow(JENKINS_BANNER.authFailed);
       globalThis.fetch = (async () => new Response("boom", { status: 500 })) as unknown as typeof fetch;
       await expect(fetchJenkinsConsoleLog(run, "user", "token")).rejects.toThrow(JENKINS_BANNER.logFailed);
       globalThis.fetch = (async () => new Response("", { status: 200 })) as unknown as typeof fetch;

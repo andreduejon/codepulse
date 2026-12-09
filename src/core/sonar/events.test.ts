@@ -14,12 +14,11 @@ const scan = (id: string, startedAt: string | null): SonarQueuedScan => ({
   sha: "a".repeat(40),
 });
 
-test("a scan waiting in Sonar's queue is a waiting event; one Sonar analyses is running, from when it started", () => {
+test("a scan waiting in Sonar's queue is queued; one Sonar analyses is running, from when it started", () => {
   const [waiting, running] = sonarEvents("/repo", [], [scan("t1", null), scan("t2", "2026-12-03T09:00:00+0000")]);
-  expect(waiting).toMatchObject({ status: "running", waiting: true, text: "shop queued" });
+  expect(waiting).toMatchObject({ status: "queued", text: "shop queued" });
   expect(waiting?.time).toBe(Date.parse("2026-12-02T10:00:00Z"));
   expect(running).toMatchObject({ status: "running", text: "shop running" });
-  expect(running?.waiting).toBeUndefined();
   expect(running?.time).toBe(Date.parse("2026-12-03T09:00:00Z"));
   // Waiting its turn needs nobody yet: muted as the rest, not in problems first or problems only. Running is.
   expect(waiting && isDashboardProblem(waiting)).toBe(false);

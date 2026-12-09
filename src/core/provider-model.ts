@@ -61,8 +61,8 @@ export interface GraphBadge {
   severityCounts?: { critical: number; high: number; medium: number; low: number };
   /** Relative time string for the most recently updated run (e.g. "2h ago"). */
   latestRunAt: string;
-  /** Status of the most recently updated run — used to colour latestRunAt. */
-  latestStatus: "pass" | "fail" | "running" | "unknown";
+  /** Status of the most recently updated run: used to colour latestRunAt, and `running` or `queued` stands for it. */
+  latestStatus: "pass" | "fail" | "running" | "queued" | "unknown";
 }
 
 /** Provider registration entry — each provider registers itself on init. */

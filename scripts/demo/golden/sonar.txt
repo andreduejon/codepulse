@@ -1,228 +1,228 @@
 === shot 1: view (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
+  Graph                         Commit   Description                                    Quality                            Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
+    █                           bf08113   dev   origin/dev  feat(api): export request…  ·······                            queued             Reload commit
     │                                                                                                                                         Copy analysis as JSON
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago            total analyses                                         1
+    █                           e6209dd  feat(api): add a health endpoint                ✓   Sec0   Rel9   Mnt28   Hot2    40m ago            total analyses                                         1
     │                                                                                                                                         └─ ▾ main                                    Yesterday ✓
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for th   ✓   S0   R10   M29   H2   Yesterday             ├─ Build jenkins-shop-multi-branch-pipeline-main-40
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the READ…   ✓   Sec0   Rel10   Mnt29   Hot2   Yesterday             ├─ Build jenkins-shop-multi-branch-pipeline-main-40
     │                                                                                                                                            └─ ▾ Measures
-    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago                   ├─ Security                                    0 A
+    │ █                         6adc455   feature…   origin/…  wip(payments): retry p…   ✓   Sec0   Rel10   Mnt28   Hot2   5h ago                   ├─ Security                                    0 A
     │ │                                                                                                                                             ├─ Reliability                                10 A
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago                   ├─ Maintainability                            29 A
+    █─╯                         64ddc8a  feat(payments): retry failed payments with e…   ✗   Sec0   Rel11   Mnt31   Hot2   1h ago                   ├─ Maintainability                            29 A
     │                                                                                                                                               ├─ Security hotspots                           2 C
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running                  ├─ Coverage                                78.9%
+    █                           917f7b3  perf(cart): cache price lookups                ·······                            running                  ├─ Coverage                                78.9%
     │                                                                                                                                               └─ Duplication                              2.4%
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n  ·······                            ·······
     │ │
-    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······
+    │ █                         0166f71  feat(i18n): add French                         ·······                            ·······
     │ │
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n          ·······                            ·······
     │ │ │
-    │ █ │                       484821c  feat(i18n): add German                                 ·······                    ·······
+    │ █ │                       484821c  feat(i18n): add German                         ·······                            ·······
     │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings               ·······                    ·······
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings       ·······                            ·······
     │ │ │
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search         ·······                    ·······
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/sear…  ·······                            ·······
     │ │ │ │
-    │ │ │ █                     9d1b361  fix(search): ignore accents                            ·······                    ·······
+    │ │ │ █                     9d1b361  fix(search): ignore accents                    ·······                            ·······
     │ │ │ │
-    │ │ │ █                     cce93f9  feat(search): search as you type                       ·······                    ·······
+    │ │ │ █                     cce93f9  feat(search): search as you type               ·······                            ·······
     │ │ │ │
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                ·······                    ·······
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search        ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                 ·······                    ·······
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words         ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   52defc5  feat(search): rank results by popularity               ·······                    ·······
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity       ·······                            ·······
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-
-                                                         tab Dashboard · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate         ✓ passed  ✗ failed  A B C D E rating, best to worst
+                                                                                                                                                               ✓ passed  ● running  ● queued  ✗ failed
+                                                         tab Dashboard · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate                             A B C D E rating, best to worst
 
 
 === shot 2: running (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
+  Graph                         Commit   Description                                    Quality                            Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
+    █                           bf08113   dev   origin/dev  feat(api): export request…  ·······                            queued             Reload commit
     │                                                                                                                                         Copy analysis as JSON
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago            total analyses                                         0
+    █                           e6209dd  feat(api): add a health endpoint                ✓   Sec0   Rel9   Mnt28   Hot2    40m ago            total analyses                                         0
     │                                                                                                                                         └─ main                                 running 1m ago ●
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the READ…   ✓   Sec0   Rel10   Mnt29   Hot2   Yesterday
     │
-    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago
+    │ █                         6adc455   feature…   origin/…  wip(payments): retry p…   ✓   Sec0   Rel10   Mnt28   Hot2   5h ago
     │ │
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago
+    █─╯                         64ddc8a  feat(payments): retry failed payments with e…   ✗   Sec0   Rel11   Mnt31   Hot2   1h ago
     │
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running
+    █                           917f7b3  perf(cart): cache price lookups                ·······                            running
     │
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n  ·······                            ·······
     │ │
-    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······
+    │ █                         0166f71  feat(i18n): add French                         ·······                            ·······
     │ │
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n          ·······                            ·······
     │ │ │
-    │ █ │                       484821c  feat(i18n): add German                                 ·······                    ·······
+    │ █ │                       484821c  feat(i18n): add German                         ·······                            ·······
     │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings               ·······                    ·······
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings       ·······                            ·······
     │ │ │
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search         ·······                    ·······
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/sear…  ·······                            ·······
     │ │ │ │
-    │ │ │ █                     9d1b361  fix(search): ignore accents                            ·······                    ·······
+    │ │ │ █                     9d1b361  fix(search): ignore accents                    ·······                            ·······
     │ │ │ │
-    │ │ │ █                     cce93f9  feat(search): search as you type                       ·······                    ·······
+    │ │ │ █                     cce93f9  feat(search): search as you type               ·······                            ·······
     │ │ │ │
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                ·······                    ·······
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search        ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                 ·······                    ·······
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words         ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   52defc5  feat(search): rank results by popularity               ·······                    ·······
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity       ·······                            ·······
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-
-                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                                                   ● running
+                                                                                                                                                               ✓ passed  ● running  ● queued  ✗ failed
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                             A B C D E rating, best to worst
 
 
 === shot 3: queued (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
+  Graph                         Commit   Description                                    Quality                            Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
+    █                           bf08113   dev   origin/dev  feat(api): export request…  ·······                            queued             Reload commit
     │                                                                                                                                         Copy analysis as JSON
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago            total analyses                                         0
+    █                           e6209dd  feat(api): add a health endpoint                ✓   Sec0   Rel9   Mnt28   Hot2    40m ago            total analyses                                         0
     │                                                                                                                                         └─ dev                                   queued 1m ago ●
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the READ…   ✓   Sec0   Rel10   Mnt29   Hot2   Yesterday
     │
-    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago
+    │ █                         6adc455   feature…   origin/…  wip(payments): retry p…   ✓   Sec0   Rel10   Mnt28   Hot2   5h ago
     │ │
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago
+    █─╯                         64ddc8a  feat(payments): retry failed payments with e…   ✗   Sec0   Rel11   Mnt31   Hot2   1h ago
     │
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running
+    █                           917f7b3  perf(cart): cache price lookups                ·······                            running
     │
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n  ·······                            ·······
     │ │
-    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······
+    │ █                         0166f71  feat(i18n): add French                         ·······                            ·······
     │ │
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n          ·······                            ·······
     │ │ │
-    │ █ │                       484821c  feat(i18n): add German                                 ·······                    ·······
+    │ █ │                       484821c  feat(i18n): add German                         ·······                            ·······
     │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings               ·······                    ·······
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings       ·······                            ·······
     │ │ │
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search         ·······                    ·······
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/sear…  ·······                            ·······
     │ │ │ │
-    │ │ │ █                     9d1b361  fix(search): ignore accents                            ·······                    ·······
+    │ │ │ █                     9d1b361  fix(search): ignore accents                    ·······                            ·······
     │ │ │ │
-    │ │ │ █                     cce93f9  feat(search): search as you type                       ·······                    ·······
+    │ │ │ █                     cce93f9  feat(search): search as you type               ·······                            ·······
     │ │ │ │
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                ·······                    ·······
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search        ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                 ·······                    ·······
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words         ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   52defc5  feat(search): rank results by popularity               ·······                    ·······
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity       ·······                            ·······
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-
-                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                                                    ● queued
+                                                                                                                                                               ✓ passed  ● running  ● queued  ✗ failed
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                             A B C D E rating, best to worst
 
 
 === shot 4: quality-gate (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
+  Graph                         Commit   Description                                    Quality                            Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
+    █                           bf08113   dev   origin/dev  feat(api): export request…  ·······                            queued             Reload commit
     │                                                                                                                                         Copy analysis as JSON
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago            total analyses                                         1
+    █                           e6209dd  feat(api): add a health endpoint                ✓   Sec0   Rel9   Mnt28   Hot2    40m ago            total analyses                                         1
     │                                                                                                                                         └─ ▾ main                                       1h ago ✗
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday             ├─ Build jenkins-shop-multi-branch-pipeline-main-41
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the READ…   ✓   Sec0   Rel10   Mnt29   Hot2   Yesterday             ├─ Build jenkins-shop-multi-branch-pipeline-main-41
     │                                                                                                                                            ├─ ▾ Conditions
-    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago                │  ├─ Coverage on new code              72.5% / 80% ✗
+    │ █                         6adc455   feature…   origin/…  wip(payments): retry p…   ✓   Sec0   Rel10   Mnt28   Hot2   5h ago                │  ├─ Coverage on new code              72.5% / 80% ✗
     │ │                                                                                                                                          │  ├─ Duplication on new code            1.2% / 3%  ✓
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponentia   ✗   S0   R11   M31   H2   1h ago                │  └─ Issues on new code                    3 / 0   ✗
+    █─╯                         64ddc8a  feat(payments): retry failed payments with e…   ✗   Sec0   Rel11   Mnt31   Hot2   1h ago                │  └─ Issues on new code                    3 / 0   ✗
     │                                                                                                                                            └─ ▾ Measures
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running                  ├─ Security                                    0 A
+    █                           917f7b3  perf(cart): cache price lookups                ·······                            running                  ├─ Security                                    0 A
     │                                                                                                                                               ├─ Reliability                                11 C
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······                  ├─ Maintainability                            31 A
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n  ·······                            ·······                  ├─ Maintainability                            31 A
     │ │                                                                                                                                             ├─ Security hotspots                           2 C
-    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······                  ├─ Coverage                                76.4%
+    │ █                         0166f71  feat(i18n): add French                         ·······                            ·······                  ├─ Coverage                                76.4%
     │ │                                                                                                                                             └─ Duplication                              2.4%
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n          ·······                            ·······
     │ │ │
-    │ █ │                       484821c  feat(i18n): add German                                 ·······                    ·······
+    │ █ │                       484821c  feat(i18n): add German                         ·······                            ·······
     │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings               ·······                    ·······
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings       ·······                            ·······
     │ │ │
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search         ·······                    ·······
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/sear…  ·······                            ·······
     │ │ │ │
-    │ │ │ █                     9d1b361  fix(search): ignore accents                            ·······                    ·······
+    │ │ │ █                     9d1b361  fix(search): ignore accents                    ·······                            ·······
     │ │ │ │
-    │ │ │ █                     cce93f9  feat(search): search as you type                       ·······                    ·······
+    │ │ │ █                     cce93f9  feat(search): search as you type               ·······                            ·······
     │ │ │ │
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                ·······                    ·······
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search        ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                 ·······                    ·······
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words         ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   52defc5  feat(search): rank results by popularity               ·······                    ·······
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity       ·······                            ·······
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-
-                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate         ✓ passed  ✗ failed  A B C D E rating, best to worst
+                                                                                                                                                               ✓ passed  ● running  ● queued  ✗ failed
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                             A B C D E rating, best to worst
 
 
 === shot 5: issues (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
+  Graph                         Commit   Description                                    Quality                            Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
+    █                           bf08113   dev   origin/dev  feat(api): export request…  ·······                            queued             Reload commit
     │                                                                                                                                         Copy issues as JSON
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago
+    █                           e6209dd  feat(api): add a health endpoint                ✓   Sec0   Rel9   Mnt28   Hot2    40m ago
     │                                                                                                                                         Group by                                      [severity]
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for t…   ✓   S0   R10   M29   H2   Yesterday          Enter issue filter…                                    4
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the READ…   ✓   Sec0   Rel10   Mnt29   Hot2   Yesterday          Enter issue filter…                                    4
     │
-    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago             · BLOCKER                                              0
+    │ █                         6adc455   feature…   origin/…  wip(payments): retry p…   ✓   Sec0   Rel10   Mnt28   Hot2   5h ago             · BLOCKER                                              0
     │ │                                                                                                                                       ▾ HIGH                                                 2
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponentia   ✗   S0   R11   M31   H2   1h ago             ├─ ▸ Use try-with-resources or close this "HttpClient" …
+    █─╯                         64ddc8a  feat(payments): retry failed payments with e…   ✗   Sec0   Rel11   Mnt31   Hot2   1h ago             ├─ ▸ Use try-with-resources or close this "HttpClient" …
     │                                                                                                                                         └─ ▸ Make sure this weak hash algorithm is not used in …
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running            ▾ MEDIUM                                               1
+    █                           917f7b3  perf(cart): cache price lookups                ·······                            running            ▾ MEDIUM                                               1
     │                                                                                                                                         └─ ▸ Refactor this method to reduce its Cognitive Compl…
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······            ▾ LOW                                                  1
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n  ·······                            ·······            ▾ LOW                                                  1
     │ │                                                                                                                                       └─ ▸ Remove this unused import 'java.util.List'.
-    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······            · INFO                                                 0
+    │ █                         0166f71  feat(i18n): add French                         ·······                            ·······            · INFO                                                 0
     │ │
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n          ·······                            ·······
     │ │ │
-    │ █ │                       484821c  feat(i18n): add German                                 ·······                    ·······
+    │ █ │                       484821c  feat(i18n): add German                         ·······                            ·······
     │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings               ·······                    ·······
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings       ·······                            ·······
     │ │ │
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search         ·······                    ·······
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/sear…  ·······                            ·······
     │ │ │ │
-    │ │ │ █                     9d1b361  fix(search): ignore accents                            ·······                    ·······
+    │ │ │ █                     9d1b361  fix(search): ignore accents                    ·······                            ·······
     │ │ │ │
-    │ │ │ █                     cce93f9  feat(search): search as you type                       ·······                    ·······
+    │ │ │ █                     cce93f9  feat(search): search as you type               ·······                            ·······
     │ │ │ │
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                ·······                    ·······
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search        ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                 ·······                    ·······
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words         ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   52defc5  feat(search): rank results by popularity               ·······                    ·······
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity       ·······                            ·······
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
@@ -235,41 +235,41 @@
 
 === shot 6: older (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
+  Graph                         Commit   Description                                    Quality                            Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
-    │                                                                                                                                         · Sonar keeps open issues only for a branch's newest an…
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago
+    █                           bf08113   dev   origin/dev  feat(api): export request…  ·······                            queued             Reload commit
+    │                                                                                                                                          Not read while it was its branch's newest analysis.
+    █                           e6209dd  feat(api): add a health endpoint                ✓   Sec0   Rel9   Mnt28   Hot2    40m ago             Sonar keeps open issues only for the newest.
     │
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for th   ✓   S0   R10   M29   H2   Yesterday
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the READ…   ✓   Sec0   Rel10   Mnt29   Hot2   Yesterday
     │
-    │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry polic…   ✓   S0   R10   M28   H2   5h ago
+    │ █                         6adc455   feature…   origin/…  wip(payments): retry p…   ✓   Sec0   Rel10   Mnt28   Hot2   5h ago
     │ │
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponenti…   ✗   S0   R11   M31   H2   1h ago
+    █─╯                         64ddc8a  feat(payments): retry failed payments with e…   ✗   Sec0   Rel11   Mnt31   Hot2   1h ago
     │
-    █                           917f7b3  perf(cart): cache price lookups                        ·······                    running
+    █                           917f7b3  perf(cart): cache price lookups                ·······                            running
     │
-    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n          ·······                    ·······
+    █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n  ·······                            ·······
     │ │
-    │ █                         0166f71  feat(i18n): add French                                 ·······                    ·······
+    │ █                         0166f71  feat(i18n): add French                         ·······                            ·······
     │ │
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                  ·······                    ·······
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n          ·······                            ·······
     │ │ │
-    │ █ │                       484821c  feat(i18n): add German                                 ·······                    ·······
+    │ █ │                       484821c  feat(i18n): add German                         ·······                            ·······
     │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings               ·······                    ·······
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings       ·······                            ·······
     │ │ │
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search         ·······                    ·······
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/sear…  ·······                            ·······
     │ │ │ │
-    │ │ │ █                     9d1b361  fix(search): ignore accents                            ·······                    ·······
+    │ │ │ █                     9d1b361  fix(search): ignore accents                    ·······                            ·······
     │ │ │ │
-    │ │ │ █                     cce93f9  feat(search): search as you type                       ·······                    ·······
+    │ │ │ █                     cce93f9  feat(search): search as you type               ·······                            ·······
     │ │ │ │
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                ·······                    ·······
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search        ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                 ·······                    ·······
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words         ·······                            ·······
     │ │ │ │ │
-    │ │ │ █ │                   52defc5  feat(search): rank results by popularity               ·······                    ·······
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity       ·······                            ·······
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
@@ -282,19 +282,19 @@
 
 === shot 7: project (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                            Quality                    Last analysis             Quality             Issues             Info
+  Graph                         Commit   Description                                    Quality                            Last analysis             Quality             Issues             Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   origin/dev  feat(api): export request metrics   ·······                    queued             Reload commit
-    │                                                                                                                                         · Sonar keeps open issues only for a branch's newest an…
-    █                           e6209dd  feat(api): add a health endpoint                        ✓   S0   R9   M28   H2    40m ago
+    █                           bf08113   dev   origin/dev  feat(api): export request…  ·······                            queued             Reload commit
+    │                                                                                                                                          Not read while it was its branch's newest analysis.
+    █                           e6209dd  feat(api): add a health endpoint                ✓   Sec0   Rel9   Mnt28   Hot2    40m ago             Sonar keeps open issues only for the newest.
     │
     █                           3447db9   v0.42.0   main   +2  d
     │                                                                Menu                                                 esc close
-    │ █                         6adc455   feature/p…   origin/fe
+    │ █                         6adc455   feature…   origin/…  w
     │ │                                                              ──────────────────────────────────────────────────────────────
     █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
-    █                           917f7b3  perf(cart): cache price     Last scan                                      0s ago
+    █                           917f7b3  perf(cart): cache price     Last scan                                    just now
     │                                                                Token from                                 [variable]
     █─╮                         1bb16fb  Merge pull request #23      Token variable                             SNYK_TOKEN        ✓
     │ │                                                              Cache count                                     [200]
@@ -305,7 +305,7 @@
     │ █ │                       484821c  feat(i18n): add German
     │ │ │                                                            Sonar
     │ █ │                       3ad11a2  feat(i18n): extract the     Enabled                                          [on]
-    │ │ │                                                            Last refresh                                   0s ago
+    │ │ │                                                            Last refresh                                 just now
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Server                     https://sonar.demo.invalid        ✓
     │ │ │ │                                                          Token from                                 [variable]
     │ │ │ █                     9d1b361  fix(search): ignore acc     Token variable                            SONAR_TOKEN        ✓

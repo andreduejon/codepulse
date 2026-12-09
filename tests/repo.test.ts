@@ -85,6 +85,20 @@ describe("repo.ts parsing", () => {
     expect(refs3[0].type).toBe("remote");
   });
 
+  test("parseRefs — full decorations: a local branch named origin/x stays local beside a remote called origin", () => {
+    expect(
+      parseRefs(
+        "HEAD -> refs/heads/origin/topic, tag: refs/tags/v1, refs/remotes/origin/main, refs/heads/main",
+        new Set(["origin"]),
+      ),
+    ).toEqual([
+      { name: "origin/topic", type: "branch", isCurrent: true },
+      { name: "v1", type: "tag", isCurrent: false },
+      { name: "origin/main", type: "remote", isCurrent: false },
+      { name: "main", type: "branch", isCurrent: false },
+    ]);
+  });
+
   test("parseRefs — local branch with slash", () => {
     // feature/my-feature contains "/" but is not prefixed by a known remote
     const refs = parseRefs("feature/my-feature", new Set(["origin"]));

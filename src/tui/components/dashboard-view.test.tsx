@@ -81,7 +81,7 @@ test("a row reads Provider, Branch, Event, Commit and Time; a day starts with it
     // A new day: a line under the Provider column and on to the end, the day where the events start.
     const day = lines.find(line => line.includes("Today")) ?? "";
     const event = lines.find(line => line.includes("CI #812")) ?? "";
-    expect(day).toMatch(/^\s*─+ Today · Mon, Mar 2 ─{20,}$/);
+    expect(day).toMatch(/^\s*─+ Today · Mon, 2 Mar ─{20,}$/);
     expect(day.indexOf("Today")).toBe(event.indexOf("✗"));
     // The provider and its branch first, then what happened; its commit and time follow. A long branch is cut.
     expect(event).toMatch(/^\s*GitHub\s+feature\/payments-re…\s+✗ CI #812 failed\s+e6209dd\s+10:52\s*$/);

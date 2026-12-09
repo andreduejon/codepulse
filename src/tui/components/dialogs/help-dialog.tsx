@@ -132,7 +132,8 @@ export default function HelpDialog(_props: Readonly<{ onClose: () => void }>) {
                 if (row.kind === "section") {
                   return (
                     <box flexDirection="row" width="100%" paddingX={4}>
-                      <text flexGrow={1} wrapMode="none" fg={t().foregroundMuted}>
+                      {/* As the Menu's section headers: in the accent colour. */}
+                      <text flexGrow={1} wrapMode="none" fg={t().accent}>
                         <strong>{row.label}</strong>
                       </text>
                     </box>
@@ -140,8 +141,9 @@ export default function HelpDialog(_props: Readonly<{ onClose: () => void }>) {
                 }
                 return (
                   <box flexDirection="row" width="100%" paddingX={4} alignItems="flex-start">
-                    <text flexShrink={0} width={28} wrapMode="none" fg={t().accent}>
-                      <strong>{row.key}</strong>
+                    {/* As the Menu's row labels: in the text colour, the headers above them in the accent's. */}
+                    <text flexShrink={0} width={28} wrapMode="none" fg={t().foreground}>
+                      {row.key}
                     </text>
                     <text flexGrow={1} wrapMode="word" fg={t().foreground}>
                       {row.desc}

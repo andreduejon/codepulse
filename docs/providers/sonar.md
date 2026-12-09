@@ -82,8 +82,8 @@ longer has goes, its kept issues too.
 ## The Sonar view
 
 - **Quality**: badges for the gate (`✓` passed, `✗` failed), then for each
-  software quality its letter and how many issues it has open, and the
-  security hotspots still to review: `S0 R16 M80 H3`. Each is in its rating's
+  software quality its three-letter name and how many issues it has open, and the
+  security hotspots still to review: `Sec0 Rel16 Mnt80 Hot3`. Each is in its rating's
   color: A in the theme's success color, C, D and E in its medium, high and
   critical severities' (green to red in most themes), and B mixed from A's and
   C's, so it reads apart from both in every theme. Under the mouse a badge names what it is, and below

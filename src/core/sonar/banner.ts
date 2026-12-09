@@ -6,7 +6,7 @@ export const SONAR_BANNER = banners({
   noUrl: "Sonar unavailable. No server configured.",
   noProjects: "Sonar unavailable. No projects configured.",
   missingToken: (settings: TokenSettings, failure?: string | null) => missingTokenText("Sonar", settings, failure),
-  authFailed: "Sonar authentication failed. Live data unavailable. Reload to retry.",
+  authFailed: "Sonar refused the token. Live data unavailable. Reload to retry.",
   fetchFailed: "Sonar fetch failed.",
   forbidden: "Sonar refused the request. The token may not see this project.",
   projectForbidden: (project: string) => `Sonar refused ${project}. The token may not see this project.`,
@@ -14,6 +14,6 @@ export const SONAR_BANNER = banners({
   projectNotFound: (project: string) => `Sonar has no project ${project}. Check its key in Menu → Providers.`,
   serverNotFound: "Sonar has none of the projects. Check the server's address and the keys in Menu → Providers.",
   issuesFailed: "Sonar issues failed.",
-  invalidUrl: "Sonar server URL invalid.",
+  invalidUrl: "Sonar server address invalid.",
   timeout: "Sonar request timed out.",
 } as const);

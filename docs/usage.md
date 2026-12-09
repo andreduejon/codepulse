@@ -138,6 +138,11 @@ build's Git ref), else the branch the commit was made on.
 - The Dashboard's modes are where the graph's are, and decide what it lists: `most recent` (by time, the default),
   `problems first` (each day's failures, warnings, builds still running, not one still waiting in Sonar's queue, and Snyk scans that found something or could
   not scan everything first, then the rest) and `problems only` (nothing else). A click on one, or `p` for the next, switches; the mode is saved per repository.
+- A failure that a later run of the same thing on the same branch passed is no problem any more: it reads muted, with
+  what passed after it (`CI #812 failed · fixed by #813`), and leaves `problems only`. The same thing is the same
+  GitHub workflow, Jenkins job, OpenShift BuildConfig in its namespace, Sonar project, or Snyk's scans of the branch.
+  A cancelled, queued, running or partial run fixes nothing, and neither does a Snyk scan past Stale after: that one
+  reads `out of date`.
 - Each provider has a badge in its color beside the event count. A click on it, or `:hide <provider>` and
   `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`, `sonar`), hides or shows that provider's events:
   they leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.

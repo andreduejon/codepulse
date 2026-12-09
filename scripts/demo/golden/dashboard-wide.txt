@@ -2,15 +2,15 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
    Provider     Branch                  Event                                                                              Commit   Time          Vulnerabilities         Dependencies        Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────    Show in Snyk
+  ───────────────────────────────────── Today · Mon, 2 Mar ───────────────────────────────────────────────────────────────────────────────    Show in Snyk
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Rescan commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     Copy scan as JSON
-   GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30
+   GitHub       dev                     ● Deploy preview #78 queued                                                        bf08113  09:30
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     Group by                                      [severity]
    Sonar        dev                     ● shop queued                                                                      bf08113  09:29     Enter vulnerability filter…                            4
    Sonar        main                    ● shop running                                                                     917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28     ▾ CRITICAL                                             1
-   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27     └─ ▸ CVE-2022-23540                                9.1 ●
+   OpenShift    dev                     ✓ shop-api #44 passed in shop-dev                                                  bf08113  09:27     └─ ▸ CVE-2022-23540                                9.1 ●
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01     ▾ HIGH                                                 3
    Jenkins      main                    ✓ main #42 passed                                                                  3447db9  09:00     ├─ ▸ CVE-2026-10001                                8.2 ●
    OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                       64ddc8a  09:00     ├─ ▸ CVE-2020-8203                                 7.5 ●
@@ -21,17 +21,17 @@
    GitHub       dev                     ○ CI #811 cancelled                                                                e6209dd  08:44
    Jenkins      dev                     ○ dev #6 aborted                                                                   e6209dd  08:43
    OpenShift    main                    ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                               64ddc8a  08:42
-   OpenShift    main                    ✓ build shop-api-43 complete in shop-dev                                           3447db9  08:40
+   OpenShift    main                    ✓ shop-api #43 passed in shop-dev                                                  3447db9  08:40
    GitHub       dev                     ◀ PR #124 opened · release: dev into main                                          bf08113  08:40
    GitHub       dev                     ◀ PR #125 opened · release: dev into release/1.x                                   bf08113  08:40
-   GitHub       main                    ✗ CI #812 failed                                                                   64ddc8a  08:38
+   GitHub       main                    ✗ CI #812 failed · fixed by #813                                                   64ddc8a  08:38
    OpenShift    main                    ! BackOff · pod shop-cache-0 in shop-test · 3 times                                64ddc8a  08:35
    Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are…   3447db9  08:30
    OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                 64ddc8a  08:30
    OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                      64ddc8a  08:20
    Sonar        main                    ✗ shop quality gate failed                                                         64ddc8a  07:55
    GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                  3447db9  07:30
-   Jenkins      main                    ✗ main #41 failed                                                                  64ddc8a  06:45
+   Jenkins      main                    ✗ main #41 failed · fixed by #42                                                   64ddc8a  06:45
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                          69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
@@ -49,15 +49,15 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
    Provider     Branch                  Event                                                                              Commit   Time           Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────    Show in GitHub
+  ───────────────────────────────────── Today · Mon, 2 Mar ───────────────────────────────────────────────────────────────────────────────    Show in GitHub
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Reload commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
-   GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
+   GitHub       dev                     ● Deploy preview #78 queued                                                        bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
    Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
    Sonar        main                    ● shop running                                                                     917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
-   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
+   OpenShift    dev                     ✓ shop-api #44 passed in shop-dev                                                  bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
    Jenkins      main                    ✓ main #42 passed                                                                  3447db9  09:00
    OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                       64ddc8a  09:00
@@ -68,17 +68,17 @@
    GitHub       dev                     ○ CI #811 cancelled                                                                e6209dd  08:44
    Jenkins      dev                     ○ dev #6 aborted                                                                   e6209dd  08:43
    OpenShift    main                    ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                               64ddc8a  08:42
-   OpenShift    main                    ✓ build shop-api-43 complete in shop-dev                                           3447db9  08:40
+   OpenShift    main                    ✓ shop-api #43 passed in shop-dev                                                  3447db9  08:40
    GitHub       dev                     ◀ PR #124 opened · release: dev into main                                          bf08113  08:40
    GitHub       dev                     ◀ PR #125 opened · release: dev into release/1.x                                   bf08113  08:40
-   GitHub       main                    ✗ CI #812 failed                                                                   64ddc8a  08:38
+   GitHub       main                    ✗ CI #812 failed · fixed by #813                                                   64ddc8a  08:38
    OpenShift    main                    ! BackOff · pod shop-cache-0 in shop-test · 3 times                                64ddc8a  08:35
    Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are…   3447db9  08:30
    OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                 64ddc8a  08:30
    OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                      64ddc8a  08:20
    Sonar        main                    ✗ shop quality gate failed                                                         64ddc8a  07:55
    GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                  3447db9  07:30
-   Jenkins      main                    ✗ main #41 failed                                                                  64ddc8a  06:45
+   Jenkins      main                    ✗ main #41 failed · fixed by #42                                                   64ddc8a  06:45
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                          69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
@@ -88,23 +88,23 @@
   │
   │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
-
-                                                            tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                            tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate                                                 ○ cancelled
 
 
 === shot 3: panel-focused (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
    Provider     Branch                  Event                                                                              Commit   Time           Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────    Show in GitHub
+  ───────────────────────────────────── Today · Mon, 2 Mar ───────────────────────────────────────────────────────────────────────────────    Show in GitHub
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Reload commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
-   GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
+   GitHub       dev                     ● Deploy preview #78 queued                                                        bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
    Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
    Sonar        main                    ● shop running                                                                     917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
-   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
+   OpenShift    dev                     ✓ shop-api #44 passed in shop-dev                                                  bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
    Jenkins      main                    ✓ main #42 passed                                                                  3447db9  09:00
    OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                       64ddc8a  09:00
@@ -115,17 +115,17 @@
    GitHub       dev                     ○ CI #811 cancelled                                                                e6209dd  08:44
    Jenkins      dev                     ○ dev #6 aborted                                                                   e6209dd  08:43
    OpenShift    main                    ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                               64ddc8a  08:42
-   OpenShift    main                    ✓ build shop-api-43 complete in shop-dev                                           3447db9  08:40
+   OpenShift    main                    ✓ shop-api #43 passed in shop-dev                                                  3447db9  08:40
    GitHub       dev                     ◀ PR #124 opened · release: dev into main                                          bf08113  08:40
    GitHub       dev                     ◀ PR #125 opened · release: dev into release/1.x                                   bf08113  08:40
-   GitHub       main                    ✗ CI #812 failed                                                                   64ddc8a  08:38
+   GitHub       main                    ✗ CI #812 failed · fixed by #813                                                   64ddc8a  08:38
    OpenShift    main                    ! BackOff · pod shop-cache-0 in shop-test · 3 times                                64ddc8a  08:35
    Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are…   3447db9  08:30
    OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                 64ddc8a  08:30
    OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                      64ddc8a  08:20
    Sonar        main                    ✗ shop quality gate failed                                                         64ddc8a  07:55
    GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                  3447db9  07:30
-   Jenkins      main                    ✗ main #41 failed                                                                  64ddc8a  06:45
+   Jenkins      main                    ✗ main #41 failed · fixed by #42                                                   64ddc8a  06:45
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                          69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
@@ -135,23 +135,23 @@
   │
   │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
-
-                                                              tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                              tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                                 ○ cancelled
 
 
 === shot 4: panel-down (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
    Provider     Branch                  Event                                                                              Commit   Time           Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────    Show in GitHub
+  ───────────────────────────────────── Today · Mon, 2 Mar ───────────────────────────────────────────────────────────────────────────────    Show in GitHub
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Reload commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
-   GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
+   GitHub       dev                     ● Deploy preview #78 queued                                                        bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
    Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
    Sonar        main                    ● shop running                                                                     917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
-   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
+   OpenShift    dev                     ✓ shop-api #44 passed in shop-dev                                                  bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
    Jenkins      main                    ✓ main #42 passed                                                                  3447db9  09:00
    OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                       64ddc8a  09:00
@@ -162,17 +162,17 @@
    GitHub       dev                     ○ CI #811 cancelled                                                                e6209dd  08:44
    Jenkins      dev                     ○ dev #6 aborted                                                                   e6209dd  08:43
    OpenShift    main                    ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                               64ddc8a  08:42
-   OpenShift    main                    ✓ build shop-api-43 complete in shop-dev                                           3447db9  08:40
+   OpenShift    main                    ✓ shop-api #43 passed in shop-dev                                                  3447db9  08:40
    GitHub       dev                     ◀ PR #124 opened · release: dev into main                                          bf08113  08:40
    GitHub       dev                     ◀ PR #125 opened · release: dev into release/1.x                                   bf08113  08:40
-   GitHub       main                    ✗ CI #812 failed                                                                   64ddc8a  08:38
+   GitHub       main                    ✗ CI #812 failed · fixed by #813                                                   64ddc8a  08:38
    OpenShift    main                    ! BackOff · pod shop-cache-0 in shop-test · 3 times                                64ddc8a  08:35
    Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are…   3447db9  08:30
    OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                 64ddc8a  08:30
    OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                      64ddc8a  08:20
    Sonar        main                    ✗ shop quality gate failed                                                         64ddc8a  07:55
    GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                  3447db9  07:30
-   Jenkins      main                    ✗ main #41 failed                                                                  64ddc8a  06:45
+   Jenkins      main                    ✗ main #41 failed · fixed by #42                                                   64ddc8a  06:45
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                          69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
@@ -182,23 +182,23 @@
   │
   │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
-
-                                                              tab Git · enter view log · o open · esc back · ←/→ switch tab · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                              tab Git · enter view log · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                                 ○ cancelled
 
 
 === shot 5: back (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
    Provider     Branch                  Event                                                                              Commit   Time           Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────    Show in GitHub
+  ───────────────────────────────────── Today · Mon, 2 Mar ───────────────────────────────────────────────────────────────────────────────    Show in GitHub
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Reload commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
-   GitHub       dev                     ● Deploy preview #78 running                                                       bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
+   GitHub       dev                     ● Deploy preview #78 queued                                                        bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
    GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
    Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
    Sonar        main                    ● shop running                                                                     917f7b3  09:29
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
-   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27
+   OpenShift    dev                     ✓ shop-api #44 passed in shop-dev                                                  bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
    Jenkins      main                    ✓ main #42 passed                                                                  3447db9  09:00
    OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                       64ddc8a  09:00
@@ -209,17 +209,17 @@
    GitHub       dev                     ○ CI #811 cancelled                                                                e6209dd  08:44
    Jenkins      dev                     ○ dev #6 aborted                                                                   e6209dd  08:43
    OpenShift    main                    ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                               64ddc8a  08:42
-   OpenShift    main                    ✓ build shop-api-43 complete in shop-dev                                           3447db9  08:40
+   OpenShift    main                    ✓ shop-api #43 passed in shop-dev                                                  3447db9  08:40
    GitHub       dev                     ◀ PR #124 opened · release: dev into main                                          bf08113  08:40
    GitHub       dev                     ◀ PR #125 opened · release: dev into release/1.x                                   bf08113  08:40
-   GitHub       main                    ✗ CI #812 failed                                                                   64ddc8a  08:38
+   GitHub       main                    ✗ CI #812 failed · fixed by #813                                                   64ddc8a  08:38
    OpenShift    main                    ! BackOff · pod shop-cache-0 in shop-test · 3 times                                64ddc8a  08:35
    Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are…   3447db9  08:30
    OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                 64ddc8a  08:30
    OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                      64ddc8a  08:20
    Sonar        main                    ✗ shop quality gate failed                                                         64ddc8a  07:55
    GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                  3447db9  07:30
-   Jenkins      main                    ✗ main #41 failed                                                                  64ddc8a  06:45
+   Jenkins      main                    ✗ main #41 failed · fixed by #42                                                   64ddc8a  06:45
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                          69ddc1f  06:30
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
@@ -229,23 +229,23 @@
   │
   │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
-
-                                                            tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                            tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate                                                 ○ cancelled
 
 
 === shot 6: shown-in-provider (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    2             running            Reload commit
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
     │                                                                                                                                         total workflow runs                                    2
-    █                           e6209dd  feat(api): add a health endpoint                                    1             45m ago            ├─ ▾ Deploy preview #78                       just now ●
+    █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            ├─ ▾ Deploy preview #78                       just now ●
     │                                                                                                                                         │  └─ deploy                                           ●
-    █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   2             28m ago            └─ ▸ CI #814                                  just now ●
+    █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   ✓2            28m ago            └─ ▸ CI #814                                  just now ●
     │
-    │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   1             4h ago
+    │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   ✗1            4h ago
     │ │
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …   1             51m ago
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …   ✗1            51m ago
     │
     █                           917f7b3  perf(cart): cache price lookups                                    ·······        ·······
     │
@@ -276,7 +276,7 @@
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
-
-                                                          tab Jenkins · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                          tab Jenkins · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                                 ○ cancelled
 
 

@@ -4,6 +4,7 @@ import type { DashboardEvent } from "../../core/dashboard/events";
 import { useProviderModules } from "../context/provider-modules";
 import { eventMark } from "../dashboard/legend";
 import { useT } from "../hooks/use-t";
+import { clockNow } from "../utils/clock";
 import { severityColor } from "../utils/severity";
 import { cellWidth, truncatePieces } from "../utils/terminal-text";
 import { useHoverTip } from "./hover-tip";
@@ -17,7 +18,15 @@ const SEVERITIES = ["critical", "high", "medium", "low"] as const;
  * the event is `muted` (a calm row: nothing in it needs anyone), which draws all of it muted.
  */
 export function DashboardEventText(
-  props: Readonly<{ event: DashboardEvent; color?: string; wrap?: boolean; bold?: boolean; muted?: boolean }>,
+  props: Readonly<{
+    event: DashboardEvent;
+    color?: string;
+    wrap?: boolean;
+    bold?: boolean;
+    muted?: boolean;
+    /** The clock (tests): a scan past Stale after says it is out of date. */
+    now?: number;
+  }>,
 ) {
   const t = useT();
   const modules = useProviderModules();
@@ -27,8 +36,19 @@ export function DashboardEventText(
     const found = event().counts;
     return found ? SEVERITIES.map(severity => [severity, found[severity]] as const) : null;
   };
+  /**
+   * After the text: what fixed a failure (`fixed by #813`, muted), and that a scan is past Stale after (`out of date`,
+   * in the warning colour its time has).
+   */
+  const tail = (): { text: string; fg: string }[] => [
+    ...(event().fixedBy === undefined ? [] : [{ text: ` · fixed by ${event().fixedBy}`, fg: t().foregroundMuted }]),
+    ...((event().staleAt ?? Number.POSITIVE_INFINITY) <= (props.now ?? clockNow())
+      ? [{ text: " · out of date", fg: t().warning }]
+      : []),
+  ];
+  const tailSpans = () => <For each={tail()}>{piece => <span style={{ fg: piece.fg }}>{piece.text}</span>}</For>;
   const body = () => (
-    <Show when={counts()} fallback={event().text}>
+    <Show when={counts()} fallback={[event().text, tailSpans()]}>
       {found => (
         <>
           {event().text.split(" · ").slice(0, 2).join(" · ")}
@@ -45,6 +65,7 @@ export function DashboardEventText(
           <Show when={event().partial}>
             <span style={{ fg: t().warning }}>{" ?"}</span>
           </Show>
+          {tailSpans()}
         </>
       )}
     </Show>
@@ -61,7 +82,7 @@ export function DashboardEventText(
   /** A row's text in pieces, each in its own color (a scan's counts in their severity's), to cut together. */
   const rowPieces = (): { text: string; fg?: string }[] => {
     const found = counts();
-    if (!found) return [{ text: event().text }];
+    if (!found) return [{ text: event().text }, ...tail()];
     return [
       { text: event().text.split(" · ").slice(0, 2).join(" · ") },
       ...found.flatMap(([severity, count]) => [
@@ -69,6 +90,7 @@ export function DashboardEventText(
         { text: `${count} ${severity}`, fg: count > 0 ? severityColor(t(), severity) : t().foregroundMuted },
       ]),
       ...(event().partial ? [{ text: " ?", fg: t().warning }] : []),
+      ...tail(),
     ];
   };
 
@@ -105,6 +127,7 @@ export function DashboardEventText(
                 <Show when={index() === parts().length - 1 && event().partial}>
                   <span style={{ fg: t().warning }}>{" ?"}</span>
                 </Show>
+                <Show when={index() === parts().length - 1}>{tailSpans()}</Show>
               </text>
             )}
           </For>

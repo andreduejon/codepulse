@@ -447,7 +447,7 @@ test("a resource's mark and its ! say what they mean under the mouse, in the leg
     return t.captureCharFrame();
   };
   try {
-    expect(await hover("✓")).toContain("│ ok │");
+    expect(await hover("✓")).toContain("│ passed │");
     expect(await hover("!")).toContain("│ warning: its events are in the Events tab │");
   } finally {
     await t.dispose();

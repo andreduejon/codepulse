@@ -8,7 +8,7 @@ import { useT } from "../../hooks/use-t";
 import { cachedWidths, FIRST_COLUMN_PADDING } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
 import { statusColor } from "../shared/status";
-import { chipsWidth, type StatusChip, StatusChips, statusCountChips } from "../shared/status-chips";
+import { chipsWidth, type StatusChip, StatusChips, statusCountChips, statusCountTexts } from "../shared/status-chips";
 
 /** Status colors are semantic tokens, not provider accent (OpenShift brand is red). */
 export function openShiftStatusColor(t: Theme, status: OpenShiftStatus): string {
@@ -21,10 +21,10 @@ export function lookupOpenShiftBadge(badges: ReadonlyMap<string, GraphBadge>, sh
 
 /** What a resource count counts, as the tree's legend names them. */
 const RESOURCE_WORDS = {
-  fail: "failing",
-  running: "in progress",
+  fail: "failed",
+  running: "running",
   neutral: "cancelled or unknown",
-  pass: "ok",
+  pass: "passed",
 } as const;
 
 /** What only the cache has: muted, after the chips of what the cluster has now. */
@@ -70,9 +70,8 @@ function eventChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[] {
 
 /** The chips' texts, for the columns' widths: the same as what is drawn, without a theme. */
 const resourceTexts = (badge: GraphBadge) => {
-  const live = badge.lanes?.live;
-  const counts = live ? [live.failCount, live.runningCount, live.unknownCount, live.passCount] : [];
-  return [...counts, openShiftBadgeCounts(badge).cached ?? 0].filter(count => count > 0).map(String);
+  const cached = openShiftBadgeCounts(badge).cached ?? 0;
+  return [...statusCountTexts(badge.lanes?.live), ...(cached > 0 ? [String(cached)] : [])];
 };
 /** The Events column's counts, in the order drawn. */
 function eventCounts(badge: GraphBadge | undefined) {

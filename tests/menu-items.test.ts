@@ -595,10 +595,11 @@ describe("provider menu consistency", () => {
   });
 });
 
-test("a last fetch the clock puts in the future reads as just now, not a negative age", () => {
+test("a last fetch reads as the graph says an age: just now under a minute, or in the future, then whole units", () => {
   const now = Date.now();
   expect(relativeAgeLabel(new Date(now + 22_325_948_000))).toBe("just now");
-  expect(relativeAgeLabel(new Date(now - 5_000))).toBe("5s ago");
+  expect(relativeAgeLabel(new Date(now - 5_000))).toBe("just now");
+  expect(relativeAgeLabel(new Date(now - 90_000))).toBe("1m ago");
   expect(relativeAgeLabel(new Date(now - 3 * 3_600_000))).toBe("3h ago");
 });
 

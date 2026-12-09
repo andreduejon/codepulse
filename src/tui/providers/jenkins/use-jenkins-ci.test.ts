@@ -218,10 +218,10 @@ test("after a 401, entering the view again stays frozen; only Reload retries", a
   const running = spyOn(api, "fetchJenkinsRunsForBuilds").mockResolvedValue({ data: [], error: null });
   cleanup.push(() => running.mockRestore());
   // A running build arrives with the 401, so re-entering the view would normally re-check it.
-  graph.mockResolvedValue(result([run({ status: "running", conclusion: null })], JENKINS_BANNER.tokenExpired, "auth"));
+  graph.mockResolvedValue(result([run({ status: "running", conclusion: null })], JENKINS_BANNER.authFailed, "auth"));
   await jenkins.refresh();
   await settle();
-  expect(state.providerStatusFor("jenkins")).toEqual({ kind: "error", message: JENKINS_BANNER.tokenExpired });
+  expect(state.providerStatusFor("jenkins")).toEqual({ kind: "error", message: JENKINS_BANNER.authFailed });
   const calls = graph.mock.calls.length;
   // Come back after the stale threshold: an automatic fetch, which must not lift the freeze.
   const clock = spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + 120_000);
@@ -232,7 +232,7 @@ test("after a 401, entering the view again stays frozen; only Reload retries", a
     expect(graph.mock.calls.length).toBe(calls);
     expect(running).not.toHaveBeenCalled();
     // Jobs are not requested while frozen either; the reason is shown instead.
-    expect(await jenkins.fetchJobsForRun(run(), undefined)).toEqual({ jobs: [], error: JENKINS_BANNER.tokenExpired });
+    expect(await jenkins.fetchJobsForRun(run(), undefined)).toEqual({ jobs: [], error: JENKINS_BANNER.authFailed });
   } finally {
     clock.mockRestore();
   }

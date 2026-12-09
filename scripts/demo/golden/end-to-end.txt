@@ -2,15 +2,15 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   Graph                   Commit   Description                                                                                  Status         Last run
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    █                     bf08113   dev   origin/dev   PR #124   PR #125  feat(api): export request metrics                      2             running
+    █                     bf08113   dev   origin/dev   PR #124   PR #125  feat(api): export request metrics                      ●2            queued
     │
-    █                     e6209dd  feat(api)     Details                                              esc close                  1             45m ago
+    █                     e6209dd  feat(api)     Details                                              esc close                  ○1            45m ago
     │
-    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────      cart flo…   2             28m ago
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────      cart flo…   ✓2            28m ago
     │                                                         Actions                         Info
-    │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                  1             4h ago
+    │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                  ✗1            4h ago
     │ │                                          Reload commit
-    █─╯                   64ddc8a  feat(paym     total workflow runs                                          1     g enough t   1             51m ago
+    █─╯                   64ddc8a  feat(paym     total workflow runs                                          1     g enough …   ✗1            51m ago
     │                                            └─ ▾ CI #812  attempt 2                              51m ago ✗
     █                     917f7b3  perf(cart        ├─ build                                                  ✓                 ·······        ·······
     │                                               ├─ test                                                   ✗
@@ -35,8 +35,8 @@
     │ │ │ █ │             a89a18f  feat(sear                                                                                    ·······        ·······
     │ │ │ │ │
     │ │ │ █ │             52defc5  feat(sear                                                                                    ·······        ·······
-
-  │                                                       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                             ✓ passed  ● running  ● queued  ✗ failed  – skipped
+  │                                                                                                 ○ cancelled
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
   │                                                     enter view log · o open · ←/→ switch tab · ↑/↓ navigate
   │   customer-notification-service   shop                                                                                                main   86 commits
@@ -49,15 +49,15 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   Graph                   Commit   Description                                                                                  Status         Last run
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    █                     bf08113   dev   origin/dev  feat(api): export request metrics                                          1             running
+    █                     bf08113   dev   origin/dev  feat(api): export request metrics                                          ●1            running
     │
-    █                     e6209dd  feat(api)     Details                                              esc close                  1             46m ago
+    █                     e6209dd  feat(api)     Details                                              esc close                  ○1            46m ago
     │
-    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     w    and …   1             29m ago
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     w    and …   ✓1            29m ago
     │                                                         Builds                          Info
-    │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                  1             5h ago
+    │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                  ✗1            5h ago
     │ │                                          Reload commit
-    █─╯                   64ddc8a  feat(paym     total builds                                                 1     g enough t   1             2h ago
+    █─╯                   64ddc8a  feat(paym     total builds                                                 1     g enough …   ✗1            2h ago
     │                                            └─ ▾ main #41                                         2h ago ✗
     █                     917f7b3  perf(cart        ├─ Checkout                                               ✓                 ·······        ·······
     │                                               ├─ Build                                                  ✓
@@ -83,7 +83,7 @@
     │ │ │ │ │                                    │     other 5 do not show.
     │ │ │ █ │             52defc5  feat(sear     │                                                                              ·······        ·······
 
-  │                                                         ✓ passed  ● running  ✗ failed  – skipped  ○ aborted
+  │                                               ✓ passed  ● running  ● queued  ✗ failed  – skipped  ○ aborted
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
   │                                                     enter view log · o open · ←/→ switch tab · ↑/↓ navigate
   │   customer-notification-service   shop                                                                                                main   86 commits
@@ -94,43 +94,43 @@
 
 === shot 3: openshift (160x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  Graph                   Commit   Description                                                                                  Resources      Events
+  Graph                   Commit   Description                                                                                 Resources       Events
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    █                     bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics                               2   2          2   2
+    █                     bf08113   dev   origin/dev   shop-dev  feat(api): export request metrics                              ✗2   ✓2         2   2
     │
-    █                     e6209dd  feat(api)     Details                                              esc close                 ·······        ·······
+    █                     e6209dd  feat(api)     Details                                              esc close                ·······         ·······
     │
-    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     cart flow…   5             ·······
+    █                     3447db9   v0.42.0      ──────────────────────────────────────────────────────────────     cart flo…   ✓5             ·······
     │                                                   Resources               Events              Info
-    │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                 ·······        ·······
+    │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                ·······         ·······
     │ │                                          Reload commit                                             live
-    █─╯                   64ddc8a   shop-tes     total resources                                              4      subject …   4   1   4      6   5   4   4
+    █─╯                   64ddc8a   shop-tes     total resources                                              4      subject…   ✗4   ○1   ✓4    6   5   4   4
     │                                            └─ ▾ shop-dev                                                4
-    █                     917f7b3  perf(cart        ├─ Deployments                                                              ·······        ·······
+    █                     917f7b3  perf(cart        ├─ Deployments                                                             ·······         ·······
     │                                               │  └─ shop-api                                            ✗
-    █─╮                   1bb16fb  Merge pul        ├─ Pods                                                                     ·······        ·······
+    █─╮                   1bb16fb  Merge pul        ├─ Pods                                                                    ·······         ·······
     │ │                                             │  ├─ shop-api-7d9f8-r2m4p                                ✓
-    │ █                   0166f71  feat(i18n        │  └─ shop-api-7d9f8-pull9                                ✗                 ·······        ·······
+    │ █                   0166f71  feat(i18n        │  └─ shop-api-7d9f8-pull9                                ✗                ·······         ·······
     │ │                                             └─ Builds
-    │ █─╮                 5245790  Merge bra           └─ shop-api-44                                         ✓                 ·······        ·······
+    │ █─╮                 5245790  Merge bra           └─ shop-api-44                                         ✓                ·······         ·······
     │ │ │
-    │ █ │                 484821c  feat(i18n                                                                                    ·······        ·······
+    │ █ │                 484821c  feat(i18n                                                                                   ·······         ·······
     │ │ │
-    │ █ │                 3ad11a2  feat(i18n                                                                                    ·······        ·······
+    │ █ │                 3ad11a2  feat(i18n                                                                                   ·······         ·······
     │ │ │
-    █─┼─┼─╮               fe7db4d  Merge pul                                                                                    ·······        ·······
+    █─┼─┼─╮               fe7db4d  Merge pul                                                                                   ·······         ·······
     │ │ │ │
-    │ │ │ █               9d1b361  fix(searc                                                                                    ·······        ·······
+    │ │ │ █               9d1b361  fix(searc                                                                                   ·······         ·······
     │ │ │ │
-    │ │ │ █               cce93f9  feat(sear                                                                                    ·······        ·······
+    │ │ │ █               cce93f9  feat(sear                                                                                   ·······         ·······
     │ │ │ │
-    │ │ │ █─╮             ae57e03  Merge bra                                                                                    ·······        ·······
+    │ │ │ █─╮             ae57e03  Merge bra                                                                                   ·······         ·······
     │ │ │ │ │
-    │ │ │ █ │             a89a18f  feat(sear                                                                                    ·······        ·······
+    │ │ │ █ │             a89a18f  feat(sear                                                                                   ·······         ·······
     │ │ │ │ │
-    │ │ │ █ │             52defc5  feat(sear                                                                                    ·······        ·······
+    │ │ │ █ │             52defc5  feat(sear                                                                                   ·······         ·······
 
-  │                                                                 ✓ ok  ● in progress  ✗ failing  ○ cancelled
+  │                                                                  ✓ passed  ● running  ✗ failed  ○ cancelled
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
   │                                                                enter reload · ←/→ switch tab · ↑/↓ navigate
   │   customer-notification-service   shop                                                                                                main   86 commits
@@ -141,7 +141,7 @@
 
 === shot 4: log (160x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  Graph                   Commit   Description                                                                                  Resources      Events
+  Graph                   Commit   Description                                                                                 Resources       Events
   ──────                                                                                                                                                ──────
     █        OpenShift · Pod · shop-dev · shop-api-7d9f8-r2m4p · log                                                                      esc close
     │
