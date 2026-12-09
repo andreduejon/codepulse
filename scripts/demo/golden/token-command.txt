@@ -1,0 +1,141 @@
+=== shot 1: command (120x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description                                                Author         Date
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    █               bf08113   dev   origin/dev  feat(api): export request metrics       Demo Dev       5m ago
+    │
+    █               e6209dd  feat(api): add a health endpoint                           Demo Dev       50m ago
+    │
+    █               3447                                                                        k      1h ago
+    │                        Menu                                                 esc close
+    │ █             6adc                                                                               6h ago
+    │ │                      ──────────────────────────────────────────────────────────────
+    █─╯             64dd           Repository            Branches            Providers                 7h ago
+    │                        ──────────────────────────────────────────────────────────────
+    █               917f     Dashboard                                                          k      20h ago
+    │                        Enabled                                          [on]
+    █─╮             1bb1     Time window                                      [7d]              ien    2d ago
+    │ │
+    │ █             0166     GitHub                                                             ien    2d ago
+    │ │                      Enabled                                          [on]
+    │ █─╮           5245     Last refresh                                   0s ago              ien    2d ago
+    │ │ │                    Token from                                  [command]
+    │ █ │           4848     Command            codepulse-test-vault read --field…        ✗     ien    3d ago
+    │ │ │                    Host  ┌───────────────────────────────────────────────────────────────────────────────────┐
+    │ █ │           3ad1     Allow │ codepulse-test-vault read --field=token secret/ci/github                          │
+    │ │ │                    Cache │                                                                                   │
+    █─┼─┼─╮         fe7d     Fetch │ A command that prints the token, as gh auth token does. The token is never saved. │
+    │ │ │ │                  Auto r└───────────────────────────────────────────────────────────────────────────────────┘
+    │ │ │ █         9d1b                                                                               2d ago
+    │ │ │ │                  Jenkins
+    │ │ │ █         cce9     Enabled                                          [on]                     4d ago
+    │ │ │ │                  Last refresh                                   0s ago
+    │ │ │ █─╮       ae57     Username                                         demo        ✓            6d ago
+    │ │ │ │ │                Token from                                 [variable]
+    │ │ │ █ │       a89a     Token variable                          JENKINS_TOKEN        ✓            6d ago
+                             Cache count                                     [200]
+  │
+  │   Dashboard   Git                            enter edit · ←/→ switch tab · ↑/↓ navigate
+  │
+  │   normal   search   path   ancestry                                                                  86 commits
+  │
+  │   customer-notification-service   shop   shop-web                                                          main
+  │
+
+
+
+
+=== shot 2: requirements (120x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description                                                Author         Date
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    █               bf08113   dev   origin/dev  feat(api): export request metrics       Demo Dev       5m ago
+    │
+    █               e6209dd  feat(api): add a health endpoint                           Demo Dev       50m ago
+    │
+    █               3447                                                                        k      1h ago
+    │                        Menu                                                 esc close
+    │ █             6adc                                                                               6h ago
+    │ │                      ──────────────────────────────────────────────────────────────
+    █─╯             64dd           Repository            Branches            Providers                 7h ago
+    │                        ──────────────────────────────────────────────────────────────
+    █               917f     Stale after                                      [7d]              k      20h ago
+    │                        New branch                              Enter branch…
+    █─╮             1bb1     · main                                                             ien    2d ago
+    │ │                      · dev
+    │ █             0166                                                                        ien    2d ago
+    │ │                      Sonar
+    │ █─╮           5245     Enabled                                          [on]              ien    2d ago
+    │ │ │                    Last refresh                                   0s ago
+    │ █ │           4848     Server                     https://sonar.demo.invalid        ✓     ien    3d ago
+    │ │ │                    Token from                                 [variable]
+    │ █ │           3ad1     Token variable                            SONAR_TOKEN        ✓     ien    3d ago
+    │ │ │                    Cache count                                     [200]
+    █─┼─┼─╮         fe7d     Fetch size                                       [20]                     2d ago
+    │ │ │ │                  Auto refresh                                     [2m]
+    │ │ │ █         9d1b     New project                        Enter project key…                     2d ago
+    │ │ │ │                  · 7_shop:shop-multi-branch-pipeline
+    │ │ │ █         cce9                                                                               4d ago
+    │ │ │ │                  Requirements
+    │ │ │ █─╮       ae57     Snyk CLI                                snyk 1.1300.0        ✓            6d ago
+    │ │ │ │ │                pnpm                                      pnpm 10.0.0        ✓
+    │ │ │ █ │       a89a     npm                                        npm 11.0.0        ✓            6d ago
+                             codepulse-test-vault                      not on PATH        ✗
+  │
+  │   Dashboard   Git                     enter check again · ←/→ switch tab · ↑/↓ navigate
+  │
+  │   normal   search   path   ancestry                                                                  86 commits
+  │
+  │   customer-notification-service   shop   shop-web                                                          main
+  │
+
+
+
+
+=== shot 3: banner (120x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description                                                Status         Last run
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    █               bf08113   dev   origin/dev  feat(api): export request metrics       ·······        ·······
+    │
+    █               e6209dd  feat(api): add a health endpoint                            1             45m ago
+    │
+    █               3447db9   v0.42.0   main   +2  docs: rewrite the README for the ne   2             28m ago
+    │
+    │ █             6adc455   feature/pa…   origin/fea…  wip(payments): retry policy …   1             4h ago
+    │ │
+    █─╯             64ddc8a  feat(payments): retry failed payments with exponential b…   1             51m ago
+    │
+    █               917f7b3  perf(cart): cache price lookups                            ·······        ·······
+    │
+    █─╮             1bb16fb  Merge pull request #23 from demo/feature/i18n              ·······        ·······
+    │ │
+    │ █             0166f71  feat(i18n): add French                                     ·······        ·······
+    │ │
+    │ █─╮           5245790  Merge branch 'main' into feature/i18n                      ·······        ·······
+    │ │ │
+    │ █ │           484821c  feat(i18n): add German                                     ·······        ·······
+    │ │ │
+    │ █ │           3ad11a2  feat(i18n): extract the checkout strings                   ·······        ·······
+    │ │ │
+    █─┼─┼─╮         fe7db4d  Merge pull request #9 from demo/feature/search             ·······        ·······
+    │ │ │ │
+    │ │ │ █         9d1b361  fix(search): ignore accents                                ·······        ·······
+    │ │ │ │
+
+  │
+  │     Unavailable · GitHub                                                                                    ✕
+  │     No token from codepulse-test-vault: not on PATH. Install it, or change Token from.
+  │
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar
+  │
+  │   normal   search   path   ancestry                                                                  86 commits
+  │
+  │   customer-notification-service   shop   shop-web                                                          main
+  │
+
+                                              tab Jenkins · enter details · shift ←/→ switch repository · ↑/↓ navigate
+
+

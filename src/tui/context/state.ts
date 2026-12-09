@@ -413,7 +413,10 @@ export function createAppState(
       setProviderStatusMap(new Map());
       setProviderLastSuccessfulRefreshMap(new Map());
     },
-    cycleProviderView: () => setActiveProviderView(providers.nextView(activeProviderView())),
+    cycleProviderView: (direction = 1) =>
+      setActiveProviderView(
+        direction === 1 ? providers.nextView(activeProviderView()) : providers.previousView(activeProviderView()),
+      ),
   };
 
   return { state, actions };

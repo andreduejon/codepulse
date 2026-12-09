@@ -2,6 +2,7 @@
  * Sonar (SonarQube Server) as codepulse reads it: a project's analyses, each of one commit on one branch, with its
  * quality gate, ratings and coverage; the scans still waiting in Sonar's queue; and a branch's open issues.
  */
+
 import {
   DEFAULT_PROVIDER_AUTO_REFRESH_SECONDS,
   DEFAULT_PROVIDER_CACHE_LIMIT,
@@ -10,6 +11,7 @@ import {
   type ProviderCacheLimit,
   type ProviderLimit,
 } from "../provider-settings";
+import type { TokenFrom } from "../token";
 
 /** A project the repository is analysed as, by its exact key (`2598_e-ant:frontend-multi-branch-pipeline`). */
 export interface SonarProjectConfig {
@@ -21,6 +23,10 @@ export interface SonarProviderConfig {
   /** The server: `https://sonar.example.com`. */
   url: string;
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
+  tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
+  tokenCommand?: string;
   /** Analyses read per branch. */
   fetchDepth: ProviderLimit;
   cacheLimit: ProviderCacheLimit;

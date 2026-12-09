@@ -15,6 +15,8 @@ import { defaultPorts } from "../../context/ports";
 import { ProvidersContext } from "../../context/providers";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { TOKEN_SETUP } from "../../providers/shared/menu-rows";
+import { SNYK_SETUP } from "../../providers/snyk/menu-items";
 import { HoverTipHost } from "../hover-tip";
 import MenuDialog from "./menu-dialog";
 
@@ -36,6 +38,8 @@ async function renderMenu(
     listings?: string[][];
     /** Tools whose check fails (its promise rejects). */
     failing?: SnykTool[];
+    /** Snyk's settings, over the defaults. */
+    snyk?: Partial<SnykSettings>;
   } = {},
 ) {
   const write = spyOn(configWrite, "writeConfig").mockReturnValue(true);
@@ -72,6 +76,8 @@ async function renderMenu(
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
     maxCachedScans: 200,
+    staleAfterDays: 7,
+    ...options.snyk,
   });
   const off = () => ({ enabled: false });
   const providerSettings = {
@@ -146,10 +152,10 @@ test("Providers ends with the requirements: what this repository needs for Snyk;
     for (const tool of ["Gradle", "Bun", "Go", "pnpm", "npm"]) expect(at(tool)).toBe(-1);
     expect([...checked].sort()).toEqual(["java", "maven", "snyk"]);
     // Who needs it, for which files: in its tooltip.
-    expect(frame).not.toContain("Snyk needs");
+    expect(frame).not.toContain("Snyk uses");
     await setup.mockMouse.moveTo((lines[at("mvnw")]?.indexOf("Maven") ?? 0) + 1, at("mvnw"));
     await settle(setup);
-    expect(setup.captureCharFrame()).toContain("Snyk needs Maven or mvnw to resolve pom.xml.");
+    expect(setup.captureCharFrame()).toContain("Snyk uses Maven or mvnw to read the dependencies in pom.xml.");
     // A missing one's tooltip: what happens without it, and the fix.
     expect(frame).not.toContain("Install a Java Development Kit");
     await setup.mockMouse.moveTo((lines[at("not on PATH")]?.indexOf("Java") ?? 0) + 1, at("not on PATH"));
@@ -221,7 +227,7 @@ test("pnpm and npm each have a row: one found is enough, so the other missing is
         await setup.mockMouse.moveTo((lines[y]?.indexOf("pnpm") ?? 0) + 1, y);
         await settle(setup);
         const tip = setup.captureCharFrame();
-        expect(tip).toContain("Without pnpm, there are no override hints");
+        expect(tip).toContain("Scans still run, but without override suggestions.");
         expect(tip).not.toMatch(/Install (pnpm or )?npm/);
       }
     } finally {
@@ -363,7 +369,63 @@ test("checking again reads the paths anew: a build file just added names itself 
     const y2 = after.split("\n").findIndex(line => /Java\s+not on PATH/.test(line));
     await setup.mockMouse.moveTo(x, y2);
     await settle(setup);
-    expect(setup.captureCharFrame()).toContain("scans skip pom.xml and build.gradle.kts");
+    expect(setup.captureCharFrame()).toContain("Scans skip Maven and Gradle projects");
+  } finally {
+    await setup.dispose();
+    restore();
+  }
+});
+
+/** The tooltip's text: what is inside its box, its lines joined with a space. */
+function tooltipText(frame: string): string | null {
+  const lines = frame.split("\n");
+  const top = lines.findIndex(line => line.includes("┌"));
+  if (top < 0) return null;
+  const left = lines[top]?.indexOf("┌") ?? 0;
+  const right = lines[top]?.indexOf("┐", left) ?? 0;
+  const inside: string[] = [];
+  for (const line of lines.slice(top + 1)) {
+    if (line.slice(left, right + 1).includes("└")) break;
+    inside.push(line.slice(left + 1, right).trim());
+  }
+  return inside.filter(Boolean).join(" ");
+}
+
+test("a value the Menu shows cut says all of itself under the mouse: a long token command, a long branch", async () => {
+  const command = "codepulse-test-vault read -field=token secret/teams/platform/ci/snyk-api";
+  const branch = "feature/PLATFORM-1234-move-the-payment-service-to-the-new-cluster";
+  const { setup, restore } = await renderMenu(60, true, ["pom.xml", "mvnw"], FOUND, {
+    snyk: { tokenFrom: "command", tokenCommand: command, autoScanBranches: [branch] },
+  });
+  try {
+    setup.mockInput.pressKey("ARROW_RIGHT");
+    setup.mockInput.pressKey("ARROW_RIGHT");
+    const frame = await waitForFrame(setup, "Token from");
+    const lines = frame.split("\n");
+    const row = (text: string) => lines.findIndex(line => line.includes(text));
+    // Both are cut on their rows.
+    expect(frame).not.toContain(command);
+    expect(frame).not.toContain(branch);
+    // Cut at its end: the program stays readable.
+    const commandRow = row("codepulse-test-vault read");
+    expect(commandRow).toBeGreaterThan(-1);
+    await setup.mockMouse.moveTo((lines[commandRow]?.indexOf("Command") ?? 0) + 1, commandRow);
+    // Whole, and what the row is for muted below it, as the guided setup's banner says it.
+    expect(tooltipText(await waitForFrame(setup, "┌"))).toBe(`${command} ${TOKEN_SETUP.explanations.Command}`);
+    const branchRow = row("feature/PLATFORM-1234");
+    await setup.mockMouse.moveTo((lines[branchRow]?.indexOf("feature") ?? 0) + 1, branchRow);
+    // A name without spaces wraps where the line ends, what the row is for below it.
+    const branchTip = tooltipText(
+      await waitForFrame(setup, frame => tooltipText(frame)?.includes("PLATFORM") ?? false),
+    );
+    expect(branchTip?.replaceAll(" ", "")).toBe(`${branch}${SNYK_SETUP.explanations["Branch #"]}`.replaceAll(" ", ""));
+    // A value that fits: what the row is for alone.
+    const cacheRow = row("Cache count");
+    await setup.mockMouse.moveTo((lines[cacheRow]?.indexOf("Cache") ?? 0) + 1, cacheRow);
+    const cacheTip = tooltipText(
+      await waitForFrame(setup, frame => tooltipText(frame)?.includes("of this many commits") ?? false),
+    );
+    expect(cacheTip).toBe(SNYK_SETUP.explanations["Cache count"]);
   } finally {
     await setup.dispose();
     restore();

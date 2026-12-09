@@ -14,6 +14,10 @@ describe("provider order", () => {
     expect(registry.nextView("git")).toBe("github-actions");
     expect(registry.nextView("openshift")).toBe("dashboard");
     expect(registry.nextView("dashboard")).toBe("git");
+    // shift+tab goes the other way, from the first back to the last.
+    expect(registry.previousView("github-actions")).toBe("git");
+    expect(registry.previousView("git")).toBe("dashboard");
+    expect(registry.previousView("dashboard")).toBe("openshift");
   });
 
   test("a dashboard turned off has no tab: Tab from the last provider goes to Git", () => {

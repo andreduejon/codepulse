@@ -13,10 +13,22 @@
  * `testRender` and `renderer.destroy()` in tests.
  */
 import { testRender as openTuiTestRender } from "@opentui/solid";
+import { setDrawsDone } from "./wait";
 
 export type TestSetup = Awaited<ReturnType<typeof openTuiTestRender>>;
 
 const opened = new Set<TestSetup>();
+
+/**
+ * Waits until no open screen is mid-draw: `renderOnce` first awaits a draw under way. A draw that ends by starting the
+ * next (a change made while drawing) is waited for too.
+ */
+async function drawsDone(): Promise<void> {
+  for (const setup of opened) {
+    while (!setup.renderer.isDestroyed && setup.renderer.getSchedulerState().isRendering) await setup.renderOnce();
+  }
+}
+setDrawsDone(drawsDone);
 
 /** OpenTUI's `testRender`, keeping the screen so it is closed after the test even when the test doesn't. */
 export async function testRender(...args: Parameters<typeof openTuiTestRender>): Promise<TestSetup> {

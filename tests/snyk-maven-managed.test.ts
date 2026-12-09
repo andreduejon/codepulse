@@ -1,16 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { PomIndex } from "../src/adapters/snyk/maven-managed";
 import { applyMavenManaged, mavenManagedVersions, parsePom, parseXml } from "../src/core/snyk/maven-managed";
 import type { SnykDependencyGraph } from "../src/core/snyk/types";
+import { removeFolder } from "../src/testing/remove-folder";
 
 const roots: string[] = [];
 afterEach(async () => {
-  await Promise.all(
-    roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(root => removeFolder(root)));
 });
 
 async function repository(files: Record<string, string>): Promise<PomIndex> {

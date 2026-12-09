@@ -1,24 +1,13 @@
 import type { Accessor } from "solid-js";
-import { createEffect, createMemo, createSignal, on } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import type { Requirement, ToolCheck } from "../../core/requirements";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
-import {
-  DEFAULT_AUTO_FETCH_INTERVAL,
-  DEFAULT_AUTO_REFRESH_INTERVAL,
-  DEFAULT_TOOLTIP_DELAY_MS,
-} from "../../core/settings/config";
+import { DEFAULT_TOOLTIP_DELAY_MS } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
+import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
 import type { RepoSettings } from "../app/repo-settings";
-import {
-  AUTO_REFRESH_MS,
-  INTERVAL_OPTIONS,
-  MAX_COUNT_OPTIONS,
-  MS_TO_LABEL,
-  TOOLTIP_DELAY_MS,
-  tooltipDelayLabel,
-} from "../constants";
 import { useGit } from "../context/git";
 import { useProviderModules } from "../context/provider-modules";
 import { useProviderSet } from "../context/providers";
@@ -26,6 +15,17 @@ import { useSettings } from "../context/settings";
 import { useAppState } from "../context/state";
 import { useSystem } from "../context/system";
 import type { Theme } from "../context/theme";
+import type { TokenChecks } from "../providers/shared/menu-rows";
+import { SETTING_EXPLANATIONS } from "../setting-explanations";
+import {
+  livePreferenceStore,
+  type PreferenceChoices,
+  type PreferenceDefinition,
+  type PreferenceStore,
+  REPOSITORY_PREFERENCES,
+  setCycled,
+  showStored,
+} from "../settings/repository-preferences";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
 
@@ -75,6 +75,8 @@ export interface MenuItemsOptions {
   /** Open the project selector to switch repos. */
   onSwitchRepo?: () => void;
   onOpenCache?: () => void;
+  /** The guided setup, which closes the Menu. */
+  onGuidedSetup?: () => void;
   /** Each provider's settings: its rows read and change them. */
   providerSettings?: Accessor<RepoSettings | undefined>;
   dashboardConfig?: Accessor<DashboardSettings | undefined>;
@@ -91,21 +93,39 @@ export interface MenuItemsOptions {
   onRepoDisplayConfigChange?: (cfg: { group?: string; appName?: string }) => void;
 }
 
-/** Which view the repository opens in. It offers the views that are turned on; a view turned off since starts in Git. */
-export function startViewItem(
-  views: readonly ProviderView[],
-  current: ProviderView,
-  save: (view: ProviderView) => void,
-  displayName: (view: ProviderView) => string,
+/**
+ * A preference's Menu row, from its definition: the guided setup draws the same. It changes at once, and is written to
+ * the settings file (`persist`).
+ */
+export function preferenceItem(
+  definition: PreferenceDefinition,
+  store: PreferenceStore,
+  choices: PreferenceChoices,
+  persist: (changes: Partial<CodepulseConfig>) => void,
 ): SettingItem {
+  const common = { label: definition.label, explanation: definition.explanation, needsReload: definition.needsReload };
+  if (definition.kind === "theme")
+    return { ...common, kind: "dialog", dialogId: "theme", get: () => showStored(definition, store, choices) };
+  if (definition.kind === "toggle") {
+    const own = store[definition.key];
+    return {
+      ...common,
+      kind: "toggle",
+      get: own.get,
+      set: value => {
+        own.set(value);
+        persist({ [definition.key]: value });
+      },
+    };
+  }
   return {
+    ...common,
     kind: "cycle",
-    label: "Start in",
-    options: views.map(displayName),
-    get: () => displayName(views.includes(current) ? current : "git"),
-    set: value => {
-      const view = views.find(option => displayName(option) === value);
-      if (view) save(view);
+    options: definition.options(choices),
+    get: () => showStored(definition, store, choices),
+    set: label => {
+      setCycled(definition, store, label, choices);
+      persist({ [definition.key]: store[definition.key].get() });
     },
   };
 }
@@ -131,6 +151,24 @@ export interface MenuItemsResult {
 export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   /** The browser and the environment, through the app's system port. */
   const system = useSystem();
+  /**
+   * The tokens as the Menu reads them: a command's mark changes as it runs, while the Menu is open. Each read tracks
+   * the store's changes (it isn't reactive itself).
+   */
+  const [tokenAnswers, setTokenAnswers] = createSignal(0);
+  onCleanup(system.tokens.subscribe(() => setTokenAnswers(count => count + 1)));
+  const tracked =
+    <T>(read: (settings: TokenSettings) => T) =>
+    (settings: TokenSettings): T => {
+      tokenAnswers();
+      return read(settings);
+    };
+  const tokens: TokenChecks = {
+    isSet: tracked(system.tokens.isSet),
+    failure: tracked(system.tokens.failure),
+    ran: tracked(system.tokens.ran),
+    check: settings => void system.tokens.get(settings),
+  };
   /** The tracked paths, for what the repository's projects need. */
   const git = useGit();
   /** Each provider's adapters, which check the tools it needs. */
@@ -172,6 +210,35 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     }
   };
 
+  /** Menu → Repository → Preferences, where the app keeps them: each changes at once. */
+  const preferenceStore = livePreferenceStore({
+    themeName: opts.themeName,
+    setTheme: opts.setTheme,
+    startView: () => opts.startView?.() ?? "git",
+    setStartView: view => opts.onStartViewChange?.(view as ProviderView),
+    maxCount: state.maxCount,
+    setMaxCount: actions.setMaxCount,
+    showAllBranches: state.showAllBranches,
+    setShowAllBranches: actions.setShowAllBranches,
+    autoRefreshInterval: state.autoRefreshInterval,
+    setAutoRefreshInterval: actions.setAutoRefreshInterval,
+    autoFetchInterval: state.autoFetchInterval,
+    setAutoFetchInterval: actions.setAutoFetchInterval,
+    autoFastForward: () => opts.autoFastForward?.() ?? false,
+    setAutoFastForward: enabled => opts.onAutoFastForwardChange?.(enabled),
+    tooltips: () => opts.tooltips?.() ?? true,
+    setTooltips: enabled => opts.onTooltipsChange?.(enabled),
+    tooltipDelay: () => opts.tooltipDelay?.() ?? DEFAULT_TOOLTIP_DELAY_MS,
+    setTooltipDelay: ms => opts.onTooltipDelayChange?.(ms),
+  });
+  /** The themes, and the views turned on, by name: Start in offers those. */
+  const preferenceChoices = (): PreferenceChoices => ({
+    themes: Object.entries(opts.themes).map(([id, theme]) => ({ id, name: theme.name })),
+    startViews: state.providers
+      .getEnabledViews()
+      .map(view => ({ id: view, name: state.providers.set.displayName(view) })),
+  });
+
   // ── Collapsed state for branch sections ───────────────────────────
   const [localCollapsed, setLocalCollapsed] = createSignal(false);
   const [remoteCollapsed, setRemoteCollapsed] = createSignal(false);
@@ -195,15 +262,26 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     state.providers.getVersion();
     const items: SettingItem[] = [
       { kind: "header", label: "Origin" },
-      { kind: "copyable", label: "URL", get: () => state.remoteUrl() || "(none)" },
+      {
+        kind: "copyable",
+        label: "URL",
+        get: () => state.remoteUrl() || "(none)",
+        explanation: SETTING_EXPLANATIONS.origin,
+      },
 
       { kind: "header", label: "Path" },
-      { kind: "copyable", label: "Directory", get: () => state.repoPath() || "(unknown)" },
+      {
+        kind: "copyable",
+        label: "Directory",
+        get: () => state.repoPath() || "(unknown)",
+        explanation: SETTING_EXPLANATIONS.path,
+      },
 
       { kind: "header", label: "Labels" },
       {
         kind: "editable",
         label: "Group",
+        explanation: SETTING_EXPLANATIONS.group,
         placeholder: "Enter group…",
         get: () => repoDisplayConfig().group ?? "",
         // Empty clears it: saved as removed, not left as it was.
@@ -215,6 +293,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       {
         kind: "editable",
         label: "App name",
+        explanation: SETTING_EXPLANATIONS.appName,
         placeholder: "Enter name…",
         get: () => repoDisplayConfig().appName ?? "",
         set: v => persistFullConfig({ appName: optionalRepoMetadataValue(v) ?? "" }),
@@ -234,95 +313,14 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       ...(opts.onOpenCache
         ? [{ kind: "action" as const, label: "Inspect cache", run: () => opts.onOpenCache?.() }]
         : []),
+      ...(opts.onGuidedSetup
+        ? [{ kind: "action" as const, label: "Guided setup", run: () => opts.onGuidedSetup?.() }]
+        : []),
 
       { kind: "header", label: "Preferences" },
-      {
-        kind: "dialog",
-        label: "Color theme",
-        dialogId: "theme",
-        get: () => opts.themes[opts.themeName()]?.name ?? opts.themeName(),
-      },
-      startViewItem(
-        state.providers.getEnabledViews(),
-        opts.startView?.() ?? "git",
-        view => {
-          opts.onStartViewChange?.(view);
-          persistFullConfig({ startView: view });
-        },
-        state.providers.set.displayName,
+      ...REPOSITORY_PREFERENCES.map(definition =>
+        preferenceItem(definition, preferenceStore, preferenceChoices(), persistFullConfig),
       ),
-      {
-        kind: "cycle",
-        label: "Page size",
-        options: MAX_COUNT_OPTIONS.map(String),
-        get: () => String(state.maxCount()),
-        set: v => {
-          actions.setMaxCount(Number.parseInt(v, 10));
-          persistFullConfig({ pageSize: Number.parseInt(v, 10) });
-        },
-        needsReload: true,
-      },
-      {
-        kind: "toggle",
-        label: "Show all branches",
-        get: () => state.showAllBranches(),
-        set: v => {
-          actions.setShowAllBranches(v);
-          persistFullConfig({ showAllBranches: v });
-        },
-        needsReload: true,
-      },
-      {
-        kind: "cycle",
-        label: "Auto refresh",
-        options: INTERVAL_OPTIONS,
-        get: () => MS_TO_LABEL[state.autoRefreshInterval()] ?? "off",
-        set: v => {
-          const ms = AUTO_REFRESH_MS[v] ?? DEFAULT_AUTO_REFRESH_INTERVAL;
-          actions.setAutoRefreshInterval(ms);
-          persistFullConfig({ autoRefreshSeconds: ms / 1000 });
-        },
-      },
-      {
-        kind: "cycle",
-        label: "Auto fetch",
-        options: INTERVAL_OPTIONS,
-        get: () => MS_TO_LABEL[state.autoFetchInterval()] ?? "off",
-        set: v => {
-          const ms = AUTO_REFRESH_MS[v] ?? DEFAULT_AUTO_FETCH_INTERVAL;
-          actions.setAutoFetchInterval(ms);
-          persistFullConfig({ autoFetchSeconds: ms / 1000 });
-        },
-      },
-      {
-        kind: "toggle",
-        label: "Auto fast-forward",
-        get: () => opts.autoFastForward?.() ?? false,
-        set: v => {
-          opts.onAutoFastForwardChange?.(v);
-          persistFullConfig({ autoFastForward: v });
-        },
-      },
-      {
-        kind: "toggle",
-        label: "Tooltips",
-        get: () => opts.tooltips?.() ?? true,
-        set: v => {
-          opts.onTooltipsChange?.(v);
-          persistFullConfig({ tooltips: v });
-        },
-      },
-      {
-        kind: "cycle",
-        label: "Tooltip delay",
-        options: Object.keys(TOOLTIP_DELAY_MS),
-        get: () => tooltipDelayLabel(opts.tooltipDelay?.() ?? DEFAULT_TOOLTIP_DELAY_MS),
-        set: v => {
-          const ms = TOOLTIP_DELAY_MS[v] ?? DEFAULT_TOOLTIP_DELAY_MS;
-          opts.onTooltipDelayChange?.(ms);
-          persistFullConfig({ tooltipDelayMs: ms });
-        },
-      },
     ];
 
     // ── Configuration section (only when configInfo is available) ──
@@ -475,7 +473,6 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   // ── Provider tab items ────────────────────────────────────────────
   const providerItems = createMemo<SettingItem[]>(() => {
     const repoSettings = opts.providerSettings?.();
-    const tokenIsSet = (envVar: string) => system.tokenSource(envVar) === "env";
     const dashboard = buildDashboardItems(opts.dashboardConfig?.() ?? DEFAULT_DASHBOARD_SETTINGS, next => {
       opts.onDashboardConfigChange?.(next);
       persistFullConfig({ dashboard: next });
@@ -494,10 +491,20 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
             persistFullConfig({ providers: { [definition.key]: changes as ProviderSection } });
           },
           lastRefresh: () => providerRefreshLabel(definition.id),
-          tokenIsSet,
+          tokens,
           state,
         });
-        return own;
+        // Its rows explained as its guided setup step explains them: the same text under the mouse.
+        const explanations = module.setup?.explanations ?? {};
+        return own.map(item => {
+          if (!("label" in item) || item.kind === "header" || "explanation" in item) return item;
+          const key = Object.keys(explanations).find(label =>
+            label.endsWith("#") ? item.label.startsWith(label) : item.label === label,
+          );
+          return key && item.kind !== "section" && item.kind !== "requirement"
+            ? { ...item, explanation: explanations[key] }
+            : item;
+        });
       }),
     ];
   });
@@ -527,6 +534,14 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         ? module.requirements(files, providers.adapters(module.definition))
         : [],
     );
+    // The programs the providers that are on take their tokens from (`gh auth token`): one row each.
+    const commands = providerModules.flatMap(module => {
+      const settings = repoSettings.of(module.definition)() as Partial<TokenSettings> & { enabled?: boolean };
+      const command =
+        settings.enabled && settings.tokenEnvVar !== undefined ? tokenCommandOf(settings as TokenSettings) : null;
+      return command ? [{ provider: module.definition.displayName, command }] : [];
+    });
+    all.push(...tokenCommandRequirements(commands, program => system.tokens.checkProgram(program)));
     return all.filter((need, index) => all.findIndex(other => other.id === need.id) === index);
   });
 

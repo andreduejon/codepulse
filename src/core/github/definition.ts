@@ -11,6 +11,8 @@ import {
   readProviderCacheLimit,
 } from "../provider-settings";
 import { definedFields, type SettingsSection } from "../settings/provider-section";
+import type { TokenFrom } from "../token";
+import { readTokenSource } from "../token";
 import { GITHUB_BANNER } from "./banner";
 import { githubEvents } from "./events";
 import { normalizeGitHubHost } from "./host";
@@ -24,6 +26,10 @@ export interface GitHubSettings extends SettingsSection {
   enabled: boolean;
   /** The environment variable holding the token: GITHUB_TOKEN by default. */
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
+  tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
+  tokenCommand?: string;
   /** A GitHub Enterprise host this repository trusts; github.com always is. */
   trustedEnterpriseHost?: string;
   fetchDepth: ProviderLimit;
@@ -64,6 +70,7 @@ export const githubProvider: ProviderDefinition<GitHubAdapters, GitHubSettings> 
         return host;
       })();
       return definedFields({
+        ...readTokenSource(raw, reader),
         enabled,
         tokenEnvVar,
         trustedEnterpriseHost,

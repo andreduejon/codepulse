@@ -70,7 +70,16 @@ describe("banner catalog", () => {
 describe("bannerParts", () => {
   test.each([
     ["Git", BANNER.git.fetchFailed, "Fetch failed", []],
-    ["GitHub", GITHUB_BANNER.missingToken("GITHUB_TOKEN"), "Unavailable", ["Missing GITHUB_TOKEN."]],
+    ["GitHub", GITHUB_BANNER.missingToken({ tokenEnvVar: "GITHUB_TOKEN" }), "Unavailable", ["Missing GITHUB_TOKEN."]],
+    [
+      "GitHub",
+      GITHUB_BANNER.missingToken(
+        { tokenEnvVar: "GITHUB_TOKEN", tokenFrom: "command", tokenCommand: "gh auth token" },
+        "not logged in",
+      ),
+      "Unavailable",
+      ["No token from gh: not logged in. Sign in, then Reload."],
+    ],
     ["GitHub", GITHUB_BANNER.disabled, "Disabled", []],
     [
       "Jenkins",

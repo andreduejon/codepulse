@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { SNYK_ID } from "../../../core/snyk/id";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
-import { severityColumnWidth, snykGraphColumns, snykScanLabel } from "./graph-columns";
+import { severityColumnWidth, snykGraphColumns, snykScanLabel, snykScanTimeTip } from "./graph-columns";
 
 const scan = (partial = false): SnykScanResult => ({
   sha: "a".repeat(40),
@@ -50,4 +50,15 @@ test("a click on its severities opens the Vulnerabilities tab; on a commit not s
   expect(scanned.opens?.("a".repeat(40), undefined)).toEqual([SNYK_ID, undefined]);
   const none = snykGraphColumns({ getCommitData: () => null, isScanning: () => false });
   expect(none.opens?.("a".repeat(40), undefined)).toEqual([undefined, undefined]);
+});
+
+test("a stale scan's time is its date, in the warning colour, then after a blank line why that matters", () => {
+  const scannedAt = "2026-08-21T10:00:00.000Z";
+  const recent = snykScanTimeTip(scannedAt, false);
+  const when = "text" in recent ? recent.text : "";
+  expect(when).not.toBe("");
+  expect(snykScanTimeTip(scannedAt, true)).toMatchObject({
+    text: `${when}\n\nNew vulnerabilities may have been published since last scan. Rescan commit.`,
+    marked: { part: when },
+  });
 });

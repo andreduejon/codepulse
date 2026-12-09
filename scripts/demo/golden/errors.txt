@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                              tab Jenkins · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                           tab Jenkins · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 
 === shot 2: dashboard-errors (200x45) ===
@@ -86,7 +86,7 @@
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   36 events
+  │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   36 events
   │
 
                                                                        tab Git · enter show in Snyk · → details · r refresh · ↑/↓ navigate           ● upgrade  ● override  ● no fix  ! mature exploit

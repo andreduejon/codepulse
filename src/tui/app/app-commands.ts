@@ -12,6 +12,8 @@ export interface AppCommandContext {
   dialog: () => DialogId;
   setDialog: (dialog: DialogId) => void;
   openCacheScreen: () => void;
+  /** The guided setup, from the app: nothing is written before its Save. */
+  openGuidedSetup: () => void;
   openRepoSelector: () => void;
   clearScreenMessage: () => void;
   setAnchor: (hash: string) => void;
@@ -27,6 +29,8 @@ export interface AppCommandContext {
   /** The dashboard's provider badges: a click hides or shows that provider's events. */
   toggleDashboardSource: (source: EventSource) => void;
   hiddenDashboardSources: () => ReadonlySet<EventSource>;
+  /** The Dashboard's filter: `/` there opens it to change. */
+  dashboardFilter: () => string;
 }
 
 /** The source `:hide` and `:show` name: `git`, or a provider by its settings key, as the badges read (`github`). */
@@ -51,12 +55,16 @@ function runSourceCommand(verb: "hide" | "show", name: string | undefined, ctx: 
  * Execute a command dispatched from the command bar.
  * Receives the trimmed value entered after `:` (e.g. "q", "quit", "m", "search").
  */
-/** Commands that act on the graph: the dashboard has none of it behind it, so they do nothing there. */
-const GRAPH_COMMANDS: ReadonlySet<string> = new Set(["search", "p", "path", "a", "ancestry"]);
+/**
+ * Commands that act on the graph: the dashboard has none of it behind it, so they do nothing there. Search filters
+ * its events instead.
+ */
+const GRAPH_COMMANDS: ReadonlySet<string> = new Set(["p", "path", "a", "ancestry"]);
 
 export function runAppCommand(cmd: string, ctx: AppCommandContext): void {
   const normalized = cmd.toLowerCase().replace(/^:/, "");
-  if (ctx.state.activeProviderView() === "dashboard" && GRAPH_COMMANDS.has(normalized)) return;
+  const onDashboard = ctx.state.activeProviderView() === "dashboard";
+  if (onDashboard && GRAPH_COMMANDS.has(normalized)) return;
   const [verb, name, ...rest] = normalized.trim().split(/\s+/);
   if ((verb === "hide" || verb === "show") && rest.length === 0) {
     runSourceCommand(verb, name, ctx);
@@ -66,6 +74,9 @@ export function runAppCommand(cmd: string, ctx: AppCommandContext): void {
   switch (normalized) {
     case "cache":
       ctx.openCacheScreen();
+      break;
+    case "setup":
+      ctx.openGuidedSetup();
       break;
     case "q":
     case "quit":
@@ -120,10 +131,11 @@ export function runAppCommand(cmd: string, ctx: AppCommandContext): void {
     case "search":
     case "p":
     case "path":
+      // The open view's details (the graph's, or the Dashboard's) give the keyboard to the bar.
       ctx.actions.setDetailFocused(false);
       ctx.setSearchFocused(normalized === "search");
       if (normalized === "search") {
-        ctx.setSearchInputValue(ctx.state.searchQuery());
+        ctx.setSearchInputValue(onDashboard ? ctx.dashboardFilter() : ctx.state.searchQuery());
         ctx.setCommandBarMode("search");
       } else {
         ctx.setCommandBarValue(ctx.state.pathFilter() ?? "");

@@ -139,6 +139,15 @@ describe("computeCascadeTarget", () => {
     ).toBe("back-to-detail");
   });
 
+  test("on the dashboard, Esc clears its event filter once its tab has given the keyboard back", () => {
+    const filtered = { ...base, dashboard: true, dashboardFilter: "github fail" };
+    expect(computeCascadeTarget({ ...filtered, detailFocused: true })).toBe("detail-focused");
+    expect(computeCascadeTarget(filtered)).toBe("dashboard-filter");
+    expect(computeCascadeTarget({ ...filtered, commandBarMode: "search" })).toBe("command-bar");
+    // The graph has no such filter: its own search is what Esc clears there.
+    expect(computeCascadeTarget({ ...filtered, dashboard: false })).toBeNull();
+  });
+
   test("returns null when nothing is open", () => {
     expect(computeCascadeTarget(base)).toBe(null);
   });

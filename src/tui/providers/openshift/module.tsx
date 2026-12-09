@@ -11,7 +11,7 @@ import { type OpenShiftDetailSource, openshiftDetail, openshiftEventsDetail } fr
 import { OPENSHIFT_GRAPH_COLUMNS } from "./graph-columns";
 import { OPENSHIFT_HELP } from "./help";
 import { OPENSHIFT_LEGEND, OPENSHIFT_WARNING_LEGEND } from "./legend";
-import { buildOpenShiftProviderItems } from "./menu-items";
+import { buildOpenShiftProviderItems, OPENSHIFT_SETUP } from "./menu-items";
 import OpenShiftResourceDialog from "./resource-dialog";
 import { useOpenShift } from "./use-openshift";
 
@@ -89,8 +89,8 @@ export const openShiftModule = providerModule({
     };
   },
   colors: theme => ({ bg: theme.openShiftBg, fg: theme.openShiftFg }),
-  menuItems: menu =>
-    buildOpenShiftProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokenIsSet),
+  setup: OPENSHIFT_SETUP,
+  menuItems: menu => buildOpenShiftProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [openShiftProvider.id]: openshiftDetail, [OPENSHIFT_EVENTS_TAB]: openshiftEventsDetail },
   help: OPENSHIFT_HELP,
   legend: [...OPENSHIFT_LEGEND, OPENSHIFT_WARNING_LEGEND],

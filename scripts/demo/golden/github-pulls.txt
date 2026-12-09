@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                              tab Jenkins · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
+                                                           tab Jenkins · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
 
 
 === shot 2: pulls (200x45) ===
@@ -183,7 +183,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                         tab Jenkins · enter view diff · o open · esc back · ←/→ switch tab · ↑/↓ navigate                         ◀ open  ◀ draft  ✓ merged  ○ closed
+                                                                                                                                                                   ◀ open  ◀ draft  ✓ merged  ○ closed
 
 
 === shot 5: next-file (200x45) ===
@@ -230,7 +230,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                         tab Jenkins · enter view diff · o open · esc back · ←/→ switch tab · ↑/↓ navigate                         ◀ open  ◀ draft  ✓ merged  ○ closed
+                                                                                                                                                                   ◀ open  ◀ draft  ✓ merged  ○ closed
 
 
 === shot 6: back (200x45) ===

@@ -4,8 +4,9 @@
  * WorkflowRun.jobs, Jenkins lists each branch job's last build), so the counts are the real ones.
  */
 import { expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+
 import { join } from "node:path";
+import { removeFolder } from "../../src/testing/remove-folder";
 import { parseDemoOptions } from "./options";
 import { FIXED_NOW } from "./scenario";
 import { buildWorld } from "./world";
@@ -48,6 +49,8 @@ test("each provider asks its server no more than its budget: on a cold start, a 
     if (code !== 0) throw new Error(`network-budget.ts exited with ${code}:\n${err}`);
     expect(JSON.parse(out)).toEqual(BUDGET);
   } finally {
-    rmSync(world.root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(world.root);
   }
-}, 60_000);
+  // As long as the demo's plays (`demo.test.ts`): building the world spawns git about thirty times, slow on Windows with
+  // three other test files beside it, and the child runs four stages.
+}, 120_000);

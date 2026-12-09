@@ -14,8 +14,9 @@ Configure the provider per repository from `:providers`:
 - Enable the provider.
 - **Server**: the SonarQube Server's HTTPS address, without credentials
   (`https://sonar.example.com`).
-- **Token**: the environment variable holding a Sonar user token. Default:
-  `SONAR_TOKEN`. It is sent as a Bearer token.
+- **Token variable**: the environment variable holding a Sonar user token. Default:
+  `SONAR_TOKEN`. It is sent as a Bearer token. Or set **Token from** to
+  `command` and enter one that prints the token. See [Tokens](README.md#tokens).
 - **New project**: a project's exact key, as Sonar shows it on the project's
   page (`2598_shop:web`). A repository can have several (a frontend and a
   backend analysed apart). A project in the list is removed with its row's

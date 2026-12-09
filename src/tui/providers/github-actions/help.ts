@@ -3,13 +3,15 @@
  * requests in the graph, the details and the Dashboard.
  */
 import type { HelpRow } from "../../keybinds";
+import { providerExplanation } from "../../setting-explanations";
+import { GITHUB_SETUP } from "./menu-items";
 
 export const GITHUB_HELP: readonly HelpRow[] = [
   { kind: "section", label: "GitHub" },
   {
     kind: "binding",
     key: "Enabled",
-    desc: "Allow switching to the GitHub view in the graph. Data loads once the token is set and the host is allowed.",
+    desc: `${providerExplanation("GitHub", GITHUB_SETUP.shows)} Data loads once the token is set and the host is allowed.`,
     indent: 1,
   },
   {
@@ -20,8 +22,20 @@ export const GITHUB_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
-    key: "Token",
+    key: "Token from",
+    desc: "Where the token comes from: variable (an environment variable) or command (where personal tokens aren't allowed).",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Token variable",
     desc: "Environment variable holding a GitHub token. Default is GITHUB_TOKEN.",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Command",
+    desc: "With Token from command: what prints the token, like gh auth token. It runs without a shell, once, and again after the server refused the token. The token stays in memory only.",
     indent: 1,
   },
   {

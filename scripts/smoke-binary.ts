@@ -76,11 +76,12 @@ try {
   await waitFor("selector resize recovery", () => stripVTControlCharacters(output).includes("Enter custom path"));
   output = "";
   terminal.write(`${resolve(repository)}\r`);
-  await waitFor("repository re-exec", () =>
-    stripVTControlCharacters(output).includes("Welcome to your git graph visualizer"),
+  // A repository new to codepulse opens the guided setup. Esc keeps the defaults, so the next start opens the graph.
+  await waitFor("repository re-exec (the guided setup)", () =>
+    stripVTControlCharacters(output).includes("New repository"),
   );
   output = "";
-  terminal.write("\r");
+  terminal.write("\x1b");
   await waitFor("repository graph", graphVisible);
   terminal.write("q");
   await waitForExit();

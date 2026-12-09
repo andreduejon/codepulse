@@ -646,7 +646,7 @@ test("footer says which CI provider is fetching, and long labels truncate before
     // Too long for a 100-column footer: the label is cut at the end and every hint stays whole.
     expect(line()).toMatch(/Git fetching · GitH[^·]*… tab GitHub/);
     expect(line()).toContain("↑/↓ navigate");
-    expect(line()).toContain("shift ←/→ switch project");
+    expect(line()).toContain("shift ←/→ switch repository");
     setGithub(null);
     d.actions.setFetching(false);
     await d.flush();
@@ -692,11 +692,11 @@ test("a narrow footer leaves out whole hints, least needed first, instead of cut
         .captureCharFrame()
         .split("\n")
         .find(row => row.includes("navigate")) ?? "";
-    // Every shown hint is whole; switching project and views gives way first.
+    // Every shown hint is whole; switching repository and views gives way first.
     expect(line).toMatch(/↑\/↓ navigate\s*$/);
     expect(line).toContain("esc clear");
     expect(line).toContain("enter details");
-    expect(line).not.toContain("switch project");
+    expect(line).not.toContain("switch repository");
   } finally {
     await d.dispose();
   }

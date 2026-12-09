@@ -1,11 +1,12 @@
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import * as monotonic from "../../core/monotonic";
+import { removeFolder } from "../../testing/remove-folder";
 import { decodeBody, encodeBody } from "./frames";
 import {
   closeProviderCaches,
@@ -25,7 +26,7 @@ afterEach(async () => {
   mock.restore();
   for (const root of roots.splice(0)) {
     closeProviderCaches(root);
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root);
   }
 });
 

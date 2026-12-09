@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeFolder } from "../../testing/remove-folder";
 import { decodeBody, encodeBody } from "../cache/frames";
 import { closeProviderCaches, providerCacheDatabase } from "../cache/sha-sqlite-cache";
 import { mergeById, OpenShiftCache, type OpenShiftCacheEntry } from "./cache";
@@ -10,9 +11,7 @@ const roots: string[] = [];
 
 afterEach(async () => {
   for (const root of roots) closeProviderCaches(root);
-  await Promise.all(
-    roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(path => removeFolder(path)));
 });
 
 function entry(sha: string, name = "build-1"): OpenShiftCacheEntry {

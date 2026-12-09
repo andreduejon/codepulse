@@ -230,6 +230,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                                tab Sonar · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                             tab Sonar · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 

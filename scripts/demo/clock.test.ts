@@ -1,12 +1,13 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeFolder } from "../../src/testing/remove-folder";
 import { FIXED_NOW } from "./scenario";
 
 const here = import.meta.dir;
 const folder = mkdtempSync(join(tmpdir(), "codepulse-demo-clock-"));
-afterAll(() => rmSync(folder, { recursive: true, force: true }));
+afterAll(() => removeFolder(folder));
 
 /** Runs `body` in a Bun with the headless demo's clock preloaded, as `--play` does, and returns what it printed. */
 async function withDemoClock(body: string): Promise<unknown> {

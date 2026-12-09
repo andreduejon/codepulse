@@ -1,11 +1,14 @@
 /**
  * The GitHub service with its lifecycle, without Solid: the app is a plain object, GitHub and the cache are fakes.
  */
+
 import { expect, mock, test } from "bun:test";
+import { fixedTokens } from "../../testing/tokens";
 import { settle } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import type { ProviderFailure } from "../provider-failure";
+import { ProviderAuthError } from "../provider-failure";
 import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
 import { GITHUB_BANNER } from "./banner";
@@ -43,7 +46,7 @@ const job: GitHubJob = {
   runAttempt: 1,
 } as GitHubJob;
 
-function harness() {
+function harness(tokens = fixedTokens()) {
   const app = {
     repoPath: "/repo",
     rows: [{ commit: { hash: SHA, refs: [] } }] as unknown as GraphRow[],
@@ -127,7 +130,7 @@ function harness() {
     config: () => ({ ...DEFAULT_GITHUB_CONFIG, enabled: true }),
     repo: () => REPO,
     parsedRepo: () => REPO,
-    token: () => "token",
+    token: tokens,
     lifecycle: () => lifecycle,
     onDataChange: () => {},
     now: () => clock.now,
@@ -152,6 +155,7 @@ function harness() {
     service,
     lifecycle,
     clock,
+    tokens,
     answer: (next: typeof answer) => {
       answer = next;
     },
@@ -166,6 +170,20 @@ test("a first fetch asks GitHub about the graph's commits, shows their runs and 
   expect(h.app.badges.get(SHA)?.badge).toBe("pass");
   expect(h.app.status.kind).toBe("idle");
   expect(h.saved.get(SHA)?.runs.map(r => r.id)).toEqual([7]);
+});
+
+test("a job log GitHub refuses the token for forgets a command's token, and Reload runs a failed command again", async () => {
+  const h = harness();
+  const refused = new ProviderAuthError(GITHUB_BANNER.tokenExpired);
+  h.api.fetchJobLog.mockImplementation(async () => {
+    throw refused;
+  });
+  await expect(h.service.fetchJobLogForJob(11, { headSha: SHA, status: "in_progress" })).rejects.toBe(refused);
+  expect(h.tokens.refusals).toHaveLength(1);
+  await h.lifecycle.fetchRefresh(undefined, true, false);
+  expect(h.tokens.retries).toHaveLength(0);
+  await h.lifecycle.fetchRefresh(undefined, true, true);
+  expect(h.tokens.retries).toHaveLength(1);
 });
 
 test("an expired token stops automatic requests until a Reload", async () => {

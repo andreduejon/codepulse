@@ -11,7 +11,7 @@ import { type GitHubDetailSource, githubDetail, githubPullsDetail } from "./deta
 import { GITHUB_HELP } from "./help";
 import { GITHUB_LEGEND, PULLS_LEGEND, pullMark, pullWord } from "./legend";
 import { githubJobLogTarget } from "./log-target";
-import { buildGitHubProviderItems } from "./menu-items";
+import { buildGitHubProviderItems, GITHUB_SETUP } from "./menu-items";
 import { pullRequestRefs } from "./pull-refs";
 import { useGitHubCI } from "./use-github-ci";
 
@@ -51,11 +51,12 @@ export const githubModule = providerModule({
     };
   },
   colors: theme => ({ bg: theme.githubActionsBg, fg: theme.githubActionsFg }),
+  setup: GITHUB_SETUP,
   menuItems: menu =>
     buildGitHubProviderItems(
       menu.settings,
       menu.state.remoteUrl(),
-      menu.tokenIsSet(menu.settings.tokenEnvVar) ? "env" : null,
+      menu.tokens,
       undefined,
       menu.update,
       menu.lastRefresh,

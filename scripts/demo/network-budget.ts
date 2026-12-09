@@ -19,6 +19,7 @@ import { createOpenShiftService } from "../../src/core/openshift/service";
 import { DEFAULT_OPENSHIFT_CONFIG } from "../../src/core/openshift/types";
 import { createSonarService } from "../../src/core/sonar/service";
 import { DEFAULT_SONAR_CONFIG } from "../../src/core/sonar/types";
+import { fixedTokens } from "../../src/testing/tokens";
 import { settle, waitFor } from "../../src/testing/wait";
 import { COMMIT_KEY, JENKINS_ROOT, loadDemoState, NAMESPACES, OPENSHIFT_SERVER } from "./scenario";
 import { SONAR_PROJECT, SONAR_SERVER } from "./sonar";
@@ -113,7 +114,7 @@ async function main() {
       api: adapters[provider].api,
       cache: () => disk,
       config: () => configs[provider],
-      token: () => "demo",
+      token: fixedTokens("demo"),
       lifecycle: () => lifecycle,
       onDataChange: () => {},
       repo: () => repo,

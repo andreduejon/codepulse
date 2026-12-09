@@ -230,8 +230,58 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'right wait:"Group by" shot:issues',
         // main's analysis before: Sonar keeps no issues of it.
         'esc click:3447db9 enter right wait:"only for a branch" shot:older',
-        // Sonar's rows come last, before the requirements: down to them.
-        'esc type::providers enter down*40 wait:"New project" click:"New project" type:7_shop:shop-web-multi-branch-pipeline enter wait:"· 7_shop:shop-web" shot:project',
+        // Sonar's rows come last, before the requirements: down to them, and to the project added below the last.
+        'esc type::providers enter down*45 wait:"New project" click:"New project" type:7_shop:shop-web-multi-branch-pipeline enter down*2 wait:"· 7_shop:shop-web" shot:project',
+      ].join("\n"),
+    ],
+  },
+  {
+    name: "token-command",
+    covers:
+      "Token from a command: the Command row (no mark until it ran, then ✗, the program kept when cut, the whole " +
+      "command under the mouse), its program in Requirements, and the provider's banner saying why and what to do",
+    args: [
+      "--size",
+      "120x45",
+      "--play",
+      [
+        // The mouse off the row it changed: its tooltip would cover the row below.
+        'wait:"86 commits" type::providers enter wait:"Token from" click:"[variable]" wait:"Command" hover:"Last refresh"',
+        // A program the demo doesn't have: it runs once entered, and its mark turns to ✗.
+        'click:"Enter command…" type:"codepulse-test-vault read --field=token secret/ci/github" enter',
+        'wait:"--field… " wait:"✗" shot:command',
+        'down*60 wait:"not on PATH" shot:requirements',
+        'esc click:GitHub wait:"No token from" shot:banner',
+      ].join("\n"),
+    ],
+  },
+  {
+    name: "guided-setup",
+    covers:
+      "the guided setup on a repository codepulse doesn't know: the Welcome step (its introduction, Copy from's list), the Repository step " +
+      "(the remote and folder, the group's list of what other repositories use, each noting them), the Theme step (Nord shown under the cursor and picked), the " +
+      "Dashboard step (Enabled and its time window), GitHub's step (turned on: its sign-in, host and data below Enabled), the Preferences " +
+      "step (a switch flipped), the Summary step's changes, and the Menu showing them saved",
+    args: [
+      "--setup",
+      "--size",
+      "100x40",
+      "--play",
+      [
+        'wait:"codepulse shows the builds" shot:welcome',
+        // Copy from opens on its list: the other repositories, one group, so no header.
+        'enter wait:"│ shop-web" shot:copy-from esc esc',
+        'tab wait:"App name" shot:general',
+        // A list opens with ↓.
+        'enter down wait:"│ demo" shot:groups',
+        // Typed, with no suggestion chosen: Enter takes what was typed.
+        'down enter down enter type:Shop enter wait:"esc close"',
+        'tab wait:"Predefined" down down down down enter wait:"enter select" shot:themes',
+        'tab wait:"in one view" shot:dashboard',
+        'tab wait:"next to each commit" enter wait:"Token from" shot:github',
+        'tab tab tab tab tab wait:"Start in" down down enter wait:"[off]" shot:preferences',
+        'tab wait:"Changes" shot:summary',
+        'enter wait:"commits" type::repo enter wait:"Colour theme" shot:menu',
       ].join("\n"),
     ],
   },
@@ -335,6 +385,22 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "dashboard-keys",
+    covers:
+      "shift+tab back from Git to the Dashboard; / filters its events (p, m and q type), Enter applies, Esc clears; " +
+      "a filter matching nothing says so",
+    args: [
+      ...COMPACT,
+      "--play",
+      [
+        'wait:"86 commits" shift+tab wait:"events" shot:shift-tab',
+        '/ type:"github fail" wait:"github fail" shot:typing enter wait:"filter · github" shot:filtered',
+        'esc wait:"58 events" shot:cleared',
+        '/ type:pmq enter wait:"No event matches" shot:nothing',
+      ].join("\n"),
+    ],
+  },
+  {
     name: "dashboard-compact",
     covers: "the Dashboard's compact dialog and s",
     args: [
@@ -349,7 +415,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...WIDE,
       "--play",
-      "m shot:menu right shot:branches right shot:providers down*40 shot:requirements esc ? shot:help esc : type:theme enter shot:theme esc shot:closed",
+      "m shot:menu right shot:branches right shot:providers down*60 shot:requirements esc ? shot:help esc : type:theme enter shot:theme esc shot:closed",
     ],
   },
   {
@@ -372,6 +438,23 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...WIDE,
       "--play",
       'shift+right wait:shop-web shot:shop-web ctrl+f wait:"not fast-forwarded" shot:fast-forward shift+left wait:"86 commits" shot:shop',
+    ],
+  },
+  {
+    name: "snyk-stale-scans",
+    covers:
+      "a scan older than Stale after (set to 1 day, 2 days later): its age in the warning colour in the Snyk view " +
+      "and on the Dashboard, and what it says under the mouse",
+    args: [
+      ...COMPACT,
+      "--colors",
+      "--play",
+      [
+        'click:Snyk wait:"just now" m wait:Menu click:Providers wait:"Cache count" scroll:down*40@"Cache count"',
+        'click:"[7d]" click:"[10d]" click:"[14d]" wait:"[1d]" shot:setting esc',
+        'later:2d click:Git click:Snyk wait:"2d ago" hover:"2d ago" shot:snyk',
+        'click:Dashboard wait:"events" hover:"09:30" shot:dashboard',
+      ].join("\n"),
     ],
   },
   {

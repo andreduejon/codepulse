@@ -16,6 +16,8 @@ export interface SnykToolDependencies {
   env: Record<string, string | undefined>;
   exists?: (path: string) => boolean;
   platform?: NodeJS.Platform;
+  /** False: found where it is looked for, its version command not run (the guided setup's lookup). */
+  runs?: boolean;
 }
 
 const NOT_FOUND: ToolCheck = { found: false, version: null };
@@ -23,6 +25,7 @@ const BROKEN: ToolCheck = { found: false, version: null, broken: true };
 
 /** Runs the version command: found when it ends well, with the version it prints (or the tool's name alone). */
 async function versionOf(tool: SnykTool, command: string[], deps: SnykToolDependencies): Promise<ToolCheck> {
+  if (deps.runs === false) return { found: true, version: null };
   try {
     const result = await deps.run(command);
     if (result.exitCode !== 0) return BROKEN;
@@ -37,7 +40,7 @@ async function versionOf(tool: SnykTool, command: string[], deps: SnykToolDepend
 export async function checkSnykTool(
   tool: SnykTool,
   files: readonly string[],
-  deps: SnykToolDependencies = defaultDependencies(),
+  deps: SnykToolDependencies = defaultSnykToolDependencies(),
 ): Promise<ToolCheck> {
   const onPath = (name: string) => deps.which(name);
   const windows = (deps.platform ?? process.platform) === "win32";
@@ -80,7 +83,7 @@ export async function checkSnykTool(
   }
 }
 
-function defaultDependencies(): SnykToolDependencies {
+export function defaultSnykToolDependencies(): SnykToolDependencies {
   return {
     which: name => Bun.which(name),
     env: process.env,

@@ -13,7 +13,8 @@ Configure the provider per repository from `:providers`:
 - Enable the provider.
 - Set Jenkins username for Basic authentication.
 - Set the environment variable containing an API token. Default:
-  `JENKINS_TOKEN`.
+  `JENKINS_TOKEN`. Or set **Token from** to `command` and enter one that prints
+  the token, such as a password manager's. See [Tokens](README.md#tokens).
 - Add HTTPS job or multibranch pipeline URLs without embedded credentials.
 - Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are queried, and how
@@ -22,7 +23,7 @@ Configure the provider per repository from `:providers`:
   for new ones while the Jenkins view or the Dashboard is shown. Default `2m`.
   Git Auto refresh stays git-only.
 
-Credentials remain in environment variables and are not written to config.
+Credentials are not written to config.
 Jenkins sends the username and token using Basic authentication. Missing
 credentials, login redirects, and HTML login responses are reported as setup or
 authentication errors instead of build failures, for the console log too: a login

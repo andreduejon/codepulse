@@ -25,7 +25,7 @@ bun run demo --help                            # options and steps
 | `--openshift MODE` | both | `default`, `empty`, `off`, or `error:401`, `error:offline`, `error:timeout`, `error:partial`, `error:watch-denied`, `error:events`, `error:no-token` |
 | `--snyk MODE` | both | `default`, `empty`, `off`, or `error:no-token`, `error:partial`, `error:no-cli` |
 | `--sonar MODE` | both | `default`, `empty`, `off`, or `error:401`, `error:offline`, `error:timeout`, `error:no-token` |
-| `--setup` | both | Starts on a repository the config does not know yet: the welcome screen. |
+| `--setup` | both | Starts on a repository the config does not know yet: the guided setup. |
 | `--dirty` | both | shop has uncommitted changes: axios pinned back to a version with an advisory in `package.json`, an edited and a new file. For the uncommitted node and Snyk's **Scan working tree**. |
 | `--live [SECONDS]` | interactive | The world moves on every SECONDS (default 60, up to 86400). See [Phases](#phases). |
 | `--latency MS` | both | Fake server delay in milliseconds, default 150, up to 60000. Raise it to look at loading states. |
@@ -71,6 +71,7 @@ Steps are separated by spaces or new lines. Quote text with spaces: `wait:"full 
 | `shot` / `shot:NAME` | Prints the screen. Without any shot, the play prints the last screen. |
 | `size:WxH` | Resizes, for minimum widths and compact layouts. |
 | `advance` | Moves the world to its next phase. |
+| `later:8d` / `later:3h` / `later:30m` | Moves the clock on at once, without waiting: what an age says days later (a stale Snyk scan). What the app draws next reads the new time. |
 | `click:TEXT` / `click:TEXT#2` / `click:X,Y` | Clicks the middle of the first (or second, up to the 1000th) place the text shows, or a cell (from `0,0`). A `#` inside quotes is part of the text: `click:"CI #812"`. |
 | `dblclick:TEXT` | Double-clicks it: two clicks at once, as `click:` points at it. Two `click:` steps are never one, as each step waits for the screen to settle. |
 | `hover:TEXT` | Moves the mouse over the text. |

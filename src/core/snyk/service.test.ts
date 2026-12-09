@@ -1,6 +1,9 @@
 /** The Snyk service without Solid: the app is a plain object, the scanner and the cache are fakes. */
+
 import { expect, mock, test } from "bun:test";
+import { fixedTokens } from "../../testing/tokens";
 import { type GraphRow, UNCOMMITTED_HASH } from "../git/types";
+import { ProviderAuthError } from "../provider-failure";
 import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
 import { SNYK_BANNER } from "./banner";
@@ -9,7 +12,7 @@ import type { SnykScanResult } from "./types";
 
 const SHA = "c".repeat(40);
 
-function harness(view = "snyk") {
+function harness(view = "snyk", tokens = fixedTokens()) {
   const app = {
     status: { kind: "idle" } as ProviderStatus,
     badges: new Map<string, GraphBadge>(),
@@ -51,8 +54,14 @@ function harness(view = "snyk") {
       suspended: () => false,
       view: () => app.view,
     },
-    config: () => ({ enabled: true, tokenEnvVar: "SNYK_TOKEN", autoScanBranches: [], maxCachedScans: 50 }),
-    hasToken: () => true,
+    config: () => ({
+      enabled: true,
+      tokenEnvVar: "SNYK_TOKEN",
+      autoScanBranches: [],
+      maxCachedScans: 50,
+      staleAfterDays: 7,
+    }),
+    token: tokens,
     scan: scan as unknown as SnykServicePorts["scan"],
     scanWorkingTree: scanWorkingTree as unknown as SnykServicePorts["scanWorkingTree"],
     workingTreeFingerprint: async () => tree.dependencies,
@@ -70,6 +79,7 @@ function harness(view = "snyk") {
     tree,
     service,
     backgroundErrors,
+    tokens,
     finish: (r: SnykScanResult) => finish(r),
     finishTree: (r: SnykScanResult) => finishTree(r),
     fail: (e: Error) => fail(e),
@@ -118,6 +128,18 @@ test("a scan that fails while another view shows keeps its error until that comm
   h.finish(result());
   await again;
   expect(h.backgroundErrors.at(-1)).toBeNull();
+});
+
+test("Snyk refusing the token forgets a command's token, and a scan asked for runs a failed command again", async () => {
+  const h = harness();
+  const scanned = h.service.scanCommit(SHA);
+  // Asked for: a command that gave no token runs again (signed in since).
+  expect(h.tokens.retries).toHaveLength(1);
+  await Promise.resolve();
+  h.fail(new ProviderAuthError(SNYK_BANNER.authFailed));
+  expect(await scanned).toBeNull();
+  expect(h.app.status).toEqual({ kind: "error", message: SNYK_BANNER.authFailed });
+  expect(h.tokens.refusals).toHaveLength(1);
 });
 
 test("a commit that isn't a full hash is refused without scanning", async () => {

@@ -4,6 +4,7 @@
  */
 import type { GitHubAdapters } from "../../core/github/service";
 import type { ProviderCacheRegistry } from "../cache/sha-sqlite-cache";
+import { terminalTokens } from "../system/token";
 import * as api from "./api";
 import { GitHubCache } from "./cache";
 
@@ -19,6 +20,6 @@ export function githubAdapters(cacheRoot?: string, registry?: ProviderCacheRegis
       fetchUpdatedPullRequests: (...args) => api.fetchUpdatedPullRequests(...args),
     },
     cache: maxEntries => new GitHubCache({ root: cacheRoot, maxEntries, registry }),
-    token: envVar => api.getGitHubToken(envVar),
+    token: terminalTokens,
   };
 }

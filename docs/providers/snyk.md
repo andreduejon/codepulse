@@ -10,7 +10,8 @@ conventions.
 ## Requirements
 
 - Snyk CLI available on `PATH`
-- Auth token in `SNYK_TOKEN`, or another configured environment variable
+- Auth token in `SNYK_TOKEN`, another configured environment variable, or from a command (**Token from**, see
+  [Tokens](README.md#tokens)): it is asked for only when a scan runs
 - Supported dependency manifests in the repository
 - For the repository's projects, as Snyk resolves them: Java with Maven (`mvn`, or a committed `mvnw` beside each
   `pom.xml` or in a folder above it, `mvnw.cmd` on Windows) for `pom.xml`, Java with Gradle (`gradle`, or a committed
@@ -121,6 +122,21 @@ shows in the notices under **Vulnerabilities** and **Dependencies**. *Missing
 node_modules folder* says the project needs a lockfile: scans run on a clean
 checkout, so `npm install` would not help. Without a reason, Dependencies falls
 back to *Snyk returned no dependency graph*.
+
+### Stale scans
+
+A scan says what was known when it ran. Snyk publishes new vulnerabilities every
+day, so a scan older than **Stale after** (Menu → Providers → Snyk: `1d`, `3d`,
+`5d`, `7d`, `10d` or `14d`, `7d` by default, `staleAfterDays` in days in the
+settings file) shows its scan time in the warning colour, in the Snyk view and on the
+Dashboard. Its counts keep their colours: what it found is still there, and
+there may be more now. Under the mouse, its date is in the warning colour too,
+and it says that new vulnerabilities may have been published since. **Rescan commit** in its details
+scans it again. Nothing is rescanned on its own.
+
+On the Dashboard, a stale scan of a branch's tip stays however far back its
+window reaches: what that branch has may not be safe today. A stale scan of
+an older commit leaves it with the window, as every event does.
 
 Snyk Open Source only scans supported manifests and lockfiles. Unsupported ecosystems or lockfiles produce no usable project result. Add a lockfile Snyk supports, then scan again.
 

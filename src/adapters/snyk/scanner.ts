@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, join, posix, relative } from "node:path"
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { UNCOMMITTED_HASH } from "../../core/git/types";
 import { monotonicNow } from "../../core/monotonic";
-import { ProviderError } from "../../core/provider-failure";
+import { ProviderAuthError, ProviderError } from "../../core/provider-failure";
 import { SNYK_BANNER } from "../../core/snyk/banner";
 import { normalizeSnykTargetFile, parseSnykDepGraphs } from "../../core/snyk/dep-graph";
 import { snykFailureReason } from "../../core/snyk/failure-reason";
@@ -141,6 +141,12 @@ function outputError(stdout: string, stderr: string | undefined): string {
   return "";
 }
 
+/** Whether Snyk's output says it refused the token: its 401, or its words for it (SNYK-0005 asks for `snyk auth`). */
+export const isSnykAuthFailure = (output: string): boolean =>
+  /authentication failed|requires an authenticated account|\bSNYK-0005\b|"code"\s*:\s*401\b|\b401 unauthori[sz]ed/i.test(
+    output,
+  );
+
 function throwScanFailure(
   stdout: string,
   stderr: string | undefined,
@@ -149,6 +155,8 @@ function throwScanFailure(
 ): never {
   const detail = outputError(stdout, stderr);
   if (detail) addDebugEvent({ source: "Snyk", message: detail, status: "error" });
+  // A refused token (expired, or of another account): the service forgets a command's token, so a rescan asks anew.
+  if (isSnykAuthFailure(`${stdout}\n${stderr ?? ""}`)) throw new ProviderAuthError(SNYK_BANNER.authFailed);
   // Same words as the Dependencies tab, with the supported managers, so the banner says what would work.
   if (exitCode === 3) throw new Error(SNYK_BANNER.noDependencyProject);
   // Every project failed: name them with Snyk's reasons, as a partial scan does.
@@ -684,7 +692,7 @@ export async function scanSnykCommit(
  * uncommitted node's, under its hash.
  */
 export async function scanSnykWorkingTree(
-  options: Pick<SnykScanOptions, "repoPath" | "tokenEnvVar" | "signal">,
+  options: Pick<SnykScanOptions, "repoPath" | "token" | "signal">,
   dependencies: SnykScannerDependencies = {},
 ): Promise<SnykScanResult> {
   const runCommand = dependencies.runCommand ?? runSnykCommand;
@@ -696,11 +704,14 @@ export async function scanSnykWorkingTree(
 
 /** A commit's files scanned, in a worktree of their own that goes again after: the result, not cached. */
 async function scanCommitFiles(
-  options: Pick<SnykScanOptions, "repoPath" | "tokenEnvVar" | "signal">,
+  options: Pick<SnykScanOptions, "repoPath" | "token" | "signal">,
   sha: string,
   dependencies: SnykScannerDependencies,
 ): Promise<SnykScanResult> {
   const runCommand = dependencies.runCommand ?? runSnykCommand;
+  throwIfAborted(options.signal);
+  // Before anything is checked out: a command that gives no token (not signed in) says so at once.
+  const token = options.token ? await options.token() : process.env.SNYK_TOKEN;
   throwIfAborted(options.signal);
   await removeOrphanedScanWorktrees(options.repoPath, runCommand, options.signal);
   throwIfAborted(options.signal);
@@ -722,11 +733,10 @@ async function scanCommitFiles(
     const projects = await discoverSnykDependencyProjects(worktreePath, trackedFiles);
     const unavailable = await prepareDependencyProjects(projects, worktreePath, options, dependencies);
     const unavailableBunReason = [...unavailable.values()].find(project => project.packageManager === "bun")?.reason;
-    const tokenEnvVar = options.tokenEnvVar ?? "SNYK_TOKEN";
     const commandOptions = {
       cwd: worktreePath,
       signal: options.signal,
-      env: { ...process.env, SNYK_TOKEN: process.env[tokenEnvVar] },
+      env: { ...process.env, SNYK_TOKEN: token },
     };
     const scan = await runCommand(["snyk", "test", "--json", "--all-projects", "--dev"], commandOptions);
     throwIfAborted(options.signal);

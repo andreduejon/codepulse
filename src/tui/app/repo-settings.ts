@@ -73,6 +73,11 @@ export function useRepoSettings(opts: {
   actions: AppActions;
   /** Where the settings are kept. */
   port: SettingsPort;
+  /**
+   * While true, a repository's missing settings aren't written as it opens: the first run's guided setup writes them
+   * with its Save, and Esc leaves the repository without settings, so the setup opens again next time.
+   */
+  holdBackfill?: () => boolean;
 }): RepoSettings {
   const { state, actions, themeState, providers } = opts;
   const read = (path: string) => {
@@ -110,7 +115,7 @@ export function useRepoSettings(opts: {
 
   const reload = () => {
     const path = opts.repoPath();
-    opts.port.backfill(path);
+    if (!opts.holdBackfill?.()) opts.port.backfill(path);
     const config = read(path);
     for (const definition of providers.definitions) section(definition)[1](resolvedSettings(definition, config));
     setDashboard(dashboardSettings(config.dashboard));

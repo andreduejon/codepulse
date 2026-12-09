@@ -13,20 +13,10 @@ import type {
   GitHubWorkflowRun,
   GraphQLFetchResult,
 } from "../../core/github/types";
+import { failureOf, ProviderAuthError } from "../../core/provider-failure";
 import { fetchWithRetry as fetchWithRetryPolicy } from "../http";
 
 // ── Remote URL parsing ────────────────────────────────────────────────────
-
-// ── Authentication ────────────────────────────────────────────────────────
-
-/**
- * Read a GitHub Personal Access Token from the environment variable.
- * Returns `null` when the env var is not set or empty.
- */
-export function getGitHubToken(envVarName: string): string | null {
-  const val = process.env[envVarName];
-  return val?.trim() ? val.trim() : null;
-}
 
 // ── HTTP helpers ──────────────────────────────────────────────────────────
 
@@ -638,11 +628,13 @@ export async function fetchJobLog(
     const res = await fetchWithRetry(url, { headers, signal, redirect: "follow" });
     if (!res.ok) {
       debugGitHubHttp(res, "logs", `Logs HTTP ${res.status} for job ${jobId}`);
+      // A refused token says so, as on the runs: the service forgets a command's token.
+      if (res.status === 401) throw new ProviderAuthError(githubHttpBanner(res, "logs"));
       throw new Error(githubHttpBanner(res, "logs"));
     }
     return await res.text();
   } catch (err) {
-    if (signal?.aborted) throw err;
+    if (signal?.aborted || failureOf(err) === "auth") throw err;
     throw new Error(bannerOrFallback(err, GITHUB_BANNER.logFailed, "GitHub"));
   }
 }

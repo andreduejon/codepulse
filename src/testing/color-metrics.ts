@@ -1,6 +1,7 @@
 /**
  * How two colours compare, as the themes' test measures them: WCAG 2's contrast ratio (1 the same colour,
- * 21 black on white) and CIEDE2000, the standard difference between two colours as the eye sees it.
+ * 21 black on white) and CIEDE2000, the standard difference between two colours as the eye sees it. And how a colour
+ * looks with colour blindness, and in OKLCH, where a fix turns a hue or moves a lightness.
  */
 type Rgb = [number, number, number];
 const rgb = (hex: string): Rgb => {
@@ -74,4 +75,66 @@ export const deltaE2000Lab = ([l1, a1, b1]: Rgb, [l2, a2, b2]: Rgb): number => {
   const sh = 1 + 0.015 * cpMean * t;
   const rt = -Math.sin(rad(2 * dTheta)) * rc;
   return Math.sqrt((dL / sl) ** 2 + (dC / sc) ** 2 + (dH / sh) ** 2 + rt * (dC / sc) * (dH / sh));
+};
+
+const unlinear = (c: number) => {
+  const v = Math.min(1, Math.max(0, c));
+  return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
+};
+const hex = (channels: readonly number[]) =>
+  `#${channels.map(channel => unlinear(channel).toString(16).padStart(2, "0")).join("")}`;
+
+/** A kind of colour blindness: red-weak (protan), green-weak (deutan), blue-weak (tritan), each at its fullest. */
+export type ColorBlindness = "protanopia" | "deuteranopia" | "tritanopia";
+export const COLOR_BLINDNESS: readonly ColorBlindness[] = ["protanopia", "deuteranopia", "tritanopia"];
+/** Machado, Oliveira and Fernandes (2009), severity 1, on linear RGB: each row sums to 1, so greys stay. */
+const MACHADO: Record<ColorBlindness, readonly (readonly [number, number, number])[]> = {
+  protanopia: [
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998],
+  ],
+  deuteranopia: [
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.01182, 0.04294, 0.968881],
+  ],
+  tritanopia: [
+    [1.255528, -0.076749, -0.178779],
+    [-0.078411, 0.930809, 0.147602],
+    [0.004733, 0.691367, 0.3039],
+  ],
+};
+/** A colour as someone with this colour blindness sees it. */
+export const simulate = (color: string, kind: ColorBlindness): string => {
+  const lin = rgb(color).map(linear);
+  return hex(MACHADO[kind].map(row => row.reduce((sum, weight, i) => sum + weight * (lin[i] as number), 0)));
+};
+
+/** A colour in OKLCH: lightness 0 to 1, chroma, hue in degrees. */
+export type Oklch = [number, number, number];
+/** Björn Ottosson's OKLab, as lightness, chroma and hue: a hue turned or a lightness moved keeps the rest as seen. */
+export const toOklch = (color: string): Oklch => {
+  const [r, g, b] = rgb(color).map(linear) as Rgb;
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [L, Math.hypot(A, B), (deg(Math.atan2(B, A)) + 360) % 360];
+};
+/** An OKLCH colour as hex, or null when a screen can't show it (outside sRGB). */
+export const fromOklch = ([L, C, h]: Oklch): string | null => {
+  const A = C * Math.cos(rad(h));
+  const B = C * Math.sin(rad(h));
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  const channels = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  return channels.every(c => c >= -1e-4 && c <= 1 + 1e-4) ? hex(channels) : null;
 };

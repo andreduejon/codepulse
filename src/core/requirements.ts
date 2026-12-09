@@ -6,9 +6,9 @@
 
 /** What a check found: the version (or the wrapper) it read, or nothing. */
 export interface ToolCheck {
-  /** On this machine and it runs: its version command ended well. */
+  /** On this machine and it runs: its version command ended well. Looked up only (`locate`): on PATH. */
   found: boolean;
-  /** As the row shows it: `maven 3.9.9`, `mvnw`; null when not found. */
+  /** As the row shows it: `maven 3.9.9`, `mvnw`; null when not found, or found on PATH by `locate`. */
   version: string | null;
   /** Not found, though it is on PATH: its version command failed (the macOS `java` stub without a Java). */
   broken?: boolean;
@@ -19,9 +19,9 @@ export interface Requirement {
   id: string;
   /** The row's name: `Java`, `pnpm`. */
   label: string;
-  /** Its tooltip, one pattern for all: `‹who› needs ‹tool› to ‹verb› ‹what›.` */
+  /** Its tooltip, one pattern for all: `‹who› uses ‹tool› to ‹verb› ‹what›.` */
   neededFor: string;
-  /** Its tooltip when missing, one pattern for all: `Without ‹tool›, ‹what happens›. ‹the fix›.` */
+  /** Its tooltip when missing, under the tool's name, one pattern for all: `‹what happens›. ‹the fix›.` */
   missing: string;
   /**
    * Tools that do the same job (pnpm and npm, for the override hints): one found is enough, so the others missing aren't
@@ -30,6 +30,13 @@ export interface Requirement {
   oneOf?: string;
   /** Looks for it on this machine, and runs it. */
   check: () => Promise<ToolCheck>;
+  /**
+   * Looks for it on this machine without running anything (on PATH, a wrapper committed, JAVA_HOME's Java there): the
+   * guided setup's, which runs nothing before Save. A broken install it can't tell.
+   */
+  locate?: () => Promise<ToolCheck>;
+  /** What the setup's Still needed calls it, when not its label: `the Snyk CLI`. */
+  noun?: string;
 }
 
 /**

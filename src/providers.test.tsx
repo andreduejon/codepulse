@@ -4,7 +4,7 @@
  * command bar, the Menu, the detail tabs, the Dashboard and the cache, and its settings are read, checked and saved.
  */
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CliRenderer } from "@opentui/core";
@@ -18,6 +18,7 @@ import { definedFields, type SettingsSection } from "./core/settings/provider-se
 import { startupProps } from "./main";
 import { terminalPorts } from "./ports";
 import { builtInProviders, modulesOf, providerPlugin } from "./providers";
+import { removeFolder } from "./testing/remove-folder";
 import { testRender } from "./testing/render";
 import { waitFor } from "./testing/wait";
 import { AppContent } from "./tui/app/app-content";
@@ -142,7 +143,7 @@ afterEach(async () => {
 
 async function launch() {
   const root = await mkdtemp(join(tmpdir(), "codepulse-fake-provider-"));
-  cleanup.push(() => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 }));
+  cleanup.push(() => removeFolder(root));
   const repo = join(root, "repo");
   const configPath = join(root, "config.json");
   // Every built-in provider off; the fake one on, with a label of its own and one value its rules refuse.
@@ -361,7 +362,7 @@ test("the root's list takes a module only with the adapters it runs on", () => {
 
 test("startup builds the app from the same list: its module, its settings and its adapters come along", async () => {
   const root = await mkdtemp(join(tmpdir(), "codepulse-fake-startup-"));
-  cleanup.push(() => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 }));
+  cleanup.push(() => removeFolder(root));
   const repo = join(root, "not-a-repository");
   const configPath = join(root, "config.json");
   await writeFile(configPath, JSON.stringify({ repos: { [repo]: { providers: { fake: { enabled: true } } } } }));

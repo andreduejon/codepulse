@@ -6,7 +6,15 @@ import type { JenkinsRun } from "../jenkins/types";
 import { isOpenShiftWarningEvent, openShiftEvents } from "../openshift/events";
 import { warningTarget } from "../openshift/warnings";
 import { snykEvents } from "../snyk/events";
-import { type DashboardEvent, dashboardRows, gitEvents, isDashboardProblem, keepUnchangedRows } from "./events";
+import {
+  type DashboardEvent,
+  dashboardFilterWords,
+  dashboardRows,
+  gitEvents,
+  isDashboardProblem,
+  keepUnchangedRows,
+  matchesDashboardFilter,
+} from "./events";
 
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
 const HOUR = 3_600_000;
@@ -530,5 +538,36 @@ describe("GitHub pull requests", () => {
     });
     expect(events.map(githubPullEventKind)).toEqual(["opened", "opened", "merged", "closed", "opened"]);
     expect(githubPullEventKind({ ...events[0], id: "/repo/shop:github-actions:7" } as DashboardEvent)).toBeNull();
+  });
+});
+
+describe("the Dashboard's filter", () => {
+  const event: DashboardEvent = {
+    id: "/repo/shop:github-actions:7",
+    app: "/repo/shop",
+    source: "github-actions",
+    time: at("2026-03-02T09:20:00Z"),
+    status: "fail",
+    text: "CI #812 failed",
+    branch: "feature/payments",
+    sha: SHA,
+  };
+  const matches = (filter: string) => matchesDashboardFilter(event, dashboardFilterWords(filter), "GitHub");
+
+  test("every word, in any case, in the provider's name, the branch, what happened or the commit", () => {
+    expect(dashboardFilterWords("  GitHub   FAIL ")).toEqual(["github", "fail"]);
+    expect(matches("")).toBe(true);
+    expect(matches("github fail")).toBe(true);
+    expect(matches("PAYMENTS")).toBe(true);
+    expect(matches("#812")).toBe(true);
+    expect(matches(SHA.slice(0, 7))).toBe(true);
+    // One word missing leaves it out.
+    expect(matches("github passed")).toBe(false);
+    expect(matches("jenkins")).toBe(false);
+  });
+
+  test("a word doesn't match across two fields", () => {
+    // "GitHub" then "feature": not the word "hubfeature".
+    expect(matches("hubfeature")).toBe(false);
   });
 });

@@ -1,11 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRoot, createSignal } from "solid-js";
 import { gitCli } from "../src/adapters/git/git-cli";
 import { fastForwardBranches, runGit } from "../src/adapters/git/repo";
 import type { FastForwardResult } from "../src/core/git/log";
+import { removeFolder } from "../src/testing/remove-folder";
 import { createAppState } from "../src/tui/context/state";
 import { useDataLoader } from "../src/tui/hooks/use-data-loader";
 
@@ -17,9 +18,7 @@ const disposers: (() => void)[] = [];
 
 afterEach(async () => {
   for (const dispose of disposers.splice(0)) dispose();
-  await Promise.all(
-    roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(root => removeFolder(root)));
 });
 
 const git = async (cwd: string, ...args: string[]) => {

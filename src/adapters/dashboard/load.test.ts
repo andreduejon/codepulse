@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { githubProvider } from "../../core/github/definition";
@@ -10,6 +10,7 @@ import { snykProvider } from "../../core/snyk/definition";
 import { sonarProvider } from "../../core/sonar/definition";
 import { SONAR_CACHE_VERSION } from "../../core/sonar/merge";
 import type { SonarAnalysis } from "../../core/sonar/types";
+import { removeFolder } from "../../testing/remove-folder";
 import { closeProviderCaches } from "../cache/sha-sqlite-cache";
 import { githubAdapters } from "../github/adapters";
 import { GitHubCache } from "../github/cache";
@@ -36,9 +37,7 @@ const GIT_TIMEOUT = 30_000;
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots) closeProviderCaches(join(root, "cache"));
-  await Promise.all(
-    roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(root => removeFolder(root)));
 });
 
 async function git(cwd: string, ...args: string[]): Promise<string> {

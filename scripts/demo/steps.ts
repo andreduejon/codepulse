@@ -28,7 +28,9 @@ export type Step =
   | { kind: "dblclick"; target: Target }
   | { kind: "hover"; target: Target }
   | { kind: "scroll"; direction: "up" | "down" | "left" | "right"; repeat: number; target: Target | null }
-  | { kind: "sleep"; ms: number };
+  | { kind: "sleep"; ms: number }
+  /** The clock moves on at once (`later:8d`), without waiting: what a scan's or a run's age says after days. */
+  | { kind: "later"; ms: number };
 
 /** A step as written, for messages. */
 export interface ParsedStep {
@@ -195,6 +197,13 @@ function parseStep({ text: source, quotedTo }: StepSource): Step {
       const ms = wholeNumber(value, 0, 600_000);
       if (ms === null) throw new PlayError(`${source}: sleep takes milliseconds up to ten minutes, like sleep:500.`);
       return { kind: "sleep", ms };
+    }
+    case "later": {
+      const match = /^(\d{1,3})([dhm])$/.exec(value);
+      if (!match)
+        throw new PlayError(`${source}: later takes days, hours or minutes, like later:8d, later:3h or later:30m.`);
+      const unit = { d: 86_400_000, h: 3_600_000, m: 60_000 }[match[2] as "d" | "h" | "m"];
+      return { kind: "later", ms: Number(match[1]) * unit };
     }
     default:
       return parseKey(source);

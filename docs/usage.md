@@ -8,6 +8,22 @@ With no path, Codepulse opens the current directory. Use `-h` / `--help` for
 CLI help and `-v` / `--version` to show the version. Press `?` in the app for
 the full shortcut and provider setup reference.
 
+## First run
+
+A repository Codepulse has no settings for opens in the guided setup: a step for
+the repository (its group and app name), the theme, the Dashboard, each provider
+and the preferences, then a Summary of what changes. **Copy from** on its first
+step takes another repository's settings (its theme, preferences and each
+provider's sign-in and server, never its jobs, namespaces or projects). Every
+step can be skipped. Nothing is written, run or fetched before Enter on the
+Summary saves. Esc keeps the defaults instead, so the setup doesn't open again.
+Menu → Repository → Guided setup, or `:setup`, opens it again later.
+
+A provider's token comes from an environment variable or, where personal tokens
+aren't allowed, from a command that prints it (`gh auth token`, `oc whoami
+--show-token`, a password manager's command line). See
+[common provider behavior](providers/README.md).
+
 ## Keyboard shortcuts
 
 ### General
@@ -15,7 +31,8 @@ the full shortcut and provider setup reference.
 | Key | Action |
 |-----|--------|
 | `esc` | Back / clear current mode |
-| `tab` | Cycle provider view |
+| `tab` | Next view |
+| `shift tab` | Previous view |
 | `:` | Open command mode |
 | `/` | Open search mode |
 | `m` | Open menu dialog |
@@ -113,6 +130,7 @@ build's Git ref), else the branch the commit was made on.
 | `o` | Open the run's or build's page in the browser |
 | `p` | Next mode: `most recent`, `problems first`, `problems only` |
 | `r` | Fetch every provider again and read the events |
+| `/` | Filter the events: Enter applies, `esc` cancels, and `esc` again clears the filter |
 
 - While the Dashboard is shown, each provider fetches and auto refreshes as on its own tab. `f` and `:reload` fetch
   every provider. A failed fetch or scan shows in the message box: several share one box, with a line each. A provider
@@ -124,6 +142,10 @@ build's Git ref), else the branch the commit was made on.
   `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`, `sonar`), hides or shows that provider's events:
   they leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.
   The names are `git`, `github`, `jenkins`, `openshift`, `snyk` and `sonar`.
+- `/` (or a click on the `filter` badge before the event count) filters the events: only those with every word of it in
+  their provider, branch, what happened or commit show (`github fail`, `payments`, `bf08113`), in any case. The badge
+  reads `filter · github fail` and the count `17 / 58 events`. Like the provider badges, it goes with any mode. Esc
+  clears it. The graph's search stays as it was.
 - An event's provider in its row shows it in that provider's view on a click, as `s` does: under the mouse it turns
   lighter (a muted one brighter) and says `click to show it in GitHub`. Its branch opens the event's Info tab (the
   commit and its branches) on a click, beside the events or in the dialog, as a branch badge in the graph does, and says
@@ -161,6 +183,7 @@ Theme controls and custom configuration are in the [theme guide](themes.md).
 | `:reload` | Reload repository data from disk |
 | `:repo` | Open menu dialog on Repository tab |
 | `:search` | Switch to search mode |
+| `:setup` | Open the guided setup |
 | `:show <provider>` | Show a provider's events on the dashboard. Without a provider, all of them |
 | `:switch` | Open repository switcher |
 | `:theme` | Open theme dialog |
@@ -181,6 +204,10 @@ once, when the Providers tab is first shown, each in a new folder under codepuls
 the repository, whose own settings would apply (Maven's `.mvn/jvm.config`, a Go toolchain a `go.mod` names). `enter` (or
 a click) on a row checks that tool again, after you installed it or committed a wrapper. Git isn't listed: codepulse checks it at
 startup and doesn't start without Git 2.17 or newer.
+
+The guided setup shows the same tools in each provider's step, under *Requirements*, and lists those missing under
+*Still needed* on its Summary. There they are only looked up (on PATH, a wrapper committed, `JAVA_HOME`'s Java), never
+run, as nothing runs before its Save: a tool on PATH whose version command fails shows ✓ there and `doesn't run` here.
 
 Settings are saved per repository. Menu → Repository → Configuration shows the
 full config path. Click it or press Enter to copy. Windows AppData locations
@@ -221,7 +248,7 @@ Auto fast-forward** (off by default, saved per repository as
 report a branch that stayed behind. Provider request, cache, and diagnostic behavior is described in
 the [provider guide](providers/README.md).
 
-A badge that is cut (a long branch name) or that counts hidden ones (`◂2`, `3▸` beside the projects, `+N` in a graph
+A badge that is cut (a long branch name) or that stands for hidden ones (the arrows `◂` and `▸` beside the projects, `+N` in a graph
 row) shows the rest in a tooltip once the mouse rests on it, and so do a commit's cut subject in the graph, a cut
 search or path term in the command bar, a Dashboard event's cut text or branch, and a cut name in the details (a run,
 job or step, a resource, an event, a pull request's title, a file, a finding or a package). A commit's author shows
@@ -237,7 +264,7 @@ line, muted and after an empty line, names it: `click to open the Info tab`, `cl
 tab's (or provider's) name in the accent and underlined, as the screen it goes to; a badge shown whole says only that.
 The bar's badges say what a click does too: another view (`click to open the GitHub view`), another project of the
 group (`click to switch to shop-web`), a mode (`click to search the commits`, `click to list only the problems`), the
-Dashboard's providers (`click to hide Snyk's events`) and the hidden projects' counts (`click to show the next
+Dashboard's providers (`click to hide Snyk's events`) and the hidden projects' arrows (`click to show the next
 project`). A tooltip holds what the screen has room for above or below what it explains; the rest it counts
 (`and 12 more`). A key, or a click that opens something, closes it; the next thing the mouse moves onto opens one
 again.

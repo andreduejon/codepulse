@@ -2,15 +2,16 @@
 
 import { snykProvider } from "../../../core/snyk/definition";
 import { snykRequirements } from "../../../core/snyk/requirements";
+import { isStaleSnykScan } from "../../../core/snyk/stale-scans";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import type { TabNotice } from "../../app/app-tab-notice";
 import { severityColor } from "../../utils/severity";
 import { providerModule } from "../module";
 import { type SnykDetailSource, snykDependenciesDetail, snykVulnerabilitiesDetail } from "./detail-entry";
-import { snykGraphColumns } from "./graph-columns";
+import { snykGraphColumns, snykScanTimeTip } from "./graph-columns";
 import { SNYK_HELP } from "./help";
 import { SNYK_SEVERITY_LEGEND } from "./legend";
-import { buildSnykProviderItems } from "./menu-items";
+import { buildSnykProviderItems, SNYK_SETUP } from "./menu-items";
 import { snykPartialScanNotice, snykProjectNotice } from "./project-notice";
 import { useSnyk } from "./use-snyk";
 
@@ -45,7 +46,7 @@ export const snykModule = providerModule({
       getCommitData: snyk.getCommitData,
       invalidate: snyk.invalidate,
       detailSource,
-      graphColumns: snykGraphColumns(snyk),
+      graphColumns: snykGraphColumns(snyk, () => settings().staleAfterDays),
       // A scan that failed in another view must not pass silently.
       backgroundError: () => {
         const message = snyk.backgroundError();
@@ -54,19 +55,21 @@ export const snykModule = providerModule({
       tabNotice: (sha, tab) => snykTabNotice(snyk.getCommitData(sha), tab),
       // Its tab shows the event's scan: read it from the cache when the graph holds it not.
       onDashboardSelect: event => void snyk.readCachedScan(event.sha),
+      // A scan older than the setting: its time in the warning colour, as in the Snyk view.
+      staleEventTip: (event, now) =>
+        isStaleSnykScan(event.time, now, settings().staleAfterDays) ? snykScanTimeTip(event.time, true) : null,
     };
   },
   colors: theme => ({ bg: theme.snykBg, fg: theme.snykFg }),
+  setup: SNYK_SETUP,
   menuItems: menu =>
-    buildSnykProviderItems(
-      menu.settings,
-      menu.state.branches,
-      undefined,
-      menu.update,
-      menu.lastRefresh,
-      menu.tokenIsSet,
+    buildSnykProviderItems(menu.settings, menu.state.branches, undefined, menu.update, menu.lastRefresh, menu.tokens),
+  requirements: (files, adapters) =>
+    snykRequirements(
+      files,
+      tool => adapters.checkTool(tool, files),
+      tool => adapters.locateTool(tool, files),
     ),
-  requirements: (files, adapters) => snykRequirements(files, tool => adapters.checkTool(tool, files)),
   detailEntries: { [snykProvider.id]: snykVulnerabilitiesDetail, [DEPENDENCIES_TAB]: snykDependenciesDetail },
   help: SNYK_HELP,
   legend: SNYK_SEVERITY_LEGEND,

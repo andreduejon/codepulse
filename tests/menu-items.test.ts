@@ -7,14 +7,22 @@ import { buildDashboardItems } from "../src/tui/hooks/menu-dashboard-items";
 import {
   isOptionalRepoMetadataValid,
   optionalRepoMetadataValue,
+  preferenceItem,
   relativeAgeLabel,
-  startViewItem,
 } from "../src/tui/hooks/use-menu-items";
 import { buildGitHubProviderItems } from "../src/tui/providers/github-actions/menu-items";
 import { buildJenkinsProviderItems } from "../src/tui/providers/jenkins/menu-items";
 import { buildOpenShiftProviderItems } from "../src/tui/providers/openshift/menu-items";
 import { buildSnykProviderItems } from "../src/tui/providers/snyk/menu-items";
+import {
+  draftPreferenceStore,
+  REPOSITORY_PREFERENCES,
+  type RepositoryPreferences,
+} from "../src/tui/settings/repository-preferences";
 import { BUILT_IN_PROVIDERS } from "./test-helpers";
+
+/** The app's tokens with this provider's set up. */
+const TOKENS_SET = { isSet: () => true, failure: () => null };
 
 describe("buildDashboardItems, turned off", () => {
   it("is on by default; turned off it shows only Enabled, like a provider", () => {
@@ -45,27 +53,53 @@ describe("buildDashboardItems", () => {
   });
 });
 
-describe("startViewItem", () => {
-  it("offers the views that are turned on, and saves the chosen one", () => {
-    const saved: unknown[] = [];
-    const start = startViewItem(
-      ["dashboard", "git", "jenkins"],
-      "jenkins",
-      view => saved.push(view),
-      BUILT_IN_PROVIDERS.displayName,
+describe("preferenceItem", () => {
+  const VIEWS = ["dashboard", "git", "jenkins"].map(id => ({ id, name: BUILT_IN_PROVIDERS.displayName(id as never) }));
+  const startIn = REPOSITORY_PREFERENCES.find(definition => definition.key === "startView");
+  /** Menu → Repository → Start in over these preferences: what it writes, and the preferences after. */
+  const startInItem = (startView: string) => {
+    let preferences = { startView } as RepositoryPreferences;
+    const written: unknown[] = [];
+    const store = draftPreferenceStore(
+      () => preferences,
+      (key, value) => {
+        preferences = { ...preferences, [key]: value };
+      },
     );
-    if (start.kind !== "cycle") throw new Error("expected a cycle item");
-    expect(start.label).toBe("Start in");
-    expect(start.options).toEqual(["Dashboard", "Git", "Jenkins"]);
-    expect(start.get()).toBe("Jenkins");
-    start.set("Dashboard");
-    expect(saved).toEqual(["dashboard"]);
+    if (!startIn) throw new Error("expected Start in");
+    const item = preferenceItem(startIn, store, { themes: [], startViews: VIEWS }, changes => written.push(changes));
+    if (item.kind !== "cycle") throw new Error("expected a cycle item");
+    return { item, written, preferences: () => preferences };
+  };
+
+  it("Start in offers the views that are turned on, and saves the chosen one", () => {
+    const { item, written, preferences } = startInItem("jenkins");
+    expect(item.label).toBe("Start in");
+    expect(item.options).toEqual(["Dashboard", "Git", "Jenkins"]);
+    expect(item.get()).toBe("Jenkins");
+    item.set("Dashboard");
+    expect(preferences().startView).toBe("dashboard");
+    expect(written).toEqual([{ startView: "dashboard" }]);
   });
 
-  it("shows Git when the chosen view's provider is turned off, as codepulse starts there", () => {
-    const start = startViewItem(["dashboard", "git"], "snyk", () => {}, BUILT_IN_PROVIDERS.displayName);
-    if (start.kind !== "cycle") throw new Error("expected a cycle item");
-    expect(start.get()).toBe("Git");
+  it("Start in shows Git when the chosen view's provider is turned off, as codepulse starts there", () => {
+    expect(startInItem("snyk").item.get()).toBe("Git");
+  });
+
+  it("the Menu's preferences are the definitions', in their order, each with its explanation", () => {
+    const labels = REPOSITORY_PREFERENCES.map(definition => definition.label);
+    expect(labels).toEqual([
+      "Colour theme",
+      "Start in",
+      "Page size",
+      "Show all branches",
+      "Auto refresh",
+      "Auto fetch",
+      "Auto fast-forward",
+      "Tooltips",
+      "Tooltip delay",
+    ]);
+    for (const definition of REPOSITORY_PREFERENCES) expect(definition.explanation.length).toBeGreaterThan(0);
   });
 });
 
@@ -80,7 +114,7 @@ describe("buildGitHubProviderItems", () => {
   };
 
   it("shows host info and disabled allow-host toggle for github.com", () => {
-    const items = buildGitHubProviderItems(baseCfg, "https://github.com/owner/repo.git", "env");
+    const items = buildGitHubProviderItems(baseCfg, "https://github.com/owner/repo.git", TOKENS_SET);
     const host = items.find(item => item.kind === "info" && item.label === "Host");
     const allowHost = items.find(item => item.kind === "toggle" && item.label === "Allow host");
 
@@ -95,7 +129,7 @@ describe("buildGitHubProviderItems", () => {
   });
 
   it("shows off + enabled toggle for untrusted enterprise host", () => {
-    const items = buildGitHubProviderItems(baseCfg, "https://ghe.example.com/owner/repo.git", "env");
+    const items = buildGitHubProviderItems(baseCfg, "https://ghe.example.com/owner/repo.git", TOKENS_SET);
     const allowHost = items.find(item => item.kind === "toggle" && item.label === "Allow host");
 
     expect(allowHost?.kind).toBe("toggle");
@@ -109,7 +143,7 @@ describe("buildGitHubProviderItems", () => {
     const items = buildGitHubProviderItems(
       { ...baseCfg, trustedEnterpriseHost: "ghe.example.com" },
       "https://ghe.example.com/owner/repo.git",
-      "env",
+      TOKENS_SET,
     );
     const allowHost = items.find(item => item.kind === "toggle" && item.label === "Allow host");
 
@@ -129,7 +163,7 @@ describe("buildGitHubProviderItems", () => {
     const items = buildGitHubProviderItems(
       baseCfg,
       "https://ghe.example.com/owner/repo.git",
-      "env",
+      TOKENS_SET,
       cfg => {
         capture.changed = cfg;
       },
@@ -157,7 +191,7 @@ describe("buildGitHubProviderItems", () => {
     const items = buildGitHubProviderItems(
       baseCfg,
       "https://github.com/owner/repo.git",
-      "env",
+      TOKENS_SET,
       cfg => {
         changed = cfg;
       },
@@ -242,7 +276,8 @@ describe("buildOpenShiftProviderItems", () => {
     expect(labels.indexOf("Console")).toBe(labels.indexOf("Server") + 1);
     const console = items.find(item => item.kind === "editable" && item.label === "Console");
     if (console?.kind !== "editable") throw new Error("Expected the Console field");
-    expect(console.valid?.()).toBe(true);
+    // Empty is fine: no mark, as nothing is there to check.
+    expect(console.valid?.()).toBeNull();
     expect(console.isDraftValid?.("")).toBe(true);
     expect(console.isDraftValid?.("https://console-openshift-console.apps.example.com")).toBe(true);
     expect(console.isDraftValid?.("http://console.example.com")).toBe(false);
@@ -400,6 +435,7 @@ describe("buildSnykProviderItems", () => {
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: 200,
+      staleAfterDays: 7,
     };
     let changed = cfg;
     let persisted = cfg;
@@ -422,6 +458,31 @@ describe("buildSnykProviderItems", () => {
       expect(changed.maxCachedScans).toBe(limit);
       expect(persisted).toEqual(changed);
     }
+  });
+
+  it("cycles how old a scan may be before its age shows in yellow, and saves it", () => {
+    const cfg: SnykMenuConfig = {
+      enabled: true,
+      tokenEnvVar: "SNYK_TOKEN",
+      autoScanBranches: [],
+      maxCachedScans: 200,
+      staleAfterDays: 7,
+    };
+    let persisted = cfg;
+    const items = buildSnykProviderItems(
+      cfg,
+      () => [],
+      undefined,
+      next => {
+        persisted = next;
+      },
+    );
+    const staleAfter = items.find(item => item.kind === "cycle" && item.label === "Stale after");
+    if (staleAfter?.kind !== "cycle") throw new Error("expected the Stale after row");
+    expect(staleAfter.get()).toBe("7d");
+    expect(staleAfter.options).toEqual(["1d", "3d", "5d", "7d", "10d", "14d"]);
+    staleAfter.set("1d");
+    expect(persisted.staleAfterDays).toBe(1);
   });
 });
 
@@ -471,7 +532,13 @@ describe("provider menu consistency", () => {
     fetchDepth: 20,
     autoRefreshSeconds: 120,
   };
-  const snyk: SnykMenuConfig = { enabled: true, tokenEnvVar: "SNYK_TOKEN", autoScanBranches: [], maxCachedScans: 200 };
+  const snyk: SnykMenuConfig = {
+    enabled: true,
+    tokenEnvVar: "SNYK_TOKEN",
+    autoScanBranches: [],
+    maxCachedScans: 200,
+    staleAfterDays: 7,
+  };
   const editable = (items: ReturnType<typeof buildGitHubProviderItems>, label: string) => {
     const item = items.find(entry => entry.kind === "editable" && entry.label === label);
     if (item?.kind !== "editable") throw new Error(`Missing editable ${label}`);
@@ -482,7 +549,7 @@ describe("provider menu consistency", () => {
     const saved: string[] = [];
     const cases = [
       [
-        buildGitHubProviderItems(github, "https://github.com/o/r.git", "env", c => saved.push(c.tokenEnvVar)),
+        buildGitHubProviderItems(github, "https://github.com/o/r.git", TOKENS_SET, c => saved.push(c.tokenEnvVar)),
         "GITHUB_TOKEN",
       ],
       [buildJenkinsProviderItems(jenkins, c => saved.push(c.tokenEnvVar)), "JENKINS_TOKEN"],
@@ -497,7 +564,7 @@ describe("provider menu consistency", () => {
       ],
     ] as const;
     for (const [items, fallback] of cases) {
-      const token = editable(items, "Token");
+      const token = editable(items, "Token variable");
       expect(token.placeholder).toBe("Enter variable name…");
       expect(token.isDraftValid?.("MY TOKEN")).toBe(false);
       expect(token.isDraftValid?.("MY_TOKEN")).toBe(true);
@@ -551,8 +618,8 @@ test("every text field in Menu → Providers has the same placeholder style: Ent
     item.kind === "editable" ? [[item.label, item.placeholder ?? ""] as const] : [],
   );
   expect(Object.fromEntries(placeholders)).toMatchObject({
-    Server: "Enter server URL…",
-    Console: "Enter console URL…",
+    Server: "Enter server address…",
+    Console: "Enter console address…",
   });
   for (const [, placeholder] of placeholders) if (placeholder) expect(placeholder).toMatch(/^Enter [^.…]+…$/);
 });

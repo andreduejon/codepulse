@@ -38,6 +38,7 @@ export function DialogLayer(
       onFetch: () => void;
       onPull: () => void;
       onOpenCache: () => void;
+      onGuidedSetup: () => void;
       onViewBranch: (branch: string | null) => void;
       onSwitchRepo: () => void;
     };
@@ -82,6 +83,7 @@ export function DialogLayer(
           onPull={props.menu.onPull}
           onOpenDialog={handleOpenDialog}
           onOpenCache={props.menu.onOpenCache}
+          onGuidedSetup={props.menu.onGuidedSetup}
           onViewBranch={props.menu.onViewBranch}
           configInfo={props.configInfo}
           onSwitchRepo={props.menu.onSwitchRepo}

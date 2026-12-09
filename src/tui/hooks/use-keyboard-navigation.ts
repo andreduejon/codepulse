@@ -58,6 +58,8 @@ interface KeyboardNavigationOptions {
   onSwitchGroupRepo?: (direction: 1 | -1) => void;
   /** The dashboard's keys while it shows, instead of the graph's and the details'. */
   onDashboardKey?: (event: KeyEvent) => void;
+  /** The Dashboard's event filter (`/`): Esc clears it once nothing else is open. */
+  dashboardFilter?: { value: Accessor<string>; clear: () => void };
   /** The Dashboard's details: a filter typed in them has the keys while the Dashboard shows. */
   dashboardNavRef?: DetailNavRef;
 }
@@ -115,6 +117,7 @@ export function useKeyboardNavigation(opts: KeyboardNavigationOptions) {
     onSwitchGroupRepo,
     onDashboardKey,
     dashboardNavRef,
+    dashboardFilter,
   } = opts;
 
   // Build shared input exit and applied-search clear helpers.
@@ -152,6 +155,7 @@ export function useKeyboardNavigation(opts: KeyboardNavigationOptions) {
     exitCommandBar,
     onClearAncestry,
     loadData,
+    dashboardFilter,
   });
 
   const handleKey = (e: KeyEvent) => {
@@ -219,7 +223,7 @@ export function useKeyboardNavigation(opts: KeyboardNavigationOptions) {
     // ── Global single-key shortcuts ─────────────────────────────────────────
     if (e.name === "tab") {
       e.preventDefault();
-      actions.cycleProviderView();
+      actions.cycleProviderView(e.shift ? -1 : 1);
       return;
     }
     if (e.name === "q") {

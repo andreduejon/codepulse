@@ -1,19 +1,18 @@
 /** Sonar's cache on SQLite: each analysis's issues kept apart from the analyses, and gone with their commit. */
 import { afterEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SONAR_CACHE_VERSION } from "../../core/sonar/merge";
 import type { SonarAnalysis, SonarIssues } from "../../core/sonar/types";
+import { removeFolder } from "../../testing/remove-folder";
 import { closeProviderCaches } from "../cache/sha-sqlite-cache";
 import { SonarCache } from "./cache";
 
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots) closeProviderCaches(join(root, "cache"));
-  await Promise.all(
-    roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(root => removeFolder(root)));
 });
 
 const sha = (n: number) => String(n).repeat(40);

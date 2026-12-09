@@ -65,13 +65,10 @@ test("a test closes a screen with await setup.dispose(), not renderer.destroy(),
   expect(linesMatching(line => DESTROY.test(line) && !ONLY_DESTROYED.test(line))).toEqual([]);
 });
 
-test("a test removing a folder waits up to 5 s for Windows to let go of it (maxRetries 50, retryDelay 100)", () => {
+test("a test removes a folder with removeFolder, which gives Windows up to 5 s to let go of it", () => {
   // Windows keeps a file locked a moment after the process or database that used it is done; ARM64 took over a second.
-  const short = linesMatching(line => {
-    const retries = /maxRetries:\s*(\d+)/.exec(line);
-    return retries !== null && Number(retries[1]) < 50;
-  });
-  expect(short).toEqual([]);
+  // Bun's rm and rmSync ignore maxRetries and fail at once, so a recursive rm in a test is refused.
+  expect(linesMatching(line => /\b(?:rm|rmSync)\([^)]*\brecursive\b|\bmaxRetries\b/.test(line))).toEqual([]);
 });
 
 test("no test imports another test file: its tests would run again inside the one importing it", () => {

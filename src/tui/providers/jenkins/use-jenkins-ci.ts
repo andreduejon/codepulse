@@ -98,6 +98,8 @@ export function useJenkinsCI(opts: {
         enabled: partial.enabled ?? DEFAULT_JENKINS_CONFIG.enabled,
         username: partial.username ?? "",
         tokenEnvVar: partial.tokenEnvVar ?? DEFAULT_JENKINS_CONFIG.tokenEnvVar,
+        tokenFrom: partial.tokenFrom ?? null,
+        tokenCommand: partial.tokenCommand ?? null,
         fetchDepth: partial.fetchDepth ?? DEFAULT_JENKINS_CONFIG.fetchDepth,
         cacheLimit: partial.cacheLimit ?? DEFAULT_JENKINS_CONFIG.cacheLimit,
         jobs: partial.jobs ?? [],

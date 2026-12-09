@@ -28,6 +28,8 @@ export interface BadgeTip {
   room?: number;
   /** What a click opens, muted below. */
   hint?: string;
+  /** Opens above the badge where that has room. */
+  above?: boolean;
 }
 
 /**
@@ -74,6 +76,7 @@ export function BadgeTooltip(
       height={Math.max(0, layout().lines.length * 2 - 1)}
       notes={layout().notes}
       onResize={props.onResize}
+      above={props.tip?.above}
     >
       <box flexDirection="column" gap={1}>
         <For each={layout().lines}>

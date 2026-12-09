@@ -39,7 +39,7 @@
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                                        tab Git · enter show in Snyk · → details · r refresh · ↑/↓ navigate           ● upgrade  ● override  ● no fix  ! mature exploit
@@ -86,7 +86,7 @@
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                             tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
@@ -133,7 +133,7 @@
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                               tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
@@ -180,7 +180,7 @@
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                               tab Git · enter view log · o open · esc back · ←/→ switch tab · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled
@@ -227,7 +227,7 @@
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                        most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                     Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                             tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  – skipped  ○ cancelled

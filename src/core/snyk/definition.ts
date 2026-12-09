@@ -3,10 +3,12 @@
 import type { ProviderDefinition } from "../provider-set";
 import { DEFAULT_PROVIDER_CACHE_LIMIT, readProviderCacheLimit } from "../provider-settings";
 import { definedFields } from "../settings/provider-section";
+import { readTokenSource } from "../token";
 import { SNYK_BANNER } from "./banner";
 import { snykEvents } from "./events";
 import { SNYK_ID } from "./id";
 import type { SnykAdapters, SnykSettings } from "./service";
+import { DEFAULT_SNYK_STALE_DAYS, SNYK_STALE_DAYS } from "./stale-scans";
 
 const TEXT_MAX_LENGTH = 255;
 
@@ -20,13 +22,15 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
   moreTabs: [{ id: "snyk-deps", label: "Dependencies" }],
   // A scan of the working tree, only when asked: never cached.
   workingTree: true,
-  storedEvents: async (adapters, app) => snykEvents(app, await adapters.storedScans(app)),
+  storedEvents: async (adapters, app, settings) =>
+    snykEvents(app, await adapters.storedScans(app), settings?.staleAfterDays ?? DEFAULT_SNYK_STALE_DAYS),
   settings: {
     defaults: {
       enabled: false,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: DEFAULT_PROVIDER_CACHE_LIMIT,
+      staleAfterDays: DEFAULT_SNYK_STALE_DAYS,
     },
     // In the section's order, so several wrong values warn in that order.
     read: (raw, reader) => {
@@ -34,6 +38,7 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
       const tokenEnvVar = reader.text("tokenEnvVar", raw.tokenEnvVar, TEXT_MAX_LENGTH);
       const branches = reader.list("autoScanBranches", raw.autoScanBranches);
       return definedFields({
+        ...readTokenSource(raw, reader),
         enabled,
         tokenEnvVar,
         autoScanBranches: branches && [
@@ -45,6 +50,7 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
           ),
         ],
         maxCachedScans: readProviderCacheLimit(reader, "maxCachedScans", raw.maxCachedScans),
+        staleAfterDays: reader.oneOf("staleAfterDays", raw.staleAfterDays, SNYK_STALE_DAYS),
       });
     },
   },

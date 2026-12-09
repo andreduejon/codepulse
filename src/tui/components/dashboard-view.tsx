@@ -1,7 +1,7 @@
 import { MouseButton, type MouseEvent } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Match, Show, Switch } from "solid-js";
-import { isDashboardProblem } from "../../core/dashboard/events";
+import { type DashboardEvent, isDashboardProblem } from "../../core/dashboard/events";
 import { HASH_COL_WIDTH } from "../constants";
 import { useProviderModules } from "../context/provider-modules";
 import { branchColumnWidth, cutBranch } from "../dashboard/layout";
@@ -11,13 +11,14 @@ import { getColorForColumn } from "../graph/render";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
+import { clockNow } from "../utils/clock";
 import { formatClock, formatDateTime, formatDayLabel } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { hoverFill } from "../utils/hover-fill";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { uiName } from "../utils/ui-name";
 import { DashboardEventText } from "./dashboard-event-text";
-import { useHoverTip } from "./hover-tip";
+import { type HoverTipContent, useHoverTip } from "./hover-tip";
 
 /** Width of the Time column: `09:05` and its padding. */
 const TIME_COL_WIDTH = 7;
@@ -44,6 +45,8 @@ export function DashboardView(
     onBranchClick?: () => void;
     /** A branch's lane in the open repository's graph, for its badge's color; null without one (the accent). */
     branchLane?: (name: string) => number | null;
+    /** An event too old to trust as it reads (a stale Snyk scan): its time's tooltip. Its time shows in the warning colour. */
+    staleEventTip?: (event: DashboardEvent, now: number) => HoverTipContent | null;
   }>,
 ) {
   const isDoubleClick = doubleClicks();
@@ -77,16 +80,18 @@ export function DashboardView(
     const lane = props.branchLane?.(name) ?? null;
     return lane === null ? t().accent : getColorForColumn(lane, t().graphColors);
   };
-  /** Once per set of rows, not once per row: every row's Branch column (its name as a badge) has this width. */
-  const branchWidth = createMemo(() => branchColumnWidth(d.rows()));
+  /**
+   * Once per set of events, not once per row: every row's Branch column (its name as a badge) has this width. From every
+   * event read, not only those shown, so a filter or a provider's badge never moves the columns.
+   */
+  const branchWidth = createMemo(() => branchColumnWidth(d.allEvents()));
   /**
    * The Provider column: its longest name as a badge (a column each side) or its header, with the padding before it and
    * one more column after, so two columns part it from the event as they part the other columns.
    */
   const providerWidth = createMemo(() => {
     let longest = "Provider".length;
-    for (const row of d.rows())
-      if (row.kind === "event") longest = Math.max(longest, eventSourceName(row.event, modules).length + 2);
+    for (const event of d.allEvents()) longest = Math.max(longest, eventSourceName(event, modules).length + 2);
     return longest + 2;
   });
 
@@ -155,10 +160,12 @@ export function DashboardView(
                 {d.loading()
                   ? "reading events…"
                   : d.totalCount() > 0
-                    ? // Only the mode leaves them out: a badge would hide one more, `p` goes on to most recent.
-                      d.hidden().size === 0 && d.mode() === "problems only"
-                      ? `No problems in the last ${days() === 1 ? "day" : `${days()} days`}. p shows every event.`
-                      : "Every event is hidden. Click a provider's badge to show its events."
+                    ? d.filter()
+                      ? `No event matches "${d.filter()}". Esc clears the filter.`
+                      : // Only the mode leaves them out: a badge would hide one more, `p` goes on to most recent.
+                        d.hidden().size === 0 && d.mode() === "problems only"
+                        ? `No problems in the last ${days() === 1 ? "day" : `${days()} days`}. p shows every event.`
+                        : "Every event is hidden. Click a provider's badge to show its events."
                     : days() === 1
                       ? "Nothing happened in the last day."
                       : `Nothing happened in the last ${days()} days.`}
@@ -224,6 +231,8 @@ export function DashboardView(
                       {eventRow => {
                         const colors = () => providerColors(t(), eventRow().event.source, modules);
                         const name = () => ` ${eventSourceName(eventRow().event, modules)} `;
+                        /** Its time's tooltip when its provider calls it too old to trust (a stale scan). */
+                        const oldTip = () => props.staleEventTip?.(eventRow().event, (props.now ?? clockNow)()) ?? null;
                         return (
                           <>
                             {/* Its tab's badge: in its colour while selected, else a muted word (its text where the badge's is).
@@ -331,9 +340,10 @@ export function DashboardView(
                               {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details give the date to the keyboard. */}
                               <text
                                 wrapMode="none"
-                                fg={muted()}
+                                // A stale scan's time keeps the warning colour on every row, as a problem's mark does.
+                                fg={oldTip() ? t().warning : muted()}
                                 onMouseOver={(event: MouseEvent) =>
-                                  hoverTip(event.target, { text: formatDateTime(eventRow().event.time) })
+                                  hoverTip(event.target, oldTip() ?? { text: formatDateTime(eventRow().event.time) })
                                 }
                                 onMouseOut={() => hoverTip(null)}
                               >

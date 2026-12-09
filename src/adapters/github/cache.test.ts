@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GitHubJob, GitHubWorkflowRun } from "../../core/github/types";
+import { removeFolder } from "../../testing/remove-folder";
 import { closeProviderCaches } from "../cache/sha-sqlite-cache";
 import { GitHubCache, isGitHubCacheEntry } from "./cache";
 
@@ -10,9 +11,7 @@ const roots: string[] = [];
 
 afterEach(async () => {
   for (const root of roots) closeProviderCaches(root);
-  await Promise.all(
-    roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(path => removeFolder(path)));
 });
 
 function run(sha: string, id = 1): GitHubWorkflowRun {

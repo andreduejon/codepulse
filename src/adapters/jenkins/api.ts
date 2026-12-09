@@ -124,11 +124,6 @@ export function jenkinsApiUrl(jobUrl: string, suffix = "api/json"): string {
   return `${normalizeJenkinsJobUrl(jobUrl)}/${suffix.replace(/^\/+/, "")}`;
 }
 
-export function getJenkinsToken(envVar: string): string | null {
-  const token = process.env[envVar];
-  return token && token.length > 0 ? token : null;
-}
-
 export function deriveJenkinsJobLabel(job: JenkinsJobConfig): string {
   if (job.label?.trim()) return job.label.trim();
   const parts = normalizeJenkinsJobUrl(job.url).split("/").filter(Boolean);

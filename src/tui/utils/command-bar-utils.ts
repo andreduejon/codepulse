@@ -15,12 +15,12 @@ export function filterBadgeLabel(label: string, term: string | null): string {
 /**
  * Derive the placeholder text for the command bar input based on the current mode.
  */
-export function commandBarPlaceholder(mode: CommandBarMode): string {
+export function commandBarPlaceholder(mode: CommandBarMode, dashboard = false): string {
   switch (mode) {
     case "command":
       return "Enter command…";
     case "search":
-      return "Search commits…";
+      return dashboard ? "Filter events…" : "Search commits…";
     case "path":
       return "Enter path…";
     default:

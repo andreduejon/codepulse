@@ -20,6 +20,7 @@ import { KeyHint, KeyHintSeparator } from "../key-hint";
 import { DialogFooter, DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 import { type MenuKeyAction, routeMenuKey } from "./menu-keymap";
 import { MenuRow, type MenuRowsView } from "./menu-rows";
+import { middleTruncate } from "./title-utils";
 
 interface MenuDialogProps {
   onClose: () => void;
@@ -34,6 +35,7 @@ interface MenuDialogProps {
   /** Open the project selector to switch repos. */
   onSwitchRepo?: () => void;
   onOpenCache?: () => void;
+  onGuidedSetup?: () => void;
   /** Each provider's settings: its rows in the Providers tab read and change them. */
   providerSettings?: RepoSettings;
   dashboardConfig?: DashboardSettings;
@@ -103,6 +105,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     configInfo: props.configInfo,
     onSwitchRepo: props.onSwitchRepo,
     onOpenCache: props.onOpenCache,
+    onGuidedSetup: props.onGuidedSetup,
     providerSettings: () => props.providerSettings,
     dashboardConfig: () => props.dashboardConfig,
     onDashboardConfigChange: props.onDashboardConfigChange,
@@ -124,7 +127,8 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   /** Returns the visible slice of a copyable value, applying banner offset when selected. */
   const copyableBannerText = (text: string, isSelected: boolean, width = COPYABLE_VISIBLE_WIDTH): string => {
     if (text.length <= width) return text;
-    if (!isSelected) return text; // let the TUI truncate when not selected
+    // Cut in the middle with the app's one `…` (OpenTUI's own cut writes `...`): a path keeps its start and its end.
+    if (!isSelected) return middleTruncate(text, width);
     const off = bannerOffset();
     return text.substring(off, off + width);
   };
@@ -360,7 +364,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     editingIdx,
     editDraft,
     setEditDraft,
-    hoverTip: (target, text) => hoverTip(target, target && text ? { text } : null),
+    hoverTip: (target, text, note) => hoverTip(target, target && text ? { text, hint: note } : null),
   };
 
   return (
@@ -457,7 +461,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
                 return item?.kind === "copyable" && item.onForget ? (
                   <>
                     <KeyHintSeparator />
-                    <KeyHint key="f" desc=" forget" onClick={forgetSelected} />
+                    <KeyHint key="f" desc=" remove" onClick={forgetSelected} />
                   </>
                 ) : null;
               })()}

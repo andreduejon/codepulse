@@ -13,6 +13,7 @@ import type { Requirement } from "../../core/requirements";
 import type { SettingsSection } from "../../core/settings/provider-section";
 import type { TabNotice } from "../app/app-tab-notice";
 import type { RepoSettings } from "../app/repo-settings";
+import type { HoverTipContent } from "../components/hover-tip";
 import type { AppActions, AppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import type { MergePreview } from "../graph/merge-preview";
@@ -22,6 +23,32 @@ import type { GraphColumnWidths } from "./graph-column-widths";
 import type { DetailEntry } from "./shared/detail-entry";
 import type { EventMark, LegendItem } from "./shared/detail-legend";
 import type { JobLogTarget } from "./shared/job-log-dialog";
+import type { TokenChecks } from "./shared/menu-rows";
+
+/**
+ * Its step in the guided setup: which of its Menu rows the step shows, by their label, a section at a time. The step
+ * builds them with `menuItems` on a draft of its settings, so they read and change as the Menu's do.
+ */
+export interface ProviderSetup<Settings extends SettingsSection> {
+  /** What it shows next to each commit (workflow runs, builds): its Enabled says it. */
+  shows: string;
+  /** What it needs before it shows anything (`a username, a token and a job`): its step says it while it is off. */
+  needs?: string;
+  /**
+   * The rows its step shows, a section at a time, what it needs first (signing in, its server, its list), each section's
+   * rows in the Menu's order. A header names its rows' list in the Summary's changes (Jobs). A list's `New …` row names
+   * what is still needed while the list is empty (`a job`), and shows ✗ as the badge does. A label ending in `#` stands for each entry of a list (`Job #` for `Job #1`, `Job #2`…).
+   * `optional`: a list that may stay empty (Snyk's branches), which the Summary doesn't ask for.
+   */
+  sections: readonly { header: string; rows: readonly string[]; optional?: boolean }[];
+  /** What each row is for, by its label: the setup's banner and the Menu's tooltip say it. */
+  explanations: Readonly<Record<string, string>>;
+  /**
+   * What other repositories have for a row, by its label: offered in its list, what this repository's group uses first.
+   * A list's new entry (New job) is offered their entries to pick one at a time: Copy from never takes them.
+   */
+  suggest?: Readonly<Record<string, (other: Partial<Settings>) => string | readonly string[] | undefined>>;
+}
 
 /** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */
 export interface ProviderContext<Adapters, Settings extends SettingsSection> {
@@ -132,6 +159,11 @@ export interface StartedProvider<Instance, DetailSource> {
   tabNotice?: (sha: string, tab: string) => TabNotice | null;
   /** The Dashboard selected one of its events: it can read what the event's tab will show. */
   onDashboardSelect?: (event: DashboardEvent) => void;
+  /**
+   * An event too old to trust as it reads (a stale Snyk scan): what its time says under the mouse, drawn in the warning
+   * colour. Null for one that isn't.
+   */
+  staleEventTip?: (event: DashboardEvent, now: number) => HoverTipContent | null;
 }
 
 /** What its rows in Menu → Providers get. */
@@ -141,8 +173,8 @@ export interface ProviderMenuContext<Settings extends SettingsSection> {
   update: (next: Settings) => void;
   /** When it last fetched or scanned, as its rows show it. */
   lastRefresh: () => string;
-  /** Whether a token variable is set (the system port answers; the menu never reads the environment). */
-  tokenIsSet: (envVar: string) => boolean;
+  /** The app's tokens (the system port's): whether one is set up, and why a command gave none. */
+  tokens: TokenChecks;
   state: AppState;
 }
 
@@ -160,6 +192,8 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   requirements?: (files: readonly string[], adapters: Adapters) => Requirement[];
   /** What its own detail tab and the ones it adds render, by tab. */
   detailEntries: Readonly<Record<string, DetailEntry<DetailSource>>>;
+  /** Its step in the guided setup. */
+  setup?: ProviderSetup<Settings>;
   /** Its section of Help → Providers and of `codepulse --help`: its Menu rows explained, its name first. */
   help?: readonly HelpRow[];
   /** The marks its events show on the Dashboard, explained in the side panel. */

@@ -1,10 +1,11 @@
 /** OpenShift's messages: what its status and banners say. */
 import { banners } from "../banner";
+import { missingTokenText, type TokenSettings } from "../token";
 
 export const OPENSHIFT_BANNER = banners({
   noServer: "OpenShift unavailable. Server URL not configured.",
   noNamespaces: "OpenShift unavailable. No namespaces configured.",
-  missingToken: (envVar: string) => `OpenShift unavailable. Missing ${envVar}.`,
+  missingToken: (settings: TokenSettings, failure?: string | null) => missingTokenText("OpenShift", settings, failure),
   tokenExpired: "OpenShift token expired. Live data unavailable. Reload to retry.",
   unavailable: "OpenShift unavailable.",
   inventoryFailed: "OpenShift inventory failed.",

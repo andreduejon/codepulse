@@ -1,12 +1,14 @@
 /** Snyk's section of Help → Providers and of `codepulse --help`: its Menu rows explained. */
 import type { HelpRow } from "../../keybinds";
+import { providerExplanation } from "../../setting-explanations";
+import { SNYK_SETUP } from "./menu-items";
 
 export const SNYK_HELP: readonly HelpRow[] = [
   { kind: "section", label: "Snyk" },
   {
     kind: "binding",
     key: "Enabled",
-    desc: "Allow switching to the Snyk view and scanning exact commits with Snyk Open Source. Scans need the token.",
+    desc: `${providerExplanation("Snyk", SNYK_SETUP.shows)} Scans need the token.`,
     indent: 1,
   },
   {
@@ -17,14 +19,32 @@ export const SNYK_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
-    key: "Token",
+    key: "Token from",
+    desc: "Where the token comes from: variable (an environment variable) or command (where personal tokens aren't allowed).",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Token variable",
     desc: "Environment variable holding a Snyk API token. Default is SNYK_TOKEN.",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Command",
+    desc: "With Token from command: what prints the token, like a password manager's command. It runs without a shell, once, and again after the server refused the token. The token stays in memory only.",
     indent: 1,
   },
   {
     kind: "binding",
     key: "Cache count",
     desc: "Maximum cached commit scans per repository. Options: 50, 100, 200, 500, 1000. Default 200.",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Stale after",
+    desc: "A scan older than this shows its age in yellow, in the Snyk view and on the Dashboard: new vulnerabilities may have been published since. Options: 1d, 3d, 5d, 7d, 10d, 14d. Default 7d.",
     indent: 1,
   },
   {

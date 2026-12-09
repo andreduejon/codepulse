@@ -40,11 +40,6 @@ const SONAR_HTTP_POLICY = {
 /** How many open issues a branch's tab reads: Sonar's largest page. */
 export const SONAR_ISSUE_LIMIT = 500;
 
-export function getSonarToken(envVar: string): string | null {
-  const token = process.env[envVar];
-  return token && token.length > 0 ? token : null;
-}
-
 /** How many redirects on the server itself are followed (a moved context path, a trailing slash). */
 const MAX_REDIRECTS = 3;
 

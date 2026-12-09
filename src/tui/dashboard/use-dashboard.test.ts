@@ -210,6 +210,34 @@ test("a provider hidden from its badge leaves the list with its events; the coun
   expect([d.state.eventCount(), d.state.totalCount()]).toEqual([3, 3]);
 });
 
+test("a filter lists only the events with each of its words; cleared, all show again", async () => {
+  const run: DashboardEvent = {
+    ...event("/shop", 20),
+    id: "run",
+    source: "jenkins",
+    status: "fail",
+    text: "deploy #4 failed",
+  };
+  const d = dashboard([event("/shop", 5), run, event("/shop", 40)]);
+  d.setActive(true);
+  await settle();
+
+  // Without a provider's name, its id is matched.
+  d.state.setFilter("  JENKINS failed ");
+  expect(d.state.filter()).toBe("JENKINS failed");
+  expect(d.state.rows().flatMap(row => (row.kind === "event" ? [row.event.id] : []))).toEqual(["run"]);
+  expect([d.state.eventCount(), d.state.totalCount()]).toEqual([1, 3]);
+  // The selected event is filtered out: the cursor goes to the newest one shown.
+  expect(d.state.selected()?.id).toBe("run");
+
+  d.state.setFilter("jenkins passed");
+  expect(d.state.eventCount()).toBe(0);
+  expect(d.state.selected()).toBeNull();
+
+  d.state.setFilter("");
+  expect([d.state.eventCount(), d.state.totalCount()]).toEqual([3, 3]);
+});
+
 test("what the providers hold now joins the read events: a running build shows, and the read event wins once it ends", async () => {
   const SHA = "b".repeat(40);
   const finished: DashboardEvent = {

@@ -46,6 +46,8 @@ export default function Badge(
     opens?: boolean;
     /** The mouse came onto the badge (its renderable) or left it (null). */
     onHover?: (target: Renderable | null) => void;
+    /** A muted badge in the foreground that can be clicked (an arrow): its fill lightens under the mouse instead. */
+    lightens?: boolean;
   }>,
 ) {
   const t = useT();
@@ -57,7 +59,8 @@ export default function Badge(
 
   const fill = () => props.color ?? getColorForColumn(props.colorIndex ?? 0, t().graphColors);
   const bgColor = () => {
-    if (props.dimmed) return t().backgroundElementActive;
+    if (props.dimmed)
+      return props.lightens && hot() ? hoverFill(t().backgroundElementActive, t()) : t().backgroundElementActive;
     return props.opens && hot() ? hoverFill(fill(), t()) : fill();
   };
 

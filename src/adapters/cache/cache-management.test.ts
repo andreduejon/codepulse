@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CACHE_INACTIVITY_MS } from "../../core/cache-store";
+import { removeFolder } from "../../testing/remove-folder";
 import {
   cleanupInactiveProviderCaches,
   evictProviderCache,
@@ -56,7 +57,7 @@ async function seed(path: string, repoPath: string, provider: string, accessedAt
 afterEach(async () => {
   for (const path of roots.splice(0)) {
     closeProviderCaches(path);
-    await rm(path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(path);
   }
 });
 

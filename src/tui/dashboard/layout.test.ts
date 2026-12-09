@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
-import type { DashboardRow } from "../../core/dashboard/events";
 import { BRANCH_MAX, branchColumnWidth, cutBranch } from "./layout";
 
-const eventRow = (branch?: string) => ({ kind: "event", event: { branch } }) as DashboardRow;
+const eventRow = (branch?: string) => (branch ? { branch } : {});
 
 test("the Branch column fits the longest branch shown, never less than its header and never more than the cut", () => {
   expect(branchColumnWidth([])).toBe("Branch".length + 1);
