@@ -1,4 +1,4 @@
-import { clockNow } from "./clock";
+import { type ClockTier, clockNow } from "./clock";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -31,7 +31,10 @@ export function formatDateTime(dateStr: string | number): string {
 // Entries are keyed by date string. When the cache exceeds MAX entries,
 // the oldest half is evicted (Map preserves insertion order) to avoid
 // cliff-eviction where the entire cache is lost at once.
-const dateFormatCache = new Map<string, { result: string; cachedAt: number; isStable: boolean; year: number }>();
+const dateFormatCache = new Map<
+  string,
+  { result: string; cachedAt: number; isStable: boolean; year: number; tier: ClockTier }
+>();
 const DATE_CACHE_MAX = 1000;
 // Recent dates (< 7 days) produce relative text ("5m ago") that needs periodic refresh
 const DATE_CACHE_RECENT_TTL = 60_000;
@@ -62,22 +65,27 @@ function evictDateCache(): void {
 export function formatRelativeDate(dateStr: string): string {
   if (!dateStr) return "";
 
-  // Read through the clock, so the age draws again as time passes.
-  const now = clockNow();
-  const year = new Date(now).getFullYear();
   const cached = dateFormatCache.get(dateStr);
   if (cached) {
+    const now = clockNow(cached.tier);
+    const year = new Date(now).getFullYear();
     // Absolute dates only change with the current year (`15. Jun 10:30` → `15. Jun 2026`)
     if (cached.isStable && cached.year === year) return cached.result;
     // Recent (and future) dates need periodic refresh for relative text accuracy, within the same year
     if (!cached.isStable && cached.year === year && now - cached.cachedAt < DATE_CACHE_RECENT_TTL) return cached.result;
   }
 
+  const probeNow = Date.now();
   const date = new Date(dateStr);
-  const diffMs = now - date.getTime();
+  const diffMs = probeNow - date.getTime();
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);
+
+  const tier: ClockTier = diffMs < -60_000 || diffHours < 1 ? "minute" : diffDays < 7 ? "coarse" : "day";
+  // Subscribe only to the clock tier that can actually change this date's formatted string.
+  const now = cached?.tier === tier ? probeNow : clockNow(tier);
+  const year = new Date(now).getFullYear();
 
   let result: string;
   let isStable = false;
@@ -100,7 +108,7 @@ export function formatRelativeDate(dateStr: string): string {
   if (dateFormatCache.size >= DATE_CACHE_MAX) {
     evictDateCache();
   }
-  dateFormatCache.set(dateStr, { result, cachedAt: now, isStable, year });
+  dateFormatCache.set(dateStr, { result, cachedAt: now, isStable, year, tier });
   return result;
 }
 
@@ -111,7 +119,7 @@ const sameDay = (a: Date, b: Date) =>
  * A day as the dashboard's divider names it, day first as every date on screen: `Today · Mon, 2 Mar`,
  * `Yesterday · Sun, 1 Mar`, else `Wed, 11 Feb`, with the year when it is another one.
  */
-export function formatDayLabel(time: number, now: number = clockNow()): string {
+export function formatDayLabel(time: number, now: number = clockNow("day")): string {
   const date = new Date(time);
   const today = new Date(now);
   const year = date.getFullYear() === today.getFullYear() ? "" : ` ${date.getFullYear()}`;

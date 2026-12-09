@@ -5,6 +5,8 @@
  * days, same-year absolute, different-year absolute), and empty string guard.
  */
 import { describe, expect, spyOn, test } from "bun:test";
+import { createEffect, createRoot } from "solid-js";
+import { tickClock } from "../src/tui/utils/clock";
 import {
   formatClock,
   formatDateTime,
@@ -210,4 +212,38 @@ test("a full date (a tooltip's, the details') reads as the graph's columns do, w
   expect(formatDateTime(new Date(2023, 0, 2, 0, 5).toISOString())).toBe("02. Jan 2023 00:05");
   expect(formatDateTime(new Date(2026, 8, 11, 0, 5).getTime())).toBe("11. Sep 2026 00:05");
   expect(formatDateTime("")).toBe("");
+});
+
+test("tiered clock ticks wake recent dates without waking older absolute dates until the day rolls over", () => {
+  let now = new Date(2026, 5, 10, 12, 1, 0).getTime();
+  const clock = spyOn(Date, "now").mockImplementation(() => now);
+  tickClock(); // align internal clock buckets with mocked now
+  const recentDate = new Date(now - 5 * MINUTE).toISOString();
+  const oldDate = new Date(now - 30 * DAY).toISOString();
+  let recentRuns = 0;
+  let oldRuns = 0;
+  let dispose!: () => void;
+  try {
+    createRoot(d => {
+      dispose = d;
+      createEffect(() => {
+        formatRelativeDate(recentDate);
+        recentRuns++;
+      });
+      createEffect(() => {
+        formatRelativeDate(oldDate);
+        oldRuns++;
+      });
+    });
+    expect([recentRuns, oldRuns]).toEqual([1, 1]);
+    now += MINUTE;
+    tickClock();
+    expect([recentRuns, oldRuns]).toEqual([2, 1]);
+    now += DAY;
+    tickClock();
+    expect([recentRuns, oldRuns]).toEqual([3, 2]);
+  } finally {
+    dispose?.();
+    clock.mockRestore();
+  }
 });
