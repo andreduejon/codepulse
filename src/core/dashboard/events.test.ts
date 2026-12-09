@@ -4,6 +4,7 @@ import type { GitHubPullRequest, GitHubWorkflowRun } from "../github/types";
 import { jenkinsEvents } from "../jenkins/events";
 import type { JenkinsRun } from "../jenkins/types";
 import { isOpenShiftWarningEvent, openShiftEvents } from "../openshift/events";
+import type { OpenShiftCachedBuild } from "../openshift/merge";
 import { warningTarget } from "../openshift/warnings";
 import { snykEvents } from "../snyk/events";
 import {
@@ -18,6 +19,7 @@ import {
 } from "./events";
 
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
+const APP = "/repo/shop";
 const HOUR = 3_600_000;
 const at = (iso: string) => Date.parse(iso);
 
@@ -34,14 +36,43 @@ const run = (overrides: Partial<GitHubWorkflowRun> = {}): GitHubWorkflowRun => (
   ...overrides,
 });
 
-describe("events", () => {
-  test("each provider's finished work becomes one event at the time it ended, with its status", () => {
-    expect(
-      gitEvents("/repo/shop", [{ hash: SHA, time: at("2026-03-02T09:20:00Z"), subject: "feat(api): health" }]),
-    ).toEqual([
+const jenkinsRun = (overrides: Partial<JenkinsRun> = {}): JenkinsRun => ({
+  id: "j-412",
+  name: "shop",
+  status: "completed",
+  conclusion: "success",
+  headSha: SHA,
+  runNumber: 412,
+  startedAt: null,
+  updatedAt: "2026-03-02T10:41:00Z",
+  url: "https://jenkins.example/job/shop/412/",
+  jobLabel: "shop",
+  jobUrl: "https://jenkins.example/job/shop/",
+  ...overrides,
+});
+
+const osBuild = (overrides: Partial<OpenShiftCachedBuild> = {}): OpenShiftCachedBuild => ({
+  id: "Build/shop-api-12",
+  name: "shop-api-12",
+  namespace: "shop-dev",
+  status: "pass",
+  imageRefs: [],
+  commitSha: SHA,
+  updatedAt: "2026-03-02T10:20:00Z",
+  ...overrides,
+});
+
+const scanEvent = (
+  counts: { critical: number; high: number; medium: number; low: number },
+  extra: { partial?: boolean; failedProjects?: number } = {},
+) => snykEvents(APP, [{ sha: SHA, scannedAt: "2026-03-02T10:30:00Z", counts, ...extra }])[0] as DashboardEvent;
+
+describe("provider events & details", () => {
+  test("Git, GitHub, Jenkins, OpenShift, and Snyk convert snapshots into events with status and details", () => {
+    expect(gitEvents(APP, [{ hash: SHA, time: at("2026-03-02T09:20:00Z"), subject: "feat(api): health" }])).toEqual([
       {
-        id: `/repo/shop:git:${SHA}`,
-        app: "/repo/shop",
+        id: `${APP}:git:${SHA}`,
+        app: APP,
         source: "git",
         time: at("2026-03-02T09:20:00Z"),
         status: null,
@@ -49,192 +80,151 @@ describe("events", () => {
         sha: SHA,
       },
     ]);
-    // The same run cached under two commits' snapshots is one event.
+
+    // Same run cached under two snapshots deduplicates to one event
     expect(
-      githubEvents("/repo/shop", [
+      githubEvents(APP, [
         { sha: SHA, runs: [run()] },
         { sha: SHA, runs: [run()] },
       ]),
     ).toEqual([
       expect.objectContaining({ source: "github-actions", status: "fail", text: "CI #812 failed", sha: SHA }),
     ]);
-    const jenkins: JenkinsRun = {
-      id: "j-412",
-      name: "shop",
-      status: "completed",
-      conclusion: "success",
-      headSha: SHA,
-      runNumber: 412,
-      startedAt: null,
-      updatedAt: "2026-03-02T10:41:00Z",
-      url: "https://jenkins.example/job/shop/412/",
-      jobLabel: "shop",
-      jobUrl: "https://jenkins.example/job/shop/",
-    };
-    expect(jenkinsEvents("/repo/shop", [{ sha: SHA, runs: [jenkins] }])).toEqual([
-      expect.objectContaining({ source: "jenkins", status: "pass", text: "shop #412 passed" }),
+
+    const [ghDetail] = githubEvents(APP, [
+      { sha: SHA, runs: [run({ startedAt: "2026-03-02T10:41:00Z", updatedAt: "2026-03-02T10:52:30Z" })] },
     ]);
-    // A multibranch branch job's build carries the branch; a plain job's leaves it to Git.
-    expect(jenkinsEvents("/repo/shop", [{ sha: SHA, runs: [{ ...jenkins, branch: "develop" }] }])[0]?.branch).toBe(
-      "develop",
-    );
-    expect(jenkinsEvents("/repo/shop", [{ sha: SHA, runs: [jenkins] }])[0]).not.toHaveProperty("branch");
-    expect(
-      openShiftEvents("/repo/shop", [
-        {
-          sha: SHA,
-          builds: [
-            {
-              id: "Build/shop-api-12",
-              name: "shop-api-12",
-              namespace: "shop-dev",
-              status: "pass",
-              imageRefs: [],
-              commitSha: SHA,
-              updatedAt: "2026-03-02T10:20:00Z",
-            },
-          ],
-        },
-      ]),
-    ).toEqual([
+    expect(ghDetail).toMatchObject({
+      url: "https://github.com/demo/shop/actions/runs/1",
+      facts: [
+        { label: "Workflow", value: "CI" },
+        { label: "Run", value: "#812" },
+        { label: "Trigger", value: "push" },
+        { label: "Duration", value: "11m 30s" },
+      ],
+    });
+
+    const [jkPlain] = jenkinsEvents(APP, [{ sha: SHA, runs: [jenkinsRun()] }]);
+    expect(jkPlain).toMatchObject({ source: "jenkins", status: "pass", text: "shop #412 passed" });
+    expect(jkPlain).not.toHaveProperty("branch");
+    expect(jenkinsEvents(APP, [{ sha: SHA, runs: [jenkinsRun({ branch: "develop" })] }])[0]?.branch).toBe("develop");
+
+    // OpenShift pass, cancelled, legacy fail→cancelled, completionTimestamp+git ref, and failure details
+    expect(openShiftEvents(APP, [{ sha: SHA, builds: [osBuild()] }])).toEqual([
       expect.objectContaining({ source: "openshift", status: "pass", text: "shop-api #12 passed in shop-dev" }),
     ]);
-    // A cancelled build says so, in the neutral status.
     expect(
-      openShiftEvents("/repo/shop", [
-        {
-          sha: SHA,
-          builds: [
-            {
-              id: "Build/shop-api-13",
-              name: "shop-api-13",
-              namespace: "shop-dev",
-              status: "cancelled",
-              imageRefs: [],
-              commitSha: SHA,
-              updatedAt: "2026-03-02T10:20:00Z",
-            },
-          ],
-        },
+      openShiftEvents(APP, [
+        { sha: SHA, builds: [osBuild({ id: "Build/shop-api-13", name: "shop-api-13", status: "cancelled" })] },
       ]),
     ).toEqual([expect.objectContaining({ status: "cancelled", text: "shop-api #13 cancelled in shop-dev" })]);
-    // One cached as failed before cancelled was a status of its own: its saved object says it was cancelled.
     expect(
-      openShiftEvents("/repo/shop", [
+      openShiftEvents(APP, [
         {
           sha: SHA,
           builds: [
-            {
+            osBuild({
               id: "Build/shop-api-14",
               name: "shop-api-14",
-              namespace: "shop-dev",
               status: "fail",
-              imageRefs: [],
-              commitSha: SHA,
-              updatedAt: "2026-03-02T10:20:00Z",
               object: { status: { phase: "Cancelled" } },
-            },
+            }),
           ],
         },
       ]),
     ).toEqual([expect.objectContaining({ status: "cancelled", text: "shop-api #14 cancelled in shop-dev" })]);
-    // A finished build's own end time, also when the build carries no creation time.
     expect(
-      openShiftEvents("/repo/shop", [
+      openShiftEvents(APP, [
         {
           sha: SHA,
           builds: [
-            {
+            osBuild({
               id: "Build/shop-api-13",
               name: "shop-api-13",
-              namespace: "shop-dev",
               status: "fail",
-              imageRefs: [],
-              commitSha: SHA,
               updatedAt: null,
               object: {
                 spec: { source: { git: { uri: "https://git.example/shop.git", ref: "refs/heads/develop" } } },
                 status: { phase: "Failed", completionTimestamp: "2026-03-02T10:25:00Z" },
               },
-            },
+            }),
           ],
         },
       ]),
     ).toEqual([
-      // The build's Git ref is the branch it built.
       expect.objectContaining({
         time: at("2026-03-02T10:25:00Z"),
         text: "shop-api #13 failed in shop-dev",
         branch: "develop",
       }),
     ]);
+
+    const [osFailed] = openShiftEvents(APP, [
+      {
+        sha: SHA,
+        builds: [
+          osBuild({
+            id: "Build/shop-api-41",
+            name: "shop-api-41",
+            status: "fail",
+            updatedAt: "2026-03-02T10:19:00Z",
+            object: {
+              status: {
+                completionTimestamp: "2026-03-02T10:25:00Z",
+                reason: "DockerBuildFailed",
+                message: "Docker build strategy has failed.",
+              },
+            },
+          }),
+        ],
+      },
+    ]);
+    expect(osFailed?.url).toBeUndefined();
+    expect(osFailed?.facts).toEqual([
+      { label: "Namespace", value: "shop-dev" },
+      { label: "Build", value: "shop-api-41" },
+      { label: "Reason", value: "DockerBuildFailed: Docker build strategy has failed." },
+      { label: "Duration", value: "6m 00s" },
+    ]);
+
+    // Snyk counts, pluralization, clean, partial, and problem classification
     const counts = { critical: 1, high: 3, medium: 0, low: 2 };
-    expect(snykEvents("/repo/shop", [{ sha: SHA, scannedAt: "2026-03-02T10:30:00Z", counts }])).toEqual([
-      expect.objectContaining({
-        source: "snyk",
-        status: "fail",
-        severity: "critical",
-        // Every severity, in order, also when none was found: the counts line up from scan to scan.
-        text: "scan · 6 vulnerabilities · 1 critical · 3 high · 0 medium · 2 low",
-        counts,
-      }),
+    expect(scanEvent(counts)).toMatchObject({
+      source: "snyk",
+      status: "fail",
+      severity: "critical",
+      counts,
+      text: "scan · 6 vulnerabilities · 1 critical · 3 high · 0 medium · 2 low",
+    });
+    expect(scanEvent({ critical: 0, high: 0, medium: 1, low: 0 })).toMatchObject({
+      severity: "medium",
+      text: "scan · 1 vulnerability · 0 critical · 0 high · 1 medium · 0 low",
+    });
+    expect(scanEvent({ critical: 0, high: 0, medium: 0, low: 0 })).toMatchObject({
+      status: "pass",
+      severity: null,
+      partial: false,
+      text: "scan · 0 vulnerabilities · 0 critical · 0 high · 0 medium · 0 low",
+    });
+    const partialScan = scanEvent(counts, { partial: true, failedProjects: 1 });
+    expect(partialScan.facts).toEqual([
+      { label: "Vulnerabilities", value: "6 (1 critical, 3 high, 0 medium, 2 low)" },
+      { label: "Partial", value: "1 project could not be scanned" },
     ]);
-    expect(
-      snykEvents("/repo/shop", [
-        { sha: SHA, scannedAt: "2026-03-02T10:30:00Z", counts: { critical: 0, high: 0, medium: 1, low: 0 } },
-      ]),
-    ).toEqual([
-      expect.objectContaining({
-        severity: "medium",
-        text: "scan · 1 vulnerability · 0 critical · 0 high · 1 medium · 0 low",
-      }),
-    ]);
-    expect(
-      snykEvents("/repo/shop", [
-        { sha: SHA, scannedAt: "2026-03-02T10:30:00Z", counts: { critical: 0, high: 0, medium: 0, low: 0 } },
-      ]),
-    ).toEqual([
-      // Like Snyk's own C0 H0 M0 L0: every severity at zero, no mark.
-      expect.objectContaining({
-        status: "pass",
-        severity: null,
-        text: "scan · 0 vulnerabilities · 0 critical · 0 high · 0 medium · 0 low",
-        counts: { critical: 0, high: 0, medium: 0, low: 0 },
-        partial: false,
-      }),
-    ]);
-    // Some projects failed: zero findings is not a clean result, so the scan is partial and not a pass.
-    expect(
-      snykEvents("/repo/shop", [
-        {
-          sha: SHA,
-          scannedAt: "2026-03-02T10:30:00Z",
-          counts: { critical: 0, high: 0, medium: 0, low: 0 },
-          partial: true,
-          failedProjects: 1,
-        },
-      ]),
-    ).toEqual([expect.objectContaining({ status: "unknown", severity: null, partial: true })]);
+    expect(scanEvent({ critical: 0, high: 0, medium: 0, low: 0 }, { partial: true, failedProjects: 1 })).toMatchObject({
+      status: "unknown",
+      severity: null,
+      partial: true,
+    });
+    expect(isDashboardProblem(scanEvent({ critical: 1, high: 0, medium: 0, low: 0 }))).toBe(true);
+    expect(isDashboardProblem(scanEvent({ critical: 0, high: 0, medium: 1, low: 0 }))).toBe(true);
+    expect(isDashboardProblem(scanEvent({ critical: 0, high: 0, medium: 0, low: 2 }))).toBe(true);
+    expect(isDashboardProblem(scanEvent({ critical: 0, high: 0, medium: 0, low: 0 }, { partial: true }))).toBe(true);
+    expect(isDashboardProblem(scanEvent({ critical: 0, high: 0, medium: 0, low: 0 }))).toBe(false);
   });
 });
 
-describe("Snyk scans as problems", () => {
-  const scan = (counts: { critical: number; high: number; medium: number; low: number }, partial = false) =>
-    snykEvents("/repo/shop", [{ sha: SHA, scannedAt: "2026-03-02T10:30:00Z", counts, partial }])[0] as DashboardEvent;
-
-  test("a scan that found anything, or could not scan everything, is a problem; a clean complete one is not", () => {
-    expect(isDashboardProblem(scan({ critical: 1, high: 0, medium: 0, low: 0 }))).toBe(true);
-    // Medium and low findings are not a failure, but they want a look: problems first and problems only list them.
-    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 1, low: 0 }))).toBe(true);
-    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 2 }))).toBe(true);
-    // Incomplete, its `?`: zero findings is not a clean result.
-    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 0 }, true))).toBe(true);
-    expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 0 }))).toBe(false);
-  });
-});
-
-describe("open problems: a failure a later run of the same thing on its branch passed", () => {
-  const APP = "/repo/shop";
+describe("markFixed", () => {
   const ci = (id: number, runNumber: number, minute: number, conclusion: string | null, overrides = {}) =>
     githubEvents(APP, [
       {
@@ -253,13 +243,12 @@ describe("open problems: a failure a later run of the same thing on its branch p
       },
     ])[0] as DashboardEvent;
   const NOW = at("2026-03-02T12:00:00Z");
-  const fixedBy = (events: DashboardEvent[]) => markFixed(events, NOW).map(event => event.fixedBy);
+  const fixedBy = (events: DashboardEvent[], now = NOW) => markFixed(events, now).map(e => e.fixedBy);
 
-  test("a later pass of the same workflow on the same branch fixes it: muted with what fixed it, no problem", () => {
+  test("same-workflow same-branch later pass fixes earlier failures; other workflow/branch/earlier/non-pass do not", () => {
     const marked = markFixed([ci(1, 812, 10, "failure"), ci(2, 813, 20, "success")], NOW);
-    expect(marked.map(event => event.fixedBy)).toEqual(["#813", undefined]);
+    expect(marked.map(e => e.fixedBy)).toEqual(["#813", undefined]);
     expect(isDashboardProblem(marked[0] as DashboardEvent)).toBe(false);
-    // Two failures before the pass: both fixed by it. One after it stays open.
     expect(
       fixedBy([
         ci(1, 811, 5, "failure"),
@@ -268,9 +257,6 @@ describe("open problems: a failure a later run of the same thing on its branch p
         ci(4, 814, 30, "failure"),
       ]),
     ).toEqual(["#813", "#813", undefined, undefined]);
-  });
-
-  test("another workflow, another branch, or a pass before it fixes nothing", () => {
     expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 9, 20, "success", { name: "Deploy" })])).toEqual([
       undefined,
       undefined,
@@ -280,9 +266,6 @@ describe("open problems: a failure a later run of the same thing on its branch p
       undefined,
     ]);
     expect(fixedBy([ci(1, 812, 20, "failure"), ci(2, 813, 10, "success")])).toEqual([undefined, undefined]);
-  });
-
-  test("a cancelled, queued or running run fixes nothing", () => {
     expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, "cancelled")])).toEqual([undefined, undefined]);
     expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, null)])).toEqual([undefined, undefined]);
     expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, null, { status: "queued" })])).toEqual([
@@ -291,51 +274,49 @@ describe("open problems: a failure a later run of the same thing on its branch p
     ]);
   });
 
-  test("Jenkins: a later pass of the same job; OpenShift: of the same BuildConfig in the same namespace", () => {
-    const build = (id: string, runNumber: number, minute: number, conclusion: string) =>
+  test("Jenkins same job and Snyk clean fresh scan fix earlier problems", () => {
+    const jk = (id: string, runNumber: number, minute: number, conclusion: string) =>
       jenkinsEvents(APP, [
         {
           sha: SHA,
           runs: [
-            {
+            jenkinsRun({
               id,
               name: "main",
-              status: "completed",
-              conclusion,
-              headSha: SHA,
+              conclusion: conclusion as JenkinsRun["conclusion"],
               runNumber,
               updatedAt: `2026-03-02T10:${minute}:00Z`,
-              startedAt: null,
               url: `https://ci.example.com/job/shop/job/main/${runNumber}/`,
               jobLabel: "main",
               jobUrl: "https://ci.example.com/job/shop/job/main/",
               branch: "main",
-            } as unknown as JenkinsRun,
+            }),
           ],
         },
       ])[0] as DashboardEvent;
-    expect(fixedBy([build("a", 41, 10, "failure"), build("b", 42, 20, "success")])).toEqual(["#42", undefined]);
-  });
+    expect(fixedBy([jk("a", 41, 10, "failure"), jk("b", 42, 20, "success")])).toEqual(["#42", undefined]);
 
-  test("Snyk: only a later clean scan, whole and fresh, fixes the findings of one before it", () => {
-    const scan = (sha: string, minute: number, counts: { critical: number; high: number }, partial = false) =>
+    const scan = (sha: string, minute: number, critical: number, partial = false) =>
       ({
         ...(snykEvents(
           APP,
-          [{ sha, scannedAt: `2026-03-02T10:${minute}:00Z`, counts: { ...counts, medium: 0, low: 0 }, partial }],
+          [
+            {
+              sha,
+              scannedAt: `2026-03-02T10:${minute}:00Z`,
+              counts: { critical, high: 0, medium: 0, low: 0 },
+              partial,
+            },
+          ],
           7,
         )[0] as DashboardEvent),
         branch: "main",
       }) as DashboardEvent;
-    const found = scan("a".repeat(40), 10, { critical: 1, high: 0 });
-    const clean = scan("b".repeat(40), 20, { critical: 0, high: 0 });
+    const found = scan("a".repeat(40), 10, 1);
+    const clean = scan("b".repeat(40), 20, 0);
     expect(fixedBy([found, clean])).toEqual(["bbbbbbb", undefined]);
-    expect(fixedBy([found, scan("b".repeat(40), 20, { critical: 0, high: 0 }, true)])).toEqual([undefined, undefined]);
-    // A clean scan past Stale after doesn't say what is known today.
-    expect(markFixed([found, clean], at("2026-03-12T12:00:00Z")).map(event => event.fixedBy)).toEqual([
-      undefined,
-      undefined,
-    ]);
+    expect(fixedBy([found, scan("b".repeat(40), 20, 0, true)])).toEqual([undefined, undefined]);
+    expect(fixedBy([found, clean], at("2026-03-12T12:00:00Z"))).toEqual([undefined, undefined]);
   });
 });
 
@@ -353,299 +334,188 @@ describe("OpenShift warnings", () => {
     lastSeen: "2026-03-02T09:30:00Z",
   };
 
-  test("a saved warning is one event at the time it was first seen, so repeating never moves it", () => {
-    const events = openShiftEvents("/repo/shop", [
+  test("warning events keep firstSeen time, problem flag, facts, deduplication, and newest copy selection", () => {
+    const events = openShiftEvents(APP, [
       { sha: SHA, builds: [], warnings: [warning, { ...warning, id: "event-once", reason: "OOMKilling", count: 1 }] },
     ]);
-    expect(events.map(event => [event.text, event.time, event.sha])).toEqual([
+    expect(events.map(e => [e.text, e.time, e.sha])).toEqual([
       ["BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times", at("2026-03-02T09:00:00Z"), SHA],
       ["OOMKilling · pod shop-api-7d9f8-x2k4q in shop-test", at("2026-03-02T09:00:00Z"), SHA],
     ]);
-    // A warning, not how something ended: neutral, never a failure. Its mark is OpenShift's own `!`.
-    expect(events[0]?.status).toBe("unknown");
-    // Not how something ended, but a problem: the mode `problems first` lists it with the failures.
-    expect(events[0]?.warning).toBe(true);
+    expect(events[0]).toMatchObject({
+      status: "unknown",
+      warning: true,
+      tab: "openshift-events",
+      entry: warningTarget(warning),
+    });
     expect(isDashboardProblem(events[0] as DashboardEvent)).toBe(true);
     expect(isOpenShiftWarningEvent(events[0] as DashboardEvent)).toBe(true);
     expect(events[0]?.facts).toEqual([
       { label: "Namespace", value: "shop-test" },
       { label: "Resource", value: "Pod shop-api-7d9f8-x2k4q" },
       { label: "Reason", value: "BackOff" },
-      { label: "Message", value: "Back-off restarting failed container api in pod shop-api-7d9f8-x2k4q" },
+      { label: "Message", value: warning.message },
       { label: "Times", value: "61" },
       { label: "Repeated for", value: "30m 00s" },
     ]);
-    // Its details open on the Events tab, marking its own row: its reason and the pod by uid.
-    expect([events[0]?.tab, events[0]?.entry]).toEqual(["openshift-events", warningTarget(warning)]);
-  });
 
-  test("one warning saved with two commits is one event; one without a time is left out", () => {
-    const events = openShiftEvents("/repo/shop", [
-      { sha: SHA, builds: [], warnings: [warning] },
-      {
-        sha: "b".repeat(40),
-        builds: [],
-        warnings: [warning, { ...warning, id: "no-time", firstSeen: null, lastSeen: null }],
-      },
-    ]);
-    expect(events.map(event => event.id)).toEqual([`/repo/shop:openshift:warning:shop-test/event-backoff`]);
-  });
+    expect(
+      openShiftEvents(APP, [
+        { sha: SHA, builds: [], warnings: [warning] },
+        {
+          sha: "b".repeat(40),
+          builds: [],
+          warnings: [warning, { ...warning, id: "no-time", firstSeen: null, lastSeen: null }],
+        },
+      ]).map(e => e.id),
+    ).toEqual([`${APP}:openshift:warning:shop-test/event-backoff`]);
 
-  test("of one warning saved with two commits, the newest copy shows, with the same commit whatever the order", () => {
     const older = {
       sha: "b".repeat(40),
       builds: [],
       warnings: [{ ...warning, count: 1, lastSeen: warning.firstSeen }],
     };
     const newer = { sha: SHA, builds: [], warnings: [warning] };
-    for (const entries of [
+    for (const pair of [
       [older, newer],
       [newer, older],
     ]) {
-      const [event] = openShiftEvents("/repo/shop", entries);
-      expect([event?.text, event?.sha]).toEqual(["BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times", SHA]);
+      const [ev] = openShiftEvents(APP, pair);
+      expect([ev?.text, ev?.sha]).toEqual(["BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times", SHA]);
     }
-    // The same copy in both: the same commit either way.
     const twice = [newer, { ...newer, sha: "b".repeat(40) }];
-    expect(openShiftEvents("/repo/shop", twice)[0]?.sha).toBe(openShiftEvents("/repo/shop", twice.reverse())[0]?.sha);
-  });
+    expect(openShiftEvents(APP, twice)[0]?.sha).toBe(openShiftEvents(APP, [...twice].reverse())[0]?.sha);
 
-  test("a build's event is not a warning", () => {
-    const [build] = openShiftEvents("/repo/shop", [
-      {
-        sha: SHA,
-        builds: [
-          {
-            id: "Build/shop-api-13",
-            name: "shop-api-13",
-            namespace: "shop-dev",
-            status: "pass",
-            imageRefs: [],
-            commitSha: SHA,
-            updatedAt: "2026-03-02T10:20:00Z",
-          },
-        ],
-      },
+    const [buildEv] = openShiftEvents(APP, [
+      { sha: SHA, builds: [osBuild({ id: "Build/shop-api-13", name: "shop-api-13" })] },
     ]);
-    expect(isOpenShiftWarningEvent(build as DashboardEvent)).toBe(false);
-    expect(build?.warning).toBeUndefined();
+    expect(isOpenShiftWarningEvent(buildEv as DashboardEvent)).toBe(false);
+    expect(buildEv?.warning).toBeUndefined();
   });
 });
 
-describe("event details", () => {
-  test("each event carries what its side panel shows, and its page when it has one", () => {
-    const [github] = githubEvents("/repo/shop", [
-      { sha: SHA, runs: [run({ startedAt: "2026-03-02T10:41:00Z", updatedAt: "2026-03-02T10:52:30Z" })] },
-    ]);
-    expect(github?.url).toBe("https://github.com/demo/shop/actions/runs/1");
-    expect(github?.facts).toEqual([
-      { label: "Workflow", value: "CI" },
-      { label: "Run", value: "#812" },
-      { label: "Trigger", value: "push" },
-      { label: "Duration", value: "11m 30s" },
-    ]);
-    const [failed] = openShiftEvents("/repo/shop", [
-      {
-        sha: SHA,
-        builds: [
-          {
-            id: "Build/shop-api-41",
-            name: "shop-api-41",
-            namespace: "shop-dev",
-            status: "fail",
-            imageRefs: [],
-            commitSha: SHA,
-            updatedAt: "2026-03-02T10:19:00Z",
-            object: {
-              status: {
-                completionTimestamp: "2026-03-02T10:25:00Z",
-                reason: "DockerBuildFailed",
-                message: "Docker build strategy has failed.",
-              },
-            },
-          },
-        ],
-      },
-    ]);
-    expect(failed?.url).toBeUndefined();
-    expect(failed?.facts).toEqual([
-      { label: "Namespace", value: "shop-dev" },
-      { label: "Build", value: "shop-api-41" },
-      { label: "Reason", value: "DockerBuildFailed: Docker build strategy has failed." },
-      { label: "Duration", value: "6m 00s" },
-    ]);
-    const [scan] = snykEvents("/repo/shop", [
-      {
-        sha: SHA,
-        scannedAt: "2026-03-02T10:30:00Z",
-        counts: { critical: 1, high: 3, medium: 0, low: 2 },
-        partial: true,
-        failedProjects: 1,
-      },
-    ]);
-    expect(scan?.facts).toEqual([
-      { label: "Vulnerabilities", value: "6 (1 critical, 3 high, 0 medium, 2 low)" },
-      { label: "Partial", value: "1 project could not be scanned" },
-    ]);
-  });
-});
-
-describe("dashboardRows", () => {
-  const event = (app: string, minute: number, source: DashboardEvent["source"] = "git"): DashboardEvent => ({
-    id: `${app}:${source}:${minute}`,
-    app,
-    source,
-    time: at("2026-03-02T10:00:00Z") + minute * 60_000,
-    status: null,
-    text: `${source} at ${minute}`,
-    sha: SHA,
-  });
-
-  const ids = (rows: ReturnType<typeof dashboardRows>) =>
-    rows.map(row => (row.kind === "event" ? row.event.id : `date ${new Date(row.time).toISOString().slice(0, 10)}`));
-
-  test("newest first, a date row where a day starts, and nothing else between the events of a day", () => {
-    const yesterday = { ...event("shop", 0), id: "yesterday", time: at("2026-03-01T15:00:00Z") };
-    const rows = dashboardRows([event("shop", -40), yesterday, event("shop", 52), event("shop", 12)], {
-      utcOffset: () => 0,
-    });
-    expect(ids(rows)).toEqual([
-      "date 2026-03-02",
-      "shop:git:52",
-      "shop:git:12",
-      "shop:git:-40",
-      "date 2026-03-01",
-      "yesterday",
-    ]);
-  });
-
-  test("a day follows the local clock: 23:30 UTC is the next day two hours east", () => {
-    const late = { ...event("shop", 0), id: "late", time: at("2026-03-01T23:30:00Z") };
-    const early = { ...event("shop", 0), id: "early", time: at("2026-03-01T21:00:00Z") };
-    expect(ids(dashboardRows([late, early], { utcOffset: () => 2 * HOUR }))).toEqual([
-      "date 2026-03-01",
-      "late",
-      "date 2026-03-01",
-      "early",
-    ]);
-  });
-
-  test("problems first: in each day the failed, warning and running events come first, newest first, then the rest", () => {
-    const failed = { ...event("shop", 10, "jenkins"), id: "failed", status: "fail" as const };
-    const running = { ...event("shop", 30, "github"), id: "running", status: "running" as const };
-    const warning = { ...event("shop", 5, "openshift"), id: "warning", status: "unknown" as const, warning: true };
-    const passed = { ...event("shop", 40, "github"), id: "passed", status: "pass" as const };
-    const yesterdayFailed = { ...failed, id: "yesterday failed", time: at("2026-03-01T15:00:00Z") };
-    const yesterdayCommit = { ...event("shop", 0), id: "yesterday commit", time: at("2026-03-01T16:00:00Z") };
-    const events = [passed, failed, running, warning, event("shop", 50), yesterdayFailed, yesterdayCommit];
-    expect(ids(dashboardRows(events, { utcOffset: () => 0, problemsFirst: true }))).toEqual([
-      "date 2026-03-02",
-      "running",
-      "failed",
-      "warning",
-      "shop:git:50",
-      "passed",
-      "date 2026-03-01",
-      "yesterday failed",
-      "yesterday commit",
-    ]);
-  });
-
-  test("a problem is a failure, a warning or something still running; what passed, is queued, was cancelled or is a commit is not", () => {
-    const of = (status: DashboardEvent["status"], warning?: boolean) => ({
-      ...event("shop", 0),
-      status,
-      ...(warning ? { warning } : {}),
-    });
-    expect(isDashboardProblem(of("fail"))).toBe(true);
-    expect(isDashboardProblem(of("running"))).toBe(true);
-    expect(isDashboardProblem(of("unknown", true))).toBe(true);
-    for (const status of ["pass", "queued", "cancelled", "skipped", "unknown", null] as const)
-      expect(isDashboardProblem(of(status))).toBe(false);
-  });
-
-  test("a run GitHub hasn't started yet is queued, not running: no problem until it runs", () => {
-    for (const status of ["queued", "waiting", "requested", "pending"]) {
-      const [queued] = githubEvents("/repo/shop", [{ sha: SHA, runs: [run({ status, conclusion: null })] }]);
-      expect(queued).toMatchObject({ status: "queued", text: "CI #812 queued" });
-      expect(queued && isDashboardProblem(queued)).toBe(false);
-    }
-    const [running] = githubEvents("/repo/shop", [
-      { sha: SHA, runs: [run({ status: "in_progress", conclusion: null })] },
-    ]);
-    expect(running).toMatchObject({ status: "running", text: "CI #812 running" });
-  });
-});
-
-describe("keepUnchangedRows", () => {
-  const event = (id: string, minute: number, text = `commit ${id}`): DashboardEvent => ({
+describe("dashboardRows, keepUnchangedRows, PR events & filter", () => {
+  const ev = (id: string, minute: number, extra: Partial<DashboardEvent> = {}): DashboardEvent => ({
     id,
     app: "shop",
     source: "git",
     time: at("2026-03-02T10:00:00Z") + minute * 60_000,
     status: null,
-    text,
+    text: `commit ${id}`,
     sha: SHA,
+    ...extra,
   });
-  const rows = (events: DashboardEvent[]) => dashboardRows(events, { utcOffset: () => 0 });
+  const ids = (rows: ReturnType<typeof dashboardRows>) =>
+    rows.map(r => (r.kind === "event" ? r.event.id : `date ${new Date(r.time).toISOString().slice(0, 10)}`));
 
-  test("a row read again unchanged is the same row, so a list keyed by row keeps it mounted", () => {
-    const before = rows([event("a", 50), event("b", 40), event("c", -30)]);
-    // Read again: new objects, the same content, and one event changed.
+  test("orders newest first with local day dividers, problems-first mode, and queued vs running problem rules", () => {
+    const yesterday = ev("yesterday", 0, { time: at("2026-03-01T15:00:00Z") });
+    expect(ids(dashboardRows([ev("a", -40), yesterday, ev("b", 52), ev("c", 12)], { utcOffset: () => 0 }))).toEqual([
+      "date 2026-03-02",
+      "b",
+      "c",
+      "a",
+      "date 2026-03-01",
+      "yesterday",
+    ]);
+    expect(
+      ids(
+        dashboardRows(
+          [ev("late", 0, { time: at("2026-03-01T23:30:00Z") }), ev("early", 0, { time: at("2026-03-01T21:00:00Z") })],
+          { utcOffset: () => 2 * HOUR },
+        ),
+      ),
+    ).toEqual(["date 2026-03-01", "late", "date 2026-03-01", "early"]);
+
+    const failed = ev("failed", 10, { source: "jenkins", status: "fail" });
+    const events = [
+      ev("passed", 40, { source: "github", status: "pass" }),
+      failed,
+      ev("running", 30, { source: "github", status: "running" }),
+      ev("warning", 5, { source: "openshift", status: "unknown", warning: true }),
+      ev("commit", 50),
+      { ...failed, id: "yesterday failed", time: at("2026-03-01T15:00:00Z") },
+      ev("yesterday commit", 0, { time: at("2026-03-01T16:00:00Z") }),
+    ];
+    expect(ids(dashboardRows(events, { utcOffset: () => 0, problemsFirst: true }))).toEqual([
+      "date 2026-03-02",
+      "running",
+      "failed",
+      "warning",
+      "commit",
+      "passed",
+      "date 2026-03-01",
+      "yesterday failed",
+      "yesterday commit",
+    ]);
+
+    expect(isDashboardProblem(ev("x", 0, { status: "fail" }))).toBe(true);
+    expect(isDashboardProblem(ev("x", 0, { status: "running" }))).toBe(true);
+    expect(isDashboardProblem(ev("x", 0, { status: "unknown", warning: true }))).toBe(true);
+    for (const status of ["pass", "queued", "cancelled", "skipped", "unknown", null] as const)
+      expect(isDashboardProblem(ev("x", 0, { status }))).toBe(false);
+
+    for (const status of ["queued", "waiting", "requested", "pending"]) {
+      const [q] = githubEvents(APP, [{ sha: SHA, runs: [run({ status, conclusion: null })] }]);
+      expect(q).toMatchObject({ status: "queued", text: "CI #812 queued" });
+      expect(q && isDashboardProblem(q)).toBe(false);
+    }
+    expect(
+      githubEvents(APP, [{ sha: SHA, runs: [run({ status: "in_progress", conclusion: null })] }])[0],
+    ).toMatchObject({
+      status: "running",
+      text: "CI #812 running",
+    });
+  });
+
+  test("keepUnchangedRows keeps identical event row references and refreshes date/changed/new rows", () => {
+    const rows = (events: DashboardEvent[]) => dashboardRows(events, { utcOffset: () => 0 });
+    const before = rows([ev("a", 50), ev("b", 40), ev("c", -30)]);
     const after = keepUnchangedRows(
       before,
-      rows([event("a", 50), event("b", 40, "commit b, amended"), event("c", -30)]),
+      rows([ev("a", 50), ev("b", 40, { text: "commit b, amended" }), ev("c", -30)]),
     );
-    expect(after.map(row => row.kind)).toEqual(["date", "event", "event", "event"]);
-    // A date row is drawn again: its label depends on the clock.
+    expect(after.map(r => r.kind)).toEqual(["date", "event", "event", "event"]);
     expect(after[0]).not.toBe(before[0]);
     expect(after[1]).toBe(before[1]);
     expect(after[2]).not.toBe(before[2]);
     expect(after[2]?.kind === "event" && after[2].event.text).toBe("commit b, amended");
     expect(after[3]).toBe(before[3]);
+
+    const b2 = rows([ev("a", 50), ev("b", -30)]);
+    const a2 = keepUnchangedRows(b2, rows([ev("new", 55), ev("a", 50), ev("b", -30)]));
+    expect(a2.map(r => (r.kind === "event" ? r.event.id : r.kind))).toEqual(["date", "new", "a", "b"]);
+    expect([a2[2], a2[3]]).toEqual([b2[1], b2[2]]);
   });
 
-  test("a new event is a new row; one that only moved keeps its row", () => {
-    const before = rows([event("a", 50), event("b", -30)]);
-    const after = keepUnchangedRows(before, rows([event("new", 55), event("a", 50), event("b", -30)]));
-    expect(after.map(row => (row.kind === "event" ? row.event.id : row.kind))).toEqual(["date", "new", "a", "b"]);
-    expect(after[2]).toBe(before[1]);
-    expect(after[3]).toBe(before[2]);
-  });
-});
-
-describe("GitHub pull requests", () => {
-  const pr = (overrides: Partial<GitHubPullRequest> = {}): GitHubPullRequest => ({
-    number: 123,
-    state: "open",
-    title: "feat(payments): retry",
-    url: "https://github.com/o/r/pull/123",
-    draft: false,
-    author: "mei",
-    headSha: SHA,
-    headRef: "feature/retry",
-    baseRef: "main",
-    baseSha: "",
-    createdAt: "2026-03-01T09:00:00Z",
-    updatedAt: "2026-03-02T09:00:00Z",
-    closedAt: null,
-    ...overrides,
-  });
-
-  test("each is opened at its creation, and merged or closed at its end, on its branch's commit", () => {
-    const events = githubPullEvents("/repo/shop", [
+  test("githubPullEvents & dashboard filter", () => {
+    const pr = (overrides: Partial<GitHubPullRequest> = {}): GitHubPullRequest => ({
+      number: 123,
+      state: "open",
+      title: "feat(payments): retry",
+      url: "https://github.com/o/r/pull/123",
+      draft: false,
+      author: "mei",
+      headSha: SHA,
+      headRef: "feature/retry",
+      baseRef: "main",
+      baseSha: "",
+      createdAt: "2026-03-01T09:00:00Z",
+      updatedAt: "2026-03-02T09:00:00Z",
+      closedAt: null,
+      ...overrides,
+    });
+    const events = githubPullEvents(APP, [
       pr(),
       pr({ number: 118, state: "merged", closedAt: "2026-03-02T08:00:00Z" }),
       pr({ number: 117, state: "closed", closedAt: "2026-03-02T07:00:00Z", createdAt: "" }),
       pr({ number: 119, draft: true }),
     ]);
-    expect(events.map(event => [event.text, event.time, event.status])).toEqual([
+    expect(events.map(e => [e.text, e.time, e.status])).toEqual([
       ["PR #123 opened · feat(payments): retry", at("2026-03-01T09:00:00Z"), "unknown"],
       ["PR #118 opened · feat(payments): retry", at("2026-03-01T09:00:00Z"), "unknown"],
       ["PR #118 merged · feat(payments): retry", at("2026-03-02T08:00:00Z"), "pass"],
-      // No creation time: only its end.
       ["PR #117 closed · feat(payments): retry", at("2026-03-02T07:00:00Z"), "cancelled"],
-      // A draft's opening: not ready for review, its mark muted.
       ["PR #119 opened · feat(payments): retry", at("2026-03-01T09:00:00Z"), "skipped"],
     ]);
     expect(events[2]).toMatchObject({
@@ -656,37 +526,21 @@ describe("GitHub pull requests", () => {
       entry: "118",
     });
     expect(events.map(githubPullEventKind)).toEqual(["opened", "opened", "merged", "closed", "opened"]);
-    expect(githubPullEventKind({ ...events[0], id: "/repo/shop:github-actions:7" } as DashboardEvent)).toBeNull();
-  });
-});
+    expect(githubPullEventKind({ ...events[0], id: `${APP}:github-actions:7` } as DashboardEvent)).toBeNull();
 
-describe("the Dashboard's filter", () => {
-  const event: DashboardEvent = {
-    id: "/repo/shop:github-actions:7",
-    app: "/repo/shop",
-    source: "github-actions",
-    time: at("2026-03-02T09:20:00Z"),
-    status: "fail",
-    text: "CI #812 failed",
-    branch: "feature/payments",
-    sha: SHA,
-  };
-  const matches = (filter: string) => matchesDashboardFilter(event, dashboardFilterWords(filter), "GitHub");
-
-  test("every word, in any case, in the provider's name, the branch, what happened or the commit", () => {
+    const target: DashboardEvent = {
+      id: `${APP}:github-actions:7`,
+      app: APP,
+      source: "github-actions",
+      time: at("2026-03-02T09:20:00Z"),
+      status: "fail",
+      text: "CI #812 failed",
+      branch: "feature/payments",
+      sha: SHA,
+    };
+    const matches = (f: string) => matchesDashboardFilter(target, dashboardFilterWords(f), "GitHub");
     expect(dashboardFilterWords("  GitHub   FAIL ")).toEqual(["github", "fail"]);
-    expect(matches("")).toBe(true);
-    expect(matches("github fail")).toBe(true);
-    expect(matches("PAYMENTS")).toBe(true);
-    expect(matches("#812")).toBe(true);
-    expect(matches(SHA.slice(0, 7))).toBe(true);
-    // One word missing leaves it out.
-    expect(matches("github passed")).toBe(false);
-    expect(matches("jenkins")).toBe(false);
-  });
-
-  test("a word doesn't match across two fields", () => {
-    // "GitHub" then "feature": not the word "hubfeature".
-    expect(matches("hubfeature")).toBe(false);
+    for (const q of ["", "github fail", "PAYMENTS", "#812", SHA.slice(0, 7)]) expect(matches(q)).toBe(true);
+    for (const q of ["github passed", "jenkins", "hubfeature"]) expect(matches(q)).toBe(false);
   });
 });

@@ -1,11 +1,3 @@
-/**
- * Test: verifies the pure parsing functions in repo.ts.
- *
- * Covers: parseRefs (ref decoration parsing), parseCommitLine (log line parsing),
- * and the RS (record separator) constant.
- *
- * These are unit tests for the parsing layer — they don't spawn git subprocesses.
- */
 import { describe, expect, test } from "bun:test";
 import { parseDiffTreeOutput, parseStatusPorcelain } from "../src/adapters/git/repo";
 import {
@@ -20,583 +12,306 @@ import {
 } from "../src/core/git/log";
 import { computeFileWidths } from "../src/tui/components/detail-types";
 
-/** Assert a value is not null/undefined and narrow its type. */
-function assertNotNull<T>(value: T, label = "value"): asserts value is NonNullable<T> {
-  expect(value).not.toBeNull();
-  if (value == null) throw new Error(`Expected ${label} to be non-null`);
-}
+const commitLine = (
+  hash: string,
+  shortHash: string,
+  parents: string,
+  refs: string,
+  subject: string,
+  author = "Author",
+  email = "a@b.com",
+  date = "2024-01-01T00:00:00Z",
+  committer = author,
+  committerEmail = email,
+  commitDate = date,
+) => [hash, shortHash, parents, refs, subject, author, email, date, committer, committerEmail, commitDate].join(RS);
 
-describe("repo.ts parsing", () => {
-  test("parseRefs — a comma inside a branch name stays one ref", () => {
-    expect(parseRefs("HEAD -> feature,one, origin/feature,one, tag: v1,2", new Set(["origin"]))).toEqual([
-      { name: "feature,one", type: "branch", isCurrent: true },
-      { name: "origin/feature,one", type: "remote", isCurrent: false },
-      { name: "v1,2", type: "tag", isCurrent: false },
-    ]);
-  });
+describe("parseRefs", () => {
+  const remotes = new Set(["origin", "upstream"]);
+  test.each<[string, string, Set<string>, ReturnType<typeof parseRefs>]>([
+    ["empty", "", new Set<string>(), []],
+    ["blank", "   ", new Set<string>(), []],
+    ["HEAD -> branch", "HEAD -> main", remotes, [{ name: "main", type: "branch", isCurrent: true }]],
+    ["bare HEAD", "HEAD", new Set<string>(), [{ name: "HEAD", type: "head", isCurrent: true }]],
+    ["tag", "tag: v1.0.0", new Set<string>(), [{ name: "v1.0.0", type: "tag", isCurrent: false }]],
+    ["origin remote", "origin/main", remotes, [{ name: "origin/main", type: "remote", isCurrent: false }]],
+    ["upstream remote", "upstream/feature", remotes, [{ name: "upstream/feature", type: "remote", isCurrent: false }]],
+    [
+      "refs/remotes/ prefix",
+      "refs/remotes/origin/main",
+      new Set<string>(),
+      [{ name: "origin/main", type: "remote", isCurrent: false }],
+    ],
+    [
+      "local branch with slash",
+      "feature/my-feature",
+      remotes,
+      [{ name: "feature/my-feature", type: "branch", isCurrent: false }],
+    ],
+    ["refs/stash", "refs/stash", remotes, [{ name: "refs/stash", type: "stash", isCurrent: false }]],
+    ["stash@{0}", "stash@{0}", new Set<string>(), [{ name: "stash@{0}", type: "stash", isCurrent: false }]],
+    ["stash@{2}", "stash@{2}", new Set<string>(), [{ name: "stash@{2}", type: "stash", isCurrent: false }]],
+    [
+      "comma inside branch name",
+      "HEAD -> feature,one, origin/feature,one, tag: v1,2",
+      new Set(["origin"]),
+      [
+        { name: "feature,one", type: "branch", isCurrent: true },
+        { name: "origin/feature,one", type: "remote", isCurrent: false },
+        { name: "v1,2", type: "tag", isCurrent: false },
+      ],
+    ],
+    [
+      "full decorations keep local origin/x distinct from remote",
+      "HEAD -> refs/heads/origin/topic, tag: refs/tags/v1, refs/remotes/origin/main, refs/heads/main",
+      new Set(["origin"]),
+      [
+        { name: "origin/topic", type: "branch", isCurrent: true },
+        { name: "v1", type: "tag", isCurrent: false },
+        { name: "origin/main", type: "remote", isCurrent: false },
+        { name: "main", type: "branch", isCurrent: false },
+      ],
+    ],
+    [
+      "multiple refs on one commit",
+      "HEAD -> develop, origin/develop, tag: v2.0",
+      new Set(["origin"]),
+      [
+        { name: "develop", type: "branch", isCurrent: true },
+        { name: "origin/develop", type: "remote", isCurrent: false },
+        { name: "v2.0", type: "tag", isCurrent: false },
+      ],
+    ],
+  ])("%s", (_l, raw, rem, expected) => expect(parseRefs(raw, rem)).toEqual(expected));
+});
 
-  test("parseRefs — empty/blank string returns []", () => {
-    const refs = parseRefs("", new Set());
-    expect(refs.length).toBe(0);
+describe("parseCommitLine, RS & parseTagLine", () => {
+  test("parses valid commit, root commit, special characters, malformed lines, and RS constant", () => {
+    expect([RS, RS.length, RS.codePointAt(0)]).toEqual(["\x1e", 1, 0x1e]);
 
-    const refs2 = parseRefs("   ", new Set());
-    expect(refs2.length).toBe(0);
-  });
-
-  test("parseRefs — HEAD -> branch", () => {
-    const refs = parseRefs("HEAD -> main", new Set(["origin"]));
-    expect(refs.length).toBe(1);
-    expect(refs[0].name).toBe("main");
-    expect(refs[0].type).toBe("branch");
-    expect(refs[0].isCurrent).toBe(true);
-  });
-
-  test("parseRefs — bare HEAD (detached)", () => {
-    const refs = parseRefs("HEAD", new Set());
-    expect(refs.length).toBe(1);
-    expect(refs[0].name).toBe("HEAD");
-    expect(refs[0].type).toBe("head");
-    expect(refs[0].isCurrent).toBe(true);
-  });
-
-  test("parseRefs — tag decoration", () => {
-    const refs = parseRefs("tag: v1.0.0", new Set());
-    expect(refs.length).toBe(1);
-    expect(refs[0].name).toBe("v1.0.0");
-    expect(refs[0].type).toBe("tag");
-    expect(refs[0].isCurrent).toBe(false);
-  });
-
-  test("parseRefs — remote branch detection", () => {
-    const remotes = new Set(["origin", "upstream"]);
-
-    // origin/main should be detected as remote
-    const refs1 = parseRefs("origin/main", remotes);
-    expect(refs1.length).toBe(1);
-    expect(refs1[0].type).toBe("remote");
-    expect(refs1[0].name).toBe("origin/main");
-
-    // upstream/feature should be detected as remote
-    const refs2 = parseRefs("upstream/feature", remotes);
-    expect(refs2[0].type).toBe("remote");
-
-    // refs/remotes/ prefix is also remote regardless of remoteNames
-    const refs3 = parseRefs("refs/remotes/origin/main", new Set());
-    expect(refs3[0].type).toBe("remote");
-  });
-
-  test("parseRefs — full decorations: a local branch named origin/x stays local beside a remote called origin", () => {
+    const hash = "abc123def456abc123def456abc123def456abc1";
     expect(
-      parseRefs(
-        "HEAD -> refs/heads/origin/topic, tag: refs/tags/v1, refs/remotes/origin/main, refs/heads/main",
+      parseCommitLine(
+        commitLine(
+          hash,
+          "abc123d",
+          "parent1 parent2",
+          "HEAD -> main, tag: v1.0",
+          "fix: something important",
+          "Test Author",
+          "test@example.com",
+          "2024-01-15T10:30:00+01:00",
+          "Other Person",
+          "other@example.com",
+          "2024-01-15T11:00:00+01:00",
+        ),
         new Set(["origin"]),
       ),
-    ).toEqual([
-      { name: "origin/topic", type: "branch", isCurrent: true },
-      { name: "v1", type: "tag", isCurrent: false },
-      { name: "origin/main", type: "remote", isCurrent: false },
-      { name: "main", type: "branch", isCurrent: false },
-    ]);
-  });
-
-  test("parseRefs — local branch with slash", () => {
-    // feature/my-feature contains "/" but is not prefixed by a known remote
-    const refs = parseRefs("feature/my-feature", new Set(["origin"]));
-    expect(refs.length).toBe(1);
-    expect(refs[0].type).toBe("branch");
-    expect(refs[0].name).toBe("feature/my-feature");
-  });
-
-  test("parseRefs — stash refs are classified as stash", () => {
-    // refs/stash (raw ref that git log --all may produce)
-    const refs1 = parseRefs("refs/stash", new Set(["origin"]));
-    expect(refs1.length).toBe(1);
-    expect(refs1[0].type).toBe("stash");
-    expect(refs1[0].isCurrent).toBe(false);
-
-    // stash@{N} (synthetic refs from our stash injection)
-    const refs2 = parseRefs("stash@{0}", new Set());
-    expect(refs2.length).toBe(1);
-    expect(refs2[0].type).toBe("stash");
-    expect(refs2[0].name).toBe("stash@{0}");
-
-    const refs3 = parseRefs("stash@{2}", new Set());
-    expect(refs3[0].type).toBe("stash");
-  });
-
-  test("parseRefs — multiple refs on one commit", () => {
-    const refStr = "HEAD -> develop, origin/develop, tag: v2.0";
-    const refs = parseRefs(refStr, new Set(["origin"]));
-    expect(refs.length).toBe(3);
-
-    expect(refs[0].name).toBe("develop");
-    expect(refs[0].type).toBe("branch");
-    expect(refs[0].isCurrent).toBe(true);
-
-    expect(refs[1].name).toBe("origin/develop");
-    expect(refs[1].type).toBe("remote");
-
-    expect(refs[2].name).toBe("v2.0");
-    expect(refs[2].type).toBe("tag");
-  });
-
-  test("parseCommitLine — valid line", () => {
-    const hash = "abc123def456abc123def456abc123def456abc1";
-    const shortHash = "abc123d";
-    const parents = "parent1 parent2";
-    const refStr = "HEAD -> main, tag: v1.0";
-    const subject = "fix: something important";
-    const author = "Test Author";
-    const email = "test@example.com";
-    const date = "2024-01-15T10:30:00+01:00";
-    const committer = "Other Person";
-    const committerEmail = "other@example.com";
-    const commitDate = "2024-01-15T11:00:00+01:00";
-
-    const line = [
+    ).toEqual({
       hash,
-      shortHash,
-      parents,
-      refStr,
-      subject,
-      author,
-      email,
-      date,
-      committer,
-      committerEmail,
-      commitDate,
-    ].join(RS);
+      shortHash: "abc123d",
+      parents: ["parent1", "parent2"],
+      refs: [
+        { name: "main", type: "branch", isCurrent: true },
+        { name: "v1.0", type: "tag", isCurrent: false },
+      ],
+      subject: "fix: something important",
+      body: "",
+      author: "Test Author",
+      authorEmail: "test@example.com",
+      authorDate: "2024-01-15T10:30:00+01:00",
+      committer: "Other Person",
+      committerEmail: "other@example.com",
+      commitDate: "2024-01-15T11:00:00+01:00",
+    });
 
-    const commit = parseCommitLine(line, new Set(["origin"]));
-    assertNotNull(commit, "commit");
-
-    expect(commit.hash).toBe(hash);
-    expect(commit.shortHash).toBe(shortHash);
-    expect(commit.parents.length).toBe(2);
-    expect(commit.parents[0]).toBe("parent1");
-    expect(commit.parents[1]).toBe("parent2");
-    expect(commit.subject).toBe(subject);
-    expect(commit.body).toBe("");
-    expect(commit.author).toBe(author);
-    expect(commit.authorEmail).toBe(email);
-    expect(commit.authorDate).toBe(date);
-    expect(commit.committer).toBe(committer);
-    expect(commit.committerEmail).toBe(committerEmail);
-    expect(commit.commitDate).toBe(commitDate);
-
-    // Refs
-    expect(commit.refs.length).toBe(2);
-    expect(commit.refs[0].name).toBe("main");
-    expect(commit.refs[0].type).toBe("branch");
-    expect(commit.refs[0].isCurrent).toBe(true);
-    expect(commit.refs[1].name).toBe("v1.0");
-    expect(commit.refs[1].type).toBe("tag");
+    expect(parseCommitLine(commitLine("aaa111", "aaa111", "", "", "Initial commit"), new Set())).toMatchObject({
+      parents: [],
+      refs: [],
+    });
+    const special = "fix(scope): handle <angle> & \"quotes\" + 'apostrophes'";
+    expect(parseCommitLine(commitLine("bbb222", "bbb222", "parent1", "", special), new Set())?.subject).toBe(special);
+    expect(parseCommitLine(`abc${RS}def${RS}ghi`, new Set())).toBeNull();
+    expect(parseCommitLine("", new Set())).toBeNull();
   });
 
-  test("parseCommitLine — root commit (no parents)", () => {
-    const fields = [
-      "aaa111",
-      "aaa111",
-      "",
-      "",
-      "Initial commit",
-      "Author",
-      "a@b.com",
-      "2024-01-01T00:00:00Z",
-      "Author",
-      "a@b.com",
-      "2024-01-01T00:00:00Z",
-    ];
-    const line = fields.join(RS);
-
-    const commit = parseCommitLine(line, new Set());
-    assertNotNull(commit, "commit");
-    expect(commit.parents.length).toBe(0);
-    expect(commit.refs.length).toBe(0);
-  });
-
-  test("parseCommitLine — malformed line", () => {
-    const result = parseCommitLine(`abc${RS}def${RS}ghi`, new Set());
-    expect(result).toBeNull();
-
-    const result2 = parseCommitLine("", new Set());
-    expect(result2).toBeNull();
-  });
-
-  test("RS constant is ASCII 0x1E", () => {
-    expect(RS).toBe("\x1e");
-    expect(RS.length).toBe(1);
-    expect(RS.codePointAt(0)).toBe(0x1e);
-  });
-
-  test("parseCommitLine — subject with special characters", () => {
-    const specialSubject = "fix(scope): handle <angle> & \"quotes\" + 'apostrophes'";
-    const fields = [
-      "bbb222",
-      "bbb222",
-      "parent1",
-      "",
-      specialSubject,
-      "Author",
-      "a@b.com",
-      "2024-06-15T12:00:00Z",
-      "Author",
-      "a@b.com",
-      "2024-06-15T12:00:00Z",
-    ];
-    const line = fields.join(RS);
-
-    const commit = parseCommitLine(line, new Set());
-    assertNotNull(commit, "commit");
-    expect(commit.subject).toBe(specialSubject);
-  });
+  test.each<[string, string, ReturnType<typeof parseTagLine>]>([
+    [
+      "annotated with full info",
+      ["refs/tags/v1.0.0", "tag", "Jane Doe", "2024-06-15T12:00:00+02:00", "Release v1.0.0"].join(RS),
+      {
+        name: "v1.0.0",
+        type: "annotated",
+        tagger: "Jane Doe",
+        taggerDate: "2024-06-15T12:00:00+02:00",
+        message: "Release v1.0.0",
+      },
+    ],
+    ["lightweight", ["refs/tags/v0.1.0", "commit", "", "", ""].join(RS), { name: "v0.1.0", type: "lightweight" }],
+    ["annotated empty", ["refs/tags/v2.0", "tag", "", "", ""].join(RS), { name: "v2.0", type: "annotated" }],
+    [
+      "strips refs/tags/",
+      ["refs/tags/release/v3.0", "commit", "", "", ""].join(RS),
+      { name: "release/v3.0", type: "lightweight" },
+    ],
+    ["empty line", "", null],
+    ["truncated line", `refs/tags/v1${RS}tag`, null],
+  ])("parseTagLine: %s", (_l, line, expected) => expect(parseTagLine(line)).toEqual(expected));
 });
 
-describe("parseTagLine", () => {
-  test("annotated tag with full info", () => {
-    const line = ["refs/tags/v1.0.0", "tag", "Jane Doe", "2024-06-15T12:00:00+02:00", "Release v1.0.0"].join(RS);
-
-    const tag = parseTagLine(line);
-    assertNotNull(tag, "tag");
-    expect(tag.name).toBe("v1.0.0");
-    expect(tag.type).toBe("annotated");
-    expect(tag.tagger).toBe("Jane Doe");
-    expect(tag.taggerDate).toBe("2024-06-15T12:00:00+02:00");
-    expect(tag.message).toBe("Release v1.0.0");
-  });
-
-  test("lightweight tag", () => {
-    const line = ["refs/tags/v0.1.0", "commit", "", "", ""].join(RS);
-
-    const tag = parseTagLine(line);
-    assertNotNull(tag, "tag");
-    expect(tag.name).toBe("v0.1.0");
-    expect(tag.type).toBe("lightweight");
-    expect(tag.tagger).toBeUndefined();
-    expect(tag.taggerDate).toBeUndefined();
-    expect(tag.message).toBeUndefined();
-  });
-
-  test("annotated tag with empty tagger/message", () => {
-    const line = ["refs/tags/v2.0", "tag", "", "", ""].join(RS);
-
-    const tag = parseTagLine(line);
-    assertNotNull(tag, "tag");
-    expect(tag.name).toBe("v2.0");
-    expect(tag.type).toBe("annotated");
-    expect(tag.tagger).toBeUndefined();
-    expect(tag.taggerDate).toBeUndefined();
-    expect(tag.message).toBeUndefined();
-  });
-
-  test("malformed line returns null", () => {
-    expect(parseTagLine("")).toBeNull();
-    expect(parseTagLine(`refs/tags/v1${RS}tag`)).toBeNull();
-  });
-
-  test("strips refs/tags/ prefix from name", () => {
-    const line = ["refs/tags/release/v3.0", "commit", "", "", ""].join(RS);
-
-    const tag = parseTagLine(line);
-    assertNotNull(tag, "tag");
-    expect(tag.name).toBe("release/v3.0");
-  });
-});
-
-describe("parseTrackInfo", () => {
+describe("parseTrackInfo & parseStashEntry", () => {
   test.each([
     ["ahead only", "ahead 3", 3, undefined],
     ["behind only", "behind 5", undefined, 5],
     ["ahead and behind", "ahead 3, behind 2", 3, 2],
-    ["empty string (up to date)", "", undefined, undefined],
-    ["whitespace only", "   ", undefined, undefined],
-    // git outputs "gone" when the upstream branch has been deleted
-    ["gone (upstream deleted)", "gone", undefined, undefined],
-  ])("%s", (_label, track, ahead, behind) => {
-    const result = parseTrackInfo(track);
-    expect(result.ahead).toBe(ahead);
-    expect(result.behind).toBe(behind);
-  });
-});
-
-describe("parseStashEntry", () => {
-  test("basic stash entry with two parents", () => {
-    const line = [
-      "abc123def456abc123def456abc123def456abc123", // hash
-      "abc123d", // shortHash
-      "parent1111 parent2222", // parents (HEAD + index)
-      "stash@{0}", // stashRef
-      "WIP on main: fix typo", // subject
-      "John Doe", // author
-      "john@example.com", // authorEmail
-      "2024-06-15T12:00:00+02:00", // authorDate
-      "John Doe", // committer
-      "john@example.com", // committerEmail
-      "2024-06-15T12:00:00+02:00", // commitDate
-    ].join(RS);
-
-    const entry = parseStashEntry(line);
-    assertNotNull(entry, "entry");
-    expect(entry.hash).toBe("abc123def456abc123def456abc123def456abc123");
-    expect(entry.shortHash).toBe("abc123d");
-    // Only first parent used for graph topology
-    expect(entry.parents).toEqual(["parent1111"]);
-    expect(entry.subject).toBe("WIP on main: fix typo");
-    expect(entry.author).toBe("John Doe");
-    expect(entry.refs).toHaveLength(1);
-    expect(entry.refs[0].name).toBe("stash@{0}");
-    expect(entry.refs[0].type).toBe("stash");
-    expect(entry.refs[0].isCurrent).toBe(false);
+    ["empty", "", undefined, undefined],
+    ["whitespace", "   ", undefined, undefined],
+    ["gone", "gone", undefined, undefined],
+  ])("parseTrackInfo(%s)", (_l, track, ahead, behind) => {
+    expect(parseTrackInfo(track)).toEqual({ ahead, behind });
   });
 
-  test("stash with three parents (untracked files)", () => {
-    const line = [
-      "aaa111bbb222ccc333ddd444eee555fff666aaa111",
-      "aaa111b",
-      "parent1 parent2 parent3",
-      "stash@{2}",
-      "On feature: WIP",
-      "Jane",
-      "jane@example.com",
-      "2024-07-01T10:00:00Z",
-      "Jane",
-      "jane@example.com",
-      "2024-07-01T10:00:00Z",
-    ].join(RS);
-
-    const entry = parseStashEntry(line);
-    assertNotNull(entry, "entry");
-    // Only first parent used
-    expect(entry.parents).toEqual(["parent1"]);
-    expect(entry.refs[0].name).toBe("stash@{2}");
-  });
-
-  test("malformed line returns null", () => {
+  test("parseStashEntry keeps only first parent, preserves stash ref, and rejects malformed/parentless lines", () => {
+    const basic = parseStashEntry(
+      commitLine(
+        "abc123def456abc123def456abc123def456abc123",
+        "abc123d",
+        "parent1111 parent2222",
+        "stash@{0}",
+        "WIP on main: fix typo",
+        "John Doe",
+        "john@example.com",
+        "2024-06-15T12:00:00+02:00",
+      ),
+    );
+    expect(basic).toMatchObject({
+      hash: "abc123def456abc123def456abc123def456abc123",
+      shortHash: "abc123d",
+      parents: ["parent1111"],
+      subject: "WIP on main: fix typo",
+      author: "John Doe",
+      refs: [{ name: "stash@{0}", type: "stash", isCurrent: false }],
+    });
+    const three = parseStashEntry(commitLine("a".repeat(40), "aaaaaaa", "parent1 parent2 parent3", "stash@{2}", "WIP"));
+    expect(three).toMatchObject({ parents: ["parent1"], refs: [{ name: "stash@{2}", type: "stash" }] });
+    const five = parseStashEntry(commitLine("f".repeat(40), "fffffff", "parenthash123", "stash@{5}", "On develop"));
+    expect(five?.refs).toEqual([{ name: "stash@{5}", type: "stash", isCurrent: false }]);
     expect(parseStashEntry("")).toBeNull();
     expect(parseStashEntry(`only${RS}two`)).toBeNull();
-  });
-
-  test("line with no parents returns null", () => {
-    const line = [
-      "abc123def456abc123def456abc123def456abc123",
-      "abc123d",
-      "", // empty parents
-      "stash@{0}",
-      "WIP",
-      "Author",
-      "a@b.com",
-      "2024-01-01T00:00:00Z",
-      "Author",
-      "a@b.com",
-      "2024-01-01T00:00:00Z",
-    ].join(RS);
-
-    const entry = parseStashEntry(line);
-    expect(entry).toBeNull();
-  });
-
-  test("stash ref label preserved in badge", () => {
-    const line = [
-      "fff000aaa111bbb222ccc333ddd444eee555fff000",
-      "fff000a",
-      "parenthash123",
-      "stash@{5}",
-      "On develop: saving progress",
-      "Dev",
-      "dev@co.com",
-      "2024-12-25T08:00:00Z",
-      "Dev",
-      "dev@co.com",
-      "2024-12-25T08:00:00Z",
-    ].join(RS);
-
-    const entry = parseStashEntry(line);
-    assertNotNull(entry, "entry");
-    expect(entry.refs[0].name).toBe("stash@{5}");
-    expect(entry.refs[0].type).toBe("stash");
+    expect(parseStashEntry(commitLine("a".repeat(40), "aaaaaaa", "", "stash@{0}", "WIP"))).toBeNull();
   });
 });
 
-describe("parseStatusPorcelain", () => {
-  test("returns null for empty output", () => {
-    expect(parseStatusPorcelain("")).toBeNull();
-    expect(parseStatusPorcelain("  \n  ")).toBeNull();
-  });
-
+describe("parseStatusPorcelain, parseDiffTreeOutput, computeFileWidths, resolveRenamePath & parseNumstatOutput", () => {
   test.each([
-    ["counts staged files (index column)", "M  src/app.ts\nA  src/new.ts\nD  old.ts\n", 3, 0, 0],
-    ["counts unstaged files (worktree column)", " M src/app.ts\n M src/other.ts\n", 0, 2, 0],
-    ["counts untracked files", "?? newfile.ts\n?? another.ts\n", 0, 0, 2],
-    // "M " = staged, " M" = unstaged, "MM" = both staged+unstaged, "??" = untracked
+    ["empty", "", null],
+    ["blank", "  \n  ", null],
+    ["newlines", "\n\n\n", null],
+    ["too short", "X", null],
+    ["staged", "M  src/app.ts\nA  src/new.ts\nD  old.ts\n", { staged: 3, unstaged: 0, untracked: 0 }],
+    ["unstaged", " M src/app.ts\n M src/other.ts\n", { staged: 0, unstaged: 2, untracked: 0 }],
+    ["untracked", "?? newfile.ts\n?? another.ts\n", { staged: 0, unstaged: 0, untracked: 2 }],
     [
-      "handles mixed staged + unstaged + untracked",
+      "mixed",
       "M  staged-only.ts\n M unstaged-only.ts\nMM both.ts\n?? newfile.ts",
-      2,
-      2,
-      1,
+      { staged: 2, unstaged: 2, untracked: 1 },
     ],
-  ])("%s", (_label, output, staged, unstaged, untracked) => {
-    const result = parseStatusPorcelain(output);
-    assertNotNull(result, "result");
-    expect(result.staged).toBe(staged);
-    expect(result.unstaged).toBe(unstaged);
-    expect(result.untracked).toBe(untracked);
-  });
+  ])("parseStatusPorcelain: %s", (_l, out, expected) => expect(parseStatusPorcelain(out)).toEqual(expected));
 
-  test("returns null when all lines are empty or too short", () => {
-    expect(parseStatusPorcelain("\n\n\n")).toBeNull();
-    expect(parseStatusPorcelain("X")).toBeNull(); // too short
-  });
-});
-
-describe("parseDiffTreeOutput", () => {
-  /** Git's -z output: every entry NUL-ended. */
-  const z = (...entries: string[]) => entries.map(entry => `${entry}\0`).join("");
-
-  test("parses combined raw + numstat output", () => {
-    const output = z(
-      ":100644 100644 abc1234 def5678 M",
-      "src/app.tsx",
-      ":000000 100644 0000000 abc1234 A",
-      "src/new-file.ts",
-      ":100644 000000 abc1234 0000000 D",
-      "old-file.ts",
-      "12\t3\tsrc/app.tsx",
-      "45\t0\tsrc/new-file.ts",
-      "0\t10\told-file.ts",
-    );
-    expect(parseDiffTreeOutput(output)).toEqual([
+  const z = (...entries: string[]) => entries.map(e => `${e}\0`).join("");
+  test("parseDiffTreeOutput handles raw+numstat, renames, binary, empty, missing raw, and special chars", () => {
+    expect(
+      parseDiffTreeOutput(
+        z(
+          ":100644 100644 abc1234 def5678 M",
+          "src/app.tsx",
+          ":000000 100644 0000000 abc1234 A",
+          "src/new-file.ts",
+          ":100644 000000 abc1234 0000000 D",
+          "old-file.ts",
+          "12\t3\tsrc/app.tsx",
+          "45\t0\tsrc/new-file.ts",
+          "0\t10\told-file.ts",
+        ),
+      ),
+    ).toEqual([
       { path: "src/app.tsx", additions: 12, deletions: 3, status: "M" },
       { path: "src/new-file.ts", additions: 45, deletions: 0, status: "A" },
       { path: "old-file.ts", additions: 0, deletions: 10, status: "D" },
     ]);
-  });
-
-  test("a rename is its new path", () => {
-    const output = z(
-      ":100644 100644 abc1234 def5678 R100",
-      "old-name.ts",
-      "new-name.ts",
-      "0\t0\t",
-      "old-name.ts",
-      "new-name.ts",
+    expect(parseDiffTreeOutput(z(":100644 100644 a b R100", "old.ts", "new.ts", "0\t0\t", "old.ts", "new.ts"))).toEqual(
+      [{ path: "new.ts", additions: 0, deletions: 0, status: "R" }],
     );
-    expect(parseDiffTreeOutput(output)).toEqual([{ path: "new-name.ts", additions: 0, deletions: 0, status: "R" }]);
-  });
-
-  test("handles binary files (- additions/deletions)", () => {
-    const output = z(":100644 100644 abc1234 def5678 M", "image.png", "-\t-\timage.png");
-    expect(parseDiffTreeOutput(output)).toEqual([{ path: "image.png", additions: 0, deletions: 0, status: "M" }]);
-  });
-
-  test("returns empty array for empty output", () => {
-    expect(parseDiffTreeOutput("")).toHaveLength(0);
-    expect(parseDiffTreeOutput("\0")).toHaveLength(0);
-  });
-
-  test("defaults to M status when raw line is missing", () => {
+    expect(parseDiffTreeOutput(z(":100644 100644 a b M", "image.png", "-\t-\timage.png"))).toEqual([
+      { path: "image.png", additions: 0, deletions: 0, status: "M" },
+    ]);
+    expect(parseDiffTreeOutput("")).toEqual([]);
+    expect(parseDiffTreeOutput("\0")).toEqual([]);
     expect(parseDiffTreeOutput(z("5\t2\tsrc/file.ts"))[0].status).toBe("M");
-  });
-
-  test("a name with a tab, a newline or a quote stays exact", () => {
     const names = ["path\twith\ttabs", "two\nlines", 'say "hi"'];
-    const output = z(...names.flatMap(name => [":100644 100644 a b M", name]), ...names.map(name => `1\t2\t${name}`));
-    expect(parseDiffTreeOutput(output).map(file => file.path)).toEqual(names);
-  });
-});
-
-describe("computeFileWidths", () => {
-  test("sums additions and deletions across all files", () => {
-    const files = [
-      { additions: 10, deletions: 3 },
-      { additions: 25, deletions: 7 },
-      { additions: 100, deletions: 0 },
-    ];
-    const result = computeFileWidths(files);
-    expect(result.totalAdd).toBe(135);
-    expect(result.totalDel).toBe(10);
+    expect(
+      parseDiffTreeOutput(z(...names.flatMap(n => [":100644 100644 a b M", n]), ...names.map(n => `1\t2\t${n}`))).map(
+        f => f.path,
+      ),
+    ).toEqual(names);
   });
 
-  test("column widths match formatted total string length", () => {
-    const files = [
-      { additions: 999, deletions: 50 },
-      { additions: 1, deletions: 1 },
-    ];
-    const result = computeFileWidths(files);
-    // totalAdd = 1000, totalDel = 51
-    expect(result.totalAdd).toBe(1000);
-    expect(result.totalDel).toBe(51);
-    // "+1000" = 5 chars, "-51" = 3 chars
-    expect(result.addColWidth).toBe(5);
-    expect(result.delColWidth).toBe(3);
-  });
-
-  test("empty file list returns zeroes with min column width 2", () => {
-    const result = computeFileWidths([]);
-    expect(result.totalAdd).toBe(0);
-    expect(result.totalDel).toBe(0);
-    // "+0" = 2 chars, "-0" = 2 chars
-    expect(result.addColWidth).toBe(2);
-    expect(result.delColWidth).toBe(2);
-  });
-
-  test("single file with zero stats", () => {
-    const files = [{ additions: 0, deletions: 0 }];
-    const result = computeFileWidths(files);
-    expect(result.totalAdd).toBe(0);
-    expect(result.totalDel).toBe(0);
-    expect(result.addColWidth).toBe(2);
-    expect(result.delColWidth).toBe(2);
-  });
-});
-
-describe("resolveRenamePath", () => {
   test.each([
-    ["plain path — no braces, returned as-is", "src/git/repo.ts", "src/git/repo.ts"],
-    ["top-level rename {old => new}", "{old.txt => new.txt}", "new.txt"],
     [
-      "rename within directory dir/{old => new}",
+      "sums",
+      [
+        { additions: 10, deletions: 3 },
+        { additions: 25, deletions: 7 },
+        { additions: 100, deletions: 0 },
+      ],
+      { totalAdd: 135, totalDel: 10 },
+    ],
+    [
+      "widths",
+      [
+        { additions: 999, deletions: 50 },
+        { additions: 1, deletions: 1 },
+      ],
+      { totalAdd: 1000, totalDel: 51, addColWidth: 5, delColWidth: 3 },
+    ],
+    ["empty", [], { totalAdd: 0, totalDel: 0, addColWidth: 2, delColWidth: 2 }],
+    ["zeroes", [{ additions: 0, deletions: 0 }], { totalAdd: 0, totalDel: 0, addColWidth: 2, delColWidth: 2 }],
+  ])("computeFileWidths(%s)", (_l, files, expected) => expect(computeFileWidths(files)).toMatchObject(expected));
+
+  test.each([
+    ["plain", "src/git/repo.ts", "src/git/repo.ts"],
+    ["top-level", "{old.txt => new.txt}", "new.txt"],
+    [
+      "in dir",
       "src/components/dialogs/{operations-dialog.tsx => menu-dialog.tsx}",
       "src/components/dialogs/menu-dialog.tsx",
     ],
-    ["directory move {src/old => dst/new}/file.txt", "{src/old => dst/new}/file.txt", "dst/new/file.txt"],
+    ["dir move", "{src/old => dst/new}/file.txt", "dst/new/file.txt"],
     [
-      "move to subdirectory with shared prefix dir/{old.jar => sub/new.jar}",
+      "shared prefix",
       "cicd/{api/openapi-generator-cli-7.9.0.jar => openapi-generator/openapi-generator-cli-7.10.0.jar}",
       "cicd/openapi-generator/openapi-generator-cli-7.10.0.jar",
     ],
-    ["rename with empty old part { => new}/file (new file added to subdir)", "{ => src}/file.ts", "src/file.ts"],
-    ["rename with empty new part {old => }/file (moved to root)", "{src => }/file.ts", "file.ts"],
-  ])("%s", (_label, path, expected) => {
-    expect(resolveRenamePath(path)).toBe(expected);
-  });
-});
+    ["empty old", "{ => src}/file.ts", "src/file.ts"],
+    ["empty new", "{src => }/file.ts", "file.ts"],
+  ])("resolveRenamePath(%s)", (_l, path, expected) => expect(resolveRenamePath(path)).toBe(expected));
 
-describe("parseNumstatOutput", () => {
-  test("normal files parsed correctly", () => {
-    const stdout = "10\t5\tsrc/app.tsx\n3\t1\tsrc/utils.ts\n";
-    const files = parseNumstatOutput(stdout);
-    expect(files).toHaveLength(2);
-    expect(files[0]).toEqual({ path: "src/app.tsx", additions: 10, deletions: 5, status: "M" });
-    expect(files[1]).toEqual({ path: "src/utils.ts", additions: 3, deletions: 1, status: "M" });
-  });
-
-  test("rename paths resolved to destination", () => {
-    const stdout = "5\t5\tsrc/components/dialogs/{operations-dialog.tsx => menu-dialog.tsx}\n";
-    const files = parseNumstatOutput(stdout);
-    expect(files).toHaveLength(1);
-    expect(files[0].path).toBe("src/components/dialogs/menu-dialog.tsx");
-  });
-
-  test("binary files with - stats parsed as 0", () => {
-    const stdout = "-\t-\timage.png\n";
-    const files = parseNumstatOutput(stdout);
-    expect(files).toHaveLength(1);
-    expect(files[0]).toEqual({ path: "image.png", additions: 0, deletions: 0, status: "M" });
-  });
-
-  test("empty input returns empty array", () => {
-    expect(parseNumstatOutput("")).toEqual([]);
-    expect(parseNumstatOutput("\n")).toEqual([]);
-  });
+  test.each<[string, string, ReturnType<typeof parseNumstatOutput>]>([
+    [
+      "normal",
+      "10\t5\tsrc/app.tsx\n3\t1\tsrc/utils.ts\n",
+      [
+        { path: "src/app.tsx", additions: 10, deletions: 5, status: "M" },
+        { path: "src/utils.ts", additions: 3, deletions: 1, status: "M" },
+      ],
+    ],
+    [
+      "rename",
+      "5\t5\tsrc/components/dialogs/{operations-dialog.tsx => menu-dialog.tsx}\n",
+      [{ path: "src/components/dialogs/menu-dialog.tsx", additions: 5, deletions: 5, status: "M" }],
+    ],
+    ["binary", "-\t-\timage.png\n", [{ path: "image.png", additions: 0, deletions: 0, status: "M" }]],
+    ["empty", "", []],
+    ["newline", "\n", []],
+  ])("parseNumstatOutput(%s)", (_l, out, expected) => expect(parseNumstatOutput(out)).toEqual(expected));
 });
