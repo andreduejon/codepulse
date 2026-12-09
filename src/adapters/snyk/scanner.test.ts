@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { SNYK_BANNER } from "../../core/snyk/banner";
 import type { SnykDependencyGraph, SnykScanResult } from "../../core/snyk/types";
+import { removeFolder } from "../../testing/remove-folder";
 import { pause, waitFor } from "../../testing/wait";
 import { closeProviderCaches } from "../cache/sha-sqlite-cache";
 import { SnykCache } from "./cache";
 import {
   applyManifestScopes,
+  isSnykAuthFailure,
   killSnykProcessGroup,
   parseSnykProjectFailures,
   removeOrphanedScanWorktrees,
@@ -27,9 +29,7 @@ afterEach(async () => {
     closeProviderCaches(join(path, "cache"));
   }
   // Windows keeps a file locked a moment after the fake Snyk that used it exits (ARM64 longer): up to 5 s.
-  await Promise.all(
-    roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(path => removeFolder(path)));
 });
 
 async function root(): Promise<string> {
@@ -194,7 +194,7 @@ process.exit(1);
       process.env.CODEPULSE_TEST_SNYK_TOKEN = "custom-token-value";
       process.env.FAKE_SNYK_CAPTURE = capturePath;
       result = await scanSnykCommit(
-        { repoPath, sha: targetSha, tokenEnvVar: "CODEPULSE_TEST_SNYK_TOKEN" },
+        { repoPath, sha: targetSha, token: async () => process.env.CODEPULSE_TEST_SNYK_TOKEN ?? "" },
         { cacheRoot },
       );
     } finally {
@@ -1393,8 +1393,23 @@ test("direct dependency scopes come from package.json, falling back to Snyk's fl
     await applyManifestScopes(invalid, root);
     expect(scopes(invalid)).toEqual(scopes(graph("yarn")));
   } finally {
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root);
   }
+});
+
+describe("isSnykAuthFailure", () => {
+  test("Snyk's words for a refused token, in its JSON or its text, and only those", () => {
+    expect(
+      isSnykAuthFailure('{"ok":false,"error":"Authentication failed. Please check the API token on https://snyk.io"}'),
+    ).toBe(true);
+    expect(isSnykAuthFailure("`snyk` requires an authenticated account. Please run `snyk auth` and try again.")).toBe(
+      true,
+    );
+    expect(isSnykAuthFailure('{"error":"Unauthorized","code":401}')).toBe(true);
+    expect(isSnykAuthFailure("Error: SNYK-0005 Authentication error")).toBe(true);
+    expect(isSnykAuthFailure("Could not detect supported target files in /repo")).toBe(false);
+    expect(isSnykAuthFailure('{"ok":false,"error":"Failed to get dependencies: 401 packages"}')).toBe(false);
+  });
 });
 
 describe("parseSnykProjectFailures", () => {

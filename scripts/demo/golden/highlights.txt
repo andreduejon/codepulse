@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                             main   2 / 86 commits
   │
 
-                                                   esc clear · tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                esc clear · tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 
 === shot 2: search-cleared (200x45) ===
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 
 === shot 3: ancestry (200x45) ===
@@ -136,7 +136,7 @@
   │   customer-notification-service   shop   shop-web                                                            main   23 / 86 commits
   │
 
-                                                   esc clear · tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                esc clear · tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 
 === shot 4: path (200x45) ===
@@ -183,7 +183,7 @@
   │   customer-notification-service   shop   shop-web                                                             main   4 / 86 commits
   │
 
-                                                   esc clear · tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                esc clear · tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 
 === shot 5: normal (200x45) ===
@@ -230,6 +230,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 

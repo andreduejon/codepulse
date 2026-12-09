@@ -1,12 +1,14 @@
 /** OpenShift's section of Help → Providers and of `codepulse --help`: its Menu rows explained. */
 import type { HelpRow } from "../../keybinds";
+import { providerExplanation } from "../../setting-explanations";
+import { OPENSHIFT_SETUP } from "./menu-items";
 
 export const OPENSHIFT_HELP: readonly HelpRow[] = [
   { kind: "section", label: "OpenShift" },
   {
     kind: "binding",
     key: "Enabled",
-    desc: "Allow switching to the OpenShift view in the graph. Data loads once server, token and a namespace are set.",
+    desc: `${providerExplanation("OpenShift", OPENSHIFT_SETUP.shows)} Data loads once server, token and a namespace are set.`,
     indent: 1,
   },
   {
@@ -29,8 +31,20 @@ export const OPENSHIFT_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
-    key: "Token",
+    key: "Token from",
+    desc: "Where the token comes from: variable (an environment variable) or command (where personal tokens aren't allowed).",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Token variable",
     desc: "Environment variable holding an OpenShift API token. Default is OPENSHIFT_TOKEN.",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Command",
+    desc: "With Token from command: what prints the token, like oc whoami --show-token. It runs without a shell, once, and again after the server refused the token. The token stays in memory only.",
     indent: 1,
   },
   {

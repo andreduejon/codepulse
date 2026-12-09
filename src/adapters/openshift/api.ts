@@ -56,11 +56,6 @@ class OpenShiftListError extends Error {
   }
 }
 
-export function getOpenShiftToken(envVar: string): string | null {
-  const token = process.env[envVar];
-  return token?.trim() ? token : null;
-}
-
 function openshiftInventoryBanner(failures: OpenShiftInventoryFailure[], successfulRequests: number): string | null {
   if (failures.length === 0) return null;
   if (failures.every(failure => failure.error.startsWith("Invalid OpenShift namespace"))) {

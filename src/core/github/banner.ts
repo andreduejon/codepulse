@@ -1,11 +1,12 @@
 /** GitHub Actions's messages: what its status and banners say. */
 import { banners } from "../banner";
+import { missingTokenText, type TokenSettings } from "../token";
 
 export const GITHUB_BANNER = banners({
   disabled: "GitHub is disabled.",
   noRemote: "GitHub unavailable. No remote.",
   untrustedHost: "GitHub unavailable. Untrusted host.",
-  missingToken: (envVar: string) => `GitHub unavailable. Missing ${envVar}.`,
+  missingToken: (settings: TokenSettings, failure?: string | null) => missingTokenText("GitHub", settings, failure),
   unavailable: "GitHub unavailable.",
   rateLimit: "GitHub rate limit exceeded.",
   fetchFailed: "GitHub fetch failed.",

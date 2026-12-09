@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { UNCOMMITTED_HASH } from "../../core/git/types";
+import { removeFolder } from "../../testing/remove-folder";
 import { closeProviderCaches } from "../cache/sha-sqlite-cache";
 import { getCachedSnykScan, type SnykCommandRunner, scanSnykWorkingTree } from "./scanner";
 import { dependencyFingerprint, snapshotWorkingTree } from "./working-tree";
@@ -11,8 +12,7 @@ const folders: string[] = [];
 afterEach(async () => {
   // Windows can't remove a folder holding an open file: the cache's database goes first.
   closeProviderCaches();
-  for (const folder of folders.splice(0))
-    await rm(folder, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+  for (const folder of folders.splice(0)) await removeFolder(folder);
 });
 
 function git(cwd: string, ...args: string[]): string {

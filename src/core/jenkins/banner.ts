@@ -1,10 +1,11 @@
 /** Jenkins's messages: what its status and banners say. */
 import { banners } from "../banner";
+import { missingTokenText, type TokenSettings } from "../token";
 
 export const JENKINS_BANNER = banners({
   noJobs: "Jenkins unavailable. No jobs configured.",
   noUsername: "Jenkins unavailable. Username not configured.",
-  missingToken: (envVar: string) => `Jenkins unavailable. Missing ${envVar}.`,
+  missingToken: (settings: TokenSettings, failure?: string | null) => missingTokenText("Jenkins", settings, failure),
   authFailed: "Jenkins authentication failed. Live data unavailable. Reload to retry.",
   tokenExpired: "Jenkins token expired. Live data unavailable. Reload to retry.",
   fetchFailed: "Jenkins fetch failed.",

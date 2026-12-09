@@ -1,11 +1,12 @@
 /** What lets the auto refresh skip: the repository's fingerprint, read without Git, and a watch on the working tree. */
 import { afterEach, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runGit } from "../src/adapters/git/repo";
 import { isInsideGitFolder, repoFingerprint, watchWorkTree } from "../src/adapters/git/repo-watch";
+import { removeFolder } from "../src/testing/remove-folder";
 import { waitFor } from "../src/testing/wait";
 
 /** Each test runs a dozen Git processes, which start slowly on Windows. */
@@ -15,9 +16,7 @@ const stops: (() => void)[] = [];
 
 afterEach(async () => {
   for (const stop of stops.splice(0)) stop();
-  await Promise.all(
-    roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(root => removeFolder(root)));
 });
 
 async function repo() {

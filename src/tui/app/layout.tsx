@@ -3,7 +3,7 @@
  * screen (graph or Dashboard, command bar and footer on the left, their details on the right, dialogs over it). It only
  * draws: the root (app-content.tsx) builds the controllers it shows and hands them over.
  */
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { type Accessor, Show } from "solid-js";
 import type { ConfigInfo } from "../../core/settings/config";
 import CacheScreen from "../components/cache-screen";
@@ -15,14 +15,15 @@ import type { DetailNavRef } from "../components/detail-types";
 import ErrorScreen from "../components/error-screen";
 import Footer from "../components/footer";
 import GraphView, { ColumnHeader } from "../components/graph";
+import GuidedSetup, { type CopySource, type GuidedSetupValues, type SetupProvider } from "../components/guided-setup";
 import MessageBox from "../components/message-box";
 import ProjectSelector from "../components/project-selector";
-import SetupScreen from "../components/setup-screen";
 import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import { openGraphDetails } from "../hooks/handle-graph-keys";
 import type { RefOpens } from "../providers/module";
+import type { PreferenceChoices, RepositoryPreferences } from "../settings/repository-preferences";
 import type { useCommandBar } from "./command-bar";
 import type { useDashboardController } from "./dashboard-controller";
 import { DialogLayer } from "./dialog-layer";
@@ -39,7 +40,23 @@ export interface AppLayoutProps {
   layoutMode: Accessor<LayoutMode>;
   repoPath: Accessor<string>;
   configInfo?: ConfigInfo;
-  setup: { visible: Accessor<boolean>; onComplete: () => void };
+  /** The guided setup: open (and whether by itself, on a repository without settings), or null. */
+  setup: {
+    open: Accessor<{ firstRun: boolean } | null>;
+    /** Menu → Repository → Preferences as they are now. */
+    preferences: () => RepositoryPreferences;
+    /** The themes, and every view by name. */
+    choices: () => PreferenceChoices;
+    /** The providers, as the setup offers them. */
+    providers: () => readonly SetupProvider[];
+    /** The other repositories, as Copy from offers them. */
+    sources: () => readonly CopySource[];
+    openFromApp: () => void;
+    /** Shows a theme while the cursor is on it, without saving it. */
+    previewTheme: (id: string) => void;
+    onSave: (values: GuidedSetupValues) => boolean;
+    onClose: () => void;
+  };
   session: RepoSession;
   cacheScreenVisible: Accessor<boolean>;
   settings: RepoSettings;
@@ -62,7 +79,6 @@ export interface AppLayoutProps {
 
 export function AppLayout(props: Readonly<AppLayoutProps>) {
   const { state, actions } = useAppState();
-  const renderer = useRenderer();
   const dimensions = useTerminalDimensions();
   /** The mouse works on the graph, the dashboard and their panels while no dialog covers them. */
   const mouseEnabled = () => props.dialogs.dialog() == null;
@@ -91,25 +107,43 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
   const dashboard = () => props.dashboard.dashboard;
   const display = () => props.settings.display();
 
+  const tooSmall = () => (
+    <ErrorScreen
+      error={`Terminal too small (${dimensions().width}×${dimensions().height})\nResize to at least ${MIN_TERMINAL_WIDTH} columns and ${MIN_TERMINAL_HEIGHT} rows.`}
+    />
+  );
+
   return (
+    // The guided setup stays while the terminal is too small, under the screen saying so: what it holds isn't lost.
     <Show
-      when={props.cacheScreenVisible() || props.layoutMode() !== "too-small"}
+      when={!props.setup.open()}
       fallback={
-        <ErrorScreen
-          error={`Terminal too small (${dimensions().width}×${dimensions().height})\nResize to at least ${MIN_TERMINAL_WIDTH} columns and ${MIN_TERMINAL_HEIGHT} rows.`}
-        />
+        <box width="100%" height="100%">
+          <GuidedSetup
+            repoPath={props.repoPath()}
+            remoteUrl={state.remoteUrl()}
+            knownRepos={props.session.knownRepos()}
+            saved={props.settings.display()}
+            preferences={props.setup.preferences()}
+            themes={props.setup.choices().themes}
+            views={props.setup.choices().startViews}
+            providers={props.setup.providers()}
+            sources={props.setup.sources()}
+            dashboard={props.settings.dashboard()}
+            previewTheme={props.setup.previewTheme}
+            firstRun={props.setup.open()?.firstRun ?? false}
+            onSave={props.setup.onSave}
+            onClose={props.setup.onClose}
+          />
+          <Show when={props.layoutMode() === "too-small"}>
+            <box position="absolute" left={0} top={0} width="100%" height="100%" zIndex={10}>
+              {tooSmall()}
+            </box>
+          </Show>
+        </box>
       }
     >
-      <Show
-        when={!props.setup.visible()}
-        fallback={
-          <SetupScreen
-            repoPath={props.repoPath()}
-            onComplete={props.setup.onComplete}
-            onQuit={() => renderer.destroy()}
-          />
-        }
-      >
+      <Show when={props.cacheScreenVisible() || props.layoutMode() !== "too-small"} fallback={tooSmall()}>
         <Show
           when={!props.session.selectorVisible() && !props.cacheScreenVisible()}
           fallback={
@@ -153,6 +187,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                       onShowIn={props.dashboard.showSelectedInGraph}
                       onBranchClick={props.dashboard.openSelectedInfo}
                       branchLane={name => state.graphRows().find(row => row.branchName === name)?.nodeColor ?? null}
+                      staleEventTip={props.providers.staleEventTip}
                     />
                   </box>
                 </Show>
@@ -225,6 +260,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                     commandBarMode={props.commandBar.commandBarMode}
                     filterActive={!!state.highlightSet() || !!state.viewingBranch()}
                     compact={props.layoutMode() === "compact"}
+                    covered={props.dialogs.dialog() !== null}
                     dashboard={dashboard()}
                     onDashboardRefresh={props.dashboard.refreshDashboard}
                   />
@@ -277,6 +313,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                 onFetch: () => void props.run.fetchAll(),
                 onPull: () => void props.run.pullAll(),
                 onOpenCache: props.session.openCacheScreen,
+                onGuidedSetup: props.setup.openFromApp,
                 onViewBranch: props.graph.viewBranch,
                 onSwitchRepo: () => {
                   props.dialogs.setDialog(null);

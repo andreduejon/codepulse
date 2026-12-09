@@ -1,12 +1,14 @@
 import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
 import { SNYK_ID } from "../../../core/snyk/id";
+import { isStaleSnykScan } from "../../../core/snyk/stale-scans";
 import type { SnykScanResult, SnykSeverity } from "../../../core/snyk/types";
-import { useHoverTip } from "../../components/hover-tip";
+import { type HoverTipContent, useHoverTip } from "../../components/hover-tip";
 import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
+import { clockNow } from "../../utils/clock";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { severityColor } from "../../utils/severity";
 import { cachedWidths } from "../graph-column-widths";
@@ -21,6 +23,22 @@ export interface SnykGraphColumnProps {
   width: number;
   /** The tab a click on the counts opens (the columns' `opens`). */
   opens?: () => string | undefined;
+  /** A scan older than this many days shows its age in the warning colour (Menu → Providers → Snyk). */
+  staleAfterDays?: number;
+  now?: () => number;
+}
+
+/**
+ * What a scan's time says under the mouse: when it ran, as other times do. A stale one's date is in the warning colour,
+ * as on its row, and after a blank line it says its counts may be out of date. Also the Dashboard's, for a scan event.
+ */
+export function snykScanTimeTip(scannedAt: string | number, stale: boolean): HoverTipContent {
+  const when = formatDateTime(scannedAt);
+  if (!stale) return { text: when };
+  return {
+    text: `${when}\n\nNew vulnerabilities may have been published since last scan. Rescan commit.`,
+    marked: { part: when, color: theme => theme.warning },
+  };
 }
 
 const SEVERITIES: { severity: SnykSeverity; label: string }[] = [
@@ -31,6 +49,9 @@ const SEVERITIES: { severity: SnykSeverity; label: string }[] = [
 ];
 
 /** The date column's width, like CI's Last run: fits absolute dates with the partial marker (`16. Jun 12:30 ?`). */
+/** How much each severity matters where the chips don't all fit: critical most. */
+const SEVERITY_WEIGHT: Readonly<Record<SnykSeverity, number>> = { critical: 4, high: 3, medium: 2, low: 1 };
+
 export const LAST_SCAN_COL_WIDTH = DATE_COL_WIDTH;
 /** Four ` C0 ` chips (16) + three `gap={1}` (3) + padding before the date (2). */
 const SEVERITY_CHIPS_WIDTH = 21;
@@ -59,6 +80,8 @@ function severityChips(theme: Theme, scan: SnykScanResult): StatusChip[] {
       fg: count === 0 ? theme.foregroundMuted : theme.background,
       bg: count === 0 ? theme.backgroundElementActive : severityColor(theme, severity),
       tip: `${count} ${severity}`,
+      // A 0 goes into the `+N` first, then the least severe.
+      weight: count === 0 ? 0 : SEVERITY_WEIGHT[severity],
     };
   });
 }
@@ -91,7 +114,17 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
   const label = () => (props.scanning ? BUSY.scanning : snykScanLabel(props.scan));
   const hoverTip = useHoverTip();
   const partial = () => !props.scanning && !!props.scan?.partial;
-  const fg = () => providerTextColor(t(), props.active, props.dimmed);
+  const stale = () => {
+    const scan = props.scan;
+    return (
+      !props.scanning &&
+      !!scan &&
+      props.staleAfterDays !== undefined &&
+      isStaleSnykScan(scan.scannedAt, (props.now ?? clockNow)(), props.staleAfterDays)
+    );
+  };
+  // A stale scan's age in the warning colour, as its partial `?`: the counts beside it may be fewer than today's.
+  const fg = () => (stale() && !props.dimmed ? t().warning : providerTextColor(t(), props.active, props.dimmed));
 
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
@@ -103,7 +136,7 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
         flexShrink={1}
         truncate
         onMouseOver={(event: MouseEvent) =>
-          hoverTip(event.target, props.scan ? { text: formatDateTime(props.scan.scannedAt) } : null)
+          hoverTip(event.target, props.scan ? snykScanTimeTip(props.scan.scannedAt, stale()) : null)
         }
         onMouseOut={() => hoverTip(null)}
       >
@@ -138,10 +171,14 @@ export function SnykColumnHeaders(props: Readonly<{ first: number; second: numbe
 }
 
 /** Snyk's columns: each scanned commit's findings by severity, and when it was scanned. */
-export function snykGraphColumns(scans: {
-  getCommitData: (sha: string) => SnykScanResult | null;
-  isScanning: (sha: string) => boolean;
-}): ProviderGraphColumns {
+export function snykGraphColumns(
+  scans: {
+    getCommitData: (sha: string) => SnykScanResult | null;
+    isScanning: (sha: string) => boolean;
+  },
+  /** The setting: how many days a scan stays recent. */
+  staleAfterDays?: () => number,
+): ProviderGraphColumns {
   return {
     widths: cachedWidths(badges => ({ first: severityColumnWidth(badges.values()), second: LAST_SCAN_COL_WIDTH })),
     Headers: SnykColumnHeaders,
@@ -160,6 +197,7 @@ export function snykGraphColumns(scans: {
         <SnykScanColumn
           scan={scans.getCommitData(props.sha)}
           scanning={scans.isScanning(props.sha)}
+          staleAfterDays={staleAfterDays?.()}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.second}

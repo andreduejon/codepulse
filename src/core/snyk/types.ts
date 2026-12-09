@@ -117,7 +117,11 @@ export type SnykCacheLimit = ProviderCacheLimit;
 export interface SnykScanOptions {
   repoPath: string;
   sha: string;
-  tokenEnvVar?: string;
+  /**
+   * Its token, asked for only when Snyk runs (a cached scan needs none): it throws why there is none. Snyk's own
+   * SNYK_TOKEN without.
+   */
+  token?: () => Promise<string>;
   signal?: AbortSignal;
   force?: boolean;
   maxCachedScans?: SnykCacheLimit;

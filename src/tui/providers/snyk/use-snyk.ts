@@ -52,7 +52,7 @@ export function useSnyk(opts: {
     const partial = opts.config();
     return { ...DEFAULT_SNYK_PROVIDER_CONFIG, ...partial, autoScanBranches: partial.autoScanBranches ?? [] };
   };
-  const hasToken = opts.adapters.hasToken;
+  const tokens = opts.adapters.token;
 
   const [resultsVersion, setResultsVersion] = createSignal(0);
   const [scanningVersion, setScanningVersion] = createSignal(0);
@@ -62,7 +62,7 @@ export function useSnyk(opts: {
     app: providerAppPort(state, actions, "snyk", opts.suspended),
     // Read untracked: what a scan reads must not become the dependency of the effect that started it.
     config: () => untrack(config),
-    hasToken,
+    token: tokens,
     scan: opts.adapters.scan,
     scanWorkingTree: opts.adapters.scanWorkingTree,
     workingTreeFingerprint: opts.adapters.workingTreeFingerprint,
@@ -97,9 +97,9 @@ export function useSnyk(opts: {
       });
       actions.setProviderStatus(
         "snyk",
-        hasToken(current.tokenEnvVar)
+        tokens.isSet(current)
           ? providerIdle()
-          : providerUnavailable(SNYK_BANNER.missingToken(current.tokenEnvVar)),
+          : providerUnavailable(SNYK_BANNER.missingToken(current, tokens.failure(current))),
       );
     } else {
       state.providers.unregister("snyk");
@@ -114,6 +114,8 @@ export function useSnyk(opts: {
       repoPath: state.repoPath(),
       enabled: current.enabled,
       tokenEnvVar: current.tokenEnvVar,
+      tokenFrom: current.tokenFrom,
+      tokenCommand: current.tokenCommand,
       autoScanBranches: current.autoScanBranches,
       maxCachedScans: current.maxCachedScans,
     });

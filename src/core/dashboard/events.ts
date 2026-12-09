@@ -31,6 +31,11 @@ export interface DashboardEvent {
   partial?: boolean;
   /** A warning (OpenShift's): not how something ended, but a problem all the same. */
   warning?: boolean;
+  /**
+   * When it stops being trusted (ms): a Snyk scan past Stale after. A stale one on a branch's tip stays on the Dashboard
+   * older than its window, as what that branch has: a scan read before it doesn't say what is known today.
+   */
+  staleAt?: number;
   /** Still to start (a scan waiting in a queue), not running yet: its provider marks it apart from a running one. */
   waiting?: boolean;
   /** What happened, without the commit (shown beside it). */
@@ -134,6 +139,19 @@ const localOffset = (time: number) => -new Date(time).getTimezoneOffset() * 60_0
  */
 export const isDashboardProblem = (event: DashboardEvent): boolean =>
   event.status === "fail" || (event.status === "running" && !event.waiting) || event.warning === true;
+
+/** A Dashboard filter's words (`/`): what it is typed as, split at spaces, in lower case. */
+export const dashboardFilterWords = (filter: string): string[] => filter.toLowerCase().split(/\s+/).filter(Boolean);
+
+/**
+ * Whether an event matches a Dashboard filter: every word somewhere in its provider's name, its branch, what happened
+ * or its commit, in any case (`github fail` lists GitHub's failures, `payments` a branch's events, `bf08` a commit's).
+ */
+export function matchesDashboardFilter(event: DashboardEvent, words: readonly string[], providerName: string): boolean {
+  if (words.length === 0) return true;
+  const text = `${providerName}\n${event.branch ?? ""}\n${event.text}\n${event.sha}`.toLowerCase();
+  return words.every(word => text.includes(word));
+}
 
 /** The rows of the dashboard: each day's events newest first (its problems first, when asked), under its date. */
 export function dashboardRows(events: readonly DashboardEvent[], options: DashboardRowOptions = {}): DashboardRow[] {

@@ -44,6 +44,12 @@ export function createProviderRegistry(set: ProviderSet): ProviderRegistry {
       const idx = views.indexOf(current);
       return views[(idx + 1) % views.length];
     },
+    previousView(current) {
+      const views = getEnabledViews();
+      if (views.length <= 1) return "git";
+      const idx = views.indexOf(current);
+      return views[idx <= 0 ? views.length - 1 : idx - 1];
+    },
     get: id => entries.find(p => p.id === id),
   };
 }

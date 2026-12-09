@@ -1,8 +1,43 @@
 # Provider behavior
 
 Provider integrations are configured per repository from `:providers` and are
-disabled by default. Credentials are read from configured environment variables
-and are never written to Codepulse configuration.
+disabled by default. Each provider's token comes from an environment variable or
+from a command (see [Tokens](#tokens)), and is never written to Codepulse
+configuration or its cache.
+
+## Tokens
+
+**Token from** in each provider's section of Menu → Providers chooses where its
+token comes from:
+
+- **variable** (the default): **Token variable** names an environment variable
+  (`GITHUB_TOKEN`), read each time a provider asks. Its ✓ says the variable is
+  set, not that the server accepts the token.
+- **command**: **Command** is a program and its arguments whose output is the
+  token, for a company that allows no personal tokens, or a token kept in a
+  password manager. For example `gh auth token`, `gh auth token --user work`
+  with several GitHub accounts, `gh auth token --hostname github.example.com`
+  for GitHub Enterprise, `oc whoami --show-token`, or a vault's or password
+  manager's command line.
+
+A command runs without a shell: quotes keep spaces in one argument, and pipes,
+variables and `~` mean nothing. It runs from the home folder, at most 10 seconds,
+when a provider first needs its token, and at once when entered in the Menu (its
+row has no mark until it has run). Its first line of output is the token, kept in
+memory only, and shared by every provider and repository with the same command. It
+runs again after a server refuses the token (401). One that gave no token gives
+none again until Reload (Reload commit, `:reload`, `f`, or Rescan commit for
+Snyk), so a password manager asks once, not at every refresh: sign in to the tool,
+then Reload. The provider's banner says why there is no token, without what looks
+like a secret in the command's error output: `GitHub unavailable. No token from
+gh: not logged in. Sign in, then Reload.` **Requirements** at the end of Menu →
+Providers lists each command's program, and whether it is installed.
+
+A command can't ask anything: its input is closed, and one that waits for a
+password or a fingerprint runs out of time. On Windows, a `.cmd` or `.bat`
+program takes only plain arguments (letters, digits, `.`, `_` and `-`). Snyk
+gets its token as `SNYK_TOKEN`, so the build tools it starts to read a
+project's dependencies (Maven, Gradle) can read it too.
 
 ## Refresh and fetch
 

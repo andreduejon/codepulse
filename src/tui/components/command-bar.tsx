@@ -1,4 +1,4 @@
-import type { BoxRenderable } from "@opentui/core";
+import type { BoxRenderable, Renderable } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { DASHBOARD_MODES } from "../../core/dashboard-settings";
@@ -46,6 +46,10 @@ const DASHBOARD_MODE_HINTS: Record<(typeof DASHBOARD_MODES)[number], string> = {
   "problems first": "click to list each day's problems first",
   "problems only": "click to list only the problems",
 };
+
+/** The Dashboard's filter badge, under the mouse: what a click does. */
+const dashboardFilterHint = (filtered: boolean) =>
+  filtered ? "click to change the filter" : "click to filter the events";
 
 /** What a click on a graph mode does; the open normal or ancestry says nothing (a click changes nothing). */
 function graphModeHint(mode: "normal" | "search" | "path" | "ancestry", selected: boolean): string | null {
@@ -125,6 +129,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     const total = dashboard.totalCount();
     return `${shown === total ? total : `${shown} / ${total}`} ${total === 1 ? "event" : "events"}`;
   };
+  /** The Dashboard's filter badge in full: `filter`, or `filter · github fail` (cut) while it filters. */
+  const fullFilterLabel = () => filterBadgeLabel("filter", props.dashboard?.filter() ?? "").trim();
+  /** The filter badge as shown: only `filter` where its term would take the current project's room (its tooltip has it). */
+  const dashboardFilterLabel = () => (filterShort() ? "filter" : fullFilterLabel());
   // Each label, its padding and the gap after it.
   const badgesWidth = (labels: readonly string[]) => labels.reduce((width, label) => width + label.length + 3, -1);
   const wide = createMemo(() => {
@@ -142,7 +150,8 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const rightWidth = () => {
     // The count, unless it went up beside the modes; each branch badge its name + 2, a column after it.
     const count = countBesideModes() ? 0 : countWidth();
-    if (dashboardShown()) return sourceBadgesWidth() + (count === 0 ? 0 : count + 1);
+    if (dashboardShown())
+      return sourceBadgesWidth() + (count === 0 ? 0 : count + 1) + (filterBesideModes() ? 0 : filterWidth());
     const branches = viewingOtherBranch()
       ? [viewingBranch() ?? "", checkedOutBranch()]
       : checkedOutBranch() || viewingBranch()
@@ -169,12 +178,43 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const besideModes = () => contentWidth() - modesWidth() - 2;
   /** The count's badge: the commits, or the dashboard's events. */
   const countWidth = () => (dashboardShown() ? eventCountText().length : countText().length) + 2;
+  /** The Dashboard's filter badge before the count, and the column between them. */
+  const filterWidth = () => (dashboardShown() ? cellWidth(dashboardFilterLabel()) + 3 : 0);
+  /** The same, with its term: what it would take whole. */
+  const fullFilterWidth = () => (dashboardShown() ? cellWidth(fullFilterLabel()) + 3 : 0);
+  /** The current project's badge, and room for a hidden count either side (`◂1`, `2▸`). */
+  const currentProjectRoom = () => {
+    const current = projectBadges().find(repo => isSameRepo(repo.path, props.currentRepo));
+    return (current ? cellWidth(repoDisplayName(current)) + 2 : 0) + 10;
+  };
+  /**
+   * On the project row, the filter's term gives way first: where with it whole the projects would have less room than
+   * the current one's name, or fewer of them would show than beside `filter` alone, the badge reads `filter` (the term
+   * in its tooltip, and in the bar while it is typed).
+   */
+  const filterShort = () => {
+    if (!dashboardShown() || filterBesideModes() || !props.dashboard?.filter()) return false;
+    const count = countBesideModes() ? 0 : countWidth() + 1;
+    const roomBeside = (filter: number) => contentWidth() - (sourceBadgesWidth() + count + filter) - 2;
+    if (roomBeside(fullFilterWidth()) < currentProjectRoom()) return true;
+    const members = projectBadges();
+    const current = Math.max(
+      0,
+      members.findIndex(repo => isSameRepo(repo.path, props.currentRepo)),
+    );
+    const shown = (filter: number) =>
+      fitProjectWindow(members.map(repoDisplayName), current, roomBeside(filter), null, cellWidth).size;
+    return shown(fullFilterWidth()) < shown("filter".length + 3);
+  };
   /**
    * In the narrow layout, the count goes up beside the modes (the Dashboard's providers), right-aligned, when it fits
    * there: it counts what those filters show, and stays in one place between Git and the Dashboard. Its row is left to
    * where you are, the projects and the branch badges.
    */
   const countBesideModes = () => !wide() && besideModes() >= countWidth();
+  /** The Dashboard's filter goes up with the count when both fit there; else it stays before the provider badges' end. */
+  const filterBesideModes = () =>
+    dashboardShown() && countBesideModes() && besideModes() >= countWidth() + fullFilterWidth();
   /** What the branch badges and the count may take of the row: what they need, at most 45%. */
   const rightBudget = () => Math.floor(contentWidth() * 0.45);
   /**
@@ -226,32 +266,56 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         : projectBadges().slice(shown.leftHidden + shown.repos.length);
     return hidden.map(repo => ({ name: repoDisplayName(repo), dimmed: true }));
   };
-  const HiddenProjectCount = (badgeProps: { direction: -1 | 1 }) => (
-    <Badge
-      name={badgeProps.direction === -1 ? `◂${visibleProjects().leftHidden}` : `${visibleProjects().rightHidden}▸`}
-      dimmed
-      noShrink
-      mouseEnabled={props.mouseEnabled}
-      onHover={hoverBadges(
-        () => hiddenProjects(badgeProps.direction),
-        () => Math.min(dimensions().width - 4, Math.max(projectRoom(), 30)),
-        () => (badgeProps.direction === -1 ? "click to show the previous project" : "click to show the next project"),
-      )}
-      onClick={() =>
-        setProjectWindow({
-          members: projectBadges(),
-          currentRepo: props.currentRepo,
-          start: Math.max(
-            0,
-            Math.min(
-              visibleProjects().leftHidden + badgeProps.direction,
-              projectBadges().length - visibleProjects().repos.length,
-            ),
+  /**
+   * An arrow at an end of the projects, both there while any is hidden: in the foreground while some are hidden on its
+   * side (named under the mouse, a click shows the next one, the tooltip then naming the rest), muted when none is.
+   */
+  const HiddenProjectCount = (badgeProps: { direction: -1 | 1 }) => {
+    const count = () => (badgeProps.direction === -1 ? visibleProjects().leftHidden : visibleProjects().rightHidden);
+    const showNext = () =>
+      setProjectWindow({
+        members: projectBadges(),
+        currentRepo: props.currentRepo,
+        start: Math.max(
+          0,
+          Math.min(
+            visibleProjects().leftHidden + badgeProps.direction,
+            projectBadges().length - visibleProjects().repos.length,
           ),
-        })
-      }
-    />
-  );
+        ),
+      });
+    let over: Renderable | null = null;
+    const badges = hoverBadges(
+      () => hiddenProjects(badgeProps.direction),
+      // As wide as the screen holds (its frame and padding, 6): side by side in the row's order, not one a line.
+      () => dimensions().width - 6,
+      () => (badgeProps.direction === -1 ? "click to show the previous project" : "click to show the next project"),
+    );
+    const tip = (target: Renderable | null) => {
+      over = target;
+      badges(count() > 0 ? target : null);
+    };
+    return (
+      <Badge
+        name={badgeProps.direction === -1 ? "◂" : "▸"}
+        dimmed
+        noShrink
+        lightens
+        fg={count() > 0 ? t().foreground : undefined}
+        mouseEnabled={props.mouseEnabled}
+        onHover={tip}
+        onClick={
+          count() > 0
+            ? () => {
+                showNext();
+                // What it hides changed: the tooltip names the rest, or closes when none is left.
+                tip(over);
+              }
+            : undefined
+        }
+      />
+    );
+  };
 
   /** The count: the graph's commits, or the dashboard's events where the graph's commit count is. */
   const CountBadge = () => (
@@ -262,6 +326,34 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       fg={dashboardShown() ? undefined : countColor()}
     />
   );
+  /**
+   * The Dashboard's filter (`/`), before its event count: like the provider badges, it narrows the list and goes with
+   * any mode. In the accent while it filters or is typed.
+   */
+  const DashboardFilterBadge = () => {
+    const filter = () => props.dashboard?.filter() ?? "";
+    const selected = () => props.commandBarMode() === "search" || filter() !== "";
+    const hint = () => dashboardFilterHint(filter() !== "");
+    return (
+      <Badge
+        name={dashboardFilterLabel()}
+        dimmed
+        noShrink
+        fg={selected() ? t().accent : undefined}
+        mouseEnabled={props.mouseEnabled}
+        onClick={() => props.onSelectMode?.("search")}
+        onHover={
+          filter().length > 10 || filterShort()
+            ? hoverBadges(
+                () => [{ name: `filter · ${filter()}`, dimmed: true, fg: selected() ? t().accent : undefined }],
+                () => dimensions().width - 4,
+                hint,
+              )
+            : hoverHint(hint)
+        }
+      />
+    );
+  };
   /** A branch badge's color: the graph's lane for it, or the accent when the graph has none. */
   const branchColor = (name: string) => {
     const index = branchColorIndex(name);
@@ -310,7 +402,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           <input
             focused
             flexGrow={1}
-            placeholder={commandBarPlaceholder(props.commandBarMode())}
+            placeholder={commandBarPlaceholder(props.commandBarMode(), dashboardShown())}
             value={props.commandBarMode() === "search" ? props.searchInputValue() : props.commandBarValue()}
             onInput={props.onInput}
             textColor={t().foreground}
@@ -367,7 +459,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         >
           <box flexDirection="row" flexShrink={1} minWidth={0} overflow="hidden">
             <Show when={projectBadges().length > 0}>
-              <Show when={visibleProjects().leftHidden > 0}>
+              <Show when={visibleProjects().leftHidden + visibleProjects().rightHidden > 0}>
                 <HiddenProjectCount direction={-1} />
                 <text flexShrink={0} wrapMode="none">
                   {" "}
@@ -399,7 +491,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                   </>
                 )}
               </For>
-              <Show when={visibleProjects().rightHidden > 0}>
+              <Show when={visibleProjects().leftHidden + visibleProjects().rightHidden > 0}>
                 <text flexShrink={0} wrapMode="none">
                   {" "}
                 </text>
@@ -516,6 +608,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
               </For>
             )}
           </Show>
+          <Show when={dashboardShown() && !filterBesideModes()}>
+            <DashboardFilterBadge />
+          </Show>
           <Show when={dashboardShown() && !countBesideModes()}>
             <CountBadge />
           </Show>
@@ -536,7 +631,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         </box>
         {/* The narrow layout's count: up beside the modes, right-aligned, when it fits there. */}
         <Show when={countBesideModes()}>
-          <box position="absolute" top={2} right={0} flexDirection="row" flexShrink={0}>
+          <box position="absolute" top={2} right={0} flexDirection="row" gap={1} flexShrink={0}>
+            <Show when={filterBesideModes()}>
+              <DashboardFilterBadge />
+            </Show>
             <CountBadge />
           </box>
         </Show>

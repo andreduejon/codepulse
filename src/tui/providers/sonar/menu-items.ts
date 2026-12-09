@@ -14,13 +14,15 @@ import {
 import type { SonarSettings } from "../../../core/sonar/definition";
 import { isValidSonarUrl } from "../../../core/sonar/values";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { tokenVariableItem } from "../shared/menu-rows";
+import type { ProviderSetup } from "../module";
+import { dataSetup, NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildSonarProviderItems(
   settings: SonarSettings,
   save: (next: SonarSettings) => void,
   lastRefresh: () => string = () => "never",
-  tokenIsSet: (envVar: string) => boolean = () => false,
+  /** The app's tokens: whether this one is set up. */
+  tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
   const update = (changes: Partial<SonarSettings>) => save({ ...settings, ...changes });
   const items: SettingItem[] = [
@@ -39,17 +41,17 @@ export function buildSonarProviderItems(
     {
       kind: "editable",
       label: "Server",
-      placeholder: "Enter server URL…",
+      placeholder: "Enter server address…",
       get: () => settings.url,
       set: value => update({ url: value.trim() }),
       valid: () => isValidSonarUrl(settings.url),
       isDraftValid: value => value.trim() === "" || isValidSonarUrl(value),
     },
-    tokenVariableItem({
-      current: settings.tokenEnvVar,
+    ...tokenItems({
+      settings: settings,
       fallback: "SONAR_TOKEN",
-      isSet: () => tokenIsSet(settings.tokenEnvVar),
-      save: tokenEnvVar => update({ tokenEnvVar }),
+      tokens,
+      save: changes => update(changes),
     }),
     {
       kind: "cycle",
@@ -99,3 +101,30 @@ export function buildSonarProviderItems(
   );
   return items;
 }
+
+/** Its step in the guided setup: these of its rows. */
+const DATA = dataSetup("Sonar", "analyses");
+export const SONAR_SETUP: ProviderSetup<SonarSettings> = {
+  shows: "analyses",
+  needs: "a server, a token and a project",
+  sections: [
+    { header: "Server", rows: ["Server"] },
+    { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
+    { header: "Projects", rows: ["New project", "Project #"] },
+    { header: DATA.header, rows: DATA.rows },
+  ],
+  explanations: {
+    ...TOKEN_SETUP.explanations,
+    ...DATA.explanations,
+    // Each of a project's branches has its own window of analyses.
+    "Fetch size": "Fetches this many of the newest analyses for each branch.",
+    Server: "The Sonar server's address: https://sonar.example.com.",
+    "New project": "The key of this repository's project in Sonar, as its page there shows it.",
+    "Project #": "Analyses are fetched from this project.",
+  },
+  suggest: {
+    ...TOKEN_SETUP.suggest,
+    Server: other => other.url,
+    "New project": other => other.projects?.map(project => project.key),
+  },
+};

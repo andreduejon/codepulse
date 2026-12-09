@@ -48,14 +48,14 @@ export function nextGroupRepoPath(
   return members[nextIdx].path;
 }
 
-/** The most projects the bar shows at once; the rest are counted beside them (`◂2`, `3▸`). */
+/** The most projects the bar shows at once; the rest are behind the arrows beside them (`◂`, `▸`). */
 export const PROJECT_WINDOW_MAX = 3;
 
 /**
  * Which of a group's projects the command bar shows: as many as fit `room` columns, at most `PROJECT_WINDOW_MAX` and
  * always one, each whole. The window holds the current project (it stands second of three, as the middle one), or
- * starts where the arrows moved it (`manualStart`). Badges take their name + 2 columns, one between each, and the
- * counts of hidden ones (`◂2`, `3▸`) take theirs too.
+ * starts where the arrows moved it (`manualStart`). Badges take their name + 2 columns, one between each, and while
+ * any is hidden the arrows at each end take theirs (` ◂ `, ` ▸ `, and a column beside each).
  */
 export function fitProjectWindow(
   names: readonly string[],
@@ -69,9 +69,7 @@ export function fitProjectWindow(
     Math.max(0, Math.min(manualStart ?? currentIdx - Math.floor((size - 1) / 2), total - size));
   const widthFor = (start: number, size: number) => {
     const shown = names.slice(start, start + size).reduce((sum, name) => sum + widthOf(name) + 2, size - 1);
-    const left = start;
-    const right = total - start - size;
-    return shown + (left > 0 ? `◂${left}`.length + 3 : 0) + (right > 0 ? `${right}▸`.length + 3 : 0);
+    return shown + (size < total ? 2 * 4 : 0);
   };
   for (let size = Math.min(PROJECT_WINDOW_MAX, total); size > 1; size--) {
     const start = startFor(size);

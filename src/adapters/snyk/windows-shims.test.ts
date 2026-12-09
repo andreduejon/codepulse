@@ -1,7 +1,8 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeFolder } from "../../testing/remove-folder";
 import { runSnykCommand } from "./scanner";
 
 const platform = process.platform;
@@ -10,9 +11,7 @@ const spies: { mockRestore: () => void }[] = [];
 afterEach(async () => {
   for (const spy of spies.splice(0)) spy.mockRestore();
   Object.defineProperty(process, "platform", { value: platform });
-  await Promise.all(
-    roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(path => removeFolder(path)));
 });
 
 /** A Windows folder on PATH with `files` in it, each one runnable, and the command Bun was asked to start. */

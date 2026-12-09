@@ -2,9 +2,11 @@
 import { type DashboardEvent, fact, timeOf } from "../dashboard/events";
 import type { StatusCategory } from "../status";
 import { SNYK_ID } from "./id";
+import { snykStaleAt } from "./stale-scans";
 import type { SnykScanSummary } from "./types";
 
-export function snykEvents(app: string, scans: readonly SnykScanSummary[]): DashboardEvent[] {
+/** Each stored scan as an event; with `staleAfterDays`, each says when it goes stale. */
+export function snykEvents(app: string, scans: readonly SnykScanSummary[], staleAfterDays?: number): DashboardEvent[] {
   return scans.flatMap(scan => {
     const time = timeOf(scan.scannedAt);
     if (time === null) return [];
@@ -33,6 +35,7 @@ export function snykEvents(app: string, scans: readonly SnykScanSummary[]): Dash
         partial: scan.partial === true,
         // Findings below high, or projects it could not scan: not a failure, but a problem all the same.
         ...(status === "unknown" ? { warning: true } : {}),
+        ...(staleAfterDays === undefined ? {} : { staleAt: snykStaleAt(time, staleAfterDays) }),
         sha: scan.sha,
         facts: [
           ...fact("Vulnerabilities", `${total} (${critical} critical, ${high} high, ${medium} medium, ${low} low)`),

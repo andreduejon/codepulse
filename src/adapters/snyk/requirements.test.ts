@@ -29,6 +29,16 @@ test("a tool on PATH is found with the version it prints; one that isn't, isn't"
   expect(await check("go", [], deps)).toEqual({ found: false, version: null });
 });
 
+test("looked up only (the guided setup's), a tool is found where it is, nothing run: a wrapper, JAVA_HOME's Java", async () => {
+  const deps = { ...machine({ bun: "1.4.5", mvn: "Apache Maven 3.9.9" }, { JAVA_HOME: "/jdk" }), runs: false };
+  deps.exists = path => path === "/jdk/bin/java";
+  expect(await check("bun", [], deps)).toEqual({ found: true, version: null });
+  expect(await check("go", [], deps)).toEqual({ found: false, version: null });
+  expect(await check("maven", ["pom.xml", "mvnw"], deps)).toEqual({ found: true, version: "mvnw" });
+  expect(await check("java", ["pom.xml"], deps)).toEqual({ found: true, version: null });
+  expect(deps.ran).toEqual([]);
+});
+
 test("a tool that is on PATH but whose version command fails, or doesn't start, doesn't run", async () => {
   // The macOS java stub without a Java: on PATH, and exits 1.
   const stub = machine({ java: "" });

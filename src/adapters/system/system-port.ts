@@ -7,12 +7,12 @@ import type { SystemPort } from "../../core/system";
 import * as clipboard from "./clipboard";
 import * as browser from "./open-url";
 import * as process from "./relaunch";
-import * as environment from "./token-env";
+import { terminalTokens } from "./token";
 
 export function terminalSystem(): SystemPort {
   return {
     openUrl: url => browser.openUrl(url),
-    tokenSource: envVar => environment.getTokenSource(envVar),
+    tokens: terminalTokens,
     copyToClipboard: text => clipboard.copyToClipboard(text),
     homeDirectory: () => process.homeDirectory(),
     absolutePath: path => process.absolutePath(path),

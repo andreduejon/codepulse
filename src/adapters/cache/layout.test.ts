@@ -4,9 +4,10 @@
  */
 import { Database } from "bun:sqlite";
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeFolder } from "../../testing/remove-folder";
 import { cleanupInactiveProviderCaches, getProviderCacheSummary } from "./cache-management";
 import { decodeBody, encodeBody } from "./frames";
 import {
@@ -22,7 +23,7 @@ const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0)) {
     closeProviderCaches(root);
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root);
   }
 });
 

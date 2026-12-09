@@ -17,6 +17,7 @@ export type CascadeTarget =
   | "dialog"
   | "search-focused"
   | "detail-focused"
+  | "dashboard-filter"
   | "search-highlight"
   | "ancestry-highlight"
   | "path-highlight"
@@ -36,6 +37,8 @@ export interface CascadeState {
   viewingBranch: string | null;
   /** The dashboard shows: the graph's search, highlights and branch view are behind it, so Esc leaves them. */
   dashboard?: boolean;
+  /** The Dashboard's event filter (`/`): Esc clears it there, as it clears the graph's search. */
+  dashboardFilter?: string;
 }
 
 /** Dialogs opened from the details: in compact layout, closing one goes back to the details dialog. */
@@ -50,8 +53,9 @@ export function computeCascadeTarget(s: CascadeState): CascadeTarget {
     if (DETAIL_CHILD_DIALOGS.has(s.dialog) && s.layoutMode === "compact" && s.detailFocused) return "back-to-detail";
     return "dialog";
   }
-  // The dashboard has no graph highlights or branch to clear: only its provider tab gives the keyboard back.
-  if (s.dashboard) return s.detailFocused ? "detail-focused" : null;
+  // The dashboard has no graph highlights or branch to clear: its provider tab gives the keyboard back, then its
+  // filter clears.
+  if (s.dashboard) return s.detailFocused ? "detail-focused" : s.dashboardFilter ? "dashboard-filter" : null;
   if (s.searchFocused) return "search-focused";
   if (s.detailFocused) return "detail-focused";
   if (s.highlightSet !== null) {

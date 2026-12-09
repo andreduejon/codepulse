@@ -96,6 +96,9 @@ fails now and then, often only at the release. It waits for what it expects, wit
 
 - After a change that loads something, read the screen with `settle(setup)` or `waitForFrame`, not after one
   `renderOnce`: the frame the data arrives in may not show it yet.
+- A screen read in the middle of a draw fails (OpenTUI's `OutputBusy`), and the app draws on its own after a key. So
+  `settle()`, `waitFor` and `eventually` return only once no screen `testRender` opened is mid-draw. Read the screen
+  after one of them or after `renderOnce`, never right after a key press.
 - "Opens at once" is checked with a time limit well under the delay it skips (`waitForFrame(…, { timeoutMs })`), so
   it can't pass by waiting the delay out.
 - A UI test opens its screen with `testRender` from `src/testing/render.ts` and ends with `await setup.dispose()`:
@@ -103,10 +106,11 @@ fails now and then, often only at the release. It waits for what it expects, wit
   `WrongContext`). After each test `tests/renderer-guard.ts` closes what is left open and fails the test that left it.
 - Every key press a test makes counts: the app drops a j/k press closer than a frame to the last (a held key), and
   `tests/key-presses.ts` turns that off for tests, which press faster than any hand. A test of it turns it on itself.
-- A test removing its folder gives Windows up to 5 s to let go of it (`maxRetries: 50, retryDelay: 100`): a file stays
-  locked a moment after the process or database that used it is done.
+- A test removes its folder with `removeFolder` (`src/testing/remove-folder.ts`), which gives Windows up to 5 s to let go
+  of it: a file stays locked a moment after the process or database that used it is done. Bun's `rm` ignores
+  `maxRetries` and fails at once.
 - `src/testing/test-rules.test.ts` refuses `Bun.sleep`, `setTimeout(resolve, …)`, OpenTUI's own `testRender`,
-  `renderer.destroy()` and shorter folder retries in tests and their helpers.
+  `renderer.destroy()` and a recursive `rm` in tests and their helpers.
 - `bun run test` runs the files four at a time, each in a process of its own (`--parallel=4`), and the demo's plays
   three at a time (`test.concurrent`, `--max-concurrency=3`). A test never relies on another file having run before
   it, and no test file imports another (its tests would run again). The Solid transform is kept on disk

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { getKnownRepoInfos, loadConfig, resolveConfigInfo } from "../src/adapters/settings/config";
+import { dirname, join, resolve } from "node:path";
+import { getKnownRepoInfos, loadConfig, loadConfigs, resolveConfigInfo } from "../src/adapters/settings/config";
 import { backfillRepoConfig, writeConfig } from "../src/adapters/settings/config-write";
 import { clearDebugEvents, getDebugEvents } from "../src/core/debug-events";
 import { PROVIDER_CACHE_LIMIT_OPTIONS } from "../src/core/provider-settings";
@@ -15,6 +15,7 @@ import {
   reportConfigWarnings,
   startViewFor,
 } from "../src/core/settings/config";
+import { removeFolder } from "../src/testing/remove-folder";
 import { BUILT_IN_PROVIDERS } from "./test-helpers";
 
 /** The built-in providers: the settings read and backfill their sections. */
@@ -43,8 +44,8 @@ function makeRepoConfig(name: string, repoPath: string, repoConfig: Record<strin
   });
 }
 
-afterEach(() => {
-  rmSync(TEST_ROOT, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+afterEach(async () => {
+  await removeFolder(TEST_ROOT);
 });
 
 describe("provider defaults", () => {
@@ -61,6 +62,7 @@ describe("provider defaults", () => {
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: 200,
+      staleAfterDays: 7,
     });
   });
 
@@ -89,6 +91,7 @@ describe("provider defaults", () => {
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
       maxCachedScans: 200,
+      staleAfterDays: 7,
     });
   });
 });
@@ -635,6 +638,21 @@ describe("loadConfig", () => {
     });
     const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
     expect(result).toEqual({});
+  });
+});
+
+describe("loadConfigs", () => {
+  test("gives each repository's settings from one read, as loadConfig gives them", () => {
+    const path = makeTempConfig("many", {
+      repos: {
+        [resolve("/code/a")]: { group: "shop", providers: { jenkins: { enabled: true, username: "ci-bot" } } },
+        [resolve("/code/b")]: { group: "other" },
+      },
+    });
+    const many = loadConfigs(["/code/a", "/code/b", "/code/none"], path, PROVIDERS);
+    expect(many.get("/code/a")).toEqual(loadConfig("/code/a", path, PROVIDERS).config);
+    expect(many.get("/code/b")).toEqual(loadConfig("/code/b", path, PROVIDERS).config);
+    expect(many.get("/code/none")).toEqual(loadConfig("/code/none", path, PROVIDERS).config);
   });
 });
 
@@ -1195,4 +1213,20 @@ describe("config warnings", () => {
     expect(getDebugEvents()[0]?.source).toBe("error");
     clearDebugEvents();
   });
+});
+
+describe("the settings file's permissions", () => {
+  test.skipIf(process.platform === "win32")(
+    "a written settings file and a folder made for it are the user's only, as the cache is",
+    () => {
+      const repoPath = "/tmp/repo";
+      const configPath = makeTempConfig("permissions", {});
+      expect(writeConfig({ dashboard: { mode: "problems only" } }, repoPath, configPath)).toBe(true);
+      expect(statSync(configPath).mode & 0o777).toBe(0o600);
+      const fresh = join(makeTempDir("permissions-new"), "codepulse", "config.json");
+      expect(writeConfig({ dashboard: { mode: "problems only" } }, repoPath, fresh)).toBe(true);
+      expect(statSync(fresh).mode & 0o777).toBe(0o600);
+      expect(statSync(dirname(fresh)).mode & 0o777).toBe(0o700);
+    },
+  );
 });

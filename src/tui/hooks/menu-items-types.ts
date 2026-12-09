@@ -4,7 +4,7 @@ export type MenuTab = "repository" | "branch" | "providers";
 
 export type SettingItem =
   | { kind: "header"; label: string; tone?: "accent" | "muted"; get?: () => string }
-  | { kind: "info"; label: string; get: () => string; valid?: () => boolean }
+  | { kind: "info"; label: string; get: () => string; valid?: () => boolean; explanation?: string }
   /**
    * A tool codepulse or a provider needs: its name, its version, `not on PATH` or `doesn't run`, ✓ or ✗; `checking…` until known. Its
    * tooltip says who needs it for which files (`neededFor`), or when missing, what happens without it (`missing`);
@@ -18,10 +18,19 @@ export type SettingItem =
       missing: string;
       recheck: () => void;
     }
-  | { kind: "copyable"; label: string; get: () => string; onForget?: () => void; visualPrefix?: string }
+  | {
+      kind: "copyable";
+      label: string;
+      get: () => string;
+      onForget?: () => void;
+      visualPrefix?: string;
+      explanation?: string;
+    }
   | {
       kind: "toggle";
       label: string;
+      /** What it does, in a tooltip under the mouse: the guided setup's banner says the same. */
+      explanation?: string;
       hotkey?: string;
       get: () => boolean;
       set: (v: boolean) => void;
@@ -31,29 +40,42 @@ export type SettingItem =
   | {
       kind: "cycle";
       label: string;
+      explanation?: string;
       hotkey?: string;
       options: string[];
       get: () => string;
       set: (v: string) => void;
       needsReload?: boolean;
     }
-  | { kind: "dialog"; label: string; hotkey?: string; dialogId: "theme"; get: () => string }
-  | { kind: "action"; label: string; hotkey?: string; get?: () => string; run: () => void; disabled?: () => boolean }
+  | { kind: "dialog"; label: string; hotkey?: string; dialogId: "theme"; get: () => string; explanation?: string }
+  | {
+      kind: "action";
+      label: string;
+      hotkey?: string;
+      get?: () => string;
+      run: () => void;
+      disabled?: () => boolean;
+      explanation?: string;
+    }
   | { kind: "section"; label: string; count: number; collapsed: () => boolean; toggle: () => void }
   | { kind: "badge"; name: string; colorIndex: number; dimmed?: boolean }
   | { kind: "branch"; name: string; run: () => void; upstream?: string; ahead?: number; behind?: number }
   | {
       kind: "editable";
       label: string;
+      explanation?: string;
       placeholder?: string;
       get: () => string;
       set: (v: string) => void;
-      valid?: () => boolean;
+      /** ✓ or ✗ after the value; null: no mark yet (a command that hasn't run). */
+      valid?: () => boolean | null;
       showValidity?: boolean;
       isDraftValid?: (v: string) => boolean;
       keepEditingOnSave?: boolean;
       staySelectedOnSave?: boolean;
       fullWidth?: boolean;
+      /** Cut at the end, keeping the start (a command's program), instead of keeping the end (an address's path). */
+      keepStart?: boolean;
     };
 
 /** Usable width for copyable text: dialog=70 - 2(paddingX=1) - 8(paddingX=4) = 60 */

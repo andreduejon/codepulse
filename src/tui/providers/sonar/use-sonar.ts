@@ -97,6 +97,8 @@ export function useSonar(opts: {
         enabled: partial.enabled ?? DEFAULT_SONAR_CONFIG.enabled,
         url: partial.url ?? "",
         tokenEnvVar: partial.tokenEnvVar ?? DEFAULT_SONAR_CONFIG.tokenEnvVar,
+        tokenFrom: partial.tokenFrom ?? null,
+        tokenCommand: partial.tokenCommand ?? null,
         fetchDepth: partial.fetchDepth ?? DEFAULT_SONAR_CONFIG.fetchDepth,
         cacheLimit: partial.cacheLimit ?? DEFAULT_SONAR_CONFIG.cacheLimit,
         projects: (partial.projects ?? []).map(project => project.key),

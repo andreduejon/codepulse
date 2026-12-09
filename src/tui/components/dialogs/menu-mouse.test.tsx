@@ -53,6 +53,7 @@ async function renderMenu(height = 60, configInfo?: ConfigInfo) {
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
     maxCachedScans: 200,
+    staleAfterDays: 7,
   });
   const [openshift, setOpenShift] = createSignal<OpenShiftMenuConfig>({
     enabled: false,
@@ -256,7 +257,7 @@ test("menu row hover never selects; clicks share copy, action, dialog, toggle, c
     for (const label of [
       "Group",
       "Fetch remote",
-      "Color theme",
+      "Colour theme",
       "Page size",
       "Show all branches",
       "/repo/menu-mouse",
@@ -278,7 +279,7 @@ test("menu row hover never selects; clicks share copy, action, dialog, toggle, c
     expect(m.fetch).toHaveBeenCalledTimes(2);
     await m.click("/repo/menu-mouse");
     expect(m.copy).toHaveBeenLastCalledWith("/repo/menu-mouse", "Directory");
-    await m.click("Color theme");
+    await m.click("Colour theme");
     expect(m.dialog).toHaveBeenLastCalledWith("theme");
     await m.click("Show all branches");
     expect(m.app.state.showAllBranches()).toBe(false);

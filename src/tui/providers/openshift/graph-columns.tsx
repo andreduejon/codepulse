@@ -36,6 +36,7 @@ const cachedChip = (theme: Theme, count: number | undefined): StatusChip[] =>
           fg: theme.foregroundMuted,
           bg: theme.backgroundElementActive,
           tip: `${count} only in the cache`,
+          weight: 0,
         },
       ]
     : [];
@@ -55,12 +56,14 @@ function resourceChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[
 function eventChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[] {
   const counts = eventCounts(badge);
   // As the Events tab names them: a failure is what a failing resource's status says, not an event OpenShift reports.
-  const chip = (count: number | undefined, bg: string, one: string, many: string): StatusChip[] =>
-    count ? [{ text: String(count), fg: theme.background, bg, tip: `${count} ${count === 1 ? one : many}` }] : [];
+  const chip = (count: number | undefined, bg: string, one: string, many: string, weight: number): StatusChip[] =>
+    count
+      ? [{ text: String(count), fg: theme.background, bg, tip: `${count} ${count === 1 ? one : many}`, weight }]
+      : [];
   return [
-    ...chip(counts.failures, statusColor(theme, "fail"), "failure", "failures"),
-    ...chip(counts.warnings, theme.warning, "warning", "warnings"),
-    ...chip(counts.normal, statusColor(theme, "pass"), "normal", "normal"),
+    ...chip(counts.failures, statusColor(theme, "fail"), "failure", "failures", 4),
+    ...chip(counts.warnings, theme.warning, "warning", "warnings", 3),
+    ...chip(counts.normal, statusColor(theme, "pass"), "normal", "normal", 1),
     ...cachedChip(theme, counts.cachedEvents),
   ];
 }

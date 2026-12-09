@@ -57,9 +57,13 @@ export interface DashboardGit {
  */
 export type DashboardSources = readonly ((app: string) => Promise<DashboardEvent[]>)[];
 
-/** What a read of an app's events covers: from `since` (ms), until `signal` stops it. */
+/**
+ * What a read of an app's events covers: from `since` (ms), until `signal` stops it. At `now` (ms, the time since was
+ * counted from), a stale scan of a branch's tip stays, however old.
+ */
 export interface ReadOptions {
   since: number;
+  now?: number;
   signal?: AbortSignal;
 }
 
@@ -119,7 +123,8 @@ const quietly = async <T>(read: () => Promise<T[]>): Promise<T[]> => {
 
 /**
  * One app's events since the window starts (`since`, ms): the commits on its main branch, and the finished runs,
- * builds and scans its providers stored. Nothing is fetched.
+ * builds and scans its providers stored. An older one stale at `now` (a scan, `staleAt`) stays while its commit is a
+ * branch's tip: what that branch has is no longer known to be safe. Nothing is fetched.
  */
 export async function readAppEvents(
   app: string,
@@ -127,7 +132,7 @@ export async function readAppEvents(
   ports: { git: DashboardGit; sources: DashboardSources },
 ): Promise<DashboardEvent[]> {
   const { git, sources } = ports;
-  const { since, signal } = options;
+  const { since, now, signal } = options;
   const [main, ...stored] = await Promise.all([
     quietly(async () => {
       const branch = await git.getMainBranch(app, signal);
@@ -135,24 +140,41 @@ export async function readAppEvents(
     }),
     ...sources.map(source => quietly(() => source(app))),
   ]);
-  const events = [
-    ...main.flatMap(({ commits, branch }) => gitEvents(app, commits, branch.name)),
-    ...stored.flat(),
-  ].filter(event => event.time >= since);
+  const all = [...main.flatMap(({ commits, branch }) => gitEvents(app, commits, branch.name)), ...stored.flat()];
+  const events = all.filter(event => event.time >= since);
+  // Older, but stale now: kept below only on a branch's tip.
+  const stale = all.filter(
+    event => event.time < since && now !== undefined && event.staleAt !== undefined && event.staleAt <= now,
+  );
   const unnamed = new Set(events.filter(event => !event.branch).map(event => event.sha));
-  if (unnamed.size === 0) return events;
-  const [owners] = await quietly(async () => {
+  if (unnamed.size === 0 && stale.length === 0) return events;
+  const [read] = await quietly(async () => {
     const [walk, branch] = await Promise.all([git.getBranchWalk(app, signal), git.getMainBranch(app, signal)]);
-    if (!walk) return [new Map<string, string>()];
+    if (!walk) return [null];
     const mainRefname = branch.ref === "HEAD" ? null : `refs/remotes/${branch.ref}`;
     const tip =
       walk.tips.find(candidate => candidate.refname === mainRefname)?.sha ??
       (await git.resolveCommit(app, branch.ref, signal));
-    return [branchOwners(unnamed, walk, { name: branch.name, tip })];
+    return [{ owners: branchOwners(unnamed, walk, { name: branch.name, tip }), tips: tipNames(walk, branch, tip) }];
   });
-  if (!owners) return events;
-  return events.map(event => {
-    const branch = event.branch ? undefined : owners.get(event.sha);
-    return branch ? { ...event, branch } : event;
+  if (!read) return events;
+  const kept = stale.flatMap(event => {
+    const name = read.tips.get(event.sha);
+    return name === undefined ? [] : [{ ...event, ...(name ? { branch: name } : {}) }];
   });
+  return [
+    ...events.map(event => {
+      const branch = event.branch ? undefined : read.owners.get(event.sha);
+      return branch ? { ...event, branch } : event;
+    }),
+    ...kept,
+  ];
+}
+
+/** Each branch tip's commit and its branch's name, the main branch's first ("" for a detached HEAD). */
+function tipNames(walk: BranchWalk, main: MainBranch, mainTip: string): Map<string, string> {
+  const tips = new Map<string, string>();
+  if (mainTip) tips.set(mainTip, main.name ?? "");
+  for (const tip of walk.tips) if (!tips.has(tip.sha)) tips.set(tip.sha, tip.name);
+  return tips;
 }

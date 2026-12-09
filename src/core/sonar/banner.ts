@@ -1,10 +1,11 @@
 /** Sonar's messages: what its status and banners say. */
 import { banners } from "../banner";
+import { missingTokenText, type TokenSettings } from "../token";
 
 export const SONAR_BANNER = banners({
   noUrl: "Sonar unavailable. No server configured.",
   noProjects: "Sonar unavailable. No projects configured.",
-  missingToken: (envVar: string) => `Sonar unavailable. Missing ${envVar}.`,
+  missingToken: (settings: TokenSettings, failure?: string | null) => missingTokenText("Sonar", settings, failure),
   authFailed: "Sonar authentication failed. Live data unavailable. Reload to retry.",
   fetchFailed: "Sonar fetch failed.",
   forbidden: "Sonar refused the request. The token may not see this project.",

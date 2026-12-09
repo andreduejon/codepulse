@@ -68,6 +68,22 @@ export function getRepoDisplayConfig(
   return { group: config.group, appName: config.appName };
 }
 
+/** Several repositories' settings, read from the file once: as `loadConfig` gives each, its warnings left out. */
+export function loadConfigs(
+  repoPaths: readonly string[],
+  configPath?: string,
+  providers: readonly ProviderDefinition[] = [],
+): Map<string, CodepulseConfig> {
+  const warnings: string[] = [];
+  const result = readRawConfig(configPath, warnings);
+  return new Map(
+    repoPaths.map(path => [
+      path,
+      result ? repoSettingsIn(result.parsed, resolve(path), result.globalPath, warnings, providers) : {},
+    ]),
+  );
+}
+
 /** Return all known repositories with optional display metadata from config. */
 export function getKnownRepoInfos(configPath?: string): KnownRepoInfo[] {
   const warnings: string[] = [];

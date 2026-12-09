@@ -2,6 +2,7 @@ import type { BoxRenderable, Renderable } from "@opentui/core";
 import { Portal, useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, Show, untrack } from "solid-js";
 import { monotonicNow } from "../../core/monotonic";
+import type { Theme } from "../context/theme";
 import { useTooltipSettings } from "../context/tooltips";
 import { useT } from "../hooks/use-t";
 import { cellWidth, truncateCells } from "../utils/terminal-text";
@@ -27,6 +28,8 @@ export interface TooltipAnchor {
   x: number;
   y: number;
   width: number;
+  /** The column it ends by (a card's right edge): it opens further left where it must. The screen's edge without. */
+  end?: number;
 }
 
 /** The anchor of the renderable under the mouse: its place on the screen. */
@@ -71,6 +74,8 @@ export function Tooltip(
     notes?: readonly string[];
     /** The screen resized while it is open: what it pointed at has moved, so its owner closes it. */
     onResize?: () => void;
+    /** Opens above its anchor where that has room: what is below matters more (the setup's Summary under its band). */
+    above?: boolean;
     children: JSX.Element;
   }>,
 ) {
@@ -117,6 +122,7 @@ export function Tooltip(
         <TooltipBox
           anchor={anchor()}
           onResize={props.onResize}
+          bottom={props.above ? anchor().y + 1 : undefined}
           width={Math.max(props.width, ...(props.notes ?? []).map(note => cellWidth(plainNote(note))))}
           height={props.height + (props.notes?.length ?? 0)}
         >
@@ -158,10 +164,18 @@ export function Tooltip(
  * screen holds inside the frame and its padding. More lines than the screen holds at its anchor: those that fit, then
  * `and N more lines`. `hint` says, muted below, what a click opens.
  */
+/** A part of a tooltip's text in a colour of its own (a stale scan's age, in the warning colour, as on its row). */
+export interface MarkedPart {
+  part: string;
+  color: (theme: Theme) => string;
+}
+
 export function TextTooltip(
   props: Readonly<{
     anchor: TooltipAnchor | null;
     text: string;
+    /** Drawn in its colour on the line that holds it whole. */
+    marked?: MarkedPart;
     room?: number;
     hint?: string;
     clock?: TooltipClock;
@@ -192,23 +206,40 @@ export function TextTooltip(
     >
       <box flexDirection="column">
         <For each={layout().lines}>
-          {line => (
-            <text fg={t().foreground} wrapMode="none">
-              {line}
-            </text>
-          )}
+          {line => {
+            const marked = props.marked;
+            const at = marked ? line.indexOf(marked.part) : -1;
+            return (
+              <text fg={t().foreground} wrapMode="none">
+                {marked && at >= 0 ? (
+                  <>
+                    {line.slice(0, at)}
+                    <span style={{ fg: marked.color(t()) }}>{marked.part}</span>
+                    {line.slice(at + marked.part.length)}
+                  </>
+                ) : (
+                  line
+                )}
+              </text>
+            );
+          }}
         </For>
       </box>
     </Tooltip>
   );
 }
 
-/** The open tooltip's framed box on the root, placed by its anchor and the screen. */
-function TooltipBox(
+/**
+ * The open tooltip's framed box on the root, placed by its anchor and the screen: below it, or above when there is no
+ * room. A dropdown's list opens in one too.
+ */
+export function TooltipBox(
   props: Readonly<{
     anchor: TooltipAnchor;
     width: number;
     height: number;
+    /** The first row it may not reach below its anchor (past a card's edge): longer, it opens above when that has room. */
+    bottom?: number;
     onResize?: () => void;
     children: JSX.Element;
   }>,
@@ -220,10 +251,17 @@ function TooltipBox(
   /** The content, a column of padding on both sides, inside a frame; never wider than the screen. */
   const width = () => Math.min(props.width + 4, dimensions().width);
   const height = () => props.height + 2;
-  const left = () => Math.max(0, Math.min(props.anchor.x, dimensions().width - width()));
+  const left = () =>
+    Math.max(
+      0,
+      Math.min(props.anchor.x, Math.min(props.anchor.end ?? dimensions().width, dimensions().width) - width()),
+    );
   const top = () => {
     const below = props.anchor.y + 1;
-    return below + height() <= dimensions().height ? below : Math.max(0, props.anchor.y - height());
+    const above = props.anchor.y - height();
+    if (below + height() <= Math.min(props.bottom ?? dimensions().height, dimensions().height)) return below;
+    if (above >= 0) return above;
+    return below + height() <= dimensions().height ? below : Math.max(0, above);
   };
   return (
     <Portal

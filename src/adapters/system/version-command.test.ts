@@ -1,15 +1,14 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { mkdtemp, readdir, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeFolder } from "../../testing/remove-folder";
 import { batchCommand } from "./launch";
 import { runVersionCommand } from "./version-command";
 
 const roots: string[] = [];
 afterEach(async () => {
-  await Promise.all(
-    roots.splice(0).map(path => rm(path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })),
-  );
+  await Promise.all(roots.splice(0).map(path => removeFolder(path)));
 });
 async function root(): Promise<string> {
   const path = await realpath(await mkdtemp(join(tmpdir(), "codepulse-version-")));

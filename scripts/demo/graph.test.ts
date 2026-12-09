@@ -4,20 +4,21 @@
  * shapes it is there to show.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getCommits } from "../../src/adapters/git/repo";
 import { buildGraph } from "../../src/core/git/graph-build";
 import { getMaxGraphColumns } from "../../src/core/git/graph-viewport";
 import type { Commit, GraphRow } from "../../src/core/git/types";
+import { removeFolder } from "../../src/testing/remove-folder";
 import { type GraphChar, renderConnectorRow, renderFanOutRow, renderGraphRow } from "../../src/tui/graph/render";
 import { MAX_GRAPH_COLUMNS } from "../../src/tui/graph/viewport";
 import { type GitRunner, importHistory } from "./history";
 import { shopHistory } from "./repositories";
 
 const root = mkdtempSync(join(tmpdir(), "codepulse-demo-graph-"));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => removeFolder(root));
 
 const git: GitRunner = (cwd, args, extra = {}, stdin) => {
   const result = Bun.spawnSync(["git", ...args], {

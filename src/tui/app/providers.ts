@@ -7,6 +7,7 @@ import type { JSX } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { ProviderView } from "../../core/provider-model";
 import type { ProviderSet } from "../../core/provider-set";
+import type { HoverTipContent } from "../components/hover-tip";
 import type { AppActions, AppState } from "../context/state";
 import { type ProviderDetails, providerDetails } from "../providers/detail-entries";
 import {
@@ -105,6 +106,9 @@ export function useProviderHost(opts: {
       byView.get(view)?.provider.tabNotice?.(sha, tab) ?? null,
     /** The Dashboard selected an event: its provider can read what its tab will show. */
     dashboardSelected: (event: DashboardEvent) => byView.get(event.source)?.provider.onDashboardSelect?.(event),
+    /** An event its provider calls too old to trust as it reads: what its time says under the mouse. */
+    staleEventTip: (event: DashboardEvent, now: number): HoverTipContent | null =>
+      byView.get(event.source)?.provider.staleEventTip?.(event, now) ?? null,
   };
 }
 

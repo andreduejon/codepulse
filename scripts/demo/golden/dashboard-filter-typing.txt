@@ -39,10 +39,10 @@
   │                                                           ● upgrade  ● override  ● no fix  ! mature exploit
   │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                               s show in Snyk · ↑/↓ navigate
-  │   customer-notification-service   shop                                                                             OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop                                                                          ift   Snyk   Sonar   filter   58 events
   │
 
-                                                                                               tab Git · enter done · esc back · ←/→ switch tab · ↑/↓ navigate
+
 
 
 === shot 2: wide (230x50) ===
@@ -91,7 +91,7 @@
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                      most recent   problems first   problems only
   │
-  │   customer-notification-service   shop   shop-web                                                   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   58 events
+  │   customer-notification-service   shop   shop-web                                          Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
                                                                                                          tab Git · enter done · esc back · ←/→ switch tab · ↑/↓ navigate           ● upgrade  ● override  ● no fix  ! mature exploit

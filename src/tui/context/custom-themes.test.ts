@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { defaultConfigPath } from "../../adapters/settings/config";
@@ -12,6 +12,7 @@ import { defaultProviderModules } from "./provider-modules";
 
 const loadCustomThemes = (path: string) => parseCustomThemes(readCustomThemesFile(path));
 
+import { removeFolder } from "../../testing/remove-folder";
 import { createThemeState, themes } from "./theme";
 
 let root: string;
@@ -22,8 +23,8 @@ beforeEach(() => {
   path = join(root, "themes.json");
   clearDebugEvents();
 });
-afterEach(() => {
-  rmSync(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+afterEach(async () => {
+  await removeFolder(root);
   clearDebugEvents();
 });
 

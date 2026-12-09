@@ -1,0 +1,420 @@
+=== shot 1: welcome (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     New repository
+                   │     This repository is new to codepulse. Its settings
+                   │     follow, a step at a time.
+                   │
+
+                   │
+                   │      ◂   Welcome   Repository   Theme   Dashboard     ▸
+                   │
+                   │     Welcome
+                   │     codepulse shows the builds, deployments, scans and
+                   │     analyses of each commit next to the commit graph.
+                   │     Each provider (GitHub, Jenkins, OpenShift, Snyk,
+                   │     Sonar) has a step of its own.
+                   │
+                   │     Each step can be skipped. Nothing is saved before
+                   │     Enter on the Summary.
+                   │
+                   │     Copy from                         Select repository…
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.24.0
+                   │
+
+                                                    enter select · ←/→ switch step
+                                                                esc close · q quit
+
+
+=== shot 2: copy-from (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     Copy from
+                   │     Copies another repository's settings, but not its
+                   │     app name, jobs, namespaces, projects or branches.
+                   │
+
+                   │
+                   │      ◂   Welcome   Repository   Theme   Dashboard     ▸
+                   │
+                   │     Welcome
+                   │     codepulse shows the builds, deployments, scans and
+                   │     analyses of each commit next to the commit graph.
+                   │     Each provider (GitHub, Jenkins, OpenShift, Snyk,
+                   │     Sonar) has a step of its own.
+                   │
+                   │     Each step can be skipped. Nothing is saved before
+                   │     Enter on the Summary.
+                   │
+                   │     Copy from         Select repository…              ▴
+                   │                      ┌─────────────────────────────────┐
+                   │                      │ customer-notification-service   │
+                   │                      │ shop-web                        │
+                   │                      └─────────────────────────────────┘
+                   │
+                   │                                                  v0.24.0
+                   │
+
+                                     enter confirm · ↑/↓ navigate · esc close list
+
+
+
+=== shot 3: general (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     Group
+                   │     Repositories in one group show side by side below
+                   │     the graph. Click one or press shift ←/→ to switch.
+                   │
+
+                   │
+                   │      ◂   Welcome   Repository   Theme   Dashboard     ▸
+                   │
+                   │     Origin                  git@github.com:demo/shop.git
+                   │     Path             <demo folder>/home/code/shop
+                   │     Group                                   Enter group…
+                   │     App name                                 Enter name…
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.24.0
+                   │
+
+                                       enter edit · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
+
+
+=== shot 4: groups (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     Group
+                   │     Repositories in one group show side by side below
+                   │     the graph. Click one or press shift ←/→ to switch.
+                   │
+
+                   │
+                   │      ◂   Welcome   Repository   Theme   Dashboard     ▸
+                   │
+                   │     Origin                  git@github.com:demo/shop.git
+                   │     Path             <demo folder>/home/code/shop
+                   │     Group             Enter group…                    ▴
+                   │     App name         ┌─────────────────────────────────┐
+                   │                      │ demo  customer-notification-se… │
+                   │                      └─────────────────────────────────┘
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.24.0
+                   │
+
+                                     enter confirm · ↑/↓ navigate · esc close list
+
+
+
+=== shot 5: themes (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     Colour theme
+                   │     The colours of this repository. Your own themes go
+                   │     in themes.json, next to the settings file.
+                   │
+
+                   │
+                   │      ◂   Welcome   Repository   Theme   Dashboard     ▸
+                   │
+                   │     Predefined
+                   │     Codepulse Original
+                   │     Catppuccin Mocha
+                   │     Tokyo Night
+                   │     Dracula
+                   │     Nord                                               ✓
+                   │     One Dark Pro
+                   │     Gruvbox Dark
+                   │     Monokai Pro
+                   │     Ayu Mirage
+                   │     Synthwave '84
+                   │     Rosé Pine
+                   │     Olive Garden
+                   │
+                   │
+                   │                                                  v0.24.0
+                   │
+
+                                     enter select · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
+
+
+=== shot 6: dashboard (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     Dashboard
+                   │     Shows the newest builds, deployments, scans and
+                   │     analyses of every provider turned on, in one view.
+                   │
+
+                   │
+                   │      ◂   Repository   Theme   Dashboard   GitHub   …  ▸
+                   │
+                   │     Enabled                                         [on]
+                   │     Time window                                     [7d]
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.24.0
+                   │
+
+                                     enter toggle · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
+
+
+=== shot 7: github (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     GitHub
+                   │     Shows GitHub workflow runs next to each commit, in
+                   │     the GitHub view and commit details.
+                   │
+
+                   │
+                   │      ◂   Theme   Dashboard   GitHub   Jenkins   Ope…  ▸
+                   │
+                   │     Enabled                                       [on]
+                   │     Token from                              [variable]
+                   │     Token variable                        GITHUB_TOKEN ✓
+                   │     Host                                    github.com ✓
+                   │     Cache count                                  [200]
+                   │     Fetch size                                    [20]
+                   │     Auto refresh                                  [2m]
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.24.0
+                   │
+
+                                     enter toggle · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
+
+
+=== shot 8: preferences (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     Show all branches
+                   │     Every branch in the graph, or only the current one.
+                   │
+                   │
+
+                   │
+                   │      ◂   Snyk   Sonar   Preferences   Summary         ▸
+                   │
+                   │     Start in                                       [Git]
+                   │     Page size                                      [200]
+                   │     Show all branches                              [off]
+                   │     Auto refresh                                   [30s]
+                   │     Auto fetch                                     [off]
+                   │     Auto fast-forward                              [off]
+                   │     Tooltips                                        [on]
+                   │     Tooltip delay                                [500ms]
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.24.0
+                   │
+
+                                     enter toggle · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
+
+
+=== shot 9: summary (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     Summary
+                   │     Enter saves these changes. Esc keeps the defaults
+                   │     instead, and this setup doesn't open again.
+                   │
+
+                   │
+                   │      ◂   Snyk   Sonar   Preferences   Summary         ▸
+                   │
+                   │     Changes
+                   │     Repository
+                   │       Group                            none  →  demo
+                   │       App name                         none  →  Shop
+                   │     Theme
+                   │       Colour theme       Codepulse Original  →  Nord
+                   │     GitHub
+                   │       Enabled                           off  →  on
+                   │     Preferences
+                   │       Show all branches                  on  →  off
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.24.0
+                   │
+
+                                                      enter save · ←/→ switch step
+                                                                esc close · q quit
+
+
+=== shot 10: menu (100x40) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description                            Author         Date
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+    █               3447db9   main   +3   +1  docs: rewrite the RE  Noah Park      1h ago
+    │
+    █               64ddc8a  feat(payments): retry failed payment…  Demo Dev       7h ago
+    │
+    █              Menu                                                 esc close      ago
+    │
+    █─╮            ──────────────────────────────────────────────────────────────     ago
+    │ │                  Repository            Branches            Providers
+    │ █            ──────────────────────────────────────────────────────────────     ago
+    │ │            Origin
+    │ █─╮          git@github.com:demo/shop.git                                       ago
+    │ │ │
+    │ █ │          Path                                                               ago
+    │ │ │          <demo folder>/home/code/shop
+    │ █ │                                                                             ago
+    │ │ │          Labels
+    █─┼─┼─╮        Group                                            demo              ago
+    │ │ │ │        App name                                         Shop
+    │ │ │ █                                                                           ago
+    │ │ │ │        Actions
+    │ │ │ █        Fetch remote                                  12m ago        f     ago
+    │ │ │ │        Fast-forward                                            ctrl+f
+    │ │ │ █─╮      Switch repository                                                  ago
+    │ │ │ │ │      Inspect cache
+    │ │ │ █ │      Guided setup                                                       ago
+    │ │ │ │ │
+                   Preferences
+  │                Colour theme                                     Nord
+  │   Dashboar
+  │                                    enter copy · ←/→ switch tab · ↑/↓ navigate
+  │   normal                                                                          9 commits
+  │
+  │   customer-notification-service   Shop   shop-web                                      main
+  │
+
+
+
+

@@ -6,9 +6,9 @@
  * runs in its own process with the fake servers preloaded (fake-fetch.ts), inside a fresh folder (world.ts) that is
  * removed afterwards unless `--keep` is given.
  */
-import { rmSync } from "node:fs";
 import { constants } from "node:os";
 import { join } from "node:path";
+import { removeFolder } from "../../src/adapters/system/remove-folder";
 import { defaultConfig } from "../../src/core/settings/config";
 import { DEMO_HELP, DemoOptionError, parseDemoOptions, waitLimitMs } from "./options";
 import { FIXED_NOW, PLAY_ENV, type PlayConfig } from "./scenario";
@@ -90,6 +90,6 @@ try {
   }
 } finally {
   if (options.keep) console.error(`Demo folder kept: ${world.root}`);
-  else rmSync(world.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  else await removeFolder(world.root);
 }
 process.exit(stoppedBy ? stoppedCode(stoppedBy) : exitCode);

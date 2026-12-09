@@ -144,6 +144,8 @@ export function useGitHubCI(opts: {
         remoteUrl: state.remoteUrl(),
         enabled: partial.enabled ?? DEFAULT_GITHUB_CONFIG.enabled,
         tokenEnvVar: partial.tokenEnvVar ?? DEFAULT_GITHUB_CONFIG.tokenEnvVar,
+        tokenFrom: partial.tokenFrom ?? null,
+        tokenCommand: partial.tokenCommand ?? null,
         trustedEnterpriseHost: partial.trustedEnterpriseHost ?? null,
         fetchDepth: partial.fetchDepth ?? DEFAULT_GITHUB_CONFIG.fetchDepth,
         cacheLimit: partial.cacheLimit ?? DEFAULT_GITHUB_CONFIG.cacheLimit,

@@ -9,6 +9,29 @@ const VALUE_COL_WIDTH = 34;
 const HOTKEY_COL_WIDTH = 9;
 
 const clipLeft = (value: string, width: number) => (value.length <= width ? value : `…${value.slice(-(width - 1))}`);
+const clipRight = (value: string, width: number) => (value.length <= width ? value : `${value.slice(0, width - 1)}…`);
+
+/**
+ * A row's own mouse, with a tooltip under the mouse: its whole value while the row shows it cut (a long command, a
+ * job's URL), and what the setting does, muted below it. What's cut comes first: the row doesn't show it.
+ */
+const withWholeValue = (
+  v: MenuRowsView,
+  mouse: ReturnType<MenuRowsView["rowMouse"]>,
+  whole: () => string | null,
+  explanation?: string,
+) => ({
+  ...mouse,
+  onMouseOver: (event: MouseEvent) => {
+    mouse.onMouseOver();
+    const value = whole();
+    v.hoverTip?.(event.target, value ?? explanation ?? null, value ? explanation : undefined);
+  },
+  onMouseOut: () => {
+    mouse.onMouseOut();
+    v.hoverTip?.(null, null);
+  },
+});
 
 /** What the menu rows read from the dialog: selection, hover, mouse handlers, copy feedback and the token editor. */
 export interface MenuRowsView {
@@ -29,8 +52,8 @@ export interface MenuRowsView {
   editingIdx: () => number | null;
   editDraft: () => string;
   setEditDraft: (value: string) => void;
-  /** The app's tooltip: a missing tool's explanation under the mouse. */
-  hoverTip?: (target: Renderable | null, text: string | null) => void;
+  /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
+  hoverTip?: (target: Renderable | null, text: string | null, note?: string) => void;
 }
 
 const renderHeader = (v: MenuRowsView, item: Extract<SettingItem, { kind: "header" }>, idx: () => number) => (
@@ -60,7 +83,17 @@ const renderInfo = (v: MenuRowsView, item: Extract<SettingItem, { kind: "info" }
   const hasStatus = () => item.valid != null;
   const isValid = () => item.valid?.() ?? false;
   return (
-    <box ref={v.itemRef(item)} flexDirection="row" width="100%" paddingX={4}>
+    // A fact, not a row to select: under the mouse, what it is (GitHub's Host), as the guided setup says it.
+    // biome-ignore lint/a11y/noStaticElementInteractions: the tooltip only explains it.
+    // biome-ignore lint/a11y/useKeyWithMouseEvents: the tooltip only explains it.
+    <box
+      ref={v.itemRef(item)}
+      flexDirection="row"
+      width="100%"
+      paddingX={4}
+      onMouseOver={(event: MouseEvent) => v.hoverTip?.(event.target, item.explanation ?? null)}
+      onMouseOut={() => v.hoverTip?.(null, null)}
+    >
       <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={v.t().foregroundMuted}>
         {item.label}
       </text>
@@ -142,13 +175,14 @@ const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "cop
   const isSel = () => v.selectedIndex() === idx();
   const isCopied = () => v.copiedLabel() === item.label;
   const textWidth = () => Math.max(1, COPYABLE_VISIBLE_WIDTH - (item.visualPrefix?.length ?? 0));
+  const whole = () => (item.get().length > textWidth() ? item.get() : null);
   return (
     <box
       ref={v.itemRef(item)}
       flexDirection="row"
       width="100%"
       paddingX={4}
-      {...v.rowMouse(item, idx)}
+      {...withWholeValue(v, v.rowMouse(item, idx), whole, item.explanation)}
       backgroundColor={isSel() || v.hoveredItem() === item ? v.t().backgroundElement : undefined}
     >
       {item.visualPrefix ? (
@@ -253,7 +287,7 @@ const renderSettingRow = (
       flexDirection="row"
       width="100%"
       paddingX={4}
-      {...(!isDisabled() ? v.rowMouse(item, idx) : {})}
+      {...(!isDisabled() ? withWholeValue(v, v.rowMouse(item, idx), () => null, item.explanation) : {})}
       backgroundColor={
         isSelected() || (!isDisabled() && v.hoveredItem() === item) ? v.t().backgroundElement : undefined
       }
@@ -280,6 +314,8 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
   const displayValue = () => savedValue() || item.placeholder || "";
   const labelColor = () => (isSel() ? v.t().accent : v.t().foreground);
   const displayColor = () => (savedValue() ? (isSel() ? v.t().accent : v.t().foreground) : v.t().foregroundMuted);
+  // While it is edited, the input shows it all.
+  const whole = () => (!isEditing() && savedValue().length > VALUE_COL_WIDTH ? savedValue() : null);
   if (item.fullWidth) {
     return (
       <box
@@ -318,7 +354,7 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
       flexDirection="row"
       width="100%"
       paddingX={4}
-      {...v.rowMouse(item, idx)}
+      {...withWholeValue(v, v.rowMouse(item, idx), whole, item.explanation)}
       backgroundColor={
         isEditing()
           ? v.t().backgroundElementActive
@@ -347,11 +383,11 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
       ) : (
         <box width={VALUE_COL_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
           <text wrapMode="none" truncate fg={displayColor()}>
-            {clipLeft(displayValue(), VALUE_COL_WIDTH)}
+            {(item.keepStart ? clipRight : clipLeft)(displayValue(), VALUE_COL_WIDTH)}
           </text>
         </box>
       )}
-      {isEditing() ? null : !showValidity() ? (
+      {isEditing() ? null : !showValidity() || valid() === null ? (
         <text flexShrink={0} width={HOTKEY_COL_WIDTH} wrapMode="none">
           {" ".repeat(HOTKEY_COL_WIDTH)}
         </text>

@@ -4,6 +4,205 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-09
+
+### Added
+
+- `/` on the Dashboard filters its events: only those with every word of the
+  filter in their provider, branch, what happened or commit show
+  (`github fail`, `payments`, `bf08113`), in any case. Enter applies it, and
+  Esc clears it. A `filter` badge before the event count opens it too, and
+  reads `filter · github fail` while it filters, with the count
+  `17 / 58 events`. It goes with any mode, as the provider badges do. Where
+  its term would take the current project's room, it reads only `filter`,
+  the term in its tooltip. The graph's search stays as it was.
+
+- A stale Snyk scan shows its age in the warning colour, in the Snyk view's
+  Last scan and on the Dashboard: new vulnerabilities may have been published
+  since, so a clean result weeks ago may not be one today. Its counts keep
+  their colours. Under the mouse, its date is in the warning colour too, and
+  says to rescan the commit. **Stale after** in Menu → Providers → Snyk sets
+  when a scan counts as stale: 1d, 3d, 5d, 7d, 10d or 14d, 7d by default. On
+  the Dashboard, a stale scan of a branch's tip stays however far back its
+  window reaches, under its own date: what that branch has may not be safe
+  today.
+- Ages on screen (`5m ago`, a scan going stale) move on as the clock does,
+  once a minute, without waiting for something else to change.
+- **Token from** in each provider's section of Menu → Providers takes its
+  token from a command instead of an environment variable: `gh auth token`
+  (`--user` for one of several accounts), `oc whoami --show-token`, or a
+  password manager's command line, for a company that allows no personal
+  tokens. The command runs without a shell, once, when the token is first
+  needed or entered, and again after a server refuses it. One that gave no
+  token runs again only on Reload, so a password manager asks once. Its
+  token stays in memory only. A banner says why a command gave none and
+  what to do, without anything in its error output that looks like a secret
+  (a token, a password, a JSON field, a Bearer header), and Requirements
+  lists each command's program.
+- A value Menu → Providers shows cut, such as a long token command, server
+  address, Jenkins job or Sonar project, shows in full in a tooltip under the
+  mouse.
+- A guided setup opens on a repository codepulse has no settings for, in
+  place of the welcome card. Drawn as the project list is, its steps follow
+  the Menu: **Welcome** says in a few words what codepulse does, names its
+  providers, each with a step, and says that every step can be skipped. Its banner
+  greets a repository new to codepulse until **Copy from** opens, offered
+  when another repository has settings (its group, or none, theme,
+  preferences, Dashboard and each provider's settings, never its app name or
+  its jobs, namespaces, projects and branches). It copies once per pick: the same repository again keeps what was
+  changed since. After a pick the banner says what it copied from.
+  **Repository** shows the remote and the folder (Enter copies
+  them, as in the Menu) and sets the group and app name, opening on the
+  group, **Theme** shows
+  each colour theme as the cursor reaches it, the **Dashboard** and each
+  provider have a step with their rows of Menu → Providers, Enabled first
+  (saying what the provider brings, and under it while off what it needs:
+  a username, a token and a job) and the rest while on, what it needs
+  first: the Dashboard's time window, and
+  a provider's sign-in (its token from a variable or a command, Jenkins'
+  username), its server, cache count, fetch size and refresh, and its jobs,
+  namespaces, projects or branches (New job shows ✗ while a provider needs
+  one and has none, and stays open after an entry for the next: Esc adds
+  what it holds and closes it, Enter on it empty closes it), then what it keeps and fetches (GitHub's Allow host only where it can
+  change, on a GitHub Enterprise server), then under Requirements what it
+  needs on this machine, as Menu → Providers lists it (the Snyk CLI and what
+  the repository's projects need, a token command's program), each ✓ or ✗
+  with what it is for or how to get it. They are only looked up (on PATH, a
+  wrapper committed), never run, so a broken install shows only in the Menu.
+  **Preferences** sets the view
+  to start in (from the views
+  turned on), the page size, the refresh and fetch intervals and the
+  tooltips. The banner above explains the selected row. Enter edits a value,
+  with a ▾ list of what other repositories use, each noting them muted after
+  it, the note never widening the list (their groups, usernames,
+  servers, token commands, and their jobs, namespaces and projects for a new
+  one, those already listed left out), as wide as the field unless a value
+  needs more (then up to the row's width), what this repository's group uses
+  first under a muted header with its name, then Others (no headers with one
+  group alone), the remote's name for the app name when it differs from the
+  folder's. It opens on the value the field holds, else its first, so Enter
+  takes it, and typing narrows it (the ▾ goes while nothing matches). An
+  address too long goes without its scheme first. ↑/↓ and the wheel scroll a list longer
+  than seven lines, and a list with no room below its field inside the card
+  opens above it. Copy from lists the repositories under their groups'
+  names, a name two share with as much of each folder as tells them apart.
+  Enter picks a
+  theme, cycles a value or flips a switch, copies a list's entry (to add it
+  again changed), and f forgets one. A
+  value the field can't take keeps it open, and the banner says so, and why
+  where it knows (a job already in the list). A field left for another row
+  or step keeps what was typed, as the Menu's does. In a field, tab takes what
+  was typed as Enter does. ←/→ (or tab and shift tab) switch steps, as the Menu's tabs, j
+  and k move as ↓ and ↑, and the footer reads as the Menu's, the same on
+  every step and never wider than the card (leaving on a second line of its
+  own, unless a field's keys fit on one, ↑/↓ only where there is a row to
+  move to), with what ↑/↓ and Esc do while a ▾ list is open. A list longer than its
+  step says `↓ more`, `↑ more` or `↑↓ more` below it, as it goes on below,
+  above or both. The steps' badges are one line, a provider's with a red ✗
+  while it still needs something. When they need more room than the card,
+  they scroll between an arrow at each end, a badge at a time: the band
+  starts on a badge, keeps the steps before and after the current one in
+  view, and a badge at its right edge is cut there with `…` (its tooltip
+  names it whole), as far as one letter (`S…`), or `…` alone, or empty in
+  a single column. Only
+  its ✗ past the edge, the name shows whole, its tooltip with the ✗:
+  ◂ and ▸ go to the previous and next step, as ←/→, and name the badges hidden on their side under
+  the mouse (above the band on the Summary). After a click on the band its tooltips wait for the mouse to move, so
+  none opens over the step it opened. The arrow with no step beyond it is muted.
+  The ▾ after a field lightens under the mouse. Nothing is written,
+  run or fetched before Enter on the **Summary** step. It lists what a
+  provider turned on still needs (A username and a job, then the tools it
+  lacks: The program gh, Java and Maven), and the banner
+  says Enter saves anyway and a provider shows less, or nothing, until it has it, then
+  every change as Save writes it, under its step's name in the steps' order
+  (a provider's with `stays off` when it does, copied from another
+  repository), its arrow in one column with every other's (a step the shared
+  columns would cut has its own), the new value
+  whole before the one it replaces, and each job, namespace or project
+  added or removed (`Job added`). With nothing changed it says None, and on
+  a first run that Enter saves the defaults. A settings file that can't be written keeps the setup open, and
+  a terminal too small for a moment keeps what it holds. Esc goes back to
+  the app, in its own theme, without the changes. On a first run it keeps
+  the defaults, as Enter with nothing changed does, so the setup doesn't
+  open again. q quits, as from the project list, and a first run opens again
+  next time. With changes made, Esc or q, pressed or clicked in the footer,
+  asks to be pressed again (Close without saving?, on a first run Keep the
+  defaults?). Menu → Repository → Guided setup and `:setup` open it again.
+- Menu → Repository's settings, the Dashboard's switch and time window, and
+  each provider's rows (its sign-in, server, lists, cache count, fetch size,
+  refresh, Snyk's Stale after, GitHub's Host) explain themselves in a tooltip
+  under the mouse, in the same words as the guided setup. A cut value shows whole,
+  its explanation muted below it. An empty OpenShift Console shows no ✓, and
+  the address fields ask for an address (Enter server address…).
+- The demo's `later:8d` step moves its clock on at once, to show what an age
+  says days later.
+
+### Changed
+
+- Every predefined theme tells its statuses, severities, a diff's added and
+  removed lines, its providers' badges and its graph's lanes apart with
+  colour blindness too (red-weak, green-weak and blue-weak), with no setting
+  to turn on. A test checks each theme as colour blindness sees it, and 93
+  colours moved a little for it, most only in lightness (a passed green
+  lighter, a warning yellow brighter), a few to another of the theme's own
+  colours (Tokyo Night's passed is its teal). A colour with several jobs (the
+  failed status and a critical severity) moved in each.
+- Muted text (explanations, footers, placeholders, dates) is readable in
+  every theme: at least 4.5:1 on the page and the panel, as any text. Eight
+  themes' grey is a little lighter for it (Tokyo Night, Dracula, One Dark Pro,
+  Ayu Mirage and Rosé Pine most, Codepulse Original, Olive Garden and
+  Catppuccin Mocha by a shade). Nothing else in them changes.
+- A provider column's counts too many for its room (a narrow terminal) keep
+  their padding: those that matter least (a 0, a pass, a green A rating, the
+  least severe) go into a muted `+N` at the end, as the branch badges', its
+  tooltip showing them. They lost their padding, then ended in `…`.
+- The projects below the graph, when they don't all fit, have an arrow at
+  each end, `◂` and `▸` in place of a count (`◂2`, `3▸`): both there while
+  any is hidden, the one with none beyond it muted, each lighter under the
+  mouse. Its tooltip names the hidden projects, and after a click names those
+  still hidden.
+- The Menu's and the setup's explanations are shorter and plainer, each
+  saying what a setting does (Cache count "Caches the builds of this many
+  commits", a provider's Enabled "Shows Sonar analyses next to each commit,
+  in the Sonar view and commit details"). Snyk's requirements say what each
+  tool reads, what a scan skips without it and how to install the Snyk CLI.
+  A refused value's title says what is wrong (`Not a valid job`, `Already
+  listed`). A job, namespace, project or branch in the Menu says `f remove`,
+  where it said `f forget`.
+
+### Fixed
+
+- The tooltip of the hidden projects' arrow (formerly a count) shows them side by
+  side in the row's order, as wide as the screen holds. Long names were one
+  per line.
+- `/` on the Dashboard did nothing, so the letters typed next ran keys: `p`
+  changed the saved mode, `m` opened the Menu.
+- shift+tab moves to the previous view. It moved to the next, as tab does.
+- With a dialog open (the Menu, Help, a commit's details in a narrow
+  terminal), the footer shows no keys: the dialog has them all, and its own
+  footer says which. It showed the screen's keys, and the details' two
+  footers named Esc twice (`esc back`, `esc close`).
+- The footer says `switch repository` for shift ←/→, as Help and the Menu
+  do. It said `switch project`.
+- The Menu cuts a long path with `…` in the middle, as the rest of the app
+  does. It wrote `...`.
+- The Dashboard's Provider and Branch columns fit every event read, so a
+  filter, a hidden provider or `problems only` no longer moves them.
+- Help's Enabled rows say what a provider shows, as the Menu and the setup
+  do, `:setup` is in its place in the commands, and `→ or l` says it focuses
+  the details only in the wide layout.
+- In Codepulse Original and Ayu Mirage, a warning on the selected row (a
+  stale scan's age, a partial scan's `?`) showed in the selected row's own
+  colour, so it couldn't be seen there. Their accent (the Git badge too) is
+  a lighter yellow, their warning a deeper amber, and the themes' test
+  checks the pair.
+- The settings file and a folder made for it are readable by you only, as
+  the cache is: it names servers, usernames and token commands.
+- The Dashboard's filter badge reads only `filter` where its term would hide
+  a project below the graph. It showed its term and hid the project.
+- The guided setup's tooltips on its steps' band stay on the card. The ▸
+  arrow's went past its right edge.
+
 ## [0.23.0] - 2026-12-06
 
 ### Added

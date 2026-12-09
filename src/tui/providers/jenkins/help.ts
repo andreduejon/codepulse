@@ -1,12 +1,14 @@
 /** Jenkins's section of Help → Providers and of `codepulse --help`: its Menu rows explained. */
 import type { HelpRow } from "../../keybinds";
+import { providerExplanation } from "../../setting-explanations";
+import { JENKINS_SETUP } from "./menu-items";
 
 export const JENKINS_HELP: readonly HelpRow[] = [
   { kind: "section", label: "Jenkins" },
   {
     kind: "binding",
     key: "Enabled",
-    desc: "Allow switching to the Jenkins view in the graph. Data loads once username, token and a job are set.",
+    desc: `${providerExplanation("Jenkins", JENKINS_SETUP.shows)} Data loads once username, token and a job are set.`,
     indent: 1,
   },
   {
@@ -23,8 +25,20 @@ export const JENKINS_HELP: readonly HelpRow[] = [
   },
   {
     kind: "binding",
-    key: "Token",
+    key: "Token from",
+    desc: "Where the token comes from: variable (an environment variable) or command (where personal tokens aren't allowed).",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Token variable",
     desc: "Environment variable holding a Jenkins API token. Default is JENKINS_TOKEN.",
+    indent: 1,
+  },
+  {
+    kind: "binding",
+    key: "Command",
+    desc: "With Token from command: what prints the token, like a password manager's command. It runs without a shell, once, and again after the server refused the token. The token stays in memory only.",
     indent: 1,
   },
   {

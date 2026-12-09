@@ -2,8 +2,10 @@
 import type { Accessor } from "solid-js";
 import { cycleProviderCacheLimit, PROVIDER_CACHE_LIMIT_OPTIONS } from "../../../core/provider-settings";
 import type { SnykSettings } from "../../../core/snyk/service";
+import { SNYK_STALE_DAYS, snykStaleDaysLabel, snykStaleDaysOf } from "../../../core/snyk/stale-scans";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { tokenVariableItem } from "../shared/menu-rows";
+import type { ProviderSetup } from "../module";
+import { NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildSnykProviderItems(
   cfg: SnykSettings,
@@ -11,8 +13,8 @@ export function buildSnykProviderItems(
   onChange?: (cfg: SnykSettings) => void,
   persist?: (cfg: SnykSettings) => void,
   lastScan: () => string = () => "never",
-  /** Whether a token variable is set. */
-  tokenIsSet: (envVar: string) => boolean = () => false,
+  /** The app's tokens: whether this one is set up. */
+  tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
   const update = (next: SnykSettings) => {
     onChange?.(next);
@@ -35,11 +37,11 @@ export function buildSnykProviderItems(
   if (!cfg.enabled) return items;
 
   items.push(
-    tokenVariableItem({
-      current: cfg.tokenEnvVar,
+    ...tokenItems({
+      settings: cfg,
       fallback: "SNYK_TOKEN",
-      isSet: () => tokenIsSet(cfg.tokenEnvVar),
-      save: tokenEnvVar => update({ ...cfg, tokenEnvVar }),
+      tokens,
+      save: changes => update({ ...cfg, ...changes }),
     }),
     {
       kind: "cycle",
@@ -49,9 +51,16 @@ export function buildSnykProviderItems(
       set: value => update({ ...cfg, maxCachedScans: cycleProviderCacheLimit(value) }),
     },
     {
+      kind: "cycle",
+      label: "Stale after",
+      options: SNYK_STALE_DAYS.map(snykStaleDaysLabel),
+      get: () => snykStaleDaysLabel(cfg.staleAfterDays),
+      set: value => update({ ...cfg, staleAfterDays: snykStaleDaysOf(value) }),
+    },
+    {
       kind: "editable",
       label: "New branch",
-      placeholder: "Enter new branch…",
+      placeholder: "Enter branch…",
       get: () => "",
       set: value => {
         const branch = value.trim();
@@ -75,3 +84,22 @@ export function buildSnykProviderItems(
 
   return items;
 }
+
+/** Its step in the guided setup: these of its rows. */
+export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
+  shows: "vulnerability scans",
+  needs: "a token and the Snyk CLI",
+  sections: [
+    { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
+    { header: "Branches", rows: ["New branch", "Branch #"], optional: true },
+    { header: "Scans", rows: ["Cache count", "Stale after"] },
+  ],
+  explanations: {
+    ...TOKEN_SETUP.explanations,
+    "New branch": "A local branch to scan. Its newest commit is scanned if it has no scan yet.",
+    "Branch #": "codepulse scans the newest commit of this branch.",
+    "Cache count": "Caches the scans of this many commits.",
+    "Stale after": "Scans older than this get a warning. They miss vulnerabilities found since then.",
+  },
+  suggest: TOKEN_SETUP.suggest,
+};

@@ -12,17 +12,22 @@ import {
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { cellWidth } from "../utils/terminal-text";
 import { BadgeTooltip, type TipBadge, type TitledBadge, TitledBadgeTooltip } from "./badge-tooltip";
-import { anchorOf, newTooltipClock, TextTooltip, type TooltipAnchor } from "./tooltip";
+import { anchorOf, type MarkedPart, newTooltipClock, TextTooltip, type TooltipAnchor } from "./tooltip";
 
 /**
  * What a hovered thing explains: a line of text (wrapped), badges in their colors, or badges and what they stand for;
  * `hint`, muted below, what a click on it opens (`click to open the Info tab`).
  */
+export type { MarkedPart } from "./tooltip";
 export type HoverTipContent = (
-  | { text: string }
-  | { badges: readonly TipBadge[]; room?: number }
+  | { text: string; marked?: MarkedPart }
+  | { badges: readonly TipBadge[]; room?: number; above?: boolean }
   | { titled: readonly TitledBadge[] }
-) & { hint?: string };
+) & {
+  hint?: string;
+  /** The column it ends by (a card's right edge, so it stays on the card): the screen's edge without. */
+  end?: number;
+};
 
 interface HoverTip {
   anchor: TooltipAnchor;
@@ -77,6 +82,10 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
     const content = shown()?.content;
     return content && "text" in content ? content.text : null;
   };
+  const marked = () => {
+    const content = shown()?.content;
+    return content && "text" in content ? content.marked : undefined;
+  };
   const badges = () => {
     const current = shown();
     return current && "badges" in current.content
@@ -85,6 +94,7 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
           badges: current.content.badges,
           room: current.content.room,
           hint: current.content.hint,
+          above: current.content.above,
         }
       : null;
   };
@@ -101,6 +111,7 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
       <TextTooltip
         anchor={text() === null ? null : (shown()?.anchor ?? null)}
         text={text() ?? ""}
+        marked={marked()}
         hint={hint()}
         clock={clock}
         onResize={close}
@@ -131,7 +142,16 @@ export function useHoverTip(): (
 ) => void {
   const setTip = useContext(HoverTipContext);
   return (target, content, onClose) => {
-    setTip?.(target && content ? { anchor: anchorOf(target), content, target, onClose } : null);
+    setTip?.(
+      target && content
+        ? {
+            anchor: { ...anchorOf(target), ...(content.end === undefined ? {} : { end: content.end }) },
+            content,
+            target,
+            onClose,
+          }
+        : null,
+    );
   };
 }
 
@@ -155,22 +175,37 @@ export function useBadgeTip(): (
   badges: () => readonly TipBadge[],
   room?: () => number,
   hint?: () => string | null,
+  above?: () => boolean,
+  end?: () => number | undefined,
 ) => (target: Renderable | null) => void {
   const hoverTip = useHoverTip();
-  return (badges, room, hint) => target => {
+  return (badges, room, hint, above, end) => target => {
     const said = hint?.();
+    const edge = end?.();
     hoverTip(
       target,
-      target ? { badges: badges(), ...(room ? { room: room() } : {}), ...(said ? { hint: said } : {}) } : null,
+      target
+        ? {
+            badges: badges(),
+            ...(room ? { room: room() } : {}),
+            ...(said ? { hint: said } : {}),
+            ...(above?.() ? { above: true } : {}),
+            ...(edge === undefined ? {} : { end: edge }),
+          }
+        : null,
     );
   };
 }
 
 /** What a click on a badge does, alone in the app's tooltip (`click to switch to shop-web`); null says nothing. */
-export function useHintTip(): (hint: () => string | null) => (target: Renderable | null) => void {
+export function useHintTip(): (
+  hint: () => string | null,
+  end?: () => number | undefined,
+) => (target: Renderable | null) => void {
   const hoverTip = useHoverTip();
-  return hint => target => {
+  return (hint, end) => target => {
     const said = target ? hint() : null;
-    hoverTip(target, said ? { text: "", hint: said } : null);
+    const edge = end?.();
+    hoverTip(target, said ? { text: "", hint: said, ...(edge === undefined ? {} : { end: edge }) } : null);
   };
 }

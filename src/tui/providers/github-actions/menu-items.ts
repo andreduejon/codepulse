@@ -10,12 +10,14 @@ import {
   PROVIDER_MS_TO_LABEL,
 } from "../../../core/provider-settings";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import { tokenVariableItem } from "../shared/menu-rows";
+import type { ProviderSetup } from "../module";
+import { commandExplanation, dataSetup, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
 
 export function buildGitHubProviderItems(
   ghCfg: GitHubSettings,
   remoteUrl: string,
-  tokenSource: "env" | null,
+  /** The app's tokens: whether this one is set up. */
+  tokens: TokenChecks,
   onChange?: (cfg: GitHubSettings) => void,
   persist?: (cfg: GitHubSettings) => void,
   lastRefresh: () => string = () => "never",
@@ -42,15 +44,15 @@ export function buildGitHubProviderItems(
   if (!ghCfg.enabled) return items;
 
   items.push(
-    tokenVariableItem({
-      current: ghCfg.tokenEnvVar,
+    ...tokenItems({
+      settings: ghCfg,
       fallback: "GITHUB_TOKEN",
-      save: tokenEnvVar => {
-        const newCfg = { ...ghCfg, tokenEnvVar };
+      tokens,
+      save: changes => {
+        const newCfg = { ...ghCfg, ...changes };
         onChange?.(newCfg);
         persist?.(newCfg);
       },
-      isSet: () => tokenSource === "env",
     }),
     {
       kind: "info",
@@ -106,3 +108,23 @@ export function buildGitHubProviderItems(
 
   return items;
 }
+
+/** Its step in the guided setup: these of its rows. */
+const DATA = dataSetup("GitHub", "workflow runs");
+export const GITHUB_SETUP: ProviderSetup<GitHubSettings> = {
+  shows: "workflow runs",
+  needs: "a token",
+  sections: [
+    { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
+    { header: "Server", rows: ["Host", "Allow host"] },
+    { header: DATA.header, rows: DATA.rows },
+  ],
+  explanations: {
+    ...TOKEN_SETUP.explanations,
+    ...DATA.explanations,
+    Command: commandExplanation("gh auth token"),
+    Host: "The server from this repository's remote. The token is only sent to github.com, unless Allow host is on.",
+    "Allow host": "Sends the token to the Host above (GitHub Enterprise). Not needed for github.com.",
+  },
+  suggest: TOKEN_SETUP.suggest,
+};

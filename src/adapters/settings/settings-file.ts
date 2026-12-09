@@ -13,6 +13,7 @@ export function fileSettings(providers: readonly ProviderDefinition[], configPat
   const at: [] | [string] = configPath === undefined ? [] : [configPath];
   return {
     load: repoPath => config.loadConfig(repoPath, configPath, providers),
+    loadMany: repoPaths => config.loadConfigs(repoPaths, configPath, providers),
     info: repoPath => config.resolveConfigInfo(repoPath, ...at),
     display: repoPath => config.getRepoDisplayConfig(repoPath, ...at),
     knownRepos: () => config.getKnownRepoInfos(...at),

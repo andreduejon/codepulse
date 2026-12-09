@@ -89,5 +89,7 @@ export interface ProviderRegistry {
   /** The Dashboard tab shows while it is turned on (Menu → Providers → Dashboard). */
   setDashboardEnabled: (enabled: boolean) => void;
   nextView: (current: ProviderView) => ProviderView;
+  /** shift+tab: the view before, from the first back to the last. */
+  previousView: (current: ProviderView) => ProviderView;
   get: (id: ProviderView) => ProviderRegistration | undefined;
 }

@@ -42,7 +42,7 @@
   │   customer-notification-service   shop                                                                                                main   86 commits
   │
 
-                                                                                        tab GitHub · enter collapse · esc back · ←/→ switch tab · ↑/↓ navigate
+
 
 
 === shot 2: info (160x45) ===
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop                                                                                                main   86 commits
   │
 
-                                                                                            tab GitHub · enter copy · esc back · ←/→ switch tab · ↑/↓ navigate
+
 
 
 === shot 3: closed (160x45) ===
@@ -136,6 +136,6 @@
   │   customer-notification-service   shop   shop-web                                                                                     main   86 commits
   │
 
-                                                                                          tab GitHub · enter details · shift ←/→ switch project · ↑/↓ navigate
+                                                                                       tab GitHub · enter details · shift ←/→ switch repository · ↑/↓ navigate
 
 

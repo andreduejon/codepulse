@@ -27,13 +27,13 @@
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Fast-forward                                            ctrl+f
     │ │ │ │                                                          Switch repository
     │ │ │ █                     9d1b361  fix(search): ignore acc     Inspect cache
-    │ │ │ │
-    │ │ │ █                     cce93f9  feat(search): search as     Preferences
-    │ │ │ │                                                          Color theme                        Codepulse Original
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Start in                                        [Git]
-    │ │ │ │ │                                                        Page size                                       [200]
-    │ │ │ █ │                   a89a18f  feat(search): highlight     Show all branches                                [on]
-    │ │ │ │ │                                                        Auto refresh                                    [30s]
+    │ │ │ │                                                          Guided setup
+    │ │ │ █                     cce93f9  feat(search): search as
+    │ │ │ │                                                          Preferences
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Colour theme                       Codepulse Original
+    │ │ │ │ │                                                        Start in                                        [Git]
+    │ │ │ █ │                   a89a18f  feat(search): highlight     Page size                                       [200]
+    │ │ │ │ │                                                        Show all branches                                [on]
     │ │ │ █ │                   52defc5  feat(search): rank resu
                                                                                          enter copy · ←/→ switch tab · ↑/↓ navigate
   │
@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 2: branches (200x45) ===
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 3: providers (200x45) ===
@@ -113,21 +113,21 @@
     │ █                         0166f71  feat(i18n): add French      GitHub
     │ │                                                              Enabled                                          [on]
     │ █─╮                       5245790  Merge branch 'main' int     Last refresh                                   0s ago
-    │ │ │                                                            Token                                    GITHUB_TOKEN        ✓
-    │ █ │                       484821c  feat(i18n): add German      Host                                       github.com        ✓
-    │ │ │                                                            Allow host                                       [on]
-    │ █ │                       3ad11a2  feat(i18n): extract the     Cache count                                     [200]
-    │ │ │                                                            Fetch size                                       [20]
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Auto refresh                                     [2m]
-    │ │ │ │
-    │ │ │ █                     9d1b361  fix(search): ignore acc     Jenkins
-    │ │ │ │                                                          Enabled                                          [on]
-    │ │ │ █                     cce93f9  feat(search): search as     Last refresh                                   0s ago
-    │ │ │ │                                                          Username                                         demo        ✓
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Token                                   JENKINS_TOKEN        ✓
+    │ │ │                                                            Token from                                 [variable]
+    │ █ │                       484821c  feat(i18n): add German      Token variable                           GITHUB_TOKEN        ✓
+    │ │ │                                                            Host                                       github.com        ✓
+    │ █ │                       3ad11a2  feat(i18n): extract the     Allow host                                       [on]
+    │ │ │                                                            Cache count                                     [200]
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Fetch size                                       [20]
+    │ │ │ │                                                          Auto refresh                                     [2m]
+    │ │ │ █                     9d1b361  fix(search): ignore acc
+    │ │ │ │                                                          Jenkins
+    │ │ │ █                     cce93f9  feat(search): search as     Enabled                                          [on]
+    │ │ │ │                                                          Last refresh                                   0s ago
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Username                                         demo        ✓
+    │ │ │ │ │                                                        Token from                                 [variable]
+    │ │ │ █ │                   a89a18f  feat(search): highlight     Token variable                          JENKINS_TOKEN        ✓
     │ │ │ │ │                                                        Cache count                                     [200]
-    │ │ │ █ │                   a89a18f  feat(search): highlight     Fetch size                                       [20]
-    │ │ │ │ │                                                        Auto refresh                                     [2m]
     │ │ │ █ │                   52defc5  feat(search): rank resu
                                                                                        enter toggle · ←/→ switch tab · ↑/↓ navigate
   │
@@ -136,7 +136,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 4: requirements (200x45) ===
@@ -153,37 +153,37 @@
     │ │                                                              ──────────────────────────────────────────────────────────────
     █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
     │                                                                ──────────────────────────────────────────────────────────────
-    █                           917f7b3  perf(cart): cache price     · shop-prod
-    │
-    █─╮                         1bb16fb  Merge pull request #23      Snyk
-    │ │                                                              Enabled                                          [on]
-    │ █                         0166f71  feat(i18n): add French      Last scan                                      0s ago
-    │ │                                                              Token                                      SNYK_TOKEN        ✓
-    │ █─╮                       5245790  Merge branch 'main' int     Cache count                                     [200]
-    │ │ │                                                            New branch                          Enter new branch…
-    │ █ │                       484821c  feat(i18n): add German      · main
-    │ │ │                                                            · dev
-    │ █ │                       3ad11a2  feat(i18n): extract the
-    │ │ │                                                            Sonar
-    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Enabled                                          [on]
-    │ │ │ │                                                          Last refresh                                   0s ago
-    │ │ │ █                     9d1b361  fix(search): ignore acc     Server                     https://sonar.demo.invalid        ✓
-    │ │ │ │                                                          Token                                     SONAR_TOKEN        ✓
-    │ │ │ █                     cce93f9  feat(search): search as     Cache count                                     [200]
+    █                           917f7b3  perf(cart): cache price     Cache count                                     [200]
+    │                                                                Stale after                                      [7d]
+    █─╮                         1bb16fb  Merge pull request #23      New branch                              Enter branch…
+    │ │                                                              · main
+    │ █                         0166f71  feat(i18n): add French      · dev
+    │ │
+    │ █─╮                       5245790  Merge branch 'main' int     Sonar
+    │ │ │                                                            Enabled                                          [on]
+    │ █ │                       484821c  feat(i18n): add German      Last refresh                                   0s ago
+    │ │ │                                                            Server                     https://sonar.demo.invalid        ✓
+    │ █ │                       3ad11a2  feat(i18n): extract the     Token from                                 [variable]
+    │ │ │                                                            Token variable                            SONAR_TOKEN        ✓
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f     Cache count                                     [200]
     │ │ │ │                                                          Fetch size                                       [20]
-    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Auto refresh                                     [2m]
-    │ │ │ │ │                                                        New project                        Enter project key…
-    │ │ │ █ │                   a89a18f  feat(search): highlight     · 7_shop:shop-multi-branch-pipeline
-    │ │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore acc     Auto refresh                                     [2m]
+    │ │ │ │                                                          New project                        Enter project key…
+    │ │ │ █                     cce93f9  feat(search): search as     · 7_shop:shop-multi-branch-pipeline
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Requirements
+    │ │ │ │ │                                                        Snyk CLI                                snyk 1.1300.0        ✓
+    │ │ │ █ │                   a89a18f  feat(search): highlight     pnpm                                      pnpm 10.0.0        ✓
+    │ │ │ │ │                                                        npm                                        npm 11.0.0        ✓
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                              enter copy · f forget · ←/→ switch tab · ↑/↓ navigate
+                                                                                  enter check again · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 5: help (200x45) ===
@@ -208,29 +208,29 @@
     │ │                                                          ctrl+f                      Fetch and fast-forward
     │ █─╮                       5245790  Merge branch 'main'     m                           Open menu dialog
     │ │ │                                                        q                           Quit
-    │ █ │                       484821c  feat(i18n): add Ger     tab                         Switch view
-    │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract     Graph
-    │ │ │                                                        a                           Enter ancestry mode
-    █─┼─┼─╮                     fe7db4d  Merge pull request      enter                       Open details
-    │ │ │ │                                                      g                           First commit
-    │ │ │ █                     9d1b361  fix(search): ignore     G                           Last commit
-    │ │ │ │                                                      p                           Enter path mode
-    │ │ │ █                     cce93f9  feat(search): searc     shift ←/→                   Switch repository
-    │ │ │ │                                                      shift ↑/↓                   Jump 10 commits
-    │ │ │ █─╮                   ae57e03  Merge branch 'main'     ↑/↓  or  j/k                Navigate commits
-    │ │ │ │ │                                                    →  or  l                    Focus details
-    │ │ │ █ │                   a89a18f  feat(search): highl
-    │ │ │ │ │                                                    Dashboard
+    │ █ │                       484821c  feat(i18n): add Ger     tab                         Next view
+    │ │ │                                                        shift tab                   Previous view
+    │ █ │                       3ad11a2  feat(i18n): extract
+    │ │ │                                                        Graph
+    █─┼─┼─╮                     fe7db4d  Merge pull request      a                           Enter ancestry mode
+    │ │ │ │                                                      enter                       Open details
+    │ │ │ █                     9d1b361  fix(search): ignore     g                           First commit
+    │ │ │ │                                                      G                           Last commit
+    │ │ │ █                     cce93f9  feat(search): searc     p                           Enter path mode
+    │ │ │ │                                                      shift ←/→                   Switch repository
+    │ │ │ █─╮                   ae57e03  Merge branch 'main'     shift ↑/↓                   Jump 10 commits
+    │ │ │ │ │                                                    ↑/↓  or  j/k                Navigate commits
+    │ │ │ █ │                   a89a18f  feat(search): highl     →  or  l                    Focus details (wide layout)
+    │ │ │ │ │
     │ │ │ █ │                   52defc5  feat(search): rank
-                                                                 codepulse v0.23.0                          ←/→ switch tab · ↑/↓ scroll
+                                                                 codepulse v0.24.0                          ←/→ switch tab · ↑/↓ scroll
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 6: theme (200x45) ===
@@ -242,7 +242,7 @@
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
     │
     █                           3447db9   v0.42.0   main   +2
-    │                                                                Color theme                                          esc close
+    │                                                                Colour theme                                         esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              Predefined
     █─╯                         64ddc8a  feat(payments): retry f     Codepulse Original                                           ✓
@@ -277,7 +277,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+
 
 
 === shot 7: closed (200x45) ===
@@ -324,6 +324,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                               tab GitHub · enter/→ show details · shift ←/→ switch project · ↑/↓ navigate
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
 
 

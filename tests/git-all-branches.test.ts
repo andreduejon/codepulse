@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getBranches, getCommits, getPathMatchingHashes, runGit } from "../src/adapters/git/repo";
 import { debugLog } from "../src/core/debug-events";
+import { removeFolder } from "../src/testing/remove-folder";
 
 async function repo() {
   const root = await mkdtemp(join(tmpdir(), "codepulse all branches "));
@@ -41,7 +42,7 @@ test("all branches skip tool refs and stash internals but keep branches, tags an
     expect(subjects.some(subject => subject.includes("WIP on") || subject.startsWith("index on"))).toBe(false);
     expect(await getPathMatchingHashes(root, "file.txt", { all: true })).not.toContain(checkpoint);
   } finally {
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root);
   }
 });
 
@@ -54,7 +55,7 @@ test("all branches load an empty repository and a file named HEAD", async () => 
     await git("commit", "-m", "adds HEAD file");
     expect((await getCommits(root, { all: true })).map(commit => commit.subject)).toEqual(["adds HEAD file"]);
   } finally {
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root);
   }
 });
 
@@ -80,6 +81,6 @@ test("the commits and the branches of one refresh share one read of the remotes;
     refresh.abort();
     expect((await reading).find(branch => branch.name === "origin/main")?.isRemote).toBe(true);
   } finally {
-    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    await removeFolder(root);
   }
 });

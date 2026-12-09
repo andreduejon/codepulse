@@ -108,18 +108,20 @@ test("Snyk's Last scan fits an absolute same-year date with the partial marker",
   }
 });
 
-test("a tight column shows compact chips, then a … instead of silently dropping a count", async () => {
+test("a tight column keeps the chips that matter, padded, and a muted +N holding the rest", async () => {
   const many: GraphBadge = { ...badge, failCount: 12, runningCount: 12, unknownCount: 12, passCount: 12 };
-  // Full chips need 4×4 + 3 = 19 columns; compact needs 4×2 + 3 = 11.
-  const compact = await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={13} />);
+  // All four need 4×4 + 3 = 19 columns. In 16, the passed and the cancelled go first: failed, running, +2.
+  const tight = await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={16} />);
   try {
-    expect(compact.captureCharFrame()).toMatch(/12 12 12 12/);
+    const frame = tight.captureCharFrame();
+    expect(frame).toMatch(/ 12 {3}12 {3}\+2 /);
   } finally {
-    await compact.dispose();
+    await tight.dispose();
   }
-  const clipped = await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={10} />);
+  // Too tight for any chip beside it: the +N alone, holding them all.
+  const clipped = await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={6} />);
   try {
-    expect(clipped.captureCharFrame()).toContain("…");
+    expect(clipped.captureCharFrame()).toContain(" +4 ");
   } finally {
     await clipped.dispose();
   }

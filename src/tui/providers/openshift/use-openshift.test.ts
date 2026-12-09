@@ -288,6 +288,8 @@ describe("OpenShift suspension", () => {
     );
     cleanup.push(() => log.mockRestore());
     const pending = mounted.openShift.loadBuildLog(build, true);
+    // Its request on its way (after the token): then the suspension.
+    await waitFor(() => signal);
     mounted.setSuspended(true);
     expect(signal?.aborted).toBe(true);
     mounted.setSuspended(false);

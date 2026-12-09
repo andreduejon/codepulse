@@ -7,6 +7,7 @@ import {
   type ProviderCacheLimit,
   type ProviderLimit,
 } from "../provider-settings";
+import type { TokenFrom } from "../token";
 
 export interface JenkinsJobConfig {
   label?: string;
@@ -21,6 +22,10 @@ export interface JenkinsProviderConfig {
   enabled: boolean;
   username?: string;
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
+  tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
+  tokenCommand?: string;
   /** Graph SHA window and builds inspected per job. */
   fetchDepth: ProviderLimit;
   cacheLimit: ProviderCacheLimit;

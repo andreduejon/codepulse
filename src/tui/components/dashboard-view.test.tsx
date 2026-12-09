@@ -217,6 +217,10 @@ test("in problems only without a problem, it says there is none and how to list 
     dashboard.toggleSource("jenkins");
     await settle(setup);
     expect(setup.captureCharFrame()).toContain("Every event is hidden. Click a provider's badge to show its events.");
+    // A filter that matches nothing: Esc is the way back, whatever else hides them.
+    dashboard.setFilter("deploy");
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain('No event matches "deploy". Esc clears the filter.');
   } finally {
     await setup.dispose();
   }
@@ -861,6 +865,71 @@ test("only the badge itself reacts: the rest of the Provider and Branch columns 
       dashboard.move(-1);
       await settle(setup);
     }
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("an event its provider calls too old to trust (an old scan) shows its time in the warning colour, and why under the mouse", async () => {
+  const events: DashboardEvent[] = ["old", "new"].map((id, index) => ({
+    id,
+    app: "/shop",
+    source: "snyk",
+    time: NOW - (index === 0 ? 3 : 1) * 3_600_000,
+    status: "pass",
+    text: `scan ${id}`,
+    sha: SHA,
+  }));
+  const [active] = createSignal(true);
+  const dashboard = createRoot(() =>
+    useDashboard({ app: () => ({ path: "/shop", name: "shop" }), active, now: () => NOW, load: async () => events }),
+  );
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <HoverTipHost>
+          <DashboardView
+            dashboard={dashboard}
+            now={() => NOW}
+            staleEventTip={(event, now) =>
+              event.id === "old" && now === NOW
+                ? {
+                    text: "Scanned long ago\n\nRescan commit.",
+                    marked: { part: "long ago", color: theme => theme.warning },
+                  }
+                : null
+            }
+          />
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { width: 90, height: 12, useMouse: true, enableMouseMovement: true },
+  );
+  const theme = createThemeState().theme();
+  const time = (text: string) => {
+    const lines = setup.captureCharFrame().split("\n");
+    const row = lines.findIndex(line => line.includes(text));
+    const clock = lines[row]?.trimEnd().split(" ").at(-1) ?? "";
+    return { row, x: lines[row]?.lastIndexOf(clock) ?? 0, clock };
+  };
+  try {
+    await settle(setup);
+    const old = time("scan old");
+    const recent = time("scan new");
+    const fg = (at: { row: number; clock: string }) =>
+      setup.captureSpans().lines[at.row]?.spans.find(span => span.text.includes(at.clock))?.fg;
+    expect(fg(old)).toEqual(RGBA.fromHex(theme.warning));
+    expect(fg(recent)).not.toEqual(RGBA.fromHex(theme.warning));
+    await setup.mockMouse.moveTo(old.x + 1, old.row);
+    await settle(setup);
+    // Its own tooltip, a blank line between its parts, the age in the warning colour as on the row.
+    const frame = setup.captureCharFrame().split("\n");
+    const tip = frame.findIndex(line => line.includes("Scanned long ago"));
+    expect(frame[tip + 1]).toMatch(/│\s+│/);
+    expect(frame[tip + 2]).toContain("Rescan commit.");
+    const span = setup.captureSpans().lines[tip]?.spans.find(each => each.text.includes("long ago"));
+    expect(span?.text).toBe("long ago");
+    expect(span?.fg).toEqual(RGBA.fromHex(theme.warning));
   } finally {
     await setup.dispose();
   }

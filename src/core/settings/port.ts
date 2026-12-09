@@ -7,6 +7,8 @@ import type { CodepulseConfig, ConfigInfo, KnownRepoInfo } from "./config";
 export interface SettingsPort {
   /** A repository's settings, checked; `warnings` names what was wrong and left out. */
   load: (repoPath: string) => { config: CodepulseConfig; warnings: string[] };
+  /** Several repositories' settings from one read, by path, each as `load` gives it (its warnings left out). */
+  loadMany: (repoPaths: readonly string[]) => Map<string, CodepulseConfig>;
   /** Where the settings are, whether they exist, and whether this repository has its own. */
   info: (repoPath: string) => ConfigInfo;
   /** A repository's group and app name, for titles and the project list. */

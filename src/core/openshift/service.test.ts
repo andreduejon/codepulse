@@ -1,5 +1,7 @@
 /** The OpenShift service with its lifecycle, without Solid: the app is a plain object, the cluster and cache are fakes. */
+
 import { expect, mock, test } from "bun:test";
+import { fixedTokens } from "../../testing/tokens";
 import { eventually, settle, waitFor } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
@@ -91,7 +93,7 @@ function harness() {
     api: api as unknown as OpenShiftApiPort,
     cache: () => cache,
     config: () => ({ ...DEFAULT_OPENSHIFT_CONFIG, enabled: true, serverUrl: "https://cluster", namespaces: ["ns"] }),
-    token: () => "token",
+    token: fixedTokens(),
     lifecycle: () => lifecycle,
     onDataChange: () => {},
     onLiveState: () => {},

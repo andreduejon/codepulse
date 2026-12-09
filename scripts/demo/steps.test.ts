@@ -54,6 +54,14 @@ describe("parsePlay", () => {
     ]);
   });
 
+  test("later moves the clock on by days, hours or minutes", () => {
+    expect(steps("later:8d later:3h later:30m")).toEqual([
+      { kind: "later", ms: 8 * 86_400_000 },
+      { kind: "later", ms: 3 * 3_600_000 },
+      { kind: "later", ms: 30 * 60_000 },
+    ]);
+  });
+
   test("typed text is one key per character, an emoji whole", () => {
     expect(steps("type:a🚀")).toEqual([{ kind: "type", keys: ["a", "🚀"] }]);
   });
@@ -95,6 +103,8 @@ describe("parsePlay", () => {
     ["size:big", "the size is WIDTHxHEIGHT"],
     ["scroll:sideways", "scroll up, down, left or right"],
     ["sleep:1s", "sleep takes milliseconds"],
+    ["later:8", "later takes days, hours or minutes"],
+    ["later:1w", "later takes days, hours or minutes"],
     ["click:", "say what to point at"],
     [
       "down*9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
