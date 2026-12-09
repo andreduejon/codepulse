@@ -25,143 +25,58 @@ import { isTrustedGitHubHost, normalizeGitHubHost, parseGitHubRemote } from "../
 import type { GitHubApiJob } from "../src/core/github/types";
 import { failureOf } from "../src/core/provider-failure";
 
-// ── parseGitHubRemote ─────────────────────────────────────────────────────
-
-describe("parseGitHubRemote", () => {
-  describe("HTTPS URLs", () => {
-    it.each([
-      [
-        "parses standard HTTPS URL with .git suffix",
-        "https://github.com/owner/repo.git",
-        "github.com",
-        "owner",
-        "repo",
-      ],
-      ["parses HTTPS URL without .git suffix", "https://github.com/owner/repo", "github.com", "owner", "repo"],
-      ["parses HTTPS URL with trailing slash", "https://github.com/owner/repo/", "github.com", "owner", "repo"],
-      [
-        "parses HTTPS URL with .git and trailing slash",
-        "https://github.com/owner/repo.git/",
-        "github.com",
-        "owner",
-        "repo",
-      ],
-      ["handles org names with hyphens", "https://github.com/my-org/my-repo.git", "github.com", "my-org", "my-repo"],
-      [
-        "handles org names with underscores and dots",
-        "https://github.com/my_org/my.repo",
-        "github.com",
-        "my_org",
-        "my.repo",
-      ],
-      ["is case-insensitive for the domain", "https://GitHub.COM/Owner/Repo.git", "GitHub.COM", "Owner", "Repo"],
-      [
-        "parses GitHub Enterprise HTTPS URL",
-        "https://github.example.com/owner/repo.git",
-        "github.example.com",
-        "owner",
-        "repo",
-      ],
-    ])("%s", (_label, url, hostname, owner, repo) => {
-      expect(parseGitHubRemote(url)).toEqual({ hostname, owner, repo });
-    });
-  });
-
-  describe("SSH scp-style URLs", () => {
-    it.each([
-      ["parses git@ SSH URL with .git suffix", "git@github.com:owner/repo.git", "github.com", "owner", "repo"],
-      ["parses git@ SSH URL without .git suffix", "git@github.com:owner/repo", "github.com", "owner", "repo"],
-      [
-        "handles org/repo with hyphens in SSH format",
-        "git@github.com:my-org/my-repo.git",
-        "github.com",
-        "my-org",
-        "my-repo",
-      ],
-      [
-        "parses GitHub Enterprise SSH URL",
-        "git@github.example.com:owner/repo.git",
-        "github.example.com",
-        "owner",
-        "repo",
-      ],
-    ])("%s", (_label, url, hostname, owner, repo) => {
-      expect(parseGitHubRemote(url)).toEqual({ hostname, owner, repo });
-    });
-  });
-
-  describe("SSH protocol URLs", () => {
-    it.each([
-      ["parses ssh:// URL with git@ prefix", "ssh://git@github.com/owner/repo.git"],
-      ["parses ssh:// URL without git@ prefix", "ssh://github.com/owner/repo.git"],
-      ["parses ssh:// URL without .git suffix", "ssh://git@github.com/owner/repo"],
-    ])("%s", (_label, url) => {
-      expect(parseGitHubRemote(url)).toEqual({ hostname: "github.com", owner: "owner", repo: "repo" });
-    });
-  });
-
-  describe("non-GitHub hosted services — parsed with their hostname", () => {
-    it.each([
-      ["parses GitLab HTTPS URL (hostname=gitlab.com)", "https://gitlab.com/owner/repo.git", "gitlab.com"],
-      ["parses GitLab SSH URL (hostname=gitlab.com)", "git@gitlab.com:owner/repo.git", "gitlab.com"],
-      ["parses Bitbucket URL (hostname=bitbucket.org)", "https://bitbucket.org/owner/repo.git", "bitbucket.org"],
-      ["parses self-hosted git URL", "https://git.example.com/owner/repo.git", "git.example.com"],
-    ])("%s", (_label, url, hostname) => {
-      expect(parseGitHubRemote(url)).toEqual({ hostname, owner: "owner", repo: "repo" });
-    });
-  });
-
-  describe("malformed URLs — return null", () => {
-    it.each([
-      ["empty string", ""],
-      ["whitespace-only string", "   "],
-      ["malformed URL", "not-a-url"],
-      ["URL missing repo part", "https://github.com/owner"],
-      ["URL missing owner part", "https://github.com/"],
-    ])("returns null for %s", (_label, url) => {
-      expect(parseGitHubRemote(url)).toBeNull();
-    });
-  });
-
-  describe("whitespace handling", () => {
-    it("trims leading/trailing whitespace", () => {
-      expect(parseGitHubRemote("  https://github.com/owner/repo.git  ")).toEqual({
-        hostname: "github.com",
-        owner: "owner",
-        repo: "repo",
-      });
-    });
-  });
-});
-
-describe("normalizeGitHubHost", () => {
+describe("parseGitHubRemote & host helpers", () => {
   it.each([
-    ["accepts hostname only", "ghe.example.com", "ghe.example.com"],
-    ["accepts hostname with port", "ghe.example.com:8443", "ghe.example.com:8443"],
-    ["rejects protocol", "https://ghe.example.com", null],
-    ["rejects path", "ghe.example.com/foo", null],
-  ])("%s", (_label, host, expected) => {
-    expect(normalizeGitHubHost(host)).toBe(expected);
+    ["HTTPS .git", "https://github.com/owner/repo.git", "github.com", "owner", "repo"],
+    ["HTTPS no .git", "https://github.com/owner/repo", "github.com", "owner", "repo"],
+    ["HTTPS trailing slash", "https://github.com/owner/repo/", "github.com", "owner", "repo"],
+    ["HTTPS .git + slash", "https://github.com/owner/repo.git/", "github.com", "owner", "repo"],
+    ["org with hyphens", "https://github.com/my-org/my-repo.git", "github.com", "my-org", "my-repo"],
+    ["org with underscores/dots", "https://github.com/my_org/my.repo", "github.com", "my_org", "my.repo"],
+    ["case-insensitive domain", "https://GitHub.COM/Owner/Repo.git", "GitHub.COM", "Owner", "Repo"],
+    ["GHE HTTPS", "https://github.example.com/owner/repo.git", "github.example.com", "owner", "repo"],
+    ["SSH scp .git", "git@github.com:owner/repo.git", "github.com", "owner", "repo"],
+    ["SSH scp no .git", "git@github.com:owner/repo", "github.com", "owner", "repo"],
+    ["SSH scp hyphens", "git@github.com:my-org/my-repo.git", "github.com", "my-org", "my-repo"],
+    ["GHE SSH", "git@github.example.com:owner/repo.git", "github.example.com", "owner", "repo"],
+    ["ssh:// with git@", "ssh://git@github.com/owner/repo.git", "github.com", "owner", "repo"],
+    ["ssh:// without git@", "ssh://github.com/owner/repo.git", "github.com", "owner", "repo"],
+    ["ssh:// without .git", "ssh://git@github.com/owner/repo", "github.com", "owner", "repo"],
+    ["GitLab HTTPS", "https://gitlab.com/owner/repo.git", "gitlab.com", "owner", "repo"],
+    ["GitLab SSH", "git@gitlab.com:owner/repo.git", "gitlab.com", "owner", "repo"],
+    ["Bitbucket HTTPS", "https://bitbucket.org/owner/repo.git", "bitbucket.org", "owner", "repo"],
+    ["self-hosted HTTPS", "https://git.example.com/owner/repo.git", "git.example.com", "owner", "repo"],
+    ["trimmed whitespace", "  https://github.com/owner/repo.git  ", "github.com", "owner", "repo"],
+  ])("parseGitHubRemote(%s)", (_label, url, hostname, owner, repo) => {
+    expect(parseGitHubRemote(url)).toEqual({ hostname, owner, repo });
   });
-});
 
-describe("isTrustedGitHubHost", () => {
+  it.each(["", "   ", "not-a-url", "https://github.com/owner", "https://github.com/"])(
+    "parseGitHubRemote rejects malformed %j",
+    url => expect(parseGitHubRemote(url)).toBeNull(),
+  );
+
   it.each([
-    ["always trusts github.com", "github.com", null, true],
-    ["trusts configured enterprise host", "ghe.example.com", "ghe.example.com", true],
-    ["rejects unconfigured hosts", "gitlab.com", "ghe.example.com", false],
-  ])("%s", (_label, host, trustedHost, expected) => {
-    expect(isTrustedGitHubHost(host, trustedHost)).toBe(expected);
-  });
+    ["ghe.example.com", "ghe.example.com"],
+    ["ghe.example.com:8443", "ghe.example.com:8443"],
+    ["https://ghe.example.com", null],
+    ["ghe.example.com/foo", null],
+  ])("normalizeGitHubHost(%s) → %p", (host, expected) => expect(normalizeGitHubHost(host)).toBe(expected));
+
+  it.each([
+    ["github.com", null, true],
+    ["ghe.example.com", "ghe.example.com", true],
+    ["gitlab.com", "ghe.example.com", false],
+  ])("isTrustedGitHubHost(%s, %p) → %p", (host, trusted, expected) =>
+    expect(isTrustedGitHubHost(host, trusted)).toBe(expected),
+  );
 });
 
-// ── mapRunToBadge ─────────────────────────────────────────────────────────
-
-describe("mapRunToBadge", () => {
+describe("badge & commit-data mapping", () => {
   it.each([
     ["completed", "success", "pass"],
     ["completed", "failure", "fail"],
-    ["completed", "cancelled", "unknown"], // not a build failure
+    ["completed", "cancelled", "unknown"],
     ["completed", "timed_out", "fail"],
     ["completed", "startup_failure", "fail"],
     ["completed", "skipped", "unknown"],
@@ -173,156 +88,104 @@ describe("mapRunToBadge", () => {
     ["waiting", null, "running"],
     ["requested", null, "running"],
     ["pending", null, "running"],
-  ] as const)("maps %s + %p → %p", (status, conclusion, expected) => {
+  ] as const)("mapRunToBadge(%s, %p) → %p", (status, conclusion, expected) => {
     expect(mapRunToBadge(status, conclusion)).toBe(expected);
   });
-});
 
-// ── aggregateRunsToGraphBadge ─────────────────────────────────────────────
-
-function makeRun(
-  overrides: Partial<{
-    id: number;
-    status: string;
-    conclusion: string | null;
-    updatedAt: string;
-    headSha: string;
-  }> = {},
-) {
-  return {
-    id: overrides.id ?? 1,
+  const makeRun = (
+    overrides: Partial<{
+      id: number;
+      status: string;
+      conclusion: string | null;
+      updatedAt: string;
+      headSha: string;
+    }> = {},
+  ) => ({
+    id: 1,
     name: "CI",
-    status: overrides.status ?? "completed",
-    conclusion: overrides.conclusion ?? "success",
-    headSha: overrides.headSha ?? "abc123",
+    status: "completed",
+    conclusion: "success" as string | null,
+    headSha: "abc123",
     event: "push",
     runNumber: 1,
-    updatedAt: overrides.updatedAt ?? "2024-01-01T01:00:00Z",
-  };
-}
-
-describe("aggregateRunsToGraphBadge", () => {
-  it("a queued run counts as running, so the commit is read again until it ends, and its column says queued", () => {
-    const badge = aggregateRunsToGraphBadge("abc123", [makeRun({ status: "queued", conclusion: null })]);
-    expect(badge.badge).toBe("running");
-    expect(badge.runningCount).toBe(1);
-    expect(badge.latestStatus).toBe("queued");
+    updatedAt: "2024-01-01T01:00:00Z",
+    ...overrides,
   });
 
-  it("all passing → badge=pass, correct counts", () => {
-    const runs = [makeRun({ id: 1 }), makeRun({ id: 2 }), makeRun({ id: 3 })];
-    const badge = aggregateRunsToGraphBadge("abc123", runs);
-    expect(badge.badge).toBe("pass");
-    expect(badge.passCount).toBe(3);
-    expect(badge.failCount).toBe(0);
-    expect(badge.runningCount).toBe(0);
+  it.each([
+    [
+      "queued run counts as running and latestStatus=queued",
+      [makeRun({ status: "queued", conclusion: null })],
+      { badge: "running", runningCount: 1, latestStatus: "queued" },
+    ],
+    [
+      "all passing",
+      [makeRun({ id: 1 }), makeRun({ id: 2 }), makeRun({ id: 3 })],
+      { badge: "pass", passCount: 3, failCount: 0, runningCount: 0 },
+    ],
+    [
+      "any failing",
+      [makeRun({ id: 1 }), makeRun({ id: 2, conclusion: "failure" }), makeRun({ id: 3 })],
+      { badge: "fail", failCount: 1, passCount: 2 },
+    ],
+    [
+      "any running",
+      [makeRun({ id: 1 }), makeRun({ id: 2, status: "in_progress", conclusion: null })],
+      { badge: "running", runningCount: 1, passCount: 1 },
+    ],
+    [
+      "fail beats running",
+      [makeRun({ id: 1, status: "in_progress", conclusion: null }), makeRun({ id: 2, conclusion: "failure" })],
+      { badge: "fail" },
+    ],
+    [
+      "latest run identified",
+      [
+        makeRun({ id: 1, updatedAt: "2024-01-01T00:00:00Z" }),
+        makeRun({ id: 2, updatedAt: "2024-01-02T00:00:00Z", conclusion: "failure" }),
+      ],
+      { latestRunAt: "2024-01-02T00:00:00Z", latestStatus: "fail" },
+    ],
+    ["empty runs", [], { badge: "unknown", passCount: 0, latestRunAt: "" }],
+  ])("aggregateRunsToGraphBadge: %s", (_label, runs, expected) => {
+    expect(aggregateRunsToGraphBadge("abc123", runs)).toMatchObject(expected);
   });
 
-  it("any failing → badge=fail regardless of others", () => {
-    const runs = [
-      makeRun({ id: 1 }),
-      makeRun({ id: 2, status: "completed", conclusion: "failure" }),
-      makeRun({ id: 3 }),
-    ];
-    const badge = aggregateRunsToGraphBadge("abc123", runs);
-    expect(badge.badge).toBe("fail");
-    expect(badge.failCount).toBe(1);
-    expect(badge.passCount).toBe(2);
-  });
-
-  it("any running with no failures → badge=running", () => {
-    const runs = [makeRun({ id: 1 }), makeRun({ id: 2, status: "in_progress", conclusion: null })];
-    const badge = aggregateRunsToGraphBadge("abc123", runs);
-    expect(badge.badge).toBe("running");
-    expect(badge.runningCount).toBe(1);
-    expect(badge.passCount).toBe(1);
-  });
-
-  it("fail beats running in badge", () => {
-    const runs = [
-      makeRun({ id: 1, status: "in_progress", conclusion: null }),
-      makeRun({ id: 2, status: "completed", conclusion: "failure" }),
-    ];
-    const badge = aggregateRunsToGraphBadge("abc123", runs);
-    expect(badge.badge).toBe("fail");
-  });
-
-  it("latest run is identified correctly", () => {
-    const older = makeRun({ id: 1, updatedAt: "2024-01-01T00:00:00Z" });
-    const newer = makeRun({ id: 2, updatedAt: "2024-01-02T00:00:00Z", conclusion: "failure" });
-    const badge = aggregateRunsToGraphBadge("abc123", [older, newer]);
-    expect(badge.latestRunAt).toBe("2024-01-02T00:00:00Z");
-    expect(badge.latestStatus).toBe("fail");
-  });
-
-  it("empty runs → badge=unknown", () => {
-    const badge = aggregateRunsToGraphBadge("abc123", []);
-    expect(badge.badge).toBe("unknown");
-    expect(badge.passCount).toBe(0);
-    expect(badge.latestRunAt).toBe("");
-  });
-});
-
-// ── buildGraphBadges ──────────────────────────────────────────────────────
-
-describe("buildGraphBadges", () => {
-  it("groups runs by SHA and builds badges", () => {
-    const runs = [
+  it("buildGraphBadges groups runs by SHA and handles empty input", () => {
+    const badges = buildGraphBadges([
       makeRun({ id: 1, headSha: "sha1" }),
       makeRun({ id: 2, headSha: "sha1", conclusion: "failure" }),
       makeRun({ id: 3, headSha: "sha2" }),
-    ];
-    const badges = buildGraphBadges(runs);
+    ]);
     expect(badges.size).toBe(2);
     expect(badges.get("sha1")?.badge).toBe("fail");
     expect(badges.get("sha2")?.badge).toBe("pass");
-  });
-
-  it("returns empty map for empty input", () => {
     expect(buildGraphBadges([])).toEqual(new Map());
   });
-});
 
-// ── buildCommitDataMap ────────────────────────────────────────────────────
-
-describe("buildCommitDataMap", () => {
-  it("groups runs by SHA sorted newest-first", () => {
-    const older = makeRun({ id: 1, headSha: "sha1", updatedAt: "2024-01-01T00:00:00Z" });
-    const newer = makeRun({ id: 2, headSha: "sha1", updatedAt: "2024-01-02T00:00:00Z" });
-    const map = buildCommitDataMap([older, newer]);
-    expect(map.size).toBe(1);
-    const data = map.get("sha1");
-    expect(data?.runs[0].id).toBe(2); // newest first
-    expect(data?.runs[1].id).toBe(1);
-  });
-
-  it("returns empty map for empty input", () => {
+  it("buildCommitDataMap groups newest-first and handles empty input", () => {
+    const map = buildCommitDataMap([
+      makeRun({ id: 1, headSha: "sha1", updatedAt: "2024-01-01T00:00:00Z" }),
+      makeRun({ id: 2, headSha: "sha1", updatedAt: "2024-01-02T00:00:00Z" }),
+    ]);
+    expect(map.get("sha1")?.runs.map(r => r.id)).toEqual([2, 1]);
     expect(buildCommitDataMap([])).toEqual(new Map());
   });
 });
 
-// ── Shared test helpers ───────────────────────────────────────────────────
-
 const TEST_REPO = { hostname: "github.com", owner: "owner", repo: "repo" };
 const TEST_TOKEN = "ghp_test";
-
-/** The real fetch, kept before any test replaces it: `globalThis.fetch = fetch` in a cleanup would put back the mock. */
 const realFetch = globalThis.fetch;
 
-/** Helper to assign a mock function as globalThis.fetch without TS complaining
- *  about the `preconnect` property that Bun adds to its native fetch. */
-// biome-ignore lint/suspicious/noExplicitAny: intentional test helper cast
-function mockFetch(fn: (...args: any[]) => Promise<Response>): void {
-  // biome-ignore lint/suspicious/noExplicitAny: intentional test helper cast
-  globalThis.fetch = fn as any;
-}
+const mockFetch = (fn: (...args: never[]) => Promise<Response>) => {
+  globalThis.fetch = fn as unknown as typeof fetch;
+};
+const respondJson = (body: unknown, init?: ResponseInit) => mockFetch(mock(async () => Response.json(body, init)));
 
 afterEach(() => {
   clearDebugEvents();
   globalThis.fetch = realFetch;
 });
-
-// ── fetchRunJobs (mocked fetch) ───────────────────────────────────────────
 
 function makeApiJob(overrides: Partial<GitHubApiJob> = {}): GitHubApiJob {
   return {
@@ -354,20 +217,18 @@ function makeApiJob(overrides: Partial<GitHubApiJob> = {}): GitHubApiJob {
   };
 }
 
-describe("fetchRunJobs", () => {
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-  });
-
-  it("returns mapped jobs with steps", async () => {
-    mockFetch(mock(async () => new Response(JSON.stringify({ jobs: [makeApiJob()] }), { status: 200 })));
+describe("fetchRunJobs & nextGithubLink", () => {
+  it("returns mapped jobs with steps and handles missing steps array", async () => {
+    respondJson({ jobs: [makeApiJob(), { ...makeApiJob({ id: 2 }), steps: undefined as unknown as [] }] });
     const { jobs, error } = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 123);
     expect(error).toBeNull();
-    expect(jobs).toHaveLength(1);
+    expect(jobs).toHaveLength(2);
     expect(jobs[0].name).toBe("build");
-    expect(jobs[0].steps).toHaveLength(2);
-    expect(jobs[0].steps[0].name).toBe("Checkout");
-    expect(jobs[0].steps[1].number).toBe(2);
+    expect(jobs[0].steps.map(s => [s.name, s.number])).toEqual([
+      ["Checkout", 1],
+      ["Build", 2],
+    ]);
+    expect(jobs[1].steps).toEqual([]);
   });
 
   it("asks for the jobs of every attempt and keeps each job's attempt", async () => {
@@ -375,110 +236,81 @@ describe("fetchRunJobs", () => {
     mockFetch(
       mock(async (input: RequestInfo | URL) => {
         url = String(input);
-        return new Response(
-          JSON.stringify({ jobs: [makeApiJob({ id: 1, run_attempt: 1 }), makeApiJob({ id: 2, run_attempt: 2 })] }),
-          { status: 200 },
-        );
+        return Response.json({ jobs: [makeApiJob({ id: 1, run_attempt: 1 }), makeApiJob({ id: 2, run_attempt: 2 })] });
       }),
     );
     const { jobs } = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 123);
     expect(url).toContain("/actions/runs/123/jobs?per_page=100&filter=all");
-    expect(jobs.map(job => job.runAttempt)).toEqual([1, 2]);
+    expect(jobs.map(j => j.runAttempt)).toEqual([1, 2]);
   });
 
-  it("returns explicit error (no throw) on 404", async () => {
-    mockFetch(mock(async () => new Response(null, { status: 404 })));
+  it.each([
+    ["404", async () => new Response(null, { status: 404 }), "404"],
+    [
+      "network error",
+      async () => {
+        throw new Error("Network failure");
+      },
+      "Network failure",
+    ],
+  ])("returns explicit error (no throw) on %s", async (_l, handler, debugMatch) => {
+    mockFetch(mock(handler));
     const { jobs, error } = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 999);
     expect(error).toBe(GITHUB_BANNER.jobsFailed);
-    expect(jobs).toHaveLength(0);
-    expect(getDebugEvents().some(event => event.source === "GitHub" && event.message.includes("404"))).toBe(true);
+    expect(jobs).toEqual([]);
+    expect(getDebugEvents().some(e => e.message.includes(debugMatch))).toBe(true);
   });
 
-  it("returns explicit error (no throw) on network error", async () => {
-    mockFetch(
-      mock(async () => {
-        throw new Error("Network failure");
-      }),
-    );
-    const { jobs, error } = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 123);
-    expect(error).toBe(GITHUB_BANNER.jobsFailed);
-    expect(jobs).toHaveLength(0);
-    expect(getDebugEvents().some(event => event.message.includes("Network failure"))).toBe(true);
-  });
-
-  it("handles missing steps array gracefully", async () => {
-    const jobWithoutSteps = { ...makeApiJob(), steps: undefined as unknown as [] };
-    mockFetch(mock(async () => new Response(JSON.stringify({ jobs: [jobWithoutSteps] }), { status: 200 })));
-    const { jobs } = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 123);
-    expect(jobs[0].steps).toEqual([]);
-  });
-
-  it("follows Link rel=next and concatenates job pages", async () => {
-    const page1 = new Response(JSON.stringify({ jobs: [makeApiJob({ id: 1, name: "a" })] }), {
-      status: 200,
-      headers: { Link: '<https://api.github.com/repos/o/r/actions/runs/123/jobs?page=2>; rel="next"' },
-    });
-    const page2 = new Response(JSON.stringify({ jobs: [makeApiJob({ id: 2, name: "b" })] }), { status: 200 });
+  it("follows Link rel=next and reports incomplete at the page limit", async () => {
     let n = 0;
     mockFetch(
       mock(async () => {
         n++;
-        return n === 1 ? page1 : page2;
+        return n === 1
+          ? Response.json(
+              { jobs: [makeApiJob({ id: 1, name: "a" })] },
+              { headers: { Link: '<https://api.github.com/repos/o/r/actions/runs/123/jobs?page=2>; rel="next"' } },
+            )
+          : Response.json({ jobs: [makeApiJob({ id: 2, name: "b" })] });
       }),
     );
-    const { jobs, error } = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 123);
-    expect(error).toBeNull();
-    expect(jobs.map(j => j.name)).toEqual(["a", "b"]);
+    const ok = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 123);
+    expect(ok.error).toBeNull();
+    expect(ok.jobs.map(j => j.name)).toEqual(["a", "b"]);
     expect(n).toBe(2);
-  });
 
-  it("reports incomplete jobs instead of a silent partial list at the page limit", async () => {
-    let n = 0;
+    n = 0;
     mockFetch(
       mock(async () => {
         n++;
-        return new Response(JSON.stringify({ jobs: [makeApiJob({ id: n, name: `job-${n}` })] }), {
-          status: 200,
-          headers: { Link: `<https://api.github.com/repos/o/r/actions/runs/123/jobs?page=${n + 1}>; rel="next"` },
-        });
+        return Response.json(
+          { jobs: [makeApiJob({ id: n, name: `job-${n}` })] },
+          { headers: { Link: `<https://api.github.com/repos/o/r/actions/runs/123/jobs?page=${n + 1}>; rel="next"` } },
+        );
       }),
     );
-    const { jobs, error } = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 123);
-    expect(error).toBe(GITHUB_BANNER.incomplete);
-    expect(jobs).toHaveLength(MAX_JOB_PAGES);
+    const capped = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 123);
+    expect(capped.error).toBe(GITHUB_BANNER.incomplete);
+    expect(capped.jobs).toHaveLength(MAX_JOB_PAGES);
     expect(n).toBe(MAX_JOB_PAGES);
   });
-});
 
-describe("nextGithubLink", () => {
-  it("returns next URL when origin matches", () => {
+  it("nextGithubLink enforces matching origin", () => {
     expect(nextGithubLink('<https://api.github.com/repos/o/r/jobs?page=2>; rel="next"', "https://api.github.com")).toBe(
       "https://api.github.com/repos/o/r/jobs?page=2",
     );
-  });
-
-  it("rejects next URL on a different origin", () => {
     expect(nextGithubLink('<https://evil.example/jobs>; rel="next"', "https://api.github.com")).toBeNull();
   });
 });
 
-// ── fetchCIDataForSHAs ────────────────────────────────────────────────────
-
-/**
- * Build a minimal valid GraphQL batch-object response for fetchCIDataForSHAs.
- *
- * The response shape is:
- *   { data: { repository: { c0: { oid, checkSuites: { nodes: [...] } }, c1: ..., ... } } }
- *
- * Each entry in `commits` corresponds to one alias key (c0, c1, …) in the
- * same order as the shas array passed to fetchCIDataForSHAs.
- */
 function makeBatchResponse(
   commits: Array<{
     sha: string;
+    pageInfo?: { hasNextPage: boolean; endCursor: string | null };
     suites: Array<{
       status?: string;
       conclusion?: string | null;
+      branch?: { name: string } | null;
       wfRunId?: number;
       wfRunNumber?: number;
       wfName?: string;
@@ -491,10 +323,11 @@ function makeBatchResponse(
     repository[`c${i}`] = {
       oid: c.sha,
       checkSuites: {
-        pageInfo: { hasNextPage: false, endCursor: null },
+        pageInfo: c.pageInfo ?? { hasNextPage: false, endCursor: null },
         nodes: c.suites.map(s => ({
           status: s.status ?? "COMPLETED",
           conclusion: s.conclusion !== undefined ? s.conclusion : "SUCCESS",
+          ...(s.branch !== undefined ? { branch: s.branch } : {}),
           workflowRun:
             s.wfRunId !== undefined
               ? {
@@ -513,129 +346,130 @@ function makeBatchResponse(
 }
 
 describe("fetchCIDataForSHAs", () => {
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-  });
-
-  it("returns runs for two commits on different branches", async () => {
-    const response = makeBatchResponse([
-      {
-        sha: "aaa",
-        suites: [{ wfRunId: 1, wfName: "CI" }],
-      },
-      {
-        sha: "bbb",
-        suites: [
-          {
-            wfRunId: 2,
-            wfName: "Deploy",
-            status: "IN_PROGRESS",
-            conclusion: null,
-          },
-        ],
-      },
+  it("maps runs across commits, skips non-Actions suites, normalises status/conclusion, and maps multiple runs per commit", async () => {
+    respondJson(
+      makeBatchResponse([
+        {
+          sha: "aaa",
+          suites: [
+            { wfRunId: undefined },
+            { wfRunId: 1, wfName: "CI" },
+            { wfRunId: 10, wfName: "Lint", status: "COMPLETED", conclusion: "FAILURE" },
+          ],
+        },
+        { sha: "bbb", suites: [{ wfRunId: 2, wfName: "Deploy", status: "IN_PROGRESS", conclusion: null }] },
+        { sha: "eee", suites: [] },
+      ]),
+    );
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["aaa", "bbb", "eee"]);
+    expect(result.data.map(r => [r.headSha, r.id, r.name, r.status, r.conclusion])).toEqual([
+      ["aaa", 1, "CI", "completed", "success"],
+      ["aaa", 10, "Lint", "completed", "failure"],
+      ["bbb", 2, "Deploy", "in_progress", null],
     ]);
-    mockFetch(mock(async () => new Response(JSON.stringify(response), { status: 200 })));
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["aaa", "bbb"]);
-
-    expect(result.data).toHaveLength(2);
-    expect(result.data[0].headSha).toBe("aaa");
-    expect(result.data[0].name).toBe("CI");
-    expect(result.data[0].status).toBe("completed");
-    expect(result.data[0].conclusion).toBe("success");
-    expect(result.data[1].headSha).toBe("bbb");
-    expect(result.data[1].status).toBe("in_progress");
-    expect(result.data[1].conclusion).toBeNull();
   });
 
-  it("skips check suites with no workflowRun (non-Actions checks)", async () => {
-    const response = makeBatchResponse([
-      {
-        sha: "ccc",
-        suites: [
-          { wfRunId: undefined as unknown as number }, // no workflowRun
-          { wfRunId: 5, wfName: "CI" },
-        ],
+  it.each([
+    ["HTTP 401", async () => new Response(null, { status: 401 }), GITHUB_BANNER.tokenExpired, null],
+    ["HTTP 403", async () => new Response(null, { status: 403 }), GITHUB_BANNER.fetchFailed, "403"],
+    [
+      "GraphQL errors",
+      async () => Response.json({ errors: [{ message: "Not Found" }] }),
+      GITHUB_BANNER.fetchFailed,
+      "Not Found",
+    ],
+    [
+      "network error",
+      async () => {
+        throw new Error("Network failure");
       },
-    ]);
-    mockFetch(mock(async () => new Response(JSON.stringify(response), { status: 200 })));
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["ccc"]);
-    expect(result.data).toHaveLength(1);
-    expect(result.data[0].id).toBe(5);
-  });
-
-  it("normalises UPPER_SNAKE_CASE status/conclusion to lower_snake_case", async () => {
-    const response = makeBatchResponse([
-      {
-        sha: "ddd",
-        suites: [{ wfRunId: 7, status: "COMPLETED", conclusion: "FAILURE" }],
-      },
-    ]);
-    mockFetch(mock(async () => new Response(JSON.stringify(response), { status: 200 })));
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["ddd"]);
-    expect(result.data[0].status).toBe("completed");
-    expect(result.data[0].conclusion).toBe("failure");
-  });
-
-  it("maps HTTP 401 to a token-expired banner", async () => {
-    mockFetch(mock(async () => new Response(null, { status: 401 })));
+      GITHUB_BANNER.fetchFailed,
+      "Network failure",
+    ],
+  ])("handles %s gracefully", async (_label, handler, expectedBanner, debugMatch) => {
+    mockFetch(mock(handler));
     const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
-    expect(result.data).toHaveLength(0);
-    expect(result.error).toBe(GITHUB_BANNER.tokenExpired);
+    expect(result.data).toEqual([]);
+    expect(result.error).toBe(expectedBanner);
+    if (debugMatch) expect(getDebugEvents().some(e => e.message.includes(debugMatch))).toBe(true);
   });
 
-  it("returns empty result on HTTP error (graceful degradation)", async () => {
-    mockFetch(mock(async () => new Response(null, { status: 403 })));
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
-    expect(result.data).toHaveLength(0);
-    expect(result.error).toBe(GITHUB_BANNER.fetchFailed);
-    expect(getDebugEvents().some(event => event.source === "GitHub" && event.message.includes("403"))).toBe(true);
-  });
-
-  it("returns empty result on GraphQL errors field", async () => {
-    const response = { errors: [{ message: "Not Found" }] };
-    mockFetch(mock(async () => new Response(JSON.stringify(response), { status: 200 })));
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
-    expect(result.data).toHaveLength(0);
-    expect(result.error).toBe(GITHUB_BANNER.fetchFailed);
-    expect(getDebugEvents().some(event => event.message.includes("Not Found"))).toBe(true);
-  });
-
-  it("omits WorkflowRun.jobs from GraphQL queries", async () => {
-    let query = "";
+  it("sends POST with Bearer auth, aliased OIDs, branch field, and omits WorkflowRun.jobs", async () => {
+    let url = "";
+    let auth = "";
+    let body: { query: string; variables: Record<string, unknown> } = { query: "", variables: {} };
     mockFetch(
-      mock(async (_url: string, init: RequestInit) => {
-        query = JSON.parse(init.body as string).query as string;
-        return new Response(
-          JSON.stringify(makeBatchResponse([{ sha: "abc", suites: [{ wfRunId: 1, wfName: "CI" }] }])),
-          { status: 200 },
+      mock(async (u: string, init: RequestInit) => {
+        url = u;
+        auth = new Headers(init.headers as HeadersInit).get("authorization") ?? "";
+        body = JSON.parse(init.body as string);
+        return Response.json(
+          makeBatchResponse([
+            {
+              sha: "sha1",
+              suites: [
+                { wfRunId: 1, wfName: "CI", event: "pull_request", branch: { name: "feature/login" } },
+                { wfRunId: 2, wfName: "Fork", event: "pull_request", branch: null },
+              ],
+            },
+          ]),
         );
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
-    expect(result.error).toBeNull();
-    expect(result.data).toHaveLength(1);
-    expect(query).not.toContain("jobs(");
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["sha1", "sha2"]);
+    expect(url).toBe("https://api.github.com/graphql");
+    expect(auth).toBe(`Bearer ${TEST_TOKEN}`);
+    expect(body.variables).toEqual({ owner: "owner", repo: "repo" });
+    expect(body.query).toContain('c0: object(oid: "sha1")');
+    expect(body.query).toContain('c1: object(oid: "sha2")');
+    expect(body.query).toContain("branch { name }");
+    expect(body.query).not.toContain("jobs(");
+    expect(result.data.map(r => [r.name, r.headBranch])).toEqual([
+      ["CI", "feature/login"],
+      ["Fork", undefined],
+    ]);
+    expect("headBranch" in (result.data[1] ?? {})).toBe(false);
   });
 
-  it("keeps check suites found before the page limit and logs the truncation", async () => {
-    let page = 0;
+  it("paginates check suites and logs truncation at the page limit", async () => {
+    let n = 0;
     mockFetch(
       mock(async () => {
-        page++;
-        const response = makeBatchResponse([{ sha: "abc", suites: [{ wfRunId: page }] }]);
-        const commit = response.data.repository.c0 as {
-          checkSuites: { pageInfo: { hasNextPage: boolean; endCursor: string | null } };
-        };
-        commit.checkSuites.pageInfo = { hasNextPage: true, endCursor: `PAGE${page}` };
-        return new Response(JSON.stringify(response), { status: 200 });
+        n++;
+        return Response.json(
+          makeBatchResponse([
+            n === 1
+              ? {
+                  sha: "sha",
+                  pageInfo: { hasNextPage: true, endCursor: "CURSOR" },
+                  suites: [{ wfRunId: 1, wfName: "CI" }],
+                }
+              : { sha: "sha", suites: [{ wfRunId: 2, wfName: "Deploy", conclusion: "FAILURE" }] },
+          ]),
+        );
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
-    expect(result.error).toBeNull();
-    expect(result.data).toHaveLength(MAX_CHECK_SUITE_PAGES);
-    expect(page).toBe(MAX_CHECK_SUITE_PAGES);
-    expect(getDebugEvents().some(event => event.message.includes("Check suites truncated"))).toBe(true);
+    const paged = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["sha"]);
+    expect(n).toBe(2);
+    expect(paged.data.map(r => r.name)).toEqual(["CI", "Deploy"]);
+    expect(paged.error).toBeNull();
+
+    n = 0;
+    mockFetch(
+      mock(async () => {
+        n++;
+        return Response.json(
+          makeBatchResponse([
+            { sha: "abc", pageInfo: { hasNextPage: true, endCursor: `PAGE${n}` }, suites: [{ wfRunId: n }] },
+          ]),
+        );
+      }),
+    );
+    const capped = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
+    expect(capped.error).toBeNull();
+    expect(capped.data).toHaveLength(MAX_CHECK_SUITE_PAGES);
+    expect(n).toBe(MAX_CHECK_SUITE_PAGES);
+    expect(getDebugEvents().some(e => e.message.includes("Check suites truncated"))).toBe(true);
   });
 
   it("keeps GraphQL failures visible and deduplicates their messages", async () => {
@@ -643,334 +477,111 @@ describe("fetchCIDataForSHAs", () => {
     mockFetch(
       mock(async () => {
         calls++;
-        return new Response(
-          JSON.stringify({
-            errors: [
-              { message: "Field jobs does not exist on type WorkflowRun" },
-              { message: "Not Found" },
-              { message: "Not Found" },
-            ],
-          }),
-          { status: 200 },
-        );
+        return Response.json({
+          errors: [
+            { message: "Field jobs does not exist on type WorkflowRun" },
+            { message: "Not Found" },
+            { message: "Not Found" },
+          ],
+        });
       }),
     );
     const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
     expect(result.error).toBe(GITHUB_BANNER.fetchFailed);
     expect(calls).toBe(1);
-    const errors = getDebugEvents().filter(event => event.status === "error");
+    const errors = getDebugEvents().filter(e => e.status === "error");
     expect(errors).toHaveLength(1);
     expect(errors[0].message.match(/Not Found/g)).toHaveLength(1);
     expect(errors[0].message).toContain("Field jobs does not exist");
   });
 
-  it("returns empty result on network error", async () => {
+  it("handles empty shas without fetching, null aliases, and positive GQL_BATCH_SIZE", async () => {
+    let called = false;
     mockFetch(
       mock(async () => {
-        throw new Error("Network failure");
+        called = true;
+        return Response.json({});
       }),
     );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
-    expect(result.data).toHaveLength(0);
-    expect(result.error).toBe(GITHUB_BANNER.fetchFailed);
-    expect(getDebugEvents().some(event => event.message.includes("Network failure"))).toBe(true);
-  });
-
-  it("returns empty result immediately for empty shas array", async () => {
-    // fetch should not be called at all
-    let fetchCalled = false;
-    mockFetch(
-      mock(async () => {
-        fetchCalled = true;
-        return new Response("{}", { status: 200 });
-      }),
-    );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, []);
-    expect(result.data).toHaveLength(0);
-    expect(fetchCalled).toBe(false);
-  });
-
-  it("handles commits with no check suites gracefully", async () => {
-    const response = makeBatchResponse([{ sha: "eee", suites: [] }]);
-    mockFetch(mock(async () => new Response(JSON.stringify(response), { status: 200 })));
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["eee"]);
-    expect(result.data).toHaveLength(0);
-  });
-
-  it("handles a SHA not found in repository (null alias) gracefully", async () => {
-    // GitHub returns null for an unknown object oid
-    const response = { data: { repository: { c0: null } } };
-    mockFetch(mock(async () => new Response(JSON.stringify(response), { status: 200 })));
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["unknown-sha"]);
-    expect(result.data).toHaveLength(0);
-  });
-
-  it("sends POST to GraphQL endpoint with correct body shape", async () => {
-    let capturedUrl = "";
-    let capturedBody: Record<string, unknown> = {};
-    mockFetch(
-      mock(async (url: string, init: RequestInit) => {
-        capturedUrl = url;
-        capturedBody = JSON.parse(init.body as string) as Record<string, unknown>;
-        return new Response(JSON.stringify(makeBatchResponse([])), { status: 200 });
-      }),
-    );
-    await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["sha1", "sha2"]);
-    expect(capturedUrl).toBe("https://api.github.com/graphql");
-    // Variables contain owner and repo but NOT branch (branch-agnostic)
-    const vars = capturedBody.variables as Record<string, unknown>;
-    expect(vars?.owner).toBe("owner");
-    expect(vars?.repo).toBe("repo");
-    expect(vars?.branch).toBeUndefined();
-    // Query should contain aliased object(oid:) calls for each SHA
-    const query = capturedBody.query as string;
-    expect(query).toContain('object(oid: "sha1")');
-    expect(query).toContain('object(oid: "sha2")');
-    expect(query).toContain("c0:");
-    expect(query).toContain("c1:");
-  });
-
-  it("sends Authorization Bearer header", async () => {
-    let authHeader = "";
-    mockFetch(
-      mock(async (_url: string, init: RequestInit) => {
-        authHeader = new Headers(init.headers as HeadersInit).get("authorization") ?? "";
-        return new Response(JSON.stringify(makeBatchResponse([])), { status: 200 });
-      }),
-    );
-    await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
-    expect(authHeader).toBe(`Bearer ${TEST_TOKEN}`);
-  });
-
-  it("maps multiple runs per commit to separate entries in runs array", async () => {
-    const response = makeBatchResponse([
-      {
-        sha: "ggg",
-        suites: [
-          { wfRunId: 100, wfName: "CI" },
-          { wfRunId: 101, wfName: "Deploy" },
-          { wfRunId: 102, wfName: "Lint" },
-        ],
-      },
-    ]);
-    mockFetch(mock(async () => new Response(JSON.stringify(response), { status: 200 })));
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["ggg"]);
-    expect(result.data).toHaveLength(3);
-    expect(result.data.every(r => r.headSha === "ggg")).toBe(true);
-    const names = result.data.map(r => r.name);
-    expect(names).toContain("CI");
-    expect(names).toContain("Deploy");
-    expect(names).toContain("Lint");
-  });
-
-  it("paginates check suites when hasNextPage is true", async () => {
-    const page1 = {
-      data: {
-        repository: {
-          c0: {
-            oid: "sha",
-            checkSuites: {
-              pageInfo: { hasNextPage: true, endCursor: "CURSOR" },
-              nodes: [
-                {
-                  status: "COMPLETED",
-                  conclusion: "SUCCESS",
-                  workflowRun: {
-                    databaseId: 1,
-                    runNumber: 1,
-                    event: "push",
-                    updatedAt: "2024-01-02T00:00:00Z",
-                    workflow: { name: "CI" },
-                  },
-                },
-              ],
-            },
-          },
-        },
-      },
-    };
-    const page2 = {
-      data: {
-        repository: {
-          c0: {
-            oid: "sha",
-            checkSuites: {
-              pageInfo: { hasNextPage: false, endCursor: null },
-              nodes: [
-                {
-                  status: "COMPLETED",
-                  conclusion: "FAILURE",
-                  workflowRun: {
-                    databaseId: 2,
-                    runNumber: 2,
-                    event: "push",
-                    updatedAt: "2024-01-02T00:00:00Z",
-                    workflow: { name: "Deploy" },
-                  },
-                },
-              ],
-            },
-          },
-        },
-      },
-    };
-    let n = 0;
-    mockFetch(
-      mock(async () => {
-        n++;
-        return new Response(JSON.stringify(n === 1 ? page1 : page2), { status: 200 });
-      }),
-    );
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["sha"]);
-    expect(n).toBe(2);
-    expect(result.data.map(r => r.name)).toEqual(["CI", "Deploy"]);
-    expect(result.error).toBeNull();
-  });
-
-  it("keeps the branch a run was for, and asks for it", async () => {
-    const response = {
-      data: {
-        repository: {
-          c0: {
-            oid: "sha",
-            checkSuites: {
-              pageInfo: { hasNextPage: false, endCursor: null },
-              nodes: [
-                {
-                  status: "COMPLETED",
-                  conclusion: "SUCCESS",
-                  branch: { name: "feature/login" },
-                  workflowRun: {
-                    databaseId: 1,
-                    runNumber: 1,
-                    event: "pull_request",
-                    updatedAt: "2024-01-02T00:00:00Z",
-                    workflow: { name: "CI" },
-                  },
-                },
-                {
-                  status: "COMPLETED",
-                  conclusion: "SUCCESS",
-                  branch: null,
-                  workflowRun: {
-                    databaseId: 2,
-                    runNumber: 2,
-                    event: "pull_request",
-                    updatedAt: "2024-01-02T00:00:00Z",
-                    workflow: { name: "Fork" },
-                  },
-                },
-              ],
-            },
-          },
-        },
-      },
-    };
-    const fetcher = mock(
-      async (_url: string | URL | Request, _init?: RequestInit) =>
-        new Response(JSON.stringify(response), { status: 200 }),
-    );
-    mockFetch(fetcher);
-    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["sha"]);
-    expect(String(fetcher.mock.calls[0]?.[1]?.body)).toContain("branch { name }");
-    expect(result.data.map(run => [run.name, run.headBranch])).toEqual([
-      ["CI", "feature/login"],
-      ["Fork", undefined],
-    ]);
-    // A run without a branch (from a fork) has no headBranch at all.
-    expect("headBranch" in (result.data[1] ?? {})).toBe(false);
-  });
-
-  it("exports GQL_BATCH_SIZE as a positive integer", () => {
-    expect(typeof GQL_BATCH_SIZE).toBe("number");
+    expect((await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, [])).data).toEqual([]);
+    expect(called).toBe(false);
+    respondJson({ data: { repository: { c0: null } } });
+    expect((await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["unknown-sha"])).data).toEqual([]);
     expect(GQL_BATCH_SIZE).toBeGreaterThan(0);
   });
 });
 
-describe("fetchJobLog", () => {
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-  });
-
-  it("returns the log text, and an empty string for a job without output", async () => {
+describe("fetchJobLog & fetchJobAnnotations", () => {
+  it("fetchJobLog returns log text or empty string", async () => {
     mockFetch(mock(async () => new Response("line 1\nline 2", { status: 200 })));
     expect(await fetchJobLog(TEST_REPO, TEST_TOKEN, 7)).toBe("line 1\nline 2");
     mockFetch(mock(async () => new Response("", { status: 200 })));
     expect(await fetchJobLog(TEST_REPO, TEST_TOKEN, 7)).toBe("");
   });
 
-  it("throws the reason for a failed request instead of looking empty", async () => {
-    mockFetch(mock(async () => new Response(null, { status: 401 })));
-    await expect(fetchJobLog(TEST_REPO, TEST_TOKEN, 7)).rejects.toThrow(GITHUB_BANNER.tokenExpired);
-    // A refused token says so, as on the runs: the service forgets a command's token.
-    expect(failureOf(await fetchJobLog(TEST_REPO, TEST_TOKEN, 7).catch(error => error))).toBe("auth");
-    mockFetch(mock(async () => new Response(null, { status: 403, headers: { "x-ratelimit-remaining": "0" } })));
-    await expect(fetchJobLog(TEST_REPO, TEST_TOKEN, 7)).rejects.toThrow(GITHUB_BANNER.rateLimit);
-    mockFetch(mock(async () => new Response(null, { status: 404 })));
-    await expect(fetchJobLog(TEST_REPO, TEST_TOKEN, 7)).rejects.toThrow(GITHUB_BANNER.logFailed);
-    mockFetch(
-      mock(async () => {
+  it.each([
+    ["401", async () => new Response(null, { status: 401 }), GITHUB_BANNER.tokenExpired, "auth"],
+    [
+      "rate limit",
+      async () => new Response(null, { status: 403, headers: { "x-ratelimit-remaining": "0" } }),
+      GITHUB_BANNER.rateLimit,
+      null,
+    ],
+    ["404", async () => new Response(null, { status: 404 }), GITHUB_BANNER.logFailed, null],
+    [
+      "network",
+      async () => {
         throw new Error("socket hang up");
-      }),
-    );
-    await expect(fetchJobLog(TEST_REPO, TEST_TOKEN, 7)).rejects.toThrow(GITHUB_BANNER.logFailed);
+      },
+      GITHUB_BANNER.logFailed,
+      null,
+    ],
+  ] as const)("fetchJobLog throws on %s", async (_l, handler, expected, failureKind) => {
+    mockFetch(mock(handler));
+    const err = await fetchJobLog(TEST_REPO, TEST_TOKEN, 7).catch(e => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toContain(expected);
+    if (failureKind) expect(failureOf(err)).toBe(failureKind);
   });
-});
 
-// ── fetchJobAnnotations (mocked fetch) ────────────────────────────────────
-
-describe("fetchJobAnnotations", () => {
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-  });
-
-  it("reads the job's check run annotations: level, place and message", async () => {
+  it("fetchJobAnnotations maps fields, returns null on failure, and paginates", async () => {
     let url = "";
     mockFetch(
       mock(async (input: RequestInfo | URL) => {
         url = String(input);
-        return new Response(
-          JSON.stringify([
-            {
-              path: "src/auth.test.ts",
-              start_line: 42,
-              annotation_level: "failure",
-              message: "Expected 200, received 401\n  at line 42",
-              title: "auth test",
-            },
-            { path: ".github", start_line: 0, annotation_level: "warning", message: "Node 16 is deprecated" },
-          ]),
-          { status: 200 },
-        );
+        return Response.json([
+          {
+            path: "src/auth.test.ts",
+            start_line: 42,
+            annotation_level: "failure",
+            message: "Expected 200, received 401\n  at line 42",
+            title: "auth test",
+          },
+          { path: ".github", start_line: 0, annotation_level: "warning", message: "Node 16 is deprecated" },
+        ]);
       }),
     );
-    const annotations = await fetchJobAnnotations(TEST_REPO, TEST_TOKEN, 5);
-    expect(url).toEndWith("/repos/owner/repo/check-runs/5/annotations?per_page=100");
-    expect(annotations).toEqual([
+    expect(await fetchJobAnnotations(TEST_REPO, TEST_TOKEN, 5)).toEqual([
       { level: "failure", path: "src/auth.test.ts", line: 42, message: "Expected 200, received 401\n  at line 42" },
       { level: "warning", path: ".github", line: null, message: "Node 16 is deprecated" },
     ]);
-  });
+    expect(url).toEndWith("/repos/owner/repo/check-runs/5/annotations?per_page=100");
 
-  it("a failed request gives no annotations rather than an error", async () => {
     mockFetch(mock(async () => new Response(null, { status: 403 })));
     expect(await fetchJobAnnotations(TEST_REPO, TEST_TOKEN, 5)).toBeNull();
-  });
 
-  it("follows the next pages, so a failure after many notices still shows", async () => {
     const notice = { path: "a.ts", start_line: 1, annotation_level: "notice", message: "note" };
     const urls: string[] = [];
     mockFetch(
       mock(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        urls.push(url);
-        if (url.includes("page=2"))
-          return new Response(
-            JSON.stringify([{ path: "b.ts", start_line: 9, annotation_level: "failure", message: "boom" }]),
-          );
-        return new Response(JSON.stringify(Array.from({ length: 100 }, () => notice)), {
-          headers: { link: `<${url}&page=2>; rel="next"` },
-        });
+        const u = String(input);
+        urls.push(u);
+        return u.includes("page=2")
+          ? Response.json([{ path: "b.ts", start_line: 9, annotation_level: "failure", message: "boom" }])
+          : Response.json(
+              Array.from({ length: 100 }, () => notice),
+              { headers: { link: `<${u}&page=2>; rel="next"` } },
+            );
       }),
     );
     const annotations = await fetchJobAnnotations(TEST_REPO, TEST_TOKEN, 5);
@@ -980,13 +591,7 @@ describe("fetchJobAnnotations", () => {
   });
 });
 
-// ── fetchOpenPullRequests ─────────────────────────────────────────────────
-
-describe("fetchOpenPullRequests", () => {
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-  });
-
+describe("pull request APIs", () => {
   const apiPull = (overrides: Record<string, unknown> = {}) => ({
     number: 123,
     title: "feat: retry",
@@ -1004,15 +609,11 @@ describe("fetchOpenPullRequests", () => {
     mockFetch(
       mock(async (input: RequestInfo | URL) => {
         urls.push(String(input));
-        if (urls.length === 1)
-          return new Response(
-            JSON.stringify([apiPull(), apiPull({ number: "x" }), apiPull({ head: { sha: "nope" } })]),
-            {
-              status: 200,
+        return urls.length === 1
+          ? Response.json([apiPull(), apiPull({ number: "x" }), apiPull({ head: { sha: "nope" } })], {
               headers: { link: '<https://api.github.com/repos/owner/repo/pulls?state=open&page=2>; rel="next"' },
-            },
-          );
-        return new Response(JSON.stringify([apiPull({ number: 7, draft: true, user: null })]), { status: 200 });
+            })
+          : Response.json([apiPull({ number: 7, draft: true, user: null })]);
       }),
     );
     const { data, error } = await fetchOpenPullRequests(TEST_REPO, TEST_TOKEN);
@@ -1038,7 +639,7 @@ describe("fetchOpenPullRequests", () => {
     ]);
   });
 
-  it("a pull request is open, merged (it has a merge time) or closed without merging, with its times", () => {
+  it("maps open, merged, closed, and missing-head pull requests", () => {
     const at = "2026-03-02T09:00:00Z";
     expect(mapApiPullRequest(apiPull({ created_at: at }))).toMatchObject({
       state: "open",
@@ -1053,27 +654,20 @@ describe("fetchOpenPullRequests", () => {
       state: "closed",
       closedAt: at,
     });
-    // Without a head commit it can't be placed: left out.
     expect(mapApiPullRequest(apiPull({ head: { ref: "x" } }))).toBeNull();
   });
 
-  it("closed ones are read page by page back to the Dashboard's longest window, and no further", async () => {
-    const day = 24 * 60 * 60 * 1000;
-    const closed = (number: number, daysAgo: number) =>
-      apiPull({
-        number,
-        state: "closed",
-        merged_at: new Date(Date.now() - daysAgo * day).toISOString(),
-        closed_at: new Date(Date.now() - daysAgo * day).toISOString(),
-        updated_at: new Date(Date.now() - daysAgo * day).toISOString(),
-      });
+  it("closed ones stop once a page reaches past the 30-day window", async () => {
+    const closed = (number: number, daysAgo: number) => {
+      const ts = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+      return apiPull({ number, state: "closed", merged_at: ts, closed_at: ts, updated_at: ts });
+    };
     const pages = [[closed(10, 1), closed(9, 12)], [closed(8, 20), closed(7, 40)], [closed(6, 50)]];
     const urls: string[] = [];
     mockFetch(
       mock(async (input: RequestInfo | URL) => {
         const page = urls.push(String(input));
-        return new Response(JSON.stringify(pages[page - 1] ?? []), {
-          status: 200,
+        return Response.json(pages[page - 1] ?? [], {
           headers: {
             link: `<https://api.github.com/repos/owner/repo/pulls?state=closed&page=${page + 1}>; rel="next"`,
           },
@@ -1083,7 +677,6 @@ describe("fetchOpenPullRequests", () => {
     const { data, error } = await fetchClosedPullRequests(TEST_REPO, TEST_TOKEN);
     expect(error).toBeNull();
     expect(urls[0]).toContain("state=closed&sort=updated&direction=desc&per_page=100");
-    // The second page reaches back past 30 days: the third is not asked for.
     expect(urls).toHaveLength(2);
     expect(data.map(pr => [pr.number, pr.state])).toEqual([
       [10, "merged"],
@@ -1093,19 +686,14 @@ describe("fetchOpenPullRequests", () => {
     ]);
   });
 
-  it("a 404 goes to Debug once, naming the list and what it usually means", async () => {
-    clearDebugEvents();
+  it("logs a helpful 404 message and reports 401 auth failure", async () => {
     mockFetch(mock(async () => new Response(null, { status: 404 })));
     expect((await fetchClosedPullRequests(TEST_REPO, TEST_TOKEN)).error).toBe(GITHUB_BANNER.fetchFailed);
-    const messages = getDebugEvents()
-      .filter(event => event.source === "GitHub" && event.status === "error")
-      .map(event => event.message);
-    expect(messages).toEqual([
-      "Closed pull requests HTTP 404: the token can't see the repository, or lacks Pull requests: Read",
-    ]);
-  });
-
-  it("says why a list failed, an expired token as such", async () => {
+    expect(
+      getDebugEvents()
+        .filter(e => e.source === "GitHub" && e.status === "error")
+        .map(e => e.message),
+    ).toEqual(["Closed pull requests HTTP 404: the token can't see the repository, or lacks Pull requests: Read"]);
     mockFetch(mock(async () => new Response(null, { status: 401 })));
     expect(await fetchOpenPullRequests(TEST_REPO, TEST_TOKEN)).toEqual({
       data: [],
@@ -1115,75 +703,47 @@ describe("fetchOpenPullRequests", () => {
     });
   });
 
-  it("those updated since a time: open and ended, ten a page, page by page until one reaches back past it", async () => {
-    const at = (minute: number) => `2026-03-02T09:${String(minute).padStart(2, "0")}:00Z`;
-    const pages = [
+  it("fetchUpdatedPullRequests stops at cutoff, deduplicates across pages, and marks incomplete past 10 pages", async () => {
+    const at = (m: number) => `2026-03-02T09:${String(m).padStart(2, "0")}:00Z`;
+    const servePages = (pages: unknown[][]) => {
+      const urls: string[] = [];
+      mockFetch(
+        mock(async (input: RequestInfo | URL) => {
+          const page = urls.push(String(input));
+          return Response.json(pages[page - 1] ?? [], {
+            headers: { link: `<https://api.github.com/repos/owner/repo/pulls?state=all&page=${page + 1}>; rel="next"` },
+          });
+        }),
+      );
+      return urls;
+    };
+
+    const u1 = servePages([
       [apiPull({ number: 5, updated_at: at(50) }), apiPull({ number: 4, updated_at: at(40) })],
       [apiPull({ number: 3, state: "closed", merged_at: at(30), closed_at: at(30), updated_at: at(30) })],
       [apiPull({ number: 2, updated_at: at(10) })],
-    ];
-    const urls: string[] = [];
-    mockFetch(
-      mock(async (input: RequestInfo | URL) => {
-        const page = urls.push(String(input));
-        return new Response(JSON.stringify(pages[page - 1] ?? []), {
-          status: 200,
-          headers: { link: `<https://api.github.com/repos/owner/repo/pulls?state=all&page=${page + 1}>; rel="next"` },
-        });
-      }),
-    );
-    const { data, error, complete } = await fetchUpdatedPullRequests(TEST_REPO, TEST_TOKEN, at(35));
-    expect(error).toBeNull();
-    expect(complete).toBe(true);
-    expect(urls[0]).toContain("/pulls?state=all&sort=updated&direction=desc&per_page=10");
-    // The second page reaches back past 09:35: the third is not asked for.
-    expect(urls).toHaveLength(2);
-    expect(data.map(pr => [pr.number, pr.state])).toEqual([
+    ]);
+    const r1 = await fetchUpdatedPullRequests(TEST_REPO, TEST_TOKEN, at(35));
+    expect(r1.error).toBeNull();
+    expect(r1.complete).toBe(true);
+    expect(u1[0]).toContain("/pulls?state=all&sort=updated&direction=desc&per_page=10");
+    expect(u1).toHaveLength(2);
+    expect(r1.data.map(pr => [pr.number, pr.state])).toEqual([
       [5, "open"],
       [4, "open"],
       [3, "merged"],
     ]);
-  });
 
-  it("a pull request a list gives on two pages (it moved while read) comes once, its first copy", async () => {
-    const pages = [
-      [
-        apiPull({ number: 3, updated_at: "2026-03-02T09:50:00Z" }),
-        apiPull({ number: 2, updated_at: "2026-03-02T09:40:00Z" }),
-      ],
-      [
-        apiPull({ number: 2, updated_at: "2026-03-02T09:40:00Z" }),
-        apiPull({ number: 1, updated_at: "2026-03-02T08:00:00Z" }),
-      ],
-    ];
-    let page = 0;
-    mockFetch(
-      mock(async () => {
-        page++;
-        return new Response(JSON.stringify(pages[page - 1] ?? []), {
-          status: 200,
-          headers: { link: `<https://api.github.com/repos/owner/repo/pulls?state=all&page=${page + 1}>; rel="next"` },
-        });
-      }),
-    );
-    const { data } = await fetchUpdatedPullRequests(TEST_REPO, TEST_TOKEN, "2026-03-02T09:00:00Z");
-    expect(data.map(pr => pr.number)).toEqual([3, 2, 1]);
-  });
+    servePages([
+      [apiPull({ number: 3, updated_at: at(50) }), apiPull({ number: 2, updated_at: at(40) })],
+      [apiPull({ number: 2, updated_at: at(40) }), apiPull({ number: 1, updated_at: "2026-03-02T08:00:00Z" })],
+    ]);
+    expect((await fetchUpdatedPullRequests(TEST_REPO, TEST_TOKEN, at(0))).data.map(pr => pr.number)).toEqual([3, 2, 1]);
 
-  it("those updated since a time are not complete when ten pages don't reach back to it", async () => {
-    const urls: string[] = [];
-    mockFetch(
-      mock(async (input: RequestInfo | URL) => {
-        const page = urls.push(String(input));
-        return new Response(JSON.stringify([apiPull({ number: 100 - page, updated_at: "2026-03-02T09:50:00Z" })]), {
-          status: 200,
-          headers: { link: `<https://api.github.com/repos/owner/repo/pulls?state=all&page=${page + 1}>; rel="next"` },
-        });
-      }),
-    );
-    const { complete, error } = await fetchUpdatedPullRequests(TEST_REPO, TEST_TOKEN, "2026-03-02T09:00:00Z");
-    expect(error).toBeNull();
-    expect(complete).toBe(false);
-    expect(urls).toHaveLength(10);
+    const u3 = servePages(Array.from({ length: 12 }, (_, i) => [apiPull({ number: 99 - i, updated_at: at(50) })]));
+    const r3 = await fetchUpdatedPullRequests(TEST_REPO, TEST_TOKEN, at(0));
+    expect(r3.error).toBeNull();
+    expect(r3.complete).toBe(false);
+    expect(u3).toHaveLength(10);
   });
 });
