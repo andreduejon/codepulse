@@ -125,7 +125,10 @@ async function until(done: () => boolean) {
  * within about 12 ms here (measured over every `until` of the contract), so 150 ms leaves room for a runner ten times
  * slower, and the contract's fifty-odd checks don't wait half a second each.
  */
-const quiet = () => pause(150);
+const quiet = async () => {
+  await settle();
+  await pause(30);
+};
 
 let repoCount = 0;
 

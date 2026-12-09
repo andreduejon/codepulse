@@ -1,11 +1,12 @@
-import { expect, mock, test } from "bun:test";
+import { expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { RGBA, TextAttributes } from "@opentui/core";
 import { createSignal } from "solid-js";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit, RefInfo } from "../../core/git/types";
 import { GITHUB_ID } from "../../core/github/id";
+import * as monotonic from "../../core/monotonic";
 import { testRender } from "../../testing/render";
-import { pause, settle, waitForFrame } from "../../testing/wait";
+import { settle, waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
@@ -359,8 +360,26 @@ test("a badge that a click opens something with shows it under the mouse: 20% li
   }
 });
 
+function virtualClickClock() {
+  let offset = 0;
+  const real = monotonic.monotonicNow;
+  const spy = spyOn(monotonic, "monotonicNow").mockImplementation(() => real() + offset);
+  const baseWall = Date.now();
+  return {
+    advance(ms: number) {
+      offset += ms;
+      setSystemTime(new Date(baseWall + offset));
+    },
+    restore() {
+      spy.mockRestore();
+      setSystemTime();
+    },
+  };
+}
+
 test("a double click on a row's text opens it without selecting a word in it; a drag still selects", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
+  const clock = virtualClickClock();
   const { setup, doubleClick } = await render([], opened, [], { view: "git" });
   try {
     await doubleClick("Head of the branch");
@@ -368,34 +387,37 @@ test("a double click on a row's text opens it without selecting a word in it; a 
     expect(setup.renderer.getSelection()).toBeNull();
     const line = setup.captureCharFrame().split("\n")[2] ?? "";
     const x = line.indexOf("Target moved on");
-    await pause(DOUBLE_CLICK_PAST_MS);
+    clock.advance(DOUBLE_CLICK_PAST_MS);
     await setup.mockMouse.drag(x, 2, x + 5, 2);
     await setup.renderOnce();
     expect(setup.renderer.getSelection()?.getSelectedText()).toBe("Target");
   } finally {
+    clock.restore();
     await setup.dispose();
   }
 });
 
 test("a single click on a badge that opens something opens it; on a row's text it only selects, a double click opens", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
+  const clock = virtualClickClock();
   const { setup, clickOn, doubleClick } = await render([pullRef(118, TITLE)], opened, [ref("main", "branch")]);
   try {
     await clickOn("PR #118");
     expect(opened).toHaveBeenCalledTimes(1);
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "118" });
-    await pause(DOUBLE_CLICK_PAST_MS);
+    clock.advance(DOUBLE_CLICK_PAST_MS);
     await clickOn("main");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "info" });
-    await pause(DOUBLE_CLICK_PAST_MS);
+    clock.advance(DOUBLE_CLICK_PAST_MS);
     opened.mockClear();
     await clickOn("Head of the branch");
     expect(opened).not.toHaveBeenCalled();
-    await pause(DOUBLE_CLICK_PAST_MS);
+    clock.advance(DOUBLE_CLICK_PAST_MS);
     await doubleClick("Head of the branch");
     expect(opened).toHaveBeenCalledTimes(1);
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
   } finally {
+    clock.restore();
     await setup.dispose();
   }
 });
