@@ -1,18 +1,19 @@
 import { expect, test } from "bun:test";
-import { type Renderable, RGBA, ScrollBoxRenderable } from "@opentui/core";
+import { ScrollBoxRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import { createSignal, Show } from "solid-js";
 import packageJson from "../../../../package.json";
 import { addDebugEvent, clearDebugEvents } from "../../../core/debug-events";
 import { testRender } from "../../../testing/render";
+import { MOUSE_RENDER_OPTS, rgba, screenHelpers } from "../../../testing/ui-harness";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { KEYBINDS } from "../../keybinds";
 import DebugDialog from "./debug-dialog";
 import HelpDialog from "./help-dialog";
 
-test("Help tabs hover and click. Help and Debug support wheel and clickable close", async () => {
+async function mountDialog(initial: "help" | "debug") {
   const theme = createThemeState();
-  const [dialog, setDialog] = createSignal<"help" | "debug" | null>("help");
+  const [dialog, setDialog] = createSignal<"help" | "debug" | null>(initial);
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={theme}>
@@ -24,111 +25,87 @@ test("Help tabs hover and click. Help and Debug support wheel and clickable clos
         </Show>
       </ThemeContext.Provider>
     ),
-    { width: 110, height: 30, useMouse: true, enableMouseMovement: true },
+    { ...MOUSE_RENDER_OPTS, width: 110 },
   );
-  const lines = () => setup.captureCharFrame().split("\n");
-  const point = (label: string) => {
-    const y = lines().findIndex(line => line.includes(label));
-    expect(y).toBeGreaterThanOrEqual(0);
-    return { x: lines()[y].indexOf(label) + 1, y };
-  };
-  const span = (label: string) => setup.captureSpans().lines[point(label).y]?.spans.find(s => s.text.includes(label));
-  const click = async (
-    label: string,
-    button: typeof MouseButtons.LEFT | typeof MouseButtons.RIGHT = MouseButtons.LEFT,
-  ) => {
-    const { x, y } = point(label);
-    await setup.mockMouse.click(x, y, button);
-    await setup.flush();
-  };
-  const descendants = (node: Renderable): Renderable[] =>
-    node.getChildren().flatMap(child => [child, ...descendants(child)]);
+  const screen = screenHelpers(setup);
+  await screen.flush();
+  const span = (label: string) =>
+    setup.captureSpans().lines[screen.point(label).y]?.spans.find(s => s.text.includes(label));
+  return { ...setup, ...screen, span, theme: theme.theme(), dialog, setDialog };
+}
+
+test("Help tabs hover and click. Help and Debug support wheel and clickable close", async () => {
+  const d = await mountDialog("help");
   try {
-    await setup.flush();
     const sections = KEYBINDS.general.filter(row => row.kind === "section").map(row => row.label);
     expect(sections).toContain("Colour theme");
     expect(sections).not.toContain("Theme inspector");
     expect(sections).not.toContain("Configuration and Windows");
     const themeStart = KEYBINDS.general.findIndex(row => row.kind === "section" && row.label === "Colour theme");
     const themeEnd = KEYBINDS.general.findIndex(row => row.kind === "section" && row.label === "Help");
-    const themeKeys = KEYBINDS.general
-      .slice(themeStart + 1, themeEnd)
-      .filter(row => row.kind === "binding")
-      .map(row => row.key);
-    expect(themeKeys).toEqual(["↑/↓  or  j/k", "shift ↑/↓", "enter", "esc", "d", "PgUp/PgDn"]);
-    const header = lines().find(line => line.includes("esc close"));
+    expect(
+      KEYBINDS.general
+        .slice(themeStart + 1, themeEnd)
+        .filter(r => r.kind === "binding")
+        .map(r => r.key),
+    ).toEqual(["↑/↓  or  j/k", "shift ↑/↓", "enter", "esc", "d", "PgUp/PgDn"]);
+    const header = d.line("esc close");
     expect(header).toContain("Help");
     expect(header).not.toContain("codepulse");
-    expect(setup.captureCharFrame()).toContain(`codepulse v${packageJson.version}`);
-    const versionRow = point(`codepulse v${packageJson.version}`).y;
-    expect(lines()[versionRow]).toContain("switch tab");
-    expect(lines()[versionRow]).toContain("scroll");
-    expect(span("General")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
-    const commands = point("Commands");
-    const tabBorderColor = () => {
-      let column = 0;
-      return setup.captureSpans().lines[commands.y - 1]?.spans.find(span => {
-        column += span.text.length;
-        return column > commands.x;
-      })?.fg;
-    };
-    await setup.mockMouse.moveTo(commands.x, commands.y);
-    await setup.flush();
-    expect(span("Commands")?.fg).toEqual(RGBA.fromHex(theme.theme().foreground));
-    expect(tabBorderColor()).toEqual(RGBA.fromHex(theme.theme().foreground));
-    expect(span("General")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
-    await setup.mockMouse.moveTo(0, 0);
-    await setup.flush();
-    expect(span("Commands")?.fg).toEqual(RGBA.fromHex(theme.theme().foregroundMuted));
-    expect(tabBorderColor()).toEqual(RGBA.fromHex(theme.theme().border));
-    await click("Commands", MouseButtons.RIGHT);
-    expect(span("General")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
-    await click("Commands");
-    expect(setup.captureCharFrame()).toContain(`codepulse v${packageJson.version}`);
-    expect(span("Commands")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
-    expect(tabBorderColor()).toEqual(RGBA.fromHex(theme.theme().accent));
-    await setup.mockMouse.click(commands.x, commands.y + 1);
-    await setup.flush();
-    expect(span("Commands")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
-    const providers = point("Providers");
-    await setup.mockMouse.click(providers.x, providers.y + 1);
-    await setup.flush();
-    expect(span("Providers")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
-    await setup.mockMouse.click(commands.x, commands.y - 1);
-    await setup.flush();
-    expect(span("Commands")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
-    await click("Providers");
-    expect(span("Providers")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
-    setup.mockInput.pressKey("ARROW_LEFT");
-    await setup.flush();
-    expect(span("Commands")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
-    await click("General");
+    expect(d.frame()).toContain(`codepulse v${packageJson.version}`);
+    const versionRow = d.line(`codepulse v${packageJson.version}`);
+    expect(versionRow).toContain("switch tab");
+    expect(versionRow).toContain("scroll");
+    expect(d.span("General")?.fg).toEqual(rgba(d.theme.accent));
+    const commands = d.point("Commands");
+    const tabBorder = () => d.cellAt(commands.x, commands.y - 1)?.fg;
+    await d.move(commands);
+    expect(d.span("Commands")?.fg).toEqual(rgba(d.theme.foreground));
+    expect(tabBorder()).toEqual(rgba(d.theme.foreground));
+    expect(d.span("General")?.fg).toEqual(rgba(d.theme.accent));
+    await d.move();
+    expect(d.span("Commands")?.fg).toEqual(rgba(d.theme.foregroundMuted));
+    expect(tabBorder()).toEqual(rgba(d.theme.border));
+    await d.click("Commands", MouseButtons.RIGHT);
+    expect(d.span("General")?.fg).toEqual(rgba(d.theme.accent));
+    await d.click("Commands");
+    expect(d.frame()).toContain(`codepulse v${packageJson.version}`);
+    expect(d.span("Commands")?.fg).toEqual(rgba(d.theme.accent));
+    expect(tabBorder()).toEqual(rgba(d.theme.accent));
+    await d.click({ x: commands.x, y: commands.y + 1 });
+    expect(d.span("Commands")?.fg).toEqual(rgba(d.theme.accent));
+    const providers = d.point("Providers");
+    await d.click({ x: providers.x, y: providers.y + 1 });
+    expect(d.span("Providers")?.fg).toEqual(rgba(d.theme.accent));
+    await d.click({ x: commands.x, y: commands.y - 1 });
+    expect(d.span("Commands")?.fg).toEqual(rgba(d.theme.accent));
+    await d.click("Providers");
+    expect(d.span("Providers")?.fg).toEqual(rgba(d.theme.accent));
+    await d.key("ARROW_LEFT");
+    expect(d.span("Commands")?.fg).toEqual(rgba(d.theme.accent));
+    await d.click("General");
     for (const kind of ["help", "debug"] as const) {
       if (kind === "debug") {
         for (let i = 0; i < 30; i++) addDebugEvent({ source: "Git", message: `Mouse test event ${i}` });
-        setDialog("debug");
-        await setup.flush();
+        d.setDialog("debug");
+        await d.flush();
       }
-      const scrollbox = descendants(setup.renderer.root).find(
-        node => node instanceof ScrollBoxRenderable,
-      ) as ScrollBoxRenderable;
+      const scrollbox = d.findNode(ScrollBoxRenderable);
       const top = scrollbox.scrollTop;
-      await setup.mockMouse.scroll(scrollbox.x + 6, scrollbox.y + 1, "down");
-      await setup.flush();
+      await d.mockMouse.scroll(scrollbox.x + 6, scrollbox.y + 1, "down");
+      await d.flush();
       expect(scrollbox.scrollTop).toBeGreaterThan(top);
-      const close = point("esc close");
-      await setup.mockMouse.moveTo(close.x, close.y);
-      await setup.flush();
-      expect(span("close")?.fg).toEqual(RGBA.fromHex(theme.theme().foreground));
-      expect(span("close")?.bg).not.toEqual(RGBA.fromHex(theme.theme().backgroundElementActive));
-      await click("esc close", MouseButtons.RIGHT);
-      expect(dialog()).toBe(kind);
-      await click("esc close");
-      expect(dialog()).toBeNull();
+      await d.move("esc close");
+      expect(d.span("close")?.fg).toEqual(rgba(d.theme.foreground));
+      expect(d.span("close")?.bg).not.toEqual(rgba(d.theme.backgroundElementActive));
+      await d.click("esc close", MouseButtons.RIGHT);
+      expect(d.dialog()).toBe(kind);
+      await d.click("esc close");
+      expect(d.dialog()).toBeNull();
     }
   } finally {
     try {
-      await setup.dispose();
+      await d.dispose();
     } finally {
       clearDebugEvents();
     }
@@ -136,82 +113,46 @@ test("Help tabs hover and click. Help and Debug support wheel and clickable clos
 });
 
 test("Debug colours an error red whatever its source", async () => {
-  const theme = createThemeState();
   clearDebugEvents();
   addDebugEvent({ source: "GitHub", message: "provider request failed", status: "error" });
   addDebugEvent({ source: "Git", message: "plain git event" });
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={theme}>
-        <DebugDialog gitColor={theme.theme().gitBg} onClose={() => {}} />
-      </ThemeContext.Provider>
-    ),
-    { width: 110, height: 30 },
-  );
+  const d = await mountDialog("debug");
   try {
-    await setup.flush();
-    const spanOf = (text: string) => {
-      const y = setup
-        .captureCharFrame()
-        .split("\n")
-        .findIndex(line => line.includes(text));
-      return setup.captureSpans().lines[y]?.spans.find(span => span.text.includes(text));
-    };
-    expect(spanOf("provider request failed")?.fg).toEqual(RGBA.fromHex(theme.theme().error));
-    expect(spanOf("plain git event")?.fg).toEqual(RGBA.fromHex(theme.theme().foreground));
+    expect(d.span("provider request failed")?.fg).toEqual(rgba(d.theme.error));
+    expect(d.span("plain git event")?.fg).toEqual(rgba(d.theme.foreground));
   } finally {
     clearDebugEvents();
-    await setup.dispose();
+    await d.dispose();
   }
 });
 
 test("Debug marks a failed command or request in the status column", async () => {
-  const theme = createThemeState();
   clearDebugEvents();
   addDebugEvent({ source: "Git", message: "git fetch --all --prune", status: "exit 128" });
   addDebugEvent({ source: "GitHub", message: "GET /runs", status: "401" });
-  // As Snyk's scanner writes them: exit 1 is findings, not a failure.
   addDebugEvent({ source: "Snyk", message: "snyk test (failed)", status: "2", failed: true });
   addDebugEvent({ source: "Snyk", message: "snyk test (vulnerable)", status: "1", failed: false });
   addDebugEvent({ source: "GitHub", message: "POST /graphql", status: "200" });
   addDebugEvent({ source: "Git", message: "git status", status: "ok" });
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={theme}>
-        <DebugDialog gitColor={theme.theme().gitBg} onClose={() => {}} />
-      </ThemeContext.Provider>
-    ),
-    { width: 110, height: 30 },
-  );
+  const d = await mountDialog("debug");
   try {
-    await setup.flush();
-    const statusOf = (message: string, status: string) => {
-      const y = setup
-        .captureCharFrame()
-        .split("\n")
-        .findIndex(line => line.includes(message));
-      return setup.captureSpans().lines[y]?.spans.find(span => span.text.trim() === status);
-    };
-    const error = RGBA.fromHex(theme.theme().error);
-    const muted = RGBA.fromHex(theme.theme().foregroundMuted);
-    expect(statusOf("git fetch --all --prune", "exit 128")?.fg).toEqual(error);
-    expect(statusOf("GET /runs", "401")?.fg).toEqual(error);
-    expect(statusOf("snyk test (failed)", "2")?.fg).toEqual(error);
-    // Snyk exits 1 when it finds vulnerabilities: a result, not a failure.
-    expect(statusOf("snyk test (vulnerable)", "1")?.fg).toEqual(muted);
-    expect(statusOf("POST /graphql", "200")?.fg).toEqual(muted);
-    expect(statusOf("git status", "ok")?.fg).toEqual(muted);
-    // The command line itself stays readable; only error events turn the message red.
-    expect(
-      setup.captureSpans().lines[
-        setup
-          .captureCharFrame()
-          .split("\n")
-          .findIndex(line => line.includes("git fetch --all --prune"))
-      ]?.spans.find(span => span.text.includes("git fetch"))?.fg,
-    ).toEqual(RGBA.fromHex(theme.theme().foreground));
+    const statusOf = (message: string, status: string) =>
+      d.captureSpans().lines[d.lineIndex(message)]?.spans.find(span => span.text.trim() === status);
+    const error = rgba(d.theme.error);
+    const muted = rgba(d.theme.foregroundMuted);
+    for (const [msg, st, col] of [
+      ["git fetch --all --prune", "exit 128", error],
+      ["GET /runs", "401", error],
+      ["snyk test (failed)", "2", error],
+      ["snyk test (vulnerable)", "1", muted],
+      ["POST /graphql", "200", muted],
+      ["git status", "ok", muted],
+    ] as const) {
+      expect(statusOf(msg, st)?.fg).toEqual(col);
+    }
+    expect(d.span("git fetch")?.fg).toEqual(rgba(d.theme.foreground));
   } finally {
     clearDebugEvents();
-    await setup.dispose();
+    await d.dispose();
   }
 });
