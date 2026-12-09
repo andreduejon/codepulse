@@ -32,6 +32,33 @@ const VULNERABILITY_SHORTCUT = { key: "v", desc: "vulnerabilities" };
 const GROUP_BY_OPTIONS: DependencyGroupBy[] = ["tree", "package"];
 const SCOPE_OPTIONS: DependencyScopeFilter[] = ["all", "prod", "dev"];
 
+function sameDependencyRow(a: DependencyTreeRow, b: DependencyTreeRow): boolean {
+  if (
+    a.key !== b.key ||
+    a.kind !== b.kind ||
+    a.depth !== b.depth ||
+    a.prefix !== b.prefix ||
+    a.label !== b.label ||
+    a.projectIndex !== b.projectIndex ||
+    a.scope !== b.scope ||
+    a.expandable !== b.expandable ||
+    a.expanded !== b.expanded ||
+    a.reference !== b.reference ||
+    a.cycle !== b.cycle ||
+    a.count !== b.count ||
+    a.total !== b.total ||
+    a.direct !== b.direct ||
+    a.vulnerability !== b.vulnerability ||
+    a.pin !== b.pin ||
+    a.removable !== b.removable ||
+    a.matches !== b.matches ||
+    a.path.length !== b.path.length
+  )
+    return false;
+  for (let i = 0; i < a.path.length; i++) if (a.path[i] !== b.path[i]) return false;
+  return true;
+}
+
 export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
   const t = useT();
   const dimensions = useTerminalDimensions();
@@ -56,15 +83,14 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
     buildDependencyTree(projects(), expanded(), filter.query(), scope(), groupBy(), vulnerabilities()),
   );
   // <For> keys by identity; reuse unchanged rows so typing does not re-render thousands of them.
-  let rowCache = new Map<string, { json: string; row: DependencyTreeRow }>();
+  let rowCache = new Map<string, DependencyTreeRow>();
   const rows = createMemo(() => {
-    const next = new Map<string, { json: string; row: DependencyTreeRow }>();
+    const next = new Map<string, DependencyTreeRow>();
     const list = tree().rows.map(row => {
-      const json = JSON.stringify(row);
       const previous = rowCache.get(row.key);
-      const kept = previous?.json === json ? previous : { json, row };
+      const kept = previous && sameDependencyRow(previous, row) ? previous : row;
       next.set(row.key, kept);
-      return kept.row;
+      return kept;
     });
     rowCache = next;
     return list;

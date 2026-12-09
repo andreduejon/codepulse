@@ -5,7 +5,7 @@
  * words.
  */
 import type { MouseEvent, Renderable } from "@opentui/core";
-import { createEffect } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import type { GraphBadge } from "../../../core/provider-model";
 import { hasSeveralProjects, shownAnalysis, sonarRunName } from "../../../core/sonar/commit-data";
 import { SONAR_ID } from "../../../core/sonar/id";
@@ -213,12 +213,11 @@ export function SonarAnalysedColumn(
     const text = analysedTip(props.data, formatDateTime, props.projectCount);
     return text ? { text } : null;
   };
-  // The text under the mouse, while it is: its tooltip follows what it says (a scan Sonar starts on, a refresh), as the
-  // label does. A plain variable: the mouse is no state to draw from.
-  let hovered: Renderable | null = null;
+  // Track hover reactively so unhovered rows never run analysedTip() or format dates on data updates.
+  const [hovered, setHovered] = createSignal<Renderable | null>(null);
   createEffect(() => {
-    const content = tip();
-    if (hovered) hoverTip(hovered, content);
+    const target = hovered();
+    if (target) hoverTip(target, tip());
   });
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
@@ -229,11 +228,10 @@ export function SonarAnalysedColumn(
         wrapMode="none"
         truncate
         onMouseOver={(event: MouseEvent) => {
-          hovered = event.target;
-          hoverTip(event.target, tip());
+          setHovered(event.target);
         }}
         onMouseOut={() => {
-          hovered = null;
+          setHovered(null);
           hoverTip(null);
         }}
       >

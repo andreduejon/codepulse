@@ -249,6 +249,10 @@ function GraphLine(
     /** The first fan-out row from which the node's column is bright (the ancestry path running down into the node);
      *  undefined: none, the rows above the node are its children's lanes joining. */
     fanOutNodeFrom: () => number | undefined;
+    /** Hoisted from GraphView so budgetedColumnWidths runs once per table change instead of once per row. */
+    columnWidths: () => GraphColumnWidths;
+    graphWidth: () => number;
+    viewportActive: () => boolean;
   }>,
 ) {
   const t = useT();
@@ -257,18 +261,14 @@ function GraphLine(
   const [hovered, setHovered] = createSignal(false);
   /** The shown provider's two columns, in place of Author and Date; none in Git. */
   const providerColumns = useGraphColumns();
-  /** Provider columns grow to fit their widest chips (within budget); header, row and subject width share these. */
-  const columnWidths = () =>
-    budgetedColumnWidths(providerColumns(), state.graphBadges(), props.terminalWidth(), graphWidth());
+  const columnWidths = () => props.columnWidths();
 
   const commit = () => props.row.commit;
   const padCols = () => state.maxGraphColumns();
-
-  // A previewed merge's line takes one more column only when every column is taken (never to scroll sideways for).
-  const { viewportActive, graphWidth } = useGraphDimensions(
-    () => state.maxGraphColumns() + (state.mergePreviewSpan()?.extra ? 1 : 0),
-    state.graphLaneLimit,
-  );
+  const graphWidth = () => props.graphWidth();
+  const viewportActive = () => props.viewportActive();
+  /** Memoized per-commit badge so updates to unrelated commits do not re-render this row's refs or provider cells. */
+  const rowBadge = createMemo(() => badgeOf(state.graphBadges(), commit().hash));
 
   const renderOpts = () => {
     return {
@@ -400,12 +400,12 @@ function GraphLine(
     });
   });
 
-  // Derive fan-out display: rows above the commit + the commit row's graph content.
-  // frameRow is passed as a callback to keep buildFanOutDisplay pure.
-  const fanOutDisplay = () =>
+  // Derive fan-out display once per row update instead of twice (fanOutAboveContents + commitRowGraphContent).
+  const fanOutDisplay = createMemo(() =>
     buildFanOutDisplay(fullFanOutChars(), canMergeFanOut(), graphContent(), (chars, isCommitRow) =>
       frameRow(withPreview(chars, isCommitRow ? "commit" : "above"), isCommitRow ? props.row.nodeColumn : null),
-    );
+    ),
+  );
 
   const fanOutAboveContents = () => fanOutDisplay().fanOutAboveContents;
   const commitRowGraphContent = () => fanOutDisplay().commitRowGraphContent;
@@ -422,7 +422,7 @@ function GraphLine(
   const visibleRefs = createMemo(() =>
     rowBadges(
       commit().refs,
-      providerColumns()?.refs?.(commit().hash, badgeOf(state.graphBadges(), commit().hash)) ?? [],
+      providerColumns()?.refs?.(commit().hash, rowBadge()) ?? [],
       state.activeProviderView() === "git",
     ),
   );
@@ -469,8 +469,7 @@ function GraphLine(
   /** A click on the provider's columns: the tab the column under it counts (`opens`). */
   let cellsBox: BoxRenderable | undefined;
   /** What a click on each provider column opens: read on hover and click only. */
-  const columnOpens = (): ColumnOpens =>
-    providerColumns()?.opens?.(commit().hash, badgeOf(state.graphBadges(), commit().hash)) ?? NO_COLUMN_OPENS;
+  const columnOpens = (): ColumnOpens => providerColumns()?.opens?.(commit().hash, rowBadge()) ?? NO_COLUMN_OPENS;
   const pointColumn = (event: MouseEvent) => {
     const tabs = columnOpens();
     if (!cellsBox) return;
@@ -601,7 +600,7 @@ function GraphLine(
             <box ref={cellsBox} flexDirection="row" flexShrink={0} onMouseDown={pointColumn}>
               <columns.Cells
                 sha={commit().hash}
-                badge={badgeOf(state.graphBadges(), commit().hash)}
+                badge={rowBadge()}
                 uncommitted={isUncommitted()}
                 active={props.active}
                 // Not for the working tree: a scan of it (Snyk's) is a result in its colors, as a commit's.
@@ -799,6 +798,15 @@ export default function GraphView(
 
   /** What the shown provider holds for commits the graph doesn't show (OpenShift: namespaces running older ones). */
   const providerColumns = useGraphColumns();
+  const { viewportActive, graphWidth } = useGraphDimensions(
+    () => state.maxGraphColumns() + (state.mergePreviewSpan()?.extra ? 1 : 0),
+    state.graphLaneLimit,
+  );
+  const columnWidths = createMemo(
+    () => budgetedColumnWidths(providerColumns(), state.graphBadges(), dimensions().width, graphWidth()),
+    undefined,
+    { equals: (a, b) => a.first === b.first && a.second === b.second },
+  );
   const unseenDeployments = createMemo(() => {
     const unseen = providerColumns()?.unseen;
     if (!unseen) return null;
@@ -890,6 +898,9 @@ export default function GraphView(
                   brightFanOutHorizontals={() => brightColumnsByHash()?.fanOutHorizontal.get(row.commit.hash)}
                   brightCommitHorizontals={() => brightColumnsByHash()?.commitHorizontal.get(row.commit.hash)}
                   fanOutNodeFrom={() => brightColumnsByHash()?.fanOutNodeFrom.get(row.commit.hash)}
+                  columnWidths={columnWidths}
+                  graphWidth={graphWidth}
+                  viewportActive={viewportActive}
                 />
               );
             }}

@@ -1,5 +1,5 @@
 import { type BoxRenderable, MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
-import { createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { useHoverTip } from "../../components/hover-tip";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useT } from "../../hooks/use-t";
@@ -143,24 +143,30 @@ export function ScrollingLabel(
     props.onHover ? props.onHover(target) : ownTip?.(target, target ? { text: full() } : null);
   const tail = () => props.tail ?? "";
   const full = () => props.text + tail();
+  const fullWidth = createMemo(() => cellWidth(full()));
   // Measured in terminal columns, so wide (CJK) characters and emoji scroll and cut correctly.
-  const overflow = () => (props.active && width() > 0 ? Math.max(0, cellWidth(full()) - width()) : 0);
+  const overflow = () => (props.active && width() > 0 ? Math.max(0, fullWidth() - width()) : 0);
   const offset = useBannerScroll(overflow);
   /** The visible name and tail. A tail is dropped rather than shown as a stub of a few columns. */
-  const parts = (): [string, string] => {
-    const w = width();
-    if (w <= 0) return [props.text, tail()];
-    const nameWidth = cellWidth(props.text);
-    // At rest at its start (before and between scrolls), a scrolling label ends in … like any cut one.
-    if (overflow() > 0 && offset() > 0) {
-      const start = offset();
-      const head = start < nameWidth ? sliceCells(props.text, start, Math.min(w, nameWidth - start)) : "";
-      return [head, sliceCells(tail(), Math.max(0, start - nameWidth), w - cellWidth(head))];
-    }
-    if (nameWidth >= w) return [truncateCells(props.text, w), ""];
-    const room = w - nameWidth;
-    return [props.text, room >= MIN_TAIL_WIDTH || cellWidth(tail()) <= room ? truncateCells(tail(), room) : ""];
-  };
+  const parts = createMemo(
+    (): [string, string] => {
+      const w = width();
+      if (w <= 0) return [props.text, tail()];
+      const nameWidth = cellWidth(props.text);
+      // At rest at its start (before and between scrolls), a scrolling label ends in … like any cut one.
+      if (overflow() > 0 && offset() > 0) {
+        const start = offset();
+        const head = start < nameWidth ? sliceCells(props.text, start, Math.min(w, nameWidth - start)) : "";
+        return [head, sliceCells(tail(), Math.max(0, start - nameWidth), w - cellWidth(head))];
+      }
+      if (nameWidth >= w) return [truncateCells(props.text, w), ""];
+      const room = w - nameWidth;
+      const tText = tail();
+      return [props.text, room >= MIN_TAIL_WIDTH || cellWidth(tText) <= room ? truncateCells(tText, room) : ""];
+    },
+    undefined,
+    { equals: (a, b) => a[0] === b[0] && a[1] === b[1] },
+  );
   // The text is positioned absolutely so only the flex layout sizes the box: measuring a box that the text
   // itself stretches would feed back into the visible width.
   return (
@@ -170,7 +176,7 @@ export function ScrollingLabel(
       flexGrow={props.grow === false ? 1000 : 1}
       flexShrink={1}
       flexBasis={0}
-      maxWidth={props.grow === false ? cellWidth(full()) : undefined}
+      maxWidth={props.grow === false ? fullWidth() : undefined}
       minWidth={0}
       height={1}
       overflow="hidden"
@@ -187,7 +193,7 @@ export function ScrollingLabel(
         wrapMode="none"
         fg={props.fg}
         onMouseOver={(event: MouseEvent) => {
-          if (width() > 0 && cellWidth(full()) > width()) hover(event.target);
+          if (width() > 0 && fullWidth() > width()) hover(event.target);
         }}
         onMouseOut={() => hover(null)}
       >
