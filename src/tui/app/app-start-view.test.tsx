@@ -1,15 +1,20 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { buildGraph } from "../../core/git/graph";
+import type { Commit } from "../../core/git/types";
 import type { CodepulseConfig } from "../../core/settings/config";
 import { mountApp } from "../../testing/app-harness";
+import { makeCommit } from "../../testing/fixtures";
 import { withSetup } from "../../testing/ui-harness";
 
 const repo = resolve("/repo/start-view");
 const other = resolve("/repo/start-view-other");
-const launch = (config: (path: string) => CodepulseConfig = () => ({ startView: "dashboard" })) =>
+const commit = makeCommit({ hash: "a".repeat(40), subject: "head commit" });
+const launch = (config: (path: string) => CodepulseConfig = () => ({ startView: "dashboard" }), commits?: Commit[]) =>
   mountApp({
     repo,
     config,
+    commits,
     displayConfig: path => ({ group: "shop", appName: path === other ? "other-app" : "first-app" }),
     knownRepos: [
       { path: repo, group: "shop", appName: "first-app" },
@@ -69,4 +74,26 @@ test("another repository brings its own auto fetch, auto refresh, page size and 
       ]).toEqual([other, 60_000, 120_000, 500, false, "release"]);
     },
   );
+});
+
+test("each app comes back where it was left, however often the two swap", async () => {
+  await withSetup(await launch(undefined, [commit]), async a => {
+    a.actions.setActiveProviderView("git");
+    await a.flush();
+    const arrived: string[] = [];
+    // Each app is left in the other view than it arrived in.
+    for (const app of ["other-app", "first-app", "other-app", "first-app"]) {
+      await a.click(app);
+      // The loader is a fake here: an app shown the first time gets its graph from the test.
+      if (a.state.graphRows().length === 0) {
+        a.actions.setGraphRows(buildGraph([commit]));
+        a.actions.setLoading(false);
+      }
+      arrived.push(a.state.activeProviderView());
+      a.actions.setActiveProviderView(a.state.activeProviderView() === "git" ? "dashboard" : "git");
+      await a.flush();
+    }
+    // other-app opens in its start view the first time; after that each shows what it showed when left.
+    expect(arrived).toEqual(["dashboard", "git", "git", "dashboard"]);
+  });
 });

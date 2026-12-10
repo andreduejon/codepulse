@@ -106,6 +106,11 @@ export function useRepoSession(opts: {
       if (snapshot) {
         applyRepoSession(actions, snapshot);
         setPendingGraphScrollTop(snapshot.graphScrollTop);
+        // The app holds it now, and leaving saves what it shows then: kept here too, the old graph would stay in
+        // memory after the reload replaced it, until the next switch.
+        const rest = new Map(sessions);
+        rest.delete(nextPath);
+        sessions = rest;
       } else {
         // A repository not shown yet in this session opens in its start view; one shown before, where it was left.
         actions.setActiveProviderView(startViewFor(nextConfig, state.providers.set.definitions));
