@@ -39,6 +39,16 @@ export function truncateCells(text: string, width: number): string {
   return `${sliceCells(text, 0, width - 1)}…`;
 }
 
+/** `text` cut in its middle to `width` columns with one `…`, its start and its end kept (a path's folder and file). */
+export function middleTruncateCells(text: string, width: number): string {
+  const total = cellWidth(text);
+  if (total <= width) return text;
+  if (width <= 1) return width === 1 ? "…" : "";
+  const left = Math.floor((width - 1) / 2);
+  const right = width - 1 - left;
+  return `${sliceCells(text, 0, left)}…${sliceCells(text, total - right, right)}`;
+}
+
 /**
  * A scrolling text's `width` columns from `offset` (`useBannerScroll`). At rest at its start it ends in … where it is
  * cut, like any cut text.

@@ -25,13 +25,13 @@ import { createThemeState, ThemeContext } from "../context/theme";
 import * as clipboard from "../hooks/use-clipboard";
 import { formatGraphDate } from "../utils/date";
 import { scrollElementIntoView } from "../utils/scroll";
+import { middleTruncateCells } from "../utils/terminal-text";
 import CacheScreen from "./cache-screen";
-import { middleTruncate } from "./dialogs/title-utils";
 import { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-banner";
 
 /** The path as the row shows it: whole when it fits, else cut in its middle to its room. */
 const expectPath = (text: TextRenderable, full: string) =>
-  expect(text.plainText).toBe(middleTruncate(full, text.parent?.width ?? full.length));
+  expect(text.plainText).toBe(middleTruncateCells(full, text.parent?.width ?? full.length));
 const ALPHA = resolve("/repo/cache-alpha");
 const BETA = resolve("/repo/cache-beta");
 const withoutWhitespace = (value: string) => value.replace(/[\s│]/g, "");

@@ -20,7 +20,7 @@ import { formatGraphDate } from "../utils/date";
 import { repoDisplayName } from "../utils/group-repos";
 import { duplicateNameDetails } from "../utils/project-selector-rows";
 import { scrollIndexedItemIntoView } from "../utils/scroll";
-import { middleTruncate } from "./dialogs/title-utils";
+import { middleTruncateCells } from "../utils/terminal-text";
 import { type KeyHintItem, KeyHintList } from "./key-hint";
 import LogoBanner, { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-banner";
 import MessageBox, { type UIMessageKind } from "./message-box";
@@ -496,7 +496,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                                   copyToClipboard(file().path, row().id);
                                 }}
                               >
-                                {pathWidth() > 0 ? middleTruncate(file().path, pathWidth()) : file().path}
+                                {pathWidth() > 0 ? middleTruncateCells(file().path, pathWidth()) : file().path}
                               </text>
                             </box>
                             <Show when={copiedId() === row().id}>
