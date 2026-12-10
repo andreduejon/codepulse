@@ -42,9 +42,9 @@ import type {
   OpenShiftInventoryMode,
   OpenShiftInventoryResult,
   OpenShiftListedInventory,
+  OpenShiftLiveState,
   OpenShiftProviderConfig,
   OpenShiftResource,
-  OpenShiftWatchResult,
 } from "./types";
 import {
   isAboutPresentResource,
@@ -55,12 +55,11 @@ import {
   sameWarnings,
   warningsAbout,
 } from "./warnings";
-import type { OpenShiftWatchEvent } from "./watch";
 import { appendOpenShiftLogFollow } from "./watch";
-import { createWatchSessions } from "./watch-session";
+import { createWatchSessions, type WatchApi } from "./watch-session";
 
-/** OpenShift's API: the requests the service makes. */
-export interface OpenShiftApiPort {
+/** The cluster's API: the build list, the live session's list and watches (`WatchApi`), logs, objects and events. */
+export interface OpenShiftApiPort extends WatchApi {
   fetchOpenShiftInventory: (
     config: OpenShiftClusterConfig,
     token: string,
@@ -68,22 +67,6 @@ export interface OpenShiftApiPort {
     mode?: OpenShiftInventoryMode,
     options?: OpenShiftFetchOptions,
   ) => Promise<OpenShiftInventoryResult>;
-  fetchOpenShiftResources: (
-    config: OpenShiftClusterConfig,
-    token: string,
-    signal?: AbortSignal,
-    mode?: OpenShiftInventoryMode,
-    options?: OpenShiftFetchOptions,
-  ) => Promise<OpenShiftListedInventory>;
-  /** Watches a list path from a version until it ends; each change goes to `onEvent`. */
-  watchOpenShiftStream: (
-    serverUrl: string,
-    token: string,
-    path: string,
-    resourceVersion: string,
-    signal: AbortSignal,
-    onEvent: (event: OpenShiftWatchEvent) => void,
-  ) => Promise<OpenShiftWatchResult>;
   fetchOpenShiftBuildLog: (
     serverUrl: string,
     token: string,
@@ -131,8 +114,6 @@ export interface OpenShiftCachePort extends ShaCachePort<OpenShiftCacheEntry> {
   readLog: (repoPath: string, sha: string, namespace: string, name: string) => Promise<string | null>;
   writeLog: (repoPath: string, sha: string, namespace: string, name: string, log: string) => Promise<void>;
 }
-
-export type OpenShiftLiveState = "idle" | "loading" | "live";
 
 /**
  * What the app gives the provider from outside: its API, a cache with a limit, and the token in an environment

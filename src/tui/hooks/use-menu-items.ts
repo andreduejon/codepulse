@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
-import { DEFAULT_TOOLTIP_DELAY_MS } from "../../core/settings/config";
+import { DEFAULT_TOOLTIP_DELAY_MS, REPO_METADATA_MAX_LENGTH } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
 import type { TokenSettings } from "../../core/token";
 import type { RepoSettings } from "../app/repo-settings";
@@ -38,7 +38,6 @@ export const relativeAgeLabel = (time: Date): string => {
   return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
 };
 
-export const REPO_METADATA_MAX_LENGTH = 64;
 export const isOptionalRepoMetadataValid = (value: string): boolean => value.trim().length <= REPO_METADATA_MAX_LENGTH;
 export const optionalRepoMetadataValue = (value: string): string | undefined => value.trim() || undefined;
 

@@ -7,8 +7,8 @@
 import type { Accessor } from "solid-js";
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { OpenShiftAdapters } from "../../../core/openshift/service";
-import { createOpenShiftService, type OpenShiftLiveState } from "../../../core/openshift/service";
-import type { OpenShiftProviderConfig } from "../../../core/openshift/types";
+import { createOpenShiftService } from "../../../core/openshift/service";
+import type { OpenShiftLiveState, OpenShiftProviderConfig } from "../../../core/openshift/types";
 import { DEFAULT_OPENSHIFT_AUTO_REFRESH_SECONDS, DEFAULT_OPENSHIFT_CONFIG } from "../../../core/openshift/types";
 import type { AppActions, AppState } from "../../context/state";
 import { usePollingProvider } from "../shared/use-polling-provider";

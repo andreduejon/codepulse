@@ -138,20 +138,19 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const layout = createMemo(() => {
     const members = projectBadges();
     const manual = projectWindow();
-    // The Dashboard reads no commit: its count is its events', and it has no branch badges.
-    const count = dashboardShown() ? eventCountText() : countText();
+    const dashboard = dashboardShown();
+    // Each view reads only its own: the Dashboard no commit, search or branch, the Git view no event or filter.
     return commandBarLayout({
       width: contentWidth(),
-      dashboard: dashboardShown(),
+      dashboard,
       providers: enabledProviders().map(providerDisplayName),
-      sources: eventSources().map(providerDisplayName),
-      searchQuery: state.searchQuery(),
-      pathFilter: state.pathFilter(),
-      count,
-      commitCount: dashboardShown() ? "" : count,
-      filter: props.dashboard?.filter() ?? "",
-      checkedOutBranch: checkedOutBranch(),
-      viewingBranch: viewingBranch(),
+      sources: dashboard ? eventSources().map(providerDisplayName) : [],
+      searchQuery: dashboard ? null : state.searchQuery(),
+      pathFilter: dashboard ? null : state.pathFilter(),
+      count: dashboard ? eventCountText() : countText(),
+      filter: dashboard ? (props.dashboard?.filter() ?? "") : "",
+      checkedOutBranch: dashboard ? "" : checkedOutBranch(),
+      viewingBranch: dashboard ? null : viewingBranch(),
       projects: members.map(repoDisplayName),
       current: members.findIndex(repo => isSameRepo(repo.path, props.currentRepo)),
       manualStart: manual?.members === members && manual.currentRepo === props.currentRepo ? manual.start : null,
@@ -169,9 +168,13 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
    * The projects shown: as many as fit beside the branch and the count, each whole, around the current one or where
    * the arrows moved the window; the others counted on each side (`◂2`, `3▸`).
    */
+  /** The project window, changed only when it moves: what else the layout reads leaves the projects as they are. */
+  const shownWindow = createMemo(() => layout().window, undefined, {
+    equals: (a, b) => a.start === b.start && a.size === b.size,
+  });
   const visibleProjects = createMemo(() => {
     const members = projectBadges();
-    const { start, size } = layout().window;
+    const { start, size } = shownWindow();
     return { leftHidden: start, repos: members.slice(start, start + size), rightHidden: members.length - start - size };
   });
 

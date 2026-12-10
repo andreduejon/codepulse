@@ -88,11 +88,21 @@ test("each label a provider's step names is a row its Menu has, signing in by a 
         });
         for (const item of items) if ("label" in item) labels.add(item.label);
       }
-      for (const label of setup.sections.flatMap(section => section.rows)) {
-        // A list's entries ("Job #") show only once it has one: its adder (New job) stands for it.
-        if (label.endsWith("#")) continue;
-        expect([...labels], `${module.definition.displayName} ${label}`).toContain(label);
-      }
+      const name = module.definition.displayName;
+      for (const section of setup.sections)
+        for (const label of section.rows) {
+          // A list's entries ("Job #") show only once it has one: its adder (New job) names the same thing.
+          if (label.endsWith("#")) {
+            const noun = label.slice(0, -1).trim().toLowerCase();
+            expect(section.rows, `${name} ${label}`).toContain(`New ${noun}`);
+            continue;
+          }
+          expect([...labels], `${name} ${label}`).toContain(label);
+        }
+      // What other repositories have is offered by a row's label: each is a row the step shows.
+      const shown = new Set(setup.sections.flatMap(section => section.rows));
+      for (const label of Object.keys(setup.suggest ?? {}))
+        expect([...shown], `${name} suggests ${label}`).toContain(label);
     }
     dispose();
   });

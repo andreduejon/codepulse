@@ -180,7 +180,7 @@ The app's root (`tui/app/app-content.tsx`) builds the state and the controllers 
 
 ## Process-wide objects
 
-The cache registry (`ProviderCacheRegistry`, `adapters/cache/sha-sqlite-cache.ts`) holds the open cache databases, one
+The cache registry (`ProviderCacheRegistry`, `adapters/cache/registry.ts`) holds the open cache databases, one
 per folder, and what belongs to each: the writes an eviction drops, the cache screen's pause, the listeners told about
 a write. `terminalPorts({ cacheRoot, registry })` builds the providers' caches, the cache screen and the Dashboard on
 one folder and one registry; the terminal app uses the process's (`providerCacheRegistry`). `src/ports.test.ts` checks

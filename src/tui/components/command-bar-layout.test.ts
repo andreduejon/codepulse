@@ -9,7 +9,6 @@ const input = (over: Partial<CommandBarLayoutInput> = {}): CommandBarLayoutInput
   searchQuery: null,
   pathFilter: null,
   count: "200 commits",
-  commitCount: "200 commits",
   filter: "",
   checkedOutBranch: "main",
   viewingBranch: null,

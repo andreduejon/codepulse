@@ -191,3 +191,6 @@ export interface OpenShiftClusterConfig {
   namespaces: string[];
   commitShaAnnotation: string;
 }
+
+/** The live list's state: `loading` while it is requested, `live` while watches stream. */
+export type OpenShiftLiveState = "idle" | "loading" | "live";

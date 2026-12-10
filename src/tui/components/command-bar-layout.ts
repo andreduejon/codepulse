@@ -21,8 +21,6 @@ export interface CommandBarLayoutInput {
   pathFilter: string | null;
   /** The count's text: the commits (`12 commits`) or the Dashboard's events (`20 / 23 events`). */
   count: string;
-  /** The commits' count's text: a branch badge leaves it room. Empty on the Dashboard, which has no branch badges. */
-  commitCount: string;
   /** The Dashboard's filter term, empty when it filters nothing. */
   filter: string;
   checkedOutBranch: string;
@@ -114,7 +112,7 @@ export function commandBarLayout(input: CommandBarLayoutInput): CommandBarLayout
   const rightBudget = Math.floor(width * 0.45);
   const badges = viewingOther ? 2 : 1;
   // A long branch name shortens so the count beside it stays whole.
-  const branchRoom = rightBudget - (countBesideModes ? 0 : input.commitCount.length + 2) - badges * 3;
+  const branchRoom = rightBudget - (countBesideModes ? 0 : countWidth) - badges * 3;
   // On the Dashboard less all its provider badges take, so none is cut.
   const projectRoom = width - (dashboard ? rightWidth : Math.min(rightWidth, rightBudget)) - 2;
   return {

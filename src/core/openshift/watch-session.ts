@@ -9,14 +9,41 @@ import { debugError } from "../banner";
 import { OPENSHIFT_BANNER } from "./banner";
 import { keepFailedLiveSlices } from "./commit-data";
 import { applyOpenShiftWatchEvent, openShiftKindPath } from "./resources";
-import type { OpenShiftApiPort, OpenShiftLiveState } from "./service";
-import { OPENSHIFT_WATCH_KINDS, type OpenShiftClusterConfig, type OpenShiftListedInventory } from "./types";
+import {
+  OPENSHIFT_WATCH_KINDS,
+  type OpenShiftClusterConfig,
+  type OpenShiftFetchOptions,
+  type OpenShiftInventoryMode,
+  type OpenShiftListedInventory,
+  type OpenShiftLiveState,
+  type OpenShiftWatchResult,
+} from "./types";
+import type { OpenShiftWatchEvent } from "./watch";
 
 /** How long a burst of watch events (a rollout) is gathered before the commits are built again. */
 const WATCH_BURST_MS = 100;
 
+/** What a session asks the cluster: the live list, and a watch of one kind from its version. */
+export interface WatchApi {
+  fetchOpenShiftResources: (
+    config: OpenShiftClusterConfig,
+    token: string,
+    signal?: AbortSignal,
+    mode?: OpenShiftInventoryMode,
+    options?: OpenShiftFetchOptions,
+  ) => Promise<OpenShiftListedInventory>;
+  watchOpenShiftStream: (
+    serverUrl: string,
+    token: string,
+    path: string,
+    resourceVersion: string,
+    signal: AbortSignal,
+    onEvent: (event: OpenShiftWatchEvent) => void,
+  ) => Promise<OpenShiftWatchResult>;
+}
+
 export interface WatchSessionPorts {
-  api: Pick<OpenShiftApiPort, "fetchOpenShiftResources" | "watchOpenShiftStream">;
+  api: WatchApi;
   config: () => OpenShiftClusterConfig;
   /** The token for this config, or null when there is none. */
   token: () => Promise<string | null>;

@@ -73,8 +73,8 @@
                     "message": "The UI reaches Git, the network, the caches, the settings file and the system through the app's ports (core's ports, src/tui/context). Only the root (src/main.tsx, src/ports.ts) builds the adapters."
                   },
                   {
-                    "group": ["node:fs", "node:fs/*", "node:child_process", "node:os"],
-                    "message": "The terminal front end reaches files, processes and the machine through the app's ports (useSystem, useGit, useSettings): adapters do the I/O."
+                    "group": ["node:*", "bun:*"],
+                    "message": "The terminal front end imports no runtime module: it reaches files, processes and the machine through the app's ports (useSystem, useGit, useSettings), and pure helpers live in core (core/paths.ts)."
                   }
                 ]
               }
