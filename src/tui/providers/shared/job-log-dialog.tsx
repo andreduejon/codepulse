@@ -4,8 +4,7 @@ import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { StatusCategory } from "../../../core/status";
 import type { LogViewState } from "../../components/dialogs/log-view";
 import { LogViewer, type LogViewerNavigation } from "../../components/dialogs/log-viewer";
-import { useProviderSet } from "../../context/providers";
-import { useSystem } from "../../context/system";
+import { useProviderSet, useSystem } from "../../context/ports";
 import { BUSY } from "../../utils/busy-text";
 import { stripTerminalControls } from "../../utils/terminal-text";
 

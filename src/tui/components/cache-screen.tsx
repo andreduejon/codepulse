@@ -9,9 +9,7 @@ import {
   type CacheStorePort,
   type ProviderCacheSummary,
 } from "../../core/cache-store";
-import { useCacheStore } from "../context/cache-store";
-import { useSettings } from "../context/settings";
-import { useSystem } from "../context/system";
+import { useCacheStore, useSettings, useSystem } from "../context/ports";
 import { useClipboard } from "../hooks/use-clipboard";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";

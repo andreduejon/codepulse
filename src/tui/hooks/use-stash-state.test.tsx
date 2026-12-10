@@ -3,7 +3,7 @@ import { BANNER } from "../../core/banner";
 import type { GitPort } from "../../core/git/port";
 import type { Commit } from "../../core/git/types";
 import { testRender } from "../../testing/render";
-import { GitContext } from "../context/git";
+import { PortsContext, resolvePorts } from "../context/ports";
 import { AppStateContext, createAppState } from "../context/state";
 import { type StashState, useStashState } from "./use-stash-state";
 
@@ -23,11 +23,11 @@ test("a stash whose files can't be read says so and closes again, so opening it 
     return <text>probe</text>;
   };
   const setup = await testRender(() => (
-    <GitContext.Provider value={git}>
+    <PortsContext.Provider value={resolvePorts({ git })}>
       <AppStateContext.Provider value={app}>
         <Probe />
       </AppStateContext.Provider>
-    </GitContext.Provider>
+    </PortsContext.Provider>
   ));
   try {
     await stash.toggleStash("s1");

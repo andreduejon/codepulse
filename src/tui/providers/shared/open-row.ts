@@ -1,7 +1,7 @@
 import type { KeyEvent } from "@opentui/core";
 import { createEffect, onCleanup } from "solid-js";
 import type { DetailNavRef } from "../../components/detail-types";
-import { useSystem } from "../../context/system";
+import { useSystem } from "../../context/ports";
 
 export type RowShortcut = { key: string; desc: string };
 

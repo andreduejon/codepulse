@@ -7,7 +7,7 @@ import type {
   GitHubWorkflowRun,
 } from "../../../core/github/types";
 import { scopedMemory } from "../../components/detail-memory";
-import { useGit } from "../../context/git";
+import { useGit } from "../../context/ports";
 import { useAppState } from "../../context/state";
 import { targetRowIndex } from "../../graph/merge-preview";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";

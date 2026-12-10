@@ -4,7 +4,7 @@ import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import { shouldFollowOpenShiftLog } from "../../../core/openshift/watch";
 import type { LogViewState } from "../../components/dialogs/log-view";
 import { LogViewer, type LogViewerLine } from "../../components/dialogs/log-viewer";
-import { useSystem } from "../../context/system";
+import { useSystem } from "../../context/ports";
 import { BUSY } from "../../utils/busy-text";
 import { stripTerminalControls } from "../../utils/terminal-text";
 import { openShiftConsoleUrl } from "./console";

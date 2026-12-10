@@ -16,7 +16,7 @@ import HelpDialog from "../components/dialogs/help-dialog";
 import MenuDialog from "../components/dialogs/menu-dialog";
 import ThemeDialog from "../components/dialogs/theme-dialog";
 import type { UIMessage } from "../components/message-box";
-import { useSettings } from "../context/settings";
+import { useSettings } from "../context/ports";
 import { useAppState } from "../context/state";
 import { useT } from "../hooks/use-t";
 import JobLogDialog from "../providers/shared/job-log-dialog";

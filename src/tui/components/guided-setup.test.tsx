@@ -7,8 +7,7 @@ import type { SettingsSection } from "../../core/settings/provider-section";
 import { testRender } from "../../testing/render";
 import { rgba, withSetup } from "../../testing/ui-harness";
 import { eventually, settle, waitFor, waitForFrame } from "../../testing/wait";
-import { defaultPorts } from "../context/ports";
-import { SystemContext } from "../context/system";
+import { defaultPorts, PortsContext, resolvePorts } from "../context/ports";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { buildJenkinsProviderItems, JENKINS_SETUP } from "../providers/jenkins/menu-items";
 import type { ProviderSetup } from "../providers/module";
@@ -106,7 +105,7 @@ async function open(
   };
   const setup = await testRender(
     () => (
-      <SystemContext.Provider value={{ ...defaultPorts().system, copyToClipboard: copied }}>
+      <PortsContext.Provider value={resolvePorts({ system: { ...defaultPorts().system, copyToClipboard: copied } })}>
         <ThemeContext.Provider value={createThemeState()}>
           {withTips ? (
             <HoverTipHost>
@@ -116,7 +115,7 @@ async function open(
             <GuidedSetup {...props} />
           )}
         </ThemeContext.Provider>
-      </SystemContext.Provider>
+      </PortsContext.Provider>
     ),
     { width: 100, height: 40, useMouse: true, enableMouseMovement: true },
   );

@@ -1,7 +1,7 @@
 import { useRenderer } from "@opentui/solid";
 import type { Accessor } from "solid-js";
 import { createSignal, onCleanup } from "solid-js";
-import { useSystem } from "../context/system";
+import { useSystem } from "../context/ports";
 
 /**
  * Cross-platform clipboard hook with "copied" feedback.

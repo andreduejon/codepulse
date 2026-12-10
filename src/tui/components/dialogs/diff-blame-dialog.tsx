@@ -2,7 +2,7 @@ import type { ScrollBoxRenderable } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import type { BlameLine, DiffTarget, FileContent, FileDiff } from "../../../core/git/types";
-import { useGit } from "../../context/git";
+import { useGit } from "../../context/ports";
 import { useAppState } from "../../context/state";
 import { useScrollWindow } from "../../hooks/use-scroll-window";
 import { useT } from "../../hooks/use-t";

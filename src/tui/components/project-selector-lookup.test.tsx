@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createSignal, Show } from "solid-js";
 import type { GitPort } from "../../core/git/port";
 import { testRender } from "../../testing/render";
-import { GitContext } from "../context/git";
+import { PortsContext, resolvePorts } from "../context/ports";
 import { createThemeState, ThemeContext } from "../context/theme";
 import ProjectSelector from "./project-selector";
 
@@ -23,7 +23,7 @@ async function selector() {
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
-        <GitContext.Provider value={git}>
+        <PortsContext.Provider value={resolvePorts({ git })}>
           <Show when={open()}>
             <ProjectSelector
               knownRepos={[
@@ -35,7 +35,7 @@ async function selector() {
               onCancel={() => setOpen(false)}
             />
           </Show>
-        </GitContext.Provider>
+        </PortsContext.Provider>
       </ThemeContext.Provider>
     ),
     { width: 110, height: 40, kittyKeyboard: true },

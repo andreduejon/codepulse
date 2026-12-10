@@ -3,7 +3,7 @@ import { useTerminalDimensions } from "@opentui/solid";
 import type { ComponentProps } from "solid-js";
 import { type Accessor, Show } from "solid-js";
 import type { DashboardEvent } from "../../../core/dashboard/events";
-import { useProviderSet } from "../../context/providers";
+import { useProviderSet } from "../../context/ports";
 import { useT } from "../../hooks/use-t";
 import { DashboardDetail } from "../dashboard-detail";
 import { KeyHint, KeyHintSeparator } from "../key-hint";

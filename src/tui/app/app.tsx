@@ -3,8 +3,7 @@ import { Show } from "solid-js";
 import ErrorScreen from "../components/error-screen";
 import ProjectSelector from "../components/project-selector";
 import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
-import { resolvePorts } from "../context/ports";
-import { PortsProvider } from "../context/ports-provider";
+import { PortsContext, resolvePorts } from "../context/ports";
 import { createThemeState } from "../context/theme";
 import { AppContent } from "./app-content";
 import type { AppProps } from "./app-types";
@@ -17,7 +16,7 @@ export default function App(props: Readonly<AppProps>) {
   if (mode.kind === "error" || mode.kind === "selector") {
     const dimensions = useTerminalDimensions();
     return (
-      <PortsProvider ports={resolvePorts(props)}>
+      <PortsContext.Provider value={resolvePorts(props)}>
         <themeState.ThemeContext.Provider value={themeState}>
           <Show
             when={dimensions().width >= MIN_TERMINAL_WIDTH && dimensions().height >= MIN_TERMINAL_HEIGHT}
@@ -34,7 +33,7 @@ export default function App(props: Readonly<AppProps>) {
             )}
           </Show>
         </themeState.ThemeContext.Provider>
-      </PortsProvider>
+      </PortsContext.Provider>
     );
   }
 

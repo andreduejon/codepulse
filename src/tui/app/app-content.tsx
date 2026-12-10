@@ -12,8 +12,7 @@ import { createDetailNavRef } from "../components/detail-types";
 import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup";
 import { HoverTipHost } from "../components/hover-tip";
 import { COMPACT_THRESHOLD_WIDTH, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
-import { resolvePorts } from "../context/ports";
-import { PortsProvider } from "../context/ports-provider";
+import { PortsContext, resolvePorts } from "../context/ports";
 import { defaultProviderModules, ProviderModulesContext } from "../context/provider-modules";
 import { AppStateContext, createAppState } from "../context/state";
 import { ThemeContext, themeNames } from "../context/theme";
@@ -463,7 +462,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
   });
 
   return (
-    <PortsProvider ports={ports}>
+    <PortsContext.Provider value={ports}>
       <ProviderModulesContext.Provider value={providerModules}>
         <GraphColumnsContext.Provider value={providers.graphColumns}>
           <ThemeContext.Provider value={{ ...themeState, theme: providerTheme }}>
@@ -511,6 +510,6 @@ export function AppContent(props: Readonly<AppContentProps>) {
           </ThemeContext.Provider>
         </GraphColumnsContext.Provider>
       </ProviderModulesContext.Provider>
-    </PortsProvider>
+    </PortsContext.Provider>
   );
 }

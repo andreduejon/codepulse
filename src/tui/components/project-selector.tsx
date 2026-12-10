@@ -4,9 +4,7 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "so
 import packageJson from "../../../package.json";
 import type { KnownRepoInfo } from "../../core/settings/config";
 import { SHIFT_JUMP } from "../constants";
-import { useGit } from "../context/git";
-import { useSettings } from "../context/settings";
-import { useSystem } from "../context/system";
+import { useGit, useSettings, useSystem } from "../context/ports";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import {

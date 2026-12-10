@@ -10,9 +10,7 @@ import type { SnykAdapters, SnykSettings } from "../../../core/snyk/service";
 import { testRender } from "../../../testing/render";
 import { settle, waitForFrame } from "../../../testing/wait";
 import type { RepoSettings } from "../../app/repo-settings";
-import { GitContext } from "../../context/git";
-import { defaultPorts } from "../../context/ports";
-import { ProvidersContext } from "../../context/providers";
+import { defaultPorts, PortsContext, resolvePorts } from "../../context/ports";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { TOKEN_SETUP } from "../../providers/shared/menu-rows";
@@ -91,21 +89,19 @@ async function renderMenu(
       app.actions.setCurrentBranch("main");
       return (
         <ThemeContext.Provider value={createThemeState()}>
-          <GitContext.Provider value={git}>
-            <ProvidersContext.Provider value={providers}>
-              <AppStateContext.Provider value={app}>
-                <HoverTipHost>
-                  <MenuDialog
-                    onClose={options.onClose ?? (() => {})}
-                    onReload={() => {}}
-                    onFetch={() => {}}
-                    onViewBranch={() => {}}
-                    providerSettings={providerSettings}
-                  />
-                </HoverTipHost>
-              </AppStateContext.Provider>
-            </ProvidersContext.Provider>
-          </GitContext.Provider>
+          <PortsContext.Provider value={resolvePorts({ git, providers })}>
+            <AppStateContext.Provider value={app}>
+              <HoverTipHost>
+                <MenuDialog
+                  onClose={options.onClose ?? (() => {})}
+                  onReload={() => {}}
+                  onFetch={() => {}}
+                  onViewBranch={() => {}}
+                  providerSettings={providerSettings}
+                />
+              </HoverTipHost>
+            </AppStateContext.Provider>
+          </PortsContext.Provider>
         </ThemeContext.Provider>
       );
     },

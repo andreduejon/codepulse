@@ -4,7 +4,7 @@ import { BANNER, bannerOrFallback } from "../../core/banner";
 import type { Commit, FileChange } from "../../core/git/types";
 import { createRememberedSignal, type DetailMemory } from "../components/detail-memory";
 import { computeFileWidths } from "../components/detail-types";
-import { useGit } from "../context/git";
+import { useGit } from "../context/ports";
 import { useAppState } from "../context/state";
 import type { FileTreeRow } from "../utils/file-tree";
 import { buildFileTree, flattenFileTree } from "../utils/file-tree";
