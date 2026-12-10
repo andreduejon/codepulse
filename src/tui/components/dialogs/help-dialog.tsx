@@ -1,13 +1,15 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
-import { createSignal, For } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import packageJson from "../../../../package.json";
 import { SHIFT_JUMP } from "../../constants";
 import { useProviderModules } from "../../context/provider-modules";
+import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import { HELP_TABS, type HelpTab, helpRows } from "../../keybinds";
 import { useModalKeys } from "../../keyboard/dispatcher";
-import { KeyHintList } from "../key-hint";
+import { KeyHintList, KeyHintSeparator } from "../key-hint";
+import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar } from "./dialog-chrome";
 
 export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
@@ -20,6 +22,7 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
   const dialogHeight = () => Math.min(Math.floor(dimensions().height * 0.7), dimensions().height - 8);
   const [activeTab, setActiveTab] = createSignal<HelpTab>("general");
   let scrollboxRef: ScrollBoxRenderable | undefined;
+  const scrollMore = useScrollMore();
 
   const moveTab = (delta: -1 | 1) => {
     const next = HELP_TABS[HELP_TABS.findIndex(tab => tab.id === activeTab()) + delta];
@@ -64,7 +67,10 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
 
         {/* Keybind list */}
         <scrollbox
-          ref={scrollboxRef}
+          ref={box => {
+            scrollboxRef = box;
+            scrollMore.attach(box);
+          }}
           flexGrow={1}
           scrollY
           scrollX={false}
@@ -101,9 +107,20 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
 
         <DialogFooter
           left={
-            <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
-              {`codepulse v${packageJson.version}`}
-            </text>
+            // Which way the tab has more, then the version: at the left edge itself when the tab all shows.
+            <>
+              <Show when={scrollMore.more()}>
+                {more => (
+                  <>
+                    <MoreMarker text={more()} />
+                    <KeyHintSeparator />
+                  </>
+                )}
+              </Show>
+              <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+                {`codepulse v${packageJson.version}`}
+              </text>
+            </>
           }
         >
           <KeyHintList

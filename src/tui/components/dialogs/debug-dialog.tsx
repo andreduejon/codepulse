@@ -11,9 +11,11 @@ import {
   formatDebugTimestamp,
   isFailedDebugStatus,
 } from "../../debug/format";
+import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { debugSourceColor } from "../../providers/colors";
+import MoreMarker from "../more-marker";
 import { DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 
 export default function DebugDialog(props: Readonly<{ onClose: () => void; gitColor: string }>) {
@@ -25,6 +27,7 @@ export default function DebugDialog(props: Readonly<{ onClose: () => void; gitCo
   const dialogWidth = () => 90;
   const dialogHeight = () => Math.min(Math.floor(dimensions().height * 0.7), dimensions().height - 8);
   let scrollboxRef: ScrollBoxRenderable | undefined;
+  const scrollMore = useScrollMore();
 
   const sourceColor = (source: ReturnType<typeof events>[number]["source"]) =>
     debugSourceColor(t(), source, props.gitColor, modules);
@@ -88,7 +91,10 @@ export default function DebugDialog(props: Readonly<{ onClose: () => void; gitCo
           <box flexGrow={1} border={["top"]} borderStyle="single" borderColor={t().border} />
         </box>
         <scrollbox
-          ref={scrollboxRef}
+          ref={box => {
+            scrollboxRef = box;
+            scrollMore.attach(box);
+          }}
           flexGrow={1}
           scrollY
           scrollX={false}
@@ -130,6 +136,11 @@ export default function DebugDialog(props: Readonly<{ onClose: () => void; gitCo
             </For>
           </box>
         </scrollbox>
+        <box height={1} flexShrink={0} />
+        {/* Always there, so the list doesn't grow a line when it all shows. */}
+        <box flexDirection="row" paddingX={4} flexShrink={0}>
+          <MoreMarker text={scrollMore.more()} />
+        </box>
       </box>
     </DialogOverlay>
   );

@@ -35,6 +35,7 @@ import { BASIC_LAYOUT_HEIGHT, isBasicLayout } from "../constants";
 import { buildDashboardItems } from "../hooks/menu-dashboard-items";
 import type { SettingItem } from "../hooks/menu-items-types";
 import { useClipboard } from "../hooks/use-clipboard";
+import { moreLabel } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import type { ProviderSetup } from "../providers/module";
@@ -58,6 +59,7 @@ import { useBadgeTip, useHintTip, useHoverTip } from "./hover-tip";
 import { fitHints, KeyHint, KeyHintSeparator } from "./key-hint";
 import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
 import MessageBox from "./message-box";
+import MoreMarker from "./more-marker";
 
 /** What the setup writes: an empty group or app name removes it. */
 export interface GuidedSetupValues {
@@ -244,8 +246,6 @@ const CARD_TIP_ROOM = LOGO_WIDTH - 1 - 4;
 const ARROW_WIDTH = 3;
 /** The footer's lines: room for two always, so a step whose hints take two moves nothing. */
 const FOOTER_LINES = 2;
-/** `↑↓ more`, the longest the marker under a step's list says. */
-const MORE_WIDTH = 7;
 /** The rows the logo needs above the banner: hidden below, as the cache screen's is. */
 const LOGO_MIN_HEIGHT = 38;
 /** The header of the repositories without a group, in Copy from's list. */
@@ -2036,9 +2036,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           <box height={1} />
           <box flexDirection="row" paddingX={4}>
             {/* Always there, its width fixed: one arrow first, the second only both ways, so `more` never moves. */}
-            <text wrapMode="none" width={MORE_WIDTH} fg={t().foregroundMuted}>
-              {moreAbove() && moreBelow() ? "↑↓ more" : moreAbove() ? "↑  more" : moreBelow() ? "↓  more" : ""}
-            </text>
+            <MoreMarker text={moreLabel(moreAbove(), moreBelow())} />
             <box flexGrow={1} />
             <text wrapMode="none" fg={t().foregroundMuted}>
               {`v${packageJson.version}`}

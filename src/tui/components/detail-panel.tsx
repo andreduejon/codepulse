@@ -5,6 +5,7 @@ import { isUncommittedHash } from "../../core/git/types";
 import type { TabNotice } from "../app/app-tab-notice";
 import type { DetailTab } from "../context/state";
 import { useAppState } from "../context/state";
+import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import type { ProviderDetails } from "../providers/detail-entries";
 import { DetailLegend, type LegendItem } from "../providers/shared/detail-legend";
@@ -14,6 +15,7 @@ import CommitDetailView from "./detail";
 import type { DetailMemory } from "./detail-memory";
 import type { DetailNavRef } from "./detail-types";
 import MessageBox from "./message-box";
+import MoreMarker from "./more-marker";
 import UncommittedDetailView from "./uncommitted-detail";
 
 export interface DetailPanelProps {
@@ -37,18 +39,32 @@ export interface DetailPanelProps {
   /** Notice pinned under the tab content ("works, but incomplete"); see `tabNoticeFor`. */
   tabNotice?: TabNotice | null;
   onDismissTabNotice?: () => void;
+  /** Off in a dialog: its footer says which way there is more. */
+  moreMarker?: boolean;
 }
 
 export function DetailNoticeAndLegend(
   props: Readonly<{
     notice: TabNotice | null | undefined;
     legend: readonly LegendItem[] | null | undefined;
+    /** Which way the content above has more (`↓  more`): empty when it all shows, and then no line for it. */
+    more?: string;
     mouseEnabled?: boolean;
     onDismissNotice?: () => void;
   }>,
 ) {
   return (
     <>
+      <Show when={props.more}>
+        {more => (
+          <>
+            <box height={1} flexShrink={0} />
+            <box flexDirection="row" flexShrink={0}>
+              <MoreMarker text={more()} />
+            </box>
+          </>
+        )}
+      </Show>
       <Show when={props.notice}>
         {notice => (
           <>
@@ -91,6 +107,7 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
   const t = useT();
   const [hoveredTab, setHoveredTab] = createSignal<string | null>(null);
   let scrollbox: ScrollBoxRenderable | undefined;
+  const scrollMore = useScrollMore();
   const scrollToCursor = () =>
     scheduleScrollIntoView(props.navRef, () => {
       const row = props.navRef.itemRefs[state.detailCursorIndex()];
@@ -259,6 +276,7 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
         ref={el => {
           scrollbox = el;
           props.scrollboxRef?.(el);
+          scrollMore.attach(el);
         }}
         flexGrow={1}
         scrollY
@@ -311,6 +329,7 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
       <DetailNoticeAndLegend
         notice={props.tabNotice}
         legend={legend()}
+        more={props.moreMarker === false ? "" : scrollMore.more()}
         mouseEnabled={props.mouseEnabled}
         onDismissNotice={props.onDismissTabNotice}
       />

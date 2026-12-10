@@ -12,6 +12,7 @@ import {
 import { isBasicLayout } from "../constants";
 import { useCacheStore, useSettings, useSystem } from "../context/ports";
 import { useClipboard } from "../hooks/use-clipboard";
+import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { CopiedBadge } from "../providers/shared/detail-rows";
@@ -22,6 +23,7 @@ import { scrollIndexedItemIntoView } from "../utils/scroll";
 import { type KeyHintItem, KeyHintList } from "./key-hint";
 import LogoBanner, { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-banner";
 import MessageBox, { type UIMessageKind } from "./message-box";
+import MoreMarker from "./more-marker";
 
 /** The list shows at most this many rows, like the repository switcher; the rest scrolls. */
 const MAX_LIST_ROWS = 16;
@@ -69,6 +71,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   const [busy, setBusy] = createSignal(false);
   let disposed = false;
   let listRef: ScrollBoxRenderable | undefined;
+  const scrollMore = useScrollMore();
   const rowRefs: Renderable[] = [];
   const name = (repo: CacheRepositorySummary) =>
     repoDisplayName(knownRepos.find(known => known.path === repo.repoPath) ?? { path: repo.repoPath });
@@ -374,7 +377,10 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
         >
           <scrollbox
             id="cache-list"
-            ref={listRef}
+            ref={box => {
+              listRef = box;
+              scrollMore.attach(box);
+            }}
             flexGrow={1}
             flexShrink={1}
             minHeight={0}
@@ -493,6 +499,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
           </scrollbox>
           <box height={1} flexShrink={0} />
           <box flexDirection="row" height={1} flexShrink={0} paddingX={4}>
+            <MoreMarker text={scrollMore.more()} />
             <box flexGrow={1} />
             <text selectable={false} wrapMode="none" fg={t().foregroundMuted}>
               {`v${packageJson.version}`}

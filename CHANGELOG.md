@@ -26,6 +26,12 @@ All notable changes to this project will be documented in this file.
   them is cut. The help above the step says what the chosen value is, whole:
   who uses it, or for Copy from, the repository's group and the providers it
   has on.
+- A list longer than its place says which way there is more (`↓  more`,
+  `↑↓ more`, `↑  more`), as the guided setup's lists did: at the left of the
+  footer in the dialogs (Help before its version), of the version's row on
+  the project selector and the cache screen, on a line of its own under
+  Debug's list, and above the legend in the side panels when their tab
+  scrolls.
 - One vocabulary across providers: OpenShift's builds and deployments passed,
   running or failed (`shop-api #44 passed in shop-dev`), every provider says a
   server `refused the token`, and one without a server reads

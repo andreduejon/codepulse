@@ -8,6 +8,7 @@ import { useGit, useProviderSet } from "../context/ports";
 import { useProviderModules } from "../context/provider-modules";
 import type { DetailTab } from "../context/state";
 import { markLegend } from "../dashboard/legend";
+import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import type { LegendItem } from "../providers/shared/detail-legend";
 import { formatDateTime } from "../utils/date";
@@ -55,6 +56,8 @@ export function DashboardDetail(
     onDismissNotice?: () => void;
     /** A click inside the panel gives it the keyboard. */
     onMouseFocus?: () => void;
+    /** Off in a dialog: its footer says which way there is more. */
+    moreMarker?: boolean;
   }>,
 ) {
   /** Git, through the app's port: the side panel reads the event's commit with it. */
@@ -64,6 +67,7 @@ export function DashboardDetail(
   const providers = useProviderSet();
   const t = useT();
   const [actionHovered, setActionHovered] = createSignal(false);
+  const scrollMore = useScrollMore();
   /** The commits read, the newest last: an event shown again shows its commit at once. */
   const commits = new Map<string, CommitInfo | null>();
   const [commit, setCommit] = createSignal<CommitInfo | null>(null);
@@ -179,7 +183,10 @@ export function DashboardDetail(
         <box border={["top"]} borderStyle="single" borderColor={t().border} flexShrink={0} />
       </Show>
       <scrollbox
-        ref={element => props.scrollboxRef?.(element)}
+        ref={element => {
+          props.scrollboxRef?.(element);
+          scrollMore.attach(element);
+        }}
         flexGrow={1}
         scrollY
         scrollX={false}
@@ -249,6 +256,7 @@ export function DashboardDetail(
       <DetailNoticeAndLegend
         notice={props.notice?.()}
         legend={legend()}
+        more={props.moreMarker === false ? "" : scrollMore.more()}
         mouseEnabled={props.mouseEnabled?.() ?? true}
         onDismissNotice={props.onDismissNotice}
       />

@@ -3,10 +3,12 @@ import { resolve } from "node:path";
 import { type BoxRenderable, InputRenderable, ScrollBoxRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import { createSignal, Show } from "solid-js";
+import packageJson from "../../../package.json";
 import * as configWrite from "../../adapters/settings/config-write";
 import type { KnownRepoInfo } from "../../core/settings/config";
 import { testRender } from "../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
+import { eventually } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import ProjectSelector from "./project-selector";
 
@@ -207,5 +209,28 @@ test("repo selector wheel scrolls and keyboard reaches the path row", async () =
     await d.key("ESCAPE");
     expect(input.focused).toBe(false);
     expect(scrollbox.scrollTop).toBe(0);
+  });
+});
+
+test("the version's row says at its left which way the list has more", async () => {
+  const repos = Array.from({ length: 24 }, (_, i) => ({
+    path: `/repo/many-${i}`,
+    appName: `Many ${i}`,
+    group: "Many",
+  }));
+  await withSetup(await mountSelector(repos), async d => {
+    // The row less the card's left rule.
+    const versionRow = () => (d.rows()[d.lineIndex(`v${packageJson.version}`)] ?? "").replace("│", "").trim();
+    await eventually(() => expect(versionRow().startsWith("↓  more")).toBe(true));
+    for (let i = 0; i < 40; i++) await d.key("ARROW_DOWN");
+    await eventually(() => expect(versionRow().startsWith("↑  more")).toBe(true));
+  });
+});
+
+test("the version's row has nothing at its left when the list all shows", async () => {
+  await withSetup(await mountSelector([{ path: "/repo/one", appName: "One", group: "One" }]), async d => {
+    expect((d.rows()[d.lineIndex(`v${packageJson.version}`)] ?? "").replace("│", "").trim()).toBe(
+      `v${packageJson.version}`,
+    );
   });
 });

@@ -3,9 +3,11 @@ import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { SHIFT_JUMP } from "../../constants";
 import { themes as predefinedThemes, type Theme, themeNames, useTheme } from "../../context/theme";
+import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
+import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTitleBar, getStandardDialogFrame } from "./dialog-chrome";
 
 const colorLabels: Record<Exclude<keyof Theme, "name" | "graphColors">, string> = {
@@ -144,6 +146,8 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
   );
   let scrollboxRef: ScrollBoxRenderable | undefined;
   let detailsRef: ScrollBoxRenderable | undefined;
+  /** Follows the list, or the details while they show: each is a new scrollbox. */
+  const scrollMore = useScrollMore();
   const itemRefs: Renderable[] = [];
 
   // Preview theme when cursor changes
@@ -213,7 +217,13 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
         <DialogTitleBar title="Colour theme" onClose={props.onClose} />
 
         <Show when={!showDetails()}>
-          <scrollbox ref={scrollboxRef} {...SCROLL_PROPS}>
+          <scrollbox
+            ref={box => {
+              scrollboxRef = box;
+              scrollMore.attach(box);
+            }}
+            {...SCROLL_PROPS}
+          >
             <box flexDirection="column">
               <For each={themeOptions}>
                 {(opt, optIndex) => {
@@ -310,7 +320,13 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
               </box>
             </Show>
             <box height={1} flexShrink={0} />
-            <scrollbox ref={detailsRef} {...SCROLL_PROPS}>
+            <scrollbox
+              ref={box => {
+                detailsRef = box;
+                scrollMore.attach(box);
+              }}
+              {...SCROLL_PROPS}
+            >
               <box flexDirection="column">
                 <For each={palette()}>
                   {entry => (
@@ -333,7 +349,7 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
         </Show>
 
         {/* Navigation footer */}
-        <DialogFooter>
+        <DialogFooter left={<MoreMarker text={scrollMore.more()} />}>
           <KeyHint key="enter" desc=" select" onClick={selectTheme} />
           <KeyHintSeparator />
           <KeyHint key="↑/↓" desc={showDetails() ? " scroll" : " navigate"} />

@@ -12,11 +12,13 @@ import { COPYABLE_VISIBLE_WIDTH, type MenuTab, type SettingItem } from "../../ho
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useMenuItems } from "../../hooks/use-menu-items";
+import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";
 import { scrolledCells } from "../../utils/terminal-text";
 import { useHoverTip } from "../hover-tip";
 import { type KeyHintItem, KeyHintList } from "../key-hint";
+import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar } from "./dialog-chrome";
 import { type MenuKeyAction, routeMenuKey } from "./menu-keymap";
 import { MenuRow, type MenuRowsView } from "./menu-rows";
@@ -312,6 +314,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   // ── Scrollbox ref and auto-scroll into view ──────────────────────
   let scrollboxRef: ScrollBoxRenderable | undefined;
+  const scrollMore = useScrollMore();
   const itemRefs = new Map<SettingItem, Renderable>();
   createEffect(() => {
     const idx = selectedItemIndex();
@@ -390,7 +393,10 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         />
         {/* Items list */}
         <scrollbox
-          ref={scrollboxRef}
+          ref={box => {
+            scrollboxRef = box;
+            scrollMore.attach(box);
+          }}
           flexGrow={1}
           flexShrink={1}
           minHeight={0}
@@ -405,7 +411,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           </box>
         </scrollbox>
         {/* Context-aware footer */}
-        <DialogFooter>
+        <DialogFooter left={<MoreMarker text={scrollMore.more()} />}>
           <KeyHintList hints={footerHints()} />
         </DialogFooter>
       </box>

@@ -409,7 +409,7 @@
                    Preferences
   │                Colour theme                                     Nord
   │   Dashboar
-  │                                    enter copy · ←/→ switch tab · ↑/↓ navigate
+  │                ↓  more             enter copy · ←/→ switch tab · ↑/↓ navigate
   │   normal                                                                          9 commits
   │
   │   customer-notification-service   Shop   shop-web                                      main

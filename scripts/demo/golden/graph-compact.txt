@@ -85,7 +85,7 @@
                                                  ▾ Parents (1)
   │                                                917f7b3  main
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
-  │                                                                  enter copy · ←/→ switch tab · ↑/↓ navigate
+  │                                              ↓  more             enter copy · ←/→ switch tab · ↑/↓ navigate
   │   customer-notification-service   shop                                                                                                main   86 commits
   │
 

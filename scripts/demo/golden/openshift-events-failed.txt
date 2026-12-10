@@ -34,8 +34,8 @@
     │ │ │ │ │                                                                                                                                                                                        1
     │ │ │ █ │                                                                                                                                                                                   1m ago
     │ │ │ │ │                                                                                                                                                                                        1
-    │ │ │ █ │                                                                                                                                                                                  18m ago
-                                                                                                                                                                                                     1
+    │ │ │ █ │
+
   │
   │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open
   │                                                                                                                                                                                 shop-prod   ✕

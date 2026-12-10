@@ -35,7 +35,7 @@
     │ │ │ █ │       a89a18f       Token variable                          JENKINS_TOKEN        ✓      Chen       6d ago
     │ │ │ │ │                     Cache count                                     [200]
     │ │ │ █ │       52defc5                                                                           Chen       20. Feb 13:30
-                                                    enter toggle · ←/→ switch tab · ↑/↓ navigate
+                                  ↓  more           enter toggle · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                         normal   search   path   ancestry
   │

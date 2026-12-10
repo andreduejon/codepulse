@@ -34,8 +34,8 @@
     │ │ │ │ │                                                                                                                                    │  └─ shop-api-7d9f8-oom7k (cached)           18m ago
     │ │ │ █ │                   a89a18f  feat(search): highlight matching words                        ·······             ·······               ├─ ▾ FailedCreate                                   1
     │ │ │ │ │                                                                                                                                    │  └─ shop-api-7d9f8                          30m ago
-    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                      ·······             ·······               ├─ ▾ ProgressDeadlineExceeded                       1
-                                                                                                                                                 │  └─ shop-api                                40m ago
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                      ·······             ·······
+                                                                                                                                              ↓  more
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕
@@ -81,8 +81,8 @@
     │ │ │ │ │                                                                                                                                                                                  18m ago
     │ │ │ █ │                                                                                                                                                                                        1
     │ │ │ │ │                                                                                                                                                                                  30m ago
-    │ │ │ █ │                                                                                                                                                                                        1
-                                                                                                                                                                                               40m ago
+    │ │ │ █ │
+
   │
   │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open
   │                                                                                                                                                                                 shop-prod   ✕
@@ -128,8 +128,8 @@
     │ │ │ │ │                                                                                                                                                                                  18m ago
     │ │ │ █ │                                                                                                                                                                                        1
     │ │ │ │ │                                                                                                                                                                                  30m ago
-    │ │ │ █ │                                                                                                                                                                                        1
-                                                                                                                                                                                               40m ago
+    │ │ │ █ │
+
   │
   │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open
   │                                                                                                                                                                                 shop-prod   ✕
@@ -175,8 +175,8 @@
     │ │ │ │ │                                                                                                                                                                                  18m ago
     │ │ │ █ │                                                                                                                                                                                        1
     │ │ │ │ │                                                                                                                                                                                  30m ago
-    │ │ │ █ │                                                                                                                                                                                        1
-                                                                                                                                                                                               40m ago
+    │ │ │ █ │
+
   │
   │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open
   │                                                                                                                                                                                 shop-prod   ✕
@@ -222,8 +222,8 @@
     │ │ │ │ │                                                                                                                                    ├─ ▾ OOMKilling                                     1
     │ │ │ █ │                   a89a18f  feat(search): highlight matching words                        ·······             ·······               │  └─ shop-api-7d9f8-oom7k (cached)           18m ago
     │ │ │ │ │                                                                                                                                    ├─ ▾ FailedCreate                                   1
-    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                      ·······             ·······               │  └─ shop-api-7d9f8                          30m ago
-                                                                                                                                                 ├─ ▾ ProgressDeadlineExceeded                       1
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                      ·······             ·······
+                                                                                                                                              ↓  more
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕

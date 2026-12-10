@@ -8,10 +8,12 @@
 import { useTerminalDimensions } from "@opentui/solid";
 import { Show } from "solid-js";
 import { useAppState } from "../../context/state";
+import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import DetailPanel, { type DetailPanelProps } from "../detail-panel";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import MessageBox, { type UIMessage } from "../message-box";
+import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 
 export function DetailDialog(
@@ -31,6 +33,7 @@ export function DetailDialog(
   const { state } = useAppState();
   const dialogWidth = () => Math.min(72, dimensions().width - 8);
   const dialogHeight = () => dimensions().height - 8;
+  const scrollMore = useScrollMore();
 
   // Dynamic enter verb based on what the cursored item does
   const enterVerb = () => state.detailCursorAction() ?? "select";
@@ -66,9 +69,18 @@ export function DetailDialog(
         </Show>
         {/* paddingX=4 matches other dialogs' inner content padding (outer box already has paddingX=1) */}
         <box flexDirection="column" flexGrow={1} paddingX={4}>
-          <DetailPanel {...props} mouseEnabled contentWidth={dialogWidth() - 10} />
+          <DetailPanel
+            {...props}
+            scrollboxRef={box => {
+              props.scrollboxRef?.(box);
+              scrollMore.attach(box);
+            }}
+            mouseEnabled
+            moreMarker={false}
+            contentWidth={dialogWidth() - 10}
+          />
         </box>
-        <DialogFooter>
+        <DialogFooter left={<MoreMarker text={scrollMore.more()} />}>
           <KeyHint
             key="enter"
             desc={` ${enterVerb()}`}

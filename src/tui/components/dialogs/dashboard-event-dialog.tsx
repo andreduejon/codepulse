@@ -4,9 +4,11 @@ import type { ComponentProps } from "solid-js";
 import { type Accessor, Show } from "solid-js";
 import type { DashboardEvent } from "../../../core/dashboard/events";
 import { useProviderSet } from "../../context/ports";
+import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import { DashboardDetail } from "../dashboard-detail";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
+import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 
 /**
@@ -32,6 +34,7 @@ export function DashboardEventDialog(
   const t = useT();
   const dialogWidth = () => Math.min(72, dimensions().width - 8);
   const dialogHeight = () => dimensions().height - 8;
+  const scrollMore = useScrollMore();
   const hasTab = () => (props.tabProps?.tabs?.().length ?? 0) > 0;
   const showIn = () => providers.displayName(props.event()?.source ?? "git");
 
@@ -51,12 +54,16 @@ export function DashboardEventDialog(
           <DashboardDetail
             event={props.event}
             appName={props.appName}
-            scrollboxRef={props.scrollboxRef}
+            scrollboxRef={box => {
+              props.scrollboxRef?.(box);
+              scrollMore.attach(box);
+            }}
             onShowInGraph={props.onShowInGraph}
             {...props.tabProps}
+            moreMarker={false}
           />
         </box>
-        <DialogFooter>
+        <DialogFooter left={<MoreMarker text={scrollMore.more()} />}>
           <Show
             when={hasTab()}
             fallback={

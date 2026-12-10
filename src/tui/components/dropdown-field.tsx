@@ -1,6 +1,7 @@
 import { type BoxRenderable, MouseButton, type MouseEvent } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { matchingSuggestions, type Suggestion } from "../../core/settings/suggestions";
+import { MORE_WIDTH, moreLabel } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { hoverFill } from "../utils/hover-fill";
@@ -9,8 +10,6 @@ import { anchorOf, type TooltipAnchor, TooltipBox } from "./tooltip";
 
 /** An address's scheme (`https://`): the first it loses when cut. */
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
-/** `↑↓ more`, the list's last line when it scrolls. */
-const MORE_WIDTH = 7;
 /** The ▾ badge after the input: a column of space on each side of the arrow. */
 export const DROPDOWN_BADGE_WIDTH = 3;
 /**
@@ -136,11 +135,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       .map((line, at, vis) =>
         at === vis.length - 1 && "header" in line && top() + rows() < lines().length ? { header: "" } : line,
       );
-  const more = () => {
-    const above = top() > 0;
-    const below = top() + rows() < lines().length;
-    return above && below ? "↑↓ more" : above ? "↑  more" : below ? "↓  more" : "";
-  };
+  const more = () => moreLabel(top() > 0, top() + rows() < lines().length);
   const inputWidth = () => Math.max(1, props.width - (hasList() ? DROPDOWN_BADGE_WIDTH : 0));
   /** The field's own room for the list's content: its width less the list's frame and padding. */
   const fieldInner = () => Math.max(1, props.width + (props.listOverhang ?? 0) - 4);

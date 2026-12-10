@@ -35,7 +35,7 @@
     │ │ │ █ │       a89a     Token variable                          JENKINS_TOKEN        ✓            6d ago
                              Cache count                                     [200]
   │
-  │   Dashboard   Git                            enter edit · ←/→ switch tab · ↑/↓ navigate
+  │   Dashboard   Git        ↓  more             enter edit · ←/→ switch tab · ↑/↓ navigate
   │
   │   normal   search   path   ancestry                                                                  86 commits
   │
@@ -82,7 +82,7 @@
     │ │ │ █ │       a89a     npm                                        npm 11.0.0        ✓            6d ago
                              codepulse-test-vault                      not on PATH        ✗
   │
-  │   Dashboard   Git                     enter check again · ←/→ switch tab · ↑/↓ navigate
+  │   Dashboard   Git        ↑  more      enter check again · ←/→ switch tab · ↑/↓ navigate
   │
   │   normal   search   path   ancestry                                                                  86 commits
   │

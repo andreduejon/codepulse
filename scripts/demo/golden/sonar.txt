@@ -317,7 +317,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight     · 7_shop:shop-web-multi-branch-pipeline
     │ │ │ │ │                                                          ┌─────────────────────────────────────────┐
     │ │ │ █ │                   52defc5  feat(search): rank resu       │ Analyses are fetched from this project. │
-                                                                       └─────────────────────────────────────────┘ab · ↑/↓ navigate
+                                                                     ↑↓└─────────────────────────────────────────┘ab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │

@@ -175,8 +175,8 @@
     │ │ │ │ │                                                                                                                                    ├─ ▾ Unhealthy                                      1
     │ │ │ █ │                   a89a18f  feat(search): highlight matching words                            ·······         ·······               │  └─ shop-api-7d9f8-x2k4q                     1m ago
     │ │ │ │ │                                                                                                                                    ├─ ▾ OOMKilling                                     1
-    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                          ·······         ·······               │  └─ shop-api-7d9f8-oom7k                    18m ago
-                                                                                                                                                 ├─ ▾ FailedCreate                                   1
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                          ·······         ·······
+                                                                                                                                              ↓  more
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry       │
   │                                                                                                                                           │     No permission to list events in shop-prod   ✕

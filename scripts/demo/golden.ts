@@ -335,7 +335,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "200x60",
       "--play",
       [
-        'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"FailedCreate" shot:tab',
+        'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"OOMKilling" shot:tab',
         // Why the pod is ✗ (its status, red), then its events.
         'click:waiting enter wait:"LAST SEEN" shot:failing-pod',
         // The pod 41 ran in: its steps that passed plain, the one that failed red, then its warning.
@@ -352,7 +352,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--openshift",
       "error:events",
       "--play",
-      'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"FailedCreate" click:"just now" enter wait:"Saved warnings" shot:saved',
+      'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"OOMKilling" click:"just now" enter wait:"Saved warnings" shot:saved',
     ],
   },
   {
@@ -515,7 +515,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--colors",
       "--play",
       'j j click:Dashboard wait:"events" j shot:dashboard tab tab wait:"CI #812" shot:github ' +
-        'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"FailedCreate" shot:openshift-events',
+        'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"OOMKilling" shot:openshift-events',
     ],
   },
 ];

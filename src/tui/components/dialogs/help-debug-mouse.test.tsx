@@ -6,6 +6,7 @@ import packageJson from "../../../../package.json";
 import { addDebugEvent, clearDebugEvents } from "../../../core/debug-events";
 import { testRender } from "../../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers } from "../../../testing/ui-harness";
+import { waitForFrame } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { KEYBINDS } from "../../keybinds";
 import DebugDialog from "./debug-dialog";
@@ -109,6 +110,55 @@ test("Help tabs hover and click. Help and Debug support wheel and clickable clos
     } finally {
       clearDebugEvents();
     }
+  }
+});
+
+test("Debug says under its list which way there is more, at the list's left with an empty line above", async () => {
+  clearDebugEvents();
+  for (let i = 0; i < 40; i++) addDebugEvent({ source: "Git", message: `Scroll test event ${i}` });
+  const d = await mountDialog("debug");
+  try {
+    let frame = await waitForFrame(d, "↓  more");
+    const rows = frame.split("\n");
+    const at = rows.findIndex(row => row.includes("↓  more"));
+    expect(rows[at - 1]?.trim()).toBe("");
+    expect(rows[at]?.indexOf("↓  more")).toBe(rows[d.lineIndex("Provider")]?.indexOf("Provider"));
+    await d.key("j");
+    frame = await waitForFrame(d, "↑↓ more");
+    await d.key("g", { shift: true });
+    frame = await waitForFrame(d, "↑  more");
+    expect(frame).not.toContain("↓");
+  } finally {
+    clearDebugEvents();
+    await d.dispose();
+  }
+});
+
+test("Debug keeps the marker's line empty when its list all shows", async () => {
+  clearDebugEvents();
+  addDebugEvent({ source: "Git", message: "only event" });
+  const d = await mountDialog("debug");
+  try {
+    expect(d.frame()).toContain("only event");
+    expect(d.frame()).not.toContain("more");
+  } finally {
+    clearDebugEvents();
+    await d.dispose();
+  }
+});
+
+test("Help says which way its tab has more before the version, at the footer's left", async () => {
+  const d = await mountDialog("help");
+  try {
+    const version = `codepulse v${packageJson.version}`;
+    const frame = await waitForFrame(d, `↓  more · ${version}`);
+    const row = frame.split("\n")[d.lineIndex(version)] ?? "";
+    // The marker where the list's keys start: the dialog's padding, as every footer's left.
+    expect(row.indexOf("↓  more")).toBe(d.rows()[d.lineIndex("Open search mode")]?.indexOf("/"));
+    await d.key("g", { shift: true });
+    await waitForFrame(d, `↑  more · ${version}`);
+  } finally {
+    await d.dispose();
   }
 });
 

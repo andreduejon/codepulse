@@ -35,7 +35,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight     Page size                                       [200]
     │ │ │ │ │                                                        Show all branches                                [on]
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                         enter copy · ←/→ switch tab · ↑/↓ navigate
+                                                                     ↓  more             enter copy · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -82,7 +82,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight       renovate/major-jest-monorepo
     │ │ │ │ │                                                          renovate/major-mkdirp
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                     enter collapse · ←/→ switch tab · ↑/↓ navigate
+                                                                     ↓  more         enter collapse · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -129,7 +129,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight     Token variable                          JENKINS_TOKEN        ✓
     │ │ │ │ │                                                        Cache count                                     [200]
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                       enter toggle · ←/→ switch tab · ↑/↓ navigate
+                                                                     ↓  more           enter toggle · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -176,7 +176,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight     pnpm                                      pnpm 10.0.0        ✓
     │ │ │ │ │                                                        npm                                        npm 11.0.0        ✓
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                  enter check again · ←/→ switch tab · ↑/↓ navigate
+                                                                     ↑  more      enter check again · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -223,7 +223,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highl     ↑/↓  or  j/k                Navigate commits
     │ │ │ │ │                                                    →  or  l                    Focus details (wide layout)
     │ │ │ █ │                   52defc5  feat(search): rank
-                                                                 codepulse v0.24.0                          ←/→ switch tab · ↑/↓ scroll
+                                                                 ↓  more · codepulse v0.24.0                ←/→ switch tab · ↑/↓ scroll
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │

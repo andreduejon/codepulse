@@ -5,6 +5,7 @@ import packageJson from "../../../package.json";
 import type { KnownRepoInfo } from "../../core/settings/config";
 import { SHIFT_JUMP } from "../constants";
 import { useGit, useSettings, useSystem } from "../context/ports";
+import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import {
@@ -18,6 +19,7 @@ import { clipLeft } from "../utils/terminal-text";
 import { KeyHintList } from "./key-hint";
 import { LOGO_WIDTH, ScreenLogo } from "./logo-banner";
 import MessageBox from "./message-box";
+import MoreMarker from "./more-marker";
 
 const DETAIL_COL_WIDTH = 32;
 
@@ -73,6 +75,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
   const pathFocused = () => selectedRow()?.kind === "path-input";
   const [pathInputValue, setPathInputValue] = createSignal("");
   let scrollboxRef: ScrollBoxRenderable | undefined;
+  const scrollMore = useScrollMore();
   const rowRefs = new Map<ProjectSelectorRow, Renderable>();
 
   createEffect(() => {
@@ -212,7 +215,10 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
           borderColor={t().accent}
         >
           <scrollbox
-            ref={scrollboxRef}
+            ref={box => {
+              scrollboxRef = box;
+              scrollMore.attach(box);
+            }}
             height={Math.min(16, rows().length)}
             scrollY
             scrollX={false}
@@ -313,8 +319,9 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
           </Show>
 
           <box height={1} />
-          {/* Version — bottom-right within card */}
+          {/* Which way the list has more at the left, the version at the right, within the card */}
           <box flexDirection="row" paddingX={4}>
+            <MoreMarker text={scrollMore.more()} />
             <box flexGrow={1} />
             <text wrapMode="none" fg={t().foregroundMuted}>
               {`v${packageJson.version}`}
