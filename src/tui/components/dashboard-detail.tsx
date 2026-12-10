@@ -1,19 +1,20 @@
 import { MouseButton, type ScrollBoxRenderable } from "@opentui/core";
-import { type Accessor, createEffect, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { type Accessor, createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { CommitInfo } from "../../core/dashboard/load";
 import { DETAIL_DEBOUNCE_MS } from "../../core/git/commit-detail";
-import type { TabNotice } from "../app/app-tab-notice";
-import { useGit } from "../context/git";
+import { useGit, useProviderSet } from "../context/ports";
 import { useProviderModules } from "../context/provider-modules";
-import { useProviderSet } from "../context/providers";
 import type { DetailTab } from "../context/state";
 import { markLegend } from "../dashboard/legend";
+import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
-import { DetailLegend, type LegendItem } from "../providers/shared/detail-legend";
+import type { TabNotice } from "../types/tab-notice";
 import { formatDateTime } from "../utils/date";
+import { sameList } from "../utils/same-list";
 import { DashboardEventText } from "./dashboard-event-text";
-import MessageBox from "./message-box";
+import type { LegendItem } from "./detail-legend";
+import { DetailNoticeAndLegend } from "./detail-panel";
 
 /** How many commits the panel keeps once read. */
 const KEPT_COMMITS = 100;
@@ -47,7 +48,7 @@ export function DashboardDetail(
     focused?: Accessor<boolean>;
     onSelectTab?: (tab: DetailTab) => void;
     /** The tab's content for the event's commit: its provider's own tab, or Info (with the commit as Git reads it). */
-    renderTab?: (event: DashboardEvent, tab: DetailTab, commit: Accessor<CommitInfo | null>) => JSX.Element;
+    renderTab?: (event: Accessor<DashboardEvent>, tab: DetailTab, commit: Accessor<CommitInfo | null>) => JSX.Element;
     /** The legend below: the active tab's own, else the provider's. */
     legend?: () => readonly LegendItem[] | null;
     /** The active tab's notice, as in its provider's view (the namespaces whose events it lacks). */
@@ -56,6 +57,8 @@ export function DashboardDetail(
     onDismissNotice?: () => void;
     /** A click inside the panel gives it the keyboard. */
     onMouseFocus?: () => void;
+    /** Off in a dialog: its footer says which way there is more. */
+    moreMarker?: boolean;
   }>,
 ) {
   /** Git, through the app's port: the side panel reads the event's commit with it. */
@@ -63,9 +66,9 @@ export function DashboardDetail(
   /** Each provider's name and its events' legend. */
   const modules = useProviderModules();
   const providers = useProviderSet();
-  const providerDisplayName = (view: string) => providers.displayName(view);
   const t = useT();
   const [actionHovered, setActionHovered] = createSignal(false);
+  const scrollMore = useScrollMore();
   /** The commits read, the newest last: an event shown again shows its commit at once. */
   const commits = new Map<string, CommitInfo | null>();
   const [commit, setCommit] = createSignal<CommitInfo | null>(null);
@@ -78,6 +81,7 @@ export function DashboardDetail(
     timer = reading = undefined;
   };
   onCleanup(stopReading);
+
   /** Only the Info view and the panel without tabs show the commit; a provider's tab doesn't read it. */
   const showsCommit = () => {
     const tab = props.activeTab?.();
@@ -99,8 +103,7 @@ export function DashboardDetail(
       timer = undefined;
       const read = new AbortController();
       reading = read;
-      const load = props.loadCommit ?? git.getCommitInfo;
-      void load(event.app, event.sha, read.signal)
+      void (props.loadCommit ?? git.getCommitInfo)(event.app, event.sha, read.signal)
         .catch(() => null)
         .then(info => {
           if (read.signal.aborted) return;
@@ -114,15 +117,19 @@ export function DashboardDetail(
 
   const legend = () => {
     const event = props.event();
-    if (!event) return null;
-    return props.legend ? props.legend() : markLegend(event.source, modules);
+    return !event ? null : props.legend ? props.legend() : markLegend(event.source, modules);
   };
-  const tabs = () => (props.event() ? (props.tabs?.() ?? []) : []);
-  /** The shown tab's identity: another event, commit (a warning's newest copy moved) or tab builds its own content. */
-  const tabKey = (): string | null => {
-    const event = props.event();
+  // Built again on every j/k (the selected event's): the same tabs keep the ones drawn.
+  const tabs = createMemo(() => (props.event() ? (props.tabs?.() ?? []) : []), undefined, {
+    equals: sameList<DashboardDetailTab>((a, b) => a.id === b.id && a.label === b.label),
+  });
+  /**
+   * The shown tab: only another tab builds its own content. Another event or commit (j/k, a warning's newest copy that
+   * moved) reaches the tab through the event it reads, as a commit reaches the graph's tabs.
+   */
+  const tabKey = (): DetailTab | null => {
     const tab = props.activeTab?.();
-    return props.renderTab && event && tab ? `${event.id}\u0000${event.sha}\u0000${tab}` : null;
+    return props.renderTab && props.event() && tab ? tab : null;
   };
   const [hoveredTab, setHoveredTab] = createSignal<DetailTab | null>(null);
 
@@ -136,7 +143,7 @@ export function DashboardDetail(
             <box border={["top"]} borderStyle="single" borderColor={t().foregroundMuted} flexShrink={0} />
             <box flexDirection="row" justifyContent="center" flexShrink={0}>
               <text selectable={false} wrapMode="none" fg={t().foregroundMuted}>
-                <strong>{props.event() ? providerDisplayName(props.event()?.source ?? "git") : "Event"}</strong>
+                <strong>{props.event() ? providers.displayName(props.event()?.source ?? "git") : "Event"}</strong>
               </text>
             </box>
             <box border={["top"]} borderStyle="single" borderColor={t().border} flexShrink={0} />
@@ -154,8 +161,6 @@ export function DashboardDetail(
                 focused() ? t().accent : hovered() ? t().foreground : active() ? t().foregroundMuted : t().border;
               const label = () => (focused() ? t().accent : hovered() ? t().foreground : t().foregroundMuted);
               return (
-                // biome-ignore lint/a11y/noStaticElementInteractions: TUI tabs also support Left/Right.
-                // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard-selected tabs already use accent colors.
                 <box
                   flexGrow={1}
                   flexBasis={tab.label.length + 2}
@@ -182,7 +187,10 @@ export function DashboardDetail(
         <box border={["top"]} borderStyle="single" borderColor={t().border} flexShrink={0} />
       </Show>
       <scrollbox
-        ref={element => props.scrollboxRef?.(element)}
+        ref={element => {
+          props.scrollboxRef?.(element);
+          scrollMore.attach(element);
+        }}
         flexGrow={1}
         scrollY
         scrollX={false}
@@ -200,8 +208,6 @@ export function DashboardDetail(
             <box flexDirection="column" width="100%">
               <Show when={props.onShowInGraph}>
                 {/* The first row, like a provider tab's Reload commit: here, the way to the event's commit. */}
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: TUI row; Enter does the same. */}
-                {/* biome-ignore lint/a11y/useKeyWithMouseEvents: Hover only shades the row. */}
                 <box
                   flexDirection="row"
                   width="100%"
@@ -218,7 +224,7 @@ export function DashboardDetail(
                   }}
                 >
                   <text flexGrow={1} fg={t().foreground} wrapMode="none">
-                    {`Show in ${providerDisplayName(event().source)}`}
+                    {`Show in ${providers.displayName(event().source)}`}
                   </text>
                 </box>
                 {/* Without a tab, what happened follows; a tab's own first row (Reload commit) comes right after. */}
@@ -245,43 +251,19 @@ export function DashboardDetail(
                   </>
                 }
               >
-                {(_key: string) => {
-                  const tab = props.activeTab?.();
-                  const shown = props.event();
-                  return tab && shown ? props.renderTab?.(shown, tab, commit) : null;
-                }}
+                {(tab: DetailTab) => props.renderTab?.(event, tab, commit)}
               </Show>
             </box>
           )}
         </Show>
       </scrollbox>
-      <Show when={props.notice?.()}>
-        {notice => (
-          <>
-            <box height={1} flexShrink={0} />
-            <box flexShrink={0}>
-              <MessageBox
-                kind={notice().kind}
-                variant="inset"
-                title={notice().title}
-                message={notice().detail.join("\n")}
-                entries={notice().entries}
-                detail={notice().footer}
-                mouseEnabled={props.mouseEnabled?.() ?? true}
-                onDismiss={props.onDismissNotice}
-              />
-            </box>
-          </>
-        )}
-      </Show>
-      <Show when={legend()}>
-        {items => (
-          <>
-            <box height={1} flexShrink={0} />
-            <DetailLegend items={items()} />
-          </>
-        )}
-      </Show>
+      <DetailNoticeAndLegend
+        notice={props.notice?.()}
+        legend={legend()}
+        more={props.moreMarker === false ? "" : scrollMore.more()}
+        mouseEnabled={props.mouseEnabled?.() ?? true}
+        onDismissNotice={props.onDismissNotice}
+      />
     </box>
   );
 }

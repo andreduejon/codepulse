@@ -1,136 +1,81 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { CliRenderer } from "@opentui/core";
-import * as dashboardLoad from "../../adapters/dashboard/load";
-import * as config from "../../adapters/settings/config";
-import * as configWrite from "../../adapters/settings/config-write";
-import { testRender } from "../../testing/render";
+import { mountApp } from "../../testing/app-harness";
+import { withSetup } from "../../testing/ui-harness";
 import { eventually, waitForFrame } from "../../testing/wait";
 import { MIN_TERMINAL_WIDTH } from "../constants";
-import { createThemeState } from "../context/theme";
-import * as dataLoader from "../hooks/use-data-loader";
-import * as detailLoader from "../hooks/use-detail-loader";
-import { AppContent } from "./app-content";
 
 const repo = resolve("/repo/new-app");
 
-/** Codepulse opened on a repository it has no settings for: the guided setup first, without Git or provider data. */
-async function launch(written = true) {
-  const spies = {
-    backfill: spyOn(configWrite, "backfillRepoConfig").mockImplementation(() => {}),
-    write: spyOn(configWrite, "writeConfig").mockImplementation(() => written),
-  };
-  const others = [
-    spyOn(config, "loadConfig").mockImplementation(() => ({ config: {}, warnings: [] })),
-    spyOn(config, "getRepoDisplayConfig").mockImplementation(() => ({})),
-    spyOn(config, "getKnownRepoInfos").mockReturnValue([]),
-    spyOn(detailLoader, "useDetailLoader").mockImplementation(() => {}),
-    spyOn(CliRenderer.prototype, "setTerminalTitle").mockImplementation(() => {}),
-    spyOn(dashboardLoad, "loadAppEvents").mockResolvedValue([]),
-    spyOn(dataLoader, "useDataLoader").mockImplementation(options => {
-      options.actions.setRepoPath(repo);
-      options.actions.setLoading(false);
-      return { loadData: async () => {}, loadMoreData: async () => {}, handleFetch: async () => {} };
-    }),
-  ];
-  let setup: Awaited<ReturnType<typeof testRender>> | undefined;
-  const dispose = async () => {
-    await setup?.dispose();
-    for (const spy of [...Object.values(spies), ...others]) spy.mockRestore();
-  };
-  try {
-    setup = await testRender(
-      () => (
-        <AppContent
-          repoPath={repo}
-          startupMode={{ kind: "setup" }}
-          themeState={createThemeState()}
-          autoRefreshInterval={0}
-          autoFetchInterval={0}
-        />
-      ),
-      { width: 100, height: 40, kittyKeyboard: true, useMouse: true },
-    );
-    // It opens on Welcome: General, the repository's rows, is the next step.
-    await waitForFrame(setup, "codepulse shows the builds");
-    setup.mockInput.pressTab();
-    await waitForFrame(setup, "App name");
-    return { setup, spies, dispose };
-  } catch (error) {
-    await dispose();
-    throw error;
-  }
+async function launch(writeResult = true) {
+  const a = await mountApp({
+    repo,
+    width: 100,
+    knownRepos: [],
+    writeResult,
+    startupMode: { kind: "setup" },
+  });
+  await waitForFrame(a.setup, "codepulse shows the builds");
+  a.setup.mockInput.pressTab();
+  await waitForFrame(a.setup, "App name");
+  return a;
 }
 
-/** The group typed, then Enter on the Summary step, the last: → goes no further. */
-async function saveGroup(setup: Awaited<ReturnType<typeof launch>>["setup"], group: string) {
-  // The Repository step opens on Group.
-  setup.mockInput.pressEnter();
-  await waitForFrame(setup, "enter confirm");
-  await setup.mockInput.typeText(group);
-  setup.mockInput.pressEnter();
-  await waitForFrame(setup, "esc close");
-  for (let at = 0; at < 12; at++) setup.mockInput.pressArrow("right");
-  await waitForFrame(setup, "Changes");
-  setup.mockInput.pressEnter();
+async function saveGroup(a: Awaited<ReturnType<typeof launch>>, group: string) {
+  a.setup.mockInput.pressEnter();
+  await waitForFrame(a.setup, "enter confirm");
+  await a.setup.mockInput.typeText(group);
+  a.setup.mockInput.pressEnter();
+  await waitForFrame(a.setup, "esc close");
+  for (let at = 0; at < 12; at++) a.setup.mockInput.pressArrow("right");
+  await waitForFrame(a.setup, "Changes");
+  a.setup.mockInput.pressEnter();
 }
 
 test("the first run writes nothing while it is open, and its Esc keeps the defaults, so it doesn't open again", async () => {
-  const { setup, spies, dispose } = await launch();
-  try {
-    expect(spies.backfill).not.toHaveBeenCalled();
-    expect(spies.write).not.toHaveBeenCalled();
-    setup.mockInput.pressEscape();
-    await eventually(() => expect(setup.captureCharFrame()).not.toContain("App name"));
-    expect(spies.backfill).toHaveBeenCalledWith(repo, undefined, expect.anything());
-    expect(spies.write).not.toHaveBeenCalled();
-  } finally {
-    await dispose();
-  }
+  await withSetup(await launch(), async a => {
+    expect(a.spies.backfill).not.toHaveBeenCalled();
+    expect(a.spies.write).not.toHaveBeenCalled();
+    a.setup.mockInput.pressEscape();
+    await eventually(() => expect(a.frame()).not.toContain("App name"));
+    expect(a.spies.backfill).toHaveBeenCalledWith(repo, undefined, expect.anything());
+    expect(a.spies.write).not.toHaveBeenCalled();
+  });
 });
 
 test("Save writes what changed, then the first time every default, and closes the setup", async () => {
-  const { setup, spies, dispose } = await launch();
-  try {
-    await saveGroup(setup, "shop");
-    await eventually(() => expect(spies.write).toHaveBeenCalledTimes(1));
-    expect(spies.write.mock.calls[0]?.[0]).toMatchObject({ group: "shop" });
-    expect(spies.write.mock.calls[0]?.[1]).toBe(repo);
-    await eventually(() => expect(spies.backfill).toHaveBeenCalledWith(repo, undefined, expect.anything()));
-    await eventually(() => expect(setup.captureCharFrame()).not.toContain("App name"));
-  } finally {
-    await dispose();
-  }
+  await withSetup(await launch(), async a => {
+    await saveGroup(a, "shop");
+    await eventually(() => expect(a.spies.write).toHaveBeenCalledTimes(1));
+    expect(a.spies.write.mock.calls[0]?.[0]).toMatchObject({ group: "shop" });
+    expect(a.spies.write.mock.calls[0]?.[1]).toBe(repo);
+    await eventually(() => expect(a.spies.backfill).toHaveBeenCalledWith(repo, undefined, expect.anything()));
+    await eventually(() => expect(a.frame()).not.toContain("App name"));
+  });
 });
 
 test("a write that fails keeps the setup open, says so, and writes no defaults", async () => {
-  const { setup, spies, dispose } = await launch(false);
-  try {
-    await saveGroup(setup, "shop");
-    const frame = await waitForFrame(setup, "couldn't be written");
+  await withSetup(await launch(false), async a => {
+    await saveGroup(a, "shop");
+    const frame = await waitForFrame(a.setup, "couldn't be written");
     expect(frame).toContain("Changes");
     expect(frame).toMatch(/Group\s+none {2}→ {2}shop/);
-    expect(spies.backfill).not.toHaveBeenCalled();
-  } finally {
-    await dispose();
-  }
+    expect(a.spies.backfill).not.toHaveBeenCalled();
+  });
 });
 
 test("a terminal too small for a moment keeps the setup and what it holds, under the screen saying so", async () => {
-  const { setup, dispose } = await launch();
-  try {
-    setup.mockInput.pressEnter();
-    await waitForFrame(setup, "enter confirm");
-    await setup.mockInput.typeText("shop");
-    setup.mockInput.pressEnter();
-    await waitForFrame(setup, "esc close");
-    setup.resize(MIN_TERMINAL_WIDTH - 1, 40);
-    await waitForFrame(setup, "Terminal too small");
-    setup.resize(100, 40);
-    const frame = await waitForFrame(setup, "App name");
+  await withSetup(await launch(), async a => {
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "enter confirm");
+    await a.setup.mockInput.typeText("shop");
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "esc close");
+    a.setup.resize(MIN_TERMINAL_WIDTH - 1, 40);
+    await waitForFrame(a.setup, "Terminal too small");
+    a.setup.resize(100, 40);
+    const frame = await waitForFrame(a.setup, "App name");
     expect(frame).toMatch(/Group\s+shop/);
     expect(frame).not.toContain("Terminal too small");
-  } finally {
-    await dispose();
-  }
+  });
 });

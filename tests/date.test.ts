@@ -5,6 +5,8 @@
  * days, same-year absolute, different-year absolute), and empty string guard.
  */
 import { describe, expect, spyOn, test } from "bun:test";
+import { createEffect, createRoot } from "solid-js";
+import { tickClock } from "../src/tui/utils/clock";
 import {
   formatClock,
   formatDateTime,
@@ -181,6 +183,26 @@ describe("formatRelativeDate cache lifecycle", () => {
     }
   });
 
+  test("an age moves on at its tier's tick, though the tick comes right after the age was read", () => {
+    const at = (h: number, m: number, sec: number) => new Date(2026, 5, 10, h, m, sec).getTime();
+    const clock = spyOn(Date, "now").mockReturnValue(at(12, 4, 30));
+    const minutes = new Date(at(11, 59, 0)).toISOString();
+    const hours = new Date(at(10, 5, 0)).toISOString();
+    try {
+      tickClock();
+      expect(formatRelativeDate(minutes)).toBe("5m ago");
+      expect(formatRelativeDate(hours)).toBe("1h ago");
+      // 40 s later the minute ends, and with it the five minutes the coarse tier counts: both move on, though what
+      // they were read as is 40 s old.
+      clock.mockReturnValue(at(12, 5, 10));
+      tickClock();
+      expect(formatRelativeDate(minutes)).toBe("6m ago");
+      expect(formatRelativeDate(hours)).toBe("2h ago");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   test("a recent entry from last year is not reused right after New Year", () => {
     const clock = spyOn(Date, "now").mockReturnValue(new Date(2026, 11, 31, 23, 59, 40).getTime());
     const date = new Date(2026, 11, 31, 23, 50).toISOString();
@@ -195,12 +217,12 @@ describe("formatRelativeDate cache lifecycle", () => {
 });
 
 describe("formatDayLabel and formatClock", () => {
-  test("name today and yesterday before the date, other days by their date, with the year only when it is another one", () => {
+  test("name today and yesterday before the date, other days by their date, day first, with the year only when it is another one", () => {
     const now = new Date(2026, 2, 2, 12, 0).getTime();
-    expect(formatDayLabel(new Date(2026, 2, 2, 0, 5).getTime(), now)).toBe("Today · Mon, Mar 2");
-    expect(formatDayLabel(new Date(2026, 2, 1, 23, 59).getTime(), now)).toBe("Yesterday · Sun, Mar 1");
-    expect(formatDayLabel(new Date(2026, 1, 11, 9, 0).getTime(), now)).toBe("Wed, Feb 11");
-    expect(formatDayLabel(new Date(2025, 11, 31, 9, 0).getTime(), now)).toBe("Wed, Dec 31, 2025");
+    expect(formatDayLabel(new Date(2026, 2, 2, 0, 5).getTime(), now)).toBe("Today · Mon, 2 Mar");
+    expect(formatDayLabel(new Date(2026, 2, 1, 23, 59).getTime(), now)).toBe("Yesterday · Sun, 1 Mar");
+    expect(formatDayLabel(new Date(2026, 1, 11, 9, 0).getTime(), now)).toBe("Wed, 11 Feb");
+    expect(formatDayLabel(new Date(2025, 11, 31, 9, 0).getTime(), now)).toBe("Wed, 31 Dec 2025");
     expect(formatClock(new Date(2026, 2, 2, 9, 5).getTime())).toBe("09:05");
   });
 });
@@ -210,4 +232,38 @@ test("a full date (a tooltip's, the details') reads as the graph's columns do, w
   expect(formatDateTime(new Date(2023, 0, 2, 0, 5).toISOString())).toBe("02. Jan 2023 00:05");
   expect(formatDateTime(new Date(2026, 8, 11, 0, 5).getTime())).toBe("11. Sep 2026 00:05");
   expect(formatDateTime("")).toBe("");
+});
+
+test("tiered clock ticks wake recent dates without waking older absolute dates until the day rolls over", () => {
+  let now = new Date(2026, 5, 10, 12, 1, 0).getTime();
+  const clock = spyOn(Date, "now").mockImplementation(() => now);
+  tickClock(); // align internal clock buckets with mocked now
+  const recentDate = new Date(now - 5 * MINUTE).toISOString();
+  const oldDate = new Date(now - 30 * DAY).toISOString();
+  let recentRuns = 0;
+  let oldRuns = 0;
+  let dispose!: () => void;
+  try {
+    createRoot(d => {
+      dispose = d;
+      createEffect(() => {
+        formatRelativeDate(recentDate);
+        recentRuns++;
+      });
+      createEffect(() => {
+        formatRelativeDate(oldDate);
+        oldRuns++;
+      });
+    });
+    expect([recentRuns, oldRuns]).toEqual([1, 1]);
+    now += MINUTE;
+    tickClock();
+    expect([recentRuns, oldRuns]).toEqual([2, 1]);
+    now += DAY;
+    tickClock();
+    expect([recentRuns, oldRuns]).toEqual([3, 2]);
+  } finally {
+    dispose?.();
+    clock.mockRestore();
+  }
 });

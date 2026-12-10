@@ -35,7 +35,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight     Page size                                       [200]
     │ │ │ │ │                                                        Show all branches                                [on]
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                         enter copy · ←/→ switch tab · ↑/↓ navigate
+                                                                     ↓  more             enter copy · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -82,7 +82,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight       renovate/major-jest-monorepo
     │ │ │ │ │                                                          renovate/major-mkdirp
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                     enter collapse · ←/→ switch tab · ↑/↓ navigate
+                                                                     ↓  more         enter collapse · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -112,7 +112,7 @@
     │ │
     │ █                         0166f71  feat(i18n): add French      GitHub
     │ │                                                              Enabled                                          [on]
-    │ █─╮                       5245790  Merge branch 'main' int     Last refresh                                   0s ago
+    │ █─╮                       5245790  Merge branch 'main' int     Last refresh                                 just now
     │ │ │                                                            Token from                                 [variable]
     │ █ │                       484821c  feat(i18n): add German      Token variable                           GITHUB_TOKEN        ✓
     │ │ │                                                            Host                                       github.com        ✓
@@ -123,13 +123,13 @@
     │ │ │ █                     9d1b361  fix(search): ignore acc
     │ │ │ │                                                          Jenkins
     │ │ │ █                     cce93f9  feat(search): search as     Enabled                                          [on]
-    │ │ │ │                                                          Last refresh                                   0s ago
+    │ │ │ │                                                          Last refresh                                 just now
     │ │ │ █─╮                   ae57e03  Merge branch 'main' int     Username                                         demo        ✓
     │ │ │ │ │                                                        Token from                                 [variable]
     │ │ │ █ │                   a89a18f  feat(search): highlight     Token variable                          JENKINS_TOKEN        ✓
     │ │ │ │ │                                                        Cache count                                     [200]
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                       enter toggle · ←/→ switch tab · ↑/↓ navigate
+                                                                     ↓  more           enter toggle · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -161,7 +161,7 @@
     │ │
     │ █─╮                       5245790  Merge branch 'main' int     Sonar
     │ │ │                                                            Enabled                                          [on]
-    │ █ │                       484821c  feat(i18n): add German      Last refresh                                   0s ago
+    │ █ │                       484821c  feat(i18n): add German      Last refresh                                 just now
     │ │ │                                                            Server                     https://sonar.demo.invalid        ✓
     │ █ │                       3ad11a2  feat(i18n): extract the     Token from                                 [variable]
     │ │ │                                                            Token variable                            SONAR_TOKEN        ✓
@@ -176,7 +176,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight     pnpm                                      pnpm 10.0.0        ✓
     │ │ │ │ │                                                        npm                                        npm 11.0.0        ✓
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                  enter check again · ←/→ switch tab · ↑/↓ navigate
+                                                                     ↑  more      enter check again · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -203,27 +203,27 @@
     █                           917f7b3  perf(cart): cache p     /                           Open search mode
     │                                                            :                           Open command mode
     █─╮                         1bb16fb  Merge pull request      ?                           Open help dialog
-    │ │                                                          esc                         Back / clear current mode
-    │ █                         0166f71  feat(i18n): add Fre     f                           Fetch Git and the open provider
-    │ │                                                          ctrl+f                      Fetch and fast-forward
-    │ █─╮                       5245790  Merge branch 'main'     m                           Open menu dialog
-    │ │ │                                                        q                           Quit
-    │ █ │                       484821c  feat(i18n): add Ger     tab                         Next view
-    │ │ │                                                        shift tab                   Previous view
-    │ █ │                       3ad11a2  feat(i18n): extract
-    │ │ │                                                        Graph
-    █─┼─┼─╮                     fe7db4d  Merge pull request      a                           Enter ancestry mode
-    │ │ │ │                                                      enter                       Open details
-    │ │ │ █                     9d1b361  fix(search): ignore     g                           First commit
-    │ │ │ │                                                      G                           Last commit
-    │ │ │ █                     cce93f9  feat(search): searc     p                           Enter path mode
-    │ │ │ │                                                      shift ←/→                   Switch repository
-    │ │ │ █─╮                   ae57e03  Merge branch 'main'     shift ↑/↓                   Jump 10 commits
-    │ │ │ │ │                                                    ↑/↓  or  j/k                Navigate commits
-    │ │ │ █ │                   a89a18f  feat(search): highl     →  or  l                    Focus details (wide layout)
-    │ │ │ │ │
+    │ │                                                          b                           Toggle command bar (small terminals)
+    │ █                         0166f71  feat(i18n): add Fre     esc                         Back / clear current mode
+    │ │                                                          f                           Fetch Git and the open provider
+    │ █─╮                       5245790  Merge branch 'main'     ctrl+f                      Fetch and fast-forward
+    │ │ │                                                        m                           Open menu dialog
+    │ █ │                       484821c  feat(i18n): add Ger     q                           Quit
+    │ │ │                                                        tab                         Next view
+    │ █ │                       3ad11a2  feat(i18n): extract     shift tab                   Previous view
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request      Graph
+    │ │ │ │                                                      a                           Enter ancestry mode
+    │ │ │ █                     9d1b361  fix(search): ignore     enter                       Open details
+    │ │ │ │                                                      g                           First commit
+    │ │ │ █                     cce93f9  feat(search): searc     G                           Last commit
+    │ │ │ │                                                      p                           Enter path mode
+    │ │ │ █─╮                   ae57e03  Merge branch 'main'     shift ←/→                   Switch repository
+    │ │ │ │ │                                                    shift ↑/↓                   Jump 10 commits
+    │ │ │ █ │                   a89a18f  feat(search): highl     ↑/↓  or  j/k                Navigate commits
+    │ │ │ │ │                                                    →  or  l                    Focus details (wide layout)
     │ │ │ █ │                   52defc5  feat(search): rank
-                                                                 codepulse v0.24.0                          ←/→ switch tab · ↑/↓ scroll
+                                                                 ↓  more · codepulse v0.25.0                ←/→ switch tab · ↑/↓ scroll
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -288,7 +288,7 @@
     │                                                                                                                                         └─ README.md                                    M +35 -2
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
     │
-    █                           3447db9   v0.42.0   main   +2   +1  docs: rewrite the README for the new c  Noah Park      1h ago
+    █                           3447db9   v0.42.0   main   +2   +1  docs: rewrite the README for the new …  Noah Park      1h ago
     │
     │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago
     │ │

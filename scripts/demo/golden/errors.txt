@@ -6,7 +6,7 @@
     │
     █                           e6209dd  feat(api): add a health endpoint                                   ·······        ·······
     │
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new cart f  ·······        ·······
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new cart …  ·······        ·······
     │
     │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  ·······        ·······
     │ │
@@ -32,7 +32,7 @@
     │ │ │ │
 
   │
-  │     Token expired · GitHub                                                                                                      ✕
+  │     Refused the token · GitHub                                                                                                  ✕
   │     Live data unavailable. Reload to retry.
   │
 
@@ -49,17 +49,17 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
    Provider     Branch                  Event                                                                              Commit   Time          Vulnerabilities         Dependencies        Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  ───────────────────────────────────── Today · Mon, Mar 2 ───────────────────────────────────────────────────────────────────────────────    Show in Snyk
+  ───────────────────────────────────── Today · Mon, 2 Mar ───────────────────────────────────────────────────────────────────────────────    Show in Snyk
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Rescan commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     Copy scan as JSON
    Sonar        dev                     ● shop queued                                                                      bf08113  09:29
    Sonar        main                    ● shop running                                                                     917f7b3  09:29     Group by                                      [severity]
-   OpenShift    dev                     ✓ build shop-api-44 complete in shop-dev                                           bf08113  09:27     Enter vulnerability filter…                            4
+   OpenShift    dev                     ✓ shop-api #44 passed in shop-dev                                                  bf08113  09:27     Enter vulnerability filter…                            4
    OpenShift    main                    ! BackOff · pod shop-api-7d9f8-x2k4q in shop-test · 61 times                       64ddc8a  09:00
    OpenShift    main                    ! Unhealthy · pod shop-api-7d9f8-x2k4q in shop-test · 42 times                     64ddc8a  08:59     ▾ CRITICAL                                             1
    Sonar        dev                     ✓ shop quality gate passed                                                         e6209dd  08:50     └─ ▸ CVE-2022-23540                                9.1 ●
    OpenShift    main                    ! OOMKilling · pod shop-api-7d9f8-oom7k in shop-test                               64ddc8a  08:42     ▾ HIGH                                                 3
-   OpenShift    main                    ✓ build shop-api-43 complete in shop-dev                                           3447db9  08:40     ├─ ▸ CVE-2026-10001                                8.2 ●
+   OpenShift    main                    ✓ shop-api #43 passed in shop-dev                                                  3447db9  08:40     ├─ ▸ CVE-2026-10001                                8.2 ●
    OpenShift    main                    ! BackOff · pod shop-cache-0 in shop-test · 3 times                                64ddc8a  08:35     ├─ ▸ CVE-2020-8203                                 7.5 ●
    Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are…   3447db9  08:30     └─ ▸ CVE-2024-4068                                 7.5 ●
    OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                 64ddc8a  08:30     · MEDIUM                                               0
@@ -68,18 +68,18 @@
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
    Sonar        feature/payments-re…    ✓ shop quality gate passed                                                         6adc455  04:00
-   OpenShift    main                    ✓ build shop-api-42 complete in shop-dev                                           64ddc8a  03:10
-   OpenShift    main                    ✗ build shop-api-41 failed in shop-dev                                             64ddc8a  02:54
-   OpenShift    main                    ○ build shop-api-39 cancelled in shop-dev                                          64ddc8a  02:49
+   OpenShift    main                    ✓ shop-api #42 passed in shop-dev                                                  64ddc8a  03:10
+   OpenShift    main                    ✗ shop-api #41 failed in shop-dev · fixed by #42                                   64ddc8a  02:54
+   OpenShift    main                    ○ shop-api #39 cancelled in shop-dev                                               64ddc8a  02:49
    Git          main                    feat(payments): retry failed payments with exponential backoff, and a subject l…   64ddc8a  02:30
-  ───────────────────────────────────── Yesterday · Sun, Mar 1 ───────────────────────────────────────────────────────────────────────────
+  ───────────────────────────────────── Yesterday · Sun, 1 Mar ───────────────────────────────────────────────────────────────────────────
    Git          main                    perf(cart): cache price lookups                                                    917f7b3  13:30
    Sonar        main                    ✓ shop quality gate passed                                                         3447db9  07:30
-  ───────────────────────────────────── Sat, Feb 28 ──────────────────────────────────────────────────────────────────────────────────────
+  ───────────────────────────────────── Sat, 28 Feb ──────────────────────────────────────────────────────────────────────────────────────
 
   │
   │     Errors from GitHub and Jenkins                                                                                              ✕
-  │     GitHub token expired. Live data unavailable. Reload to retry.
+  │     GitHub refused the token. Live data unavailable. Reload to retry.
   │     Jenkins fetch failed.
   │
 

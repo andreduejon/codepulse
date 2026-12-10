@@ -1,6 +1,6 @@
 === shot 1: saved (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-  Graph                         Commit   Description                                                        Resources      Events                   Resources             Events            Info
+  Graph                         Commit   Description                                                       Resources       Events                   Resources             Events            Info
   ──────────────────                                                                                                                                                                ──────────────────
     █                    OpenShift · Pod · shop-test · shop-api-7d9f8-x2k4q · events · 2 warnings                                                                     esc close                   live
     │                                                                                                                                                                                               21
@@ -34,14 +34,14 @@
     │ │ │ │ │                                                                                                                                                                                        1
     │ │ │ █ │                                                                                                                                                                                   1m ago
     │ │ │ │ │                                                                                                                                                                                        1
-    │ │ │ █ │                                                                                                                                                                                  18m ago
-                                                                                                                                                                                                     1
+    │ │ │ █ │
+
   │
   │   Dashboard   Gi                                                                                                            / search · c view · w wrap · r refresh · o open
   │                                                                                                                                                                                 shop-prod   ✕
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                                                                                                                                        ■ failure  ■ warning  ■ normal
+                                                                                                                                                   ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 

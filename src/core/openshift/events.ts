@@ -1,9 +1,21 @@
 /** OpenShift's Dashboard events: what it stored for an app, as the Dashboard shows it. */
-import { type DashboardEvent, fact, timeOf } from "../dashboard/events";
+import { type DashboardEvent, fact, timeOf, VERBS } from "../dashboard/events";
 import { formatDuration } from "../duration";
 import { OPENSHIFT_EVENTS_TAB, OPENSHIFT_ID } from "./id";
 import { cachedBuildStatus, type OpenShiftCacheEntry } from "./merge";
 import { type OpenShiftWarning, warningTarget } from "./warnings";
+
+/** A build's BuildConfig and number, from its name (`shop-api-44`); a name without a number is its own config. */
+const buildParts = (name: string): { config: string; number: string | null } => {
+  const numbered = /^(.+)-(\d+)$/.exec(name);
+  return numbered ? { config: numbered[1] ?? name, number: numbered[2] ?? null } : { config: name, number: null };
+};
+
+/** A build's name as its BuildConfig and number (`shop-api-44`: `shop-api #44`); a name without a number as it is. */
+export const buildLabel = (name: string): string => {
+  const { config, number } = buildParts(name);
+  return number === null ? name : `${config} #${number}`;
+};
 
 export function openShiftEvents(app: string, entries: readonly OpenShiftCacheEntry[]): DashboardEvent[] {
   const events = new Map<string, DashboardEvent>();
@@ -17,8 +29,6 @@ export function openShiftEvents(app: string, entries: readonly OpenShiftCacheEnt
     const id = `${app}:${OPENSHIFT_ID}:${build.namespace}/${build.id}`;
     if (time === null || events.has(id)) continue;
     const status = cachedBuildStatus(build);
-    const outcome =
-      status === "pass" ? "complete" : status === "fail" ? "failed" : status === "cancelled" ? "cancelled" : "running";
     // The Git ref its BuildConfig builds, when it names one (`develop`, `refs/heads/develop`); else Git finds it.
     const spec = (build.object as { spec?: { source?: { git?: { ref?: unknown } } } } | undefined)?.spec;
     const ref = spec?.source?.git?.ref;
@@ -30,7 +40,11 @@ export function openShiftEvents(app: string, entries: readonly OpenShiftCacheEnt
       source: OPENSHIFT_ID,
       time,
       status,
-      text: `build ${build.name} ${outcome} in ${build.namespace}`,
+      // As a CI run says it: its name, its number, then what it did (`shop-api #44 passed in shop-dev`).
+      text: `${buildLabel(build.name)} ${VERBS[status]} in ${build.namespace}`,
+      // A build of its BuildConfig in its namespace: a later one on the same branch passing fixes a failure before it.
+      subject: `build:${build.namespace}/${buildParts(build.name).config}`,
+      label: buildParts(build.name).number === null ? build.name : `#${buildParts(build.name).number}`,
       sha: build.commitSha,
       ...(branch ? { branch } : {}),
       facts: [

@@ -10,7 +10,7 @@ export const GITHUB_BANNER = banners({
   unavailable: "GitHub unavailable.",
   rateLimit: "GitHub rate limit exceeded.",
   fetchFailed: "GitHub fetch failed.",
-  tokenExpired: "GitHub token expired. Live data unavailable. Reload to retry.",
+  tokenExpired: "GitHub refused the token. Live data unavailable. Reload to retry.",
   jobsFailed: "GitHub jobs failed.",
   incomplete: "GitHub data incomplete. Page limit reached.",
   logFailed: "GitHub log failed.",

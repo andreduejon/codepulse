@@ -46,7 +46,7 @@ flowchart LR
 |--------|------|------------|
 | `src/core` | the app's logic and its ports: no Solid, OpenTUI, `node:*` or `bun:*` | core |
 | `src/adapters` | what implements the ports | core, adapters |
-| `src/tui` | the terminal front end | core, tui |
+| `src/tui` | the terminal front end: no `node:*` or `bun:*` | core, tui |
 | root: `src/*.ts`, `src/cli` | builds the adapters, starts the front end | everything |
 
 `src/layers.test.ts` resolves every import and fails on one that crosses into a layer its folder may not use. Biome
@@ -55,9 +55,9 @@ refuses the same by folder name as the import is written, and refuses Solid, Ope
 ```
 src/
   core/        model, services, commands, ports
-    git/  github/  jenkins/  openshift/  snyk/  sonar/  dashboard/  settings/
+    git/  ci/  github/  jenkins/  openshift/  snyk/  sonar/  dashboard/  settings/
   adapters/    git/  github/  jenkins/  openshift/  snyk/  sonar/  cache/  settings/  system/  dashboard/  http.ts
-  tui/         app/  components/  context/  dashboard/  debug/  graph/  hooks/  keyboard/  providers/  utils/
+  tui/         app/  components/  context/  dashboard/  debug/  graph/  hooks/  keyboard/  providers/  settings/  types/  utils/
   cli/         arguments and help
   index.tsx    the entry for source runs: the Solid preload, then main.tsx
   binary.tsx   the released binary's entry: main.tsx (the build transforms the JSX and compiles to bytecode)
@@ -66,6 +66,22 @@ src/
   providers.ts the providers the app runs with: the one list of them
 tests/         tests across the layers, and their helpers (the fetch lifecycle contract)
 ```
+
+Inside the front end the folders keep an order, lowest first. A module imports what runs from its own level or a
+lower one. A type it may take from anywhere, but one several levels share sits low, in `types/` (the dialogs, a tab
+notice, the detail cursor's ref, the repository's settings). The layers test checks it, and that a provider's code
+imports no other provider's, in core, adapters or the front end.
+
+1. Helpers: `types/`, `utils/`, `keyboard/`, `settings/`, `debug/` and the files at the top of `tui/`
+2. `graph/`: the graph's rows, lines and viewport
+3. `context/`: the app's state, theme, ports and provider registry
+4. `hooks/`
+5. What the providers have in common: the files at the top of `providers/` (the module contract, colours, graph
+   column widths, status counts)
+6. `components/` and `dashboard/`: the screens and parts every view uses
+7. `providers/shared/`: what several providers' tabs use (the run tree, the detail rows, the status chips)
+8. Each provider's terminal module, `providers/<provider>/`
+9. `app/`: the root, its controllers and the provider host
 
 ## Ports
 
@@ -96,10 +112,25 @@ Each service is a plain function or class in core with its ports as parameters, 
 | the graph's Git data: load, pages, fetch | `core/git/data-service.ts` | `tui/hooks/use-data-loader.ts` |
 | the selected commit's details | `core/git/commit-detail.ts` | `tui/hooks/use-detail-loader.ts` |
 | path mode | `core/git/path-filter.ts` | `tui/hooks/use-path-filter.ts` |
-| the Dashboard's events | `core/dashboard/load.ts` | `tui/dashboard/use-dashboard.ts` |
+| the Dashboard's events: read, merged with what the providers hold, fixed marked | `core/dashboard/load.ts`, `core/dashboard/events.ts` | `tui/dashboard/use-dashboard.ts` |
+| a CI run's jobs (GitHub, Jenkins): loading, attempts, when a run is settled | `core/ci/run-jobs.ts`, `core/ci/run-tree.ts` | `tui/providers/shared/use-run-jobs.ts` |
 | a provider's fetch lifecycle (when, how often, backoff) | `core/fetch-lifecycle.ts` | `tui/providers/shared/use-provider-fetch-lifecycle.ts` |
 | GitHub, Jenkins, OpenShift, Snyk, Sonar | `core/<provider>/service.ts` | `tui/providers/<provider>/use-*.ts` |
 | which rows a long list mounts | `core/scroll-window.ts` | `tui/hooks/use-scroll-window.ts` |
+
+A service that holds much keeps it in a store beside it: OpenShift's `core/openshift/store.ts` and Sonar's
+`core/sonar/store.ts` hold what was read and work out the badges from it, the service reads and decides when. OpenShift's
+live session (the list, then a watch of each kind) is `core/openshift/watch-session.ts`. GitHub's pull requests (read
+whole now and then, in between only those updated since) are `core/github/pulls.ts`, read beside its runs.
+
+A tab's rows (which rows it shows, their keys, where the cursor lands) are a plain module beside the tab in `src/tui`,
+tested without a screen, as `tui/providers/shared/run-tree-model.ts` is for the run tree: they name what the screen
+draws, so they stay with the front end. What they show comes from core: a run's attempts and jobs, an event's state.
+Each tree has one (under `tui/providers/`): the run tree's, `github-actions/pulls-model.ts`,
+`openshift/resources-model.ts` and `events-tree.ts`, `snyk/vulnerabilities-model.ts` and `deps-tree.ts`,
+`sonar/issues-model.ts` and `quality-gate-model.ts`, and the cache screen has `tui/components/cache-screen-model.ts`.
+The Menu builds its tabs' rows the same way (`tui/hooks/menu-repository-items.ts`, `menu-branch-items.ts`,
+`menu-provider-items.ts`), and how wide the graph and its columns may be is `tui/graph/column-budget.ts`.
 
 ## Providers
 
@@ -140,14 +171,17 @@ while its view is open) and saving that, its settings read back through its own 
 
 The layers test checks imports. What the code reaches while it runs, without an import:
 
-- **Registered defaults.** A component without a context reads the ports and modules the root registered
-  (`tui/context/ports.ts`, `tui/context/provider-modules.ts`), for a component rendered on its own in a test. The app
-  provides its own; `src/providers.test.tsx` checks an app never reads the registered ones while it goes through the
-  views, the Menu, the cache screen and Debug, with a provider written in the test (the built-in ones are off there).
+- **Registered defaults.** A component without a context reads the ports and modules a test's preload registered
+  (`tests/isolate-home.ts`, through `tui/context/ports.ts` and `tui/context/provider-modules.ts`), for a component
+  rendered on its own. The app registers none: startupProps hands it its own, which it provides.
+  `src/providers.test.tsx` checks an app never reads the registered ones while it goes through the views, the Menu,
+  the cache screen and Debug, with a provider written in the test (the built-in ones are off there).
 - **Process-wide objects.** The debug log (below), the cache registry's default, and small caches (dates, colors).
 - **The runtime.** Core uses the clock and timers every JavaScript runtime has: the fetch lifecycle and the commit
-  details take timers as a port, Snyk's scan queue and `core/abort.ts` use the global ones. The terminal front end
-  uses Bun only for text width (`tui/utils/terminal-text.ts`).
+  details take timers as a port, Snyk's scan queue, OpenShift's watch session and `core/abort.ts` use the global ones. The terminal front end
+  imports no runtime module: it uses Bun only for text width (`tui/utils/terminal-text.ts`) and reads the platform
+  only to compare repository paths (`tui/utils/group-repos.ts`, over `core/paths.ts`). The layers test refuses `Bun`
+  and `process` anywhere else in the front end.
 - **Strings that must agree.** A provider's id (`core/<provider>/id.ts`) names its view, its cache rows and its events'
   source; its settings key is its section in the settings file and its `:hide` name. Each comes from its definition.
 - **Known messages.** A message shows as it is, without a fallback, when it is one a `banners()` group made
@@ -174,7 +208,7 @@ The app's root (`tui/app/app-content.tsx`) builds the state and the controllers 
 
 ## Process-wide objects
 
-The cache registry (`ProviderCacheRegistry`, `adapters/cache/sha-sqlite-cache.ts`) holds the open cache databases, one
+The cache registry (`ProviderCacheRegistry`, `adapters/cache/registry.ts`) holds the open cache databases, one
 per folder, and what belongs to each: the writes an eviction drops, the cache screen's pause, the listeners told about
 a write. `terminalPorts({ cacheRoot, registry })` builds the providers' caches, the cache screen and the Dashboard on
 one folder and one registry; the terminal app uses the process's (`providerCacheRegistry`). `src/ports.test.ts` checks

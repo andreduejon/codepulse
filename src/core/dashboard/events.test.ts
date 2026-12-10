@@ -10,10 +10,13 @@ import {
   type DashboardEvent,
   dashboardFilterWords,
   dashboardRows,
+  eventsInWindow,
   gitEvents,
   isDashboardProblem,
   keepUnchangedRows,
+  markFixed,
   matchesDashboardFilter,
+  mergeEvents,
 } from "./events";
 
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
@@ -96,7 +99,7 @@ describe("events", () => {
         },
       ]),
     ).toEqual([
-      expect.objectContaining({ source: "openshift", status: "pass", text: "build shop-api-12 complete in shop-dev" }),
+      expect.objectContaining({ source: "openshift", status: "pass", text: "shop-api #12 passed in shop-dev" }),
     ]);
     // A cancelled build says so, in the neutral status.
     expect(
@@ -116,7 +119,7 @@ describe("events", () => {
           ],
         },
       ]),
-    ).toEqual([expect.objectContaining({ status: "cancelled", text: "build shop-api-13 cancelled in shop-dev" })]);
+    ).toEqual([expect.objectContaining({ status: "cancelled", text: "shop-api #13 cancelled in shop-dev" })]);
     // One cached as failed before cancelled was a status of its own: its saved object says it was cancelled.
     expect(
       openShiftEvents("/repo/shop", [
@@ -136,7 +139,7 @@ describe("events", () => {
           ],
         },
       ]),
-    ).toEqual([expect.objectContaining({ status: "cancelled", text: "build shop-api-14 cancelled in shop-dev" })]);
+    ).toEqual([expect.objectContaining({ status: "cancelled", text: "shop-api #14 cancelled in shop-dev" })]);
     // A finished build's own end time, also when the build carries no creation time.
     expect(
       openShiftEvents("/repo/shop", [
@@ -163,7 +166,7 @@ describe("events", () => {
       // The build's Git ref is the branch it built.
       expect.objectContaining({
         time: at("2026-03-02T10:25:00Z"),
-        text: "build shop-api-13 failed in shop-dev",
+        text: "shop-api #13 failed in shop-dev",
         branch: "develop",
       }),
     ]);
@@ -229,6 +232,171 @@ describe("Snyk scans as problems", () => {
     // Incomplete, its `?`: zero findings is not a clean result.
     expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 0 }, true))).toBe(true);
     expect(isDashboardProblem(scan({ critical: 0, high: 0, medium: 0, low: 0 }))).toBe(false);
+  });
+});
+
+describe("open problems: a failure a later run of the same thing on its branch passed", () => {
+  const APP = "/repo/shop";
+  const ci = (id: number, runNumber: number, minute: number, conclusion: string | null, overrides = {}) =>
+    githubEvents(APP, [
+      {
+        sha: SHA,
+        runs: [
+          run({
+            id,
+            runNumber,
+            conclusion,
+            status: conclusion === null ? "in_progress" : "completed",
+            headBranch: "main",
+            updatedAt: `2026-03-02T10:${String(minute).padStart(2, "0")}:00Z`,
+            ...overrides,
+          }),
+        ],
+      },
+    ])[0] as DashboardEvent;
+  const NOW = at("2026-03-02T12:00:00Z");
+  const fixedBy = (events: DashboardEvent[]) => markFixed(events, NOW).map(event => event.fixedBy);
+
+  test("a later pass of the same workflow on the same branch fixes it: muted with what fixed it, no problem", () => {
+    const marked = markFixed([ci(1, 812, 10, "failure"), ci(2, 813, 20, "success")], NOW);
+    expect(marked.map(event => event.fixedBy)).toEqual(["#813", undefined]);
+    expect(isDashboardProblem(marked[0] as DashboardEvent)).toBe(false);
+    // Two failures before the pass: both fixed by it. One after it stays open.
+    expect(
+      fixedBy([
+        ci(1, 811, 5, "failure"),
+        ci(2, 812, 10, "failure"),
+        ci(3, 813, 20, "success"),
+        ci(4, 814, 30, "failure"),
+      ]),
+    ).toEqual(["#813", "#813", undefined, undefined]);
+  });
+
+  test("another workflow, another branch, or a pass before it fixes nothing", () => {
+    expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 9, 20, "success", { name: "Deploy" })])).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, "success", { headBranch: "dev" })])).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(fixedBy([ci(1, 812, 20, "failure"), ci(2, 813, 10, "success")])).toEqual([undefined, undefined]);
+  });
+
+  test("two workflows with one name are told apart by their id; a run cached before it, by its name while one has it", () => {
+    const fixed = (runs: GitHubWorkflowRun[]) =>
+      Object.fromEntries(markFixed(githubEvents(APP, [{ sha: SHA, runs }]), NOW).map(e => [e.label, e.fixedBy]));
+    const r = (id: number, runNumber: number, minute: number, conclusion: string, workflowId?: number) =>
+      run({
+        id,
+        runNumber,
+        conclusion,
+        status: "completed",
+        headBranch: "main",
+        updatedAt: `2026-03-02T10:${minute}:00Z`,
+        ...(workflowId === undefined ? {} : { workflowId }),
+      });
+    // A docs workflow named CI as well passes: the tests' failure stays.
+    expect(fixed([r(1, 24, 10, "failure", 100), r(2, 7, 20, "success", 200)])).toEqual({
+      "#24": undefined,
+      "#7": undefined,
+    });
+    expect(fixed([r(1, 24, 10, "failure", 100), r(2, 25, 20, "success", 100)])).toEqual({
+      "#24": "#25",
+      "#25": undefined,
+    });
+    // Cached before codepulse read the id: its name is enough while one workflow has it.
+    expect(fixed([r(1, 24, 10, "failure"), r(2, 25, 20, "success", 100)])).toEqual({ "#24": "#25", "#25": undefined });
+    // With two, which one it was isn't known: it stays open.
+    expect(fixed([r(1, 24, 10, "failure"), r(2, 7, 20, "success", 200), r(3, 25, 30, "success", 100)])).toEqual({
+      "#24": undefined,
+      "#7": undefined,
+      "#25": undefined,
+    });
+    // A workflow named `100`, cached without its id, is not the one whose id is 100.
+    const named100 = (id: number, runNumber: number, minute: number, conclusion: string, workflowId?: number) => ({
+      ...r(id, runNumber, minute, conclusion, workflowId),
+      name: workflowId === undefined ? "100" : "Tests",
+    });
+    expect(fixed([named100(1, 24, 10, "failure"), named100(2, 25, 20, "success", 100)])).toEqual({
+      "#24": undefined,
+      "#25": undefined,
+    });
+  });
+
+  test("a cancelled, queued or running run fixes nothing", () => {
+    expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, "cancelled")])).toEqual([undefined, undefined]);
+    expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, null)])).toEqual([undefined, undefined]);
+    expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, null, { status: "queued" })])).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  test("Jenkins: a later pass of the same job; OpenShift: of the same BuildConfig in the same namespace", () => {
+    const build = (id: string, runNumber: number, minute: number, conclusion: string) =>
+      jenkinsEvents(APP, [
+        {
+          sha: SHA,
+          runs: [
+            {
+              id,
+              name: "main",
+              status: "completed",
+              conclusion,
+              headSha: SHA,
+              runNumber,
+              updatedAt: `2026-03-02T10:${minute}:00Z`,
+              startedAt: null,
+              url: `https://ci.example.com/job/shop/job/main/${runNumber}/`,
+              jobLabel: "main",
+              jobUrl: "https://ci.example.com/job/shop/job/main/",
+              branch: "main",
+            } as unknown as JenkinsRun,
+          ],
+        },
+      ])[0] as DashboardEvent;
+    expect(fixedBy([build("a", 41, 10, "failure"), build("b", 42, 20, "success")])).toEqual(["#42", undefined]);
+  });
+
+  test("Snyk: only a later clean scan, whole and fresh, fixes the findings of one before it", () => {
+    const scan = (sha: string, minute: number, counts: { critical: number; high: number }, partial = false) =>
+      ({
+        ...(snykEvents(
+          APP,
+          [{ sha, scannedAt: `2026-03-02T10:${minute}:00Z`, counts: { ...counts, medium: 0, low: 0 }, partial }],
+          7,
+        )[0] as DashboardEvent),
+        branch: "main",
+      }) as DashboardEvent;
+    const found = scan("a".repeat(40), 10, { critical: 1, high: 0 });
+    const clean = scan("b".repeat(40), 20, { critical: 0, high: 0 });
+    expect(fixedBy([found, clean])).toEqual(["bbbbbbb", undefined]);
+    expect(fixedBy([found, scan("b".repeat(40), 20, { critical: 0, high: 0 }, true)])).toEqual([undefined, undefined]);
+    // An older commit scanned later, clean: it came before the tip on the branch, so the tip's findings stay.
+    const tip = { ...found, depth: 0 };
+    const older = { ...clean, depth: 3 };
+    expect(fixedBy([tip, older])).toEqual([undefined, undefined]);
+    // A newer commit's clean scan fixes an older one's findings, whenever each was scanned.
+    expect(
+      fixedBy([
+        { ...found, depth: 2, time: clean.time + HOUR },
+        { ...clean, depth: 0 },
+      ]),
+    ).toEqual(["bbbbbbb", undefined]);
+    // A run Git didn't place (newer than the read) puts the group in time order: no cycle between the two orders.
+    const newer = { ...clean, id: "newer", time: clean.time + 2 * HOUR };
+    expect(fixedBy([{ ...found, depth: 0 }, { ...clean, depth: 3, time: clean.time + HOUR }, newer])).toEqual([
+      "bbbbbbb",
+      undefined,
+      undefined,
+    ]);
+    // A clean scan past Stale after doesn't say what is known today.
+    expect(markFixed([found, clean], at("2026-03-12T12:00:00Z")).map(event => event.fixedBy)).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 });
 
@@ -444,7 +612,7 @@ describe("dashboardRows", () => {
     ]);
   });
 
-  test("a problem is a failure, a warning or something still running; what passed, was cancelled or is a commit is not", () => {
+  test("a problem is a failure, a warning or something still running; what passed, is queued, was cancelled or is a commit is not", () => {
     const of = (status: DashboardEvent["status"], warning?: boolean) => ({
       ...event("shop", 0),
       status,
@@ -453,8 +621,20 @@ describe("dashboardRows", () => {
     expect(isDashboardProblem(of("fail"))).toBe(true);
     expect(isDashboardProblem(of("running"))).toBe(true);
     expect(isDashboardProblem(of("unknown", true))).toBe(true);
-    for (const status of ["pass", "cancelled", "skipped", "unknown", null] as const)
+    for (const status of ["pass", "queued", "cancelled", "skipped", "unknown", null] as const)
       expect(isDashboardProblem(of(status))).toBe(false);
+  });
+
+  test("a run GitHub hasn't started yet is queued, not running: no problem until it runs", () => {
+    for (const status of ["queued", "waiting", "requested", "pending"]) {
+      const [queued] = githubEvents("/repo/shop", [{ sha: SHA, runs: [run({ status, conclusion: null })] }]);
+      expect(queued).toMatchObject({ status: "queued", text: "CI #812 queued" });
+      expect(queued && isDashboardProblem(queued)).toBe(false);
+    }
+    const [running] = githubEvents("/repo/shop", [
+      { sha: SHA, runs: [run({ status: "in_progress", conclusion: null })] },
+    ]);
+    expect(running).toMatchObject({ status: "running", text: "CI #812 running" });
   });
 });
 
@@ -569,5 +749,92 @@ describe("the Dashboard's filter", () => {
   test("a word doesn't match across two fields", () => {
     // "GitHub" then "feature": not the word "hubfeature".
     expect(matches("hubfeature")).toBe(false);
+  });
+});
+
+describe("mergeEvents", () => {
+  const event = (id: string, time: number, more: Partial<DashboardEvent> = {}): DashboardEvent => ({
+    id,
+    app: "/repo/shop",
+    source: "github",
+    time,
+    status: "fail",
+    text: `run ${id}`,
+    sha: SHA,
+    ...more,
+  });
+
+  test("nothing held, or nothing newer: the read list itself, so nothing after it runs again", () => {
+    const read = [event("a", 2 * HOUR), event("b", HOUR)];
+    expect(mergeEvents(read, [], 0)).toBe(read);
+    expect(mergeEvents(read, [event("a", HOUR)], 0)).toBe(read);
+    expect(mergeEvents(read, [event("a", 2 * HOUR)], 0)).toBe(read);
+    expect(mergeEvents(read, [event("c", HOUR)], 2 * HOUR)).toBe(read);
+  });
+
+  test("the newer copy of an id wins, and the list stays newest first", () => {
+    const read = [event("a", 3 * HOUR), event("b", HOUR)];
+    const merged = mergeEvents(read, [event("b", 4 * HOUR, { status: "pass" }), event("c", 2 * HOUR)], 0);
+    expect(merged.map(e => [e.id, e.status])).toEqual([
+      ["b", "pass"],
+      ["a", "fail"],
+      ["c", "fail"],
+    ]);
+  });
+
+  test("at the same time the provider's copy wins when it changed: its text or its commit", () => {
+    const read = [event("w", HOUR, { text: "BackOff · 3 times" })];
+    expect(mergeEvents(read, [event("w", HOUR, { text: "BackOff · 61 times" })], 0)[0]?.text).toBe(
+      "BackOff · 61 times",
+    );
+  });
+
+  test("a held event without a branch takes its id's on the same commit, else its commit's, and the read depth", () => {
+    const other = "b".repeat(40);
+    const read = [
+      event("run", HOUR, { branch: "feature/pay", depth: 2 }),
+      event("scan", HOUR, { sha: other, branch: "main", depth: 0 }),
+    ];
+    const merged = mergeEvents(read, [event("run", 2 * HOUR), event("new", 3 * HOUR, { sha: other })], 0);
+    const byId = new Map(merged.map(e => [e.id, e]));
+    expect(byId.get("run")).toMatchObject({ branch: "feature/pay", depth: 2 });
+    expect(byId.get("new")).toMatchObject({ branch: "main", depth: 0 });
+    // Its id moved to another commit: the branch it had there is not its own any more.
+    const moved = mergeEvents(read, [event("run", 4 * HOUR, { sha: "c".repeat(40) })], 0);
+    expect(moved.find(e => e.id === "run")?.branch).toBeUndefined();
+  });
+});
+
+describe("eventsInWindow", () => {
+  const event = (id: string, time: number, more: Partial<DashboardEvent> = {}): DashboardEvent => ({
+    id,
+    app: "/repo/shop",
+    source: "github",
+    time,
+    status: "fail",
+    text: `run ${id}`,
+    sha: SHA,
+    ...more,
+  });
+
+  test("all in the window and shown: the read list itself", () => {
+    const read = [event("a", 3 * HOUR), event("b", 2 * HOUR)];
+    expect(eventsInWindow(read, HOUR, 4 * HOUR)).toBe(read);
+    expect(eventsInWindow(read, HOUR, 4 * HOUR, new Set(["github"]))).toBe(read);
+  });
+
+  test("an event older than the window leaves, as does one of a provider not shown", () => {
+    const read = [event("new", 3 * HOUR), event("old", HOUR), event("snyk", 3 * HOUR, { source: "snyk" })];
+    expect(eventsInWindow(read, 2 * HOUR, 4 * HOUR, new Set(["github"])).map(e => e.id)).toEqual(["new"]);
+  });
+
+  test("a stale scan of a branch's tip stays older than the window, one not yet stale or off a tip leaves", () => {
+    const scan = (id: string, more: Partial<DashboardEvent>) => event(id, HOUR, { source: "snyk", ...more });
+    const read = [
+      scan("tip", { onBranchTip: true, staleAt: 2 * HOUR }),
+      scan("fresh", { onBranchTip: true, staleAt: 5 * HOUR }),
+      scan("off", { staleAt: 2 * HOUR }),
+    ];
+    expect(eventsInWindow(read, 3 * HOUR, 4 * HOUR).map(e => e.id)).toEqual(["tip"]);
   });
 });

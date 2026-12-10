@@ -4,8 +4,15 @@ import { cycleProviderCacheLimit, PROVIDER_CACHE_LIMIT_OPTIONS } from "../../../
 import type { SnykSettings } from "../../../core/snyk/service";
 import { SNYK_STALE_DAYS, snykStaleDaysLabel, snykStaleDaysOf } from "../../../core/snyk/stale-scans";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import type { ProviderSetup } from "../module";
-import { NO_TOKENS, TOKEN_SETUP, type TokenChecks, tokenItems } from "../shared/menu-rows";
+import { listSection, type ProviderSetup } from "../module";
+import {
+  listFieldItems,
+  NO_TOKENS,
+  providerHeaderItems,
+  TOKEN_SETUP,
+  type TokenChecks,
+  tokenItems,
+} from "../shared/menu-rows";
 
 export function buildSnykProviderItems(
   cfg: SnykSettings,
@@ -16,7 +23,8 @@ export function buildSnykProviderItems(
   /** The app's tokens: whether this one is set up. */
   tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
-  const update = (next: SnykSettings) => {
+  const update = (changes: Partial<SnykSettings>) => {
+    const next = { ...cfg, ...changes };
     onChange?.(next);
     persist?.(next);
   };
@@ -28,60 +36,40 @@ export function buildSnykProviderItems(
       branches().some(candidate => !candidate.isRemote && candidate.name === branch)
     );
   };
-  const items: SettingItem[] = [
-    { kind: "header", label: "Snyk" },
-    { kind: "toggle", label: "Enabled", get: () => cfg.enabled, set: enabled => update({ ...cfg, enabled }) },
-    { kind: "info", label: "Last scan", get: lastScan },
-  ];
-
+  const items = providerHeaderItems({
+    title: "Snyk",
+    enabled: cfg.enabled,
+    setEnabled: enabled => update({ enabled }),
+    lastLabel: "Last scan",
+    lastValue: lastScan,
+  });
   if (!cfg.enabled) return items;
 
   items.push(
-    ...tokenItems({
-      settings: cfg,
-      fallback: "SNYK_TOKEN",
-      tokens,
-      save: changes => update({ ...cfg, ...changes }),
-    }),
+    ...tokenItems({ settings: cfg, fallback: "SNYK_TOKEN", tokens, save: update }),
     {
       kind: "cycle",
       label: "Cache count",
       options: PROVIDER_CACHE_LIMIT_OPTIONS.map(String),
       get: () => String(cfg.maxCachedScans),
-      set: value => update({ ...cfg, maxCachedScans: cycleProviderCacheLimit(value) }),
+      set: value => update({ maxCachedScans: cycleProviderCacheLimit(value) }),
     },
     {
       kind: "cycle",
       label: "Stale after",
       options: SNYK_STALE_DAYS.map(snykStaleDaysLabel),
       get: () => snykStaleDaysLabel(cfg.staleAfterDays),
-      set: value => update({ ...cfg, staleAfterDays: snykStaleDaysOf(value) }),
+      set: value => update({ staleAfterDays: snykStaleDaysOf(value) }),
     },
-    {
-      kind: "editable",
-      label: "New branch",
+    ...listFieldItems({
+      noun: "branch",
       placeholder: "Enter branch…",
-      get: () => "",
-      set: value => {
-        const branch = value.trim();
-        if (!isValidBranch(branch)) return;
-        update({ ...cfg, autoScanBranches: [...cfg.autoScanBranches, branch] });
-      },
-      valid: () => cfg.autoScanBranches.length > 0,
-      showValidity: false,
+      values: cfg.autoScanBranches,
       isDraftValid: isValidBranch,
-      staySelectedOnSave: true,
-    },
-    ...cfg.autoScanBranches.map((branch, idx) => ({
-      kind: "copyable" as const,
-      label: `Branch #${idx + 1}`,
-      get: () => branch,
-      visualPrefix: "· ",
-      onForget: () =>
-        update({ ...cfg, autoScanBranches: cfg.autoScanBranches.filter((_, branchIdx) => branchIdx !== idx) }),
-    })),
+      onAdd: branch => update({ autoScanBranches: [...cfg.autoScanBranches, branch] }),
+      onRemove: idx => update({ autoScanBranches: cfg.autoScanBranches.filter((_, i) => i !== idx) }),
+    }),
   );
-
   return items;
 }
 
@@ -91,7 +79,7 @@ export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
   needs: "a token and the Snyk CLI",
   sections: [
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
-    { header: "Branches", rows: ["New branch", "Branch #"], optional: true },
+    listSection("Branches", "branch", { optional: true }),
     { header: "Scans", rows: ["Cache count", "Stale after"] },
   ],
   explanations: {

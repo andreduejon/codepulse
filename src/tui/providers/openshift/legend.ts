@@ -1,13 +1,13 @@
 /** OpenShift's marks, explained below its detail tab and beside its events on the Dashboard. */
 import type { StatusCategory } from "../../../core/status";
+import type { LegendItem } from "../../components/detail-legend";
 import type { Theme } from "../../context/theme";
+import { statusColor } from "../../utils/status-color";
 import { statusIcon } from "../../utils/status-icon";
-import type { LegendItem } from "../shared/detail-legend";
-import { statusColor } from "../shared/status";
 import type { EventsRow } from "./events-tree";
 
-/** The row marks, explained below the tree (the namespace badges in the graph carry none). */
-const LABELS = { pass: "ok", running: "in progress", fail: "failing", cancelled: "cancelled" } as const;
+/** The row marks, explained below the tree (the namespace badges in the graph carry none), in the CI tabs' words. */
+const LABELS = { pass: "passed", running: "running", fail: "failed", cancelled: "cancelled" } as const;
 
 /** A resource's status in words, as the legend and its mark's tooltip say it. */
 export const openShiftStatusWord = (category: StatusCategory): string =>
@@ -20,6 +20,12 @@ export const OPENSHIFT_LEGEND: LegendItem[] = (["pass", "running", "fail", "canc
   LABELS[category],
 ]);
 
+/** `?`: a status codepulse doesn't know, as OpenShift wrote it (the tooltip says `unknown`). */
+export const OPENSHIFT_UNKNOWN_LEGEND: LegendItem = [
+  [[statusIcon("unknown"), theme => statusColor(theme, "unknown")]],
+  openShiftStatusWord("unknown"),
+];
+
 /** `!`: OpenShift warned about the resource. Its warnings are in the Events tab. */
 export const OPENSHIFT_WARNING_LEGEND: LegendItem = [[["!", theme => theme.warning]], "warning"];
 
@@ -30,12 +36,13 @@ const EVENTS_COLORS: readonly [level: "failure" | "warning" | "normal", color: (
   ["normal", theme => statusColor(theme, "pass")],
 ];
 
-/** The Events tab's colors, each only when a reason shows it; muted: every event of it is only in the cache. */
-export function eventsLegend(rows: readonly EventsRow[]): LegendItem[] | null {
-  const reasons = rows.filter(row => row.kind === "reason");
-  const items: LegendItem[] = EVENTS_COLORS.filter(([level]) =>
-    reasons.some(row => !row.cached && row.level === level),
-  ).map(([level, color]) => [[["■", color]], level]);
-  if (reasons.some(row => row.cached)) items.push([[["■", theme => theme.foregroundMuted]], "only in the cache"]);
-  return items.length > 0 ? items : null;
-}
+/** The Events tab's colours, all of them whenever it has an event, as the other tabs list every mark. Muted: every
+ * event of it is only in the cache. */
+export const EVENTS_LEGEND: LegendItem[] = [
+  ...EVENTS_COLORS.map(([level, color]): LegendItem => [[["■", color]], level]),
+  [[["■", theme => theme.foregroundMuted]], "only in the cache"],
+];
+
+/** The Events tab's legend: every colour while a reason shows. */
+export const eventsLegend = (rows: readonly EventsRow[]): LegendItem[] | null =>
+  rows.some(row => row.kind === "reason") ? EVENTS_LEGEND : null;

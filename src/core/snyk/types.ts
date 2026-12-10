@@ -122,6 +122,11 @@ export interface SnykScanOptions {
    * SNYK_TOKEN without.
    */
   token?: () => Promise<string>;
+  /**
+   * Variables its tools (the Snyk CLI, the build it runs, Bun) don't get: every provider's token variable, as a build
+   * from the repository has no business with GitHub's or Jenkins' token. Snyk's own is handed on as SNYK_TOKEN.
+   */
+  withheld?: readonly string[];
   signal?: AbortSignal;
   force?: boolean;
   maxCachedScans?: SnykCacheLimit;

@@ -65,8 +65,8 @@
     │                                                                                                                                         └─ ▸ CVE-2023-45857                         new    6.5 ●
     █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                ·······              ·······            · LOW                                                  0
     │ │
-    │ █                         0166f71  feat(i18n): add French                                       ·······              ·······            ▸ NEW  vs parent 3447db9                               1
-    │ │                                                                                                                                       · FIXED  vs parent 3447db9                             0
+    │ █                         0166f71  feat(i18n): add French                                       ·······              ·······            ▸ NEW  against parent 3447db9                          1
+    │ │                                                                                                                                       · FIXED  against parent 3447db9                        0
     │ █─╮                       5245790  Merge branch 'main' into feature/i18n                        ·······              ·······
     │ │ │
     │ █ │                       484821c  feat(i18n): add German                                       ·······              ·······

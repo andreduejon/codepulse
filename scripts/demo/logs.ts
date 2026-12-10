@@ -387,18 +387,30 @@ const ACTIONS: [string, string][] = [
   ["oven-sh/setup-bun@v2", "4bc047ad259df6fc24a6c9b0f9a0cb08cf17fbe5"],
 ];
 
-/** A GitHub Actions job log, from runner setup to cleanup, cut where the job stopped. */
-export function githubJobLog(options: GitHubLogOptions): string {
-  const lines = [
-    ...setUpJob(options.job, options.kind === "deploy" ? [ACTIONS[0]] : ACTIONS),
-    ...checkout(options.repo, options.sha),
-  ];
+/**
+ * A GitHub Actions job log's lines, from runner setup to cleanup, cut where the job stopped. Also where each of its
+ * steps starts (`Set up job`, `Checkout`, …, as the scenario lists them) and where the clean-up after them starts: the
+ * fake server stamps each step's lines with that step's time, as GitHub does.
+ */
+export function githubJobLogLines(options: GitHubLogOptions): {
+  lines: string[];
+  stepStarts: number[];
+  cleanupAt: number;
+} {
+  const lines = [...setUpJob(options.job, options.kind === "deploy" ? [ACTIONS[0]] : ACTIONS)];
+  const stepStarts = [0];
+  /** The next step starts here. */
+  const step = () => stepStarts.push(lines.length);
+  step();
+  lines.push(...checkout(options.repo, options.sha));
   const stopped = options.outcome === "cancelled" || options.outcome === "timed_out" || options.outcome === "running";
   const failed = options.outcome === "failure";
   const end = (code: number) => [`##[error]Process completed with exit code ${code}.`];
   switch (options.kind) {
     case "build": {
+      step();
       lines.push(...install(options.seed));
+      step();
       lines.push(...run("bun run build"));
       lines.push("$ tsc -p tsconfig.json --noEmit && bun build src/index.ts --outdir dist --target bun --minify");
       const random = seeded(`${options.seed}-build`);
@@ -412,7 +424,9 @@ export function githubJobLog(options: GitHubLogOptions): string {
     }
     case "test":
     case "web-test": {
+      step();
       lines.push(...install(options.seed));
+      step();
       lines.push(...run("bun run lint && bun test --coverage"));
       lines.push("$ eslint .", ...(options.lint ?? []), "");
       const files = options.kind === "web-test" ? WEB_TEST_FILES : TEST_FILES;
@@ -428,7 +442,9 @@ export function githubJobLog(options: GitHubLogOptions): string {
       break;
     }
     case "lint": {
+      step();
       lines.push(...install(options.seed));
+      step();
       lines.push(...run("bun run lint && bun run typecheck"));
       lines.push("$ eslint .", ...(options.lint ?? []), "", "$ tsc --noEmit");
       for (const failure of options.failures ?? []) lines.push(...failure.error, `##[error]${failure.annotation}`);
@@ -436,6 +452,7 @@ export function githubJobLog(options: GitHubLogOptions): string {
       break;
     }
     case "deploy": {
+      step();
       lines.push(
         ...run(
           "oc login --token=*** --server=https://api.demo.invalid:6443\noc apply -f deploy/openshift/ -n shop-prod\noc rollout status deployment/shop-api -n shop-prod --timeout=5m",
@@ -464,7 +481,9 @@ export function githubJobLog(options: GitHubLogOptions): string {
       break;
     }
     case "e2e": {
+      step();
       lines.push(...install(options.seed));
+      step();
       lines.push(...run("bunx playwright test --reporter=line"));
       const random = seeded(`${options.seed}-e2e`);
       lines.push("", "Running 64 tests using 2 workers", "");
@@ -484,8 +503,9 @@ export function githubJobLog(options: GitHubLogOptions): string {
       "##[error]The job running on runner GitHub Actions 7 has exceeded the maximum execution time of 60 minutes.",
       "##[error]The operation was canceled.",
     );
+  const cleanupAt = lines.length;
   if (options.outcome !== "running") lines.push(...cleanup(options.repo));
-  return `﻿${lines.join("\n")}\n`;
+  return { lines, stepStarts, cleanupAt };
 }
 
 // ── Jenkins ──────────────────────────────────────────────────────────────────

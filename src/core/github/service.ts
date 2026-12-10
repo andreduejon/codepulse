@@ -1,17 +1,30 @@
+import { abortError } from "../abort";
 import { bannerOrFallback, debugError } from "../banner";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
+import {
+  createAuthFreeze,
+  type LogCachePort,
+  readCachedEntries,
+  refreshProviderWindow,
+  runTokenRequest,
+} from "../polling-service";
 import { failureOf, type ProviderFailure } from "../provider-failure";
 import type { ProviderAppPort, ProviderLifecycle } from "../provider-ports";
 import type { ProviderCacheLimit } from "../provider-settings";
 import { providerError, providerIdle, providerLoading, providerUnavailable } from "../provider-status";
 import { collectRunningSHAs, collectTopSHAs } from "../sha-selection";
 import { jobsSettled } from "../status";
-import { refusingToken, type TokenPort } from "../token";
+import type { TokenPort } from "../token";
 import { GITHUB_BANNER } from "./banner";
 import { buildCommitDataMap, buildGraphBadges, GQL_BATCH_SIZE } from "./commit-data";
 import { type GitHubCacheEntry, isTerminalGitHubRun, mergeGitHubEntry, mergeGitHubRuns } from "./merge";
+import { createPullRequests } from "./pulls";
+
+export { PULLS_CLOCK_SKEW_MS, PULLS_FULL_EVERY_MS, PULLS_OVERLAP_MS } from "./pulls";
+
 import type {
   GitHubAnnotation,
+  GitHubArtifact,
   GitHubCommitData,
   GitHubJob,
   GitHubJobFetchResult,
@@ -32,7 +45,7 @@ export interface GitHubApiPort {
     repo: GitHubRepo,
     token: string,
     shas: string[],
-    opts?: { signal?: AbortSignal; includeJobs?: boolean },
+    opts?: { signal?: AbortSignal },
   ) => Promise<GraphQLFetchResult>;
   fetchRunJobs: (repo: GitHubRepo, token: string, runId: number, signal?: AbortSignal) => Promise<GitHubJobFetchResult>;
   fetchJobAnnotations: (
@@ -42,6 +55,13 @@ export interface GitHubApiPort {
     signal?: AbortSignal,
   ) => Promise<GitHubAnnotation[] | null>;
   fetchJobLog: (repo: GitHubRepo, token: string, jobId: number, signal?: AbortSignal) => Promise<string>;
+  /** The artifacts a run uploaded, and how many it has. */
+  fetchRunArtifacts: (
+    repo: GitHubRepo,
+    token: string,
+    runId: number,
+    signal?: AbortSignal,
+  ) => Promise<{ total: number; artifacts: GitHubArtifact[] }>;
   /** The repository's open pull requests. */
   fetchOpenPullRequests: (
     repo: GitHubRepo,
@@ -67,24 +87,13 @@ export interface GitHubApiPort {
 }
 
 /** The cache: finished runs and their jobs per commit, and job logs. */
-export interface GitHubCachePort {
-  read: (repoPath: string, sha: string) => Promise<GitHubCacheEntry | null>;
-  peekAll: (repoPath: string) => Promise<GitHubCacheEntry[]>;
-  readLog: (repoPath: string, sha: string, key: string) => Promise<string | null>;
-  writeLog: (repoPath: string, sha: string, key: string, log: string) => Promise<void>;
-  mergeMany: <I>(
-    repoPath: string,
-    items: readonly { sha: string; incoming: readonly I[] }[],
-    merge: (sha: string, existing: GitHubCacheEntry | null, incoming: I[]) => GitHubCacheEntry,
-    isCurrent?: () => boolean,
-  ) => Promise<number>;
-}
+export type GitHubCachePort = LogCachePort<GitHubCacheEntry>;
 
 export type GitHubLifecycle = ProviderLifecycle;
 
 /**
  * What the app gives the provider from outside: its API, a cache with a limit, and the token in an environment
- * variable. The terminal app's are in src/providers/github-actions/adapters.ts.
+ * variable. The terminal app's are in src/adapters/github/adapters.ts.
  */
 export interface GitHubAdapters {
   api: GitHubApiPort;
@@ -112,24 +121,6 @@ export interface GitHubServicePorts {
   now?: () => number;
 }
 
-/**
- * The pull requests are read whole (the open ones and those ended lately, two lists) on the first fetch, on a Reload
- * and at least this often; in between a refresh asks only for those updated since the newest one held, one request.
- * The whole read is what notices one that went out of sight without an update (deleted, or the token lost access).
- */
-export const PULLS_FULL_EVERY_MS = 15 * 60_000;
-/**
- * GitHub's update times are to the second, and two can share one: the list of updated ones reaches this far back past
- * the newest held, so one updated in the same second as it is not missed. What it reads again is the same.
- */
-export const PULLS_OVERLAP_MS = 60_000;
-/**
- * How far this machine's clock may be ahead of GitHub's: the list of updated ones reaches at least this far back past
- * the last whole read. Without it a repository whose newest pull request is old (or with none) would list every one
- * updated since, ended long ago included.
- */
-export const PULLS_CLOCK_SKEW_MS = 10 * 60_000;
-
 export function createGitHubService(ports: GitHubServicePorts) {
   const { app } = ports;
   const lifecycle = () => ports.lifecycle();
@@ -152,32 +143,18 @@ export function createGitHubService(ports: GitHubServicePorts) {
     jobsRunVersion.get(run.id) === run.updatedAt ? jobsCache.get(run.id) : undefined;
   /** Commits already asked about: new ones are caught up quietly, a Reload asks again. */
   const queriedSHAs = new Set<string>();
-  /** After a 401: no automatic requests until a Reload. */
-  let authFrozen = false;
-  /** The open pull requests and those merged or closed most recently, each list as last read (kept on a failure). */
-  let pullRequests: GitHubPullRequest[] = [];
-  let closedPullRequests: GitHubPullRequest[] = [];
-  /** Whether a list was read for this repository: the first fetch reads one, refreshes and Reloads read it again. */
-  let pullsRead = false;
-  /**
-   * When both lists were last read whole (null before, and after a list failed), and the newest update held since: a
-   * refresh asks for those updated after the later of the two (each less a margin).
-   */
-  let pullsWholeAt: number | null = null;
-  let pullsNewest = Number.NEGATIVE_INFINITY;
-  const now = () => (ports.now ?? Date.now)();
-  /**
-   * The pull request lists on their way: a newer read stops them (an older answer never overwrites a newer one), and
-   * so does a reset. They run beside the fetch of the runs, outside the lifecycle's own requests.
-   */
-  let pullsRequest: AbortController | null = null;
+  const auth = createAuthFreeze(ports.token, ports.config);
+  /** The repository's pull requests, read beside the runs. */
+  const pulls = createPullRequests({
+    api: ports.api,
+    repo: ports.repo,
+    token: () => ports.token.get(ports.config()),
+    repoPath: app.repoPath,
+    lifecycle,
+    onDataChange: ports.onDataChange,
+    now: ports.now,
+  });
 
-  function rememberAuthError(failure: ProviderFailure | undefined): void {
-    if (failure !== "auth") return;
-    authFrozen = true;
-    // A command's token runs the command again on the Reload that ends the freeze: signed in again since.
-    ports.token.refused(ports.config());
-  }
   /** Why there is no token: its variable missing, or what its command said. */
   const missingToken = () => GITHUB_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
 
@@ -213,9 +190,10 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const batches: string[][] = [];
     for (let i = 0; i < shas.length; i += GQL_BATCH_SIZE) batches.push(shas.slice(i, i + GQL_BATCH_SIZE));
     const results = await Promise.all(
-      // Without the runs' jobs: github.com's schema has no WorkflowRun.jobs (nor GitHub Enterprise Server 3.16 to 3.22),
-      // so asking cost every session a rejected query and a second round trip. A run's jobs come from REST when it opens.
-      batches.map(batch => ports.api.fetchCIDataForSHAs(repo, token, batch, { signal, includeJobs: false })),
+      // Without the runs' jobs: github.com's schema has no WorkflowRun.jobs (nor GitHub Enterprise Server 3.16 to
+      // 3.22), so asking cost every session a rejected query and a second round trip. A run's jobs come from REST when
+      // it opens.
+      batches.map(batch => ports.api.fetchCIDataForSHAs(repo, token, batch, { signal })),
     );
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { firstError: null, failedSHAs: [] };
     const failed = results.find(r => r.error);
@@ -226,13 +204,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
 
     // Merge all batch results (include successful batches even if others errored)
     const allRuns: GitHubWorkflowRun[] = [];
-    for (const result of results) {
-      allRuns.push(...result.data);
-      for (const [runId, jobs] of result.jobs) {
-        const listed = result.data.find(candidate => candidate.id === runId);
-        if (jobs.length > 0 && listed) cacheJobs(listed, jobs);
-      }
-    }
+    for (const result of results) allRuns.push(...result.data);
     const newCommitData = buildCommitDataMap(allRuns);
     for (const sha of shas) {
       if (failedShaSet.has(sha)) continue;
@@ -247,97 +219,6 @@ export function createGitHubService(ports: GitHubServicePorts) {
   }
 
   /**
-   * The open pull requests and the ones merged or closed most recently, read with each fetch of the window. Read whole
-   * (two requests side by side) the first time, on a Reload (`whole`) and every 15 minutes; else only those updated
-   * since the newest held, merged into what is held. A list that fails keeps its last one and only goes to Debug (the
-   * API port says why, once): the runs say what is wrong with the token or the host.
-   */
-  async function fetchPullRequests(signal?: AbortSignal, whole = false): Promise<void> {
-    const epoch = lifecycle().getEpoch();
-    const repoPath = app.repoPath();
-    const repo = ports.repo();
-    const token = await ports.token.get(ports.config());
-    if (!repo || !token || !lifecycle().isCurrent(epoch, repoPath)) return;
-    pullsRequest?.abort();
-    const request = new AbortController();
-    pullsRequest = request;
-    const stop = () => request.abort();
-    signal?.addEventListener("abort", stop, { once: true });
-    const wholeAt = pullsWholeAt;
-    // A clock moved back counts as time gone by too.
-    const updatedOnly = !whole && wholeAt !== null && Math.abs(now() - wholeAt) < PULLS_FULL_EVERY_MS;
-    // Aborted (with the fetch they run beside, by a newer read, by a reset, by the lifecycle's own stop: suspended or
-    // disposed, as its requests are): nothing to say.
-    const read = await lifecycle()
-      .runRequest(async listSignal => {
-        if (updatedOnly) {
-          const from = new Date(Math.max(pullsNewest - PULLS_OVERLAP_MS, wholeAt - PULLS_CLOCK_SKEW_MS)).toISOString();
-          const updated = await ports.api.fetchUpdatedPullRequests(repo, token, from, listSignal).catch(() => null);
-          // More changed than the short list reads: both lists whole, at once.
-          if (!updated || updated.error || updated.complete) return { updated } as const;
-        }
-        const startedAt = now();
-        const [open, closed] = await Promise.all([
-          ports.api.fetchOpenPullRequests(repo, token, listSignal).catch(() => null),
-          ports.api.fetchClosedPullRequests(repo, token, listSignal).catch(() => null),
-        ]);
-        return { open, closed, startedAt } as const;
-      }, request.signal)
-      .catch(() => null);
-    signal?.removeEventListener("abort", stop);
-    if (pullsRequest === request) pullsRequest = null;
-    if (!read || request.signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
-    if ("updated" in read) {
-      const { updated } = read;
-      if (!updated || updated.error) return;
-      mergeUpdatedPullRequests(updated.data);
-    } else {
-      const { open, closed, startedAt } = read;
-      const openRead = !!open && !open.error;
-      const closedRead = !!closed && !closed.error;
-      if (openRead) {
-        pullRequests = open.data;
-        pullsRead = true;
-      }
-      if (closedRead) closedPullRequests = closed.data;
-      // Only both lists read whole make a starting point: else the next refresh reads them whole again.
-      pullsWholeAt = openRead && closedRead ? startedAt : null;
-      pullsNewest = openRead && closedRead ? newestUpdate([...open.data, ...closed.data]) : Number.NEGATIVE_INFINITY;
-    }
-    ports.onDataChange();
-  }
-
-  /** The newest update among these, in milliseconds (-Infinity when none says). */
-  const newestUpdate = (pulls: readonly GitHubPullRequest[]) =>
-    pulls.reduce(
-      (newest, pr) => Math.max(newest, Date.parse(pr.updatedAt) || Number.NEGATIVE_INFINITY),
-      Number.NEGATIVE_INFINITY,
-    );
-
-  /**
-   * Pull requests updated since the last read, into what is held: each replaces the one of its number, in the list of
-   * its state now (an open one merged moves to the ended ones). The ended list keeps what it held until the next whole
-   * read trims it to the Dashboard's window.
-   */
-  function mergeUpdatedPullRequests(listed: readonly GitHubPullRequest[]): void {
-    // One copy of each, the first (the newest); none older than what is held (a late answer of an earlier list).
-    const held = new Map([...pullRequests, ...closedPullRequests].map(pr => [pr.number, pr]));
-    const firsts = new Map<number, GitHubPullRequest>();
-    for (const pr of listed) if (!firsts.has(pr.number)) firsts.set(pr.number, pr);
-    const updated = [...firsts.values()].filter(pr => {
-      const before = held.get(pr.number);
-      return !before || !(Date.parse(pr.updatedAt) < Date.parse(before.updatedAt));
-    });
-    if (updated.length === 0) return;
-    const numbers = new Set(updated.map(pr => pr.number));
-    const nowOpen = updated.filter(pr => pr.state === "open");
-    const nowEnded = updated.filter(pr => pr.state !== "open");
-    pullRequests = [...nowOpen, ...pullRequests.filter(pr => !numbers.has(pr.number))];
-    closedPullRequests = [...nowEnded, ...closedPullRequests.filter(pr => !numbers.has(pr.number))];
-    pullsNewest = Math.max(pullsNewest, newestUpdate(updated));
-  }
-
-  /**
    * Read cached commits from disk (no network). With `everyCached`, also the commits below the fetch depth: the
    * cache limit decides how many commits keep their runs, the fetch depth only how many GitHub is asked about.
    * Those are peeked, not read, so showing them does not count as a use for eviction.
@@ -348,18 +229,19 @@ export function createGitHubService(ports: GitHubServicePorts) {
     epoch: number,
     everyCached = false,
   ): Promise<void> {
-    if (!lifecycle().isCurrent(epoch, repoPath)) return;
-    const disk = ports.cache();
     const pending = shas.filter(sha => !commitDataCache.has(sha));
-    const [read, peeked] = await Promise.all([
-      Promise.all(pending.map(async sha => ({ sha, entry: await disk.read(repoPath, sha) }))),
-      everyCached ? disk.peekAll(repoPath) : Promise.resolve([]),
-    ]);
-    if (!lifecycle().isCurrent(epoch, repoPath)) return;
+    const loaded = await readCachedEntries({
+      cache: ports.cache(),
+      repoPath,
+      shas: pending,
+      everyCached,
+      isCurrent: () => lifecycle().isCurrent(epoch, repoPath),
+    });
+    if (!loaded) return;
     const targets = new Set(pending);
     const entries = [
-      ...read,
-      ...peeked
+      ...loaded.read,
+      ...loaded.peeked
         .map(entry => ({ sha: entry.sha.toLowerCase(), entry }))
         .filter(({ sha }) => !targets.has(sha) && !commitDataCache.has(sha)),
     ];
@@ -416,12 +298,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
   };
 
   const runInitialFetch = async ({ signal, shas, showStatus, retry, epoch }: ProviderFetchArgs) => {
-    if (authFrozen && !retry) return;
-    if (retry) {
-      authFrozen = false;
-      // Reload: a command that gave no token runs again (signed in since).
-      ports.token.retry(ports.config());
-    }
+    if (!auth.beginFetch(retry)) return;
     const allSHAs = shas ?? collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
     const repoPath = app.repoPath();
     await hydrateCachedCandidates(repoPath, allSHAs, epoch, true);
@@ -431,7 +308,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     lifecycle().noteFetchStarted();
     // The pull requests on the first fetch and on a Reload (a refresh reads them again too), beside the runs: they
     // never hold up what the runs say.
-    if (!pullsRead || retry) void fetchPullRequests(signal, true);
+    if (!pulls.read() || retry) void pulls.fetch(signal, true);
     if (unqueried.length === 0) return;
     if (showStatus) app.setStatus(providerLoading());
     try {
@@ -439,7 +316,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
       if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
       for (const sha of unqueried) queriedSHAs.add(sha);
       for (const sha of failedSHAs) queriedSHAs.delete(sha);
-      rememberAuthError(failure);
+      auth.record(failure);
       lifecycle().noteFetchResult(!firstError);
       if (!firstError) app.noteSuccess();
       // An error shows also from a background fetch (like Jenkins): the runs would otherwise look not loaded yet.
@@ -448,7 +325,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     } catch (err) {
       if (signal?.aborted) return;
       const message = bannerOrFallback(err, GITHUB_BANNER.fetchFailed, "GitHub");
-      rememberAuthError(failureOf(err));
+      auth.record(failureOf(err));
       lifecycle().noteFetchResult(false);
       app.setStatus(providerError(message));
       for (const sha of unqueried) queriedSHAs.delete(sha);
@@ -457,12 +334,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
 
   const runRefresh = async ({ signal, retry, epoch }: ProviderFetchArgs) => {
     const repoPath = app.repoPath();
-    if (authFrozen && !retry) return;
-    if (retry) {
-      authFrozen = false;
-      // Reload: a command that gave no token runs again (signed in since).
-      ports.token.retry(ports.config());
-    }
+    if (!auth.beginFetch(retry)) return;
     lifecycle().noteRefreshSettled();
     // The runs still running (its own badges: on the dashboard, the shown view's are none), and the newest commits,
     // where a workflow may have started since (a deploy, a re-run): one query for both.
@@ -471,10 +343,10 @@ export function createGitHubService(ports: GitHubServicePorts) {
     if (shas.length === 0) return;
     try {
       // A Reload reads them whole: what an update since doesn't tell (one deleted, or out of the token's sight) shows.
-      void fetchPullRequests(signal, retry);
+      void pulls.fetch(signal, retry);
       const { firstError, failure } = await fetchForSHAs(shas, signal);
       if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
-      rememberAuthError(failure);
+      auth.record(failure);
       lifecycle().noteFetchResult(!firstError);
       if (!firstError) app.noteSuccess();
       // Like Jenkins: a failed refresh is visible (cached runs stay), not only in Debug.
@@ -493,28 +365,15 @@ export function createGitHubService(ports: GitHubServicePorts) {
     jobsCache.clear();
     jobsRunVersion.clear();
     queriedSHAs.clear();
-    pullsRequest?.abort();
-    pullsRequest = null;
-    pullRequests = [];
-    closedPullRequests = [];
-    pullsRead = false;
-    pullsWholeAt = null;
-    pullsNewest = Number.NEGATIVE_INFINITY;
-    authFrozen = false;
+    pulls.reset();
+    auth.reset();
     ports.onDataChange();
     app.setBadges(new Map());
     app.setStatus(providerIdle());
   };
 
-  // ── What the app asks ───────────────────────────────────────────────────────────────────────────
-
   /** Reload: the graph's window asked again, showing status. */
-  async function refreshWindow(): Promise<void> {
-    if (app.suspended()) return;
-    const window = collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
-    await lifecycle().fetchInitial(undefined, window, true, true);
-    if (app.view() === "github-actions") lifecycle().startAutoRefresh();
-  }
+  const refreshWindow = () => refreshProviderWindow(app, lifecycle(), "github-actions", ports.config().fetchDepth);
 
   /** One commit's runs: from the cache, and with `force` asked of GitHub again. */
   async function fetchCommitDataForSHA(sha: string, force = false): Promise<void> {
@@ -540,7 +399,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     if (!jobs.some(needsAnnotations)) return jobs;
     const repo = ports.repo();
     const token = await ports.token.get(ports.config());
-    if (!repo || !token || authFrozen) return jobs;
+    if (!repo || !token || auth.isFrozen()) return jobs;
     return Promise.all(
       jobs.map(async job => {
         if (!needsAnnotations(job)) return job;
@@ -576,7 +435,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     // Finished GraphQL jobs still show when REST cannot be asked about attempts.
     const fallback = cached && jobsSettled(cached) ? { jobs: cached, error: null } : null;
     // Frozen after a 401: no requests until Reload; say why instead of asking GitHub again.
-    if (authFrozen) return fallback ?? { jobs: [], error: GITHUB_BANNER.tokenExpired };
+    if (auth.isFrozen()) return fallback ?? { jobs: [], error: GITHUB_BANNER.tokenExpired };
 
     const repo = ports.repo();
     const token = await ports.token.get(ports.config());
@@ -589,7 +448,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     if (fetched.error) {
       // An expired token here freezes automatic requests as the runs' own 401 does, and says so.
       if (fetched.failure === "auth") {
-        rememberAuthError(fetched.failure);
+        auth.record(fetched.failure);
         app.setStatus(providerError(GITHUB_BANNER.tokenExpired));
       }
       return fallback ?? fetched;
@@ -605,32 +464,67 @@ export function createGitHubService(ports: GitHubServicePorts) {
     return { jobs, error: null };
   }
 
-  /** A job's log: a finished run's from the cache, else from GitHub (and kept once the run finished). */
+  /** The artifacts a run uploaded, asked of GitHub each time (only a copy asks for them). */
+  function fetchRunArtifacts(
+    runId: number,
+    signal?: AbortSignal,
+  ): Promise<{ total: number; artifacts: GitHubArtifact[] }> {
+    const repo = ports.repo();
+    return runTokenRequest({
+      app,
+      lifecycle: lifecycle(),
+      token: ports.token,
+      config: ports.config,
+      missingError: missingToken,
+      fallback: { total: 0, artifacts: [] },
+      rejectStale: true,
+      signal,
+      run: async (token, reqSignal) => {
+        if (!repo) throw new Error(GITHUB_BANNER.noRemote);
+        return ports.api.fetchRunArtifacts(repo, token, runId, reqSignal);
+      },
+    });
+  }
+
+  /**
+   * A job's log: a finished run's from the cache, else from GitHub (and kept once the run finished). Empty when the
+   * repository or settings change meanwhile, or with `rejectStale` (a copy) rejected as aborted.
+   */
   async function fetchJobLogForJob(
     jobId: number,
     run: { headSha: string; status: string },
     signal?: AbortSignal,
+    rejectStale = false,
   ): Promise<string> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
-    if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+    const stale = () => {
+      if (rejectStale) throw abortError();
+      return "";
+    };
+    if (!lifecycle().isCurrent(epoch, repoPath)) return stale();
     const key = String(jobId);
     const disk = ports.cache();
     if (isTerminalGitHubRun(run)) {
       const diskLog = await disk.readLog(repoPath, run.headSha, key).catch(() => null);
-      if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+      if (!lifecycle().isCurrent(epoch, repoPath)) return stale();
       if (diskLog) return diskLog;
     }
     const repo = ports.repo();
-    const token = await ports.token.get(ports.config());
-    if (!lifecycle().isCurrent(epoch, repoPath)) return "";
-    if (!repo || !token) throw new Error(token ? GITHUB_BANNER.noRemote : missingToken());
-    const log = await refusingToken(
-      ports.token,
-      ports.config(),
-      lifecycle().runRequest(signal => ports.api.fetchJobLog(repo, token, jobId, signal), signal),
-    );
-    if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+    const log = await runTokenRequest({
+      app,
+      lifecycle: lifecycle(),
+      token: ports.token,
+      config: ports.config,
+      missingError: missingToken,
+      fallback: "",
+      rejectStale,
+      signal,
+      run: async (token, reqSignal) => {
+        if (!repo) throw new Error(GITHUB_BANNER.noRemote);
+        return ports.api.fetchJobLog(repo, token, jobId, reqSignal);
+      },
+    });
     if (isTerminalGitHubRun(run) && log && lifecycle().isCurrent(epoch, repoPath))
       await disk.writeLog(repoPath, run.headSha, key, log).catch(() => {});
     return log;
@@ -639,16 +533,9 @@ export function createGitHubService(ports: GitHubServicePorts) {
   return {
     /** A commit's runs, or null before any were read. Not reactive: the adapter makes it so. */
     getCommitData: (sha: string) => commitDataCache.get(sha) ?? null,
-    /** The open pull requests whose branch points at this commit, by number. Not reactive: the adapter makes it so. */
-    pullRequestsAt: (sha: string): GitHubPullRequest[] =>
-      pullRequests.filter(pr => pr.headSha.toLowerCase() === sha.toLowerCase()).sort((a, b) => a.number - b.number),
-    /** The merged or closed ones whose branch pointed at this commit, last ended first. Not reactive. */
-    closedPullRequestsAt: (sha: string): GitHubPullRequest[] =>
-      closedPullRequests
-        .filter(pr => pr.headSha.toLowerCase() === sha.toLowerCase())
-        .sort((a, b) => (b.closedAt ?? "").localeCompare(a.closedAt ?? "")),
-    /** Every pull request it holds, open and recently ended: the Dashboard's events. Not reactive. */
-    heldPullRequests: (): GitHubPullRequest[] => [...pullRequests, ...closedPullRequests],
+    pullRequestsAt: pulls.openAt,
+    closedPullRequestsAt: pulls.closedAt,
+    heldPullRequests: pulls.held,
     /** Every run held for the open repository. Not reactive: the adapter makes it so. */
     heldEntries: () => [...commitDataCache.values()],
     queriedSHAs,
@@ -661,7 +548,6 @@ export function createGitHubService(ports: GitHubServicePorts) {
     fetchCommitDataForSHA,
     fetchJobsForRun,
     fetchJobLogForJob,
+    fetchRunArtifacts,
   };
 }
-
-export type GitHubService = ReturnType<typeof createGitHubService>;

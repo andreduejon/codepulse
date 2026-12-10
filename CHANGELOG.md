@@ -4,6 +4,171 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-10
+
+### Added
+
+- Open problems on the Dashboard: a failure that a later run of the same thing
+  on its branch passed reads muted, with what fixed it (`fixed by #813`), and
+  leaves "problems only". The same thing is a GitHub workflow, a Jenkins job,
+  an OpenShift BuildConfig, a Sonar project or a Snyk scan of the branch. A
+  Snyk scan past **Stale after** reads `out of date`.
+- **Copy run as JSON** (GitHub Actions) and **Copy build as JSON** (Jenkins):
+  a row after an open run's jobs copies the run, its jobs or stages with their
+  steps, annotations and failed tests, and from each failed job's or stage's
+  log where it first went wrong (the first error, 10 lines before it and 19
+  after, as the Logs dialog finds it) and its last 10 lines, at most 40, ready
+  for an issue or a coding agent. GitHub's job log is cut to the failed step,
+  from its heading (`Run …`) to its end, and the script in that heading is
+  never taken for its error. Jenkins's comes from each failed stage's failed
+  step (or unstable one, a test report with failures), with what it ran and
+  why it failed, as Jenkins's Stage View shows it, so a stage in a parallel
+  branch has its own log too (Jenkins gives a step's last 10 KB). Without the
+  Pipeline REST API it is the stage's part of the console. A log with no error
+  gives its last 40 lines. Each log says where its lines come from, whether it
+  was truncated, what its line numbers count from and whether the step's lines
+  were found (`source`, `truncated`, `lineRelativeTo`, `scope`), and its error
+  is the first found in what was read (`firstErrorInExcerpt`, with its place
+  in the lines). Annotations not read are `null`, not none. A finished run or
+  build lists its artifacts, a failed test's evidence first (Playwright's
+  screenshots and error context), at most 50, with links behind the
+  provider's login: a Jenkins build's archived files, a GitHub run's uploaded
+  artifacts (up to 500 read). A failed step is an object in both copies
+  (`step.name`). The row says `fetching…` while it reads, and
+  `✗ not copied` when the copy failed. One log that can't be read is said so
+  in the copy, and a copy that outlives its repository or settings is not
+  copied at all.
+
+### Changed
+
+- OpenShift's legends list every mark, as the other tabs' do: the Events tab
+  always names failure, warning, normal and only in the cache, and the
+  resources tab always names `?` unknown and `!` warning. Moving between
+  commits no longer changes them. GitHub's Actions tab names `?` unknown and
+  `!` warning (a job's warning annotation), and Sonar's Quality tab `·` no
+  quality gate, its ratings simply `A B C D E rating`.
+- A commit with a run underway says `running` in the Last run column while
+  any of its runs or builds runs, though one queued since is newer.
+- The Dashboard's Branch column gives up room below 100 columns (a sixth of
+  the width, at least 12), so at 80 columns more of each event reads.
+- codepulse runs in terminals down to 80 columns and 20 rows, macOS Terminal's
+  80×24 window among them (90 and 30 before). Below 90 columns or 30 rows the
+  layout is basic: the command bar shows only its views until `b` or ▴ at the
+  end of their row opens it whole (`b` or ▾ closes it again), no screen shows
+  the logo, there is no footer, and the guided setup's steps are lower. Below
+  90 columns the graph also leaves out Author and Date, or a provider's two
+  columns, for the commit's subject.
+- The guided setup's lists show their values only, under headers that say
+  what they group (`In your group demo`, `Other repositories`), so nothing in
+  them is cut. The help above the step says what the chosen value is, whole:
+  who uses it, or for Copy from, the repository's group and the providers it
+  has on. A value picked in a list (Enter or a click) goes into the field to
+  be edited, and Enter takes it then. Copy from, which takes only what its
+  list has, still takes it at once.
+- A list longer than its place says which way there is more (`↓  more`,
+  `↑↓ more`, `↑  more`), as the guided setup's lists did: at the left of the
+  footer in the dialogs (Help before its version), of the version's row on
+  the project selector and the cache screen, on a line of its own under
+  Debug's list, and above the legend in the side panels when their tab
+  scrolls.
+- One vocabulary across providers: OpenShift's builds and deployments passed,
+  running or failed (`shop-api #44 passed in shop-dev`), every provider says a
+  server `refused the token`, and one without a server reads
+  `No server configured`. Count chips carry their marks (`✗2 ●1`), Sonar's
+  legend lists every mark, Help's
+  colours are the Menu's, and the Menu says `just now`, `Graph colour` and
+  `against parent`.
+- A refresh after a file changed reads only the working tree's status, not the
+  history again. The Dashboard keeps its Git reads until the repository
+  changes, a repository without stashes starts no `git stash` process, and
+  startup runs its Git checks side by side.
+- Less work in the background: a provider's fetch no longer wakes the Git
+  view's rows, Snyk reads nothing while it is off, Jenkins sorts the
+  builds it saves in one pass, and an open Dashboard sorts its events again
+  every five minutes instead of every minute. The graph draws each run of one
+  colour as one piece of text.
+- Scrolling with j and k costs about a fifth of what it did: the graph and the
+  Dashboard mount their rows a block at a time, and the footer's hints and the
+  tab bars stay as they are while the cursor moves.
+- Less work and memory: OpenShift builds its commits once per burst of watch
+  events (a rollout), not once per event. An app shown again lets go of the
+  graph it was left with once its own is back, and the graph keeps 512 rows'
+  drawings instead of 1,024 (6 MB less on a wide graph). Snyk's graph reads
+  only each cached scan's counts, not the scan (up to 4 MB each), and a
+  commit's whole scan when its tab opens.
+- Ages move on at their tier's tick: a minute age each minute, an age in
+  hours or days every five minutes, a date each day, so an idle screen wakes
+  less often.
+
+### Fixed
+
+- A Snyk scan's tools (the Snyk CLI and the build it runs, Bun, and npm or
+  pnpm asked for the registry's overrides) no longer get the other providers'
+  tokens: every provider's token variable, as the repository's settings name
+  it, is left out of their environment, and `SNYK_TOKEN` always (only snyk
+  gets Snyk's token). A build from the repository had no business with
+  GitHub's or Jenkins' token.
+- On the Dashboard, a pass fixes only a failure of the same workflow (by its
+  id, not its name: two workflows can share one) whose commit came before its
+  own on the branch, so an older commit's run that ends later (a slow run, a
+  run again) leaves the tip's failure open.
+- The Details dialog shows its rows at 80×20, and its key hints fit beside
+  `↓  more`, the least needed left out. It never gets shorter as the terminal
+  gets taller. In a short terminal a tab's notice shows its title only, and
+  the cursor's row stays in view when the list gets lower. A run opened on its
+  failed job or stage scrolls to it, so the footer's `enter view log` is for a
+  row you see. Debug fits at 80 columns.
+- An open Dashboard lets an out-of-date Snyk scan go once it is older than the
+  window, unless its commit is a branch's tip. `out of date` keeps its warning
+  colour on a muted row.
+- OpenShift builds nothing after its live session stops, and the cache finds
+  a repository opened through a link by where the link points now.
+- The cache screen cuts a long path in its middle with `…`, not `...`, wide
+  characters counted as the terminal draws them.
+- A GitHub run read at a later attempt opens its jobs and attempts under the
+  run's page, not under the attempt's (`/attempts/2/job/…`).
+- A link with no browser to open it (over SSH, a machine without a desktop) is
+  copied instead, and the message box says so with the address. It used to do
+  nothing.
+- An error nothing caught goes to Debug, and its details to `errors.log` in
+  the cache folder (its newest 100 KB, tokens hidden), so it is still there
+  after codepulse ends. Before, only OpenTUI's console showed it.
+- An open Dashboard drops what grows older than its window, and its day labels
+  follow the clock past midnight.
+- A queued GitHub run reads queued, not running, and is no problem until it
+  runs. Sonar's queued scans too.
+- A repository switched back to keeps its graph on screen and refreshes
+  quietly, instead of going blank while it reads again.
+- A local branch named `origin/x` stays local.
+- OpenShift lists builds that name the commit only in an annotation beside the
+  labelled ones.
+- A selected text that scrolls (the graph's subject, a file, a branch, a
+  package, a Menu value) ends in … while it rests, as any cut text does.
+- j/k on the Dashboard keeps the provider tab beside it and shows the next
+  event in it, instead of building the tab again for every event.
+- Snyk's section in Help ends with a spacer as the others do, and a provider's
+  Enabled explains itself in the Menu.
+- The guided setup's refusals name what the field asks for, and an address
+  with a trailing slash is found as already listed.
+- The cache screen showed while the terminal was too small. The screen saying
+  so now covers it, and the cache screen is back as it was once the terminal is
+  larger.
+
+### Refactored
+
+- Slimmer: the providers' shared code written once (the OpenShift and Jenkins
+  clients among them), table-driven tests and one UI test harness. The app is
+  3.7% shorter and the tests 8.7%, and the suite runs in 29 s instead of 38.
+  Running from source no longer loads Babel when its transform is cached
+  (about 100 MB less memory). The binary is unchanged.
+- Its architecture, rated 9.4 by three reviewers: what a tab shows (its rows,
+  their keys, where the cursor lands) is a plain module beside every tree tab
+  and the Menu's, tested without a screen. What OpenShift, Sonar and GitHub's
+  pull requests hold is a store or module of its own. The front end's folders
+  keep an order, and no provider imports another's code, both checked by the
+  layers test. The guided setup and the graph are in smaller parts, and the
+  graph's widths have one owner. Nothing it does changed.
+
 ## [0.24.0] - 2026-12-09
 
 ### Added

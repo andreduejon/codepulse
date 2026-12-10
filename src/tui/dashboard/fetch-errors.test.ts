@@ -14,12 +14,12 @@ test("several failing providers share one box, a line each", () => {
     dashboardFetchMessage([
       { source: "GitHub", message: "GitHub fetch failed." },
       { source: "Jenkins", message: "Jenkins request timed out." },
-      { source: "OpenShift", message: "OpenShift inventory failed." },
+      { source: "OpenShift", message: "OpenShift fetch failed." },
     ]),
   ).toEqual({
     kind: "error",
     title: "Errors from GitHub, Jenkins and OpenShift",
-    message: "GitHub fetch failed.\nJenkins request timed out.\nOpenShift inventory failed.",
+    message: "GitHub fetch failed.\nJenkins request timed out.\nOpenShift fetch failed.",
   });
   expect(
     dashboardFetchMessage([

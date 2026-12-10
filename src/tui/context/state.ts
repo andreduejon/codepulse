@@ -23,8 +23,8 @@ import {
 import { type MergePreview, type MergePreviewSpan, mergePreviewSpan as spanOf } from "../graph/merge-preview";
 import { MAX_GRAPH_COLUMNS } from "../graph/viewport";
 import type { MenuTab } from "../hooks/menu-items-types";
-import { createProviderRegistry } from "../providers/provider";
 import { defaultPorts } from "./ports";
+import { createProviderRegistry } from "./provider-registry";
 
 export type {
   DetailActions,
@@ -96,6 +96,16 @@ export interface AppActions extends Omit<CoreAppActions, "detailFor"> {
 
 const AppStateContext = createContext<{ state: AppState; actions: AppActions }>();
 
+const setMapEntry =
+  <K, V>(setter: (fn: (prev: Map<K, V>) => Map<K, V>) => void) =>
+  (key: K, value: V) =>
+    setter(prev => new Map(prev).set(key, value));
+
+/** A view's badges when it has none, shared: read only. */
+const NO_BADGES: ReadonlyMap<string, GraphBadge> = new Map();
+/** A view's status when it has none, shared: read only. */
+const IDLE: ProviderStatus = Object.freeze(providerIdle());
+
 export function createAppState(
   initialMaxCount: number = DEFAULT_MAX_COUNT,
   initialAutoRefreshInterval?: number,
@@ -118,7 +128,6 @@ export function createAppState(
   // ── Navigation & selection ────────────────────────────────────────
   const [cursorIndex, setCursorIndex] = createSignal(0);
   const [scrollTargetIndex, setScrollTargetIndex] = createSignal(0);
-  const [pendingScrollHash, setPendingScrollHash] = createSignal<string | null>(null);
   const [commitDetail, setCommitDetail] = createSignal<CommitDetail | null>(null);
   const [searchQuery, setSearchQuery] = createSignal("");
   const [viewingBranch, setViewingBranch] = createSignal<string | null>(null);
@@ -134,41 +143,31 @@ export function createAppState(
   // ── Path filtering ────────────────────────────────────────────────────
   const [pathFilter, setPathFilter] = createSignal<string | null>(null);
   const [pathMatchSet, setPathMatchSet] = createSignal<Set<string> | null>(null);
-
   // ── Ancestry highlighting ─────────────────────────────────────────────
   const [ancestrySet, setAncestrySet] = createSignal<Set<string> | null>(null);
 
-  // ── Detail panel ──────────────────────────────────────────────────
   /**
    * The details' cursor, tab and focus, one set per view that has details: the graph's (Git and the provider views)
    * and the Dashboard's. Moving between them leaves each where it was. `state.detailFocused()` and the others read the
    * shown view's; `detailFor` reaches one by name.
    */
   const makeDetailSlot = (initialTab: DetailTab) => {
-    const [focused, setFocused] = createSignal(false);
-    const [cursorIndex, setCursorIndex] = createSignal(-1);
-    const [cursorAction, setCursorAction] = createSignal<string | null>(null);
-    const [activeTab, setActiveTab] = createSignal<DetailTab>(initialTab);
-    const [cursorShortcut, setCursorShortcut] = createSignal<{ key: string; desc: string } | null>(null);
-    const moveCursor = (delta: number, itemCount: number) => {
-      if (itemCount === 0) return;
-      setCursorIndex(clampCursor(cursorIndex(), delta, itemCount));
-    };
+    const [detailFocused, setDetailFocused] = createSignal(false);
+    const [detailCursorIndex, setDetailCursorIndex] = createSignal(-1);
+    const [detailCursorAction, setDetailCursorAction] = createSignal<string | null>(null);
+    const [detailActiveTab, setDetailActiveTab] = createSignal<DetailTab>(initialTab);
+    const [detailCursorShortcut, setDetailCursorShortcut] = createSignal<CursorShortcut>(null);
     return {
-      state: {
-        detailFocused: focused,
-        detailCursorIndex: cursorIndex,
-        detailCursorAction: cursorAction,
-        detailActiveTab: activeTab,
-        detailCursorShortcut: cursorShortcut,
-      },
+      state: { detailFocused, detailCursorIndex, detailCursorAction, detailActiveTab, detailCursorShortcut },
       actions: {
-        setDetailFocused: (value: boolean) => setFocused(value),
-        setDetailCursorIndex: (value: number) => setCursorIndex(value),
-        moveDetailCursor: moveCursor,
-        setDetailCursorAction: (value: string | null) => setCursorAction(value),
-        setDetailActiveTab: (value: DetailTab) => setActiveTab(value),
-        setDetailCursorShortcut: (value: { key: string; desc: string } | null) => setCursorShortcut(value),
+        setDetailFocused,
+        setDetailCursorIndex,
+        moveDetailCursor: (delta: number, itemCount: number) => {
+          if (itemCount > 0) setDetailCursorIndex(clampCursor(detailCursorIndex(), delta, itemCount));
+        },
+        setDetailCursorAction,
+        setDetailActiveTab,
+        setDetailCursorShortcut,
       },
     };
   };
@@ -217,8 +216,10 @@ export function createAppState(
     new Map(),
   );
   const [providerStatusMap, setProviderStatusMap] = createSignal<Map<ProviderView, ProviderStatus>>(new Map());
-  const graphBadges = createMemo(() => providerGraphBadges().get(activeProviderView()) ?? new Map());
-  const providerStatus = createMemo(() => providerStatusMap().get(activeProviderView()) ?? providerIdle());
+  // A view without badges or a status reads the same empty map and idle status each time: a new one would wake every
+  // row and the footer of the Git view whenever another provider writes its own.
+  const graphBadges = createMemo(() => providerGraphBadges().get(activeProviderView()) ?? NO_BADGES);
+  const providerStatus = createMemo(() => providerStatusMap().get(activeProviderView()) ?? IDLE);
   const [providerLastSuccessfulRefresh, setProviderLastSuccessfulRefreshMap] = createSignal<Map<ProviderView, Date>>(
     new Map(),
   );
@@ -230,24 +231,16 @@ export function createAppState(
     const query = searchQuery();
     return query ? parseSearchQuery(query) : null;
   });
-
-  // ── Unified highlight system ──────────────────────────────────────
-  // Priority: ancestry > path > search. Only one mode active at a time
-  // (mutual exclusion enforced by the keyboard handler / command dispatch).
-
   const highlightMode = createMemo(() => highlightModeOf(ancestrySet(), pathMatchSet(), searchQuery()));
-  // After graphRows, maxGraphColumns, graphLaneLimit and the previews (a memo runs at once: AGENTS.md rule 1).
-  // An equal span keeps its object: new rows (a page, a refresh) redraw no line for it.
+  // Must follow graphRows, maxGraphColumns, graphLaneLimit, and previews (AGENTS.md rule 1).
   const mergePreviewSpan = createMemo(
     () => spanOf(graphRows(), hoveredMergePreview() ?? mergePreview(), maxGraphColumns(), graphLaneLimit()),
     null,
     { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
 
-  // The last search set, returned again while its matches stay the same: pages and refreshes bring new rows, and an
-  // equal set must not make the dimming and navigation that read it run again. (AGENTS.md rule 3: a mutable ref.)
+  // Mutable ref preserves identical search match Set identity across graph refreshes (AGENTS.md rule 3).
   let prevSearchSet: Set<string> | null = null;
-
   const highlightSet = createMemo((): Set<string> | null => {
     const aSet = ancestrySet();
     if (aSet) return aSet;
@@ -264,19 +257,8 @@ export function createAppState(
     return matches;
   });
 
-  // ── Selection memos (always use full graphRows) ───────────────────
-  const selectedCommit = createMemo(() => {
-    const rows = graphRows();
-    const idx = cursorIndex();
-    return idx >= 0 && idx < rows.length ? rows[idx].commit : null;
-  });
-
-  const selectedRow = createMemo(() => {
-    const rows = graphRows();
-    const idx = cursorIndex();
-    return idx >= 0 && idx < rows.length ? rows[idx] : null;
-  });
-
+  const selectedRow = createMemo(() => graphRows()[cursorIndex()] ?? null);
+  const selectedCommit = createMemo(() => selectedRow()?.commit ?? null);
   const moveCursor = (delta: number) => {
     const newIndex = clampCursor(cursorIndex(), delta, graphRows().length);
     setCursorIndex(newIndex);
@@ -309,7 +291,6 @@ export function createAppState(
     detailFocused: () => shownDetail().state.detailFocused(),
     detailCursorIndex: () => shownDetail().state.detailCursorIndex(),
     scrollTargetIndex,
-    pendingScrollHash,
     lastFetchTime,
     fetching,
     fetchingHistory,
@@ -334,8 +315,8 @@ export function createAppState(
     activeProviderView,
     graphBadges,
     providerStatus,
-    providerStatusFor: view => providerStatusMap().get(view) ?? providerIdle(),
-    graphBadgesFor: view => providerGraphBadges().get(view) ?? new Map(),
+    providerStatusFor: view => providerStatusMap().get(view) ?? IDLE,
+    graphBadgesFor: view => providerGraphBadges().get(view) ?? NO_BADGES,
     providerLastSuccessfulRefresh,
     providers,
   };
@@ -344,7 +325,6 @@ export function createAppState(
     setCursorIndex,
     moveCursor,
     setScrollTargetIndex,
-    setPendingScrollHash,
     setCommitDetail,
     setLoading,
     setShowAllBranches,
@@ -387,27 +367,9 @@ export function createAppState(
     setPathFilter,
     setPathMatchSet,
     setActiveProviderView,
-    setGraphBadges: (view, map) => {
-      setProviderGraphBadges(prev => {
-        const next = new Map(prev);
-        next.set(view, map);
-        return next;
-      });
-    },
-    setProviderStatus: (view, status) => {
-      setProviderStatusMap(prev => {
-        const next = new Map(prev);
-        next.set(view, status);
-        return next;
-      });
-    },
-    setProviderLastSuccessfulRefresh: (view, time) => {
-      setProviderLastSuccessfulRefreshMap(prev => {
-        const next = new Map(prev);
-        next.set(view, time);
-        return next;
-      });
-    },
+    setGraphBadges: setMapEntry(setProviderGraphBadges),
+    setProviderStatus: setMapEntry(setProviderStatusMap),
+    setProviderLastSuccessfulRefresh: setMapEntry(setProviderLastSuccessfulRefreshMap),
     clearProviderState: () => {
       setProviderGraphBadges(new Map());
       setProviderStatusMap(new Map());

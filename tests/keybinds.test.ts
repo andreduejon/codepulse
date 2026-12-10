@@ -41,6 +41,12 @@ describe("help reference", () => {
     }
   });
 
+  test("each provider's section ends in a spacer, so the next one stands apart", () => {
+    for (const module of BUILT_IN_MODULES) {
+      if (module.help?.length) expect(module.help.at(-1)).toEqual({ kind: "spacer" });
+    }
+  });
+
   test("help text stays short: no semicolons or long dashes", () => {
     const texts = [KEYBINDS.general, KEYBINDS.commands, PROVIDER_HELP]
       .flat()

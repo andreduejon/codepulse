@@ -9,12 +9,15 @@ import {
   extractCandidateShas,
   extractHeadShas,
   extractSha,
+  fetchJenkinsArtifacts,
   fetchJenkinsConsoleLog,
   fetchJenkinsDataForSHAs,
+  fetchJenkinsFailedStep,
   fetchJenkinsGraphDataForSHAs,
   fetchJenkinsRunJobs,
   fetchJenkinsRunsForBuilds,
   jenkinsApiUrl,
+  jenkinsHtmlLogText,
   mapStatus,
   normalizeJenkinsJobUrl,
   resolveJenkinsJobs,
@@ -216,6 +219,17 @@ describe("buildJenkinsGraphBadges", () => {
     const runs = [makeRun("sha1", "1"), { ...makeRun("sha1", "2"), conclusion: "failure" }];
     const map = buildJenkinsGraphBadges(runs);
     expect(map.get("sha1")?.badge).toBe("fail");
+  });
+  test("a build underway outweighs the latest: running while one runs, though one queued since is newer", () => {
+    const map = buildJenkinsGraphBadges([
+      { ...makeRun("sha1", "1", "2026-01-01T01:00:00Z"), status: "running", conclusion: null },
+      { ...makeRun("sha1", "2", "2026-01-01T02:00:00Z"), status: "queued", conclusion: null },
+      makeRun("sha1", "3", "2026-01-01T03:00:00Z"),
+      { ...makeRun("sha2", "4", "2026-01-01T01:00:00Z"), status: "queued", conclusion: null },
+      makeRun("sha2", "5", "2026-01-01T02:00:00Z"),
+    ]);
+    expect(map.get("sha1")?.latestStatus).toBe("running");
+    expect(map.get("sha2")?.latestStatus).toBe("queued");
   });
   test("running badge when in progress, no failures", () => {
     const run = { ...makeRun("sha1", "1"), status: "running", conclusion: null };
@@ -1001,7 +1015,7 @@ describe("resolveJenkinsJobs", () => {
 });
 
 describe("fetchJenkinsGraphDataForSHAs auth", () => {
-  test("maps HTTP 401 to token expired", async () => {
+  test("maps HTTP 401 to the token refused", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (async () => new Response("nope", { status: 401 })) as unknown as typeof fetch;
     try {
@@ -1011,7 +1025,7 @@ describe("fetchJenkinsGraphDataForSHAs auth", () => {
         "token",
         ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
       );
-      expect(result.error).toBe(JENKINS_BANNER.tokenExpired);
+      expect(result.error).toBe(JENKINS_BANNER.authFailed);
       expect(result.data).toEqual([]);
     } finally {
       globalThis.fetch = originalFetch;
@@ -1130,7 +1144,7 @@ describe("fetchJenkinsConsoleLog failures", () => {
     const originalFetch = globalThis.fetch;
     try {
       globalThis.fetch = (async () => new Response("nope", { status: 401 })) as unknown as typeof fetch;
-      await expect(fetchJenkinsConsoleLog(run, "user", "token")).rejects.toThrow(JENKINS_BANNER.tokenExpired);
+      await expect(fetchJenkinsConsoleLog(run, "user", "token")).rejects.toThrow(JENKINS_BANNER.authFailed);
       globalThis.fetch = (async () => new Response("boom", { status: 500 })) as unknown as typeof fetch;
       await expect(fetchJenkinsConsoleLog(run, "user", "token")).rejects.toThrow(JENKINS_BANNER.logFailed);
       globalThis.fetch = (async () => new Response("", { status: 200 })) as unknown as typeof fetch;
@@ -1341,4 +1355,169 @@ test("a job's last build as a probe compares it: finished by its number, never b
   // A listing without the field says nothing: the job is read.
   expect(settledNumber(undefined)).toBeNull();
   expect(settledNumber({})).toBeNull();
+});
+
+describe("fetchJenkinsFailedStep", () => {
+  const run: JenkinsRun = {
+    id: "1",
+    name: "develop",
+    status: "completed",
+    conclusion: "failure",
+    headSha: "a".repeat(40),
+    runNumber: 601,
+    startedAt: null,
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    url: "https://jenkins.example.com/job/app/job/develop/601/",
+    jobLabel: "app",
+    jobUrl: "https://jenkins.example.com/job/app/job/develop",
+  };
+  const STAGE = {
+    id: "42",
+    stageFlowNodes: [
+      // Listed out of order: the step that failed first is the one read.
+      { id: "57", name: "Error signal", status: "FAILED", startTimeMillis: 3000, error: { message: "later" } },
+      {
+        id: "50",
+        name: "Shell Script",
+        status: "FAILED",
+        parameterDescription: "npm run lint",
+        startTimeMillis: 2000,
+        error: { message: "script returned exit code 1", type: "hudson.AbortException" },
+        _links: { log: { href: "/job/app/job/develop/601/execution/node/50/wfapi/log" } },
+      },
+      { id: "45", name: "Shell Script", status: "SUCCESS", startTimeMillis: 1000, _links: { log: { href: "…" } } },
+    ],
+  };
+  const LOG = {
+    nodeId: "50",
+    nodeStatus: "FAILED",
+    length: 10240,
+    hasMore: true,
+    // Cut at 10 KB: it starts within a line, which is left out.
+    text: 'ning on agent-linux-02\r\n<span class="timestamp">+ npm run lint</span>\r\n/src/a.ts\r\n  3:1  error  &#39;x&#39; is defined &amp; never used  no-unused-vars\r\n<a href="/x">1 problem</a>\r\n',
+  };
+
+  test("the stage's first failed step: what it ran, why it failed, and its log as plain text", async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      return Response.json(url.endsWith("/execution/node/42/wfapi/describe") ? STAGE : LOG);
+    }) as typeof fetch;
+    try {
+      expect(await fetchJenkinsFailedStep(run, "42", "user", "token")).toEqual({
+        name: "Shell Script",
+        command: "npm run lint",
+        error: "script returned exit code 1",
+        log: "+ npm run lint\n/src/a.ts\n  3:1  error  'x' is defined & never used  no-unused-vars\n1 problem\n",
+        cut: true,
+      });
+      expect(calls).toEqual([
+        "https://jenkins.example.com/job/app/job/develop/601/execution/node/42/wfapi/describe",
+        "https://jenkins.example.com/job/app/job/develop/601/execution/node/50/wfapi/log",
+      ]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("none without the Pipeline REST API or a failed step; a refused token still says so", async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () => new Response("Not found", { status: 404 })) as unknown as typeof fetch;
+      expect(await fetchJenkinsFailedStep(run, "42", "user", "token")).toBeNull();
+      globalThis.fetch = (async () =>
+        Response.json({ stageFlowNodes: [{ id: "45", status: "SUCCESS" }] })) as unknown as typeof fetch;
+      expect(await fetchJenkinsFailedStep(run, "42", "user", "token")).toBeNull();
+      globalThis.fetch = (async () => new Response("nope", { status: 401 })) as unknown as typeof fetch;
+      await expect(fetchJenkinsFailedStep(run, "42", "user", "token")).rejects.toThrow(JENKINS_BANNER.authFailed);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("a failed step without a log is named all the same, with an empty log", async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return Response.json({
+        stageFlowNodes: [{ id: "57", name: "Error signal", status: "FAILED", error: { message: "boom" } }],
+      });
+    }) as typeof fetch;
+    try {
+      expect(await fetchJenkinsFailedStep(run, "42", "user", "token")).toEqual({
+        name: "Error signal",
+        command: null,
+        error: "boom",
+        log: "",
+        cut: false,
+      });
+      expect(calls).toHaveLength(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("with no failed step, the first unstable one: a test report with failures marks its step so", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) =>
+      String(input).endsWith("/wfapi/describe")
+        ? Response.json({
+            stageFlowNodes: [
+              { id: "61", name: "Archive JUnit", status: "UNSTABLE", startTimeMillis: 2000 },
+              { id: "60", name: "Shell Script", status: "SUCCESS", startTimeMillis: 1000 },
+            ],
+          })
+        : Response.json({ text: "" })) as typeof fetch;
+    try {
+      expect((await fetchJenkinsFailedStep(run, "42", "user", "token"))?.name).toBe("Archive JUnit");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test("the Pipeline REST API's HTML log reads as text: tags left out, entities read, unknown ones kept", () => {
+  expect(jenkinsHtmlLogText('<b>a</b> &lt;b&gt; &quot;c&quot; &#x41;&#66; &unknown; <a href="x">link</a>')).toBe(
+    'a <b> "c" AB &unknown; link',
+  );
+  // Past the last character (U+10FFFF): left as written, not a thrown RangeError.
+  expect(jenkinsHtmlLogText("&#1114112; &#x110000; &#128512;")).toBe("&#1114112; &#x110000; 😀");
+});
+
+test("a build's archived files, each with its URL on the build, its path's parts encoded", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    calls.push(decodeURIComponent(String(input)));
+    return Response.json({
+      artifacts: [{ relativePath: "test-results/cart #2/error-context.md" }, { relativePath: "" }, {}],
+    });
+  }) as typeof fetch;
+  const run: JenkinsRun = {
+    id: "1",
+    name: "main",
+    status: "completed",
+    conclusion: "failure",
+    headSha: "a".repeat(40),
+    runNumber: 41,
+    startedAt: null,
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    url: "https://jenkins.example.com/job/shop/job/main/41/",
+    jobLabel: "shop",
+    jobUrl: "https://jenkins.example.com/job/shop/job/main",
+  };
+  try {
+    expect(await fetchJenkinsArtifacts(run, "user", "token")).toEqual([
+      {
+        path: "test-results/cart #2/error-context.md",
+        url: "https://jenkins.example.com/job/shop/job/main/41/artifact/test-results/cart%20%232/error-context.md",
+      },
+    ]);
+    expect(calls).toEqual(["https://jenkins.example.com/job/shop/job/main/41/api/json?tree=artifacts[relativePath]"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

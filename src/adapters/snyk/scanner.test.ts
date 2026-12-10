@@ -18,6 +18,7 @@ import {
   type SnykCommandResult,
   type SnykCommandRunner,
   scanSnykCommit,
+  toolEnvironment,
 } from "./scanner";
 
 const SHA = "a".repeat(40);
@@ -174,6 +175,7 @@ writeFileSync(process.env.FAKE_SNYK_CAPTURE, [
   "detached=" + (git("symbolic-ref", "-q", "HEAD").exitCode !== 0),
   "marker=" + git("show", "HEAD:marker.txt").stdout.toString().trim(),
   "token=" + process.env.SNYK_TOKEN,
+  "github=" + process.env.CODEPULSE_TEST_GITHUB_TOKEN,
   "args=" + process.argv.slice(2).join(" "),
 ].join("\\n"));
 console.log(JSON.stringify({vulnerabilities:[{id:"SNYK-INTEGRATION",severity:"high",packageName:"dep",version:"1.0.0"}]}));
@@ -183,6 +185,7 @@ process.exit(1);
 
     const originalPath = process.env.PATH;
     const originalToken = process.env.CODEPULSE_TEST_SNYK_TOKEN;
+    const originalGithub = process.env.CODEPULSE_TEST_GITHUB_TOKEN;
     const originalCapture = process.env.FAKE_SNYK_CAPTURE;
     const originalBun = process.env.FAKE_SNYK_BUN;
     const originalEntry = process.env.FAKE_SNYK_ENTRY;
@@ -192,14 +195,22 @@ process.exit(1);
       process.env.FAKE_SNYK_BUN = fixtureEnv.FAKE_SNYK_BUN;
       process.env.FAKE_SNYK_ENTRY = fixtureEnv.FAKE_SNYK_ENTRY;
       process.env.CODEPULSE_TEST_SNYK_TOKEN = "custom-token-value";
+      // Another provider's token: the scan's tools never see it.
+      process.env.CODEPULSE_TEST_GITHUB_TOKEN = "github-token-value";
       process.env.FAKE_SNYK_CAPTURE = capturePath;
       result = await scanSnykCommit(
-        { repoPath, sha: targetSha, token: async () => process.env.CODEPULSE_TEST_SNYK_TOKEN ?? "" },
+        {
+          repoPath,
+          sha: targetSha,
+          token: async () => process.env.CODEPULSE_TEST_SNYK_TOKEN ?? "",
+          withheld: ["codepulse_test_github_token", "CODEPULSE_TEST_SNYK_TOKEN"],
+        },
         { cacheRoot },
       );
     } finally {
       restoreEnv("PATH", originalPath);
       restoreEnv("CODEPULSE_TEST_SNYK_TOKEN", originalToken);
+      restoreEnv("CODEPULSE_TEST_GITHUB_TOKEN", originalGithub);
       restoreEnv("FAKE_SNYK_CAPTURE", originalCapture);
       restoreEnv("FAKE_SNYK_BUN", originalBun);
       restoreEnv("FAKE_SNYK_ENTRY", originalEntry);
@@ -212,6 +223,7 @@ process.exit(1);
       "detached=true",
       "marker=target commit",
       "token=custom-token-value",
+      "github=undefined",
       "args=test --json --all-projects --dev",
     ]);
     expect(await new SnykCache({ root: cacheRoot }).read(repoPath, targetSha)).toEqual(result);
@@ -502,17 +514,23 @@ process.exit(1);
     });
     f.output.graph.stdout = dependencyGraph("pnpm", "package.json");
     const views: string[] = [];
+    const environments: (Record<string, string | undefined> | undefined)[] = [];
     const runner: SnykCommandRunner = async (command, options) => {
       if (command[0] !== "pnpm") return f.runner(command, options);
+      environments.push(options.env);
       // It runs: the lookups use it.
       if (command[1] === "--version") return { stdout: "10.0.0\n", exitCode: 0 };
       views.push(command.join(" "));
       return { stdout: JSON.stringify(["0.9.0", "1.0.0"]), exitCode: 0 };
     };
+    // Snyk's default variable, inherited while Snyk reads its token from another: pnpm doesn't get it either.
+    const inherited = process.env.SNYK_TOKEN;
+    process.env.SNYK_TOKEN = "inherited-value";
     const result = await scanSnykCommit(
-      { repoPath: f.repoPath, sha: SHA },
+      // A provider's token (HOME stands for one here: it is set on every machine) stays from pnpm too.
+      { repoPath: f.repoPath, sha: SHA, withheld: ["HOME"] },
       { cacheRoot: f.cacheRoot, runCommand: runner, which: name => (name === "pnpm" ? "/bin/pnpm" : null) },
-    );
+    ).finally(() => restoreEnv("SNYK_TOKEN", inherited));
     // dep is a direct dependency: the project's own ^1.0.0 already resolves to 1.0.0.
     expect(result.dependencyProjects[0].graphs[0].packages[1]).toEqual({
       id: "dep@1.0.0",
@@ -522,6 +540,13 @@ process.exit(1);
       removable: true,
     });
     expect(views).toEqual(["pnpm view dep versions --json"]);
+    // pnpm runs in the repository's folder, which can read an environment variable into a request: no token in it.
+    expect(environments.length).toBeGreaterThan(0);
+    for (const env of environments) {
+      expect(env).toBeDefined();
+      expect(env?.HOME).toBeUndefined();
+      expect(env?.SNYK_TOKEN).toBeUndefined();
+    }
   });
 
   test("reads npm overrides from package.json and asks the registry whether they could go", async () => {
@@ -1395,6 +1420,16 @@ test("direct dependency scopes come from package.json, falling back to Snyk's fl
   } finally {
     await removeFolder(root);
   }
+});
+
+test("a scan's tools run without each provider's token variable, in any letter case, and with everything else", () => {
+  const env = { PATH: "/bin", GITHUB_TOKEN: "a", Jenkins_Token: "b", NPM_TOKEN: "c", HOME: "/home/me" };
+  expect(toolEnvironment(env, ["GITHUB_TOKEN", "JENKINS_TOKEN"])).toEqual({
+    PATH: "/bin",
+    NPM_TOKEN: "c",
+    HOME: "/home/me",
+  });
+  expect(toolEnvironment(env, [])).toEqual(env);
 });
 
 describe("isSnykAuthFailure", () => {

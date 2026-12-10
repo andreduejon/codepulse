@@ -1,8 +1,8 @@
-import { MouseButton, type MouseEvent } from "@opentui/core";
-import { createSignal, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { bannerParts } from "../../core/banner";
 import { useT } from "../hooks/use-t";
 import { TITLE_SEP } from "./dialogs/title-utils";
+import MarkButton from "./mark-button";
 
 export type UIMessageKind = "error" | "warning" | "info";
 
@@ -35,7 +35,6 @@ interface MessageBoxProps {
 
 export default function MessageBox(props: Readonly<MessageBoxProps>) {
   const t = useT();
-  const [closeHovered, setCloseHovered] = createSignal(false);
   const borderColor = () => (props.kind === "error" ? t().error : props.kind === "warning" ? t().warning : t().info);
   const backgroundColor = () =>
     props.variant === "dialog"
@@ -69,25 +68,7 @@ export default function MessageBox(props: Readonly<MessageBoxProps>) {
           {props.source ? <span style={{ fg: t().foregroundMuted }}>{`${TITLE_SEP}${props.source}`}</span> : null}
         </text>
         <Show when={props.onDismiss}>
-          {dismiss => (
-            // biome-ignore lint/a11y/noStaticElementInteractions: TUI banners also close with `:clear`.
-            // biome-ignore lint/a11y/useKeyWithMouseEvents: `:clear` provides the keyboard equivalent.
-            <box
-              flexShrink={0}
-              onMouseOver={() => setCloseHovered(true)}
-              onMouseOut={() => setCloseHovered(false)}
-              onMouseDown={(event: MouseEvent) => {
-                if (props.mouseEnabled === false || event.button !== MouseButton.LEFT) return;
-                event.preventDefault();
-                event.stopPropagation();
-                dismiss()();
-              }}
-            >
-              <text selectable={false} wrapMode="none" fg={closeHovered() ? t().foreground : t().foregroundMuted}>
-                {"  ✕"}
-              </text>
-            </box>
-          )}
+          {dismiss => <MarkButton mark="✕" mouseEnabled={() => props.mouseEnabled} onClick={() => dismiss()()} />}
         </Show>
       </box>
       <For each={parts().detail}>

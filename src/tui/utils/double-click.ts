@@ -7,7 +7,7 @@ export const DOUBLE_CLICK_MS = 400;
  * Tells a double click from single ones: each click names what it is on (a row's commit), and is a double click when
  * the one before was on the same thing within DOUBLE_CLICK_MS. A double click uses both clicks, so a third starts over.
  */
-export function doubleClicks(now: () => number = monotonicNow): (target: unknown) => boolean {
+export function doubleClicks(now: () => number = () => monotonicNow()): (target: unknown) => boolean {
   let last: { target: unknown; at: number } | null = null;
   return target => {
     const at = now();

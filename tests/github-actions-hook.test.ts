@@ -30,24 +30,22 @@ test("runs are read without their jobs (github.com has none in GraphQL), and a r
       if (url === "https://api.github.com/graphql") {
         const { query } = JSON.parse(String(init?.body));
         queries.push(query);
-        // As github.com answers a query for the runs' jobs: it has none.
-        if (query.includes("jobs(")) {
+        if (query.includes("jobs("))
           return Response.json({ errors: Array.from({ length: 10 }, () => ({ message: schemaError })) });
-        }
-        const index = query.includes(shas[0]) ? 0 : 1;
+        const i = query.includes(shas[0]) ? 0 : 1;
         return Response.json({
           data: {
             repository: {
               c0: {
-                oid: shas[index],
+                oid: shas[i],
                 checkSuites: {
                   nodes: [
                     {
                       status: "COMPLETED",
                       conclusion: "SUCCESS",
                       workflowRun: {
-                        databaseId: index + 1,
-                        runNumber: index + 1,
+                        databaseId: i + 1,
+                        runNumber: i + 1,
                         event: "push",
                         createdAt: "2026-01-01T00:00:00Z",
                         updatedAt: "2026-01-01T00:01:00Z",
@@ -61,15 +59,11 @@ test("runs are read without their jobs (github.com has none in GraphQL), and a r
           },
         });
       }
-      if (url === "https://api.github.com/repos/owner/repo/actions/runs/1/jobs?per_page=100&filter=all") {
+      if (url === "https://api.github.com/repos/owner/repo/actions/runs/1/jobs?per_page=100&filter=all")
         return Response.json({
           jobs: [{ id: 10, name: "build", status: "completed", conclusion: "success", steps: [] }],
         });
-      }
-      // The open and the recently closed pull requests, read beside the runs: none here. Unanswered, the closed ones'
-      // read failed into the debug events, which a slow runner (Windows ARM64) reached before the check below.
-      if (url === "https://api.github.com/repos/owner/repo/pulls?state=open&per_page=100") return Response.json([]);
-      if (url.startsWith("https://api.github.com/repos/owner/repo/pulls?state=closed&")) return Response.json([]);
+      if (url.startsWith("https://api.github.com/repos/owner/repo/pulls?")) return Response.json([]);
       throw new Error(`Unexpected network request: ${url}`);
     }) as typeof fetch;
     const { ci, state } = createRoot(rootDispose => {
@@ -86,18 +80,16 @@ test("runs are read without their jobs (github.com has none in GraphQL), and a r
       return { ci, state };
     });
     expect(ci.isAvailable()).toBe(true);
-    // One query per fetch, never one rejected and sent again.
-    await ci.fetchCommitDataForSHA(shas[0], true);
-    expect(queries).toHaveLength(1);
-    expect(queries[0]).toContain(shas[0]);
-    await ci.fetchCommitDataForSHA(shas[1], true);
-    expect(queries).toHaveLength(2);
-    expect(queries[1]).toContain(shas[1]);
-    expect(queries.some(query => query.includes("jobs("))).toBe(false);
-    for (const [index, sha] of shas.entries()) {
+    for (const [i, sha] of shas.entries()) {
+      await ci.fetchCommitDataForSHA(sha, true);
+      expect(queries).toHaveLength(i + 1);
+      expect(queries[i]).toContain(sha);
+    }
+    expect(queries.some(q => q.includes("jobs("))).toBe(false);
+    for (const [i, sha] of shas.entries()) {
       expect(ci.getCommitData(sha)?.runs).toHaveLength(1);
       expect(ci.getCommitData(sha)?.runs[0]).toMatchObject({
-        id: index + 1,
+        id: i + 1,
         headSha: sha,
         name: "CI",
         status: "completed",
@@ -111,14 +103,15 @@ test("runs are read without their jobs (github.com has none in GraphQL), and a r
       jobs: [expect.objectContaining({ id: 10, name: "build", status: "completed", conclusion: "success" })],
       error: null,
     });
-    expect(urls.filter(url => !url.includes("/pulls?"))).toEqual([
-      ...Array(2).fill("https://api.github.com/graphql"),
+    expect(urls.filter(u => !u.includes("/pulls?"))).toEqual([
+      "https://api.github.com/graphql",
+      "https://api.github.com/graphql",
       "https://api.github.com/repos/owner/repo/actions/runs/1/jobs?per_page=100&filter=all",
     ]);
     const events = getDebugEvents();
-    expect(events.filter(event => event.status === "info")).toEqual([]);
-    expect(events.filter(event => event.source === "error" || event.status === "error")).toEqual([]);
-    expect(events.some(event => event.message.includes(schemaError))).toBe(false);
+    expect(events.filter(e => e.status === "info")).toEqual([]);
+    expect(events.filter(e => e.source === "error" || e.status === "error")).toEqual([]);
+    expect(events.some(e => e.message.includes(schemaError))).toBe(false);
   } finally {
     dispose?.();
     globalThis.fetch = originalFetch;

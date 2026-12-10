@@ -4,9 +4,9 @@ import { jenkinsProvider } from "../../../core/jenkins/definition";
 import { jenkinsEvents } from "../../../core/jenkins/events";
 import { JENKINS_ID } from "../../../core/jenkins/id";
 import type { JenkinsFailedTest, JenkinsJob, JenkinsRun } from "../../../core/jenkins/types";
+import { runMark } from "../../components/detail-legend";
 import { providerModule } from "../module";
 import { ciGraphColumns } from "../shared/ci-columns";
-import { runMark } from "../shared/detail-legend";
 import { type JenkinsDetailSource, jenkinsDetail } from "./detail-entry";
 import { JENKINS_HELP } from "./help";
 import { JENKINS_LEGEND } from "./legend";
@@ -28,6 +28,10 @@ export const jenkinsModule = providerModule({
       get status() {
         return state.providerStatusFor(jenkinsProvider.id);
       },
+      // For a copy: one that outlives its repository or settings is not copied with an empty log.
+      readConsole: (run, signal) => jenkins.fetchRunLog(run, signal, true),
+      readFailedStep: jenkins.fetchFailedStep,
+      readArtifacts: jenkins.fetchArtifacts,
       onOpenBuild: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) =>
         onOpenJobLog(jenkinsBuildLogTarget(jenkins, run, pipeline, entry)),
       onOpenTestFailure: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) =>

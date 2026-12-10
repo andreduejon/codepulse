@@ -1,21 +1,12 @@
-export const OPENSHIFT_SERVER_URL_MAX_LENGTH = 2048;
-export const OPENSHIFT_TEXT_MAX_LENGTH = 255;
+import { HTTPS_URL_MAX_LENGTH, isValidHttpsUrl, PROVIDER_TEXT_MAX_LENGTH } from "../provider-settings";
+
+export const OPENSHIFT_SERVER_URL_MAX_LENGTH = HTTPS_URL_MAX_LENGTH;
+export const OPENSHIFT_TEXT_MAX_LENGTH = PROVIDER_TEXT_MAX_LENGTH;
 export const OPENSHIFT_NAMESPACE_MAX_LENGTH = 63;
 
 const OPENSHIFT_NAMESPACE = /^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$/;
 
-export function isValidOpenShiftServerUrl(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed || trimmed.length > OPENSHIFT_SERVER_URL_MAX_LENGTH) return false;
-  try {
-    const url = new URL(trimmed);
-    return (
-      url.protocol === "https:" && url.hostname.length > 0 && !url.username && !url.password && !url.search && !url.hash
-    );
-  } catch {
-    return false;
-  }
-}
+export const isValidOpenShiftServerUrl = isValidHttpsUrl;
 
 export function isValidOpenShiftNamespace(value: string): boolean {
   const trimmed = value.trim();

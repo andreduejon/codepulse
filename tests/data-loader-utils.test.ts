@@ -108,6 +108,15 @@ describe("isStaleResult", () => {
   test("returns true for empty lists", () => {
     expect(isStaleResult([], [])).toBe(true);
   });
+
+  test("returns false when the same refs come in another order, a ref is renamed or changes its type", () => {
+    const main = { name: "main", type: "branch" as const, isCurrent: false };
+    const tag = { name: "v1", type: "tag" as const, isCurrent: false };
+    const a = [makeCommit("a", [], [main, tag])];
+    expect(isStaleResult(a, [makeCommit("a", [], [tag, main])])).toBe(false);
+    expect(isStaleResult(a, [makeCommit("a", [], [{ ...main, name: "dev" }, tag])])).toBe(false);
+    expect(isStaleResult(a, [makeCommit("a", [], [{ ...main, type: "remote" }, tag])])).toBe(false);
+  });
 });
 
 describe("findCurrentHeadHash", () => {

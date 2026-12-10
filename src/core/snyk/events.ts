@@ -33,6 +33,8 @@ export function snykEvents(app: string, scans: readonly SnykScanSummary[], stale
         text: ["scan", counted, ...bySeverity.map(([severity, count]) => `${count} ${severity}`)].join(" · "),
         counts: scan.counts,
         partial: scan.partial === true,
+        // The branch's scans: a later clean one, whole and fresh, fixes the findings of one before it.
+        subject: "scan",
         // Findings below high, or projects it could not scan: not a failure, but a problem all the same.
         ...(status === "unknown" ? { warning: true } : {}),
         ...(staleAfterDays === undefined ? {} : { staleAt: snykStaleAt(time, staleAfterDays) }),

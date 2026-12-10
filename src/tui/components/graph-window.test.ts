@@ -7,7 +7,8 @@ import type { Commit } from "../../core/git/types";
 import { testRender } from "../../testing/render";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
-import GraphView, { graphRowHeight } from "./graph";
+import GraphView from "./graph";
+import { graphRowHeight } from "./graph-line";
 
 const hash = (name: string) => name.padStart(40, "0");
 

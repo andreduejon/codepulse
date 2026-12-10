@@ -1,6 +1,6 @@
 /** GitHub's runs per commit: the details' data and the graph's badges. */
 import type { GraphBadge } from "../provider-model";
-import { categorize } from "../status";
+import { categorize, underway } from "../status";
 import type { GitHubCommitData, GitHubWorkflowRun } from "./types";
 
 /**
@@ -12,13 +12,12 @@ import type { GitHubCommitData, GitHubWorkflowRun } from "./types";
  */
 export function mapRunToBadge(status: string, conclusion: string | null): GraphBadge["badge"] {
   const cat = categorize(status, conclusion);
+  if (underway(cat)) return "running";
   switch (cat) {
     case "pass":
       return "pass";
     case "fail":
       return "fail";
-    case "running":
-      return "running";
     default:
       return "unknown";
   }
@@ -31,7 +30,8 @@ export function mapRunToBadge(status: string, conclusion: string | null): GraphB
  *   fail > running > pass > unknown
  *
  * Counts are the raw number of runs in each category.
- * `latestRunAt` / `latestStatus` refer to the most-recently-updated run.
+ * `latestRunAt` refers to the most-recently-updated run, `latestStatus` to it too unless a run is underway: then
+ * `running` while any runs (one queued since is updated later, but the commit's work goes on), else `queued`.
  */
 export function aggregateRunsToGraphBadge(sha: string, runs: GitHubWorkflowRun[]): GraphBadge {
   let passCount = 0;
@@ -73,9 +73,14 @@ export function aggregateRunsToGraphBadge(sha: string, runs: GitHubWorkflowRun[]
     badge = "pass";
   }
 
-  const latestStatus: GraphBadge["latestStatus"] = latestRun
-    ? mapRunToBadge(latestRun.status, latestRun.conclusion)
-    : "unknown";
+  const categories = runs.map(run => categorize(run.status, run.conclusion));
+  const latestStatus: GraphBadge["latestStatus"] = !latestRun
+    ? "unknown"
+    : categories.includes("running")
+      ? "running"
+      : categories.includes("queued")
+        ? "queued"
+        : mapRunToBadge(latestRun.status, latestRun.conclusion);
 
   return {
     sha,

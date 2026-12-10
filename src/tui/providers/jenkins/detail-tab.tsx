@@ -1,4 +1,11 @@
-import { createMemo, createSignal } from "solid-js";
+import { createMemo } from "solid-js";
+import type { ProviderTreeJob, ProviderTreeRun } from "../../../core/ci/run-tree";
+import {
+  jenkinsBuildJson,
+  type ReadArtifacts,
+  type ReadConsole,
+  type ReadFailedStep,
+} from "../../../core/jenkins/run-json";
 import type {
   JenkinsCommitData,
   JenkinsFailedTest,
@@ -7,35 +14,29 @@ import type {
   JenkinsRun,
   JenkinsTreeRow,
 } from "../../../core/jenkins/types";
-import type { DetailMemory } from "../../components/detail-memory";
-import type { DetailNavRef } from "../../components/detail-types";
 import { BUSY } from "../../utils/busy-text";
-import type { RowShortcut } from "../shared/open-row";
-import { ProviderRunTree, type ProviderTreeJob, type ProviderTreeRun } from "../shared/provider-run-tree";
+import { type DetailTabNavProps, useCommitReload } from "../shared/detail-tree";
+import { ProviderRunTree } from "../shared/provider-run-tree";
 import { jenkinsTestsJob } from "./tests";
 
-export interface JenkinsDetailTabProps {
-  mouseEnabled?: boolean;
-  onMouseFocus?: () => void;
+export interface JenkinsDetailTabProps extends DetailTabNavProps {
   sha: string;
   getCommitData: (sha: string) => JenkinsCommitData | null;
   fetchJobsForRun: (run: JenkinsRun, signal?: AbortSignal) => Promise<JenkinsJobFetchResult>;
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   unavailableReason?: string | null;
   loading?: boolean;
-  /** Keeps open runs and loaded jobs while the tab is not shown (another tab, the other layout). */
-  memory?: DetailMemory;
-  navRef?: DetailNavRef;
-  detailCursorIndex: () => number;
-  detailFocused: () => boolean;
-  setDetailCursorAction: (action: string | null) => void;
-  setDetailCursorIndex: (idx: number) => void;
-  setDetailCursorShortcut?: (shortcut: RowShortcut | null) => void;
   /**
    * Enter on a stage (or the Console row of a build without stages): the build in the log viewer at that entry. Entry 0
    * is the whole build (its summary, then the console), stage `i` is entry `i + 1`; ←/→ move between them.
    */
   onOpenBuild?: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) => void;
+  /** A build's console, read for `Copy build as JSON` (its failed stage's end). Without it a build has no copy row. */
+  readConsole?: ReadConsole;
+  /** A failed stage's failed step and its own log, read first for the copy: a stage in a parallel branch has one too. */
+  readFailedStep?: ReadFailedStep;
+  /** The files a build archived, listed in the copy. */
+  readArtifacts?: ReadArtifacts;
   /** Enter on a failed test: its error and stack in the log viewer, ←/→ to the other failed tests. */
   onOpenTestFailure?: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) => void;
   /** The build the tab is shown for (the dashboard's event), and its mark's color. */
@@ -71,7 +72,12 @@ function buildRows(pipeline: JenkinsJob, buildUrl: string): ProviderTreeJob<Jenk
 
 export function JenkinsDetailTab(props: Readonly<JenkinsDetailTabProps>) {
   const data = () => props.getCommitData(props.sha);
-  const [reloadBusy, setReloadBusy] = createSignal(false);
+  const { busy, reload } = useCommitReload({
+    sha: () => props.sha,
+    fetchCommitData: props.fetchCommitData,
+    loading: () => props.loading,
+    unavailable: () => props.unavailableReason,
+  });
 
   const runs = createMemo<ProviderTreeRun<JenkinsRun>[]>(() =>
     (data()?.runs ?? []).map(run => ({
@@ -80,7 +86,6 @@ export function JenkinsDetailTab(props: Readonly<JenkinsDetailTabProps>) {
       status: run.status,
       conclusion: run.conclusion,
       runNumber: run.runNumber,
-      startedAt: run.startedAt,
       updatedAt: run.updatedAt,
       url: run.url,
       raw: run,
@@ -121,22 +126,35 @@ export function JenkinsDetailTab(props: Readonly<JenkinsDetailTabProps>) {
       // A finished build whose test report could not be read asks again on Reload.
       jobsFinal={jobs => jobs.every(job => job.raw.kind !== "log" || job.raw.pipeline.tests !== undefined)}
       noteAction="view failure"
+      copyRun={
+        props.readConsole
+          ? {
+              label: "Copy build as JSON",
+              json: (run, jobs, signal) => {
+                const row = jobs.find(job => job.raw.kind === "log")?.raw;
+                const pipeline = row?.kind === "log" ? row.pipeline : null;
+                return jenkinsBuildJson(
+                  run.raw,
+                  pipeline,
+                  {
+                    readConsole: props.readConsole as ReadConsole,
+                    readFailedStep: props.readFailedStep,
+                    readArtifacts: props.readArtifacts,
+                  },
+                  signal,
+                );
+              },
+            }
+          : undefined
+      }
       noteMarks={false}
       summaryLabel="total builds"
       jobsLoadingText={BUSY.fetchingStages}
       reloadBusyText={BUSY.fetchingBuilds}
       noJobsText=""
-      onReloadCommit={async () => {
-        if (reloadBusy() || props.unavailableReason) return;
-        setReloadBusy(true);
-        try {
-          await props.fetchCommitData?.(props.sha, true);
-        } finally {
-          setReloadBusy(false);
-        }
-      }}
+      onReloadCommit={reload}
       reloadLabel={data() ? "Reload commit" : "Load commit"}
-      reloadBusy={reloadBusy() || !!props.loading}
+      reloadBusy={busy()}
       reloadEnabled={!props.unavailableReason}
       showSummary={!!data()}
     />

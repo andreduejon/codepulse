@@ -3,13 +3,13 @@ import { banners } from "../banner";
 import { missingTokenText, type TokenSettings } from "../token";
 
 export const OPENSHIFT_BANNER = banners({
-  noServer: "OpenShift unavailable. Server URL not configured.",
+  noServer: "OpenShift unavailable. No server configured.",
   noNamespaces: "OpenShift unavailable. No namespaces configured.",
   missingToken: (settings: TokenSettings, failure?: string | null) => missingTokenText("OpenShift", settings, failure),
-  tokenExpired: "OpenShift token expired. Live data unavailable. Reload to retry.",
+  tokenExpired: "OpenShift refused the token. Live data unavailable. Reload to retry.",
   unavailable: "OpenShift unavailable.",
-  inventoryFailed: "OpenShift inventory failed.",
-  inventoryPartial: "OpenShift inventory partially failed.",
+  inventoryFailed: "OpenShift fetch failed.",
+  inventoryPartial: "OpenShift fetch partially failed.",
   invalidNamespace: "OpenShift namespace invalid.",
   timeout: "OpenShift request timed out.",
   eventsDenied: (namespaces: readonly string[]) =>

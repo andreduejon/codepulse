@@ -65,10 +65,14 @@
 | `src/tui` | the terminal front end: Solid and OpenTUI | core, tui |
 | root: `src/*.ts`, `src/cli` | `main.tsx`, `ports.ts`: builds the adapters and hands them to the front end | everything |
 
-`src/layers.test.ts` checks every import against this table, and the linter refuses the same by folder name. What core
+`src/layers.test.ts` checks every import against this table, and the linter refuses the same by folder name. Inside `src/tui` the
+folders keep an order too (helpers, graph, context, hooks, the providers' common files, components, providers/shared, a
+provider, app): a module imports what runs only from its own level or a lower one. What core
 needs from outside (Git, requests, the app's state, the time) comes in through its ports, so it runs in a plain test;
 a Solid hook in `src/tui` adapts a core service (`core/git/data-service.ts` and `tui/hooks/use-data-loader.ts`). New
-logic that doesn't draw goes in `src/core`; a new way to reach the outside is a port in core and an adapter in
+logic that doesn't draw goes in `src/core`. A tab's rows (which rows, their keys, where the cursor lands) are a plain
+module beside the tab in `src/tui`, tested without a screen (`tui/providers/shared/run-tree-model.ts`). A new way to
+reach the outside is a port in core and an adapter in
 `src/adapters`, built in `src/ports.ts`. A new provider is its own files in each layer (a definition in core, its
 adapters, its terminal module), listed once in `src/providers.ts`; no other file needs to name it.
 
@@ -114,7 +118,7 @@ fails now and then, often only at the release. It waits for what it expects, wit
 - `bun run test` runs the files four at a time, each in a process of its own (`--parallel=4`), and the demo's plays
   three at a time (`test.concurrent`, `--max-concurrency=3`). A test never relies on another file having run before
   it, and no test file imports another (its tests would run again). The Solid transform is kept on disk
-  (`tests/solid-cache.ts`), so each process doesn't transform the app again.
+  (`scripts/solid-cache.ts`), so each process doesn't transform the app again.
 - Before a release's pull requests the flake hunt runs the suite five times on Windows ARM64 on its feature branch
   (`.github/workflows/flake-hunt.yml`, [docs/RELEASING.md](docs/RELEASING.md)); a test it lists is fixed there, not
   re-run.

@@ -18,7 +18,7 @@ import {
   RS,
   resolveRenamePath,
 } from "../src/core/git/log";
-import { computeFileWidths } from "../src/tui/components/detail-types";
+import { computeFileWidths } from "../src/tui/utils/file-tree";
 
 /** Assert a value is not null/undefined and narrow its type. */
 function assertNotNull<T>(value: T, label = "value"): asserts value is NonNullable<T> {
@@ -83,6 +83,20 @@ describe("repo.ts parsing", () => {
     // refs/remotes/ prefix is also remote regardless of remoteNames
     const refs3 = parseRefs("refs/remotes/origin/main", new Set());
     expect(refs3[0].type).toBe("remote");
+  });
+
+  test("parseRefs — full decorations: a local branch named origin/x stays local beside a remote called origin", () => {
+    expect(
+      parseRefs(
+        "HEAD -> refs/heads/origin/topic, tag: refs/tags/v1, refs/remotes/origin/main, refs/heads/main",
+        new Set(["origin"]),
+      ),
+    ).toEqual([
+      { name: "origin/topic", type: "branch", isCurrent: true },
+      { name: "v1", type: "tag", isCurrent: false },
+      { name: "origin/main", type: "remote", isCurrent: false },
+      { name: "main", type: "branch", isCurrent: false },
+    ]);
   });
 
   test("parseRefs — local branch with slash", () => {

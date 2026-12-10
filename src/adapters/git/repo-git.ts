@@ -57,7 +57,8 @@ export async function runGit(
   args: string[],
   signal?: AbortSignal,
   maxStdoutBytes?: number,
-  limits: { slowMs?: number; timeoutMs?: number } = {},
+  /** When a command counts as slow, is stopped, and is killed after it was asked to stop: tests pass shorter ones. */
+  limits: { slowMs?: number; timeoutMs?: number; killGraceMs?: number } = {},
 ): Promise<{ stdout: string; stderr: string; exitCode: number; truncated?: boolean }> {
   const started = monotonicNow();
   const command = redactDebugValue(`git ${args.join(" ")}`);
@@ -113,7 +114,7 @@ export async function runGit(
         if (helpers.length > 0) {
           lateKill = setTimeout(() => {
             for (const pid of helpers) signalProcess(pid, "SIGKILL");
-          }, HELPER_KILL_GRACE_MS);
+          }, limits.killGraceMs ?? HELPER_KILL_GRACE_MS);
           lateKill.unref?.();
         }
       })

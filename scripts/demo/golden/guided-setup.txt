@@ -33,7 +33,7 @@
                    │
                    │
                    │
-                   │                                                  v0.24.0
+                   │                                                  v0.25.0
                    │
 
                                                     enter select · ←/→ switch step
@@ -52,9 +52,9 @@
 
 
                    │
-                   │     Copy from
-                   │     Copies another repository's settings, but not its
-                   │     app name, jobs, namespaces, projects or branches.
+                   │     customer-notification-service
+                   │     In group demo. No provider is on.
+                   │
                    │
 
                    │
@@ -75,7 +75,7 @@
                    │                      │ shop-web                        │
                    │                      └─────────────────────────────────┘
                    │
-                   │                                                  v0.24.0
+                   │                                                  v0.25.0
                    │
 
                                      enter confirm · ↑/↓ navigate · esc close list
@@ -117,7 +117,7 @@
                    │
                    │
                    │
-                   │                                                  v0.24.0
+                   │                                                  v0.25.0
                    │
 
                                        enter edit · ←/→ switch step · ↑/↓ navigate
@@ -136,9 +136,9 @@
 
 
                    │
-                   │     Group
-                   │     Repositories in one group show side by side below
-                   │     the graph. Click one or press shift ←/→ to switch.
+                   │     demo
+                   │     Used by customer-notification-service and shop-web.
+                   │
                    │
 
                    │
@@ -148,7 +148,7 @@
                    │     Path             <demo folder>/home/code/shop
                    │     Group             Enter group…                    ▴
                    │     App name         ┌─────────────────────────────────┐
-                   │                      │ demo  customer-notification-se… │
+                   │                      │ demo                            │
                    │                      └─────────────────────────────────┘
                    │
                    │
@@ -159,10 +159,10 @@
                    │
                    │
                    │
-                   │                                                  v0.24.0
+                   │                                                  v0.25.0
                    │
 
-                                     enter confirm · ↑/↓ navigate · esc close list
+                                      enter choose · ↑/↓ navigate · esc close list
 
 
 
@@ -201,7 +201,7 @@
                    │     Olive Garden
                    │
                    │
-                   │                                                  v0.24.0
+                   │                                                  v0.25.0
                    │
 
                                      enter select · ←/→ switch step · ↑/↓ navigate
@@ -243,7 +243,7 @@
                    │
                    │
                    │
-                   │                                                  v0.24.0
+                   │                                                  v0.25.0
                    │
 
                                      enter toggle · ←/→ switch step · ↑/↓ navigate
@@ -285,7 +285,7 @@
                    │
                    │
                    │
-                   │                                                  v0.24.0
+                   │                                                  v0.25.0
                    │
 
                                      enter toggle · ←/→ switch step · ↑/↓ navigate
@@ -327,7 +327,7 @@
                    │
                    │
                    │
-                   │                                                  v0.24.0
+                   │                                                  v0.25.0
                    │
 
                                      enter toggle · ←/→ switch step · ↑/↓ navigate
@@ -369,7 +369,7 @@
                    │
                    │
                    │
-                   │                                                  v0.24.0
+                   │                                                  v0.25.0
                    │
 
                                                       enter save · ←/→ switch step
@@ -380,7 +380,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────
   Graph             Commit   Description                            Author         Date
   ────────────────────────────────────────────────────────────────────────────────────────────────
-    █               3447db9   main   +3   +1  docs: rewrite the RE  Noah Park      1h ago
+    █               3447db9   main   +3   +1  docs: rewrite the R…  Noah Park      1h ago
     │
     █               64ddc8a  feat(payments): retry failed payment…  Demo Dev       7h ago
     │
@@ -409,7 +409,7 @@
                    Preferences
   │                Colour theme                                     Nord
   │   Dashboar
-  │                                    enter copy · ←/→ switch tab · ↑/↓ navigate
+  │                ↓  more             enter copy · ←/→ switch tab · ↑/↓ navigate
   │   normal                                                                          9 commits
   │
   │   customer-notification-service   Shop   shop-web                                      main

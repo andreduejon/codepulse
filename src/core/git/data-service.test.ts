@@ -1,8 +1,10 @@
 /** The Git data service without Solid: the app's state is plain objects, Git is a fake. */
 import { expect, mock, test } from "bun:test";
+import { BANNER } from "../banner";
 import { createGitDataService } from "./data-service";
 import type { GitPort } from "./port";
-import type { Branch, Commit, GraphRow, TagInfo } from "./types";
+import type { WorkingTreeStatus } from "./status";
+import { type Branch, type Commit, type GraphRow, isUncommittedHash, type TagInfo } from "./types";
 
 const commit = (n: number, parents: number[] = [n + 1], refs: Commit["refs"] = []): Commit => ({
   hash: String(n).padStart(40, "0"),
@@ -42,7 +44,10 @@ function harness(pageSize = 3) {
     fetching: false,
     rowsSet: 0,
     currentBranch: "",
+    workingTreeReads: 0,
   };
+  /** What `git status` answers: a clean tree (null), changes, or a failure. */
+  let status: WorkingTreeStatus | null | Error = null;
   let branches: Branch[] = [{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: "" }];
   let remote = "git@example.com:o/r.git";
   let fetchFails = false;
@@ -55,7 +60,10 @@ function harness(pageSize = 3) {
     getRemoteUrl: async () => remote,
     getTagDetails: async () => new Map(),
     getStashList: async () => [],
-    getWorkingTreeStatus: async () => null,
+    getWorkingTreeStatus: mock(async () => {
+      if (status instanceof Error) throw status;
+      return status;
+    }),
     getLastFetchTime: async () => null,
     fetchRemote: async () => (fetchFails ? { ok: false, error: "The remote could not be reached" } : { ok: true }),
     fastForwardBranches: async () => ({ moved: [], skipped: [] }),
@@ -71,7 +79,7 @@ function harness(pageSize = 3) {
       cursorIndex: () => app.cursor,
       selectedCommit: () => app.rows[app.cursor]?.commit ?? null,
       viewingBranch: () => null,
-      error: () => null,
+      error: () => app.error,
       showAllBranches: () => true,
       maxCount: () => pageSize,
       fetching: () => app.fetching,
@@ -106,7 +114,9 @@ function harness(pageSize = 3) {
         app.cursor = index;
       },
       setScrollTargetIndex: () => {},
-      noteWorkingTreeRead: () => {},
+      noteWorkingTreeRead: () => {
+        app.workingTreeReads++;
+      },
       setLoading: () => {},
       setError: error => {
         app.error = error;
@@ -131,6 +141,9 @@ function harness(pageSize = 3) {
     },
     failFetch: () => {
       fetchFails = true;
+    },
+    status: (next: WorkingTreeStatus | null | Error) => {
+      status = next;
     },
     branches: (next: Branch[]) => {
       branches = next;
@@ -217,4 +230,43 @@ test("a quiet reload keeps the commit selected when it ends: a move made while i
   answer();
   await reading;
   expect(h.app.rows[h.app.cursor]?.commit.hash).toBe(selected);
+});
+
+test("a refresh of the working tree alone adds or drops the uncommitted node, and reads no history", async () => {
+  const h = harness();
+  await h.service.loadData();
+  const commitReads = (h.git.getCommits as ReturnType<typeof mock>).mock.calls.length;
+  // An edit: the node shows above the checked-out commit, and the cursor stays on that commit.
+  h.status({ staged: 0, unstaged: 1, untracked: 0 });
+  expect(await h.service.refreshWorkTree()).toBe(true);
+  expect(isUncommittedHash(h.app.commits[0].hash)).toBe(true);
+  expect(h.app.rows[h.app.cursor].commit.subject).toBe("Commit 1");
+  expect(h.app.workingTreeReads).toBe(1);
+  // Another edit: the same node, the same rows; the selected node's files are read again (workingTreeReads).
+  const rows = h.app.rows;
+  expect(await h.service.refreshWorkTree()).toBe(true);
+  expect(h.app.rows).toBe(rows);
+  expect(h.app.workingTreeReads).toBe(2);
+  // Committed or reverted: the node goes.
+  h.status(null);
+  expect(await h.service.refreshWorkTree()).toBe(true);
+  expect(h.app.commits.some(c => isUncommittedHash(c.hash))).toBe(false);
+  expect((h.git.getCommits as ReturnType<typeof mock>).mock.calls.length).toBe(commitReads);
+});
+
+test("a working tree refresh whose status fails says so, and the next that reads clears it", async () => {
+  const h = harness();
+  await h.service.loadData();
+  h.status(new Error("fatal: index file corrupt"));
+  expect(await h.service.refreshWorkTree()).toBe(false);
+  expect(h.app.error).toBe(BANNER.git.statusFailed);
+  h.status(null);
+  expect(await h.service.refreshWorkTree()).toBe(true);
+  expect(h.app.error).toBeNull();
+});
+
+test("a working tree refresh before anything is shown reads everything", async () => {
+  const h = harness();
+  expect(await h.service.refreshWorkTree()).toBe(true);
+  expect(h.app.commits.map(c => c.subject)).toEqual(["Commit 1", "Commit 2", "Commit 3"]);
 });

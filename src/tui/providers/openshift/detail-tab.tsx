@@ -1,24 +1,38 @@
 import type { MouseEvent } from "@opentui/core";
-import { createEffect, createMemo, createSignal, For, on, Show, untrack } from "solid-js";
-import type { OpenShiftCommitData, OpenShiftResource, OpenShiftStatus } from "../../../core/openshift/types";
-import { isWarnedNow, type OpenShiftWarning } from "../../../core/openshift/warnings";
-import type { StatusCategory } from "../../../core/status";
-import type { DetailMemory } from "../../components/detail-memory";
-import type { DetailNavRef } from "../../components/detail-types";
+import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
+import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import { useHoverTip } from "../../components/hover-tip";
+import { ScrollingLabel } from "../../components/scrolling-label";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { statusIcon } from "../../utils/status-icon";
-import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "../shared/detail-rows";
-import { useDetailTree } from "../shared/detail-tree";
-import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
+import { ProviderActionRow, ProviderSummaryRow, useDetailRowMouse } from "../shared/detail-rows";
+import { type DetailTabNavProps, toggleInSet, useDetailTree } from "../shared/detail-tree";
+import { useOpenRowShortcut } from "../shared/open-row";
 import { openShiftConsoleUrl } from "./console";
 import { openShiftStatusColor } from "./graph-columns";
 import { OPENSHIFT_WARNING_WORDS, openShiftStatusWord } from "./legend";
+import {
+  followNamespaces,
+  groupedImageStreams,
+  imageStreamParts,
+  namespaceKey,
+  namespaceResources,
+  newNamespaceMemory,
+  RESOURCE_GROUPS,
+  resourceAction,
+  resourceItemKey,
+  resourceItems,
+  resourceKey,
+  resourceTail,
+  shownNamespaces,
+  statusCategory,
+  targetKey,
+  warnedIds,
+} from "./resources-model";
 
-export interface OpenShiftDetailTabProps {
-  mouseEnabled?: boolean;
-  onMouseFocus?: () => void;
+export interface OpenShiftDetailTabProps extends DetailTabNavProps {
   sha: string;
   getCommitData: (sha: string) => OpenShiftCommitData | null;
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
@@ -28,14 +42,6 @@ export interface OpenShiftDetailTabProps {
   unavailableReason?: string | null;
   liveUnavailable?: boolean;
   loading?: boolean;
-  /** Keeps open namespaces while the tab is not shown (another tab, the other layout). */
-  memory?: DetailMemory;
-  navRef?: DetailNavRef;
-  detailCursorIndex: () => number;
-  detailFocused: () => boolean;
-  setDetailCursorAction: (action: string | null) => void;
-  setDetailCursorIndex: (idx: number) => void;
-  setDetailCursorShortcut?: (shortcut: RowShortcut | null) => void;
   /** Web console URL from the settings; `o` opens the namespace or resource there when it is set. */
   consoleUrl?: () => string;
   /** The resource the tab is shown for (the dashboard's event: a build), marked, with the tab's focus starting on it. */
@@ -44,86 +50,6 @@ export interface OpenShiftDetailTabProps {
   /** Whether only the cache has a warning: OpenShift deleted it, so it no longer gives its resource `!`. */
   isCached?: (warning: OpenShiftWarning) => boolean;
 }
-
-type NamespaceData = OpenShiftCommitData["namespaces"][number];
-type FlatItem =
-  | { kind: "reload" }
-  | { kind: "namespace"; namespace: string }
-  | { kind: "resource"; resource: OpenShiftResource };
-type ResourceListKey = keyof Pick<NamespaceData, "deployments" | "deploymentConfigs" | "pods" | "builds">;
-
-const RESOURCE_GROUPS: { label: string; key: ResourceListKey }[] = [
-  { label: "Deployments", key: "deployments" },
-  { label: "DeploymentConfigs", key: "deploymentConfigs" },
-  { label: "Pods", key: "pods" },
-  { label: "Builds", key: "builds" },
-];
-
-function statusCategory(status: OpenShiftStatus): StatusCategory {
-  if (status === "pass") return "pass";
-  if (status === "fail") return "fail";
-  if (status === "running") return "running";
-  if (status === "cancelled") return "cancelled";
-  return "unknown";
-}
-
-function statusMark(status: OpenShiftStatus) {
-  return statusIcon(statusCategory(status));
-}
-
-function namespaceResources(ns: NamespaceData): OpenShiftResource[] {
-  return [...ns.imageStreamTags, ...ns.deployments, ...ns.deploymentConfigs, ...ns.pods, ...ns.builds];
-}
-
-function imageStreamParts(resource: OpenShiftResource): { stream: string; tag: string } {
-  const [stream, tag] = resource.name.split(":");
-  return { stream: stream || resource.name, tag: tag || "latest" };
-}
-
-function groupedImageStreams(resources: OpenShiftResource[]): { stream: string; tags: OpenShiftResource[] }[] {
-  const groups = new Map<string, OpenShiftResource[]>();
-  for (const resource of resources) {
-    const { stream } = imageStreamParts(resource);
-    groups.set(stream, [...(groups.get(stream) ?? []), resource]);
-  }
-  return [...groups.entries()]
-    .map(([stream, tags]) => ({
-      stream,
-      tags: tags.sort((a, b) => imageStreamParts(a).tag.localeCompare(imageStreamParts(b).tag)),
-    }))
-    .sort((a, b) => a.stream.localeCompare(b.stream));
-}
-
-function compactResourceName(resource: OpenShiftResource): string {
-  if (resource.kind === "ImageStreamTag") return imageStreamParts(resource).tag;
-  return resource.name;
-}
-
-/**
- * Muted text after a resource's name: shown only from the cache, or that it runs nothing. Why a resource fails is
- * left to its ✗ and the resource dialog, which keeps the tree quiet.
- */
-function resourceTail(resource: OpenShiftResource): string {
-  return `${resource.cacheOnly ? " (cached)" : ""}${resource.scaledToZero ? "  0 replicas" : ""}`;
-}
-
-function resourcesForFlatItems(ns: NamespaceData): OpenShiftResource[] {
-  return [
-    ...RESOURCE_GROUPS.flatMap(group => ns[group.key]),
-    ...groupedImageStreams(ns.imageStreamTags).flatMap(group => group.tags),
-  ];
-}
-
-/** The namespaces a commit had and the ones open, for the commit `sha`. */
-interface NamespaceMemory {
-  sha: string | null;
-  known: Set<string>;
-  expanded: Set<string>;
-}
-
-const newNamespaceMemory = (): NamespaceMemory => ({ sha: null, known: new Set(), expanded: new Set() });
-/** The dashboard event the focus was put on (`commit\0resource`), so it is put there once. */
-const newTargetFocus = (): { key: string | null } => ({ key: null });
 
 export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
   const t = useT();
@@ -135,109 +61,48 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
   const liveUnavailable = () => !!props.liveUnavailable;
   // An expired token only stops automatic fetches (below); Reload commit stays available as the explicit retry.
   const reloadEnabled = () => !props.unavailableReason;
-  const liveAge = () => props.liveAge?.() ?? "";
   // The open namespaces of one commit, and the ones it had: kept in the memory, so coming back is no new commit.
   const kept = props.memory?.("namespaces", newNamespaceMemory) ?? newNamespaceMemory();
   const [expandedNamespaces, setExpandedNamespaces] = createSignal<Set<string>>(
     kept.sha === untrack(() => props.sha) ? kept.expanded : new Set(),
   );
-  const rows = useDetailRowMouse({
-    mouseEnabled: () => props.mouseEnabled,
-    onMouseFocus: props.onMouseFocus,
-    setDetailCursorIndex: props.setDetailCursorIndex,
-    activate: () => activateCurrentItem(),
-    inert: key => key === "reload" && (!reloadEnabled() || reloadBusy()),
-  });
-  const { mouseRow, hoverBg } = rows;
 
-  const flatItemKey = (item: FlatItem) => {
-    if (item.kind === "reload") return "reload";
-    return item.kind === "namespace" ? `namespace:${item.namespace}` : `resource:${item.resource.id}`;
-  };
-
-  // Namespaces without matched resources are left out of both the tree and the cursor order (no invisible stops).
-  const namespaces = createMemo(() => (data()?.namespaces ?? []).filter(ns => namespaceResources(ns).length > 0));
+  const namespaces = createMemo(() => shownNamespaces(data()));
   const resources = createMemo(() => namespaces().flatMap(namespaceResources));
   /** The resources OpenShift still warns about, by id: they get `!`. What it said is in the Events tab. */
-  const warned = createMemo(() => {
-    const warnings = data()?.warnings ?? [];
-    const isCached = props.isCached ?? (() => false);
-    const ids = resources()
-      .filter(resource => isWarnedNow(resource, warnings, isCached))
-      .map(r => r.id);
-    return ids.length > 0 ? new Set(ids) : null;
-  });
-  // Same wording as the CI tabs: the row (re)loads this commit's resources.
-  const reloadLabel = () => (data() ? "Reload commit" : "Load commit");
-  const reloadHint = () => (data() ? "reload" : "load");
+  const warned = createMemo(() => warnedIds(resources(), data()?.warnings ?? [], props.isCached ?? (() => false)));
 
-  const flatItems = createMemo<FlatItem[]>(() => [
-    ...(reloadEnabled() ? [{ kind: "reload" as const }] : []),
-    ...namespaces().flatMap(ns => [
-      { kind: "namespace" as const, namespace: ns.namespace },
-      ...(expandedNamespaces().has(ns.namespace)
-        ? resourcesForFlatItems(ns).map(resource => ({ kind: "resource" as const, resource }))
-        : []),
-    ]),
-  ]);
-
-  const flatIndexForNamespace = (namespace: string) =>
-    flatItems().findIndex(item => item.kind === "namespace" && item.namespace === namespace);
-
-  const flatIndexForResource = (resource: OpenShiftResource) =>
-    flatItems().findIndex(item => item.kind === "resource" && item.resource.id === resource.id);
+  const flatItems = createMemo(() =>
+    resourceItems({ namespaces: namespaces(), expanded: expandedNamespaces(), reload: reloadEnabled() }),
+  );
+  const indexByKey = createMemo(() => new Map(flatItems().map((item, i) => [resourceItemKey(item), i])));
+  const indexOf = (key: string) => indexByKey().get(key) ?? -1;
+  const isCursoredKey = (key: string) => {
+    const idx = indexOf(key);
+    return idx >= 0 && props.detailFocused() && props.detailCursorIndex() === idx;
+  };
 
   const toggleNamespace = (namespace: string) => {
-    setExpandedNamespaces(prev => {
-      const next = new Set(prev);
-      if (next.has(namespace)) next.delete(namespace);
-      else next.add(namespace);
-      return next;
-    });
+    setExpandedNamespaces(prev => toggleInSet(prev, namespace));
     kept.expanded = expandedNamespaces();
   };
 
+  // A new commit opens every namespace with the cursor on top. Live updates for the same commit keep the
+  // user's open/closed choices (new namespaces open) and keep the cursor on the same row.
   createEffect(() => {
     const sha = props.sha;
     if (props.unavailableReason || liveUnavailable() || commitLoading() || data()?.liveFetched) return;
     void props.fetchCommitData?.(sha);
   });
 
-  // A new commit opens every namespace with the cursor on top. Live updates for the same commit keep the
-  // user's open/closed choices (new namespaces open) and keep the cursor on the same row.
+  // Must run before useDetailTree(followKey) so commit switches reset cursor to 0 before key-tracking runs.
   createEffect(() => {
-    const sha = props.sha;
     const names = namespaces().map(ns => ns.namespace);
-    if (sha !== kept.sha) {
-      kept.sha = sha;
-      kept.known = new Set(names);
-      setExpandedNamespaces(new Set(names));
-      kept.expanded = untrack(expandedNamespaces);
-      props.setDetailCursorIndex(0);
-      return;
-    }
-    const added = names.filter(name => !kept.known.has(name));
-    kept.known = new Set(names);
-    if (added.length > 0) setExpandedNamespaces(prev => new Set([...prev, ...added]));
-    kept.expanded = untrack(expandedNamespaces);
+    const before = untrack(expandedNamespaces);
+    const step = followNamespaces(kept, props.sha, names, before);
+    if (step.expanded !== before) setExpandedNamespaces(step.expanded);
+    if (step.newCommit) props.setDetailCursorIndex(0);
   });
-
-  let cursorSha: string | null = null;
-  createEffect(
-    on(flatItems, (items, previous) => {
-      const sha = untrack(() => props.sha);
-      if (sha !== cursorSha || !previous) {
-        cursorSha = sha;
-        return;
-      }
-      const index = untrack(() => props.detailCursorIndex());
-      const before = previous[index];
-      if (!before) return;
-      const key = flatItemKey(before);
-      const next = items.findIndex(item => flatItemKey(item) === key);
-      if (next >= 0 && next !== index) props.setDetailCursorIndex(next);
-    }),
-  );
 
   const activateCurrentItem = () => {
     const item = flatItems()[props.detailCursorIndex()];
@@ -249,12 +114,22 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
     return false;
   };
 
+  const rows = useDetailRowMouse({
+    mouseEnabled: () => props.mouseEnabled,
+    onMouseFocus: props.onMouseFocus,
+    setDetailCursorIndex: props.setDetailCursorIndex,
+    activate: activateCurrentItem,
+    inert: key => key === "reload" && (!reloadEnabled() || reloadBusy()),
+  });
+  const { mouseRow, hoverBg } = rows;
+
   const tree = useDetailTree({
     navRef: props.navRef,
-    keys: () => flatItems().map(flatItemKey),
+    keys: () => flatItems().map(resourceItemKey),
     activate: activateCurrentItem,
     detailCursorIndex: props.detailCursorIndex,
     setDetailCursorIndex: props.setDetailCursorIndex,
+    followKey: true,
   });
 
   useOpenRowShortcut({
@@ -271,59 +146,49 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
     setDetailCursorShortcut: props.setDetailCursorShortcut,
   });
 
-  createEffect(() => {
-    const item = flatItems()[props.detailCursorIndex()];
-    if (!props.detailFocused() || !item) {
-      props.setDetailCursorAction(null);
-      return;
-    }
-    if (item.kind === "reload") props.setDetailCursorAction(reloadEnabled() && !reloadBusy() ? reloadHint() : null);
-    else if (item.kind === "namespace")
-      props.setDetailCursorAction(expandedNamespaces().has(item.namespace) ? "collapse" : "expand");
-    else props.setDetailCursorAction("open");
-  });
+  createEffect(() =>
+    props.setDetailCursorAction(
+      props.detailFocused()
+        ? resourceAction(flatItems()[props.detailCursorIndex()], {
+            reload: reloadEnabled() && !reloadBusy(),
+            loaded: !!data(),
+            expanded: expandedNamespaces(),
+          })
+        : null,
+    ),
+  );
 
-  // The dashboard's event: the tab's focus starts on its build, once per commit. Kept in the memory, so mounting again
-  // (a resize between the side panel and the dialog) leaves the cursor where it was moved.
-  const targetFocus = props.memory?.("targetFocus", newTargetFocus) ?? newTargetFocus();
+  const targetFocus = props.memory?.("targetFocus", () => ({ key: null as string | null })) ?? { key: null };
   createEffect(() => {
     const id = props.targetResourceId;
     if (!id || !props.detailFocused()) return;
     const key = `${props.sha}\u0000${id}`;
     if (targetFocus.key === key) return;
-    // Tracked: a build that arrives later (its commit's data loads after the focus) still gets the cursor, once.
-    // A resource's id (a Dashboard event), or `namespace:` and its name (its badge in the graph).
-    const index = flatItems().findIndex(
-      item =>
-        (item.kind === "resource" && item.resource.id === id) ||
-        (item.kind === "namespace" && `namespace:${item.namespace}` === id),
-    );
-    if (index < 0) return;
+    const idx = indexOf(targetKey(id));
+    if (idx < 0) return;
     targetFocus.key = key;
-    props.setDetailCursorIndex(index);
+    props.setDetailCursorIndex(idx);
     props.navRef?.scrollToCursor?.();
   });
 
   const renderResourceRow = (resource: OpenShiftResource, lead: string, connector: string) => {
-    const idx = () => flatIndexForResource(resource);
-    const isCursored = () => props.detailFocused() && props.detailCursorIndex() === idx();
-    const color = () => openShiftStatusColor(t(), resource.status);
+    const key = resourceKey(resource);
+    const isCursored = () => isCursoredKey(key);
     const textColor = () =>
       isCursored()
         ? t().accent
         : resource.id === props.targetResourceId && props.targetColor
           ? props.targetColor
-          : // Only the cache has it (the cluster pruned it): history, muted. Its status keeps its color.
-            resource.cacheOnly
+          : resource.cacheOnly
             ? t().foregroundMuted
             : t().foreground;
     return (
       <box
-        {...mouseRow(`resource:${resource.id}`, idx)}
-        ref={tree.ref(`resource:${resource.id}`)}
+        {...mouseRow(key, () => indexOf(key))}
+        ref={tree.ref(key)}
         flexDirection="row"
         width="100%"
-        backgroundColor={isCursored() ? t().backgroundElementActive : hoverBg(`resource:${resource.id}`)}
+        backgroundColor={isCursored() ? t().backgroundElementActive : hoverBg(key)}
       >
         <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
           {lead}
@@ -331,7 +196,7 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
         </text>
         <ScrollingLabel
           selectable={!props.mouseEnabled}
-          text={compactResourceName(resource)}
+          text={resource.kind === "ImageStreamTag" ? imageStreamParts(resource).tag : resource.name}
           tail={resourceTail(resource)}
           tailFg={t().foregroundMuted}
           active={isCursored()}
@@ -341,8 +206,6 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
         <box flexGrow={1} />
         <Show when={warned()}>
           {set => (
-            // biome-ignore lint/a11y/noStaticElementInteractions: hover only says what the mark means.
-            // biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard.
             <text
               selectable={!props.mouseEnabled}
               flexShrink={0}
@@ -358,44 +221,34 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
             </text>
           )}
         </Show>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only says what the mark means. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the tab's legend names the marks to the keyboard. */}
         <text
           selectable={!props.mouseEnabled}
           flexShrink={0}
           width={2}
           wrapMode="none"
-          fg={color()}
+          fg={openShiftStatusColor(t(), resource.status)}
           onMouseOver={(event: MouseEvent) =>
             hoverTip(event.target, { text: openShiftStatusWord(statusCategory(resource.status)) })
           }
           onMouseOut={() => hoverTip(null)}
         >
-          {statusMark(resource.status).padStart(2)}
+          {statusIcon(statusCategory(resource.status)).padStart(2)}
         </text>
       </box>
     );
   };
 
-  const reloadIdx = () => flatItems().findIndex(item => item.kind === "reload");
-  const isReloadCursored = () => reloadIdx() >= 0 && props.detailFocused() && props.detailCursorIndex() === reloadIdx();
-  const reloadStatus = () => {
-    if (liveUnavailable()) return "";
-    if (reloadBusy()) return BUSY.fetchingResources;
-    return liveAge();
-  };
-
   return (
     <box flexDirection="column" width="100%">
       <ProviderActionRow
-        label={reloadLabel()}
-        status={reloadStatus()}
+        label={data() ? "Reload commit" : "Load commit"}
+        status={liveUnavailable() ? "" : reloadBusy() ? BUSY.fetchingResources : (props.liveAge?.() ?? "")}
         disabled={!reloadEnabled()}
-        cursored={isReloadCursored()}
+        cursored={isCursoredKey("reload")}
         mouseEnabled={props.mouseEnabled}
         rows={rows}
         rowKey="reload"
-        index={reloadIdx}
+        index={() => indexOf("reload")}
         rowRef={tree.ref("reload")}
       />
       <Show when={!!data()}>
@@ -405,27 +258,25 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
         <box flexDirection="column" width="100%">
           <For each={namespaces()}>
             {(ns, nsIdx) => {
-              const nsResources = () => namespaceResources(ns);
-              const namespaceIdx = () => flatIndexForNamespace(ns.namespace);
-              const isNamespaceCursored = () => props.detailFocused() && props.detailCursorIndex() === namespaceIdx();
+              const nsKey = namespaceKey(ns.namespace);
+              const isNamespaceCursored = () => isCursoredKey(nsKey);
               const namespaceIsExpanded = () => expandedNamespaces().has(ns.namespace);
               const namespaceIsLast = () => nsIdx() === namespaces().length - 1;
-              const namespaceConnector = () => (namespaceIsLast() ? "└─ " : "├─ ");
               const childLead = () => (namespaceIsLast() ? "   " : "│  ");
+              const nonEmptyGroups = () => RESOURCE_GROUPS.filter(g => ns[g.key].length > 0);
+              const streams = () => groupedImageStreams(ns.imageStreamTags);
 
               return (
                 <box flexDirection="column" width="100%">
                   <box
-                    {...mouseRow(`namespace:${ns.namespace}`, namespaceIdx)}
-                    ref={tree.ref(`namespace:${ns.namespace}`)}
+                    {...mouseRow(nsKey, () => indexOf(nsKey))}
+                    ref={tree.ref(nsKey)}
                     flexDirection="row"
                     width="100%"
-                    backgroundColor={
-                      isNamespaceCursored() ? t().backgroundElementActive : hoverBg(`namespace:${ns.namespace}`)
-                    }
+                    backgroundColor={isNamespaceCursored() ? t().backgroundElementActive : hoverBg(nsKey)}
                   >
                     <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
-                      {namespaceConnector()}
+                      {namespaceIsLast() ? "└─ " : "├─ "}
                     </text>
                     <text
                       selectable={!props.mouseEnabled}
@@ -442,17 +293,15 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
                       fg={isNamespaceCursored() ? t().accent : t().foreground}
                     />
                     <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
-                      {String(nsResources().length).padStart(3)}
+                      {String(namespaceResources(ns).length).padStart(3)}
                     </text>
                   </box>
 
                   <Show when={namespaceIsExpanded()}>
-                    {/* Kind groups, then ImageStreams; the last one closes the tree with └─ like CI runs do. */}
-                    <For each={RESOURCE_GROUPS.filter(group => ns[group.key].length > 0)}>
+                    <For each={nonEmptyGroups()}>
                       {(group, groupIdx) => {
                         const groupIsLast = () =>
-                          ns.imageStreamTags.length === 0 &&
-                          groupIdx() === RESOURCE_GROUPS.filter(entry => ns[entry.key].length > 0).length - 1;
+                          ns.imageStreamTags.length === 0 && groupIdx() === nonEmptyGroups().length - 1;
                         return (
                           <>
                             <box flexDirection="row" width="100%">
@@ -483,9 +332,9 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
                         </text>
                         <ScrollingLabel text="ImageStreams" active={false} fg={t().foregroundMuted} />
                       </box>
-                      <For each={groupedImageStreams(ns.imageStreamTags)}>
+                      <For each={streams()}>
                         {(stream, streamIdx) => {
-                          const streamIsLast = () => streamIdx() === groupedImageStreams(ns.imageStreamTags).length - 1;
+                          const streamIsLast = () => streamIdx() === streams().length - 1;
                           // ImageStreams is always the last group, so its children hang off blank space.
                           const streamLead = () => `${childLead()}   `;
                           return (

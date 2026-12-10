@@ -8,10 +8,11 @@ import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/opens
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import { testRender } from "../../../testing/render";
 import { settle } from "../../../testing/wait";
-import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
-import type { DetailNavRef } from "../../components/detail-types";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { createDetailMemory, type DetailMemory } from "../../hooks/detail-memory";
+import type { DetailNavRef } from "../../types/detail-nav-ref";
+import { type OpenShiftDetailSource, openshiftDetail } from "./detail-entry";
 import { OpenShiftDetailTab } from "./detail-tab";
 
 const SHA = "a".repeat(40);
@@ -125,7 +126,7 @@ export async function renderOpenShiftTab(
 }
 
 test("o opens the selected namespace or resource in the web console, only when its URL is set", async () => {
-  const openUrl = spyOn(browser, "openUrl").mockImplementation(() => {});
+  const openUrl = spyOn(browser, "openUrl").mockImplementation(async () => true);
   const t = await renderOpenShiftTab();
   try {
     expect(t.press("o")).toBe(false);
@@ -447,9 +448,38 @@ test("a resource's mark and its ! say what they mean under the mouse, in the leg
     return t.captureCharFrame();
   };
   try {
-    expect(await hover("✓")).toContain("│ ok │");
+    expect(await hover("✓")).toContain("│ passed │");
     expect(await hover("!")).toContain("│ warning: its events are in the Events tab │");
   } finally {
     await t.dispose();
   }
+});
+
+test("the legend names every mark, ! too, while the tab shows a resource, warned or not", () => {
+  const legend = (data: Partial<OpenShiftCommitData> | null) =>
+    openshiftDetail
+      .legend(
+        {
+          getCommitData: () => (data ? { sha: SHA, namespaces: [], warnings: [], ...data } : null),
+        } as OpenShiftDetailSource,
+        SHA,
+      )
+      ?.map(([markers, label]) => `${markers.map(([marker]) => marker).join("")} ${label}`) ?? null;
+  const namespace = {
+    namespace: "payments-dev",
+    deployments: [],
+    deploymentConfigs: [],
+    builds: [],
+    imageStreamTags: [],
+  };
+  expect(legend({ namespaces: [{ ...namespace, pods: [resource("Pod", "api-1")] }] })).toEqual([
+    "✓ passed",
+    "● running",
+    "✗ failed",
+    "○ cancelled",
+    "? unknown",
+    "! warning",
+  ]);
+  expect(legend({ namespaces: [{ ...namespace, pods: [] }] })).toBeNull();
+  expect(legend(null)).toBeNull();
 });

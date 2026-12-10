@@ -3,8 +3,8 @@
 import { sonarProvider } from "../../../core/sonar/definition";
 import { sonarEvents } from "../../../core/sonar/events";
 import { SONAR_ISSUES_TAB } from "../../../core/sonar/id";
+import { runMark } from "../../components/detail-legend";
 import { providerModule } from "../module";
-import { statusColor } from "../shared/status";
 import { type SonarDetailSource, sonarIssuesDetail, sonarQualityGateDetail } from "./detail-entry";
 import { sonarGraphColumns } from "./graph-columns";
 import { SONAR_HELP } from "./help";
@@ -51,9 +51,7 @@ export const sonarModule = providerModule({
       ? { icon: "✓", color: theme => theme.success, word: "gate passed" }
       : event.status === "fail"
         ? { icon: "✗", color: theme => theme.error, word: "gate failed" }
-        : event.status === "running"
-          ? event.waiting
-            ? { icon: "●", color: theme => theme.foregroundMuted, word: "queued" }
-            : { icon: "●", color: theme => statusColor(theme, "running"), word: "running" }
+        : event.status === "running" || event.status === "queued"
+          ? runMark(event.status, "cancelled")
           : null,
 });

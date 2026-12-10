@@ -2,21 +2,15 @@ import type { Accessor } from "solid-js";
 import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
-import type { Requirement, ToolCheck } from "../../core/requirements";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
 import { DEFAULT_TOOLTIP_DELAY_MS } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
-import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
-import type { RepoSettings } from "../app/repo-settings";
-import { useGit } from "../context/git";
+import type { TokenSettings } from "../../core/token";
+import { useGit, useProviderSet, useSettings, useSystem } from "../context/ports";
 import { useProviderModules } from "../context/provider-modules";
-import { useProviderSet } from "../context/providers";
-import { useSettings } from "../context/settings";
 import { useAppState } from "../context/state";
-import { useSystem } from "../context/system";
 import type { Theme } from "../context/theme";
 import type { TokenChecks } from "../providers/shared/menu-rows";
-import { SETTING_EXPLANATIONS } from "../setting-explanations";
 import {
   livePreferenceStore,
   type PreferenceChoices,
@@ -26,32 +20,13 @@ import {
   setCycled,
   showStored,
 } from "../settings/repository-preferences";
+import type { RepoSettings } from "../types/repo-settings";
+import { branchColors, branchItems, branchTrackWidths } from "./menu-branch-items";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
-
-/** `5s ago`, `3h ago`; a time the clock puts ahead of now (a clock that is off) is `just now`. */
-export const relativeAgeLabel = (time: Date): string => {
-  const secs = Math.round((Date.now() - time.getTime()) / 1000);
-  if (secs < 0) return "just now";
-  if (secs < 60) return `${secs}s ago`;
-  const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  return `${days}d ago`;
-};
-
-export const REPO_METADATA_MAX_LENGTH = 64;
-
-export function isOptionalRepoMetadataValid(value: string): boolean {
-  return value.trim().length <= REPO_METADATA_MAX_LENGTH;
-}
-
-export function optionalRepoMetadataValue(value: string): string | undefined {
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
+import { explainedItems } from "./menu-provider-items";
+import { relativeAgeLabel, repositoryItems } from "./menu-repository-items";
+import { useMenuRequirements } from "./use-menu-requirements";
 
 export interface MenuItemsOptions {
   /** Currently active tab. */
@@ -143,6 +118,17 @@ export interface MenuItemsResult {
   footerVerb: () => string;
 }
 
+const FOOTER_VERBS: Partial<Record<SettingItem["kind"], string>> = {
+  copyable: "copy",
+  toggle: "toggle",
+  cycle: "cycle",
+  dialog: "open",
+  action: "confirm",
+  branch: "view",
+  editable: "edit",
+  requirement: "check again",
+};
+
 /**
  * Owns all data, logic, and cursor state for the MenuDialog.
  * The dialog keeps tab state, scroll refs and token editing; rows render from menu-rows.tsx and provider rows
@@ -156,7 +142,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
    * the store's changes (it isn't reactive itself).
    */
   const [tokenAnswers, setTokenAnswers] = createSignal(0);
-  onCleanup(system.tokens.subscribe(() => setTokenAnswers(count => count + 1)));
+  onCleanup(system.tokens.subscribe(() => setTokenAnswers(c => c + 1)));
   const tracked =
     <T>(read: (settings: TokenSettings) => T) =>
     (settings: TokenSettings): T => {
@@ -173,40 +159,37 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const git = useGit();
   /** Each provider's adapters, which check the tools it needs. */
   const providers = useProviderSet();
-
   /** Where the settings are kept: the menu reads and writes them there. */
   const savedSettings = useSettings();
   const { state, actions } = useAppState();
   /** Each provider's module: its rows in the Providers tab. */
   const providerModules = useProviderModules();
   const [repoDisplayConfig, setRepoDisplayConfig] = createSignal(savedSettings.display(state.repoPath()));
-
-  createEffect(() => {
-    setRepoDisplayConfig(savedSettings.display(state.repoPath()));
-  });
+  createEffect(() => setRepoDisplayConfig(savedSettings.display(state.repoPath())));
 
   /**
    * Persist all current settings to the config file immediately.
    * Called after every individual setting change so no manual "Save" is needed.
    */
   const persistFullConfig = (overrides?: Partial<CodepulseConfig>) => {
-    const cfg: CodepulseConfig = {
-      theme: opts.themeName(),
-      pageSize: state.maxCount(),
-      showAllBranches: state.showAllBranches(),
-      autoRefreshSeconds: state.autoRefreshInterval() / 1000,
-      autoFetchSeconds: state.autoFetchInterval() / 1000,
-      ...overrides,
-    };
-    // A provider's settings are written only when one of them changes (its own rows), and then only what changed.
-    savedSettings.write(cfg, state.repoPath());
+    savedSettings.write(
+      {
+        theme: opts.themeName(),
+        pageSize: state.maxCount(),
+        showAllBranches: state.showAllBranches(),
+        autoRefreshSeconds: state.autoRefreshInterval() / 1000,
+        autoFetchSeconds: state.autoFetchInterval() / 1000,
+        ...overrides,
+      },
+      state.repoPath(),
+    );
     if (overrides && (Object.hasOwn(overrides, "group") || Object.hasOwn(overrides, "appName"))) {
-      const nextRepoDisplayConfig = {
+      const next = {
         group: Object.hasOwn(overrides, "group") ? overrides.group || undefined : repoDisplayConfig().group,
         appName: Object.hasOwn(overrides, "appName") ? overrides.appName || undefined : repoDisplayConfig().appName,
       };
-      setRepoDisplayConfig(nextRepoDisplayConfig);
-      opts.onRepoDisplayConfigChange?.(nextRepoDisplayConfig);
+      setRepoDisplayConfig(next);
+      opts.onRepoDisplayConfigChange?.(next);
     }
   };
 
@@ -248,10 +231,8 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     // Paging in more history also sets `fetching`; only a remote fetch (`f`) counts here.
     if (state.fetching() && !state.fetchingHistory()) return "fetching…";
     const time = state.lastFetchTime();
-    if (!time) return "never";
-    return relativeAgeLabel(time);
+    return time ? relativeAgeLabel(time) : "never";
   };
-
   const providerRefreshLabel = (view: ProviderDetailView): string => {
     const time = state.providerLastSuccessfulRefresh().get(view);
     return time ? relativeAgeLabel(time) : "never";
@@ -260,215 +241,45 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const repoItems = createMemo<SettingItem[]>(() => {
     // Start in offers the views turned on: read again when a provider is turned on or off.
     state.providers.getVersion();
-    const items: SettingItem[] = [
-      { kind: "header", label: "Origin" },
-      {
-        kind: "copyable",
-        label: "URL",
-        get: () => state.remoteUrl() || "(none)",
-        explanation: SETTING_EXPLANATIONS.origin,
-      },
-
-      { kind: "header", label: "Path" },
-      {
-        kind: "copyable",
-        label: "Directory",
-        get: () => state.repoPath() || "(unknown)",
-        explanation: SETTING_EXPLANATIONS.path,
-      },
-
-      { kind: "header", label: "Labels" },
-      {
-        kind: "editable",
-        label: "Group",
-        explanation: SETTING_EXPLANATIONS.group,
-        placeholder: "Enter group…",
-        get: () => repoDisplayConfig().group ?? "",
-        // Empty clears it: saved as removed, not left as it was.
-        set: v => persistFullConfig({ group: optionalRepoMetadataValue(v) ?? "" }),
-        isDraftValid: isOptionalRepoMetadataValid,
-        showValidity: false,
-        staySelectedOnSave: true,
-      },
-      {
-        kind: "editable",
-        label: "App name",
-        explanation: SETTING_EXPLANATIONS.appName,
-        placeholder: "Enter name…",
-        get: () => repoDisplayConfig().appName ?? "",
-        set: v => persistFullConfig({ appName: optionalRepoMetadataValue(v) ?? "" }),
-        isDraftValid: isOptionalRepoMetadataValid,
-        showValidity: false,
-        staySelectedOnSave: true,
-      },
-
-      { kind: "header", label: "Actions" },
-      { kind: "action", label: "Fetch remote", hotkey: "f", get: lastFetchLabel, run: () => opts.onFetch() },
-      ...(opts.onPull
-        ? [{ kind: "action" as const, label: "Fast-forward", hotkey: "ctrl+f", run: () => opts.onPull?.() }]
-        : []),
-      ...(opts.onSwitchRepo
-        ? [{ kind: "action" as const, label: "Switch repository", run: () => opts.onSwitchRepo?.() }]
-        : []),
-      ...(opts.onOpenCache
-        ? [{ kind: "action" as const, label: "Inspect cache", run: () => opts.onOpenCache?.() }]
-        : []),
-      ...(opts.onGuidedSetup
-        ? [{ kind: "action" as const, label: "Guided setup", run: () => opts.onGuidedSetup?.() }]
-        : []),
-
-      { kind: "header", label: "Preferences" },
-      ...REPOSITORY_PREFERENCES.map(definition =>
-        preferenceItem(definition, preferenceStore, preferenceChoices(), persistFullConfig),
+    return repositoryItems({
+      remoteUrl: state.remoteUrl,
+      repoPath: state.repoPath,
+      label: key => repoDisplayConfig()[key] ?? "",
+      setLabel: (key, value) => persistFullConfig({ [key]: value ?? "" }),
+      lastFetch: lastFetchLabel,
+      fetch: opts.onFetch,
+      fastForward: opts.onPull,
+      switchRepository: opts.onSwitchRepo,
+      inspectCache: opts.onOpenCache,
+      guidedSetup: opts.onGuidedSetup,
+      preferences: REPOSITORY_PREFERENCES.map(def =>
+        preferenceItem(def, preferenceStore, preferenceChoices(), persistFullConfig),
       ),
-    ];
-
-    // ── Configuration section (only when configInfo is available) ──
-    const ci = opts.configInfo;
-    if (ci) {
-      items.push({ kind: "header", label: "Configuration" });
-      items.push({
-        kind: "copyable",
-        label: "Config file",
-        get: () => ci.globalPath,
-      });
-    }
-
-    return items;
+      configPath: opts.configInfo?.globalPath,
+    });
   });
 
   // ── Branch tab items ──────────────────────────────────────────────
-  const localBranches = createMemo(() => state.branches().filter(b => !b.isRemote));
-  const remoteBranches = createMemo(() => state.branches().filter(b => b.isRemote));
-
-  const makeBranchItem = (b: { name: string; upstream?: string; ahead?: number; behind?: number }): SettingItem => ({
-    kind: "branch" as const,
-    name: b.name,
-    upstream: b.upstream,
-    ahead: b.ahead,
-    behind: b.behind,
-    run: () => {
-      opts.onViewBranch(b.name);
-      opts.onClose();
-    },
-  });
-
-  /** Pre-built map from branch name → graph color index (O(1) lookup). */
-  const branchColorMap = createMemo(() => {
-    const map = new Map<string, number>();
-    for (const r of state.graphRows()) {
-      if (r.branchName && !map.has(r.branchName)) {
-        map.set(r.branchName, r.nodeColor);
-      }
-    }
-    return map;
-  });
-
-  /** Look up the graph color index for a branch name (falls back to 0). */
-  const branchColorIndex = (name: string): number => branchColorMap().get(name) ?? 0;
-
-  const branchItems = createMemo<SettingItem[]>(() => {
-    const locals = localBranches();
-    const remotes = remoteBranches();
+  const branchColorMap = createMemo(() => branchColors(state.graphRows()));
+  const branchItemList = createMemo<SettingItem[]>(() => {
     const currentBranch = state.currentBranch();
-
-    const result: SettingItem[] = [];
-
-    // ── Checked-out branch (always shown) ──────────────────────────
-    result.push({ kind: "header", label: "Checked out" });
-    result.push({
-      kind: "badge",
-      name: currentBranch || "(unknown)",
-      colorIndex: currentBranch ? branchColorIndex(currentBranch) : 0,
-      dimmed: !currentBranch,
-    });
-
-    // ── Showing filter (always shown) ──────────────────────────────
-    result.push({ kind: "header", label: "Showing" });
-    const viewing = state.viewingBranch();
-    // Without an explicit view, the log follows Show all branches: off means the current branch only.
-    const shown = viewing ?? (state.showAllBranches() ? null : state.currentBranch() || null);
-    if (shown) {
-      result.push({
-        kind: "badge",
-        name: shown,
-        colorIndex: branchColorIndex(shown),
-      });
-    } else {
-      result.push({
-        kind: "badge",
-        name: "(all branches)",
-        colorIndex: 0,
-        dimmed: true,
-      });
-    }
-
-    // ── Actions (always shown) ────────────────────────────────────
-    result.push({ kind: "header", label: "Actions" });
-    result.push({
-      kind: "action",
-      label: "Clear filter",
-      disabled: () => !state.viewingBranch(),
-      run: () => {
-        opts.onViewBranch(null);
+    return branchItems({
+      branches: state.branches(),
+      currentBranch,
+      // Without an explicit view, the log follows Show all branches: off means the current branch only.
+      shown: state.viewingBranch() ?? (state.showAllBranches() ? null : currentBranch || null),
+      viewing: !!state.viewingBranch(),
+      colorIndex: name => branchColorMap().get(name) ?? 0,
+      collapsed: { local: localCollapsed, remote: remoteCollapsed },
+      toggle: { local: () => setLocalCollapsed(v => !v), remote: () => setRemoteCollapsed(v => !v) },
+      view: branch => {
+        opts.onViewBranch(branch);
         opts.onClose();
       },
     });
-
-    // ── Local section (collapsible) ───────────────────────────────
-    result.push({
-      kind: "section",
-      label: "Local",
-      count: locals.length,
-      collapsed: localCollapsed,
-      toggle: () => setLocalCollapsed(v => !v),
-    });
-    if (!localCollapsed()) {
-      if (locals.length === 0) {
-        result.push({ kind: "info", label: "", get: () => "(no local branches)" });
-      } else {
-        const sorted = [...locals].sort((a, b) => {
-          if (a.isCurrent) return -1;
-          if (b.isCurrent) return 1;
-          return a.name.localeCompare(b.name);
-        });
-        for (const b of sorted) {
-          result.push(makeBranchItem(b));
-        }
-      }
-    }
-
-    // ── Remote section (collapsible) ──────────────────────────────
-    if (remotes.length > 0) {
-      result.push({
-        kind: "section",
-        label: "Remote",
-        count: remotes.length,
-        collapsed: remoteCollapsed,
-        toggle: () => setRemoteCollapsed(v => !v),
-      });
-      if (!remoteCollapsed()) {
-        const sorted = [...remotes].sort((a, b) => a.name.localeCompare(b.name));
-        for (const b of sorted) {
-          result.push(makeBranchItem({ name: b.name }));
-        }
-      }
-    }
-
-    return result;
   });
-
   /** Max column widths for ahead/behind counts across all visible branch items. */
-  const branchTrackWidths = createMemo(() => {
-    let addW = 0;
-    let delW = 0;
-    for (const item of branchItems()) {
-      if (item.kind !== "branch" || item.upstream == null) continue;
-      addW = Math.max(addW, `↑${item.ahead ?? 0}`.length);
-      delW = Math.max(delW, `↓${item.behind ?? 0}`.length);
-    }
-    return { addColWidth: addW, delColWidth: delW };
-  });
+  const trackWidths = createMemo(() => branchTrackWidths(branchItemList()));
 
   // ── Provider tab items ────────────────────────────────────────────
   const providerItems = createMemo<SettingItem[]>(() => {
@@ -482,177 +293,56 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     return [
       ...dashboard,
       ...providerModules.flatMap(module => {
-        const definition = module.definition;
+        const def = module.definition;
         const own = module.menuItems({
-          settings: repoSettings.of(definition)(),
+          settings: repoSettings.of(def)(),
           update: next => {
-            const changes = settingsChanges(repoSettings.of(definition)(), next);
-            repoSettings.set(definition, next);
-            persistFullConfig({ providers: { [definition.key]: changes as ProviderSection } });
+            const changes = settingsChanges(repoSettings.of(def)(), next);
+            repoSettings.set(def, next);
+            persistFullConfig({ providers: { [def.key]: changes as ProviderSection } });
           },
-          lastRefresh: () => providerRefreshLabel(definition.id),
+          lastRefresh: () => providerRefreshLabel(def.id),
           tokens,
           state,
         });
         // Its rows explained as its guided setup step explains them: the same text under the mouse.
-        const explanations = module.setup?.explanations ?? {};
-        return own.map(item => {
-          if (!("label" in item) || item.kind === "header" || "explanation" in item) return item;
-          const key = Object.keys(explanations).find(label =>
-            label.endsWith("#") ? item.label.startsWith(label) : item.label === label,
-          );
-          return key && item.kind !== "section" && item.kind !== "requirement"
-            ? { ...item, explanation: explanations[key] }
-            : item;
-        });
+        return explainedItems(own, module.setup, def.displayName);
       }),
     ];
   });
 
   // ── What this machine has of what the providers need ──────────────
-  // Read once the Providers tab is first shown: the repository's tracked paths (what its projects need), then each tool
-  // the providers that are on need, through each provider's own check.
-  const [trackedFiles, setTrackedFiles] = createSignal<readonly string[] | null>(null);
-  const readTrackedFiles = () => git.trackedFiles(state.repoPath()).then(files => files ?? []);
-  let filesRequested = false;
-  createEffect(() => {
-    if (filesRequested || opts.activeTab() !== "providers") return;
-    filesRequested = true;
-    void readTrackedFiles().then(setTrackedFiles);
-  });
-
-  /**
-   * What the providers that are on need for the paths read, one of each tool. A provider that is off needs none. The
-   * checks' results don't change it: they only decide which rows show.
-   */
-  const needs = createMemo<Requirement[]>(() => {
-    const repoSettings = opts.providerSettings?.();
-    const files = trackedFiles();
-    if (!repoSettings || files === null) return [];
-    const all = providerModules.flatMap(module =>
-      module.requirements && repoSettings.of(module.definition)().enabled
-        ? module.requirements(files, providers.adapters(module.definition))
-        : [],
-    );
-    // The programs the providers that are on take their tokens from (`gh auth token`): one row each.
-    const commands = providerModules.flatMap(module => {
-      const settings = repoSettings.of(module.definition)() as Partial<TokenSettings> & { enabled?: boolean };
-      const command =
-        settings.enabled && settings.tokenEnvVar !== undefined ? tokenCommandOf(settings as TokenSettings) : null;
-      return command ? [{ provider: module.definition.displayName, command }] : [];
-    });
-    all.push(...tokenCommandRequirements(commands, program => system.tokens.checkProgram(program)));
-    return all.filter((need, index) => all.findIndex(other => other.id === need.id) === index);
-  });
-
-  /** Each tool's last check, kept while it is checked again (its row says `checking…`, and pnpm's stands for npm). */
-  const [toolChecks, setToolChecks] = createSignal<ReadonlyMap<string, ToolCheck>>(new Map());
-  const [checking, setChecking] = createSignal<ReadonlySet<string>>(new Set());
-  const doneChecking = (id: string) =>
-    setChecking(previous => {
-      const next = new Set(previous);
-      next.delete(id);
-      return next;
-    });
-  /** Each tool's latest check: an older one that ends after it is dropped. */
-  const checkRuns = new Map<string, number>();
-  const runCheck = (need: Requirement) => {
-    const run = (checkRuns.get(need.id) ?? 0) + 1;
-    checkRuns.set(need.id, run);
-    setChecking(previous => new Set(previous).add(need.id));
-    void need
-      .check()
-      // A check that fails says so on its row rather than checking forever.
-      .catch((): ToolCheck => ({ found: false, version: null, broken: true }))
-      .then(result => {
-        if (checkRuns.get(need.id) !== run) return;
-        setToolChecks(previous => new Map(previous).set(need.id, result));
-        doneChecking(need.id);
-      });
-  };
-  // Each tool is checked once, when it is first needed.
-  createEffect(
-    on(needs, list => {
-      for (const need of list) if (!checkRuns.has(need.id)) runCheck(need);
-    }),
-  );
-  /**
-   * Enter on a requirement: the tool checked anew (just installed), with the tracked paths read anew (a wrapper just
-   * committed). Tools the new paths need come with their own checks.
-   */
-  const checkAgain = (id: string) => {
-    setChecking(previous => new Set(previous).add(id));
-    void readTrackedFiles().then(files => {
-      setTrackedFiles(files);
-      const need = needs().find(other => other.id === id);
-      if (need) runCheck(need);
-      else doneChecking(id);
-    });
-  };
-
-  /** A requirement as a menu row, the same row as its checks come in; its text as the tool is needed now. */
-  const requirementRows = new Map<string, Extract<SettingItem, { kind: "requirement" }>>();
-  const requirementRow = (need: Requirement): SettingItem => {
-    const row = requirementRows.get(need.id) ?? {
-      kind: "requirement",
-      label: need.label,
-      check: () => (checking().has(need.id) ? null : (toolChecks().get(need.id) ?? null)),
-      neededFor: need.neededFor,
-      missing: need.missing,
-      recheck: () => checkAgain(need.id),
-    };
-    // A build file just committed names itself in Java's text.
-    row.neededFor = need.neededFor;
-    row.missing = need.missing;
-    requirementRows.set(need.id, row);
-    return row;
-  };
-
-  /**
-   * What the providers need on this machine, last on the Providers tab. Of tools that do the same job (pnpm and npm),
-   * one found is enough: the others missing aren't listed. With none needed there is no section. Git isn't here:
-   * codepulse doesn't start without it.
-   */
-  const requirementItems = createMemo<SettingItem[]>(() => {
-    const list = needs();
-    const checks = toolChecks();
-    const covered = new Set(list.filter(need => need.oneOf && checks.get(need.id)?.found).map(need => need.oneOf));
-    const own = list.filter(need => !(need.oneOf && covered.has(need.oneOf) && checks.get(need.id)?.found === false));
-    if (own.length === 0) return [];
-    return [{ kind: "header", label: "Requirements" }, ...own.map(requirementRow)];
+  const requirementItems = useMenuRequirements({
+    shown: () => opts.activeTab() === "providers",
+    providerSettings: opts.providerSettings,
+    modules: providerModules,
+    ports: { git, system, providers },
+    repoPath: state.repoPath,
   });
 
   // ── Active items depend on tab ────────────────────────────────────
   const activeItems = createMemo<SettingItem[]>(() => {
     const tab = opts.activeTab();
     if (tab === "repository") return repoItems();
-    if (tab === "branch") return branchItems();
+    if (tab === "branch") return branchItemList();
     return [...providerItems(), ...requirementItems()];
   });
 
-  // ── Cursor per tab ────────────────────────────────────────────────
-  const [repoCursor, setRepoCursor] = createSignal(0);
-  const [branchCursor, setBranchCursor] = createSignal(0);
-  const [providersCursor, setProvidersCursor] = createSignal(0);
-
-  const currentCursor = () => {
-    const tab = opts.activeTab();
-    if (tab === "repository") return repoCursor();
-    if (tab === "branch") return branchCursor();
-    return providersCursor();
+  const cursors: Record<MenuTab, ReturnType<typeof createSignal<number>>> = {
+    repository: createSignal(0),
+    branch: createSignal(0),
+    providers: createSignal(0),
   };
-  /** Moves the cursor; `note: false` keeps the row it keeps to (a clamp while that row is gone for now). */
-  const setCurrentCursor = (v: number | ((prev: number) => number), note = true) => {
-    const tab = opts.activeTab();
-    const setter = tab === "repository" ? setRepoCursor : tab === "branch" ? setBranchCursor : setProvidersCursor;
-    if (typeof v === "function") setter(v);
-    else setter(v);
-    if (note) noteCursorRow();
-  };
+  const currentCursor = () => cursors[opts.activeTab()][0]();
   const rowKey = (item: SettingItem) =>
     `${item.kind}:${"label" in item ? item.label : "name" in item ? item.name : ""}`;
   /** Each tab's row the cursor is on, as found again after the rows change. */
   const cursorRows: Partial<Record<MenuTab, { key: string; occurrence: number }>> = {};
+  const selectableIndices = (): number[] =>
+    activeItems()
+      .map((item, i) => (isSelectable(item) ? i : -1))
+      .filter(i => i >= 0);
+
   const noteCursorRow = () => {
     const items = activeItems();
     const index = selectableIndices()[currentCursor()];
@@ -665,11 +355,11 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     const key = rowKey(item);
     cursorRows[tab] = { key, occurrence: items.slice(0, index).filter(other => rowKey(other) === key).length };
   };
-
-  const selectableIndices = (): number[] =>
-    activeItems()
-      .map((item, i) => (isSelectable(item) ? i : -1))
-      .filter(i => i >= 0);
+  /** Moves the cursor; `note: false` keeps the row it keeps to (a clamp while that row is gone for now). */
+  const setCurrentCursor = (v: number | ((prev: number) => number), note = true) => {
+    cursors[opts.activeTab()][1](v);
+    if (note) noteCursorRow();
+  };
 
   const selectedItemIndex = createMemo(() => selectableIndices()[currentCursor()]);
 
@@ -695,60 +385,38 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     }),
   );
 
-  // Overflow memo for the currently-selected copyable item
-  // NOTE: must be placed after selectedItemIndex/activeItems to avoid TDZ with createMemo's eager evaluation
+  // Placed after selectedItemIndex/activeItems to avoid TDZ with createMemo's eager evaluation.
   const bannerOverflow = createMemo(() => {
-    const idx = selectedItemIndex();
-    const items = activeItems();
-    const item = items[idx];
-    if (item?.kind !== "copyable") return 0;
-    return Math.max(0, item.get().length - COPYABLE_VISIBLE_WIDTH);
+    const item = activeItems()[selectedItemIndex()];
+    return item?.kind === "copyable" ? Math.max(0, item.get().length - COPYABLE_VISIBLE_WIDTH) : 0;
   });
 
   const moveCursor = (delta: number) => {
-    const indices = selectableIndices();
-    const len = indices.length;
-    setCurrentCursor((c: number) => Math.max(0, Math.min(len - 1, c + delta)));
+    const len = selectableIndices().length;
+    setCurrentCursor(c => Math.max(0, Math.min(len - 1, c + delta)));
   };
-
   const selectItem = (itemIndex: number): boolean => {
     const cursor = selectableIndices().indexOf(itemIndex);
     if (cursor < 0) return false;
     setCurrentCursor(cursor);
     return true;
   };
-
-  const activateItemAt = (itemIdx: number) => {
-    const items = activeItems();
-    const item = items[itemIdx];
+  const activateItem = () => {
+    const item = activeItems()[selectedItemIndex()];
     if (!item || item.kind === "header" || item.kind === "info" || item.kind === "badge") return;
     if ((item.kind === "action" || item.kind === "toggle") && item.disabled?.()) return;
-
-    if (item.kind === "copyable") {
-      opts.copyToClipboard(item.get(), item.label);
-    } else if (item.kind === "toggle") {
+    if (item.kind === "copyable") opts.copyToClipboard(item.get(), item.label);
+    else if (item.kind === "toggle") {
       item.set(!item.get());
       if (item.needsReload) opts.onReload();
     } else if (item.kind === "cycle") {
-      const currentVal = item.get();
-      const currentIdx = item.options.indexOf(currentVal);
-      const nextIdx = (currentIdx + 1) % item.options.length;
-      item.set(item.options[nextIdx]);
+      item.set(item.options[(item.options.indexOf(item.get()) + 1) % item.options.length]);
       if (item.needsReload) opts.onReload();
-    } else if (item.kind === "dialog") {
-      opts.onOpenDialog?.(item.dialogId);
-    } else if (item.kind === "action") {
-      item.run();
-    } else if (item.kind === "section") {
-      item.toggle();
-    } else if (item.kind === "branch") {
-      item.run();
-    } else if (item.kind === "requirement") {
-      item.recheck();
-    }
+    } else if (item.kind === "dialog") opts.onOpenDialog?.(item.dialogId);
+    else if (item.kind === "action" || item.kind === "branch") item.run();
+    else if (item.kind === "section") item.toggle();
+    else if (item.kind === "requirement") item.recheck();
   };
-
-  const activateItem = () => activateItemAt(selectedItemIndex());
 
   // Format the value display for an item
   const valueDisplay = (item: SettingItem): string => {
@@ -760,47 +428,22 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       item.kind === "requirement"
     )
       return "";
-    if (item.kind === "action") return item.get ? item.get() : "";
-    if (item.kind === "info") return item.get();
-    if (item.kind === "copyable") return item.get();
-    if (item.kind === "editable") return item.get();
+    if (item.kind === "action") return item.get?.() ?? "";
     if (item.kind === "toggle") return item.get() ? "on" : "off";
     return item.get();
   };
-
   // Context-aware verb for the footer
   const footerVerb = (): string => {
-    const items = activeItems();
-    const item = items[selectedItemIndex()];
+    const item = activeItems()[selectedItemIndex()];
     if (!item) return "select";
-    switch (item.kind) {
-      case "copyable":
-        return "copy";
-      case "toggle":
-        return "toggle";
-      case "cycle":
-        return "cycle";
-      case "dialog":
-        return "open";
-      case "action":
-        return "confirm";
-      case "section":
-        return item.collapsed() ? "expand" : "collapse";
-      case "branch":
-        return "view";
-      case "editable":
-        return "edit";
-      case "requirement":
-        return "check again";
-      default:
-        return "select";
-    }
+    if (item.kind === "section") return item.collapsed() ? "expand" : "collapse";
+    return FOOTER_VERBS[item.kind] ?? "select";
   };
 
   return {
     activeItems,
     selectedItemIndex,
-    branchTrackWidths,
+    branchTrackWidths: trackWidths,
     bannerOverflow,
     moveCursor,
     selectItem,

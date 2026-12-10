@@ -4,7 +4,7 @@ import { snykProvider } from "../../../core/snyk/definition";
 import { snykRequirements } from "../../../core/snyk/requirements";
 import { isStaleSnykScan } from "../../../core/snyk/stale-scans";
 import type { SnykScanResult } from "../../../core/snyk/types";
-import type { TabNotice } from "../../app/app-tab-notice";
+import type { TabNotice } from "../../types/tab-notice";
 import { severityColor } from "../../utils/severity";
 import { providerModule } from "../module";
 import { type SnykDetailSource, snykDependenciesDetail, snykVulnerabilitiesDetail } from "./detail-entry";
@@ -31,11 +31,14 @@ export function snykTabNotice(scan: SnykScanResult | null, tab: string): TabNoti
 
 export const snykModule = providerModule({
   definition: snykProvider,
-  start: ({ state, actions, settings, suspended, adapters }) => {
-    const snyk = useSnyk({ state, actions, config: settings, suspended, adapters });
+  start: ({ state, actions, settings, suspended, adapters, tokenVariables }) => {
+    const snyk = useSnyk({ state, actions, config: settings, suspended, adapters, withheld: tokenVariables });
     const detailSource: SnykDetailSource = {
       getCommitData: snyk.getCommitData,
+      getSummary: snyk.getSummary,
       isScanning: snyk.isScanning,
+      isReading: snyk.isReading,
+      readCachedScan: snyk.readCachedScan,
       scanCommit: snyk.scanCommit,
       get status() {
         return state.providerStatusFor(snykProvider.id);

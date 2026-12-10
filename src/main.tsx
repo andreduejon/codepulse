@@ -1,7 +1,9 @@
 import { existsSync, statSync } from "node:fs";
 import { render } from "@opentui/solid";
+import packageJson from "../package.json";
 import { closeProviderCaches } from "./adapters/cache/sha-sqlite-cache";
 import { readCustomThemesFile } from "./adapters/settings/theme-file";
+import { appendErrorLog, errorLogPath } from "./adapters/system/error-log";
 import { parseArgs } from "./cli/parse-args";
 import type { AppPorts } from "./core/app-ports";
 import { addDebugEvent, redactDebugValue } from "./core/debug-events";
@@ -12,8 +14,6 @@ import { builtInProviders, modulesOf, type ProviderPlugin } from "./providers";
 import App from "./tui/app/app";
 import type { AppProps, StartupMode } from "./tui/app/app-types";
 import { parseCustomThemes } from "./tui/context/custom-themes";
-import { setDefaultPorts } from "./tui/context/ports";
-import { setDefaultProviderModules } from "./tui/context/provider-modules";
 
 /** Startup mode determines which screen the app shows first. */
 /**
@@ -25,10 +25,9 @@ export async function startupProps(
   ports: Partial<AppPorts> = {},
   plugins: readonly ProviderPlugin[] = builtInProviders,
 ): Promise<AppProps> {
+  // The app gets these as props: nothing is registered for the process (only a test's preload does that).
   const all = portsFrom(ports, {}, plugins);
-  setDefaultPorts(all);
   const providerModules = modulesOf(plugins);
-  setDefaultProviderModules(providerModules);
   const { settings, git, cacheStore, providers, system, dashboard } = all;
   const cli = parseArgs(argv);
   // The cache's repositories unused for a long time go, then what an older codepulse wrote moves into the compact
@@ -46,9 +45,10 @@ export async function startupProps(
     }
     cacheStore.tidy?.().catch(cleanupFailed);
   };
+  const [repoRoot, version] = await Promise.all([git.getRepoRoot(cli.repoPath), git.gitVersion()]);
   const normalizedCli = {
     ...cli,
-    repoPath: (await git.getRepoRoot(cli.repoPath)) ?? cli.repoPath,
+    repoPath: repoRoot ?? cli.repoPath,
   };
 
   const configInfo = settings.info(normalizedCli.repoPath);
@@ -59,7 +59,7 @@ export async function startupProps(
 
   let startupMode: StartupMode;
 
-  const gitTrouble = gitProblem(await git.gitVersion());
+  const gitTrouble = gitProblem(version);
   if (gitTrouble) {
     // Fatal — can't do anything without git, or with one too old for what codepulse asks of it
     startupMode = { kind: "error", message: gitTrouble };
@@ -79,7 +79,7 @@ export async function startupProps(
       messagePath: opts.repoPath,
       knownRepos: settings.knownRepos(),
     };
-  } else if (!(await git.isGitRepo(opts.repoPath))) {
+  } else if (repoRoot === null && !(await git.isGitRepo(opts.repoPath))) {
     // Not a git repo — show project selector with message
     startupMode = {
       kind: "selector",
@@ -118,8 +118,24 @@ export async function startupProps(
   };
 }
 
+/**
+ * An error nothing caught (in a handler, a timer, a promise): OpenTUI keeps the app running and shows it in its
+ * console. It also goes to Debug, and its details to the error log, so it is still there after codepulse ends.
+ */
+export function recordUnexpectedError(error: unknown, path = errorLogPath()): void {
+  const message = redactDebugValue(error instanceof Error ? error.message : String(error));
+  addDebugEvent({
+    source: "error",
+    status: "error",
+    message: `Unexpected error: ${message}. Its details are in ${path}.`,
+  });
+  appendErrorLog(error, { version: packageJson.version, path });
+}
+
 export async function main() {
   process.once("exit", () => closeProviderCaches());
+  process.on("uncaughtException", error => recordUnexpectedError(error));
+  process.on("unhandledRejection", reason => recordUnexpectedError(reason));
   const props = await startupProps(process.argv);
   await render(() => <App {...props} />, {
     exitOnCtrlC: true,

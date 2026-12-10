@@ -9,10 +9,10 @@ import { BANNER } from "../src/core/banner";
 import { isUncommittedHash } from "../src/core/git/types";
 import { removeFolder } from "../src/testing/remove-folder";
 import { pause, settle, waitFor } from "../src/testing/wait";
-import type { DetailNavRef } from "../src/tui/components/detail-types";
 import { createAppState } from "../src/tui/context/state";
 import { useDataLoader } from "../src/tui/hooks/use-data-loader";
 import { useDetailLoader } from "../src/tui/hooks/use-detail-loader";
+import type { DetailNavRef } from "../src/tui/types/detail-nav-ref";
 
 const roots: string[] = [];
 const disposers: (() => void)[] = [];

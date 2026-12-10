@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 import { getColorForColumn } from "../graph/render";
 import { useT } from "../hooks/use-t";
 import { hoverFill } from "../utils/hover-fill";
+import { scrolledCells } from "../utils/terminal-text";
 import { truncateName } from "../utils/truncate";
 
 /**
@@ -76,8 +77,7 @@ export default function Badge(
     const w = props.visibleWidth;
     if (w != null) {
       if (name.length <= w) return name;
-      const off = props.bannerOffset ?? 0;
-      return name.substring(off, off + w);
+      return scrolledCells(name, props.bannerOffset ?? 0, w);
     }
     // Static end-truncation
     if (props.maxLength != null) return truncateName(name, props.maxLength);
@@ -85,8 +85,6 @@ export default function Badge(
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: A badge's click also has a key.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: Hover only brightens the badge or opens its tooltip.
     <text
       selectable={interactive() ? false : undefined}
       flexShrink={props.noShrink ? 0 : undefined}

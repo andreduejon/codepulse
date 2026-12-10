@@ -46,9 +46,9 @@ describe("severityColumnWidth", () => {
 });
 
 test("a click on its severities opens the Vulnerabilities tab; on a commit not scanned, or on Last scan, it only selects", () => {
-  const scanned = snykGraphColumns({ getCommitData: () => scan(), isScanning: () => false });
+  const scanned = snykGraphColumns({ getSummary: () => scan(), isScanning: () => false });
   expect(scanned.opens?.("a".repeat(40), undefined)).toEqual([SNYK_ID, undefined]);
-  const none = snykGraphColumns({ getCommitData: () => null, isScanning: () => false });
+  const none = snykGraphColumns({ getSummary: () => null, isScanning: () => false });
   expect(none.opens?.("a".repeat(40), undefined)).toEqual([undefined, undefined]);
 });
 

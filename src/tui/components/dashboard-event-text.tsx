@@ -4,6 +4,7 @@ import type { DashboardEvent } from "../../core/dashboard/events";
 import { useProviderModules } from "../context/provider-modules";
 import { eventMark } from "../dashboard/legend";
 import { useT } from "../hooks/use-t";
+import { clockNow } from "../utils/clock";
 import { severityColor } from "../utils/severity";
 import { cellWidth, truncatePieces } from "../utils/terminal-text";
 import { useHoverTip } from "./hover-tip";
@@ -17,7 +18,15 @@ const SEVERITIES = ["critical", "high", "medium", "low"] as const;
  * the event is `muted` (a calm row: nothing in it needs anyone), which draws all of it muted.
  */
 export function DashboardEventText(
-  props: Readonly<{ event: DashboardEvent; color?: string; wrap?: boolean; bold?: boolean; muted?: boolean }>,
+  props: Readonly<{
+    event: DashboardEvent;
+    color?: string;
+    wrap?: boolean;
+    bold?: boolean;
+    muted?: boolean;
+    /** The clock (tests): a scan past Stale after says it is out of date. */
+    now?: number;
+  }>,
 ) {
   const t = useT();
   const modules = useProviderModules();
@@ -27,8 +36,22 @@ export function DashboardEventText(
     const found = event().counts;
     return found ? SEVERITIES.map(severity => [severity, found[severity]] as const) : null;
   };
+  /**
+   * After the text: what fixed a failure (`fixed by #813`, muted), and that a scan is past Stale after (`out of date`,
+   * in the warning colour its time has).
+   */
+  const tail = (): { text: string; fg: string; keep?: boolean }[] => {
+    const staleAt = event().staleAt;
+    // Only an event that goes out of date reads the clock (the 5-minute one: it goes after days).
+    const outOfDate = staleAt !== undefined && staleAt <= (props.now ?? clockNow("coarse"));
+    return [
+      ...(event().fixedBy === undefined ? [] : [{ text: ` · fixed by ${event().fixedBy}`, fg: t().foregroundMuted }]),
+      ...(outOfDate ? [{ text: " · out of date", fg: t().warning, keep: true }] : []),
+    ];
+  };
+  const tailSpans = () => <For each={tail()}>{piece => <span style={{ fg: piece.fg }}>{piece.text}</span>}</For>;
   const body = () => (
-    <Show when={counts()} fallback={event().text}>
+    <Show when={counts()} fallback={[event().text, tailSpans()]}>
       {found => (
         <>
           {event().text.split(" · ").slice(0, 2).join(" · ")}
@@ -45,6 +68,7 @@ export function DashboardEventText(
           <Show when={event().partial}>
             <span style={{ fg: t().warning }}>{" ?"}</span>
           </Show>
+          {tailSpans()}
         </>
       )}
     </Show>
@@ -55,20 +79,25 @@ export function DashboardEventText(
     const own = found();
     return own && props.muted ? { ...own, color: () => t().foregroundMuted } : own;
   };
-  /** A piece's own color (a count's severity), or the muted one of a calm row. */
-  const pieceFg = (fg: string | undefined) => (fg && props.muted ? t().foregroundMuted : fg);
+  /**
+   * A piece's own color (a count's severity), or the muted one of a calm row. A warning about the scan itself keeps
+   * its colour (`keep`): a calm scan out of date (or partial) is what the row still has to say.
+   */
+  const pieceFg = (piece: { fg?: string; keep?: boolean }) =>
+    piece.fg && props.muted && !piece.keep ? t().foregroundMuted : piece.fg;
   const textColor = () => (props.muted ? t().foregroundMuted : (props.color ?? t().foreground));
   /** A row's text in pieces, each in its own color (a scan's counts in their severity's), to cut together. */
-  const rowPieces = (): { text: string; fg?: string }[] => {
+  const rowPieces = (): { text: string; fg?: string; keep?: boolean }[] => {
     const found = counts();
-    if (!found) return [{ text: event().text }];
+    if (!found) return [{ text: event().text }, ...tail()];
     return [
       { text: event().text.split(" · ").slice(0, 2).join(" · ") },
       ...found.flatMap(([severity, count]) => [
         { text: " · " },
         { text: `${count} ${severity}`, fg: count > 0 ? severityColor(t(), severity) : t().foregroundMuted },
       ]),
-      ...(event().partial ? [{ text: " ?", fg: t().warning }] : []),
+      ...(event().partial ? [{ text: " ?", fg: t().warning, keep: true }] : []),
+      ...tail(),
     ];
   };
 
@@ -105,6 +134,7 @@ export function DashboardEventText(
                 <Show when={index() === parts().length - 1 && event().partial}>
                   <span style={{ fg: t().warning }}>{" ?"}</span>
                 </Show>
+                <Show when={index() === parts().length - 1}>{tailSpans()}</Show>
               </text>
             )}
           </For>
@@ -139,8 +169,6 @@ export function DashboardEventText(
       <box flexDirection="row" width="100%" minWidth={0}>
         <Show when={mark()}>
           {found => (
-            // biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the mark's tooltip.
-            // biome-ignore lint/a11y/useKeyWithMouseEvents: the side panel's legend explains the marks to the keyboard.
             <text
               flexShrink={0}
               wrapMode="none"
@@ -164,8 +192,6 @@ export function DashboardEventText(
             setWidth(this.width);
           }}
         >
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the details show the whole text to the keyboard. */}
           <text
             position="absolute"
             left={0}
@@ -181,9 +207,7 @@ export function DashboardEventText(
             {/* Bold around the pieces, not in each: a piece is drawn once, and the cursor moves on. */}
             {strong(
               <For each={shown()}>
-                {piece =>
-                  pieceFg(piece.fg) ? <span style={{ fg: pieceFg(piece.fg) }}>{piece.text}</span> : piece.text
-                }
+                {piece => (pieceFg(piece) ? <span style={{ fg: pieceFg(piece) }}>{piece.text}</span> : piece.text)}
               </For>,
             )}
           </text>

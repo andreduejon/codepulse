@@ -9,11 +9,11 @@ import type { SonarService } from "../../../core/sonar/service";
 import type { SonarAnalysis, SonarCommitData, SonarIssue, SonarIssues } from "../../../core/sonar/types";
 import { testRender } from "../../../testing/render";
 import { eventually } from "../../../testing/wait";
-import type { DetailNavRef } from "../../components/detail-types";
 import { createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { handleDetailKey } from "../../hooks/handle-detail-keys";
 import * as clipboard from "../../hooks/use-clipboard";
+import type { DetailNavRef } from "../../types/detail-nav-ref";
 import { SonarIssuesTab } from "./issues-tab";
 import { SonarQualityGateTab } from "./quality-gate-tab";
 

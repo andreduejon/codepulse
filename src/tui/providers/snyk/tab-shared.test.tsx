@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { testRender } from "../../../testing/render";
+import { DetailLegend } from "../../components/detail-legend";
 import { createThemeState, ThemeContext } from "../../context/theme";
-import { DetailLegend } from "../shared/detail-legend";
 import { VULNERABILITY_LEGEND } from "./vulnerabilities-model";
 
 test("the legend wraps whole items instead of clipping them in a narrow panel", async () => {

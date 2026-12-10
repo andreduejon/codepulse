@@ -1,17 +1,15 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { type Renderable, RGBA, ScrollBoxRenderable, TextRenderable } from "@opentui/core";
+import { ScrollBoxRenderable, TextRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import { createSignal, Show } from "solid-js";
 import * as repo from "../../../adapters/git/repo";
 import type { BlameLine, DiffLine, DiffTarget } from "../../../core/git/types";
 import { testRender } from "../../../testing/render";
+import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
 import { settle } from "../../../testing/wait";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import DiffBlameDialog from "./diff-blame-dialog";
-
-const descendants = (node: Renderable): Renderable[] =>
-  node.getChildren().flatMap(child => [child, ...descendants(child)]);
 
 async function renderDiff(long = false, height = 30) {
   const lines: DiffLine[] = long
@@ -76,65 +74,20 @@ async function renderDiff(long = false, height = 30) {
           </ThemeContext.Provider>
         );
       },
-      { width: 80, height, useMouse: true, enableMouseMovement: true, kittyKeyboard: true },
+      { ...MOUSE_RENDER_OPTS, height },
     );
     await setup.flush();
   } catch (error) {
     restore();
     throw error;
   }
-  const frame = () => setup.captureCharFrame();
-  const point = (label: string) => {
-    const rows = frame().split("\n");
-    const y = rows.findIndex(row => row.includes(label));
-    expect(y).toBeGreaterThanOrEqual(0);
-    return { x: rows[y].indexOf(label) + 1, y };
-  };
-  const cell = (label: string) => {
-    const { x, y } = point(label);
-    let column = 0;
-    return setup.captureSpans().lines[y]?.spans.find(span => {
-      column += span.text.length;
-      return column > x;
-    });
-  };
-  const click = async (
-    label: string,
-    button: typeof MouseButtons.LEFT | typeof MouseButtons.RIGHT = MouseButtons.LEFT,
-  ) => {
-    const { x, y } = point(label);
-    await setup.mockMouse.click(x, y, button);
-    await setup.flush();
-  };
-  const move = async (label?: string) => {
-    const { x, y } = label ? point(label) : { x: 0, y: 0 };
-    await setup.mockMouse.moveTo(x, y);
-    await setup.flush();
-  };
-  const key = async (
-    name: Parameters<typeof setup.mockInput.pressKey>[0],
-    modifiers?: Parameters<typeof setup.mockInput.pressKey>[1],
-  ) => {
-    setup.mockInput.pressKey(name, modifiers);
-    await setup.flush();
-  };
-  const scrollbox = () => {
-    const node = descendants(setup.renderer.root).find(node => node instanceof ScrollBoxRenderable);
-    if (!(node instanceof ScrollBoxRenderable)) throw new Error("Expected diff scrollbox");
-    return node;
-  };
-  const rowTexts = () =>
-    descendants(scrollbox()).flatMap(node => (node instanceof TextRenderable ? [node.plainText] : []));
+  const screen = screenHelpers(setup);
+  const scrollbox = () => screen.findNode(ScrollBoxRenderable);
   return {
     ...setup,
-    frame,
-    point,
-    cell,
-    click,
-    move,
-    key,
+    ...screen,
     scrollbox,
-    rowTexts,
+    rowTexts: () => descendants(scrollbox()).flatMap(node => (node instanceof TextRenderable ? [node.plainText] : [])),
     target,
     setTarget,
     open,
@@ -157,26 +110,22 @@ async function renderDiff(long = false, height = 30) {
 }
 
 test("diff footer mouse actions share keyboard toggles, text-only hover and close at minimum width", async () => {
-  const d = await renderDiff();
-  try {
+  await withSetup(await renderDiff(), async d => {
     expect(d.diffSpy).toHaveBeenCalledTimes(1);
-    expect(d.contentSpy).toHaveBeenCalledTimes(1);
+    expect(d.contentSpy).not.toHaveBeenCalled();
     expect(d.blameSpy).not.toHaveBeenCalled();
-    expect(d.frame()).toContain("unified");
-    expect(d.frame()).toContain("removed-line");
-    expect(d.frame()).toContain("added-line");
+    for (const s of ["unified", "removed-line", "added-line"]) expect(d.frame()).toContain(s);
     expect(d.rowTexts()).toContain("  ↵ ");
     for (const label of ["blame", "file", "view", "nowrap", "next", "close"]) {
-      // Match the footer file action rather than the title path or the `previous file` / `next file` arrows.
       const hint = label === "file" ? "v file" : label;
       const description = hint === "v file" ? " file · c" : hint;
       await d.move();
-      const bg = d.cell(description)?.bg;
+      const bg = d.cellOf(description)?.bg;
       await d.move(hint);
-      expect(d.cell(description)?.fg).toEqual(RGBA.fromHex(d.theme.foreground));
-      expect(d.cell(description)?.bg).toEqual(bg);
+      expect(d.cellOf(description)?.fg).toEqual(rgba(d.theme.foreground));
+      expect(d.cellOf(description)?.bg).toEqual(bg);
       await d.move();
-      expect(d.cell(description)?.fg).toEqual(RGBA.fromHex(d.theme.foregroundMuted));
+      expect(d.cellOf(description)?.fg).toEqual(rgba(d.theme.foregroundMuted));
       const before = d.frame();
       await d.click(hint, MouseButtons.RIGHT);
       expect(d.frame()).toBe(before);
@@ -206,11 +155,15 @@ test("diff footer mouse actions share keyboard toggles, text-only hover and clos
     expect(d.frame()).toContain("unified");
 
     await d.click("v file");
+    expect(d.contentSpy).toHaveBeenCalledTimes(1);
     expect(d.frame()).toContain("file-only-before");
     expect(d.frame()).toContain("file-only-after");
     await d.key("v");
     expect(d.frame(), "keyboard v returns to hunks").not.toContain("file-only-before");
     expect(d.frame()).toContain("Lines 2");
+    await d.key("v");
+    expect(d.contentSpy).toHaveBeenCalledTimes(1);
+    await d.key("v");
     await d.click("w nowrap");
     expect(d.rowTexts(), "mouse w removes continuation rows").not.toContain("  ↵ ");
     expect(d.frame(), "nowrap clips the long line").not.toContain("WRAP-END");
@@ -225,27 +178,22 @@ test("diff footer mouse actions share keyboard toggles, text-only hover and clos
     await d.key("ESCAPE");
     expect(d.open(), "Escape closes reopened dialog").toBe(false);
     expect(d.close).toHaveBeenCalledTimes(2);
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("file arrows respect boundaries and lazy blame follows reactive targets, cancelling stale requests", async () => {
-  const d = await renderDiff();
-  try {
+  await withSetup(await renderDiff(), async d => {
     const boundary = async (label: string, key: "ARROW_LEFT" | "ARROW_RIGHT") => {
       await d.move();
-      const before = d.cell(label);
+      const before = d.cellOf(label);
       const arrow = label === "prev" ? "←" : "→";
-      const arrowText = descendants(d.renderer.root).find(
-        node => node instanceof TextRenderable && node.plainText === arrow,
-      ) as TextRenderable;
-      expect(arrowText.fg).toEqual(RGBA.fromHex(d.theme.foregroundMuted));
-      expect(before?.fg).toEqual(RGBA.fromHex(d.theme.foregroundMuted));
+      const arrowText = d.textNodes().find(node => node.plainText === arrow);
+      expect(arrowText?.fg).toEqual(rgba(d.theme.foregroundMuted));
+      expect(before?.fg).toEqual(rgba(d.theme.foregroundMuted));
       const count = d.navigate.mock.calls.length;
       await d.move(label);
-      expect(d.cell(label)?.fg).toEqual(before?.fg);
-      expect(d.cell(label)?.bg).toEqual(before?.bg);
+      expect(d.cellOf(label)?.fg).toEqual(before?.fg);
+      expect(d.cellOf(label)?.bg).toEqual(before?.bg);
       await d.click(label);
       await d.key(key);
       expect(d.navigate).toHaveBeenCalledTimes(count);
@@ -277,8 +225,7 @@ test("file arrows respect boundaries and lazy blame follows reactive targets, ca
     await d.flush();
     expect(d.frame()).not.toContain("Stale");
     expect(d.frame()).toContain("Bob");
-    await d.key("b");
-    await d.key("b");
+    await d.keys("b", "b");
     expect(d.blameSpy).toHaveBeenCalledTimes(2);
     await d.key("h");
     expect(d.target().fileIndex).toBe(0);
@@ -293,7 +240,6 @@ test("file arrows respect boundaries and lazy blame follows reactive targets, ca
       "second.ts",
       "commit",
       expect.any(AbortSignal),
-      // A commit has no range base.
       undefined,
     );
     await d.key("ARROW_LEFT");
@@ -304,14 +250,11 @@ test("file arrows respect boundaries and lazy blame follows reactive targets, ca
     await d.flush();
     expect(d.frame()).not.toContain("prev");
     expect(d.frame()).not.toContain("next");
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("native wheel updates the rendered diff window; keyboard scrolling and toggle/navigation resets remain", async () => {
-  const d = await renderDiff(true);
-  try {
+  await withSetup(await renderDiff(true), async d => {
     const sb = d.scrollbox();
     expect(d.rowTexts()).toContain("row-001");
     expect(d.rowTexts()).not.toContain("row-100");
@@ -345,32 +288,22 @@ test("native wheel updates the rendered diff window; keyboard scrolling and togg
     expect(sb.scrollTop).toBe(1);
     await d.key("ARROW_UP");
     expect(sb.scrollTop).toBe(0);
-    await d.key("j");
-    await d.click("c view");
-    expect(d.scrollbox().scrollTop).toBe(0);
-    await d.key("j");
-    await d.click("v file");
-    expect(d.scrollbox().scrollTop).toBe(0);
-    await d.key("j");
-    await d.click("→ next");
-    expect(d.scrollbox().scrollTop).toBe(0);
+    for (const label of ["c view", "v file", "→ next"]) {
+      await d.key("j");
+      await d.click(label);
+      expect(d.scrollbox().scrollTop).toBe(0);
+    }
     expect(d.frame()).toContain("row-001");
     expect(d.rowTexts()).not.toContain("row-100");
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("a long hunk fills the dialog to its bottom, also when the dialog grows after it opened, without a scroll", async () => {
-  const d = await renderDiff(true, 30);
-  try {
+  await withSetup(await renderDiff(true, 30), async d => {
     await settle(d);
     expect(d.frame()).toContain("row-001");
-    // The terminal grows: the dialog shows more lines at once, drawn without waiting for a scroll.
     d.resize(80, 80);
     await settle(d);
     expect(d.frame()).toContain("row-058");
-  } finally {
-    await d.dispose();
-  }
+  });
 });

@@ -2,6 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { BranchWalk, MainBranch } from "../../core/dashboard/load";
+import type { GitPort } from "../../core/git/port";
 import { githubProvider } from "../../core/github/definition";
 import { jenkinsProvider } from "../../core/jenkins/definition";
 import { openShiftProvider } from "../../core/openshift/definition";
@@ -20,7 +22,7 @@ import { snykAdapters } from "../snyk/adapters";
 import { SnykCache } from "../snyk/cache";
 import { sonarAdapters } from "../sonar/adapters";
 import { SonarCache } from "../sonar/cache";
-import { loadAppEvents, loadCommitInfo } from "./load";
+import { cachedDashboardGit, loadAppEvents, loadCommitInfo } from "./load";
 
 /** The providers with their adapters on this cache folder: the Dashboard reads their stored events. */
 const providersAt = (cacheRoot: string) =>
@@ -272,4 +274,95 @@ test("with the app's settings, a provider's stored events leave out what it no l
   expect(await entries(settings(undefined))).toEqual([]);
   // A caller without settings: what the cache holds.
   expect(await entries()).toEqual(["forgotten", "kept", "legacy"]);
+});
+
+/** A Git port whose Dashboard reads count their calls and answer what each test sets, under a fingerprint it sets. */
+function countingGit() {
+  const calls = { mainBranch: 0, walk: 0, resolve: 0, commits: 0 };
+  const now = {
+    fingerprint: "one",
+    mainBranch: { ref: "origin/main", name: "main" } as MainBranch,
+    walk: {
+      firstParent: new Map(),
+      tips: [{ sha: "a".repeat(40), name: "main", refname: "refs/heads/main" }],
+    } as BranchWalk | null,
+    sha: "a".repeat(40),
+  };
+  const git = {
+    repoFingerprint: async () => now.fingerprint,
+    getMainBranch: async () => {
+      calls.mainBranch++;
+      return now.mainBranch;
+    },
+    getMainBranchCommits: async () => {
+      calls.commits++;
+      return [];
+    },
+    getBranchWalk: async () => {
+      calls.walk++;
+      return now.walk;
+    },
+    resolveCommit: async () => {
+      calls.resolve++;
+      return now.sha;
+    },
+  } as unknown as GitPort;
+  return { git, calls, now };
+}
+
+test("the Dashboard's Git reads are kept while the repository's fingerprint stays, and read again once it changes", async () => {
+  const { git, calls, now } = countingGit();
+  for (let i = 0; i < 2; i++) {
+    const read = await cachedDashboardGit("/repo", git);
+    expect(await read.getMainBranch("/repo")).toEqual({ ref: "origin/main", name: "main" });
+    await read.getBranchWalk("/repo");
+    await read.resolveCommit("/repo", "v1");
+    await read.getMainBranchCommits("/repo", now.mainBranch, i);
+  }
+  // The commits since the window's start are read each time: the start moves with the clock.
+  expect(calls).toEqual({ mainBranch: 1, walk: 1, resolve: 1, commits: 2 });
+  now.fingerprint = "two";
+  const read = await cachedDashboardGit("/repo", git);
+  await read.getMainBranch("/repo");
+  await read.getBranchWalk("/repo");
+  expect(calls).toMatchObject({ mainBranch: 2, walk: 2 });
+});
+
+test("a cancelled read, no walk and an unresolved ref are not kept: the next read asks Git again", async () => {
+  const { git, calls, now } = countingGit();
+  const cancelled = new AbortController();
+  cancelled.abort();
+  // Cancelled, Git answers as a repository without origin/HEAD: the checked-out branch.
+  now.mainBranch = { ref: "HEAD", name: "feature" };
+  now.walk = null;
+  now.sha = "";
+  let read = await cachedDashboardGit("/repo", git);
+  await read.getMainBranch("/repo", cancelled.signal);
+  await read.getBranchWalk("/repo");
+  await read.resolveCommit("/repo", "v1");
+  now.mainBranch = { ref: "origin/main", name: "main" };
+  now.walk = { firstParent: new Map(), tips: [{ sha: "a".repeat(40), name: "main", refname: "refs/heads/main" }] };
+  now.sha = "b".repeat(40);
+  read = await cachedDashboardGit("/repo", git);
+  expect(await read.getMainBranch("/repo")).toEqual({ ref: "origin/main", name: "main" });
+  expect(await read.getBranchWalk("/repo")).toEqual(now.walk);
+  expect(await read.resolveCommit("/repo", "v1")).toBe("b".repeat(40));
+  expect(calls).toMatchObject({ mainBranch: 2, walk: 2, resolve: 2 });
+});
+
+test("a failed read is not kept either: the checked-out branch as main branch, a walk without branches", async () => {
+  const { git, calls, now } = countingGit();
+  // A time-out of `rev-parse origin/HEAD` answers as a repository without it, and of `for-each-ref` as one without
+  // branches: not cancelled, so only their answer tells them.
+  now.mainBranch = { ref: "HEAD", name: "feature" };
+  now.walk = { firstParent: new Map(), tips: [] };
+  let read = await cachedDashboardGit("/repo", git);
+  await read.getMainBranch("/repo");
+  await read.getBranchWalk("/repo");
+  now.mainBranch = { ref: "origin/main", name: "main" };
+  now.walk = { firstParent: new Map(), tips: [{ sha: "a".repeat(40), name: "main", refname: "refs/heads/main" }] };
+  read = await cachedDashboardGit("/repo", git);
+  expect(await read.getMainBranch("/repo")).toEqual({ ref: "origin/main", name: "main" });
+  expect(await read.getBranchWalk("/repo")).toEqual(now.walk);
+  expect(calls).toMatchObject({ mainBranch: 2, walk: 2 });
 });

@@ -8,16 +8,18 @@
  */
 
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onMount, Show, untrack } from "solid-js";
 import type { StatusCategory } from "../../../core/status";
+import { useQuit } from "../../hooks/use-quit";
 import { useScrollWindow } from "../../hooks/use-scroll-window";
 import { useT } from "../../hooks/use-t";
 import { useModalKeys } from "../../keyboard/dispatcher";
-import { statusColor } from "../../providers/shared/status";
+import { fitHints, type RankedHint } from "../../utils/fit-hints";
+import { statusColor } from "../../utils/status-color";
 import { statusIcon } from "../../utils/status-icon";
 import { cellWidth } from "../../utils/terminal-text";
-import { fitHints, KeyHint, KeyHintSeparator, type RankedHint } from "../key-hint";
+import { KeyHintList } from "../key-hint";
 import { DialogFooter, DialogOverlay, DialogTitle, DialogTitleBar, getStandardDialogFrame } from "./dialog-chrome";
 import {
   highlightHits,
@@ -104,7 +106,7 @@ interface LogViewerProps {
 
 export function LogViewer(props: Readonly<LogViewerProps>) {
   const t = useT();
-  const renderer = useRenderer();
+  const quit = useQuit();
   const dimensions = useTerminalDimensions();
   const frame = createMemo(() => getStandardDialogFrame(dimensions()));
   const [wrapEnabled, setWrapEnabled] = createSignal(false);
@@ -120,10 +122,11 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
    */
   const lineWindow = useScrollWindow({
     heights: () => {
-      if (!wrapEnabled()) return props.lines().map(() => 1);
+      if (!wrapEnabled()) return null;
       const width = Math.max(1, textWidth());
       return props.lines().map(line => wrappedRows(line.kind === "group" ? `▸ ${line.text}` : line.text, width));
     },
+    count: () => props.lines().length,
     screenHeight: () => dimensions().height,
   });
   const shownLines = createMemo(() => {
@@ -204,7 +207,7 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
     switch (e.name) {
       case "q":
         e.preventDefault();
-        renderer.destroy();
+        quit();
         break;
       case "escape":
         e.preventDefault();
@@ -324,7 +327,12 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
                 <>
                   <box height={lineWindow.before()} flexShrink={0} />
                   <For each={shownLines()}>
-                    {(line, shownIndex) => renderLine(line, () => lineWindow.range().start + shownIndex())}
+                    {(line, shownIndex) =>
+                      renderLine(
+                        line,
+                        createMemo(() => lineWindow.range().start + shownIndex()),
+                      )
+                    }
                   </For>
                   <box height={lineWindow.after()} flexShrink={0} />
                 </>
@@ -336,16 +344,7 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
         </scrollbox>
         <LogSearchRow search={search} placeholder={props.searchPlaceholder()} />
         <DialogFooter>
-          <For each={footerHints()}>
-            {(hint, index) => (
-              <>
-                <Show when={index() > 0}>
-                  <KeyHintSeparator />
-                </Show>
-                <KeyHint key={hint.key} desc={hint.desc} onClick={hint.onClick} />
-              </>
-            )}
-          </For>
+          <KeyHintList hints={footerHints()} />
         </DialogFooter>
       </box>
     </DialogOverlay>

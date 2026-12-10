@@ -1,10 +1,11 @@
-import { useRenderer } from "@opentui/solid";
 import { For } from "solid-js";
 import packageJson from "../../../package.json";
+import { useQuit } from "../hooks/use-quit";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { KeyHint } from "./key-hint";
-import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
+import { LOGO_WIDTH } from "./logo-art";
+import { ScreenLogo } from "./logo-banner";
 
 interface ErrorScreenProps {
   error: string;
@@ -20,12 +21,12 @@ interface ErrorScreenProps {
  */
 export default function ErrorScreen(props: Readonly<ErrorScreenProps>) {
   const t = useT();
-  const renderer = useRenderer();
+  const quit = useQuit();
 
   useModalKeys(e => {
     if (e.eventType === "release") return;
     if (e.name === "q") {
-      renderer.destroy();
+      quit();
     }
   });
 
@@ -35,10 +36,7 @@ export default function ErrorScreen(props: Readonly<ErrorScreenProps>) {
     <box width="100%" height="100%" flexDirection="column" backgroundColor={t().backgroundPanel}>
       {/* Centered content area */}
       <box flexGrow={1} flexDirection="column" justifyContent="center" alignItems="center">
-        <LogoBanner />
-
-        {/* Spacer */}
-        <box height={2} />
+        <ScreenLogo />
 
         {/* Error section — width matches logo */}
         <box
@@ -86,7 +84,7 @@ export default function ErrorScreen(props: Readonly<ErrorScreenProps>) {
         {/* Footer hint */}
         <box flexDirection="row" width={LOGO_WIDTH} height={1}>
           <box flexGrow={1} />
-          <KeyHint key="q" desc=" quit" onClick={() => renderer.destroy()} />
+          <KeyHint key="q" desc=" quit" onClick={quit} />
         </box>
       </box>
     </box>

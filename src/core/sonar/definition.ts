@@ -1,22 +1,18 @@
 /** Sonar as core knows it: its names, its second detail tab and its settings. */
-
 import type { ProviderDefinition } from "../provider-set";
 import {
   DEFAULT_PROVIDER_CACHE_LIMIT,
-  PROVIDER_AUTO_REFRESH_SECONDS,
-  PROVIDER_LIMIT_OPTIONS,
-  readProviderCacheLimit,
+  PROVIDER_TEXT_MAX_LENGTH,
+  readHttpsUrl,
+  readPollingSettings,
 } from "../provider-settings";
 import { definedFields, type SettingsSection } from "../settings/provider-section";
-import { readTokenSource } from "../token";
 import { SONAR_BANNER } from "./banner";
 import { sonarEvents } from "./events";
 import { SONAR_ID, SONAR_ISSUES_TAB } from "./id";
 import type { SonarAdapters } from "./service";
 import { DEFAULT_SONAR_CONFIG, type SonarProviderConfig } from "./types";
-import { isOnSonarServer, isValidSonarUrl, SONAR_URL_MAX_LENGTH } from "./values";
-
-const TEXT_MAX_LENGTH = 255;
+import { isOnSonarServer } from "./values";
 
 export type SonarSettings = SonarProviderConfig & SettingsSection;
 
@@ -42,41 +38,22 @@ export const sonarProvider: ProviderDefinition<SonarAdapters, SonarSettings> = {
   settings: {
     defaults: { ...DEFAULT_SONAR_CONFIG },
     // In the section's order, so several wrong values warn in that order.
-    read: (raw, reader) => {
-      const enabled = reader.boolean("enabled", raw.enabled);
-      const rawUrl = reader.text("url", raw.url, SONAR_URL_MAX_LENGTH);
-      let url = rawUrl;
-      if (rawUrl !== undefined && rawUrl !== "" && !isValidSonarUrl(rawUrl)) {
-        reader.warn("url", "must be a valid HTTPS URL");
-        url = undefined;
-      }
-      const tokenEnvVar = reader.text("tokenEnvVar", raw.tokenEnvVar, TEXT_MAX_LENGTH);
-      const fetchDepth = reader.oneOf("fetchDepth", raw.fetchDepth, PROVIDER_LIMIT_OPTIONS);
-      const cacheLimit = readProviderCacheLimit(reader, "cacheLimit", raw.cacheLimit);
-      const autoRefreshSeconds = reader.oneOf(
-        "autoRefreshSeconds",
-        raw.autoRefreshSeconds,
-        PROVIDER_AUTO_REFRESH_SECONDS,
-      );
-      const projects = reader.list("projects", raw.projects)?.flatMap((project, index) => {
-        if (typeof project !== "object" || project === null || Array.isArray(project)) {
-          reader.warn(`projects[${index}]`, "must be an object");
-          return [];
-        }
-        const rawProject = project as Record<string, unknown>;
-        const key = reader.text(`projects[${index}].key`, rawProject.key, TEXT_MAX_LENGTH);
-        return key ? [{ key }] : [];
-      });
-      return definedFields({
-        ...readTokenSource(raw, reader),
-        enabled,
-        url,
-        tokenEnvVar,
-        fetchDepth,
-        cacheLimit,
-        autoRefreshSeconds,
-        projects,
-      });
-    },
+    read: (raw, reader) =>
+      definedFields({
+        ...readPollingSettings(raw, reader),
+        url: readHttpsUrl(reader, "url", raw.url),
+        projects: reader.list("projects", raw.projects)?.flatMap((project, index) => {
+          if (typeof project !== "object" || project === null || Array.isArray(project)) {
+            reader.warn(`projects[${index}]`, "must be an object");
+            return [];
+          }
+          const key = reader.text(
+            `projects[${index}].key`,
+            (project as Record<string, unknown>).key,
+            PROVIDER_TEXT_MAX_LENGTH,
+          );
+          return key ? [{ key }] : [];
+        }),
+      }),
   },
 };

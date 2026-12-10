@@ -1,12 +1,15 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
-import type { ComponentProps } from "solid-js";
-import { type Accessor, Show } from "solid-js";
+import type { Accessor, ComponentProps } from "solid-js";
 import type { DashboardEvent } from "../../../core/dashboard/events";
-import { useProviderSet } from "../../context/providers";
+import { tallDialogHeight } from "../../constants";
+import { useProviderSet } from "../../context/ports";
+import { MORE_WIDTH, useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
+import { fitHints, type RankedHint } from "../../utils/fit-hints";
 import { DashboardDetail } from "../dashboard-detail";
-import { KeyHint, KeyHintSeparator } from "../key-hint";
+import { KeyHintList } from "../key-hint";
+import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 
 /**
@@ -31,9 +34,29 @@ export function DashboardEventDialog(
   const dimensions = useTerminalDimensions();
   const t = useT();
   const dialogWidth = () => Math.min(72, dimensions().width - 8);
-  const dialogHeight = () => dimensions().height - 8;
+  // A short terminal (the basic layout) gives the dialog all but a row above and below, as the Details dialog.
+  const dialogHeight = () => tallDialogHeight(dimensions().height, dimensions().height - 8);
+  const scrollMore = useScrollMore();
   const hasTab = () => (props.tabProps?.tabs?.().length ?? 0) > 0;
   const showIn = () => providers.displayName(props.event()?.source ?? "git");
+  /** The hints that fit beside the `↓  more` marker: the least needed go first. */
+  const hints = () => {
+    const canOpen = props.canOpen ? props.canOpen() : props.event()?.url;
+    const list: (RankedHint & { disabled?: boolean; onClick?: () => void })[] = [
+      hasTab()
+        ? { key: "s", desc: ` show in ${showIn()}`, rank: 0, onClick: () => props.onShowInGraph() }
+        : {
+            key: "enter",
+            desc: " show in graph",
+            rank: 0,
+            disabled: !props.event(),
+            onClick: () => props.onShowInGraph(),
+          },
+      ...(canOpen ? [{ key: "o", desc: " open", rank: 1, onClick: () => props.onOpen() }] : []),
+      { key: "↑/↓", desc: hasTab() ? " navigate" : " scroll", rank: 2 },
+    ];
+    return fitHints(list, dialogWidth() - 10 - MORE_WIDTH - 2);
+  };
 
   return (
     <DialogOverlay>
@@ -51,31 +74,17 @@ export function DashboardEventDialog(
           <DashboardDetail
             event={props.event}
             appName={props.appName}
-            scrollboxRef={props.scrollboxRef}
+            scrollboxRef={box => {
+              props.scrollboxRef?.(box);
+              scrollMore.attach(box);
+            }}
             onShowInGraph={props.onShowInGraph}
             {...props.tabProps}
+            moreMarker={false}
           />
         </box>
-        <DialogFooter>
-          <Show
-            when={hasTab()}
-            fallback={
-              <KeyHint
-                key="enter"
-                desc=" show in graph"
-                disabled={!props.event()}
-                onClick={() => props.onShowInGraph()}
-              />
-            }
-          >
-            <KeyHint key="s" desc={` show in ${showIn()}`} onClick={() => props.onShowInGraph()} />
-          </Show>
-          <KeyHintSeparator />
-          <Show when={props.canOpen ? props.canOpen() : props.event()?.url}>
-            <KeyHint key="o" desc=" open" onClick={() => props.onOpen()} />
-            <KeyHintSeparator />
-          </Show>
-          <KeyHint key="↑/↓" desc={hasTab() ? " navigate" : " scroll"} />
+        <DialogFooter left={<MoreMarker text={scrollMore.more()} />}>
+          <KeyHintList hints={hints()} />
         </DialogFooter>
       </box>
     </DialogOverlay>

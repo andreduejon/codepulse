@@ -10,7 +10,7 @@
     │                                                        Files (6)                         Info
     │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                 Mei Chen       6h ago
     │ │                                          total lines changed                                    +267 -5
-    █─╯                   64ddc8a  feat(paym     ├─ ▾ src/payments/                                                 g enough t  Demo Dev       7h ago
+    █─╯                   64ddc8a  feat(paym     ├─ ▾ src/payments/                                                 g enough …  Demo Dev       7h ago
     │                                            │  ├─ gateway-client-with-a-long-file-name.test.ts   A +170 -0
     █                     917f7b3  perf(cart     │  ├─ gateway.ts                                     M   +2 -2                 Noah Park      20h ago
     │                                            │  ├─ retry.test.ts                                  A  +47 -0
@@ -57,7 +57,7 @@
     │                                                        Files (6)                         Info
     │ █                   6adc455   feature/     ──────────────────────────────────────────────────────────────                 Mei Chen       6h ago
     │ │                                          Branch
-    █─╯                   64ddc8a  feat(paym      main                                                    ↑0 ↓0     g enough t  Demo Dev       7h ago
+    █─╯                   64ddc8a  feat(paym      main                                                    ↑0 ↓0     g enough …  Demo Dev       7h ago
     │
     █                     917f7b3  perf(cart     Commit                                                                         Noah Park      20h ago
     │                                            64ddc8a07e61b0859d0645dde49bb4051b24e341
@@ -85,7 +85,7 @@
                                                  ▾ Parents (1)
   │                                                917f7b3  main
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
-  │                                                                  enter copy · ←/→ switch tab · ↑/↓ navigate
+  │                                              ↓  more             enter copy · ←/→ switch tab · ↑/↓ navigate
   │   customer-notification-service   shop                                                                                                main   86 commits
   │
 
@@ -104,7 +104,7 @@
     │
     │ █                   6adc455   feature/payments-r…   origin/feature/pay…  wip(payments): retry policy types                Mei Chen       6h ago
     │ │
-    █─╯                   64ddc8a  feat(payments): retry failed payments with exponential backoff, and a subject long enough t  Demo Dev       7h ago
+    █─╯                   64ddc8a  feat(payments): retry failed payments with exponential backoff, and a subject long enough …  Demo Dev       7h ago
     │
     █                     917f7b3  perf(cart): cache price lookups                                                              Noah Park      20h ago
     │

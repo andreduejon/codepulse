@@ -232,7 +232,9 @@ test("an analysis without its issues says why: still reading, older (Sonar keeps
   expect(say({ kind: "loading" })).toEqual(["fetching issues…"]);
   // Not known, and nothing reading them: not the busy text.
   expect(say({ kind: "unknown" })).toEqual(["not read"]);
-  expect(say({ kind: "older" })).toEqual(["Sonar keeps open issues only for a branch's newest analysis."]);
+  expect(say({ kind: "older" })).toEqual([
+    "Not read while it was its branch's newest analysis. Sonar keeps open issues only for the newest.",
+  ]);
   expect(say({ kind: "error", message: "Sonar issues failed." })).toEqual(["Sonar issues failed."]);
 });
 

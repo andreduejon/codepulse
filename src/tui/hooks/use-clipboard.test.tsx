@@ -1,7 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import { testRender } from "../../testing/render";
-import { defaultPorts } from "../context/ports";
-import { SystemContext } from "../context/system";
+import { defaultPorts, PortsContext, resolvePorts } from "../context/ports";
 import { useClipboard } from "./use-clipboard";
 
 /** The hook in a terminal that is remote (over SSH) or not, with a platform tool that works or not. */
@@ -14,9 +13,9 @@ async function render(options: { remote: boolean; host: boolean; osc52?: boolean
     return <text>{clipboard.copiedId() ?? "nothing copied"}</text>;
   };
   const setup = await testRender(() => (
-    <SystemContext.Provider value={{ ...defaultPorts().system, copyToClipboard: host }}>
+    <PortsContext.Provider value={resolvePorts({ system: { ...defaultPorts().system, copyToClipboard: host } })}>
       <Probe />
-    </SystemContext.Provider>
+    </PortsContext.Provider>
   ));
   Object.defineProperty(setup.renderer, "capabilities", {
     get: () => ({ remote: options.remote, osc52_support: "supported" }),

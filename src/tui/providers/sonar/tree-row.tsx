@@ -5,9 +5,9 @@
 import type { Renderable } from "@opentui/core";
 import type { JSX } from "solid-js";
 import { For, Show } from "solid-js";
+import { ScrollingLabel } from "../../components/scrolling-label";
 import { useT } from "../../hooks/use-t";
 import { wrapWords } from "../../utils/wrap-words";
-import { ScrollingLabel } from "../shared/detail-rows";
 import type { TabRows } from "../shared/tab-controls";
 import { type TreeRow, treeMarker } from "./tree";
 
@@ -86,6 +86,8 @@ export function SonarTreeText(
     /** The columns the text may take. */
     width: number;
     right?: JSX.Element;
+    /** Its colour when not cursored: muted without it (an error note's is the error colour). */
+    color?: string;
   }>,
 ) {
   const t = useT();
@@ -111,7 +113,7 @@ export function SonarTreeText(
               flexGrow={1}
               flexShrink={1}
               wrapMode="none"
-              fg={cursored() ? t().accent : t().foregroundMuted}
+              fg={cursored() ? t().accent : (props.color ?? t().foregroundMuted)}
             >
               {line}
             </text>

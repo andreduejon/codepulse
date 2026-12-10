@@ -1,4 +1,5 @@
 import { onCleanup } from "solid-js";
+import type { ReadRunArtifacts } from "../../../core/github/run-json";
 import type {
   GitHubCommitData,
   GitHubJob,
@@ -6,13 +7,13 @@ import type {
   GitHubPullRequest,
   GitHubWorkflowRun,
 } from "../../../core/github/types";
-import { scopedMemory } from "../../components/detail-memory";
-import { useGit } from "../../context/git";
+import { useGit } from "../../context/ports";
 import { useAppState } from "../../context/state";
 import { targetRowIndex } from "../../graph/merge-preview";
+import { scopedMemory } from "../../hooks/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { ActionsDetailTab } from "./detail-tab";
-import { GITHUB_LEGEND, PULLS_LEGEND } from "./legend";
+import { ACTIONS_TAB_LEGEND, PULLS_LEGEND } from "./legend";
 import { PullRequestsTab } from "./pulls-tab";
 
 /** What GitHub Actions hands the detail view. */
@@ -21,6 +22,10 @@ export interface GitHubDetailSource extends ProviderDetailSource<GitHubCommitDat
   fetchJobsForRun: (run: GitHubWorkflowRun) => Promise<GitHubJobFetchResult>;
   /** Read one commit again (`Reload commit`). */
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
+  /** A job's log, for `Copy run as JSON`. */
+  readJobLog?: (jobId: number, run: GitHubWorkflowRun, signal?: AbortSignal) => Promise<string>;
+  /** The artifacts a run uploaded, for `Copy run as JSON`. */
+  readRunArtifacts?: ReadRunArtifacts;
   /** Enter on a job, or on an annotation with its message to search: the job log. */
   onOpenJobLog?: (job: GitHubJob, run: GitHubWorkflowRun, jobs?: GitHubJob[], search?: string) => void;
   /** The open pull requests whose branch points at a commit, by number; none without it. */
@@ -43,11 +48,13 @@ export const githubDetail = detailEntry<GitHubDetailSource>({
       {...props.context.cursor}
       memory={scopedMemory(props.context.memory, "github-actions")}
       onOpenJobLog={props.source.onOpenJobLog}
+      readJobLog={props.source.readJobLog}
+      readRunArtifacts={props.source.readRunArtifacts}
       targetRunId={props.context.target}
       targetColor={props.context.targetColor}
     />
   ),
-  legend: (source, sha) => ((source.getCommitData(sha)?.runs.length ?? 0) > 0 ? GITHUB_LEGEND : null),
+  legend: (source, sha) => ((source.getCommitData(sha)?.runs.length ?? 0) > 0 ? ACTIONS_TAB_LEGEND : null),
 });
 
 const hasPulls = (source: GitHubDetailSource, sha: string) =>

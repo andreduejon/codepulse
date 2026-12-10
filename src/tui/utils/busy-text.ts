@@ -4,6 +4,8 @@
  * (`Git fetching`, `reading blame`). The app writes `…` everywhere (busy text, placeholders, truncation), never `...`.
  */
 export const BUSY = {
+  /** Network work of more than one kind (a copied run's logs and artifacts). */
+  fetching: "fetching…",
   fetchingRuns: "fetching runs…",
   fetchingBuilds: "fetching builds…",
   fetchingResources: "fetching resources…",
@@ -21,4 +23,6 @@ export const BUSY = {
   /** Shown next to the diff dialog's spinner, so no ellipsis. */
   readingBlame: "reading blame",
   scanning: "scanning…",
+  /** A Snyk scan read from the cache for its tab: the graph held only its counts. */
+  readingScan: "reading scan…",
 } as const;

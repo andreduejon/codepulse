@@ -11,12 +11,6 @@ What v0.22.0 left open, after the upgrade above:
   narrower Branch column at 90 columns, so a scan's severity counts aren't cut.
 - **Refactoring** with more golden plays first, so `bun run demo:golden` shows that nothing changed.
 
-## v0.25.0 — Open problems on the Dashboard
-
-- A failure that a later run of the same thing (workflow, job, pipeline, scan) on the same branch fixed drops out of
-  "problems only", or shows muted with what fixed it ("fixed by #813"). Each provider says what makes two runs the
-  same thing.
-
 ## v0.26.0 — GitHub pull requests, completed (read-only)
 
 - Review state per pull request (approved, changes requested, pending) in its tab and as a mark on its chip.

@@ -4,6 +4,7 @@ import { GITHUB_BANNER } from "../../core/github/banner";
 import type {
   GitHubAnnotation,
   GitHubApiJob,
+  GitHubArtifact,
   GitHubJob,
   GitHubJobFetchResult,
   GitHubPullRequest,
@@ -16,125 +17,72 @@ import type {
 import { failureOf, ProviderAuthError } from "../../core/provider-failure";
 import { fetchWithRetry as fetchWithRetryPolicy } from "../http";
 
-// ── Remote URL parsing ────────────────────────────────────────────────────
-
-// ── HTTP helpers ──────────────────────────────────────────────────────────
-
-const GITHUB_REQUEST_TIMEOUT_MS = 20_000;
-const GITHUB_HTTP_POLICY = {
-  timeoutMs: GITHUB_REQUEST_TIMEOUT_MS,
-  attempts: 2,
-  retryDelayMs: 500,
-  timeoutMessage: GITHUB_BANNER.timeout,
-};
-
-function createHeaders(token: string): Record<string, string> {
-  return {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-}
-
-function apiBase(repo: GitHubRepo): string {
-  if (repo.hostname === "github.com") {
-    return `https://api.github.com/repos/${repo.owner}/${repo.repo}`;
-  }
-  // GitHub Enterprise Server uses /api/v3 prefix
-  return `https://${repo.hostname}/api/v3/repos/${repo.owner}/${repo.repo}`;
-}
-
-function graphqlEndpoint(repo: GitHubRepo): string {
-  if (repo.hostname === "github.com") {
-    return "https://api.github.com/graphql";
-  }
-  // GitHub Enterprise Server uses /api/graphql
-  return `https://${repo.hostname}/api/graphql`;
-}
-
-function isGitHubRateLimit(res: Response): boolean {
-  const remaining = res.headers.get("x-ratelimit-remaining");
-  return res.status === 429 || (res.status === 403 && remaining === "0");
-}
-
+const GITHUB_HTTP_POLICY = { timeoutMs: 20_000, attempts: 2, retryDelayMs: 500, timeoutMessage: GITHUB_BANNER.timeout };
+const createHeaders = (token: string): Record<string, string> => ({
+  Authorization: `Bearer ${token}`,
+  Accept: "application/vnd.github+json",
+  "X-GitHub-Api-Version": "2022-11-28",
+});
+const apiBase = (repo: GitHubRepo) =>
+  repo.hostname === "github.com"
+    ? `https://api.github.com/repos/${repo.owner}/${repo.repo}`
+    : // GitHub Enterprise Server uses /api/v3 prefix
+      `https://${repo.hostname}/api/v3/repos/${repo.owner}/${repo.repo}`;
+const graphqlEndpoint = (repo: GitHubRepo) =>
+  repo.hostname === "github.com" ? "https://api.github.com/graphql" : `https://${repo.hostname}/api/graphql`;
+const isGitHubRateLimit = (res: Response) =>
+  res.status === 429 || (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0");
 /** A 401 is an auth failure: the service stops automatic requests until a Reload. */
-function httpFailure(res: Response): { failure?: "auth" } {
-  return res.status === 401 ? { failure: "auth" } : {};
-}
+const httpFailure = (res: Response): { failure?: "auth" } => (res.status === 401 ? { failure: "auth" } : {});
 
 function githubHttpBanner(res: Response, kind: "fetch" | "jobs" | "logs"): string {
   if (res.status === 401) return GITHUB_BANNER.tokenExpired;
   if (isGitHubRateLimit(res)) return GITHUB_BANNER.rateLimit;
-  if (kind === "jobs") return GITHUB_BANNER.jobsFailed;
-  if (kind === "logs") return GITHUB_BANNER.logFailed;
-  return GITHUB_BANNER.fetchFailed;
+  return kind === "jobs"
+    ? GITHUB_BANNER.jobsFailed
+    : kind === "logs"
+      ? GITHUB_BANNER.logFailed
+      : GITHUB_BANNER.fetchFailed;
 }
 
 function debugGitHubHttp(res: Response, kind: "fetch" | "jobs" | "logs", detail: string): string {
-  const remaining = res.headers.get("x-ratelimit-remaining");
-  const reset = res.headers.get("x-ratelimit-reset");
   let extra = detail;
   if (isGitHubRateLimit(res)) {
+    const remaining = res.headers.get("x-ratelimit-remaining") ?? "0";
+    const reset = res.headers.get("x-ratelimit-reset");
     const resetDate = reset ? new Date(Number(reset) * 1000) : null;
     extra =
       resetDate && !Number.isNaN(resetDate.getTime())
-        ? `${detail}; rate limit remaining=${remaining ?? "0"} resets ${resetDate.toISOString()}`
-        : `${detail}; rate limit remaining=${remaining ?? "0"}`;
+        ? `${detail}; rate limit remaining=${remaining} resets ${resetDate.toISOString()}`
+        : `${detail}; rate limit remaining=${remaining}`;
   }
   debugError("GitHub", extra);
   return githubHttpBanner(res, kind);
 }
 
-async function fetchWithRetry(url: string, init: RequestInit = {}): Promise<Response> {
-  return fetchWithRetryPolicy(url, init, GITHUB_HTTP_POLICY, "GitHub");
-}
+const fetchWithRetry = (url: string, init: RequestInit = {}) =>
+  fetchWithRetryPolicy(url, init, GITHUB_HTTP_POLICY, "GitHub");
 
-// ── Response mapping ──────────────────────────────────────────────────────
-
-function mapApiJob(j: GitHubApiJob): GitHubJob {
-  return {
-    id: j.id,
-    name: j.name,
-    status: j.status,
-    conclusion: j.conclusion,
-    startedAt: j.started_at ?? null,
-    completedAt: j.completed_at ?? null,
-    // Hosts that do not report attempts have one attempt per run.
-    runAttempt: typeof j.run_attempt === "number" ? j.run_attempt : 1,
-    steps: (j.steps ?? []).map(
-      (s): GitHubStep => ({
-        name: s.name,
-        status: s.status,
-        conclusion: s.conclusion,
-        number: s.number,
-        startedAt: s.started_at ?? null,
-        completedAt: s.completed_at ?? null,
-      }),
-    ),
-  };
-}
-
-// ── GraphQL types ─────────────────────────────────────────────────────────
-
-/** Raw GraphQL CheckSuite node (maps to a single workflow run). */
-interface GqlWorkflowJobStep {
-  name?: string;
-  number?: number;
-  status?: string;
-  conclusion?: string | null;
-  startedAt?: string | null;
-  completedAt?: string | null;
-}
-
-interface GqlWorkflowJob {
-  databaseId?: number;
-  name?: string;
-  status?: string;
-  conclusion?: string | null;
-  startedAt?: string | null;
-  completedAt?: string | null;
-  steps?: GqlWorkflowJobStep[];
-}
+const mapApiJob = (j: GitHubApiJob): GitHubJob => ({
+  id: j.id,
+  name: j.name,
+  status: j.status,
+  conclusion: j.conclusion,
+  startedAt: j.started_at ?? null,
+  completedAt: j.completed_at ?? null,
+  // Hosts that do not report attempts have one attempt per run.
+  runAttempt: typeof j.run_attempt === "number" ? j.run_attempt : 1,
+  steps: (j.steps ?? []).map(
+    (s): GitHubStep => ({
+      name: s.name,
+      status: s.status,
+      conclusion: s.conclusion,
+      number: s.number,
+      startedAt: s.started_at ?? null,
+      completedAt: s.completed_at ?? null,
+    }),
+  ),
+});
 
 interface GqlCheckSuite {
   status: string;
@@ -147,79 +95,30 @@ interface GqlCheckSuite {
     event: string;
     createdAt: string;
     updatedAt: string;
-    workflow: { name: string };
-    jobs?: { nodes?: GqlWorkflowJob[] };
+    workflow: { name: string; databaseId?: number | null };
   } | null;
 }
-
-/** A single commit object returned by the aliased object(oid:) query. */
-interface GqlPageInfo {
-  hasNextPage: boolean;
-  endCursor: string | null;
-}
-
 interface GqlCommitObject {
   oid: string;
-  checkSuites: {
-    pageInfo?: GqlPageInfo;
-    nodes: GqlCheckSuite[];
-  } | null;
+  checkSuites: { pageInfo?: { hasNextPage: boolean; endCursor: string | null }; nodes: GqlCheckSuite[] } | null;
 }
-
 /** Shape of the batched object(oid:) GraphQL query result. */
 interface GqlBatchQueryResult {
-  data?: {
-    repository?: Record<string, GqlCommitObject | null> | null;
-  };
+  data?: { repository?: Record<string, GqlCommitObject | null> | null };
   errors?: Array<{ message: string }>;
-}
-
-// ── GraphQL status mapping ─────────────────────────────────────────────────
-
-/**
- * Map GraphQL CheckSuite / CheckRun status/conclusion (UPPER_SNAKE_CASE) to
- * the normalised lower-case strings used by the REST mapper and badge logic.
- *
- * GraphQL enums:  IN_PROGRESS, QUEUED, COMPLETED  (status)
- *                 SUCCESS, FAILURE, CANCELLED, TIMED_OUT, SKIPPED,
- *                 NEUTRAL, ACTION_REQUIRED, STALE  (conclusion)
- */
-function gqlNormalise(status: string, conclusion: string | null): { status: string; conclusion: string | null } {
-  return { status: status.toLowerCase(), conclusion: conclusion ? conclusion.toLowerCase() : null };
-}
-
-function mapGqlJob(job: GqlWorkflowJob): GitHubJob | null {
-  if (typeof job.databaseId !== "number" || !job.name) return null;
-  const { status, conclusion } = gqlNormalise(job.status ?? "COMPLETED", job.conclusion ?? null);
-  return {
-    id: job.databaseId,
-    name: job.name,
-    status,
-    conclusion,
-    startedAt: job.startedAt ?? null,
-    completedAt: job.completedAt ?? null,
-    steps: (job.steps ?? []).map((step, index) => ({
-      name: step.name ?? "step",
-      status: (step.status ?? "COMPLETED").toLowerCase(),
-      conclusion: step.conclusion ? step.conclusion.toLowerCase() : null,
-      number: step.number ?? index + 1,
-      startedAt: step.startedAt ?? null,
-      completedAt: step.completedAt ?? null,
-    })),
-  };
 }
 
 function mapGqlCheckSuiteToRun(suite: GqlCheckSuite, sha: string): GitHubWorkflowRun | null {
   // Suites without a workflowRun are non-Actions checks (e.g. Dependabot) — skip.
   if (!suite.workflowRun) return null;
   const wr = suite.workflowRun;
-  const { status, conclusion } = gqlNormalise(suite.status, suite.conclusion);
   return {
     id: wr.databaseId,
     name: wr.workflow.name || "(unnamed)",
+    ...(typeof wr.workflow.databaseId === "number" ? { workflowId: wr.workflow.databaseId } : {}),
     url: wr.url,
-    status,
-    conclusion,
+    status: suite.status.toLowerCase(),
+    conclusion: suite.conclusion ? suite.conclusion.toLowerCase() : null,
     headSha: sha,
     ...(suite.branch?.name ? { headBranch: suite.branch.name } : {}),
     event: wr.event,
@@ -229,34 +128,11 @@ function mapGqlCheckSuiteToRun(suite: GqlCheckSuite, sha: string): GitHubWorkflo
   };
 }
 
-// ── GraphQL API fetch ──────────────────────────────────────────────────────
-
 export const GQL_CHECK_SUITE_PAGE_SIZE = 100;
 export const MAX_CHECK_SUITE_PAGES = 5;
 export const MAX_JOB_PAGES = 10;
 
-const WORKFLOW_RUN_JOBS_FIELD = `
-        jobs(first: 30) {
-          nodes {
-            databaseId
-            name
-            status
-            conclusion
-            startedAt
-            completedAt
-            steps {
-              name
-              number
-              status
-              conclusion
-              startedAt
-              completedAt
-            }
-          }
-        }`;
-
-function checkSuiteNodeFields(includeJobs: boolean): string {
-  return `
+const CHECK_SUITE_NODE_FIELDS = `
       status
       conclusion
       branch { name }
@@ -267,37 +143,18 @@ function checkSuiteNodeFields(includeJobs: boolean): string {
         createdAt
         updatedAt
         url
-        workflow { name }${includeJobs ? WORKFLOW_RUN_JOBS_FIELD : ""}
+        workflow { databaseId name }
       }`;
-}
 
-export function isGitHubJobsFieldSchemaError(message: string): boolean {
-  return (
-    /field ['"]?jobs['"]? does(?:n't| not) exist/i.test(message) ||
-    /unknown field ['"]?jobs\b['"]?/i.test(message) ||
-    /['"]?\bjobs\b['"]? is not defined/i.test(message) ||
-    /cannot query field ['"]?jobs['"]? on type/i.test(message)
-  );
-}
-
-function graphqlJobsFieldUnsupported(errors: Array<{ message: string }> | undefined): boolean {
-  return !!errors?.length && errors.every(error => isGitHubJobsFieldSchemaError(error.message));
-}
-
-function commitFragment(includeJobs: boolean, afterVar?: string): string {
-  const args = afterVar
-    ? `first: ${GQL_CHECK_SUITE_PAGE_SIZE}, after: ${afterVar}`
-    : `first: ${GQL_CHECK_SUITE_PAGE_SIZE}`;
-  return `
-... on Commit {
+const commitFragment = (afterVar?: string) =>
+  `... on Commit {
   oid
-  checkSuites(${args}) {
+  checkSuites(first: ${GQL_CHECK_SUITE_PAGE_SIZE}${afterVar ? `, after: ${afterVar}` : ""}) {
     pageInfo { hasNextPage endCursor }
-    nodes {${checkSuiteNodeFields(includeJobs)}
+    nodes {${CHECK_SUITE_NODE_FIELDS}
     }
   }
-}`.trim();
-}
+}`;
 
 /**
  * Build a GraphQL query string that fetches check suites for up to
@@ -306,155 +163,39 @@ function commitFragment(includeJobs: boolean, afterVar?: string): string {
  * Each alias is `c<index>` so the response keys are predictable.
  * Works for any commit on any branch — no branch restriction.
  */
-function buildBatchQuery(shas: string[], includeJobs: boolean): string {
-  const fragment = commitFragment(includeJobs);
+function buildBatchQuery(shas: string[]): string {
+  const fragment = commitFragment();
   const aliases = shas.map((sha, i) => `  c${i}: object(oid: "${sha}") { ${fragment} }`).join("\n");
   return `query CIBatch($owner: String!, $repo: String!) {\n  repository(owner: $owner, name: $repo) {\n${aliases}\n  }\n}`;
 }
 
-function buildCheckSuitePageQuery(count: number, includeJobs: boolean): string {
+function buildCheckSuitePageQuery(count: number): string {
   const varDecls = ["$owner: String!", "$repo: String!"];
   const aliases: string[] = [];
   for (let i = 0; i < count; i++) {
     varDecls.push(`$oid${i}: GitObjectID!`, `$after${i}: String`);
-    aliases.push(`  c${i}: object(oid: $oid${i}) { ${commitFragment(includeJobs, `$after${i}`)} }`);
+    aliases.push(`  c${i}: object(oid: $oid${i}) { ${commitFragment(`$after${i}`)} }`);
   }
   return `query CISuitePage(${varDecls.join(", ")}) {\n  repository(owner: $owner, name: $repo) {\n${aliases.join("\n")}\n  }\n}`;
 }
 
 function collectRunsFromRepoData(
   repoData: Record<string, GqlCommitObject | null>,
-  shas: string[],
+  count: number,
   runs: GitHubWorkflowRun[],
-  jobs: Map<number, GitHubJob[]>,
 ): Array<{ sha: string; cursor: string }> {
   const next: Array<{ sha: string; cursor: string }> = [];
-  for (let i = 0; i < shas.length; i++) {
+  for (let i = 0; i < count; i++) {
     const commitObj = repoData[`c${i}`];
     if (!commitObj) continue;
-    const sha = commitObj.oid;
     for (const suite of commitObj.checkSuites?.nodes ?? []) {
-      const run = mapGqlCheckSuiteToRun(suite, sha);
-      if (run) {
-        runs.push(run);
-        const mappedJobs = (suite.workflowRun?.jobs?.nodes ?? [])
-          .map(mapGqlJob)
-          .filter((job): job is GitHubJob => job !== null);
-        if (mappedJobs.length > 0) jobs.set(run.id, mappedJobs);
-      }
+      const run = mapGqlCheckSuiteToRun(suite, commitObj.oid);
+      if (run) runs.push(run);
     }
     const pageInfo = commitObj.checkSuites?.pageInfo;
-    if (pageInfo?.hasNextPage && pageInfo.endCursor) next.push({ sha, cursor: pageInfo.endCursor });
+    if (pageInfo?.hasNextPage && pageInfo.endCursor) next.push({ sha: commitObj.oid, cursor: pageInfo.endCursor });
   }
   return next;
-}
-
-async function fetchCIDataForSHAsOnce(
-  repo: GitHubRepo,
-  token: string,
-  shas: string[],
-  opts: { signal?: AbortSignal; includeJobs: boolean },
-): Promise<GraphQLFetchResult & { jobsSchemaRejected?: boolean }> {
-  const { signal } = opts;
-  let includeJobs = opts.includeJobs;
-  const empty: GraphQLFetchResult = { data: [], jobs: new Map(), error: null };
-  const runs: GitHubWorkflowRun[] = [];
-  const jobs = new Map<number, GitHubJob[]>();
-  let jobsUnsupported = false;
-
-  try {
-    const res = await fetchWithRetry(graphqlEndpoint(repo), {
-      method: "POST",
-      headers: { ...createHeaders(token), "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query: buildBatchQuery(shas, includeJobs),
-        variables: { owner: repo.owner, repo: repo.repo },
-      }),
-      signal,
-    });
-
-    if (!res.ok) {
-      return {
-        ...empty,
-        error: debugGitHubHttp(res, "fetch", `GraphQL HTTP ${res.status} for ${repo.owner}/${repo.repo}`),
-        ...httpFailure(res),
-      };
-    }
-
-    const json = (await res.json()) as GqlBatchQueryResult;
-    if (json.errors?.length) {
-      if (includeJobs && graphqlJobsFieldUnsupported(json.errors)) {
-        jobsUnsupported = true;
-        if (!json.data?.repository) return { ...empty, jobsSchemaRejected: true, jobsUnsupported: true };
-        includeJobs = false;
-      } else {
-        debugError("GitHub", [...new Set(json.errors.map(e => e.message))].join(". "));
-        return { ...empty, error: GITHUB_BANNER.fetchFailed };
-      }
-    }
-
-    const repoData = json.data?.repository ?? {};
-    let pending = collectRunsFromRepoData(repoData, shas, runs, jobs);
-
-    for (let page = 1; page < MAX_CHECK_SUITE_PAGES && pending.length > 0; page++) {
-      const variables: Record<string, string> = { owner: repo.owner, repo: repo.repo };
-      for (let i = 0; i < pending.length; i++) {
-        variables[`oid${i}`] = pending[i].sha;
-        variables[`after${i}`] = pending[i].cursor;
-      }
-      const pageRes = await fetchWithRetry(graphqlEndpoint(repo), {
-        method: "POST",
-        headers: { ...createHeaders(token), "Content-Type": "application/json" },
-        body: JSON.stringify({ query: buildCheckSuitePageQuery(pending.length, includeJobs), variables }),
-        signal,
-      });
-      if (!pageRes.ok) {
-        return {
-          data: runs,
-          jobs,
-          error: debugGitHubHttp(pageRes, "fetch", `GraphQL HTTP ${pageRes.status} for ${repo.owner}/${repo.repo}`),
-          ...httpFailure(pageRes),
-          jobsUnsupported: jobsUnsupported || undefined,
-        };
-      }
-      const pageJson = (await pageRes.json()) as GqlBatchQueryResult;
-      if (pageJson.errors?.length) {
-        if (includeJobs && graphqlJobsFieldUnsupported(pageJson.errors)) {
-          jobsUnsupported = true;
-          if (!pageJson.data?.repository) {
-            return { data: runs, jobs, error: null, jobsSchemaRejected: true, jobsUnsupported: true };
-          }
-          includeJobs = false;
-        } else {
-          debugError("GitHub", [...new Set(pageJson.errors.map(e => e.message))].join(". "));
-          return { data: runs, jobs, error: GITHUB_BANNER.fetchFailed, jobsUnsupported: jobsUnsupported || undefined };
-        }
-      }
-      pending = collectRunsFromRepoData(
-        pageJson.data?.repository ?? {},
-        pending.map(p => p.sha),
-        runs,
-        jobs,
-      );
-    }
-
-    // Not an error: the batch's data stays usable, and failing it would refetch every page each refresh.
-    if (pending.length > 0) {
-      debugError(
-        "GitHub",
-        `Check suites truncated after ${MAX_CHECK_SUITE_PAGES} pages for ${pending.length} commit(s)`,
-      );
-    }
-    return { data: runs, jobs, error: null, jobsUnsupported: jobsUnsupported || undefined };
-  } catch (err) {
-    if (signal?.aborted) throw err;
-    return {
-      data: runs,
-      jobs,
-      error: bannerOrFallback(err, GITHUB_BANNER.fetchFailed, "GitHub"),
-      jobsUnsupported: jobsUnsupported || undefined,
-    };
-  }
 }
 
 /**
@@ -465,47 +206,81 @@ async function fetchCIDataForSHAsOnce(
  * Callers should split large SHA arrays into chunks of ≤ GQL_BATCH_SIZE
  * before calling this function.
  *
- * Returns runs + pre-populated jobs map in a single HTTP request.
- * Schemas without WorkflowRun.jobs retry once without that field.
- * Expand still loads jobs via REST.
- * Falls back gracefully on errors (returns empty result, never throws).
+ * Returns the workflow runs only: a run's jobs load over REST when it is expanded. Commits with more check suites
+ * than one page are followed for up to MAX_CHECK_SUITE_PAGES pages. On an error it returns the runs read so far
+ * with a banner; it throws only when the signal is aborted.
  */
 export async function fetchCIDataForSHAs(
   repo: GitHubRepo,
   token: string,
   shas: string[],
-  opts: { signal?: AbortSignal; includeJobs?: boolean } = {},
+  opts: { signal?: AbortSignal } = {},
 ): Promise<GraphQLFetchResult> {
-  const empty: GraphQLFetchResult = { data: [], jobs: new Map(), error: null };
-  if (shas.length === 0) return empty;
-  // Off unless asked: github.com's schema has none (nor GitHub Enterprise Server 3.16 to 3.22).
-  const includeJobs = opts.includeJobs === true;
-  try {
-    const result = await fetchCIDataForSHAsOnce(repo, token, shas, { signal: opts.signal, includeJobs });
-    if (result.jobsSchemaRejected && includeJobs) {
-      const retry = await fetchCIDataForSHAsOnce(repo, token, shas, { signal: opts.signal, includeJobs: false });
-      return { ...retry, jobsUnsupported: true };
+  const { signal } = opts;
+  if (shas.length === 0) return { data: [], error: null };
+  const runs: GitHubWorkflowRun[] = [];
+  const postGql = async (
+    query: string,
+    variables: Record<string, string>,
+  ): Promise<{ err: GraphQLFetchResult } | { repoData: Record<string, GqlCommitObject | null> }> => {
+    const res = await fetchWithRetry(graphqlEndpoint(repo), {
+      method: "POST",
+      headers: { ...createHeaders(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables }),
+      signal,
+    });
+    if (!res.ok)
+      return {
+        err: {
+          data: runs,
+          error: debugGitHubHttp(res, "fetch", `GraphQL HTTP ${res.status} for ${repo.owner}/${repo.repo}`),
+          ...httpFailure(res),
+        } as GraphQLFetchResult,
+      };
+    const json = (await res.json()) as GqlBatchQueryResult;
+    if (json.errors?.length) {
+      debugError("GitHub", [...new Set(json.errors.map(e => e.message))].join(". "));
+      return { err: { data: runs, error: GITHUB_BANNER.fetchFailed } as GraphQLFetchResult };
     }
-    if (result.jobsSchemaRejected) return { ...result, jobsUnsupported: true };
-    return result;
+    return { repoData: json.data?.repository ?? {} };
+  };
+
+  try {
+    const first = await postGql(buildBatchQuery(shas), { owner: repo.owner, repo: repo.repo });
+    if ("err" in first) return first.err;
+    let pending = collectRunsFromRepoData(first.repoData, shas.length, runs);
+
+    for (let page = 1; page < MAX_CHECK_SUITE_PAGES && pending.length > 0; page++) {
+      const variables: Record<string, string> = { owner: repo.owner, repo: repo.repo };
+      pending.forEach((p, i) => {
+        variables[`oid${i}`] = p.sha;
+        variables[`after${i}`] = p.cursor;
+      });
+      const next = await postGql(buildCheckSuitePageQuery(pending.length), variables);
+      if ("err" in next) return next.err;
+      pending = collectRunsFromRepoData(next.repoData, pending.length, runs);
+    }
+
+    // Not an error: the batch's data stays usable, and failing it would refetch every page each refresh.
+    if (pending.length > 0)
+      debugError(
+        "GitHub",
+        `Check suites truncated after ${MAX_CHECK_SUITE_PAGES} pages for ${pending.length} commit(s)`,
+      );
+    return { data: runs, error: null };
   } catch (err) {
-    if (opts.signal?.aborted) throw err;
-    return { ...empty, error: bannerOrFallback(err, GITHUB_BANNER.fetchFailed, "GitHub") };
+    if (signal?.aborted) throw err;
+    return { data: runs, error: bannerOrFallback(err, GITHUB_BANNER.fetchFailed, "GitHub") };
   }
 }
 
-// ── REST API calls ────────────────────────────────────────────────────────
-
 /** Follow GitHub `Link: rel="next"` only when origin matches the REST API base. */
 export function nextGithubLink(linkHeader: string | null, apiOrigin: string): string | null {
-  if (!linkHeader) return null;
-  const match = /<([^>]+)>\s*;\s*rel="next"/i.exec(linkHeader);
+  const match = linkHeader ? /<([^>]+)>\s*;\s*rel="next"/i.exec(linkHeader) : null;
   if (!match) return null;
   try {
     const next = new URL(match[1]);
-    const allowed = new URL(apiOrigin);
-    if (next.origin !== allowed.origin) return null;
-    return next.href;
+    return next.origin === new URL(apiOrigin).origin ? next.href : null;
   } catch {
     return null;
   }
@@ -527,17 +302,15 @@ export async function fetchRunJobs(
   // Every attempt's jobs, so a re-run can show what the earlier attempts did.
   let url: string | null = `${origin}/actions/runs/${runId}/jobs?per_page=100&filter=all`;
   const jobs: GitHubJob[] = [];
-
   try {
     for (let page = 0; page < MAX_JOB_PAGES && url; page++) {
       const res = await fetchWithRetry(url, { headers, signal });
-      if (!res.ok) {
+      if (!res.ok)
         return {
           jobs,
           error: debugGitHubHttp(res, "jobs", `Jobs HTTP ${res.status} for run ${runId}`),
           ...httpFailure(res),
         };
-      }
       const json = (await res.json()) as { jobs?: GitHubApiJob[] };
       jobs.push(...(json.jobs ?? []).map(mapApiJob));
       url = nextGithubLink(res.headers.get("link"), origin);
@@ -579,22 +352,17 @@ export async function fetchJobAnnotations(
       }
       const json = (await res.json()) as unknown;
       if (!Array.isArray(json)) return null;
-      annotations.push(
-        ...json.flatMap((raw): GitHubAnnotation[] => {
-          const item = raw as Record<string, unknown>;
-          const level = item.annotation_level;
-          if (level !== "failure" && level !== "warning" && level !== "notice") return [];
-          const line = typeof item.start_line === "number" && item.start_line > 0 ? item.start_line : null;
-          return [
-            {
-              level,
-              path: typeof item.path === "string" ? item.path : "",
-              line,
-              message: typeof item.message === "string" ? item.message : "",
-            },
-          ];
-        }),
-      );
+      for (const raw of json) {
+        const item = raw as Record<string, unknown>;
+        const level = item.annotation_level;
+        if (level !== "failure" && level !== "warning" && level !== "notice") continue;
+        annotations.push({
+          level,
+          path: typeof item.path === "string" ? item.path : "",
+          line: typeof item.start_line === "number" && item.start_line > 0 ? item.start_line : null,
+          message: typeof item.message === "string" ? item.message : "",
+        });
+      }
       url = nextGithubLink(res.headers.get("link"), origin);
     }
     return annotations;
@@ -611,7 +379,7 @@ export async function fetchJobAnnotations(
  * The GitHub API returns a redirect to a temporary pre-signed URL for the log
  * content.  We follow the redirect and return the raw text.
  *
- * An empty string is a job without output. A failed request throws its banner (`GitHub token expired. …`,
+ * An empty string is a job without output. A failed request throws its banner (`GitHub refused the token. …`,
  * `GitHub log failed.`), so the log dialog can say why instead of showing an empty log.
  */
 export async function fetchJobLog(
@@ -620,23 +388,67 @@ export async function fetchJobLog(
   jobId: number,
   signal?: AbortSignal,
 ): Promise<string> {
-  const url = `${apiBase(repo)}/actions/jobs/${jobId}/logs`;
-  const headers = createHeaders(token);
-
   try {
-    // GitHub redirects to a pre-signed S3/Azure URL — follow the redirect
-    const res = await fetchWithRetry(url, { headers, signal, redirect: "follow" });
+    // GitHub redirects to a pre-signed S3/Azure URL — follow the redirect.
+    const res = await fetchWithRetry(`${apiBase(repo)}/actions/jobs/${jobId}/logs`, {
+      headers: createHeaders(token),
+      signal,
+      redirect: "follow",
+    });
     if (!res.ok) {
       debugGitHubHttp(res, "logs", `Logs HTTP ${res.status} for job ${jobId}`);
+      const banner = githubHttpBanner(res, "logs");
       // A refused token says so, as on the runs: the service forgets a command's token.
-      if (res.status === 401) throw new ProviderAuthError(githubHttpBanner(res, "logs"));
-      throw new Error(githubHttpBanner(res, "logs"));
+      if (res.status === 401) throw new ProviderAuthError(banner);
+      throw new Error(banner);
     }
     return await res.text();
   } catch (err) {
     if (signal?.aborted || failureOf(err) === "auth") throw err;
     throw new Error(bannerOrFallback(err, GITHUB_BANNER.logFailed, "GitHub"));
   }
+}
+
+/** The most pages of a run's artifacts read (100 each): a run that uploads one per test can have hundreds. */
+export const MAX_ARTIFACT_PAGES = 5;
+
+/** The artifacts a run uploaded, up to 500, and how many it has. A failed request throws its banner. */
+export async function fetchRunArtifacts(
+  repo: GitHubRepo,
+  token: string,
+  runId: number,
+  signal?: AbortSignal,
+): Promise<{ total: number; artifacts: GitHubArtifact[] }> {
+  const artifacts: GitHubArtifact[] = [];
+  let total: number | undefined;
+  let listed = 0;
+  for (let page = 1; page <= MAX_ARTIFACT_PAGES; page++) {
+    const res = await fetchWithRetry(
+      `${apiBase(repo)}/actions/runs/${runId}/artifacts?per_page=100${page > 1 ? `&page=${page}` : ""}`,
+      { headers: createHeaders(token), signal },
+    );
+    if (!res.ok) {
+      debugGitHubHttp(res, "fetch", `Artifacts HTTP ${res.status} for run ${runId}`);
+      const banner = githubHttpBanner(res, "fetch");
+      if (res.status === 401) throw new ProviderAuthError(banner);
+      throw new Error(banner);
+    }
+    const json = (await res.json()) as { total_count?: number; artifacts?: Record<string, unknown>[] };
+    const items = json.artifacts ?? [];
+    total ??= json.total_count;
+    listed += items.length;
+    for (const item of items)
+      if (typeof item.id === "number" && typeof item.name === "string")
+        artifacts.push({
+          id: item.id,
+          name: item.name,
+          sizeBytes: typeof item.size_in_bytes === "number" ? item.size_in_bytes : 0,
+          expired: item.expired === true,
+        });
+    // A full page with more to come (or no count to tell): the next page.
+    if (items.length < 100 || (total !== undefined && listed >= total)) break;
+  }
+  return { total: total ?? artifacts.length, artifacts };
 }
 
 /** The most pages of open pull requests read (100 each). */
@@ -648,7 +460,7 @@ export function mapApiPullRequest(raw: unknown): GitHubPullRequest | null {
   const head = item?.head as Record<string, unknown> | undefined;
   const base = item?.base as Record<string, unknown> | undefined;
   const user = item?.user as Record<string, unknown> | undefined;
-  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  const text = (v: unknown) => (typeof v === "string" ? v : null);
   const number = item?.number;
   const title = text(item?.title);
   const url = text(item?.html_url);
@@ -716,15 +528,15 @@ async function fetchPullRequestPages(
         debugError("GitHub", `${what}: not a list`);
         return { data: pulls, complete: false, error: GITHUB_BANNER.fetchFailed };
       }
-      const page = json.flatMap(raw => mapApiPullRequest(raw) ?? []);
+      const list = json.flatMap(raw => mapApiPullRequest(raw) ?? []);
       // A list that moved while it was read (one updated meanwhile) can give a pull request again on the next page:
       // the first copy, the newer, is kept.
-      for (const pull of page) {
+      for (const pull of list) {
         if (seen.has(pull.number)) continue;
         seen.add(pull.number);
         pulls.push(pull);
       }
-      const oldest = page.at(-1)?.updatedAt ?? "";
+      const oldest = list.at(-1)?.updatedAt ?? "";
       url = until && oldest && oldest < until ? null : nextGithubLink(res.headers.get("link"), origin);
     }
     if (url) debugError("GitHub", `${what} truncated after ${maxPages} pages`);
@@ -743,7 +555,6 @@ export const fetchOpenPullRequests = (repo: GitHubRepo, token: string, signal?: 
 
 /** The Dashboard's longest time window: closed pull requests are read back that far. */
 const CLOSED_PULLS_DAYS = Math.max(...DASHBOARD_WINDOW_DAYS);
-
 /**
  * The pull requests merged or closed most recently (by their last update), back as far as the Dashboard's longest
  * window shows: page after page of 100, up to 5.
@@ -759,11 +570,6 @@ export const fetchClosedPullRequests = (repo: GitHubRepo, token: string, signal?
     new Date(Date.now() - CLOSED_PULLS_DAYS * 24 * 60 * 60 * 1000).toISOString(),
   );
 
-/** The most pages of pull requests updated since a time, before a whole read is cheaper. */
-const MAX_UPDATED_PAGES = 10;
-/** Few per page: most refreshes find none or one updated, and a page of 100 is about 1.5 MB to read past. */
-const UPDATED_PER_PAGE = 10;
-
 /**
  * The pull requests updated since a time, open or ended, newest update first: what changed since the last read, in a
  * request of a few. `complete` is false when there were more than 10 pages of them (then a whole read is cheaper) or a
@@ -775,8 +581,8 @@ export const fetchUpdatedPullRequests = (repo: GitHubRepo, token: string, since:
     token,
     "Updated pull requests",
     "state=all&sort=updated&direction=desc",
-    MAX_UPDATED_PAGES,
+    10,
     signal,
     since,
-    UPDATED_PER_PAGE,
+    10,
   );

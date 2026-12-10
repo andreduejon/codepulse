@@ -3,10 +3,11 @@ import type { DiffTarget } from "../../core/git/types";
 import type { ProviderDetailView } from "../../core/provider-model";
 import { type DetailTab, type ProviderStatus, useAppState } from "../context/state";
 import type { MergePreview } from "../graph/merge-preview";
+import type { DetailMemory } from "../hooks/detail-memory";
 import { NO_PROVIDER_DETAILS, type ProviderDetails } from "../providers/detail-entries";
 import type { DetailEntryContext } from "../providers/shared/detail-entry";
-import type { DetailMemory } from "./detail-memory";
-import type { DetailNavRef, DetailViewProps } from "./detail-types";
+import type { DetailNavRef } from "../types/detail-nav-ref";
+import type { DetailViewProps } from "./detail-types";
 
 /**
  * One provider tab for a commit, with the detail cursor: the graph's details render the active one, the dashboard's

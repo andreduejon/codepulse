@@ -9,7 +9,11 @@
  * Screens are a fixed grid, so a changed screen is shown line by line: `-` as kept, `+` as printed now.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
+import { removeFolder } from "../../src/adapters/system/remove-folder";
+import { FIXED_NOW } from "./scenario";
+import { createWorldTemplate, DEMO_TEMPLATE_ENV } from "./world";
 
 interface GoldenPlay {
   name: string;
@@ -85,7 +89,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...WIDE,
       "--dirty",
       "--play",
-      'click:Snyk sleep:1500 g wait:"Scan working tree" shot:before l enter wait:"Rescan working tree" shot:scanned',
+      'click:Snyk wait:"just now" gone:"Snyk scanning" g wait:"Scan working tree" shot:before l enter wait:"Rescan working tree" shot:scanned',
     ],
   },
   {
@@ -98,7 +102,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--dirty",
       "--colors",
       "--play",
-      'click:Snyk sleep:1500 g wait:"Scan working tree" l enter wait:"Rescan working tree" shot:scanned',
+      'click:Snyk wait:"just now" gone:"Snyk scanning" g wait:"Scan working tree" l enter wait:"Rescan working tree" shot:scanned',
     ],
   },
   {
@@ -229,7 +233,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'esc click:64ddc8a enter wait:"Conditions" shot:quality-gate',
         'right wait:"Group by" shot:issues',
         // main's analysis before: Sonar keeps no issues of it.
-        'esc click:3447db9 enter right wait:"only for a branch" shot:older',
+        'esc click:3447db9 enter right wait:"only for the newest" shot:older',
         // Sonar's rows come last, before the requirements: down to them, and to the project added below the last.
         'esc type::providers enter down*45 wait:"New project" click:"New project" type:7_shop:shop-web-multi-branch-pipeline enter down*2 wait:"· 7_shop:shop-web" shot:project',
       ].join("\n"),
@@ -256,10 +260,20 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "menu-provider-enabled",
+    covers: "A provider's Enabled under the mouse in Menu → Providers explains what it shows, as its setup step does",
+    args: [
+      "--size",
+      "130x45",
+      "--play",
+      'wait:"86 commits" type::providers enter wait:"Token from" hover:Enabled#2 wait:"Shows GitHub workflow runs" shot',
+    ],
+  },
+  {
     name: "guided-setup",
     covers:
-      "the guided setup on a repository codepulse doesn't know: the Welcome step (its introduction, Copy from's list), the Repository step " +
-      "(the remote and folder, the group's list of what other repositories use, each noting them), the Theme step (Nord shown under the cursor and picked), the " +
+      "the guided setup on a repository codepulse doesn't know: the Welcome step (its introduction, Copy from's list, the help " +
+      "saying what the chosen repository has), the Repository step (the remote and folder, the group's list, the help saying who uses the chosen one), the Theme step (Nord shown under the cursor and picked), the " +
       "Dashboard step (Enabled and its time window), GitHub's step (turned on: its sign-in, host and data below Enabled), the Preferences " +
       "step (a switch flipped), the Summary step's changes, and the Menu showing them saved",
     args: [
@@ -274,8 +288,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'tab wait:"App name" shot:general',
         // A list opens with ↓.
         'enter down wait:"│ demo" shot:groups',
-        // Typed, with no suggestion chosen: Enter takes what was typed.
-        'down enter down enter type:Shop enter wait:"esc close"',
+        // Chosen in the list, Enter puts it in the field and Enter takes it. Typed, with no suggestion chosen: Enter
+        // takes what was typed.
+        'down enter enter down enter type:Shop enter wait:"esc close"',
         'tab wait:"Predefined" down down down down enter wait:"enter select" shot:themes',
         'tab wait:"in one view" shot:dashboard',
         'tab wait:"next to each commit" enter wait:"Token from" shot:github',
@@ -288,7 +303,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   {
     name: "sonar-error",
     covers: "Sonar refusing the token: its banner in the Sonar view",
-    args: [...WIDE, "--sonar", "error:401", "--play", 'click:Sonar wait:"Authentication failed · Sonar" shot:auth'],
+    args: [...WIDE, "--sonar", "error:401", "--play", 'click:Sonar wait:"Refused the token · Sonar" shot:auth'],
   },
   {
     name: "openshift-cached",
@@ -308,7 +323,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         // No commit holds a ReplicaSet: its warning opens it all the same.
         'esc click:"30m ago" enter wait:"exceeded quota" shot:replicaset',
         // shop-cache-0 is recreated once more: a (cached) row for each earlier one, then today's.
-        'esc advance type::reload enter sleep:2000 click:64ddc8a enter right wait:"shop-cache-0 (cached)" shot:recreated',
+        'esc advance type::reload enter click:64ddc8a enter right wait:"5m ago" shot:recreated',
       ].join("\n"),
     ],
   },
@@ -321,7 +336,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "200x60",
       "--play",
       [
-        'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"FailedCreate" shot:tab',
+        'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"OOMKilling" shot:tab',
         // Why the pod is ✗ (its status, red), then its events.
         'click:waiting enter wait:"LAST SEEN" shot:failing-pod',
         // The pod 41 ran in: its steps that passed plain, the one that failed red, then its warning.
@@ -338,7 +353,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--openshift",
       "error:events",
       "--play",
-      'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"FailedCreate" click:"just now" enter wait:"Saved warnings" shot:saved',
+      'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"OOMKilling" click:"just now" enter wait:"Saved warnings" shot:saved',
     ],
   },
   {
@@ -364,7 +379,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--play",
       [
         'click:Dashboard wait:"events" shot:dashboard',
-        "j j shot:selected",
+        'j j wait:"deploy" shot:selected',
         "right shot:panel-focused down shot:panel-down left shot:back",
         "enter shot:shown-in-provider",
       ].join("\n"),
@@ -398,6 +413,54 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'esc wait:"58 events" shot:cleared',
         '/ type:pmq enter wait:"No event matches" shot:nothing',
       ].join("\n"),
+    ],
+  },
+  {
+    name: "basic-layout",
+    covers:
+      "below 90 columns or 30 rows: the command bar showing only its views until ▴ opens it (▾ closing it again), the " +
+      "graph without Author and Date (and a provider's view without its columns), the Dashboard, no footer key hints, a " +
+      "wide but low terminal keeping the columns, the cache screen without its logo, and the screen saying the terminal " +
+      "is too small over it, gone again once it is larger",
+    args: [
+      "--size",
+      "80x20",
+      "--play",
+      [
+        'wait:"health endpoint" shot:graph',
+        'click:▴ wait:"commits" shot:opened',
+        'tab wait:"PR #124" shot:github',
+        'click:Dashboard wait:"events" shot:dashboard',
+        'click:▾ gone:"events" shot:dashboard-closed',
+        'tab wait:"health endpoint" size:120x24 wait:"Author" shot:low-wide',
+        // The cache screen's sizes change from run to run: checked, not kept.
+        'size:80x20 : type:cache enter wait:"a reset all" absent:"██████▌"',
+        'size:79x20 wait:"Terminal too small" shot:too-small',
+        'size:80x20 wait:"a reset all" absent:"Terminal too small"',
+      ].join("\n"),
+    ],
+  },
+  {
+    name: "details-basic",
+    covers:
+      "the Details dialog at 80x20 and 80x24: its run rows between the tabs and the legend, and its key hints fitting " +
+      "beside ↓ more, the least needed left out",
+    args: [
+      "--size",
+      "80x20",
+      "--play",
+      'j j enter tab wait:"CI #812" wait:"Set up job" shot:details size:80x24 wait:"Install dependencies" shot:taller',
+    ],
+  },
+  {
+    name: "guided-setup-basic",
+    covers: "the guided setup at 80x20: no logo, its steps lower so the card and its key hints fit",
+    args: [
+      "--setup",
+      "--size",
+      "80x20",
+      "--play",
+      'wait:"New repository" shot:welcome tab tab wait:"Predefined" shot:themes',
     ],
   },
   {
@@ -465,7 +528,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--colors",
       "--play",
       'j j click:Dashboard wait:"events" j shot:dashboard tab tab wait:"CI #812" shot:github ' +
-        'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"FailedCreate" shot:openshift-events',
+        'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"OOMKilling" shot:openshift-events',
     ],
   },
 ];
@@ -477,9 +540,19 @@ const goldenDir = join(here, "golden");
 /** The screens a golden play keeps, as written by `--update`. */
 export const keptScreens = (name: string): string => readFileSync(join(goldenDir, `${name}.txt`), "utf8");
 
-async function playOnce(play: GoldenPlay): Promise<{ code: number; stdout: string; stderr: string }> {
-  const child = Bun.spawn([process.execPath, join(here, "run.ts"), ...play.args], {
+/**
+ * Runs one play in its own process, with no latency unless the play sets one (the screens are the same, only sooner).
+ * With `templateDir` the world is copied from the template the run made once (its Git repositories and their SHAs),
+ * not built again for each play. demo.test.ts builds its world afresh, so the kept end-to-end screens hold for both.
+ */
+async function playOnce(
+  play: GoldenPlay,
+  templateDir?: string,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  const args = play.args.includes("--latency") ? play.args : ["--latency", "0", ...play.args];
+  const child = Bun.spawn([process.execPath, join(here, "run.ts"), ...args], {
     cwd: repoRoot,
+    env: templateDir ? { ...process.env, [DEMO_TEMPLATE_ENV]: templateDir } : process.env,
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -547,14 +620,21 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
   mkdirSync(goldenDir, { recursive: true });
-  // A few at a time: each is a whole app with its own Git repositories.
+  const templateDir = plays.length > 1 ? createWorldTemplate(FIXED_NOW) : undefined;
   const results = new Map<string, Awaited<ReturnType<typeof playOnce>>>();
   const queue = [...plays];
-  await Promise.all(
-    Array.from({ length: 4 }, async () => {
-      for (let play = queue.shift(); play; play = queue.shift()) results.set(play.name, await playOnce(play));
-    }),
-  );
+  // A few at a time: each is a whole app with its own Git repositories.
+  const workers = Math.min(plays.length, Math.max(4, Math.min(8, availableParallelism())));
+  try {
+    await Promise.all(
+      Array.from({ length: workers }, async () => {
+        for (let play = queue.shift(); play; play = queue.shift())
+          results.set(play.name, await playOnce(play, templateDir));
+      }),
+    );
+  } finally {
+    if (templateDir) await removeFolder(templateDir);
+  }
 
   let failed = false;
   for (const play of plays) {

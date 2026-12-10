@@ -7,8 +7,12 @@ export const RS = "\x1e";
 
 export const GIT_LOG_FORMAT = `%H${RS}%h${RS}%P${RS}%D${RS}%s${RS}%an${RS}%ae${RS}%aI${RS}%cn${RS}%ce${RS}%cI`;
 
-/** @internal Exported for testing. Parse a git ref decoration string into structured RefInfo[]. */
-export function parseRefs(refString: string, remoteNames: Set<string>): RefInfo[] {
+/**
+ * @internal Exported for testing. Parse a git ref decoration string into structured RefInfo[]. codepulse asks Git for
+ * full decorations (`--decorate=full`), so a local branch named `origin/x` (`refs/heads/origin/x`) stays local beside a
+ * remote called origin. A short decoration falls back to the remote names.
+ */
+export function parseRefs(refString: string, remoteNames: ReadonlySet<string> = new Set()): RefInfo[] {
   if (!refString.trim()) return [];
   // Git puts ", " between refs; a ref name may hold a comma but never a space.
   return refString.split(", ").map(rawRef => {
@@ -23,8 +27,9 @@ export function parseRefs(refString: string, remoteNames: Set<string>): RefInfo[
       return { name: "HEAD", type: "head" as const, isCurrent: true };
     }
     if (ref.startsWith("tag: ")) {
+      const tag = ref.slice("tag: ".length);
       return {
-        name: ref.slice("tag: ".length),
+        name: tag.startsWith("refs/tags/") ? tag.slice("refs/tags/".length) : tag,
         type: "tag" as const,
         isCurrent: false,
       };
@@ -32,22 +37,15 @@ export function parseRefs(refString: string, remoteNames: Set<string>): RefInfo[
     if (ref === "refs/stash" || ref.startsWith("stash@{")) {
       return { name: ref, type: "stash" as const, isCurrent: false };
     }
+    if (ref.startsWith("refs/heads/")) {
+      return { name: ref.slice("refs/heads/".length), type: "branch" as const, isCurrent };
+    }
+    if (ref.startsWith("refs/remotes/")) {
+      return { name: ref.slice("refs/remotes/".length), type: "remote" as const, isCurrent: false };
+    }
     if (ref.includes("/")) {
-      let isRemote = ref.startsWith("refs/remotes/");
-      if (!isRemote) {
-        for (const r of remoteNames) {
-          if (ref.startsWith(`${r}/`)) {
-            isRemote = true;
-            break;
-          }
-        }
-      }
-      if (isRemote) {
-        return {
-          name: ref,
-          type: "remote" as const,
-          isCurrent: false,
-        };
+      for (const r of remoteNames) {
+        if (ref.startsWith(`${r}/`)) return { name: ref, type: "remote" as const, isCurrent: false };
       }
     }
     return { name: ref, type: "branch" as const, isCurrent };
@@ -55,7 +53,7 @@ export function parseRefs(refString: string, remoteNames: Set<string>): RefInfo[
 }
 
 /** @internal Exported for testing. Parse a single git log output line into a Commit. */
-export function parseCommitLine(line: string, remoteNames: Set<string>): Commit | null {
+export function parseCommitLine(line: string, remoteNames: ReadonlySet<string> = new Set()): Commit | null {
   const parts = line.split(RS);
   if (parts.length < 11) return null;
 
@@ -111,6 +109,7 @@ export function buildCommitLogArgs(options: {
   const args = [
     "log",
     "--topo-order",
+    "--decorate=full",
     `--format=${GIT_LOG_FORMAT}`,
     `--max-count=${options.maxCount ?? DEFAULT_MAX_COUNT}`,
   ];

@@ -22,13 +22,14 @@ import type { GitHubWorkflowRun } from "../src/core/github/types";
 import { JENKINS_BANNER } from "../src/core/jenkins/banner";
 import type { JenkinsRun } from "../src/core/jenkins/types";
 import { OPENSHIFT_BANNER } from "../src/core/openshift/banner";
+import { commitDataFromCacheEntry } from "../src/core/openshift/commit-data";
 import type { OpenShiftWatchResult } from "../src/core/openshift/types";
 import { removeFolder } from "../src/testing/remove-folder";
 import { settle } from "../src/testing/wait";
 import { createAppState } from "../src/tui/context/state";
 import { useGitHubCI } from "../src/tui/providers/github-actions/use-github-ci";
 import { useJenkinsCI } from "../src/tui/providers/jenkins/use-jenkins-ci";
-import { commitDataFromCacheEntry, useOpenShift } from "../src/tui/providers/openshift/use-openshift";
+import { useOpenShift } from "../src/tui/providers/openshift/use-openshift";
 import {
   type ContractFailure,
   type ContractFixture,
@@ -146,7 +147,6 @@ const github: ContractFixture = {
     const list = spyOn(githubApi, "fetchCIDataForSHAs").mockImplementation((_repo, _token, _shas, opts = {}) =>
       options.backend.request(untrack(repoPath), opts.signal, (hasData, failure) => ({
         data: hasData && !failure ? [githubRun] : [],
-        jobs: new Map(),
         error: errorFor(failure, { auth: GITHUB_BANNER.tokenExpired, server: GITHUB_BANNER.fetchFailed }),
         failure: kindFor(failure),
       })),
@@ -199,7 +199,7 @@ const jenkinsRun: JenkinsRun = {
 const jenkins: ContractFixture = {
   name: "Jenkins",
   view: "jenkins",
-  tokenExpired: JENKINS_BANNER.tokenExpired,
+  tokenExpired: JENKINS_BANNER.authFailed,
   mount(options) {
     const tokenEnv = "CODEPULSE_CONTRACT_JENKINS_TOKEN";
     let repoPath = () => options.repo;
@@ -208,7 +208,7 @@ const jenkins: ContractFixture = {
         const data = hasData && !failure ? [jenkinsRun] : [];
         return {
           data,
-          error: errorFor(failure, { auth: JENKINS_BANNER.tokenExpired, server: JENKINS_BANNER.fetchFailed }),
+          error: errorFor(failure, { auth: JENKINS_BANNER.authFailed, server: JENKINS_BANNER.fetchFailed }),
           failure: kindFor(failure),
           jobUrls: [JOB_URL],
           discoveryComplete: true,

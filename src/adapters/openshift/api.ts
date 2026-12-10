@@ -6,11 +6,13 @@ import {
   buildOpenShiftCommitMap,
   buildPath,
   commitLabelSelector,
+  commitShaFromItem,
   extractBuild,
   extractController,
   extractImageStreamTag,
   extractPod,
   extractWorkload,
+  labelValue,
   matchLabelsSelector,
   metadata,
   obj,
@@ -39,33 +41,52 @@ import { fetchWithRetry } from "../http";
 const FETCH_OPTS = { timeoutMs: 15000, attempts: 2, retryDelayMs: 500, timeoutMessage: OPENSHIFT_BANNER.timeout };
 export const MAX_LIST_PAGES = 100;
 export const MAX_LIST_ITEMS = 50_000;
+const LIVE_KINDS: OpenShiftInventoryKind[] = [
+  "Deployment",
+  "ReplicaSet",
+  "DeploymentConfig",
+  "ReplicationController",
+  "Pod",
+];
+const ALL_KINDS: OpenShiftInventoryKind[] = ["Build", "ImageStreamTag", ...LIVE_KINDS];
 
 class OpenShiftListError extends Error {
-  readonly items: unknown[];
-  /** The kind of the failure it wraps (an expired token), for failureOf. */
-  readonly failure?: ProviderFailure;
-  /** The HTTP status that ended the list, when the server answered with one. */
-  readonly status?: number;
-
-  constructor(message: string, items: unknown[], failure?: ProviderFailure, status?: number) {
+  constructor(
+    message: string,
+    readonly items: unknown[],
+    /** The kind of the failure it wraps (an expired token), for failureOf. */
+    readonly failure?: ProviderFailure,
+    /** The HTTP status that ended the list, when the server answered with one. */
+    readonly status?: number,
+  ) {
     super(message);
     this.name = "OpenShiftListError";
-    this.items = items;
-    this.failure = failure;
-    this.status = status;
   }
 }
+
+export const isOpenShiftAuthStatus = (status: number) => status === 401;
 
 function openshiftInventoryBanner(failures: OpenShiftInventoryFailure[], successfulRequests: number): string | null {
   if (failures.length === 0) return null;
-  if (failures.every(failure => failure.error.startsWith("Invalid OpenShift namespace"))) {
-    return OPENSHIFT_BANNER.invalidNamespace;
-  }
+  if (failures.every(f => f.error.startsWith("Invalid OpenShift namespace"))) return OPENSHIFT_BANNER.invalidNamespace;
   return successfulRequests === 0 ? OPENSHIFT_BANNER.inventoryFailed : OPENSHIFT_BANNER.inventoryPartial;
 }
 
-export function isOpenShiftAuthStatus(status: number): boolean {
-  return status === 401;
+async function openShiftRequest(
+  serverUrl: string,
+  token: string,
+  path: string,
+  accept: string,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const res = await fetchWithRetry(
+    openShiftApiUrl(serverUrl, path),
+    { signal, headers: { Authorization: `Bearer ${token}`, Accept: accept } },
+    FETCH_OPTS,
+    "OpenShift",
+  );
+  if (isOpenShiftAuthStatus(res.status)) throw new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired);
+  return res;
 }
 
 async function fetchList(
@@ -87,88 +108,70 @@ async function fetchList(
       if (continueToken) params.set("continue", continueToken);
       const pageQuery = params.toString();
       const suffix = pageQuery ? (path.includes("?") ? `&${pageQuery}` : `?${pageQuery}`) : "";
-      const res = await fetchWithRetry(
-        openShiftApiUrl(serverUrl, `${path}${suffix}`),
-        { signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
-        FETCH_OPTS,
-        "OpenShift",
-      );
-      if (isOpenShiftAuthStatus(res.status)) throw new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired);
+      const res = await openShiftRequest(serverUrl, token, `${path}${suffix}`, "application/json", signal);
       if (!res.ok)
         throw new OpenShiftListError(`OpenShift ${path} failed: ${res.status}`, items, undefined, res.status);
       const body = obj(await res.json());
       const pageItems = arr(body?.items);
       const remaining = MAX_LIST_ITEMS - items.length;
       items.push(...pageItems.slice(0, Math.max(0, remaining)));
-      const metadata = obj(body?.metadata);
-      resourceVersion = str(metadata?.resourceVersion) ?? resourceVersion;
-      const nextToken = str(metadata?.continue)?.trim() || null;
+      const meta = obj(body?.metadata);
+      resourceVersion = str(meta?.resourceVersion) ?? resourceVersion;
+      const nextToken = str(meta?.continue)?.trim() || null;
 
-      if (pageItems.length > remaining) {
+      if (pageItems.length > remaining)
         throw new OpenShiftListError(`OpenShift ${path} inventory truncated after ${MAX_LIST_ITEMS} items`, items);
-      }
       if (!nextToken) return { items, resourceVersion };
-      if (items.length >= MAX_LIST_ITEMS) {
+      if (items.length >= MAX_LIST_ITEMS)
         throw new OpenShiftListError(`OpenShift ${path} inventory truncated after ${MAX_LIST_ITEMS} items`, items);
-      }
-      if (seenTokens.has(nextToken)) {
+      if (seenTokens.has(nextToken))
         throw new OpenShiftListError(`OpenShift ${path} pagination token repeated after ${page} pages`, items);
-      }
-      if (page === MAX_LIST_PAGES) {
+      if (page === MAX_LIST_PAGES)
         throw new OpenShiftListError(`OpenShift ${path} inventory truncated after ${MAX_LIST_PAGES} pages`, items);
-      }
       seenTokens.add(nextToken);
       continueToken = nextToken;
     } catch (err) {
-      if (isAbortError(err, signal)) throw err;
-      if (err instanceof OpenShiftListError) throw err;
-      const message = err instanceof Error ? err.message : String(err);
-      throw new OpenShiftListError(message, items, failureOf(err));
+      if (isAbortError(err, signal) || err instanceof OpenShiftListError) throw err;
+      throw new OpenShiftListError(err instanceof Error ? err.message : String(err), items, failureOf(err));
     }
   }
-
   throw new OpenShiftListError(`OpenShift ${path} inventory truncated after ${MAX_LIST_PAGES} pages`, items);
 }
 
-export async function fetchOpenShiftBuildLog(
+async function fetchTextLog(serverUrl: string, token: string, path: string, signal?: AbortSignal): Promise<string> {
+  const res = await openShiftRequest(serverUrl, token, path, "text/plain, */*", signal);
+  if (!res.ok) throw new Error(`OpenShift ${path} failed: ${res.status}`);
+  return res.text();
+}
+
+export const fetchOpenShiftBuildLog = (
   serverUrl: string,
   token: string,
   namespace: string,
   buildName: string,
   signal?: AbortSignal,
-): Promise<string> {
-  const path = `/apis/build.openshift.io/v1/namespaces/${encodeURIComponent(namespace)}/builds/${encodeURIComponent(buildName)}/log`;
-  const res = await fetchWithRetry(
-    openShiftApiUrl(serverUrl, path),
-    { signal, headers: { Authorization: `Bearer ${token}`, Accept: "text/plain, */*" } },
-    FETCH_OPTS,
-    "OpenShift",
+) =>
+  fetchTextLog(
+    serverUrl,
+    token,
+    `${buildPath(encodeURIComponent(namespace), "Build")}/${encodeURIComponent(buildName)}/log`,
+    signal,
   );
-  if (isOpenShiftAuthStatus(res.status)) throw new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired);
-  if (!res.ok) throw new Error(`OpenShift ${path} failed: ${res.status}`);
-  return await res.text();
-}
 
-export async function fetchOpenShiftPodLog(
+export const fetchOpenShiftPodLog = (
   serverUrl: string,
   token: string,
   namespace: string,
   podName: string,
   container?: string,
   signal?: AbortSignal,
-): Promise<string> {
-  const query = container ? `?container=${encodeURIComponent(container)}` : "";
-  const path = `/api/v1/namespaces/${encodeURIComponent(namespace)}/pods/${encodeURIComponent(podName)}/log${query}`;
-  const res = await fetchWithRetry(
-    openShiftApiUrl(serverUrl, path),
-    { signal, headers: { Authorization: `Bearer ${token}`, Accept: "text/plain, */*" } },
-    FETCH_OPTS,
-    "OpenShift",
+) =>
+  fetchTextLog(
+    serverUrl,
+    token,
+    `${buildPath(encodeURIComponent(namespace), "Pod")}/${encodeURIComponent(podName)}/log${container ? `?container=${encodeURIComponent(container)}` : ""}`,
+    signal,
   );
-  if (isOpenShiftAuthStatus(res.status)) throw new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired);
-  if (!res.ok) throw new Error(`OpenShift ${path} failed: ${res.status}`);
-  return await res.text();
-}
 
 export async function watchOpenShiftStream(
   serverUrl: string,
@@ -178,14 +181,13 @@ export async function watchOpenShiftStream(
   signal: AbortSignal,
   onEvent: (event: OpenShiftWatchEvent) => void,
 ): Promise<OpenShiftWatchResult> {
-  const query = `watch=true&allowWatchBookmarks=true&resourceVersion=${encodeURIComponent(resourceVersion)}`;
-  const url = openShiftApiUrl(serverUrl, `${path}?${query}`);
+  const url = openShiftApiUrl(
+    serverUrl,
+    `${path}?watch=true&allowWatchBookmarks=true&resourceVersion=${encodeURIComponent(resourceVersion)}`,
+  );
   let res: Response;
   try {
-    res = await fetch(url, {
-      signal,
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    });
+    res = await fetch(url, { signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
   } catch (err) {
     if (isAbortError(err, signal)) return "end";
     throw err;
@@ -202,8 +204,7 @@ export async function watchOpenShiftStream(
     while (!signal.aborted) {
       const { done, value } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const parsed = parseOpenShiftWatchBuffer(buffer);
+      const parsed = parseOpenShiftWatchBuffer(buffer + decoder.decode(value, { stream: true }));
       buffer = parsed.rest;
       for (const event of parsed.events) {
         if (isOpenShiftWatchGone(event)) return "gone";
@@ -225,10 +226,7 @@ export async function followOpenShiftLog(
   signal: AbortSignal,
   onChunk: (text: string) => void,
 ): Promise<void> {
-  const res = await fetch(url, {
-    signal,
-    headers: { Authorization: `Bearer ${token}`, Accept: "text/plain, */*" },
-  });
+  const res = await fetch(url, { signal, headers: { Authorization: `Bearer ${token}`, Accept: "text/plain, */*" } });
   if (isOpenShiftAuthStatus(res.status)) throw new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired);
   if (!res.ok) throw new Error(`OpenShift log follow failed: ${res.status}`);
   onChunk("");
@@ -250,15 +248,12 @@ export async function followOpenShiftLog(
   }
 }
 
-type InventoryConfig = OpenShiftClusterConfig;
-
 type InventoryRequest = {
   kind: OpenShiftInventoryKind;
   path: string;
   query?: string | null;
   extract: (items: unknown[]) => OpenShiftResource[] | OpenShiftControllerReference[];
 };
-
 type ListAcc = {
   resources: OpenShiftResource[];
   controllers: OpenShiftControllerReference[];
@@ -267,9 +262,8 @@ type ListAcc = {
   authFailed: boolean;
   resourceVersions: Map<string, string>;
 };
-
 type NsCtx = {
-  config: InventoryConfig;
+  config: OpenShiftClusterConfig;
   token: string;
   signal?: AbortSignal;
   ns: string;
@@ -277,58 +271,21 @@ type NsCtx = {
   key: string;
 };
 
-function emptyAcc(): ListAcc {
-  return {
-    resources: [],
-    controllers: [],
-    failures: [],
-    successfulRequests: 0,
-    authFailed: false,
-    resourceVersions: new Map(),
-  };
-}
-
-function resourceObjectPath(resource: OpenShiftResource): string {
-  const ns = encodeURIComponent(resource.namespace);
-  const name = encodeURIComponent(resource.name);
-  switch (resource.kind) {
-    case "Build":
-      return `/apis/build.openshift.io/v1/namespaces/${ns}/builds/${name}`;
-    case "ImageStreamTag":
-      return `/apis/image.openshift.io/v1/namespaces/${ns}/imagestreamtags/${name}`;
-    case "Deployment":
-      return `/apis/apps/v1/namespaces/${ns}/deployments/${name}`;
-    case "DeploymentConfig":
-      return `/apis/apps.openshift.io/v1/namespaces/${ns}/deploymentconfigs/${name}`;
-    case "Pod":
-      return `/api/v1/namespaces/${ns}/pods/${name}`;
-    case "ReplicaSet":
-      return `/apis/apps/v1/namespaces/${ns}/replicasets/${name}`;
-    case "ReplicationController":
-      return `/api/v1/namespaces/${ns}/replicationcontrollers/${name}`;
-  }
-}
-
-function kindRequest(ctx: NsCtx, kind: OpenShiftInventoryKind, query?: string | null): InventoryRequest {
-  const path = buildPath(ctx.encoded, kind);
-  const key = ctx.key;
-  const ns = ctx.ns;
-  const extract: InventoryRequest["extract"] =
+const kindRequest = (ctx: NsCtx, kind: OpenShiftInventoryKind, query?: string | null): InventoryRequest => ({
+  kind,
+  path: buildPath(ctx.encoded, kind),
+  query,
+  extract:
     kind === "Build"
-      ? items => items.flatMap(item => extractBuild(ns, item, key) ?? [])
+      ? items => items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? [])
       : kind === "ImageStreamTag"
-        ? items => items.flatMap(item => extractImageStreamTag(ns, item, key) ?? [])
-        : kind === "Deployment"
-          ? items => items.map(item => extractWorkload("Deployment", ns, item, key))
-          : kind === "DeploymentConfig"
-            ? items => items.map(item => extractWorkload("DeploymentConfig", ns, item, key))
-            : kind === "Pod"
-              ? items => items.map(item => extractPod(ns, item, key))
-              : kind === "ReplicaSet"
-                ? items => items.flatMap(item => extractController("ReplicaSet", ns, item) ?? [])
-                : items => items.flatMap(item => extractController("ReplicationController", ns, item) ?? []);
-  return { kind, path, query, extract };
-}
+        ? items => items.flatMap(item => extractImageStreamTag(ctx.ns, item, ctx.key) ?? [])
+        : kind === "Deployment" || kind === "DeploymentConfig"
+          ? items => items.map(item => extractWorkload(kind, ctx.ns, item, ctx.key))
+          : kind === "Pod"
+            ? items => items.map(item => extractPod(ctx.ns, item, ctx.key))
+            : items => items.flatMap(item => extractController(kind, ctx.ns, item) ?? []),
+});
 
 function recordFailure(
   acc: ListAcc,
@@ -345,7 +302,7 @@ function recordFailure(
 function absorb(
   acc: ListAcc,
   kind: OpenShiftInventoryKind,
-  extracted: InventoryRequest["extract"] extends (i: unknown[]) => infer R ? R : never,
+  extracted: OpenShiftResource[] | OpenShiftControllerReference[],
   countSuccess = true,
 ): void {
   if (countSuccess) acc.successfulRequests++;
@@ -354,154 +311,107 @@ function absorb(
   else acc.resources.push(...(extracted as OpenShiftResource[]));
 }
 
-function absorbPartialList(acc: ListAcc, request: InventoryRequest, reason: unknown): void {
-  if (!(reason instanceof OpenShiftListError) || reason.items.length === 0) return;
-  absorb(acc, request.kind, request.extract(reason.items), false);
-}
-
 async function runRequests(ctx: NsCtx, requests: InventoryRequest[], acc: ListAcc): Promise<void> {
   const results = await Promise.allSettled(
-    requests.map(request => fetchList(ctx.config.serverUrl, ctx.token, request.path, ctx.signal, request.query)),
+    requests.map(r => fetchList(ctx.config.serverUrl, ctx.token, r.path, ctx.signal, r.query)),
   );
   ctx.signal?.throwIfAborted();
-  results.forEach((result, index) => {
-    const request = requests[index];
+  results.forEach((result, i) => {
+    const req = requests[i];
     if (result.status === "fulfilled") {
-      if (result.value.resourceVersion)
-        acc.resourceVersions.set(`${ctx.ns}:${request.kind}`, result.value.resourceVersion);
-      absorb(acc, request.kind, request.extract(result.value.items));
+      if (result.value.resourceVersion) acc.resourceVersions.set(`${ctx.ns}:${req.kind}`, result.value.resourceVersion);
+      absorb(acc, req.kind, req.extract(result.value.items));
       return;
     }
-    absorbPartialList(acc, request, result.reason);
-    const error = result.reason instanceof Error ? result.reason.message : String(result.reason);
-    recordFailure(acc, ctx.ns, request.kind, request.path, error, result.reason);
+    if (result.reason instanceof OpenShiftListError && result.reason.items.length > 0)
+      absorb(acc, req.kind, req.extract(result.reason.items), false);
+    recordFailure(
+      acc,
+      ctx.ns,
+      req.kind,
+      req.path,
+      result.reason instanceof Error ? result.reason.message : String(result.reason),
+      result.reason,
+    );
   });
 }
 
-async function fetchUnlabeledBuilds(ctx: NsCtx, acc: ListAcc): Promise<void> {
-  const path = buildPath(ctx.encoded, "Build");
+/**
+ * Namespaces (by server, namespace and annotation key) whose full Build list held a build with the commit only in its
+ * annotation: a label query misses those, so the list is read in full each time. Another namespace is read in full
+ * once, then by label while labelled builds come back.
+ */
+const annotatedBuildNamespaces = new Map<string, boolean>();
+const buildNamespaceKey = (ctx: NsCtx) => `${ctx.config.serverUrl}|${ctx.ns}|${ctx.key}`;
+
+/** Lists one kind of resource and keeps what `onItems` makes of it, also of a list cut short. */
+async function fetchWithPartial(
+  ctx: NsCtx,
+  acc: ListAcc,
+  kind: OpenShiftInventoryKind,
+  path: string,
+  query: string | null | undefined,
+  onItems: (items: unknown[], complete: boolean) => OpenShiftResource[],
+): Promise<void> {
   try {
-    const { items, resourceVersion } = await fetchList(ctx.config.serverUrl, ctx.token, path, ctx.signal);
-    if (resourceVersion) acc.resourceVersions.set(`${ctx.ns}:Build`, resourceVersion);
-    absorb(
-      acc,
-      "Build",
-      items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []),
-    );
+    const { items, resourceVersion } = await fetchList(ctx.config.serverUrl, ctx.token, path, ctx.signal, query);
+    if (resourceVersion) acc.resourceVersions.set(`${ctx.ns}:${kind}`, resourceVersion);
+    absorb(acc, kind, onItems(items, true));
   } catch (reason) {
     if (isAbortError(reason, ctx.signal)) throw reason;
-    if (reason instanceof OpenShiftListError && reason.items.length > 0) {
-      absorb(
-        acc,
-        "Build",
-        reason.items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []),
-        false,
-      );
-    }
-    const error = reason instanceof Error ? reason.message : String(reason);
-    recordFailure(acc, ctx.ns, "Build", path, error, reason);
+    if (reason instanceof OpenShiftListError && reason.items.length > 0)
+      absorb(acc, kind, onItems(reason.items, false), false);
+    recordFailure(acc, ctx.ns, kind, path, reason instanceof Error ? reason.message : String(reason), reason);
   }
 }
 
-async function fetchPodsForDeploys(ctx: NsCtx, deploys: OpenShiftResource[], acc: ListAcc): Promise<void> {
+async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, buildsOnly: boolean): Promise<void> {
+  await runRequests(
+    ctx,
+    [kindRequest(ctx, "Build", commitQuery), ...(buildsOnly ? [] : [kindRequest(ctx, "ImageStreamTag")])],
+    acc,
+  );
+  if (acc.authFailed || !commitQuery) return;
+  const known = new Set(acc.resources.filter(r => r.kind === "Build" && r.namespace === ctx.ns).map(r => r.id));
+  // A namespace may hold labelled builds beside builds with only the annotation (a failed one among them): it is
+  // listed in full while none came back by label, on its first read, and each time its full list held such a build.
+  const listInFull = known.size === 0 || annotatedBuildNamespaces.get(buildNamespaceKey(ctx)) !== false;
+  // Every Build in the namespace, keeping those the label query didn't bring.
+  if (!listInFull || acc.failures.some(f => f.namespace === ctx.ns && f.kind === "Build")) return;
+  await fetchWithPartial(ctx, acc, "Build", buildPath(ctx.encoded, "Build"), null, (items, complete) => {
+    const annotatedOnly = items.some(
+      item => commitShaFromItem(item, ctx.key) !== undefined && labelValue(item, ctx.key) === undefined,
+    );
+    // A list cut short can't tell that no such build exists.
+    if (annotatedOnly || complete) annotatedBuildNamespaces.set(buildNamespaceKey(ctx), annotatedOnly);
+    return items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []).filter(b => !known.has(b.id));
+  });
+}
+
+async function fetchLabeledLive(ctx: NsCtx, acc: ListAcc, commitQuery: string): Promise<boolean> {
+  await runRequests(ctx, [kindRequest(ctx, "Deployment", commitQuery)], acc);
+  if (acc.authFailed) return true;
+  const deploys = acc.resources.filter(
+    r =>
+      r.kind === "Deployment" &&
+      r.namespace === ctx.ns &&
+      r.commitSha &&
+      r.podSelector &&
+      Object.keys(r.podSelector).length > 0,
+  );
+  if (deploys.length === 0) return false;
   const path = buildPath(ctx.encoded, "Pod");
   const seen = new Set<string>();
   for (const deploy of deploys) {
     const query = matchLabelsSelector(deploy.podSelector ?? {});
     if (!query || seen.has(query)) continue;
     seen.add(query);
-    try {
-      const { items, resourceVersion } = await fetchList(ctx.config.serverUrl, ctx.token, path, ctx.signal, query);
-      if (resourceVersion) acc.resourceVersions.set(`${ctx.ns}:Pod`, resourceVersion);
-      absorb(
-        acc,
-        "Pod",
-        items.map(item => ({ ...extractPod(ctx.ns, item), commitSha: deploy.commitSha })),
-      );
-    } catch (reason) {
-      if (isAbortError(reason, ctx.signal)) throw reason;
-      if (reason instanceof OpenShiftListError && reason.items.length > 0) {
-        absorb(
-          acc,
-          "Pod",
-          reason.items.map(item => ({ ...extractPod(ctx.ns, item), commitSha: deploy.commitSha })),
-          false,
-        );
-      }
-      const error = reason instanceof Error ? reason.message : String(reason);
-      recordFailure(acc, ctx.ns, "Pod", path, error, reason);
-      if (acc.authFailed) return;
-    }
+    await fetchWithPartial(ctx, acc, "Pod", path, query, items =>
+      items.map(item => ({ ...extractPod(ctx.ns, item), commitSha: deploy.commitSha })),
+    );
+    if (acc.authFailed) return true;
   }
-}
-
-function labeledDeploysIn(acc: ListAcc, ns: string): OpenShiftResource[] {
-  return acc.resources.filter(
-    resource =>
-      resource.kind === "Deployment" &&
-      resource.namespace === ns &&
-      resource.commitSha &&
-      resource.podSelector &&
-      Object.keys(resource.podSelector).length > 0,
-  );
-}
-
-async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, buildsOnly: boolean): Promise<void> {
-  const requests = [
-    kindRequest(ctx, "Build", commitQuery),
-    ...(buildsOnly ? [] : [kindRequest(ctx, "ImageStreamTag")]),
-  ];
-  await runRequests(ctx, requests, acc);
-  if (acc.authFailed) return;
-  const labeledBuilds = acc.resources.filter(resource => resource.kind === "Build" && resource.namespace === ctx.ns);
-  if (
-    commitQuery &&
-    labeledBuilds.length === 0 &&
-    !acc.failures.some(failure => failure.namespace === ctx.ns && failure.kind === "Build")
-  ) {
-    await fetchUnlabeledBuilds(ctx, acc);
-  }
-}
-
-async function fetchLabeledLive(ctx: NsCtx, acc: ListAcc, commitQuery: string): Promise<boolean> {
-  await runRequests(ctx, [kindRequest(ctx, "Deployment", commitQuery)], acc);
-  if (acc.authFailed) return true;
-  const deploys = labeledDeploysIn(acc, ctx.ns);
-  if (deploys.length === 0) return false;
-  await fetchPodsForDeploys(ctx, deploys, acc);
   return true;
-}
-
-async function fetchDigestLive(ctx: NsCtx, acc: ListAcc): Promise<void> {
-  const kinds: OpenShiftInventoryKind[] = [
-    "Deployment",
-    "ReplicaSet",
-    "DeploymentConfig",
-    "ReplicationController",
-    "Pod",
-  ];
-  await runRequests(
-    ctx,
-    kinds.map(kind => kindRequest(ctx, kind)),
-    acc,
-  );
-}
-
-async function fetchFull(ctx: NsCtx, acc: ListAcc): Promise<void> {
-  const kinds: OpenShiftInventoryKind[] = [
-    "Build",
-    "ImageStreamTag",
-    "Deployment",
-    "ReplicaSet",
-    "DeploymentConfig",
-    "ReplicationController",
-    "Pod",
-  ];
-  await runRequests(
-    ctx,
-    kinds.map(kind => kindRequest(ctx, kind)),
-    acc,
-  );
 }
 
 export async function fetchOpenShiftObject(
@@ -510,16 +420,10 @@ export async function fetchOpenShiftObject(
   resource: OpenShiftResource,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  const path = resourceObjectPath(resource);
-  const res = await fetchWithRetry(
-    openShiftApiUrl(serverUrl, path),
-    { signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
-    FETCH_OPTS,
-    "OpenShift",
-  );
-  if (isOpenShiftAuthStatus(res.status)) throw new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired);
+  const path = `${buildPath(encodeURIComponent(resource.namespace), resource.kind)}/${encodeURIComponent(resource.name)}`;
+  const res = await openShiftRequest(serverUrl, token, path, "application/json", signal);
   if (!res.ok) throw new Error(`OpenShift ${path} failed: ${res.status}`);
-  return await res.json();
+  return res.json();
 }
 
 function parseOpenShiftEvent(item: unknown): OpenShiftEvent {
@@ -612,88 +516,73 @@ export async function fetchOpenShiftEvents(
   resource: OpenShiftResource,
   signal?: AbortSignal,
 ): Promise<OpenShiftEvent[]> {
-  // By uid too when it is known: a pod recreated under the same name is another object, with events of its own.
-  const selector = `involvedObject.kind=${resource.kind},involvedObject.name=${resource.name}${
-    resource.uid ? `,involvedObject.uid=${resource.uid}` : ""
-  }`;
+  const selector = `involvedObject.kind=${resource.kind},involvedObject.name=${resource.name}${resource.uid ? `,involvedObject.uid=${resource.uid}` : ""}`;
   const path = `/api/v1/namespaces/${encodeURIComponent(resource.namespace)}/events?fieldSelector=${encodeURIComponent(selector)}`;
-  const res = await fetchWithRetry(
-    openShiftApiUrl(serverUrl, path),
-    { signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
-    FETCH_OPTS,
-    "OpenShift",
-  );
-  if (isOpenShiftAuthStatus(res.status)) throw new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired);
+  const res = await openShiftRequest(serverUrl, token, path, "application/json", signal);
   if (res.status === 403) throw new Error(OPENSHIFT_BANNER.eventsDenied([resource.namespace]));
   if (!res.ok) throw new Error(`OpenShift events failed: ${res.status}`);
-  const events = arr(obj(await res.json())?.items).map(parseOpenShiftEvent);
-  return events.sort((a, b) => (b.lastSeen ?? "").localeCompare(a.lastSeen ?? ""));
+  return arr(obj(await res.json())?.items)
+    .map(parseOpenShiftEvent)
+    .sort((a, b) => (b.lastSeen ?? "").localeCompare(a.lastSeen ?? ""));
 }
 
 export async function fetchOpenShiftResources(
-  config: InventoryConfig,
+  config: OpenShiftClusterConfig,
   token: string,
   signal?: AbortSignal,
   mode: OpenShiftInventoryMode = "full",
   options: OpenShiftFetchOptions = {},
 ): Promise<OpenShiftListedInventory> {
-  const acc = emptyAcc();
+  const acc: ListAcc = {
+    resources: [],
+    controllers: [],
+    failures: [],
+    successfulRequests: 0,
+    authFailed: false,
+    resourceVersions: new Map(),
+  };
   const commitQuery = commitLabelSelector(config.commitShaAnnotation, options.commitShas ?? []);
   for (const ns of config.namespaces) {
     signal?.throwIfAborted();
-    const ctx: NsCtx = {
-      config,
-      token,
-      signal,
-      ns,
-      encoded: encodeURIComponent(ns),
-      key: config.commitShaAnnotation,
-    };
-    const planned =
-      mode === "builds"
-        ? [kindRequest(ctx, "Build", commitQuery)]
-        : mode === "seeds"
-          ? [kindRequest(ctx, "Build", commitQuery), kindRequest(ctx, "ImageStreamTag")]
-          : mode === "live" && commitQuery
-            ? [kindRequest(ctx, "Deployment", commitQuery)]
-            : mode === "live"
-              ? ["Deployment", "ReplicaSet", "DeploymentConfig", "ReplicationController", "Pod"].map(kind =>
-                  kindRequest(ctx, kind as OpenShiftInventoryKind),
-                )
-              : [
-                  "Build",
-                  "ImageStreamTag",
-                  "Deployment",
-                  "ReplicaSet",
-                  "DeploymentConfig",
-                  "ReplicationController",
-                  "Pod",
-                ].map(kind => kindRequest(ctx, kind as OpenShiftInventoryKind));
+    const ctx: NsCtx = { config, token, signal, ns, encoded: encodeURIComponent(ns), key: config.commitShaAnnotation };
     if (!isValidOpenShiftNamespace(ns)) {
-      for (const request of planned)
-        recordFailure(acc, ns, request.kind, request.path, `Invalid OpenShift namespace: ${ns}`);
+      const planned =
+        mode === "builds"
+          ? ["Build" as const]
+          : mode === "seeds"
+            ? (["Build", "ImageStreamTag"] as const)
+            : mode === "live"
+              ? commitQuery
+                ? (["Deployment"] as const)
+                : LIVE_KINDS
+              : ALL_KINDS;
+      for (const kind of planned)
+        recordFailure(acc, ns, kind, buildPath(ctx.encoded, kind), `Invalid OpenShift namespace: ${ns}`);
       continue;
     }
-    if (mode === "builds") await fetchSeeds(ctx, acc, commitQuery, true);
-    else if (mode === "seeds") await fetchSeeds(ctx, acc, commitQuery, false);
+    if (mode === "builds" || mode === "seeds") await fetchSeeds(ctx, acc, commitQuery, mode === "builds");
     else if (mode === "live") {
-      if (commitQuery) {
-        const labeled = await fetchLabeledLive(ctx, acc, commitQuery);
-        if (!labeled && !acc.authFailed) await fetchDigestLive(ctx, acc);
-      } else await fetchDigestLive(ctx, acc);
-    } else await fetchFull(ctx, acc);
+      if (!commitQuery || (!(await fetchLabeledLive(ctx, acc, commitQuery)) && !acc.authFailed))
+        await runRequests(
+          ctx,
+          LIVE_KINDS.map(k => kindRequest(ctx, k)),
+          acc,
+        );
+    } else
+      await runRequests(
+        ctx,
+        ALL_KINDS.map(k => kindRequest(ctx, k)),
+        acc,
+      );
     if (acc.authFailed) break;
   }
-  for (const failure of acc.failures) {
-    debugError("OpenShift", `${failure.namespace}/${failure.kind} ${failure.path} ${failure.error}`);
-  }
-  const error = acc.authFailed
-    ? OPENSHIFT_BANNER.tokenExpired
-    : openshiftInventoryBanner(acc.failures, acc.successfulRequests);
+  for (const f of acc.failures) debugError("OpenShift", `${f.namespace}/${f.kind} ${f.path} ${f.error}`);
   return {
     resources: acc.resources,
     controllers: acc.controllers,
-    error,
+    error: acc.authFailed
+      ? OPENSHIFT_BANNER.tokenExpired
+      : openshiftInventoryBanner(acc.failures, acc.successfulRequests),
     ...(acc.authFailed ? { failure: "auth" as const } : {}),
     failures: acc.failures,
     successfulRequests: acc.successfulRequests,

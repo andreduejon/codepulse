@@ -67,7 +67,8 @@ try {
   });
   await waitFor("repository selector", () => stripVTControlCharacters(output).includes("Enter custom path"));
   output = "";
-  terminal.resize(80, 24);
+  // Below the minimum, 80 columns and 20 rows.
+  terminal.resize(79, 20);
   if (process.platform !== "win32") child.kill("SIGWINCH");
   await waitFor("small-terminal screen", () => stripVTControlCharacters(output).includes("Terminal too small"));
   output = "";
@@ -93,9 +94,12 @@ try {
   terminal.write(":cache\r");
   await waitFor("global cache screen", cacheScreenVisible);
   output = "";
-  terminal.resize(80, 24);
+  // Too small, the screen saying so covers the cache screen; larger again, the cache screen is back.
+  terminal.resize(79, 20);
   if (process.platform !== "win32") child.kill("SIGWINCH");
-  await waitFor("cache screen small-terminal recovery", cacheScreenVisible);
+  await waitFor("cache screen small-terminal screen", () =>
+    stripVTControlCharacters(output).includes("Terminal too small"),
+  );
   output = "";
   terminal.resize(100, 35);
   if (process.platform !== "win32") child.kill("SIGWINCH");

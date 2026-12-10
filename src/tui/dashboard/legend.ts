@@ -1,8 +1,8 @@
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { EventSource } from "../../core/provider-model";
+import { type EventMark, type LegendItem, runMark } from "../components/detail-legend";
 import { moduleOf } from "../context/provider-modules";
 import type { AnyProviderModule } from "../providers/module";
-import { type EventMark, type LegendItem, runMark } from "../providers/shared/detail-legend";
 
 /**
  * An event's mark before its text, as its provider's tab shows it: how a run or build ended, or what its provider

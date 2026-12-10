@@ -8,7 +8,7 @@ import type { DiffTarget } from "../../core/git/types";
 import type { AppState } from "../context/state";
 import { DETAIL_CHILD_DIALOGS } from "../keyboard/cascade";
 import type { JobLogTarget } from "../providers/shared/job-log-dialog";
-import type { DialogId } from "./ui-state";
+import type { DialogId } from "../types/ui-state";
 
 export type LayoutMode = "too-small" | "compact" | "normal";
 
