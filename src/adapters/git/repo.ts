@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { existsSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { BANNER, classifyGitFailure, debugError } from "../../core/banner";
 import {
   ALL_BRANCH_REVISIONS,
@@ -152,6 +153,15 @@ export async function getTagDetails(repoPath: string, signal?: AbortSignal): Pro
  * which allows buildGraph to connect the stash to the correct point in history.
  */
 export async function getStashList(repoPath: string, signal?: AbortSignal): Promise<Commit[]> {
+  try {
+    const gitDir = join(repoPath, ".git");
+    if (
+      statSync(gitDir).isDirectory() &&
+      !existsSync(join(gitDir, "refs", "stash")) &&
+      !existsSync(join(gitDir, "logs", "refs", "stash"))
+    )
+      return [];
+  } catch {}
   const { stdout, exitCode } = await runGit(repoPath, ["stash", "list", `--format=${STASH_FORMAT}`], signal);
 
   if (exitCode !== 0 || !stdout.trim()) return [];
