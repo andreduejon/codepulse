@@ -561,6 +561,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     );
   }
 
+  /** Removes an entry that can't be read, unless it was written again meanwhile. */
   private drop(db: Database, found: Found): void {
     if (found.legacy) db.query("DELETE FROM snapshots WHERE id = ? AND payload = ?").run(found.id, found.text ?? "");
     else
@@ -572,6 +573,10 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     this.registry.bumpProvider(this.root, this.provider);
   }
 
+  /**
+   * Every valid snapshot of one repository, in one query and without marking any as used, so showing the whole
+   * cache does not change which snapshots are evicted first. Invalid rows are skipped (`read` deletes them).
+   */
   async peekAll(repoPath: string): Promise<T[]> {
     const { hash } = await repositoryIdentity(repoPath);
     try {

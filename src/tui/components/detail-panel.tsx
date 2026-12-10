@@ -19,14 +19,20 @@ import UncommittedDetailView from "./uncommitted-detail";
 export interface DetailPanelProps {
   contentWidth?: number;
   mouseEnabled?: boolean;
+  /** Focus the sidebar before activating an item; omitted in compact dialogs. */
   onMouseFocus?: () => void;
+  /** Ref callback for programmatic scrollbox control */
   scrollboxRef?: (el: ScrollBoxRenderable) => void;
+  /** Navigation ref for interactive items */
   navRef: DetailNavRef;
+  /** Whether search is currently focused (dims tab focus indicators) */
   searchFocused: boolean;
   onJumpToCommit: (hash: string, from: "child" | "parent") => void;
   onOpenDiff: (target: DiffTarget) => void;
   providers?: ProviderDetails;
+  /** Kept by the app, so the side panel and the compact dialog show the same open folders, runs and namespaces. */
   memory?: DetailMemory;
+  /** Notice pinned under the tab content ("works, but incomplete"); see `tabNoticeFor`. */
   tabNotice?: TabNotice | null;
   onDismissTabNotice?: () => void;
 }
@@ -72,6 +78,12 @@ export function DetailNoticeAndLegend(
   );
 }
 
+/**
+ * The detail panel content: tab bar + scrollable detail view + version badge.
+ * Used in both:
+ *  - Normal mode: right-side panel in two-column layout
+ *  - Compact mode: inside a dialog overlay
+ */
 export default function DetailPanel(props: Readonly<DetailPanelProps>) {
   const { state, actions } = useAppState();
   const t = useT();
@@ -90,6 +102,7 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
     }
   });
 
+  /** The active provider's source, if it has one (not in the Git view). */
   const providerSource = () => props.providers?.source(state.activeProviderView());
 
   const tabs = (): { id: DetailTab; label: string; disabled: boolean }[] => {
@@ -157,6 +170,10 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
     ];
   };
 
+  /**
+   * Snyk Vulnerabilities: fix and exploit markers; Dependencies: severity triangles; OpenShift, Jenkins and GitHub:
+   * status marks. Only when there is something to explain (findings, resources, builds).
+   */
   const legend = () => {
     const hash = state.selectedCommit()?.hash ?? "";
     if (isUncommittedHash(hash) && !state.providers.set.hasWorkingTree(state.activeProviderView())) return null;

@@ -22,16 +22,24 @@ import { type EventsRow, eventsTreeRows, namespaceKey, reasonKey } from "./event
 export interface OpenShiftEventsTabProps extends DetailTabNavProps {
   sha: string;
   getCommitData: (sha: string) => OpenShiftCommitData | null;
+  /** Read the commit again (`Reload commit`): its resources and the warnings. */
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   isLoading?: (sha: string) => boolean;
+  /** How old the live list is (`live`). */
   liveAge?: () => string;
+  /** Why it cannot load; null when it can. */
   unavailableReason?: string | null;
+  /** An expired token stopped the live list until a Reload. */
   liveUnavailable?: boolean;
+  /** The provider is fetching. */
   loading?: boolean;
+  /** Web console URL from the settings; `o` opens the resource there when it is set. */
   consoleUrl?: () => string;
   isCached?: (warning: OpenShiftWarning) => boolean;
   isPresent?: (warning: OpenShiftWarning) => boolean;
+  /** Enter on a resource or a warning: the resource, with its events shown (only them, for a removed one). */
   onOpenResource?: (resource: OpenShiftResource, options: { eventsOnly: boolean }) => void;
+  /** The Dashboard's warning (`warningTarget`): its warning row (not a red one of its reason) marked, focus on it. */
   target?: string;
   targetColor?: string;
 }
@@ -42,6 +50,7 @@ const isTarget = (row: EventsRow, target: string | undefined) =>
 
 export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
   const t = useT();
+  /** An event's age shows its full date and time under the mouse. */
   const hoverTip = useHoverTip();
   const [collapsed, setCollapsed] = createRememberedSignal(
     props.memory,
@@ -68,6 +77,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
     }),
   );
   const byKey = createMemo(() => new Map(rows().map(row => [row.key, row])));
+  /** The cursor's stops: Reload commit, then every row of the tree. */
   const keys = createMemo(() => [...(reloadEnabled() ? [RELOAD] : []), ...rows().map(row => row.key)]);
   const indexes = createMemo(() => new Map(keys().map((key, index) => [key, index])));
   const indexOf = (key: string) => indexes().get(key) ?? -1;
@@ -76,6 +86,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
     const key = keys()[props.detailCursorIndex()];
     return key === RELOAD ? RELOAD : key ? byKey().get(key) : undefined;
   };
+  /** The resource a row is about, when the resource dialog can show its events. */
   const openable = (warning: OpenShiftWarning) => {
     const resource = resourceOfWarning(warning, data());
     return resource && OPENSHIFT_EVENT_KINDS.has(resource.kind) ? resource : null;
@@ -157,6 +168,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
     else props.setDetailCursorAction(openable(row.warning) ? "events" : null);
   });
 
+  /** A row's text: the cursor's accent, muted for a removed resource and its warnings. */
   const fg = (key: string, muted: boolean) =>
     cursored(key) ? t().accent : muted ? t().foregroundMuted : t().foreground;
 

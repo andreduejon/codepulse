@@ -45,6 +45,7 @@ import { GraphRowBadges } from "./graph-row-badges";
 import { graphCharsToContent } from "./graph-text";
 import { useHoverTip } from "./hover-tip";
 
+/** Shared graph dimension computations used by ColumnHeader and GraphLine. */
 function useGraphDimensions(maxGraphColumns: () => number, laneLimit: () => number) {
   const effectiveGraphColumns = () => Math.min(maxGraphColumns(), laneLimit());
   const viewportActive = () => maxGraphColumns() > laneLimit();
@@ -53,11 +54,15 @@ function useGraphDimensions(maxGraphColumns: () => number, laneLimit: () => numb
 }
 
 const NO_COLUMN_OPENS: ColumnOpens = [undefined, undefined];
+/** The subject keeps at least this many columns before provider columns or ref badges take more. */
 const MIN_SUBJECT_WIDTH = 20;
+/** Provider columns also leave room for one shortened ref badge and a `+N` badge (8 + 3 and `+N` + 3). */
 const MIN_REFS_WIDTH = 16;
 const NO_BADGES = new Map<string, GraphBadge>();
+/** What the subject keeps of a row's Description column from its ref badges: half of it, and at least 20 columns. */
 const subjectKeeps = (description: number) => Math.max(MIN_SUBJECT_WIDTH, Math.ceil(description / 2));
 
+/** Columns the graph panel gets: the terminal minus the sidebar (wide layout) and the panel's own padding. */
 function graphPanelWidth(terminalWidth: number): number {
   const detailPanelWidth =
     terminalWidth >= COMPACT_THRESHOLD_WIDTH
@@ -66,9 +71,14 @@ function graphPanelWidth(terminalWidth: number): number {
   return terminalWidth - detailPanelWidth - 4;
 }
 
+/** Room for a row's refs, subject and the two right columns: after the graph, hash and description padding. */
 const rowTextRoom = (terminalWidth: number, graphWidth: number) =>
   graphPanelWidth(terminalWidth) - graphWidth - HASH_COL_WIDTH - 3;
 
+/**
+ * Provider columns grow to fit their chips (their `widths`), but only into room beyond the subject's minimum;
+ * past that they keep their base widths (chips then clip) rather than squeezing the subject out.
+ */
 function budgetedColumnWidths(
   columns: ProviderGraphColumns | null,
   badges: ReadonlyMap<string, GraphBadge>,
@@ -89,10 +99,15 @@ function budgetedColumnWidths(
   return { first, second: Math.max(base.second, wanted.second - excess) };
 }
 
+/**
+ * The graph's column headers. A left click on them focuses the graph, as a click on a row does (and as a click on the
+ * details' tabs focuses the details).
+ */
 export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onFocus?: () => void }> = {}) {
   const t = useT();
   const { state } = useAppState();
   const [hovered, setHovered] = createSignal(false);
+  /** As the details' tabs: the accent with the focus, the text color under the mouse, else muted. */
   const color = () =>
     !state.detailFocused()
       ? t().accent
@@ -181,16 +196,31 @@ function GraphLine(
     active: boolean;
     isLast: boolean;
     terminalWidth: () => number;
+    /** With what the badge or column under the mouse opens on a click, if it is on one. */
     onMouseDown: (event: MouseEvent, opens: RefOpens | undefined) => void;
     mouseEnabled?: () => boolean;
     viewportOffset: () => number;
     ancestryActive: () => boolean;
+    /** Whether this specific row should be dimmed by ancestry highlighting.
+     *  True when ancestry is active AND this row is NOT in the first-parent chain. */
     isDimmedByAncestry: () => boolean;
+    /** Whether this row is dimmed by search/path highlighting (non-ancestry).
+     *  When true, the entire row (graph + text) is dimmed except the commit node. */
     isDimmedByHighlight: () => boolean;
     brightColumns: () => Set<number> | undefined;
+    /** Per-fan-out-row horizontal bright columns. Map from fan-out row index to the set
+     *  of column indices where ─, corners, and tees should stay bright. Only the specific
+     *  fan-out row connecting an ancestry child to this parent gets brightened. */
     brightFanOutHorizontals: () => Map<number, Set<number>> | undefined;
+    /** Extra vertical-bright columns that apply only to fan-out rows (not commit or
+     *  connector rows). Used when the ancestry child's column passes through the
+     *  parent's fan-out row as a ┼ crossing. */
     brightFanOutVerticals: () => Set<number> | undefined;
+    /** Set of column indices where horizontal glyphs on the commit row itself should
+     *  stay bright (ancestry connection via commit-row merge arms, not fan-out rows). */
     brightCommitHorizontals: () => Set<number> | undefined;
+    /** The first fan-out row from which the node's column is bright (the ancestry path running down into the node);
+     *  undefined: none, the rows above the node are its children's lanes joining. */
     fanOutNodeFrom: () => number | undefined;
     columnWidths: () => GraphColumnWidths;
     graphWidth: () => number;
@@ -216,6 +246,7 @@ function GraphLine(
   const isDimmed = () => isUncommitted() || props.isDimmedByAncestry() || props.isDimmedByHighlight();
   const laneColor = () => getColorForColumn(props.row.nodeColor, t().graphColors);
 
+  /** Thin wrapper around the pure `dimGraphChars` function, binding reactive closure values. */
   const dimChars = (
     chars: GraphChar[],
     hBright?: Set<number>,
@@ -248,6 +279,7 @@ function GraphLine(
   );
   const fullConnectorChars = createMemo(() => dimChars(renderConnectorRow(props.row, renderOpts())));
 
+  /** A full-width row fitted to the viewport with its edge marks; `nodeColumn` is null for non-commit rows. */
   const frameRow = (full: GraphChar[], nodeColumn: number | null): GraphChar[] => {
     if (!props.viewportActive()) return full;
     const offset = props.viewportOffset();
@@ -266,6 +298,7 @@ function GraphLine(
     ];
   };
 
+  /** A line with the previewed merge drawn on it, when it runs here. */
   const withPreview = (chars: GraphChar[], part: GraphLinePart) =>
     withMergePreview(chars, state.mergePreviewSpan(), props.index, part, t().foregroundMuted);
   const graphContent = () =>
@@ -305,6 +338,7 @@ function GraphLine(
     if (graphTextRef) graphTextRef.content = fanOutDisplay().commitRowGraphContent;
   });
 
+  /** The row's badges: its Git refs, then the provider's names (OpenShift's namespaces, GitHub's pull requests). */
   const visibleRefs = createMemo(() =>
     rowBadges(
       commit().refs,
@@ -325,11 +359,17 @@ function GraphLine(
   const hoverTip = useHoverTip();
   const hoverSubject = (target: Renderable | null) => hoverTip(target, { text: subjectText() });
 
+  /**
+   * What a click opens, named by what takes it first (a badge, a provider's column) as the click goes from it up to
+   * the row: the row's handler reads it and starts over.
+   */
   let pointed: RefOpens | undefined;
   const point = (opens: RefOpens) => {
     pointed = opens;
   };
+  /** A click on the provider's columns: the tab the column under it counts (`opens`). */
   let cellsBox: BoxRenderable | undefined;
+  /** What a click on each provider column opens: read on hover and click only. */
   const columnOpens = (): ColumnOpens => providerColumns()?.opens?.(commit().hash, rowBadge()) ?? NO_COLUMN_OPENS;
   const pointColumn = (event: MouseEvent) => {
     if (!cellsBox) return;
@@ -450,14 +490,37 @@ function GraphLine(
   );
 }
 
+/**
+ * Returns true when the commit row has merge/branch connectors (horizontals, corners, tees). In that case the commit row
+ * carries connection info and can't be replaced by a fan-out row. Kept with a built row, so its drawing isn't built.
+ */
 const rowHasConnections = (row: GraphRow) => row.hasConnections ?? commitRowHasConnections(row.connectors);
 
+/**
+ * How many lines a row takes: its fan-out rows above the commit (the last merges into the commit's line when the commit
+ * has no connections of its own), the commit's line, and the connector below it unless it is the last row.
+ */
 export function graphRowHeight(row: GraphRow, isLast: boolean): number {
   const fanOut = row.fanOutCount ?? row.fanOutRows?.length ?? 0;
   const above = fanOut > 0 && !rowHasConnections(row) ? fanOut - 1 : fanOut;
   return above + 1 + (isLast ? 0 : 1);
 }
 
+/**
+ * Derives the fan-out display data from pre-computed full-width chars.
+ *
+ * Fan-out rows: extra connector rows showing branch-off corners.
+ * When fan-out rows exist AND the commit row is "simple" (no merge/branch
+ * connectors), the LAST fan-out row is used as the commit row's graph
+ * (since its █ at the node column would be adjacent to a redundant commit █).
+ * When the commit row HAS connections (e.g., a merge), all fan-out rows
+ * render separately and the commit row keeps its own graph.
+ *
+ * @param allFanOutChars  Full-width char arrays for each fan-out row (from createMemo).
+ * @param canMerge        Whether the last fan-out row can replace the commit row graph.
+ * @param normalGraphContent  The pre-computed commit-row graph content (used when !canMerge).
+ * @param frame           Fits a full-width row to the viewport and adds its edge marks.
+ */
 function buildFanOutDisplay(
   allFanOutChars: GraphChar[][],
   canMerge: boolean,
@@ -486,6 +549,10 @@ export default function GraphView(
     suppressAutoScroll?: () => boolean;
     mouseEnabled?: () => boolean;
     onSelectRow?: (index: number) => void;
+    /**
+     * A double click on a row, after it selected the row: its details, as Enter; a click on a badge or column that
+     * opens something, on it (`opens`: its tab and entry).
+     */
     onOpenRow?: (index: number, opens?: RefOpens) => void;
   }>,
 ) {
@@ -507,6 +574,7 @@ export default function GraphView(
   const [viewportOffset, setViewportOffset] = createSignal(0);
 
   let scrollboxRef: ScrollBoxRenderable | undefined;
+  /** Only the rows near the screen are mounted: the others take their height as empty space. */
   const rowWindow = useScrollWindow({
     heights: () => {
       const rows = state.graphRows();
@@ -532,6 +600,7 @@ export default function GraphView(
     setViewportOffset(prev => computeSingleViewportOffset(prev, rows[idx].nodeColumn, limit, maxCols));
   });
 
+  /** Scroll the row at `idx` into view (again after the next layout when its lines aren't there yet). */
   const scrollRowIntoView = (idx: number) =>
     scheduleScrollIntoView(scrollSchedule, () => rowWindow.scrollIntoView(idx));
 
@@ -542,6 +611,7 @@ export default function GraphView(
   });
 
   const LOAD_MORE_THRESHOLD = 5;
+  /** Cursor position when a history page failed: no automatic retry until the cursor moves (or the wheel scrolls). */
   let failedAtCursor: number | null = null;
   createEffect(() => {
     failedAtCursor = state.historyError() ? untrack(() => state.cursorIndex()) : null;

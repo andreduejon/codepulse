@@ -16,6 +16,7 @@ import { type DetailTabNavProps, toggleInSet, useDetailTree } from "../shared/de
 import { useOpenRowShortcut } from "../shared/open-row";
 import { pullMark, pullWord } from "./legend";
 
+/** A pull request's files: where its branch left the target's, and what it changed since. */
 export interface PullFiles {
   mergeBase: string;
   files: FileChange[];
@@ -24,24 +25,38 @@ export interface PullFiles {
 export interface PullRequestsTabProps extends DetailTabNavProps {
   sha: string;
   pullRequestsAt: (sha: string) => GitHubPullRequest[];
+  /** The ones merged or closed recently whose branch pointed at it: muted rows after the open ones, no files. */
   closedPullRequestsAt?: (sha: string) => GitHubPullRequest[];
+  /** The Dashboard's pull request (its number): its row marked in `targetColor`, an open one's with the cursor. */
   target?: string;
   targetColor?: string;
+  /**
+   * Its files from Git; null when Git hasn't both its commits even after fetching them. `onFetch` says it fetches
+   * them first.
+   */
   loadFiles?: (pr: GitHubPullRequest, onFetch: () => void) => Promise<PullFiles | null>;
+  /** Opens a file's diff; without it the files don't open (the Dashboard's details). */
   onOpenDiff?: (target: DiffTarget) => void;
+  /** Previews the selected pull request's merge in the graph beside the tab; null clears it. */
   onMergePreview?: (preview: MergePreview | null) => void;
+  /** Read the commit again (`Reload commit`): its runs and the open pull requests. */
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
+  /** Why it cannot load; null when it can. */
   unavailableReason?: string | null;
+  /** The provider is fetching. */
   loading?: boolean;
 }
 
 const RELOAD = "reload";
 const pullKey = (pr: GitHubPullRequest) => `pull:${pr.number}`;
+/** One version of a pull request: another head or target is another set of files. */
 const versionKey = (pr: GitHubPullRequest) => `${pr.number}:${pr.headSha}:${pr.baseSha}:${pr.baseRef}`;
 
+/** A pull request's files read: their stat columns' widths too, measured once (not per row). */
 type ReadyFiles = PullFiles & { state: "ready"; widths: { add: number; del: number } };
 type Loaded = { state: "loading" } | { state: "fetching" } | { state: "missing" } | ReadyFiles;
 
+/** The stat columns' widths: as wide as the widest count of the pull request's files. */
 const statWidths = (files: readonly FileChange[]) => ({
   add: Math.max(2, ...files.map(f => `+${f.additions}`.length)),
   del: Math.max(2, ...files.map(f => `-${f.deletions}`.length)),
@@ -55,6 +70,7 @@ type Row =
 
 export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
   const t = useT();
+  /** A pull request's age shows its full date and time under the mouse. */
   const hoverTip = useHoverTip();
   const sha = () => props.sha;
   const [open, setOpen] = createRememberedSignal(props.memory, "pulls.open", sha, () => new Set<number>());
@@ -70,6 +86,7 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
   const [loaded, setLoaded] = createSignal<ReadonlyMap<string, Loaded>>(new Map());
   // Mutable refs track in-flight reads so reactive re-runs never double-fetch.
   const reading = new Set<string>();
+  /** Versions whose provider data changed while they were read: a late "not there" is read once more. */
   const changedWhileRead = new Set<string>();
   const read = (load: NonNullable<PullRequestsTabProps["loadFiles"]>, pr: GitHubPullRequest, version: string) => {
     reading.add(version);
@@ -162,6 +179,7 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
     const key = keys()[props.detailCursorIndex()];
     return key === RELOAD ? RELOAD : rows().find(row => row.key === key);
   };
+  /** The Dashboard's pull request: its row in the Dashboard's colour. */
   const isTarget = (pr: GitHubPullRequest) => !!props.target && props.target === String(pr.number);
 
   const targetFocus = props.memory?.("targetFocus", () => ({ key: null as string | null })) ?? { key: null };
@@ -232,6 +250,7 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
   });
   onCleanup(() => props.onMergePreview?.(null));
 
+  /** Its age (an open one's last update, an ended one's end) and its mark after it, as a run shows when and how. */
   const when = (pr: GitHubPullRequest) => {
     const at = pr.state === "open" ? pr.updatedAt : (pr.closedAt ?? "");
     const mark = pullMark(pr.state, pr.draft);

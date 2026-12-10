@@ -27,22 +27,30 @@ interface CommandBarProps {
   mouseEnabled?: () => boolean;
   onSelectMode?: (mode: "normal" | "search" | "path" | "ancestry") => void;
   onSelectProject?: (path: string) => void;
+  /** Whether detail panel is focused — switches border to muted. */
   detailFocused: () => boolean;
   knownRepos: KnownRepoInfo[];
   currentRepo: string;
   currentGroup?: string;
   currentAppName?: string;
+  /**
+   * While the dashboard shows: its modes take the Git modes' place, and its provider badges (a click hides or shows a
+   * provider's events) the branch badges', beside its event count where the commit count is.
+   */
   dashboard?: DashboardState;
 }
 
+/** What a click on a Dashboard mode lists. */
 const DASHBOARD_MODE_HINTS: Record<(typeof DASHBOARD_MODES)[number], string> = {
   "most recent": "click to list every event by time",
   "problems first": "click to list each day's problems first",
   "problems only": "click to list only the problems",
 };
+/** The Dashboard's filter badge, under the mouse: what a click does. */
 const dashboardFilterHint = (filtered: boolean) =>
   filtered ? "click to change the filter" : "click to filter the events";
 
+/** What a click on a graph mode does; the open normal or ancestry says nothing (a click changes nothing). */
 function graphModeHint(mode: "normal" | "search" | "path" | "ancestry", selected: boolean): string | null {
   if (mode === "search") return selected ? "click to change the search" : "click to search the commits";
   if (mode === "path") return selected ? "click to change the path" : "click to show only commits that change a path";
@@ -52,13 +60,16 @@ function graphModeHint(mode: "normal" | "search" | "path" | "ancestry", selected
     : "click to highlight the selected commit's ancestry";
 }
 
+/** Provider, project and mode rows, with an inline input for colon commands. */
 export default function CommandBar(props: Readonly<CommandBarProps>) {
   const { state, actions } = useAppState();
   const modules = useProviderModules();
   const providerDisplayName = (view: ProviderView) => state.providers.set.displayName(view);
   const t = useT();
   const dimensions = useTerminalDimensions();
+  /** A `◂N`/`N▸`'s hidden projects, or a cut name or term, whole in the app's tooltip. */
   const hoverBadges = useBadgeTip();
+  /** What a click on a badge does, under the mouse. */
   const hoverHint = useHintTip();
   const [projectWindow, setProjectWindow] = createSignal<{
     members: KnownRepoInfo[];
@@ -95,7 +106,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       ? members
       : [{ path: props.currentRepo, group: props.currentGroup, appName: props.currentAppName }];
   });
+  /** The dashboard's providers: each a badge in its color, which hides or shows its events. */
   const eventSources = createMemo(() => enabledProviders().filter((view): view is EventSource => view !== "dashboard"));
+  /** "23 events", or "20 / 23 events" while a provider or the mode hides some, like the graph's highlighted count. */
   const eventCountText = () => {
     const dashboard = props.dashboard;
     if (!dashboard) return "";
@@ -103,7 +116,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     const total = dashboard.totalCount();
     return `${shown === total ? total : `${shown} / ${total}`} ${total === 1 ? "event" : "events"}`;
   };
+  /** The Dashboard's filter badge in full: `filter`, or `filter · github fail` (cut) while it filters. */
   const fullFilterLabel = () => filterBadgeLabel("filter", props.dashboard?.filter() ?? "").trim();
+  /** The filter badge as shown: only `filter` where its term would take the current project's room (its tooltip has it). */
   const dashboardFilterLabel = () => (filterShort() ? "filter" : fullFilterLabel());
   const badgesWidth = (labels: readonly string[]) => labels.reduce((w, l) => w + l.length + 3, -1);
 
@@ -116,6 +131,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         filterBadgeLabel("path", state.pathFilter()).length;
     return contentWidth() >= Math.max(120, providersWidth + modesWidth + 4);
   });
+  /** The dashboard's provider badges: each name + 2, a column between them. */
   const sourceBadgesWidth = () => Math.max(0, badgesWidth(eventSources().map(providerDisplayName)));
   const modesWidth = () => {
     const labels = dashboardShown()
@@ -128,18 +144,34 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         ];
     return labels.reduce((w, l) => w + cellWidth(l), Math.max(0, labels.length - 1));
   };
+  /** The room right of the modes, in the narrow layout where they have a row of their own. */
   const besideModes = () => contentWidth() - modesWidth() - 2;
+  /** The count's badge: the commits, or the dashboard's events. */
   const countWidth = () => (dashboardShown() ? eventCountText().length : countText().length) + 2;
+  /** The Dashboard's filter badge before the count, and the column between them. */
   const filterWidth = () => (dashboardShown() ? cellWidth(dashboardFilterLabel()) + 3 : 0);
+  /** The same, with its term: what it would take whole. */
   const fullFilterWidth = () => (dashboardShown() ? cellWidth(fullFilterLabel()) + 3 : 0);
+  /**
+   * In the narrow layout, the count goes up beside the modes (the Dashboard's providers), right-aligned, when it fits
+   * there: it counts what those filters show, and stays in one place between Git and the Dashboard. Its row is left to
+   * where you are, the projects and the branch badges.
+   */
   const countBesideModes = () => !wide() && besideModes() >= countWidth();
+  /** The Dashboard's filter goes up with the count when both fit there; else it stays before the provider badges' end. */
   const filterBesideModes = () =>
     dashboardShown() && countBesideModes() && besideModes() >= countWidth() + fullFilterWidth();
 
+  /** The current project's badge, and room for a hidden count either side (`◂1`, `2▸`). */
   const currentProjectRoom = () => {
     const current = projectBadges().find(repo => isSameRepo(repo.path, props.currentRepo));
     return (current ? cellWidth(repoDisplayName(current)) + 2 : 0) + 10;
   };
+  /**
+   * On the project row, the filter's term gives way first: where with it whole the projects would have less room than
+   * the current one's name, or fewer of them would show than beside `filter` alone, the badge reads `filter` (the term
+   * in its tooltip, and in the bar while it is typed).
+   */
   const filterShort = () => {
     if (!dashboardShown() || filterBesideModes() || !props.dashboard?.filter()) return false;
     const count = countBesideModes() ? 0 : countWidth() + 1;
@@ -155,6 +187,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     return shown(fullFilterWidth()) < shown("filter".length + 3);
   };
 
+  /** What the project row's right side takes: the branch badges and the commit count, or the provider badges and the event count. */
   const rightWidth = () => {
     const count = countBesideModes() ? 0 : countWidth();
     if (dashboardShown())
@@ -169,15 +202,28 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       branches.reduce((w, name) => w + name.length + 3, count === 0 ? -1 : count),
     );
   };
+  /** What the branch badges and the count may take of the row: what they need, at most 45%. */
   const rightBudget = () => Math.floor(contentWidth() * 0.45);
+  /**
+   * A branch badge's longest name: a long one shortens so the count beside it stays whole (each badge its name + 2,
+   * one column between them).
+   */
   const branchMaxLength = () => {
     const badges = viewingOtherBranch() ? 2 : 1;
     const room = rightBudget() - (countBesideModes() ? 0 : countText().length + 2) - badges * 3;
     return Math.max(8, Math.floor(room / badges));
   };
+  /**
+   * The project row's room: the row less what the branch badges (and the count, when it is there) take, at most 45%;
+   * on the dashboard less all its provider badges take, so none is cut.
+   */
   const projectRoom = () =>
     contentWidth() - (dashboardShown() ? rightWidth() : Math.min(rightWidth(), rightBudget())) - 2;
 
+  /**
+   * The projects shown: as many as fit beside the branch and the count, each whole, around the current one or where
+   * the arrows moved the window; the others counted on each side (`◂2`, `3▸`).
+   */
   const visibleProjects = createMemo(() => {
     const members = projectBadges();
     const currentIdx = Math.max(
@@ -196,6 +242,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     return { leftHidden: start, repos: members.slice(start, start + size), rightHidden: members.length - start - size };
   });
 
+  /** The projects a count hides, in the row's order. */
   const hiddenProjects = (direction: -1 | 1) => {
     const shown = visibleProjects();
     const hidden =
@@ -205,6 +252,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     return hidden.map(repo => ({ name: repoDisplayName(repo), dimmed: true }));
   };
 
+  /**
+   * An arrow at an end of the projects, both there while any is hidden: in the foreground while some are hidden on its
+   * side (named under the mouse, a click shows the next one, the tooltip then naming the rest), muted when none is.
+   */
   const HiddenProjectCount = (badgeProps: { direction: -1 | 1 }) => {
     const count = () => (badgeProps.direction === -1 ? visibleProjects().leftHidden : visibleProjects().rightHidden);
     const showNext = () =>
@@ -250,6 +301,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     );
   };
 
+  /** The count: the graph's commits, or the dashboard's events where the graph's commit count is. */
   const CountBadge = () => (
     <Badge
       name={dashboardShown() ? eventCountText() : countText()}
@@ -259,6 +311,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     />
   );
 
+  /**
+   * The Dashboard's filter (`/`), before its event count: like the provider badges, it narrows the list and goes with
+   * any mode. In the accent while it filters or is typed.
+   */
   const DashboardFilterBadge = () => {
     const filter = () => props.dashboard?.filter() ?? "";
     const selected = () => props.commandBarMode() === "search" || filter() !== "";
@@ -284,10 +340,12 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     );
   };
 
+  /** A branch badge's color: the graph's lane for it, or the accent when the graph has none. */
   const branchColor = (name: string) => {
     const index = branchColorIndex(name);
     return index === null ? { color: t().accent } : { colorIndex: index };
   };
+  /** A branch badge in the bar, cut to its room; under the mouse, a cut one shows its whole name in a tooltip. */
   const BarBranchBadge = (badgeProps: { name: string; dimmed?: boolean }) => (
     <Badge
       name={badgeProps.name}
@@ -451,6 +509,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                     : mode === "path"
                       ? filterBadgeLabel("path", state.pathFilter()).trim()
                       : mode;
+                /** A search or path term cut in the badge: the badge whole, under the mouse. */
                 const term = () =>
                   mode === "search" ? state.searchQuery() : mode === "path" ? state.pathFilter() : null;
                 return (

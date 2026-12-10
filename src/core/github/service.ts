@@ -73,6 +73,7 @@ export interface GitHubApiPort {
   ) => Promise<GitHubResult<GitHubPullRequest[]> & { complete: boolean }>;
 }
 
+/** The cache: finished runs and their jobs per commit, and job logs. */
 export type GitHubCachePort = LogCachePort<GitHubCacheEntry>;
 
 export type GitHubLifecycle = ProviderLifecycle;
@@ -145,16 +146,28 @@ export function createGitHubService(ports: GitHubServicePorts) {
   /** The cached jobs, when they belong to this version of the run. */
   const cachedJobsFor = (run: GitHubWorkflowRun) =>
     jobsRunVersion.get(run.id) === run.updatedAt ? jobsCache.get(run.id) : undefined;
+  /** Commits already asked about: new ones are caught up quietly, a Reload asks again. */
   const queriedSHAs = new Set<string>();
   const auth = createAuthFreeze(ports.token, ports.config);
+  /** The open pull requests and those merged or closed most recently, each list as last read (kept on a failure). */
   let pullRequests: GitHubPullRequest[] = [];
   let closedPullRequests: GitHubPullRequest[] = [];
+  /** Whether a list was read for this repository: the first fetch reads one, refreshes and Reloads read it again. */
   let pullsRead = false;
+  /**
+   * When both lists were last read whole (null before, and after a list failed), and the newest update held since: a
+   * refresh asks for those updated after the later of the two (each less a margin).
+   */
   let pullsWholeAt: number | null = null;
   let pullsNewest = Number.NEGATIVE_INFINITY;
   const now = () => (ports.now ?? Date.now)();
+  /**
+   * The pull request lists on their way: a newer read stops them (an older answer never overwrites a newer one), and
+   * so does a reset. They run beside the fetch of the runs, outside the lifecycle's own requests.
+   */
   let pullsRequest: AbortController | null = null;
 
+  /** Why there is no token: its variable missing, or what its command said. */
   const missingToken = () => GITHUB_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
 
   const isAvailable = (): boolean => {
@@ -457,6 +470,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     app.setStatus(providerIdle());
   };
 
+  /** Reload: the graph's window asked again, showing status. */
   const refreshWindow = () => refreshProviderWindow(app, lifecycle(), "github-actions", ports.config().fetchDepth);
 
   /** One commit's runs: from the cache, and with `force` asked of GitHub again. */
@@ -546,6 +560,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     return { jobs, error: null };
   }
 
+  /** A job's log: a finished run's from the cache, else from GitHub (and kept once the run finished). */
   async function fetchJobLogForJob(
     jobId: number,
     run: { headSha: string; status: string },

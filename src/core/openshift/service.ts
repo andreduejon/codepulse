@@ -407,10 +407,12 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   };
 
   const auth = createAuthFreeze(ports.token, ports.config);
+  /** Enter the freeze from any path: running watches stop now instead of streaming on. */
   const freezeAuth = () => {
     auth.record("auth");
     ports.restartLive();
   };
+  /** Start the live list again after a retry or a status-showing refresh: it may have stopped on a 401. */
   const restartLive = (signal: AbortSignal | undefined, epoch: number) => {
     if (!signal?.aborted && epoch === lifecycle().getEpoch() && !auth.isFrozen()) ports.restartLive();
   };
@@ -841,6 +843,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     warningsDenied: (): readonly string[] => warningsDenied,
     /** The namespaces whose event list failed: the Events tab says so. */
     warningsFailed: (): readonly string[] => warningsFailed,
+    /** Frozen after a 401: no live session starts until a Reload. */
     isFrozen: auth.isFrozen,
     isAvailable,
     reportUnavailable,

@@ -85,6 +85,7 @@ export interface JenkinsApiPort {
   ) => Promise<string>;
 }
 
+/** The cache: finished builds and their stages per commit, and console logs. */
 export type JenkinsCachePort = LogCachePort<JenkinsCacheEntry>;
 
 /**
@@ -136,6 +137,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     discoveryTruncated
       ? providerWarning(JENKINS_BANNER.branchLimit(branchJobs.shown, branchJobs.total))
       : providerIdle();
+  /** Why there is no token: its variable missing, or what its command said. */
   const missingToken = () => JENKINS_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
 
   function rebuildCaches() {
@@ -383,8 +385,10 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     app.setStatus(providerIdle());
   };
 
+  /** Manual Reload / Fetch: re-query the whole graph window (like GitHub), not only running builds. */
   const refreshWindow = () => refreshProviderWindow(app, lifecycle(), "jenkins", ports.config().fetchDepth);
 
+  /** A build's stages and test report: from the cache once final, else asked of Jenkins. */
   async function fetchJobsForRun(run: JenkinsRun, signal?: AbortSignal): Promise<JenkinsJobFetchResult> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
@@ -412,6 +416,10 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     return result;
   }
 
+  /**
+   * A build's console log: a finished build's from the cache, else from Jenkins (and kept in the cache once finished).
+   * Nothing stays in memory: a long log is read again from the cache when it opens again.
+   */
   async function fetchRunLog(run: JenkinsRun, signal?: AbortSignal): Promise<string> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
@@ -437,6 +445,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     return log;
   }
 
+  /** One commit's builds: from the cache, and with `force` (Reload commit) asked of Jenkins in full. */
   async function fetchCommitDataForSHA(sha: string, force = false): Promise<void> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();

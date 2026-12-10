@@ -3,6 +3,7 @@ import type { AppPorts } from "../../core/app-ports";
 
 let defaults: AppPorts | undefined;
 
+/** The root registers the ports the app runs on. */
 export function setDefaultPorts(ports: AppPorts): void {
   defaults = ports;
 }
@@ -13,6 +14,7 @@ export function defaultPorts(): AppPorts {
   return defaults;
 }
 
+/** The ports given, the registered ones for the others. */
 export function resolvePorts(given: Partial<AppPorts>): AppPorts {
   const fallback = () => defaultPorts();
   return {

@@ -4,10 +4,13 @@ import type { DetailNavRef } from "../../components/detail-types";
 import { useT } from "../../hooks/use-t";
 import { CopiedBadge, useDetailRowMouse } from "./detail-rows";
 
+/** What the controls read from their tab. */
 export interface TabControlsProps {
   mouseEnabled?: boolean;
   onMouseFocus?: () => void;
+  /** The tab's action row (Scan, Reload) is busy: it ignores clicks. */
   loading?: boolean;
+  /** The provider can't work: the action row is muted and ignores clicks. */
   unavailable?: boolean;
   navRef?: DetailNavRef;
   detailCursorIndex: () => number;
@@ -15,6 +18,11 @@ export interface TabControlsProps {
   setDetailCursorIndex: (idx: number) => void;
 }
 
+/**
+ * Cursor, hover and left-click handling shared by a tab's rows. A click selects the row and activates it; rows outside
+ * the cursor order (index < 0) are inert and never highlighted, and the action row (`actionKey`: Scan, Reload) ignores
+ * clicks while it is busy or the provider can't work.
+ */
 export function useTabRows(
   props: Readonly<TabControlsProps>,
   activate: () => unknown,
@@ -37,14 +45,18 @@ export function useTabRows(
 
 export type TabRows = ReturnType<typeof useTabRows>;
 
+/** One-line control: Scan/Rescan, Copy as JSON, or a `[value]` switch such as Group by. */
 export function TabControlRow(props: {
   rows: TabRows;
   id: string;
   index: number;
   label: string;
+  /** Switches: the current option, shown as `[value]`. */
   value?: string;
+  /** Muted status after the label, e.g. `scanning…`. */
   status?: string;
   copied?: boolean;
+  /** Muted, like a provider's disabled Reload row. */
   disabled?: boolean;
   mouseEnabled?: boolean;
   rowRef: (element: Renderable) => void;
@@ -85,6 +97,7 @@ export function TabControlRow(props: {
   );
 }
 
+/** Filter hits: the first case-insensitive occurrence of `query` in `text`, in `color`; else plain text. */
 export function highlightMatch(text: string, query: string, color: string): JSX.Element {
   const term = query.trim().toLowerCase();
   const at = term ? text.toLowerCase().indexOf(term) : -1;
@@ -96,6 +109,10 @@ export function highlightMatch(text: string, query: string, color: string): JSX.
   ];
 }
 
+/**
+ * A tab's filter: `position` is the filter row's place in the cursor order (it moves when the action row leaves it), and
+ * it edits only while the tab has something to filter (`hasData`).
+ */
 export function useTabFilter(
   props: Readonly<TabControlsProps>,
   position: number | (() => number),
@@ -120,6 +137,7 @@ export function useTabFilter(
     stop();
     setQuery("");
   };
+  /** Restoring the cursor onto the filter row must not start editing (Left/Right would move the caret). */
   const suppressAutoEdit = () => {
     autoEditSuppressed = true;
   };

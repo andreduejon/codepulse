@@ -9,6 +9,7 @@ export function useJenkinsCI(opts: {
   state: AppState;
   actions: AppActions;
   config?: Partial<JenkinsProviderConfig> | Accessor<Partial<JenkinsProviderConfig>>;
+  /** Its API, cache and token: the root's (src/ports.ts). */
   adapters: JenkinsAdapters;
   suspended?: Accessor<boolean>;
 }) {

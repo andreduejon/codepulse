@@ -401,6 +401,10 @@ export async function fetchJenkinsRunsForBuilds(
   return { data: out, error: firstError, failure };
 }
 
+/**
+ * A last build's number once it has finished; 0 for a job with no build at all (a branch discovered but never built: a
+ * known state too, so it isn't listed again until its first build); null while it builds, or when not known.
+ */
 export function settledNumber(build: { number?: number; building?: boolean } | null | undefined): number | null {
   if (build === null) return 0;
   return typeof build?.number === "number" && !build.building ? build.number : null;

@@ -28,6 +28,7 @@ export interface ProviderTreeRun<TRaw> {
   status: string;
   conclusion: string | null;
   runNumber: number;
+  /** When it last changed: its age. */
   updatedAt: string;
   url?: string;
   raw: TRaw;
@@ -38,21 +39,28 @@ export interface ProviderTreeJob<TJobRaw> {
   name: string;
   status: string;
   conclusion: string | null;
+  /** When it ended: an earlier attempt's age. */
   completedAt: string | null;
   steps: ProviderTreeStep[];
   url?: string;
+  /** Why it failed, one selectable row each after the steps (GitHub annotations, Jenkins failed tests). */
   notes?: ProviderTreeNote[];
+  /** A row above the notes with their count (`Annotations`); without it the notes follow the steps directly. */
   notesLabel?: string;
+  /** The run attempt it belongs to (GitHub re-runs). The latest attempt's jobs show; earlier ones fold away. */
   attempt?: number;
+  /** Muted text after the name (`  3 failed · 1,204 passed`), cut before the name when space is short. */
   tail?: string;
   raw: TJobRaw;
 }
 
+/** The jobs of an earlier attempt of a re-run, folded into one `attempt N` row. */
 interface AttemptGroup<TJobRaw> {
   number: number;
   jobs: ProviderTreeJob<TJobRaw>[];
 }
 
+/** A run's jobs split by attempt: the latest attempt's jobs, and earlier attempts newest first. */
 function splitAttempts<TJobRaw>(jobs: ProviderTreeJob<TJobRaw>[]) {
   const latest = jobs.reduce((max, job) => Math.max(max, job.attempt ?? 1), 1);
   const earlier = new Map<number, ProviderTreeJob<TJobRaw>[]>();
@@ -69,6 +77,7 @@ function splitAttempts<TJobRaw>(jobs: ProviderTreeJob<TJobRaw>[]) {
   };
 }
 
+/** An attempt's status from its jobs: failed if one failed, running if one runs, cancelled if all were. */
 function attemptStatus<TJobRaw>(jobs: ProviderTreeJob<TJobRaw>[]): { status: string; conclusion: string | null } {
   const categories = jobs.map(job => categorize(job.status, job.conclusion));
   if (categories.includes("fail")) return { status: "completed", conclusion: "failure" };
@@ -79,11 +88,14 @@ function attemptStatus<TJobRaw>(jobs: ProviderTreeJob<TJobRaw>[]): { status: str
   return { status: "completed", conclusion: "success" };
 }
 
+/** A selectable row under a job that says why it failed: `✗ src/auth.test.ts:42  Expected 200, received 401`. */
 export interface ProviderTreeNote {
   id: string;
+  /** `✗` in the error colour for a failure, `!` in the warning colour for a warning. */
   mark: "fail" | "warning";
   text: string;
   url?: string;
+  /** Text to find in the job's log when the note is opened (an annotation's message). */
   search?: string;
 }
 
@@ -92,6 +104,7 @@ export interface ProviderTreeJobFetchResult<TJobRaw> {
   error: string | null;
 }
 
+/** What a tree records about a commit besides its open rows; mutable, so no effect runs again on it. */
 interface OpenedMemory {
   dataKey: string | null;
   failureOpenedKey: string | null;
@@ -123,6 +136,7 @@ type FlatItem<TRaw, TJobRaw> =
       flatIndex: number;
     };
 
+/** How long the dashboard's event stays selected before its run opens (and loads its jobs) on its own. */
 const TARGET_OPEN_DELAY_MS = 400;
 const STATUS_COL_WIDTH = 2;
 
@@ -137,34 +151,50 @@ export interface ProviderRunTreeProps<TRaw, TJobRaw> extends DetailTabNavProps {
     run: ProviderTreeRun<TRaw>,
     jobs?: ProviderTreeJob<TJobRaw>[],
   ) => void;
+  /** Enter on a note (an annotation, a failed test). */
   onOpenNote?: (
     note: ProviderTreeNote,
     job: ProviderTreeJob<TJobRaw>,
     run: ProviderTreeRun<TRaw>,
     jobs: ProviderTreeJob<TJobRaw>[],
   ) => void;
+  /** Footer verb for Enter on a note (`view in log`). */
   noteAction?: string;
   summaryLabel: string;
   jobsLoadingText?: string;
   noJobsText?: string;
   autoExpandSingleRun?: boolean;
+  /** When false, notes leave out their `✗`/`!` (Jenkins: every listed test failed). */
   noteMarks?: boolean;
   onReloadCommit?: () => void | Promise<void>;
+  /**
+   * Whether a finished run's loaded jobs are final beyond their statuses (Jenkins: the test report is known). One that
+   * is not loads again on Reload, like a run still running or one that failed to load.
+   */
   jobsFinal?: (jobs: readonly ProviderTreeJob<TJobRaw>[]) => boolean;
   reloadLabel?: string;
   reloadBusy?: boolean;
+  /** Muted text after the reload label while it is busy (`fetching runs…`). */
   reloadBusyText?: string;
   reloadEnabled?: boolean;
+  /** When false, hide the count row. Unknown must not look like zero. */
   showSummary?: boolean;
+  /** Open the first failed run when the tab gets focus (default true). */
   openFailedRun?: boolean;
+  /**
+   * The run the tree is shown for (the dashboard's event): it opens at once, its name takes `targetColor`, and the
+   * tab's focus starts on it. Failure-first then opens nothing else.
+   */
   targetRunId?: string;
   targetColor?: string;
   targetOpenDelayMs?: number;
+  /** How a stopped run's mark reads under the mouse, as the tab's legend says it (`cancelled` by default). */
   cancelled?: CancelledWord;
 }
 
 export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreeProps<TRaw, TJobRaw>>) {
   const t = useT();
+  /** A run's or job's age shows its full date and time under the mouse. */
   const hoverTip = useHoverTip();
   const dataKey = () => props.dataKey;
   const remembered = <T,>(key: string, initial: () => T) => createRememberedSignal(props.memory, key, dataKey, initial);
@@ -173,6 +203,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   const [fetchedJobs, setFetchedJobs] = remembered("fetchedJobs", () => new Map<string, ProviderTreeJob<TJobRaw>[]>());
   const [jobErrors, setJobErrors] = remembered("jobErrors", () => new Map<string, string>());
   const [loadedRuns, setLoadedRuns] = remembered("loadedRuns", () => new Set<string>());
+  /** Which commit already had its failed run opened, the single run opened, and each run's last seen status. */
   const opened = props.memory?.("opened", newOpenedMemory) ?? newOpenedMemory();
   if (opened.dataKey !== props.dataKey) {
     opened.dataKey = props.dataKey;
@@ -182,6 +213,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   const [loadingRuns, setLoadingRuns] = createSignal<Set<string>>(new Set());
   const [pendingFocusRunId, setPendingFocusRunId] = createSignal<string | null>(null);
   const fetchControllers = new Map<string, AbortController>();
+  /** Runs whose status changed while their jobs were loading; they load again when that request settles. */
   const reloadAfterLoad = new Set<string>();
   let previousDataKey = props.dataKey;
 
@@ -219,14 +251,20 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     setExpandedAttempts(prev => toggleInSet(prev, attemptKey(runId, number)));
 
   const statusMark = (status: string, conclusion: string | null) => statusIcon(categorize(status, conclusion));
+  /** A mark under the mouse: its status in words, as the tab's legend says it. */
   const hoverMark = (target: Renderable | null, status: string, conclusion: string | null) =>
     hoverTip(target, { text: runStatusWord(categorize(status, conclusion), props.cancelled ?? "cancelled") });
+  /** When the last of these jobs ended: an earlier attempt's age. */
   const lastFinished = (jobs: readonly ProviderTreeJob<TJobRaw>[]) =>
     jobs.reduce<string | null>(
       (latest, job) => (job.completedAt && (!latest || job.completedAt > latest) ? job.completedAt : latest),
       null,
     );
 
+  /**
+   * The ages column of runs and earlier attempts. Rows show no times or counts, like the OpenShift tree: a job's and
+   * a step's time are in the log viewer.
+   */
   const rightInfoWidth = createMemo(() => {
     let max = 0;
     for (const run of props.runs) {
@@ -325,6 +363,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     }
   };
 
+  /** Opens or closes a run; opening one moves the cursor to its first (failed) job, unless `stay`. */
   const toggleRun = (run: ProviderTreeRun<TRaw>, stay = false) => {
     const opening = !expandedRuns().has(run.id);
     const wasFocusedRun = !stay && props.detailCursorIndex() === flatIndexOf(`run:${run.id}`);
@@ -346,6 +385,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     }
   };
 
+  /** Completed, with every loaded job and step completed: its jobs and steps cannot change any more. */
   const isSettled = (run: ProviderTreeRun<TRaw>) => {
     const jobs = fetchedJobs().get(run.id) ?? [];
     return (
@@ -378,6 +418,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     });
   });
 
+  /** Stops what this tree has running: a tree mounted again (or for another commit) starts its own. */
   const stopLoading = () => {
     for (const ctrl of fetchControllers.values()) ctrl.abort();
     fetchControllers.clear();
@@ -608,6 +649,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
           const isLoading = () => loadingRuns().has(run.id);
           const jobs = () => jobsOf(run.id).current;
           const attempts = () => jobsOf(run.id).attempts;
+          /** A re-run says which attempt its jobs are from. */
           const runTail = () => (jobsOf(run.id).latest > 1 ? `  attempt ${jobsOf(run.id).latest}` : undefined);
           const jobError = () => jobErrors().get(run.id) ?? null;
           const isCursored = () => isCursoredKey(runKey);
@@ -682,6 +724,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                 <For each={jobs()}>
                   {(job, jobIndexFn) => {
                     const jobCat = categorize(job.status, job.conclusion);
+                    /** A passed job is one row; a failed or running one lists its steps (where it went wrong). */
                     const steps = () => (jobCat === "fail" || jobCat === "running" ? job.steps : []);
                     const jobIsLast = () => jobIndexFn() === jobs().length - 1 && attempts().length === 0;
                     const notes = () => job.notes ?? [];

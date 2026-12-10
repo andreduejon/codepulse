@@ -32,11 +32,13 @@ import { buildDiffTitleParts, TITLE_SEP } from "./title-utils";
 
 type DiffViewMode = "mixed" | "new" | "old";
 const VIEW_MODE_CYCLE: DiffViewMode[] = ["mixed", "new", "old"];
+/** Label shown in the title bar for the current mode (empty for default unified view). */
 const VIEW_MODE_TITLE_LABEL: Record<DiffViewMode, string> = { mixed: "", new: "new only", old: "old only" };
 
 interface DiffBlameDialogProps {
   target: DiffTarget;
   onClose: () => void;
+  /** Navigate to a different file within the same commit (left/right arrows). */
   onNavigate: (target: DiffTarget) => void;
 }
 
@@ -64,6 +66,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   const fileRequestState: AbortableRequestState = { currentId: 0, abortCtrl: null };
   const blameRequestState: AbortableRequestState = { currentId: 0, abortCtrl: null };
   let fileFetchedForKey: string | null = null;
+  /** Tracks which target already triggered lazy blame fetch. */
   let blameFetchedForKey: string | null = null;
   let scrollboxRef: ScrollBoxRenderable | undefined;
 
@@ -199,12 +202,18 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     return lines.filter(l => (mode === "new" ? l.kind !== "delete" : l.kind !== "add"));
   });
 
+  /**
+   * Width available for line content inside the scrollbox:
+   *   dialogWidth - paddingX*2 (4) - gutter - prefix " + " (4) - blame col (conditional)
+   * The gutter is 2*gutterWidth + 1 space. We add a small safety margin of 2.
+   */
   const contentWidth = createMemo(() => {
     const gutterW = gutterWidth(maxLineNos().old) + 1 + gutterWidth(maxLineNos().new);
     const blameW = showBlame() ? BLAME_COL_WIDTH : 0;
     return Math.max(20, dialogWidth() - 8 - blameW - gutterW - 4 - 2);
   });
 
+  /** Lines with wrapping applied (or raw filtered lines when wrap is off). */
   const visibleLines = createMemo(() =>
     wrapEnabled() ? expandWithContinuations(filteredLines(), contentWidth()) : filteredLines(),
   );
@@ -216,6 +225,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     screenHeight: dialogHeight,
     overscan: 30,
   });
+  /** The actual lines to render (windowed slice). */
   const windowedLines = createMemo(() => {
     const { start, end } = lineWindow.range();
     return visibleLines().slice(start, end);
@@ -302,6 +312,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     return `${bl.shortHash} ${author} `.padEnd(BLAME_COL_WIDTH);
   };
 
+  /** Keep Diff-specific counter, source, path, and current view mode. */
   const titleElement = createMemo((): JSX.Element => {
     const src = props.target.source;
     const sourceLabel =

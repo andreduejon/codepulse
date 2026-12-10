@@ -23,6 +23,7 @@ export function buildOpenShiftProviderItems(
   onChange?: (cfg: OpenShiftSettings) => void,
   persist?: (cfg: OpenShiftSettings) => void,
   lastRefresh: () => string = () => "never",
+  /** The app's tokens: whether this one is set up. */
   tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
   const update = (changes: Partial<OpenShiftSettings>) => {
@@ -82,6 +83,7 @@ export function buildOpenShiftProviderItems(
   return items;
 }
 
+/** Its step in the guided setup: these of its rows. */
 const DATA = dataSetup("OpenShift", "builds and deployments");
 export const OPENSHIFT_SETUP: ProviderSetup<OpenShiftSettings> = {
   shows: "builds and deployments",

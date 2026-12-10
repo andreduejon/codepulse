@@ -230,6 +230,7 @@ export function createSonarService(ports: SonarServicePorts) {
     return ports.token.isSet(config);
   };
 
+  /** Why there is no token: its variable missing, or what its command said. */
   const missingToken = () => SONAR_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
 
   function rebuild(): void {
@@ -681,6 +682,7 @@ export function createSonarService(ports: SonarServicePorts) {
     );
   }
 
+  /** The cached analyses of these commits, and with `everyCached` every other one the cache holds (peeked). */
   async function hydrate(repoPath: string, shas: readonly string[], epoch: number, everyCached = false): Promise<void> {
     const loaded = await readCachedEntries({
       cache: ports.cache(),
@@ -770,6 +772,7 @@ export function createSonarService(ports: SonarServicePorts) {
     app.setStatus(providerIdle());
   };
 
+  /** Reload: every branch read again. */
   async function refreshWindow(): Promise<void> {
     if (app.suspended()) return;
     branchRead.clear();

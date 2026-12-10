@@ -22,12 +22,14 @@ import { type KeyHintItem, KeyHintList } from "./key-hint";
 import LogoBanner, { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-banner";
 import MessageBox, { type UIMessageKind } from "./message-box";
 
+/** The list shows at most this many rows, like the repository switcher; the rest scrolls. */
 const MAX_LIST_ROWS = 16;
 const INACTIVITY_DAYS = Math.round(CACHE_INACTIVITY_MS / (24 * 60 * 60 * 1_000));
 
 interface CacheScreenProps {
   onClose: () => void;
   onEvict?: (repo: CacheRepositorySummary) => Promise<CacheEvictionResult>;
+  /** The providers' cache: the app's unless given (a test's). */
   store?: CacheStorePort;
   currentRepo?: string;
 }
@@ -94,6 +96,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
         a.lastAccessed - b.lastAccessed || name(a).localeCompare(name(b)) || a.repoPath.localeCompare(b.repoPath),
     );
   });
+  /** Same-named repositories get the path part that tells them apart, like in the repository selector. */
   const nameDetails = createMemo(() =>
     duplicateNameDetails(
       repositories().map(repo => ({ path: repo.repoPath, repo })),
@@ -133,6 +136,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   const selected = () => rows()[cursor()];
   const blocked = () => busy() || confirmation() !== null;
 
+  /** One message at a time, above the card like the repository switcher's: a confirmation, an error, or a result. */
   const notice = (): { kind: UIMessageKind; title: string; lines: string[] } | null => {
     const action = confirmation();
     if (action?.kind === "reset")
@@ -164,6 +168,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   };
   const showLogo = () => dimensions().height >= 26;
   const cardWidth = () => Math.max(1, Math.min(LOGO_WIDTH, dimensions().width - 2));
+  /** Rows the notice takes: its padding, wrapped title and lines, and the gap below it. */
   const noticeHeight = () => {
     const current = notice();
     if (!current) return 0;

@@ -23,7 +23,9 @@ export interface OpenShiftSettings extends SettingsSection {
   serverUrl: string;
   consoleUrl: string;
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
   tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
   tokenCommand?: string;
   namespaces: string[];
   commitShaAnnotation: string;

@@ -141,7 +141,10 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
     else if (cursor >= count) actions.setDetailCursorIndex(count - 1);
   });
 
+  /** Memo'd index map for O(1) lookup of interactive item positions.
+   *  Keys are "section-header:children", "child:0", "stash-entry:abc123", etc. */
   const itemIndexMap = createMemo(() => new Map(interactiveItems().map((item, i) => [itemKey(item), i])));
+  /** Find the interactive item index for a given item (O(1) via memo'd map). */
   const findItemIndex = (type: InteractiveItem["type"], keyOrSection?: string, idx?: number): number => {
     const key =
       type === "section-header" || type === "copyable" || type === "stash-entry"
@@ -152,6 +155,7 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
     return itemIndexMap().get(key) ?? -1;
   };
 
+  /** Execute the action for the currently-cursor'd item */
   const activateItem = (item: InteractiveItem) => {
     switch (item.type) {
       case "section-header":
@@ -190,6 +194,7 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
     }
   };
 
+  /** Activate the item at the current cursor index. Returns true if it was a jump. */
   const activateCurrentItem = (): boolean => {
     const item = interactiveItems()[state.detailCursorIndex()];
     if (!item) return false;

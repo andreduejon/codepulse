@@ -1,6 +1,15 @@
 import { For } from "solid-js";
 import { useT } from "../hooks/use-t";
 
+/**
+ * codepulse logo — lowercase, dual-tone blocks with half-block shadows.
+ *
+ * each logo segment: [text, colorType]
+ *   "code"   → theme.foregroundMuted
+ *   "pulse"  → theme.accent
+ *   "shadow" → theme.border
+ *   "space"  → transparent spacer
+ */
 type ColorType = "c" | "p" | "s" | "_";
 type Seg = readonly [string, ColorType];
 
@@ -28,7 +37,9 @@ const LOGO_ROWS: readonly (readonly Seg[])[] = ART.map(line => {
   return segs;
 });
 
+/** Height of the logo in rows. */
 export const LOGO_HEIGHT = LOGO_ROWS.length;
+/** Width of the logo in characters (used to align content below it). */
 export const LOGO_WIDTH = 63;
 
 /** Shared codepulse logo banner — renders the dual-tone block-art logo centered. */

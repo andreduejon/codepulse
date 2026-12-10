@@ -18,6 +18,7 @@ export function buildJenkinsProviderItems(
   onChange?: (cfg: JenkinsSettings) => void,
   persist?: (cfg: JenkinsSettings) => void,
   lastRefresh: () => string = () => "never",
+  /** The app's tokens: whether this one is set up. */
   tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
   const update = (changes: Partial<JenkinsSettings>) => {
@@ -60,6 +61,7 @@ export function buildJenkinsProviderItems(
   return items;
 }
 
+/** Its step in the guided setup: these of its rows. */
 const DATA = dataSetup("Jenkins", "builds");
 export const JENKINS_SETUP: ProviderSetup<JenkinsSettings> = {
   shows: "builds",

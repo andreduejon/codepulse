@@ -22,16 +22,37 @@ import MessageBox from "./message-box";
 const DETAIL_COL_WIDTH = 32;
 
 interface ProjectSelectorProps {
+  /** Informational message to show (e.g. "Doesn't look like a git repo"). */
   message?: string;
+  /** Path associated with the message — shown on a separate muted line. */
   messagePath?: string;
+  /** List of known repo paths from the global config. */
   knownRepos: KnownRepoInfo[];
+  /** Currently open repo path — shown as context and excluded from the list.
+   *  When set, Esc goes back (calls onCancel) instead of quitting. */
   currentRepo?: string;
+  /** Called when the user presses Esc to go back (in-app mode only). */
   onCancel?: () => void;
+  /** Called for in-app repo selection. Startup mode falls back to process re-exec. */
   onSelectRepo?: (repoPath: string) => void;
 }
 
+/**
+ * Project selector screen — used in two contexts:
+ *
+ * 1. **Startup** (no currentRepo): shown when codepulse is started from a
+ *    non-git directory. Esc quits the app.
+ * 2. **In-app** (currentRepo set): shown when "Switch repository" is selected
+ *    from the menu. Esc goes back to the graph.
+ *
+ * Shows previously-used repos from the config file. The user can
+ * pick one or type a custom path. Startup selection re-execs; in-app
+ * selection can be handled by the parent without leaving the renderer.
+ */
 export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
+  /** Where the settings are kept (forgetting a project removes its settings there). */
   const savedSettings = useSettings();
+  /** Git, for a path's repository root, and the system, for `~` and starting again elsewhere. */
   const git = useGit();
   const system = useSystem();
   const expandHome = (path: string) => (path.startsWith("~") ? path.replace("~", system.homeDirectory()) : path);
@@ -47,6 +68,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
   const firstSelectableIndex = () => selectableIndexes()[0] ?? 0;
   const [cursor, setCursor] = createSignal(firstSelectableIndex());
   const [hoveredRow, setHoveredRow] = createSignal<ProjectSelectorRow | null>(null);
+  /** Whether the path input field has focus (cursor is on the input row). */
   const selectedRow = () => rows()[cursor()];
   const pathFocused = () => selectedRow()?.kind === "path-input";
   const [pathInputValue, setPathInputValue] = createSignal("");
@@ -63,9 +85,11 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
     if (scrollboxRef && row) scrollElementIntoView(scrollboxRef, row);
   });
 
+  /** The pick being looked up: a newer pick or leaving the selector stops it, so only the last pick opens. */
   let lookup: AbortController | undefined;
   onCleanup(() => lookup?.abort());
 
+  /** A repository by its top folder (a path inside it opens the whole repository): switch to it, or start on it. */
   const selectRepo = async (repoPath: string) => {
     const expanded = expandHome(repoPath);
     lookup?.abort();
@@ -82,6 +106,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
     );
   };
 
+  /** Handle Esc — go back (in-app) or quit (startup). */
   const handleEscape = () => {
     if (pathFocused() && hasRepos()) {
       setCursor(firstSelectableIndex());
@@ -310,6 +335,10 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
   );
 }
 
+/**
+ * Leaves the screen and starts codepulse again on another repository: the terminal is restored first, so the new
+ * process gets clean streams; when restoring fails, nothing starts.
+ */
 export async function reExecWith(
   repoPath: string,
   renderer: Pick<CliRenderer, "destroy" | "closed">,

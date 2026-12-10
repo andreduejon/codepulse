@@ -9,6 +9,7 @@ export function useSonar(opts: {
   state: AppState;
   actions: AppActions;
   config: Accessor<Partial<SonarProviderConfig>>;
+  /** Its API, cache and token: the root's (src/ports.ts). */
   adapters: SonarAdapters;
   suspended?: Accessor<boolean>;
 }) {

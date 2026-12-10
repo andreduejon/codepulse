@@ -7,18 +7,35 @@ import { hoverFill } from "../utils/hover-fill";
 import { truncateCells } from "../utils/terminal-text";
 import { anchorOf, type TooltipAnchor, TooltipBox } from "./tooltip";
 
+/** An address's scheme (`https://`): the first it loses when cut. */
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+/** A note shorter than this isn't drawn: a scrap of names says nothing. */
 const MIN_NOTE = 4;
+/** `↑↓ more`, the list's last line when it scrolls. */
 const MORE_WIDTH = 7;
+/** The ▾ badge after the input: a column of space on each side of the arrow. */
 export const DROPDOWN_BADGE_WIDTH = 3;
+/**
+ * The open list's most lines: ↑/↓ moves it through the rest, the last line then saying which way there is more, an
+ * empty line above it.
+ */
 const LIST_ROWS = 7;
 
+/**
+ * A value cut to its room: an address too long goes without its scheme, then keeps its end (the job, the project),
+ * anything else its start. The setup's Summary cuts its values the same.
+ */
 export function cutValue(value: string, width: number): string {
   if (!value.includes("://")) return truncateCells(value, width);
   const shown = value.length > width ? value.replace(SCHEME, "") : value;
   return shown.length > width ? `…${shown.slice(-(width - 1))}` : shown;
 }
 
+/**
+ * A value and its note in the list's room: both whole where they fit, a column of two between them. Otherwise an
+ * address whole without its scheme keeps that, the note what it leaves. Else the note takes what the value leaves, at
+ * least half the room when the value is longer, the value the rest, each cut as it is cut.
+ */
 function noteRooms(value: string, note: string | undefined, room: number): { value: number; note: number } {
   if (!note) return { value: room, note: 0 };
   if (value.length + 2 + note.length <= room) return { value: value.length, note: note.length };
@@ -31,31 +48,59 @@ function noteRooms(value: string, note: string | undefined, room: number): { val
   return noteRoom < MIN_NOTE ? { value: room, note: 0 } : { value: room - noteRoom - 2, note: noteRoom };
 }
 
+/** A line of the open list: a group's header, or a value at its place among the values. */
 type ListLine = { header: string } | { item: Suggestion; at: number };
 
 export interface DropdownFieldProps {
+  /** What the field held when it opened. */
   initial: string;
   placeholder: string;
+  /** The most characters it takes. */
   maxLength?: number;
+  /** The whole field, its badge included. */
   width: number;
+  /** Values to pick from: none, and the field is an input alone. */
   suggestions: readonly Suggestion[];
+  /** Enter: what was typed, or the suggestion picked. */
   onSubmit: (value: string) => void;
+  /** Esc with the list closed: nothing changes. */
   onCancel: () => void;
+  /** Each change to what the field holds, typed or picked. */
   onInput?: (value: string) => void;
+  /** Opens with its list open: a field that only takes what the list has (Copy from). */
   listFirst?: boolean;
+  /**
+   * The most the open list's values may take: a list as wide as the field unless a value (a job's address) needs more,
+   * then growing to the left, its right edge the field's. None: never wider than the field.
+   */
   listRoom?: number;
+  /** Columns the open list reaches past the field on the right (the row's ✓ or ✗), so nothing shows beside it. */
   listOverhang?: number;
+  /** The first screen row the open list may not reach below the field (past its card's edge): longer, it opens above. */
   listBottom?: () => number | undefined;
+  /** The list opened or closed: the footer says what ↑/↓ and Esc do. */
   onListChange?: (open: boolean) => void;
 }
 
+/**
+ * A row's value being edited: `[input][ ▾ ]`, the ▾ only when there are values to pick from (what was typed matching
+ * one). Both take the edited row's
+ * colour, as the Menu's input does: only the arrow stands out, in the accent while the list is open. It opens with the list closed. ↓ or a click on ▾
+ * opens it, all of it, under each group's muted header, each value with its note muted after it, and typing narrows it to what holds the typed text. ↑/↓ choose in it, Enter
+ * takes the chosen one, or what was typed when none is chosen, and Esc closes the list, then leaves the field as it
+ * was. Opening, the list chooses the value the field holds, else its first: typing since chooses none. It has the keys while it is open: what isn't its own (a letter) reaches the input.
+ */
 export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const t = useT();
   const [anchor, setAnchor] = createSignal<TooltipAnchor | null>(null);
   const [value, setValue] = createSignal(untrack(() => props.initial));
+  /** Values to pick from at all: the ▾'s room is kept for them, so typing never moves the field. */
   const hasList = () => props.suggestions.length > 0;
+  /** What the field held: all of it. Typed since: what holds it. */
   const items = createMemo(() => matchingSuggestions(props.suggestions, value() === props.initial ? "" : value()));
+  /** Something to pick now: the ▾ shows, as the footer's `↓ open list` does, only then. */
   const listable = () => items().length > 0;
+  /** Opening, the value it holds where the list has it, else the first: Enter takes it at once. */
   const firstChoice = () =>
     Math.max(
       0,
@@ -67,23 +112,28 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const [badgeHovered, setBadgeHovered] = createSignal(false);
   const [hovered, setHovered] = createSignal<number | null>(null);
 
+  /** The chosen one, kept inside the list as it narrows. -1: none (typed since it opened), Enter takes what was typed. */
   const index = () => Math.min(chosen(), items().length - 1);
+  /** The list's lines: each group's muted header (this repository's group, Others) before its first value. */
   const lines = createMemo(() =>
     items().flatMap((item, at): ListLine[] => [
       ...(item.group !== undefined && item.group !== items()[at - 1]?.group ? [{ header: item.group ?? "" }] : []),
       { item, at },
     ]),
   );
+  /** The chosen one's line: none chosen, the first. */
   const chosenLine = () =>
     Math.max(
       0,
       lines().findIndex(line => "item" in line && line.at === index()),
     );
+  /** Longer than the list: its last line says which way there is more, as under the setup's steps, after an empty one. */
   const scrolls = () => lines().length > LIST_ROWS;
   const rows = () => (scrolls() ? LIST_ROWS - 2 : LIST_ROWS);
   const [view, setView] = createSignal(0);
   const within = (at: number) => Math.max(0, Math.min(at, lines().length - rows()));
   const top = () => within(view());
+  /** The chosen in view, its group's header with it when it is the group's first. */
   const follow = () => {
     if (index() < 0) return;
     const at = chosenLine();
@@ -91,6 +141,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     if (header < top()) setView(within(header));
     else if (at >= top() + rows()) setView(within(at - rows() + 1));
   };
+  /** A header that would still end it (the chosen at the top) is an empty line: its values are below, `↓ more` says so. */
   const visible = () =>
     lines()
       .slice(top(), top() + rows())
@@ -103,7 +154,13 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     return above && below ? "↑↓ more" : above ? "↑  more" : below ? "↓  more" : "";
   };
   const inputWidth = () => Math.max(1, props.width - (hasList() ? DROPDOWN_BADGE_WIDTH : 0));
+  /** The field's own room for the list's content: its width less the list's frame and padding. */
   const fieldInner = () => Math.max(1, props.width + (props.listOverhang ?? 0) - 4);
+  /**
+   * The list's content: as wide as the field, wider only as its longest value, header or `↑↓ more` needs, up to its
+   * room. A note never widens it (over the row's label): it takes what its value leaves. Measured on all it offers, so
+   * narrowing it by typing doesn't change it.
+   */
   const inner = createMemo(() => {
     const longest = Math.max(MORE_WIDTH, ...props.suggestions.map(s => Math.max(s.value.length, s.group?.length ?? 0)));
     return Math.max(fieldInner(), Math.min(longest, props.listRoom ?? fieldInner()));

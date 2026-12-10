@@ -18,9 +18,13 @@ import { DEFAULT_GITHUB_CONFIG } from "./types";
 
 export interface GitHubSettings extends SettingsSection {
   enabled: boolean;
+  /** The environment variable holding the token: GITHUB_TOKEN by default. */
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
   tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
   tokenCommand?: string;
+  /** A GitHub Enterprise host this repository trusts; github.com always is. */
   trustedEnterpriseHost?: string;
   fetchDepth: ProviderLimit;
   cacheLimit: ProviderCacheLimit;

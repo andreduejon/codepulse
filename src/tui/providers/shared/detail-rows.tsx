@@ -5,11 +5,17 @@ import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useT } from "../../hooks/use-t";
 import { cellWidth, sliceCells, truncateCells } from "../../utils/terminal-text";
 
+/**
+ * Hover and left-click handling shared by provider detail rows (CI runs/jobs, OpenShift namespaces/resources, action
+ * rows). A click focuses the sidebar, moves the cursor to the row and activates it. Rows outside the cursor order
+ * (index < 0) and inert rows (a disabled or busy action) neither react nor highlight.
+ */
 export function useDetailRowMouse(opts: {
   mouseEnabled: () => boolean | undefined;
   onMouseFocus?: () => void;
   setDetailCursorIndex: (index: number) => void;
   activate: () => unknown;
+  /** True for a row that is visible but cannot be used right now. */
   inert?: (key: string) => boolean;
 }) {
   const t = useT();
@@ -48,6 +54,10 @@ export function CopiedBadge(props: Readonly<{ selectable?: boolean }>) {
   );
 }
 
+/**
+ * The first row of a provider tab: `Load commit` / `Reload commit`, with muted status on the right while it works
+ * (`fetching runs…`) or what it last saw (`live`). A disabled row is muted and left out of the cursor order.
+ */
 export function ProviderActionRow(
   props: Readonly<{
     label: string;
@@ -87,6 +97,7 @@ export function ProviderActionRow(
   );
 }
 
+/** The muted `total …  N` line under the action row; hidden until the commit's data is known (unknown ≠ zero). */
 export function ProviderSummaryRow(props: Readonly<{ label: string; count: number }>) {
   const t = useT();
   return (
@@ -104,6 +115,7 @@ export function ProviderSummaryRow(props: Readonly<{ label: string; count: numbe
   );
 }
 
+/** A tail narrower than this is left out: `  Cr…` says nothing. */
 const MIN_TAIL_WIDTH = 8;
 
 export function ScrollingLabel(
@@ -113,9 +125,18 @@ export function ScrollingLabel(
     fg: string;
     selectable?: boolean;
     grow?: boolean;
+    /** Bold text (the graph's active subject). */
     bold?: boolean;
+    /**
+     * Extra text after the name in its own color (a failure reason, a count): cut first when space is short, so the
+     * name keeps its room, and scrolled into view with the name on the selected row. Starts with its own separator.
+     */
     tail?: string;
     tailFg?: string;
+    /**
+     * The mouse on the label while its text is cut (and off it): for a tooltip with the whole text. Without it, the
+     * app's tooltip shows the whole text.
+     */
     onHover?: (target: Renderable | null) => void;
   }>,
 ) {
@@ -129,6 +150,7 @@ export function ScrollingLabel(
   const fullWidth = createMemo(() => cellWidth(full()));
   const overflow = () => (props.active && width() > 0 ? Math.max(0, fullWidth() - width()) : 0);
   const offset = useBannerScroll(overflow);
+  /** The visible name and tail. A tail is dropped rather than shown as a stub of a few columns. */
   const parts = createMemo(
     (): [string, string] => {
       const w = width();

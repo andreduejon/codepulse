@@ -5,9 +5,14 @@ import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items
 import { clipLeft, clipRight } from "../../utils/terminal-text";
 import Badge from "../badge";
 
+/** Column widths for the menu item value and hotkey display columns. */
 const VALUE_COL_WIDTH = 34;
 const HOTKEY_COL_WIDTH = 9;
 
+/**
+ * A row's own mouse, with a tooltip under the mouse: its whole value while the row shows it cut (a long command, a
+ * job's URL), and what the setting does, muted below it. What's cut comes first: the row doesn't show it.
+ */
 const withWholeValue = (
   v: MenuRowsView,
   mouse: ReturnType<MenuRowsView["rowMouse"]>,
@@ -26,6 +31,7 @@ const withWholeValue = (
   },
 });
 
+/** What the menu rows read from the dialog: selection, hover, mouse handlers, copy feedback and the token editor. */
 export interface MenuRowsView {
   t: () => Theme;
   selectedIndex: () => number | undefined;
@@ -36,12 +42,14 @@ export interface MenuRowsView {
   ) => { onMouseOver: () => void; onMouseOut: () => void; onMouseDown: (event: MouseEvent) => void };
   itemRef: (item: SettingItem) => (el: Renderable) => void;
   copiedLabel: () => string | null;
+  /** The visible slice of a copyable value; selected values banner-scroll. */
   copyableText: (text: string, isSelected: boolean, width?: number) => string;
   branchTrackWidths: () => { addColWidth: number; delColWidth: number };
   valueDisplay: (item: SettingItem) => string;
   editingIdx: () => number | null;
   editDraft: () => string;
   setEditDraft: (value: string) => void;
+  /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
   hoverTip?: (target: Renderable | null, text: string | null, note?: string) => void;
 }
 
@@ -331,6 +339,7 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
   );
 };
 
+/** One menu row, rendered by its kind. */
 export function MenuRow(props: Readonly<{ view: MenuRowsView; item: SettingItem; index: () => number }>): JSX.Element {
   const { view: v, item, index: idx } = props;
   if (item.kind === "header") return renderHeader(v, item, idx);

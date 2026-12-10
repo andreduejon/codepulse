@@ -24,9 +24,12 @@ export interface OpenShiftDetailTabProps extends DetailTabNavProps {
   unavailableReason?: string | null;
   liveUnavailable?: boolean;
   loading?: boolean;
+  /** Web console URL from the settings; `o` opens the namespace or resource there when it is set. */
   consoleUrl?: () => string;
+  /** The resource the tab is shown for (the dashboard's event: a build), marked, with the tab's focus starting on it. */
   targetResourceId?: string;
   targetColor?: string;
+  /** Whether only the cache has a warning: OpenShift deleted it, so it no longer gives its resource `!`. */
   isCached?: (warning: OpenShiftWarning) => boolean;
 }
 
@@ -70,6 +73,10 @@ function groupedImageStreams(resources: OpenShiftResource[]) {
     }))
     .sort((a, b) => a.stream.localeCompare(b.stream));
 }
+/**
+ * Muted text after a resource's name: shown only from the cache, or that it runs nothing. Why a resource fails is
+ * left to its ✗ and the resource dialog, which keeps the tree quiet.
+ */
 const resourceTail = (r: OpenShiftResource) =>
   `${r.cacheOnly ? " (cached)" : ""}${r.scaledToZero ? "  0 replicas" : ""}`;
 const resourcesForFlatItems = (ns: NamespaceData): OpenShiftResource[] => [
@@ -77,6 +84,7 @@ const resourcesForFlatItems = (ns: NamespaceData): OpenShiftResource[] => [
   ...groupedImageStreams(ns.imageStreamTags).flatMap(g => g.tags),
 ];
 
+/** The namespaces a commit had and the ones open, for the commit `sha`. */
 interface NamespaceMemory {
   sha: string | null;
   known: Set<string>;
@@ -86,6 +94,7 @@ const newNamespaceMemory = (): NamespaceMemory => ({ sha: null, known: new Set()
 
 export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
   const t = useT();
+  /** A mark or `!` under the mouse: what it means, in the legend's words. */
   const hoverTip = useHoverTip();
   const data = () => props.getCommitData(props.sha);
   const commitLoading = () => props.isLoading?.(props.sha) ?? false;
@@ -106,6 +115,7 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
 
   const namespaces = createMemo(() => (data()?.namespaces ?? []).filter(ns => namespaceResources(ns).length > 0));
   const resources = createMemo(() => namespaces().flatMap(namespaceResources));
+  /** The resources OpenShift still warns about, by id: they get `!`. What it said is in the Events tab. */
   const warned = createMemo(() => {
     const warnings = data()?.warnings ?? [];
     const isCached = props.isCached ?? (() => false);

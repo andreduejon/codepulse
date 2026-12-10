@@ -30,6 +30,7 @@ const graphqlEndpoint = (repo: GitHubRepo) =>
   repo.hostname === "github.com" ? "https://api.github.com/graphql" : `https://${repo.hostname}/api/graphql`;
 const isGitHubRateLimit = (res: Response) =>
   res.status === 429 || (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0");
+/** A 401 is an auth failure: the service stops automatic requests until a Reload. */
 const httpFailure = (res: Response): { failure?: "auth" } => (res.status === 401 ? { failure: "auth" } : {});
 
 function githubHttpBanner(res: Response, kind: "fetch" | "jobs" | "logs"): string {
@@ -98,6 +99,7 @@ interface GqlCommitObject {
   oid: string;
   checkSuites: { pageInfo?: { hasNextPage: boolean; endCursor: string | null }; nodes: GqlCheckSuite[] } | null;
 }
+/** Shape of the batched object(oid:) GraphQL query result. */
 interface GqlBatchQueryResult {
   data?: { repository?: Record<string, GqlCommitObject | null> | null };
   errors?: Array<{ message: string }>;
@@ -149,6 +151,13 @@ const commitFragment = (afterVar?: string) =>
   }
 }`;
 
+/**
+ * Build a GraphQL query string that fetches check suites for up to
+ * GQL_BATCH_SIZE commit SHAs using aliased `object(oid:)` fields.
+ *
+ * Each alias is `c<index>` so the response keys are predictable.
+ * Works for any commit on any branch — no branch restriction.
+ */
 function buildBatchQuery(shas: string[]): string {
   const fragment = commitFragment();
   const aliases = shas.map((sha, i) => `  c${i}: object(oid: "${sha}") { ${fragment} }`).join("\n");
@@ -184,6 +193,19 @@ function collectRunsFromRepoData(
   return next;
 }
 
+/**
+ * Fetch CI check-suite data for a batch of commit SHAs using the GitHub
+ * GraphQL API.  Works for commits on ANY branch — not limited to a single
+ * branch's history.
+ *
+ * Callers should split large SHA arrays into chunks of ≤ GQL_BATCH_SIZE
+ * before calling this function.
+ *
+ * Returns runs + pre-populated jobs map in a single HTTP request.
+ * Schemas without WorkflowRun.jobs retry once without that field.
+ * Expand still loads jobs via REST.
+ * Falls back gracefully on errors (returns empty result, never throws).
+ */
 export async function fetchCIDataForSHAs(
   repo: GitHubRepo,
   token: string,
@@ -259,6 +281,11 @@ export function nextGithubLink(linkHeader: string | null, apiOrigin: string): st
   }
 }
 
+/**
+ * Fetch all jobs (with steps) for a single workflow run.
+ *
+ * Follows `Link: rel="next"` up to MAX_JOB_PAGES.
+ */
 export async function fetchRunJobs(
   repo: GitHubRepo,
   token: string,
@@ -293,8 +320,13 @@ export async function fetchRunJobs(
   }
 }
 
+/** The most annotation pages read for one job (100 each). */
 const MAX_ANNOTATION_PAGES = 5;
 
+/**
+ * A job's annotations (an Actions job is a check run with the same id). Null when they could not be read, so the
+ * caller asks again later; a failed job still shows without them.
+ */
 export async function fetchJobAnnotations(
   repo: GitHubRepo,
   token: string,
@@ -334,6 +366,15 @@ export async function fetchJobAnnotations(
   }
 }
 
+/**
+ * Fetch the plain-text log output for a single job.
+ *
+ * The GitHub API returns a redirect to a temporary pre-signed URL for the log
+ * content.  We follow the redirect and return the raw text.
+ *
+ * An empty string is a job without output. A failed request throws its banner (`GitHub refused the token. …`,
+ * `GitHub log failed.`), so the log dialog can say why instead of showing an empty log.
+ */
 export async function fetchJobLog(
   repo: GitHubRepo,
   token: string,
@@ -360,8 +401,10 @@ export async function fetchJobLog(
   }
 }
 
+/** The most pages of open pull requests read (100 each). */
 const MAX_PULL_PAGES = 5;
 
+/** One pull request as the API lists it, or null when a field codepulse needs is missing or of another type. */
 export function mapApiPullRequest(raw: unknown): GitHubPullRequest | null {
   const item = raw as Record<string, unknown> | null;
   const head = item?.head as Record<string, unknown> | undefined;
@@ -396,6 +439,10 @@ export function mapApiPullRequest(raw: unknown): GitHubPullRequest | null {
   };
 }
 
+/**
+ * Pull requests by a list query, up to `maxPages` pages; on a failure, its banner and what was read before it. Each
+ * failure goes to Debug once, naming the list (`what`).
+ */
 async function fetchPullRequestPages(
   repo: GitHubRepo,
   token: string,
@@ -403,6 +450,7 @@ async function fetchPullRequestPages(
   query: string,
   maxPages: number,
   signal?: AbortSignal,
+  /** Sorted by update, newest first: stop after the page that reaches back past this time. */
   until?: string,
   perPage = 100,
 ): Promise<GitHubResult<GitHubPullRequest[]> & { complete: boolean }> {
@@ -448,10 +496,16 @@ async function fetchPullRequestPages(
   }
 }
 
+/** The repository's open pull requests, newest first. */
 export const fetchOpenPullRequests = (repo: GitHubRepo, token: string, signal?: AbortSignal) =>
   fetchPullRequestPages(repo, token, "Open pull requests", "state=open", MAX_PULL_PAGES, signal);
 
+/** The Dashboard's longest time window: closed pull requests are read back that far. */
 const CLOSED_PULLS_DAYS = Math.max(...DASHBOARD_WINDOW_DAYS);
+/**
+ * The pull requests merged or closed most recently (by their last update), back as far as the Dashboard's longest
+ * window shows: page after page of 100, up to 5.
+ */
 export const fetchClosedPullRequests = (repo: GitHubRepo, token: string, signal?: AbortSignal) =>
   fetchPullRequestPages(
     repo,
@@ -463,6 +517,11 @@ export const fetchClosedPullRequests = (repo: GitHubRepo, token: string, signal?
     new Date(Date.now() - CLOSED_PULLS_DAYS * 24 * 60 * 60 * 1000).toISOString(),
   );
 
+/**
+ * The pull requests updated since a time, open or ended, newest update first: what changed since the last read, in a
+ * request of a few. `complete` is false when there were more than 10 pages of them (then a whole read is cheaper) or a
+ * page failed.
+ */
 export const fetchUpdatedPullRequests = (repo: GitHubRepo, token: string, since: string, signal?: AbortSignal) =>
   fetchPullRequestPages(
     repo,

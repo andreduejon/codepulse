@@ -53,10 +53,15 @@ export function useCommitReload(opts: {
 export function useDetailTree(
   opts: Readonly<{
     navRef?: DetailNavRef;
+    /** Every row's key, in cursor order. */
     keys: Accessor<readonly string[]>;
     activate: () => boolean;
     detailCursorIndex: () => number;
     setDetailCursorIndex: (index: number) => void;
+    /**
+     * The cursor keeps its row when rows come or go above it (controls that show once data arrives), instead of its
+     * place: what was under it stays under it.
+     */
     followKey?: boolean;
   }>,
 ): { ref: (key: string) => (element: Renderable) => void } {

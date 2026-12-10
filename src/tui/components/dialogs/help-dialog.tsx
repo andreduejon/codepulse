@@ -12,6 +12,7 @@ import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar } from "./dialo
 
 export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
   const t = useT();
+  /** Each provider's module: its section of the Providers tab. */
   const providerModules = useProviderModules();
   const renderer = useRenderer();
   const dimensions = useTerminalDimensions();

@@ -22,7 +22,9 @@ export interface JenkinsSettings extends SettingsSection {
   enabled: boolean;
   username?: string;
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
   tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
   tokenCommand?: string;
   /** @deprecated Prefer fetchDepth. Still read as its fallback. */
   graphBuildLimit?: ProviderLimit;

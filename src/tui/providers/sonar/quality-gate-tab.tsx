@@ -21,9 +21,11 @@ export interface SonarQualityGateTabProps extends DetailTabNavProps {
   sha: string;
   getCommitData: (sha: string) => SonarCommitData | null;
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
+  /** How many projects are configured: with several, a row names its project before its branch. */
   projectCount?: () => number;
   unavailableReason?: string | null;
   loading?: boolean;
+  /** The analysis the tab is shown for (the Dashboard's event), and its mark's color. */
   target?: string;
   targetColor?: string;
 }
@@ -55,6 +57,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
 
   const nodes = createMemo(() => qualityGateTree(data()));
   const rows = createMemo(() => treeRows(nodes(), toggled(), { branchedTop: true }));
+  /** The cursor's stops: Reload commit, Copy (once there is something to copy), then every row of the tree. */
   const keys = createMemo(() => [
     ...(reloadEnabled() ? [RELOAD] : []),
     ...(data() ? [COPY] : []),
@@ -134,6 +137,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     </text>
   );
 
+  /** A row's label, its color and what stands on its right, by what it is. */
   const parts = (line: GateLine, key: string) => {
     switch (line.kind) {
       case "queued":

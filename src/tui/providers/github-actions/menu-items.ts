@@ -15,6 +15,7 @@ import {
 export function buildGitHubProviderItems(
   ghCfg: GitHubSettings,
   remoteUrl: string,
+  /** The app's tokens: whether this one is set up. */
   tokens: TokenChecks,
   onChange?: (cfg: GitHubSettings) => void,
   persist?: (cfg: GitHubSettings) => void,
@@ -50,6 +51,7 @@ export function buildGitHubProviderItems(
   return items;
 }
 
+/** Its step in the guided setup: these of its rows. */
 const DATA = dataSetup("GitHub", "workflow runs");
 export const GITHUB_SETUP: ProviderSetup<GitHubSettings> = {
   shows: "workflow runs",

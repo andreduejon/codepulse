@@ -106,7 +106,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     onRepoDisplayConfigChange: props.onRepoDisplayConfigChange,
   });
 
+  /** Usable width for copyable text: dialog=70 - 2(paddingX=1) - 8(paddingX=4) = 60 */
   const bannerOffset = useBannerScroll(bannerOverflow, { key: selectedItemIndex });
+  /** Returns the visible slice of a copyable value, applying banner offset when selected. */
   const copyableBannerText = (text: string, isSelected: boolean, width = COPYABLE_VISIBLE_WIDTH): string => {
     if (text.length <= width) return text;
     if (!isSelected) return middleTruncate(text, width);
@@ -121,6 +123,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     moveCursor(0);
     return true;
   };
+  /** Run the action row that shows `key` in its hotkey column (`f` Fetch remote), when the tab has one. */
   const runHotkey = (key: string) => {
     const item = activeItems().find(entry => entry.kind === "action" && entry.hotkey === key);
     if (item?.kind === "action" && !item.disabled?.()) item.run();

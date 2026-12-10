@@ -192,6 +192,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
   providers: [],
 };
 
+/** A help tab's rows: on Providers, each provider's section from its module, in the providers' order. */
 export function helpRows(tab: HelpTab, modules: readonly { help?: readonly HelpRow[] }[]): readonly HelpRow[] {
   return tab === "providers" ? [...KEYBINDS.providers, ...modules.flatMap(m => m.help ?? [])] : KEYBINDS[tab];
 }

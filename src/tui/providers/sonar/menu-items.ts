@@ -17,6 +17,7 @@ export function buildSonarProviderItems(
   settings: SonarSettings,
   save: (next: SonarSettings) => void,
   lastRefresh: () => string = () => "never",
+  /** The app's tokens: whether this one is set up. */
   tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
   const update = (changes: Partial<SonarSettings>) => save({ ...settings, ...changes });
@@ -28,6 +29,7 @@ export function buildSonarProviderItems(
   });
   if (!settings.enabled) return items;
 
+  /** A key not in the list yet: no spaces (Sonar's keys have none). */
   const isNewProject = (value: string) => {
     const key = value.trim();
     return !!key && !/\s/.test(key) && !settings.projects.some(project => project.key === key);
@@ -57,6 +59,7 @@ export function buildSonarProviderItems(
   return items;
 }
 
+/** Its step in the guided setup: these of its rows. */
 const DATA = dataSetup("Sonar", "analyses");
 export const SONAR_SETUP: ProviderSetup<SonarSettings> = {
   shows: "analyses",

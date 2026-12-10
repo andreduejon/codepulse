@@ -27,6 +27,7 @@ export interface OpenShiftCacheEntry {
 
 export interface OpenShiftCacheOptions {
   root?: string;
+  /** How many commits it keeps: a provider passes its setting, a test a small number. */
   maxEntries?: number;
 }
 

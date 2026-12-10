@@ -19,12 +19,22 @@ export interface JenkinsDetailTabProps extends DetailTabNavProps {
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   unavailableReason?: string | null;
   loading?: boolean;
+  /**
+   * Enter on a stage (or the Console row of a build without stages): the build in the log viewer at that entry. Entry 0
+   * is the whole build (its summary, then the console), stage `i` is entry `i + 1`; ←/→ move between them.
+   */
   onOpenBuild?: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) => void;
+  /** Enter on a failed test: its error and stack in the log viewer, ←/→ to the other failed tests. */
   onOpenTestFailure?: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) => void;
+  /** The build the tab is shown for (the dashboard's event), and its mark's color. */
   targetRunId?: string;
   targetColor?: string;
 }
 
+/**
+ * The rows under a build, as quiet as the OpenShift tree: each stage with its mark (times are in the log's summary),
+ * or one Console row when the build has no stages; then the Tests row, when it has a report.
+ */
 function buildRows(pipeline: JenkinsJob, buildUrl: string): ProviderTreeJob<JenkinsTreeRow>[] {
   const logRow = (
     entry: number,

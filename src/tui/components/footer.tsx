@@ -12,6 +12,7 @@ interface FooterHint extends RankedHint {
   onClick?: () => void;
 }
 
+/** How long work runs before the footer shows it as busy. */
 const BUSY_SHOW_DELAY_MS = 500;
 
 export default function Footer(
@@ -23,9 +24,13 @@ export default function Footer(
     onConfirm?: () => void;
     onClose?: () => void;
     mouseEnabled?: boolean;
+    /** While the dashboard shows: its keys, and its reading as work in progress. */
     dashboard?: DashboardState;
+    /** The dashboard's `r`: fetch its providers again and read its events (only reading without it). */
     onDashboardRefresh?: () => void;
+    /** A dialog is open over the screen: it takes every key, so the screen's hints go (the spinner stays). */
     covered?: boolean;
+    /** How long work runs before the spinner and its label show (tests: 0). */
     busyDelayMs?: number;
   }>,
 ) {
@@ -33,6 +38,7 @@ export default function Footer(
   const { state } = useAppState();
   const providerDisplayName = (view: string) => state.providers.set.displayName(view);
 
+  /** Git's own work by name; reading a commit's details is too quick for words, so it only spins. */
   const gitActivity = () =>
     state.fetching() && !state.fetchingHistory()
       ? "Git fetching"
@@ -41,6 +47,7 @@ export default function Footer(
         : null;
 
   const providerStatus = () => state.providerStatus();
+  /** Providers naming their own work (`Snyk scanning`), in every view. */
   const activities = () => {
     state.providers.getVersion();
     return state.providers.getEnabledViews().flatMap(view => {
@@ -49,6 +56,7 @@ export default function Footer(
       return provider && activity ? [`${provider.displayName} ${activity}`] : [];
     });
   };
+  /** Generic `loading` only for a provider that cannot name its work; the others say `fetching` or `scanning`. */
   const genericLoading = () =>
     providerStatus().kind === "loading" && !state.providers.get(state.activeProviderView())?.activity;
   const dashboardShown = () => state.activeProviderView() === "dashboard" && !!props.dashboard;
@@ -102,6 +110,7 @@ export default function Footer(
 
   const [footerWidth, setFooterWidth] = createSignal(Number.POSITIVE_INFINITY);
   const click = (handler?: () => void) => (props.mouseEnabled === false ? undefined : handler);
+  /** The hints of the current mode, in display order. `rank`: 1 is needed most, 6 least. */
   const hints = (): FooterHint[] => {
     if (props.covered) return [];
     const next = nextProviderLabel();
@@ -178,6 +187,7 @@ export default function Footer(
       { key: "↑/↓", desc: " navigate", rank: 3 },
     ];
   };
+  /** Hints that fit beside the spinner. */
   const shownHints = createMemo(() => fitHints(hints(), footerWidth() - 1));
 
   return (

@@ -20,23 +20,39 @@ import { uiName } from "../utils/ui-name";
 import { DashboardEventText } from "./dashboard-event-text";
 import { type HoverTipContent, useHoverTip } from "./hover-tip";
 
+/** Width of the Time column: `09:05` and its padding. */
 const TIME_COL_WIDTH = 7;
 
+/**
+ * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
+ * the provider, the branch, what happened, then its commit and time. On the selected row the provider is its tab's
+ * badge
+ * and the branch its badge in the graph (its lane's colour); on the others both are muted words. Only a problem (a
+ * failure, a warning, a running build) keeps its colours on every row; a calm event is muted, its mark too, until it is
+ * selected.
+ */
 export function DashboardView(
   props: Readonly<{
     dashboard: DashboardState;
     mouseEnabled?: () => boolean;
     now?: () => number;
+    /** A click on an event: the event list has the keyboard (also on the event already selected). */
     onRowClick?: () => void;
+    /** A double click on an event, after it selected it: as Enter. */
     onRowOpen?: () => void;
+    /** A click on an event's provider badge, after it selected the event: Show in its provider, as `s`. */
     onShowIn?: () => void;
+    /** A click on an event's branch badge, after it selected the event: its Info (the commit and its branches). */
     onBranchClick?: () => void;
+    /** A branch's lane in the open repository's graph, for its badge's color; null without one (the accent). */
     branchLane?: (name: string) => number | null;
+    /** An event too old to trust as it reads (a stale Snyk scan): its time's tooltip. Its time shows in the warning colour. */
     staleEventTip?: (event: DashboardEvent, now: number) => HoverTipContent | null;
   }>,
 ) {
   const isDoubleClick = doubleClicks();
   const renderer = useRenderer();
+  /** A time's date and year. */
   const hoverTip = useHoverTip();
   const t = useT();
   const [providerHovered, setProviderHovered] = createSignal<number | null>(null);
@@ -48,6 +64,7 @@ export function DashboardView(
   const isHovered = createSelector(hovered);
   const days = () => d.settings().windowDays;
 
+  /** A badge's click: it selects its event, then does its own thing (one click, not the row's double click). */
   const badgeClick = (down: MouseEvent, index: number, then?: () => void) => {
     if (down.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
     down.preventDefault();
@@ -58,11 +75,20 @@ export function DashboardView(
     then?.();
     dropRepeatSelection(renderer);
   };
+  /** A branch badge's fill: its lane's color in the graph, else the accent. */
   const laneFill = (name: string) => {
     const lane = props.branchLane?.(name) ?? null;
     return lane === null ? t().accent : getColorForColumn(lane, t().graphColors);
   };
+  /**
+   * Once per set of events, not once per row: every row's Branch column (its name as a badge) has this width. From every
+   * event read, not only those shown, so a filter or a provider's badge never moves the columns.
+   */
   const branchWidth = createMemo(() => branchColumnWidth(d.allEvents()));
+  /**
+   * The Provider column: its longest name as a badge (a column each side) or its header, with the padding before it and
+   * one more column after, so two columns part it from the event as they part the other columns.
+   */
   const providerWidth = createMemo(() => {
     let longest = "Provider".length;
     for (const event of d.allEvents()) longest = Math.max(longest, eventSourceName(event, modules).length + 2);
@@ -149,6 +175,7 @@ export function DashboardView(
               const active = () => isSelected(index());
               const lit = () => active() || (isHovered(index()) && props.mouseEnabled?.() !== false);
               const muted = () => (active() ? providerColors(t(), "dashboard", modules).bg : t().foregroundMuted);
+              /** The selected row's text is bold: the Dashboard's rows are words, a whole row of them reads as one. */
               const strong = (text: string) => (active() ? <strong>{text}</strong> : text);
               return (
                 <box
@@ -189,6 +216,7 @@ export function DashboardView(
                       {eventRow => {
                         const colors = () => providerColors(t(), eventRow().event.source, modules);
                         const sourceLabel = () => eventSourceName(eventRow().event, modules);
+                        /** Its time's tooltip when its provider calls it too old to trust (a stale scan). */
                         const oldTip = () => props.staleEventTip?.(eventRow().event, (props.now ?? clockNow)()) ?? null;
                         return (
                           <>

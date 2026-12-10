@@ -47,10 +47,13 @@ import { useProviderHost } from "./providers";
 import { useRepoSession } from "./repo-session";
 import { resolvedSettings, useRepoSettings } from "./repo-settings";
 
+/** How long after mounting the cache cleanup runs: once the first frame is drawn. */
 export const CACHE_CLEANUP_DELAY_MS = 2_000;
 
 export function AppContent(props: Readonly<AppContentProps>) {
+  /** The ports the app runs on: given by startupProps, the registered ones otherwise. */
   const ports = resolvePorts(props);
+  /** Each provider's terminal module: given by startupProps, the registered ones otherwise. */
   const providerModules = props.providerModules ?? defaultProviderModules();
   const { state, actions } = createAppState(
     props.maxCount ?? DEFAULT_MAX_COUNT,
@@ -71,6 +74,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
   const [activeRepoPath, setActiveRepoPath] = createSignal(props.repoPath);
   const [cacheScreenVisible, setCacheScreenVisible] = createSignal(false);
   let disposed = false;
+  /** The providers' cache, as the cache screen manages it. */
   const cacheStore = ports.cacheStore;
   createEffect(() => cacheStore.setSuspended(cacheScreenVisible()));
   const cleanup = deferredCleanup(() => props.cleanupCache?.(), cacheScreenVisible);
@@ -114,6 +118,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
   });
   const messages = useMessageCenter({ state, actions, providers });
 
+  /** Menu → Repository → Preferences where the app keeps them: what the setup starts from and its Save applies. */
   const livePreferences = livePreferenceStore({
     themeName: themeState.themeName,
     setTheme: themeState.setTheme,
@@ -134,6 +139,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     tooltipDelay: settings.tooltipDelay,
     setTooltipDelay: settings.setTooltipDelay,
   });
+  /** The themes, and every view by name: the setup offers those its draft turns on. */
   const setupChoices = (): PreferenceChoices => ({
     themes: Object.entries(themeState.themes).map(([id, theme]) => ({
       id,
@@ -143,6 +149,10 @@ export function AppContent(props: Readonly<AppContentProps>) {
     })),
     startViews: state.providers.set.views().map(view => ({ id: view, name: state.providers.set.displayName(view) })),
   });
+  /**
+   * The tokens as the setup reads them: whether a variable is set, nothing about a command. It runs after Save, not
+   * before: nothing the setup shows asks a server or runs a program.
+   */
   const setupTokens: TokenChecks = { isSet: ports.system.tokens.isSet, failure: () => null, ran: () => false };
   const [setupFiles, setSetupFiles] = createSignal<readonly string[] | null>(null);
   createEffect(() => {
@@ -152,6 +162,10 @@ export function AppContent(props: Readonly<AppContentProps>) {
       if (guidedSetup() && untrack(activeRepoPath) === repoPath) setSetupFiles(files ?? []);
     });
   });
+  /**
+   * What a provider on these settings needs on this machine, as Menu → Providers lists it: its token command's program,
+   * then its tools. The setup only looks each up (`locate`): nothing runs before Save.
+   */
   const setupRequirements = (module: (typeof providerModules)[number], draft: SettingsSection) => {
     const files = setupFiles();
     if (files === null || draft.enabled !== true) return [];
@@ -169,6 +183,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
       ...(module.requirements?.(files, ports.providers.adapters(module.definition)) ?? []),
     ];
   };
+  /** The other repositories and their settings as the setup opens, read from the file once: Copy from and suggestions. */
   const setupOthers = createMemo(() => {
     if (!guidedSetup()) return { others: [], configs: new Map<string, CodepulseConfig>() };
     return untrack(() => {
@@ -176,6 +191,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
       return { others, configs: settingsPort.loadMany(others.map(repo => repo.path)) };
     });
   });
+  /** Each other repository as Copy from offers it: its group, preferences, Dashboard and providers. */
   const setupSources = createMemo((): CopySource[] => {
     const { others, configs } = setupOthers();
     return untrack(() =>
@@ -193,6 +209,10 @@ export function AppContent(props: Readonly<AppContentProps>) {
       }),
     );
   });
+  /**
+   * Each provider as the setup offers it, read as it opens: its settings, its Menu rows on a draft, and what the other
+   * repositories have for each row it suggests, a list's entries one at a time (Copy from never takes them).
+   */
   const setupProviders = createMemo((): SetupProvider[] => {
     const { others, configs } = setupOthers();
     if (!guidedSetup()) return [];
@@ -229,9 +249,14 @@ export function AppContent(props: Readonly<AppContentProps>) {
     });
   });
 
+  /**
+   * Writes what the setup changed and applies it, as Reload would. The first time, every default too, so the file shows
+   * each setting to edit. False when the settings couldn't be written: nothing is applied and the setup stays open.
+   */
   const saveGuidedSetup = (values: GuidedSetupValues): boolean => {
     const saved = settings.display();
     const repoPath = activeRepoPath();
+    /** Each provider changed: what changed in its section, as the Menu writes it. */
     const changedProviders = providerModules.flatMap(module => {
       const next = values.providers[module.definition.id];
       return next ? [{ module, next, changes: settingsChanges(settings.of(module.definition)(), next) }] : [];
@@ -273,6 +298,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     runCommand: command => handleCommandExecute(command),
   });
   const dimensions = useTerminalDimensions();
+  /** Derived layout mode based on terminal size. */
   const layoutMode = createMemo((): "too-small" | "compact" | "normal" => {
     const { width, height } = dimensions();
     if (width < MIN_TERMINAL_WIDTH || height < MIN_TERMINAL_HEIGHT) return "too-small";
@@ -314,7 +340,12 @@ export function AppContent(props: Readonly<AppContentProps>) {
     isDisposed: () => disposed,
   });
 
+  /** One for both layouts: a resize keeps open folders, runs and namespaces. */
   const detailMemory = createDetailMemory();
+  /**
+   * The graph's details have their own, new for each "Show in" from the Dashboard: the jump lands on the event's row
+   * again, even when it was shown there before and the cursor moved since.
+   */
   const graphDetailMemory = createMemo(() => {
     state.graphDetailTarget();
     return createDetailMemory();
@@ -351,6 +382,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     if (activeRepoPath() === path) await providers.refreshActive();
   };
   const handleFetchAll = () => fetchAndRefresh();
+  /** ctrl+f and `:pull`: like `f`, and the local branches that are only behind follow their remote branches. */
   const handlePullAll = () => fetchAndRefresh("pull");
 
   onMount(() => renderer.setTerminalTitle("codepulse"));
@@ -443,6 +475,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     dashboardNavRef: dashboardController.dashboardNavRef,
   });
 
+  /** Provider data and dialogs for the detail panel and the compact detail dialog. */
   const providerDetailProps = {
     get memory() {
       return graphDetailMemory();

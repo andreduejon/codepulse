@@ -20,6 +20,7 @@ export function buildSnykProviderItems(
   onChange?: (cfg: SnykSettings) => void,
   persist?: (cfg: SnykSettings) => void,
   lastScan: () => string = () => "never",
+  /** The app's tokens: whether this one is set up. */
   tokens: TokenChecks = NO_TOKENS,
 ): SettingItem[] {
   const update = (changes: Partial<SnykSettings>) => {
@@ -73,6 +74,7 @@ export function buildSnykProviderItems(
   return items;
 }
 
+/** Its step in the guided setup: these of its rows. */
 export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
   shows: "vulnerability scans",
   needs: "a token and the Snyk CLI",

@@ -11,6 +11,7 @@ export function useGitHubCI(opts: {
   state: AppState;
   actions: AppActions;
   config?: Partial<GitHubProviderConfig> | Accessor<Partial<GitHubProviderConfig>>;
+  /** Its API, cache and token: the root's (src/ports.ts). */
   adapters: GitHubAdapters;
   suspended?: Accessor<boolean>;
 }) {

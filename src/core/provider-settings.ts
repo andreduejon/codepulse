@@ -14,6 +14,7 @@ export const DEFAULT_PROVIDER_CACHE_LIMIT: ProviderCacheLimit = 200;
 /** Retired cache counts written by earlier versions: read as default without warning. */
 const RETIRED_CACHE_LIMITS: readonly unknown[] = [10, 20];
 
+/** A section's cache count as read from the file: one of the options, a retired one as the default (undefined). */
 export function readProviderCacheLimit(
   reader: Pick<SettingsReader, "oneOf">,
   field: string,

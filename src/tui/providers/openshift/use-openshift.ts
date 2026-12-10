@@ -11,6 +11,7 @@ export function useOpenShift(opts: {
   state: AppState;
   actions: AppActions;
   config?: Partial<OpenShiftProviderConfig> | Accessor<Partial<OpenShiftProviderConfig>>;
+  /** Its API, cache and token: the root's (src/ports.ts). */
   adapters: OpenShiftAdapters;
   suspended?: Accessor<boolean>;
   watchRetryDelayMs?: number;

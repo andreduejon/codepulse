@@ -12,18 +12,24 @@ import type { ProviderDefinition } from "../provider-set";
 import { isRecord } from "../schema";
 import { missingSettings, type SettingsOwner, type SettingsSection, sectionReader } from "./provider-section";
 
+/** The providers whose sections the settings hold: their definitions, from the app's provider set. */
 type Providers = readonly ProviderDefinition[];
 
 export const GENERAL_TEXT_MAX_LENGTH = 255;
 export const REPO_METADATA_MAX_LENGTH = 64;
+/** How long (ms) the mouse rests on a badge before its tooltip opens, unless the config says otherwise. */
 export const DEFAULT_TOOLTIP_DELAY_MS = 500;
+/** The theme a new setup starts with: codepulse's own. */
 export const DEFAULT_THEME = "codepulse-original";
+/** Default number of commits to load when repo config does not override page size. */
 export const DEFAULT_MAX_COUNT = 200;
 export const DEFAULT_AUTO_REFRESH_INTERVAL = 30000;
 export const DEFAULT_AUTO_FETCH_INTERVAL = 0;
 
+/** A provider's section as the settings hold it: what else is in it is its provider's definition's. */
 export type ProviderSection = SettingsSection & { readonly [field: string]: unknown };
 
+/** A provider's section, typed by its definition; undefined when the settings have none. */
 export function providerSettings<Settings extends SettingsSection>(
   config: CodepulseConfig,
   definition: Pick<SettingsOwner<Settings>, "key">,
@@ -52,6 +58,7 @@ export interface CodepulseConfig {
   providers?: Partial<Record<string, ProviderSection>>;
 }
 
+/** Return the built-in default config (all fields populated): each provider's section from its definition. */
 export function defaultConfig(
   providers: Providers = [],
 ): Required<Omit<CodepulseConfig, "branch" | "group" | "appName">> {
@@ -72,6 +79,7 @@ export function defaultConfig(
   };
 }
 
+/** Resolved options ready for the app (all fields required). */
 export interface AppOptions {
   repoPath: string;
   branch: string | undefined;
@@ -82,9 +90,13 @@ export interface AppOptions {
   autoFetchInterval: number;
 }
 
+/** Information about the global config file and repo-specific overrides. */
 export interface ConfigInfo {
+  /** Absolute path to the global config file. */
   globalPath: string;
+  /** Whether the global config file exists on disk. */
   globalExists: boolean;
+  /** Whether the current repo has specific overrides in the config. */
   hasRepoOverrides: boolean;
   warnings: string[];
 }
@@ -95,6 +107,7 @@ export interface KnownRepoInfo {
   appName?: string;
 }
 
+/** Puts the config's warnings (a value it ignores, and why) in Debug, each once per run. */
 export function reportConfigWarnings(warnings: readonly string[], log: DebugLog = debugLog): void {
   for (const warning of warnings) log.addOnce({ source: "error", status: "warning", message: warning });
 }
@@ -114,6 +127,10 @@ const SCALAR_KEYS = [
 
 const BACKFILL_KEYS = ["theme", "pageSize", "showAllBranches", "autoRefreshSeconds", "autoFetchSeconds"] as const;
 
+/**
+ * Validate and sanitize a raw config object. Unknown keys are silently ignored.
+ * Invalid values for known keys produce a warning in the provided array.
+ */
 export function validateConfig(
   raw: Record<string, unknown>,
   path: string,
@@ -205,6 +222,7 @@ export function validateConfig(
   return config;
 }
 
+/** The view a repository opens in: its `startView` while that provider is turned on, else Git. */
 export function startViewFor(config: CodepulseConfig, providers: Providers): ProviderView {
   const view = config.startView ?? "git";
   if (view === "dashboard") return config.dashboard?.enabled === false ? "git" : view;
@@ -212,6 +230,10 @@ export function startViewFor(config: CodepulseConfig, providers: Providers): Pro
   return provider && config.providers?.[provider.key]?.enabled === true ? view : "git";
 }
 
+/**
+ * Merge config file values with CLI options.
+ * Priority: CLI (explicit) > config file > built-in defaults.
+ */
 export function mergeOptions(cli: { repoPath: string }, config: CodepulseConfig): AppOptions {
   const defaults = defaultConfig();
   const branch = config.branch;
@@ -226,6 +248,7 @@ export function mergeOptions(cli: { repoPath: string }, config: CodepulseConfig)
   };
 }
 
+/** Apply defined CodepulseConfig fields to a target object. An empty group or app name removes it. */
 export function applyConfigFields(target: Record<string, unknown>, config: CodepulseConfig): void {
   for (const key of ["group", "appName"] as const) {
     if (config[key] === "") delete target[key];
@@ -258,14 +281,17 @@ export function applyConfigFields(target: Record<string, unknown>, config: Codep
   }
 }
 
+/** The settings document's repositories, or none. */
 const reposOf = (document: Record<string, unknown>): Record<string, unknown> | null =>
   isRecord(document.repos) ? document.repos : null;
 
+/** Whether the document holds settings for a repository (by its absolute path). */
 export function hasRepoSettings(document: Record<string, unknown>, repoKey: string): boolean {
   const repos = reposOf(document);
   return !!repos && repoKey in repos;
 }
 
+/** A repository's settings from the document, checked: what is wrong is left out and named in `warnings`. */
 export function repoSettingsIn(
   document: Record<string, unknown>,
   repoKey: string,
@@ -277,6 +303,7 @@ export function repoSettingsIn(
   return isRecord(entry) ? validateConfig(entry, `${source} [repos]`, warnings, providers) : {};
 }
 
+/** Every repository the document holds, with its group and app name. */
 export function knownReposIn(document: Record<string, unknown>, source: string, warnings: string[]): KnownRepoInfo[] {
   return Object.entries(reposOf(document) ?? {}).map(([path, entry]) => {
     if (!isRecord(entry)) return { path };
@@ -289,6 +316,7 @@ export function knownReposIn(document: Record<string, unknown>, source: string, 
   });
 }
 
+/** The document with a repository's settings changed: the fields `config` sets, the rest as they were. */
 export function withRepoSettings(
   document: Record<string, unknown>,
   repoKey: string,
@@ -301,6 +329,7 @@ export function withRepoSettings(
   return { ...document, repos };
 }
 
+/** The document without a repository's settings (and without `repos` when it was the last). */
 export function withoutRepoSettings(document: Record<string, unknown>, repoKey: string): Record<string, unknown> {
   const repos = reposOf(document);
   if (!repos) return document;
@@ -312,6 +341,10 @@ export function withoutRepoSettings(document: Record<string, unknown>, repoKey: 
   return result;
 }
 
+/**
+ * The settings a repository lacks, from the defaults: what to write so the file shows every setting. Never a value
+ * the repository already has. Null when nothing is missing.
+ */
 export function missingDefaults(existing: CodepulseConfig, providers: Providers): CodepulseConfig | null {
   const defaults = defaultConfig();
   const missing: CodepulseConfig = {};

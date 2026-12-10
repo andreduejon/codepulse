@@ -14,39 +14,59 @@ import { formatDateTime } from "../utils/date";
 import { DashboardEventText } from "./dashboard-event-text";
 import { DetailNoticeAndLegend } from "./detail-panel";
 
+/** How many commits the panel keeps once read. */
 const KEPT_COMMITS = 100;
 
+/** One of the selected event's provider tabs (Snyk has two). */
 export interface DashboardDetailTab {
   id: DetailTab;
   label: string;
 }
 
+/**
+ * The dashboard's side panel: the selected event, like the graph's details show the selected commit. What happened,
+ * then its provider's own tab for its commit (runs, builds, resources, findings), as that provider's view shows it.
+ * A commit, which has no provider tab, shows what the app's repository knows about it.
+ */
 export function DashboardDetail(
   props: Readonly<{
     event: Accessor<DashboardEvent | null>;
     appName: (path: string) => string;
+    /** How an event's commit is read (tests); from the app's repository otherwise. */
     loadCommit?: (app: string, sha: string, signal?: AbortSignal) => Promise<CommitInfo | null>;
+    /** The content's scrollbox, for the compact dialog's ↑/↓. */
     scrollboxRef?: (element: ScrollBoxRenderable) => void;
+    /** The first row: the event's commit in its provider's view, with that provider's details. */
     onShowInGraph?: () => void;
     mouseEnabled?: () => boolean;
+    /** The selected event's provider tabs; none for a commit. */
     tabs?: Accessor<readonly DashboardDetailTab[]>;
     activeTab?: Accessor<DetailTab | null>;
     focused?: Accessor<boolean>;
     onSelectTab?: (tab: DetailTab) => void;
+    /** The tab's content for the event's commit: its provider's own tab, or Info (with the commit as Git reads it). */
     renderTab?: (event: DashboardEvent, tab: DetailTab, commit: Accessor<CommitInfo | null>) => JSX.Element;
+    /** The legend below: the active tab's own, else the provider's. */
     legend?: () => readonly LegendItem[] | null;
+    /** The active tab's notice, as in its provider's view (the namespaces whose events it lacks). */
     notice?: () => TabNotice | null;
+    /** `✕` on the notice (and `:clear`). */
     onDismissNotice?: () => void;
+    /** A click inside the panel gives it the keyboard. */
     onMouseFocus?: () => void;
   }>,
 ) {
+  /** Git, through the app's port: the side panel reads the event's commit with it. */
   const git = useGit();
+  /** Each provider's name and its events' legend. */
   const modules = useProviderModules();
   const providers = useProviderSet();
   const t = useT();
   const [actionHovered, setActionHovered] = createSignal(false);
+  /** The commits read, the newest last: an event shown again shows its commit at once. */
   const commits = new Map<string, CommitInfo | null>();
   const [commit, setCommit] = createSignal<CommitInfo | null>(null);
+  /** The read waiting for the cursor to rest, and the one running: another event stops both. */
   let timer: ReturnType<typeof setTimeout> | undefined;
   let reading: AbortController | undefined;
   const stopReading = () => {
@@ -56,6 +76,7 @@ export function DashboardDetail(
   };
   onCleanup(stopReading);
 
+  /** Only the Info view and the panel without tabs show the commit; a provider's tab doesn't read it. */
   const showsCommit = () => {
     const tab = props.activeTab?.();
     return !props.renderTab || !tab || tab === "info";
@@ -92,6 +113,7 @@ export function DashboardDetail(
     return !event ? null : props.legend ? props.legend() : markLegend(event.source, modules);
   };
   const tabs = () => (props.event() ? (props.tabs?.() ?? []) : []);
+  /** The shown tab's identity: another event, commit (a warning's newest copy moved) or tab builds its own content. */
   const tabKey = (): string | null => {
     const event = props.event();
     const tab = props.activeTab?.();
@@ -229,6 +251,10 @@ export function DashboardDetail(
   );
 }
 
+/**
+ * A commit as Git reads it, in the order of the graph's Info tab: for one the graph doesn't hold (older than its pages,
+ * outside its branch filter). With `facts`, the event's provider facts come first (the panel without tabs).
+ */
 export function DashboardCommitFields(
   props: Readonly<{ event: DashboardEvent; commit: CommitInfo | null; facts?: boolean }>,
 ) {

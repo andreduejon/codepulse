@@ -3,12 +3,14 @@ import { useRenderer } from "@opentui/solid";
 import { type Accessor, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import { itemOffsets, scrollDeltaFor, visibleRange } from "../../core/scroll-window";
 
+/** Lines mounted beyond the screen on both sides: a page of keys or a wheel turn finds them there. */
 const OVERSCAN = 20;
 
 export function useScrollWindow(opts: {
   /** Variable per-item heights; return null (or omit) to use O(1) uniform 1-row math with `count`. */
   heights?: Accessor<readonly number[] | null>;
   count?: Accessor<number>;
+  /** At least the scrollbox's height; the terminal's height will do. */
   screenHeight: Accessor<number>;
   overscan?: number;
 }) {
@@ -31,6 +33,7 @@ export function useScrollWindow(opts: {
   const renderer = useRenderer();
   let painting: readonly number[] | number | null = null;
   let laidOut: readonly number[] | number | null = null;
+  /** A scroll waiting for the layout, and the frames it has left (an item that went never gets there). */
   let pending: { index: number; padding: number; frames: number } | null = null;
   const layoutToken = () => untrack(offsets) ?? untrack(totalCount);
   const onFrame = async () => {
@@ -43,6 +46,7 @@ export function useScrollWindow(opts: {
   renderer.setFrameCallback(onFrame);
   onCleanup(() => renderer.removeFrameCallback(onFrame));
 
+  /** Scrolls now when the layout holds the current offsets; false otherwise. */
   function apply(index: number, padding: number): boolean {
     const o = untrack(offsets);
     const n = o ? o.length - 1 : untrack(totalCount);
@@ -72,6 +76,7 @@ export function useScrollWindow(opts: {
   );
 
   return {
+    /** The scrollbox to follow (its ref). */
     attach: (scrollbox: ScrollBoxRenderable) => {
       if (scrollbox === box) return;
       release();
@@ -80,14 +85,20 @@ export function useScrollWindow(opts: {
       setTop(scrollbox.scrollTop);
     },
     range,
+    /** Lines of space above the shown items. */
     before: () => {
       const o = offsets();
       return o ? (o[range().start] ?? 0) : range().start;
     },
+    /** Lines of space below the shown items. */
     after: () => {
       const o = offsets();
       return o ? (o.at(-1) ?? 0) - (o[range().end] ?? 0) : totalCount() - range().end;
     },
+    /**
+     * Scrolls an item into view with `padding` lines around it, now or once the layout holds the items as they are
+     * (they just changed). False for an item that isn't there.
+     */
     scrollIntoView: (index: number, padding = 1): boolean => {
       if (index < 0 || index >= untrack(totalCount)) return false;
       pending = null;

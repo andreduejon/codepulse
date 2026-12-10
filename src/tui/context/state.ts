@@ -53,8 +53,10 @@ export {
   providerWarning,
 } from "../../core/provider-status";
 
+/** An extra key the cursored detail row offers (footer hint), e.g. `v` → Vulnerabilities on a vulnerable dependency. */
 export type CursorShortcut = { key: string; desc: string } | null;
 
+/** One view's details, with what the terminal adds: the cursored row's extra key. */
 export interface DetailSlotState extends CoreDetailSlotState {
   detailCursorShortcut: Accessor<CursorShortcut>;
 }
@@ -63,12 +65,20 @@ export interface DetailSlotActions extends CoreDetailSlotActions {
   setDetailCursorShortcut: (shortcut: CursorShortcut) => void;
 }
 
+/** The app's state (core/app-state.ts) with the terminal's own: the Menu's tab and the detail rows' extra keys. */
 export interface AppState extends Omit<CoreAppState, "detailFor"> {
   detailFor: (owner: DetailOwner) => DetailSlotState;
   detailCursorShortcut: Accessor<CursorShortcut>;
+  /** The tab the Menu opens on: the one it was left on, or the one a command (`:providers`) asked for. */
   menuTab: Accessor<MenuTab>;
+  /**
+   * The merge the graph previews (a pull request's: its badge in the graph under the mouse, else the one its tab is on),
+   * and where its line runs; null for none.
+   */
   mergePreviewSpan: Accessor<MergePreviewSpan | null>;
+  /** The most lanes the graph shows, for the terminal's width (`graphLaneLimit`); more scroll sideways. */
   graphLaneLimit: Accessor<number>;
+  /** The entry the graph's details put the cursor on for a commit: the Dashboard event "Show in" jumped from. */
   graphDetailTarget: Accessor<{ sha: string; entry: string } | null>;
 }
 
@@ -77,6 +87,7 @@ export interface AppActions extends Omit<CoreAppActions, "detailFor"> {
   setDetailCursorShortcut: (shortcut: CursorShortcut) => void;
   setMenuTab: (tab: MenuTab) => void;
   setMergePreview: (preview: MergePreview | null) => void;
+  /** The merge of the pull request whose badge in the graph is under the mouse: it wins over the tab's while there. */
   setHoveredMergePreview: (preview: MergePreview | null) => void;
   setGraphLaneLimit: (limit: number) => void;
   setGraphDetailTarget: (target: { sha: string; entry: string } | null) => void;
@@ -94,6 +105,7 @@ export function createAppState(
   initialAutoRefreshInterval?: number,
   initialAutoFetchInterval?: number,
   initialShowAllBranches: boolean = true,
+  /** The providers the app runs with; the registered ports' unless given. */
   providerSet: ProviderSet = defaultPorts().providers,
 ) {
   const [commits, setCommits] = createSignal<Commit[]>([]);
@@ -124,6 +136,11 @@ export function createAppState(
   const [pathMatchSet, setPathMatchSet] = createSignal<Set<string> | null>(null);
   const [ancestrySet, setAncestrySet] = createSignal<Set<string> | null>(null);
 
+  /**
+   * The details' cursor, tab and focus, one set per view that has details: the graph's (Git and the provider views)
+   * and the Dashboard's. Moving between them leaves each where it was. `state.detailFocused()` and the others read the
+   * shown view's; `detailFor` reaches one by name.
+   */
   const makeDetailSlot = (initialTab: DetailTab) => {
     const [detailFocused, setDetailFocused] = createSignal(false);
     const [detailCursorIndex, setDetailCursorIndex] = createSignal(-1);
@@ -177,6 +194,7 @@ export function createAppState(
   const [historyError, setHistoryError] = createSignal(false);
 
   const [activeProviderView, setActiveProviderView] = createSignal<ProviderView>("git");
+  /** The view whose details show: read tracked by what shows them, untracked by what changes them. */
   const detailOwner = (): DetailOwner => (activeProviderView() === "dashboard" ? "dashboard" : "graph");
   const shownDetail = () => detailSlots[detailOwner()];
   const changedDetail = () => detailSlots[untrack(detailOwner)];

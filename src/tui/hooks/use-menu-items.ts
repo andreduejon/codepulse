@@ -26,6 +26,10 @@ import {
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
 
+/**
+ * `just now`, `5m ago`, `3h ago`, `4d ago`: as the graph says a commit's age, whole minutes, hours and days. A time the
+ * clock puts ahead of now (a clock that is off) is `just now` too.
+ */
 export const relativeAgeLabel = (time: Date): string => {
   const mins = Math.floor((Date.now() - time.getTime()) / 60_000);
   if (mins < 1) return "just now";
@@ -39,21 +43,28 @@ export const isOptionalRepoMetadataValid = (value: string): boolean => value.tri
 export const optionalRepoMetadataValue = (value: string): string | undefined => value.trim() || undefined;
 
 export interface MenuItemsOptions {
+  /** Currently active tab. */
   activeTab: Accessor<MenuTab>;
   themeName: Accessor<string>;
   themes: Record<string, Theme>;
   setTheme: (name: string) => void;
+  /** Clipboard copy callback. */
   copyToClipboard: (text: string, id: string) => void;
+  /** Prop callbacks forwarded from the component. */
   onFetch: () => void;
+  /** ctrl+f: fetch, then fast-forward the branches that are only behind. */
   onPull?: () => void;
   onReload: () => void;
   onOpenDialog?: (dialogId: "theme") => void;
   onViewBranch: (branch: string | null) => void;
   onClose: () => void;
   configInfo?: ConfigInfo;
+  /** Open the project selector to switch repos. */
   onSwitchRepo?: () => void;
   onOpenCache?: () => void;
+  /** The guided setup, which closes the Menu. */
   onGuidedSetup?: () => void;
+  /** Each provider's settings: its rows read and change them. */
   providerSettings?: Accessor<RepoSettings | undefined>;
   dashboardConfig?: Accessor<DashboardSettings | undefined>;
   onDashboardConfigChange?: (cfg: DashboardSettings) => void;
@@ -68,6 +79,10 @@ export interface MenuItemsOptions {
   onRepoDisplayConfigChange?: (cfg: { group?: string; appName?: string }) => void;
 }
 
+/**
+ * A preference's Menu row, from its definition: the guided setup draws the same. It changes at once, and is written to
+ * the settings file (`persist`).
+ */
 export function preferenceItem(
   definition: PreferenceDefinition,
   store: PreferenceStore,
@@ -105,6 +120,7 @@ export interface MenuItemsResult {
   activeItems: Accessor<SettingItem[]>;
   selectedItemIndex: Accessor<number | undefined>;
   branchTrackWidths: Accessor<{ addColWidth: number; delColWidth: number }>;
+  /** Overflow chars for the currently-selected copyable item (for banner scroll). */
   bannerOverflow: Accessor<number>;
   moveCursor: (delta: number) => void;
   selectItem: (itemIndex: number) => boolean;
@@ -124,7 +140,13 @@ const FOOTER_VERBS: Partial<Record<SettingItem["kind"], string>> = {
   requirement: "check again",
 };
 
+/**
+ * Owns all data, logic, and cursor state for the MenuDialog.
+ * The dialog keeps tab state, scroll refs and token editing; rows render from menu-rows.tsx and provider rows
+ * come from each provider's module (providers/<provider>/menu-items.ts).
+ */
 export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
+  /** The browser and the environment, through the app's system port. */
   const system = useSystem();
   const [tokenAnswers, setTokenAnswers] = createSignal(0);
   onCleanup(system.tokens.subscribe(() => setTokenAnswers(c => c + 1)));
@@ -140,14 +162,22 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     ran: tracked(system.tokens.ran),
     check: settings => void system.tokens.get(settings),
   };
+  /** The tracked paths, for what the repository's projects need. */
   const git = useGit();
+  /** Each provider's adapters, which check the tools it needs. */
   const providers = useProviderSet();
+  /** Where the settings are kept: the menu reads and writes them there. */
   const savedSettings = useSettings();
   const { state, actions } = useAppState();
+  /** Each provider's module: its rows in the Providers tab. */
   const providerModules = useProviderModules();
   const [repoDisplayConfig, setRepoDisplayConfig] = createSignal(savedSettings.display(state.repoPath()));
   createEffect(() => setRepoDisplayConfig(savedSettings.display(state.repoPath())));
 
+  /**
+   * Persist all current settings to the config file immediately.
+   * Called after every individual setting change so no manual "Save" is needed.
+   */
   const persistFullConfig = (overrides?: Partial<CodepulseConfig>) => {
     savedSettings.write(
       {
@@ -170,6 +200,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     }
   };
 
+  /** Menu → Repository → Preferences, where the app keeps them: each changes at once. */
   const preferenceStore = livePreferenceStore({
     themeName: opts.themeName,
     setTheme: opts.setTheme,
@@ -190,6 +221,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     tooltipDelay: () => opts.tooltipDelay?.() ?? DEFAULT_TOOLTIP_DELAY_MS,
     setTooltipDelay: ms => opts.onTooltipDelayChange?.(ms),
   });
+  /** The themes, and the views turned on, by name: Start in offers those. */
   const preferenceChoices = (): PreferenceChoices => ({
     themes: Object.entries(opts.themes).map(([id, theme]) => ({ id, name: theme.name })),
     startViews: state.providers
@@ -280,11 +312,13 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       opts.onClose();
     },
   });
+  /** Pre-built map from branch name → graph color index (O(1) lookup). */
   const branchColorMap = createMemo(() => {
     const map = new Map<string, number>();
     for (const r of state.graphRows()) if (r.branchName && !map.has(r.branchName)) map.set(r.branchName, r.nodeColor);
     return map;
   });
+  /** Look up the graph color index for a branch name (falls back to 0). */
   const branchColorIndex = (name: string) => branchColorMap().get(name) ?? 0;
 
   const branchItems = createMemo<SettingItem[]>(() => {
@@ -345,6 +379,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     return result;
   });
 
+  /** Max column widths for ahead/behind counts across all visible branch items. */
   const branchTrackWidths = createMemo(() => {
     let addColWidth = 0;
     let delColWidth = 0;
@@ -404,6 +439,10 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     void readTrackedFiles().then(setTrackedFiles);
   });
 
+  /**
+   * What the providers that are on need for the paths read, one of each tool. A provider that is off needs none. The
+   * checks' results don't change it: they only decide which rows show.
+   */
   const needs = createMemo<Requirement[]>(() => {
     const repoSettings = opts.providerSettings?.();
     const files = trackedFiles();
@@ -430,6 +469,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       next.delete(id);
       return next;
     });
+  /** Each tool's latest check: an older one that ends after it is dropped. */
   const checkRuns = new Map<string, number>();
   const runCheck = (need: Requirement) => {
     const run = (checkRuns.get(need.id) ?? 0) + 1;
@@ -449,6 +489,10 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       for (const need of list) if (!checkRuns.has(need.id)) runCheck(need);
     }),
   );
+  /**
+   * Enter on a requirement: the tool checked anew (just installed), with the tracked paths read anew (a wrapper just
+   * committed). Tools the new paths need come with their own checks.
+   */
   const checkAgain = (id: string) => {
     setChecking(prev => new Set(prev).add(id));
     void readTrackedFiles().then(files => {
@@ -459,6 +503,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     });
   };
 
+  /** A requirement as a menu row, the same row as its checks come in; its text as the tool is needed now. */
   const requirementRows = new Map<string, Extract<SettingItem, { kind: "requirement" }>>();
   const requirementRow = (need: Requirement): SettingItem => {
     const row = requirementRows.get(need.id) ?? {
@@ -475,6 +520,11 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     return row;
   };
 
+  /**
+   * What the providers need on this machine, last on the Providers tab. Of tools that do the same job (pnpm and npm),
+   * one found is enough: the others missing aren't listed. With none needed there is no section. Git isn't here:
+   * codepulse doesn't start without it.
+   */
   const requirementItems = createMemo<SettingItem[]>(() => {
     const list = needs();
     const checks = toolChecks();
@@ -498,6 +548,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const currentCursor = () => cursors[opts.activeTab()][0]();
   const rowKey = (item: SettingItem) =>
     `${item.kind}:${"label" in item ? item.label : "name" in item ? item.name : ""}`;
+  /** Each tab's row the cursor is on, as found again after the rows change. */
   const cursorRows: Partial<Record<MenuTab, { key: string; occurrence: number }>> = {};
   const selectableIndices = (): number[] =>
     activeItems()
@@ -516,6 +567,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     const key = rowKey(item);
     cursorRows[tab] = { key, occurrence: items.slice(0, index).filter(other => rowKey(other) === key).length };
   };
+  /** Moves the cursor; `note: false` keeps the row it keeps to (a clamp while that row is gone for now). */
   const setCurrentCursor = (v: number | ((prev: number) => number), note = true) => {
     cursors[opts.activeTab()][1](v);
     if (note) noteCursorRow();

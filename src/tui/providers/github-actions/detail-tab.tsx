@@ -18,12 +18,24 @@ import { annotationNotes } from "./annotations";
 
 export interface ActionsDetailTabProps extends DetailTabNavProps {
   sha: string;
+  /** Get all CI data for the commit (run list). */
   getCommitData: (sha: string) => GitHubCommitData | null;
+  /**
+   * Fetch full job details (with steps) for a run on demand.
+   * Called when the user expands a run entry. Checks cache first.
+   */
   fetchJobsForRun: (run: GitHubWorkflowRun, signal?: AbortSignal) => Promise<GitHubJobFetchResult>;
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
+  /**
+   * When set, the provider is enabled but not yet available (e.g. missing
+   * token or no GitHub remote).  The tab shows setup guidance instead of
+   * run data.  The string is the human-readable reason from providerStatus.
+   */
   unavailableReason?: string | null;
   loading?: boolean;
+  /** Called when Enter is pressed on a job (or an annotation, with its message to search) — opens the log dialog. */
   onOpenJobLog?: (job: GitHubJob, run: GitHubWorkflowRun, jobs?: GitHubJob[], search?: string) => void;
+  /** The run the tab is shown for (the dashboard's event), and its mark's color. */
   targetRunId?: string;
   targetColor?: string;
 }
@@ -35,6 +47,7 @@ const mapStep = (step: GitHubStep, idx: number): ProviderTreeStep => ({
   conclusion: step.conclusion,
 });
 
+/** GitHub's job page hangs off its run's page, here and on GitHub Enterprise. */
 const mapJob = (job: GitHubJob, runUrl: string | undefined): ProviderTreeJob<GitHubJob> => ({
   id: String(job.id),
   name: job.name,

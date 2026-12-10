@@ -11,6 +11,10 @@ export function getStandardDialogFrame(dimensions: Readonly<{ width: number; hei
   };
 }
 
+/**
+ * Full-screen semi-transparent overlay that centers or top-aligns children.
+ * Shared by all dialog components.
+ */
 export function DialogOverlay(
   props: Readonly<{ children: JSX.Element; align?: "center" | "top"; topOffset?: number; visible?: boolean }>,
 ) {
@@ -32,6 +36,14 @@ export function DialogOverlay(
   );
 }
 
+/**
+ * Shared title bar for dialogs: title on the left, "esc close" hint on the right,
+ * followed by a 1-row spacer.
+ *
+ * When `title` is a string it renders as bold text (backward-compatible).
+ * When `title` is JSX the caller controls styling (used by the diff dialog
+ * for per-segment colors).
+ */
 export function DialogTitleBar(props: Readonly<{ title: string | JSX.Element; onClose?: () => void }>) {
   const t = useT();
   const [hovered, setHovered] = createSignal(false);
@@ -78,6 +90,7 @@ export interface DialogTitleSegment {
   emphasis?: boolean;
 }
 
+/** Shared segmented title: context first, primary identity bold. */
 export function DialogTitle(props: Readonly<{ segments: DialogTitleSegment[] }>) {
   const segments = () => props.segments.filter(segment => segment.text.length > 0);
   return (
@@ -149,6 +162,11 @@ export function DialogTabs<T extends string>(
   );
 }
 
+/**
+ * Shared footer for dialogs: right-aligned keybind hints after one empty row, like the one under the title bar.
+ * The dialog's paddingY leaves one row below the hints, as it does above the title.
+ * Wrap keybind hint pairs (key + description `<text>` elements) as children.
+ */
 export function DialogFooter(props: Readonly<{ children: JSX.Element; left?: JSX.Element }>) {
   return (
     <>

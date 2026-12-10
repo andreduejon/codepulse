@@ -27,27 +27,36 @@ export function useDashboardController(opts: {
   state: AppState;
   actions: AppActions;
   repoPath: Accessor<string>;
+  /** Reads an app's Dashboard events (the root gives the app's Git and the provider caches). */
   loadEvents: (app: string, options: ReadOptions) => Promise<DashboardEvent[]>;
   onCacheWrite: (listener: (repoPath: string) => void) => () => void;
+  /** Opens an event's page in the browser. */
   openUrl: (url: string | undefined) => void;
   settings: RepoSettings;
   providers: ProviderHost;
+  /** Each provider's terminal module: its colors and its events' legend. */
   modules: readonly AnyProviderModule[];
   dialogs: Pick<DialogHost, "dialog" | "setDialog" | "openDiff">;
   layoutMode: Accessor<LayoutMode>;
+  /** The graph's details: "Show in provider" opens them on the event's commit. */
   graphNavRef: DetailNavRef;
   detailMemory: ReturnType<typeof createDetailMemory>;
   theme: Accessor<Theme>;
+  /** Opens another repository (an event of another app). */
   switchTo: (path: string) => void;
   setGitNotice: (message: UIMessage | null) => void;
+  /** Closes the search bar and path input as the view changes: on the Dashboard, the search bar filters its events. */
   closeSearch: () => void;
 }) {
   const { state, actions, layoutMode, providers } = opts;
   const { dialog, setDialog } = opts.dialogs;
+  /** The Dashboard's own details: cursor, tab and focus, apart from the graph's. */
   const detail = state.detailFor("dashboard");
   const setDetail = actions.detailFor("dashboard");
+  /** The Dashboard's own rows to activate and scroll to: the graph's details never call into them, nor these into it. */
   const detailNavRef = createDetailNavRef();
 
+  /** The open repository: another app of its group is a click on its badge away. */
   const dashboardApp = createMemo(
     (): DashboardApp => ({
       path: opts.repoPath(),
@@ -55,7 +64,9 @@ export function useDashboardController(opts: {
     }),
   );
   const dashboardShown = () => state.activeProviderView() === "dashboard";
+  /** What the open app's providers hold now, as dashboard events: a running build is only here, not in a cache. */
   const heldDashboardEvents = createMemo(() => (dashboardShown() ? providers.heldEvents(opts.repoPath()) : []));
+  /** The providers turned on: the dashboard leaves out a turned-off one's cached events. */
   const dashboardSources = createMemo(() => {
     state.providers.getVersion();
     return new Set(state.providers.getEnabledViews().filter((v): v is EventSource => v !== "dashboard"));
@@ -91,6 +102,10 @@ export function useDashboardController(opts: {
     entry?: string;
   } | null>(null);
 
+  /**
+   * The event's commit in its provider's view, with that provider's details open on it, on the event's own tab: the one
+   * it names, else its provider's first (also when the graph was left on that commit with another tab open).
+   */
   const showInGraph = (event: DashboardEvent) => {
     if (event.app !== opts.repoPath()) opts.switchTo(event.app);
     const tab = event.tab ?? state.providers.set.detailTab(event.source)?.id;
@@ -129,6 +144,7 @@ export function useDashboardController(opts: {
     untrack(() => openGraphDetails({ state, actions, layoutMode, setDialog, detailNavRef: opts.graphNavRef }));
   });
 
+  /** The selected event's tabs: its provider's own (Snyk's two), then Info, its commit as the graph shows it. */
   const dashboardTabsFor = (event: DashboardEvent | null): DashboardDetailTab[] => {
     if (!event) return [];
     const own = state.providers.set.tabsOf(event.source).flatMap(tab => {
@@ -137,15 +153,18 @@ export function useDashboardController(opts: {
     });
     return [...own, { id: "info", label: "Info" }];
   };
+  /** The tab an event opens on: the one it names (an OpenShift warning: Events), else its provider's first. */
   const firstTabOf = (event: DashboardEvent | null): DetailTab | null => {
     const tabs = dashboardTabsFor(event);
     return tabs.find(tab => tab.id === event?.tab)?.id ?? tabs[0]?.id ?? null;
   };
+  /** The tab shown: the one chosen for this event's provider, else the one it opens on. */
   const dashboardActiveTab = (): DetailTab | null => {
     const tabs = dashboardTabsFor(dashboard.selected());
     const chosen = detail.detailActiveTab();
     return tabs.some(tab => tab.id === chosen) ? chosen : firstTabOf(dashboard.selected());
   };
+  /** The provider tab takes the keyboard (→ beside the events, the compact dialog). */
   const focusDashboardTab = (tab: DetailTab | null = dashboardActiveTab()) => {
     if (!tab) return false;
     batch(() => {
@@ -173,6 +192,7 @@ export function useDashboardController(opts: {
     });
   });
 
+  /** A click on an event's branch badge: its Info (the commit and its branches), beside the events or in the dialog. */
   const openSelectedInfo = () => {
     const event = dashboard.selected();
     if (!event) return;
@@ -182,12 +202,14 @@ export function useDashboardController(opts: {
   };
 
   const [dismissedNotices, setDismissedNotices] = createSignal<ReadonlySet<string>>(new Set());
+  /** The provider's notice under its tab, as in its view (the namespaces whose events it lacks). */
   const dashboardNotice = () => {
     const event = dashboard.selected();
     const tab = dashboardActiveTab();
     const notice = event && tab && tab !== "info" ? providers.tabNotice(event.source, event.sha, tab) : null;
     return notice && !dismissedNotices().has(notice.key) ? notice : null;
   };
+  /** `✕`, or `:clear` while the Dashboard shows. */
   const dismissDashboardNotice = () => {
     const notice = dashboardShown() ? dashboardNotice() : null;
     if (notice) setDismissedNotices(keys => new Set([...keys, notice.key]));
@@ -200,6 +222,10 @@ export function useDashboardController(opts: {
       return !!scrollbox && !!row && scrollElementIntoView(scrollbox, row, 1);
     });
 
+  /**
+   * The event's commit as the graph's Info tab shows it (refs, hash, author, date, subject, body, children, parents),
+   * while the graph holds it; one older than the graph's pages shows what Git reads.
+   */
   const DashboardInfoTab = (infoProps: { event: DashboardEvent; info: Accessor<CommitInfo | null> }) => {
     const row = () => state.graphRows().find(gr => gr.commit.hash === infoProps.event.sha) ?? null;
     return (
@@ -220,6 +246,7 @@ export function useDashboardController(opts: {
     );
   };
 
+  /** The provider tab in the dashboard's details (both layouts): the same tab as in that provider's view. */
   const dashboardTabProps = () => ({
     tabs: () => dashboardTabsFor(dashboard.selected()),
     activeTab: dashboardActiveTab,
@@ -256,10 +283,12 @@ export function useDashboardController(opts: {
       ),
   });
 
+  /** The dashboard's `r` (and its footer hint): what is cached at once, then every provider fetched again. */
   const refreshDashboard = () => {
     void dashboard.reload();
     void providers.refreshActive();
   };
+  /** Keys while the provider tab has the keyboard, as in the graph's details. */
   const handleDashboardTabKey = (event: KeyEvent) =>
     handleDetailKey(event, {
       state,
@@ -270,6 +299,7 @@ export function useDashboardController(opts: {
       detailNavRef,
       tabs: () => dashboardTabsFor(dashboard.selected()).map(tab => tab.id),
     });
+  /** Enter: beside the side panel, the event in the graph; without it, its details first, like the graph's. */
   const activateDashboard = () => {
     const event = dashboard.activate();
     if (!event) return;
@@ -288,7 +318,9 @@ export function useDashboardController(opts: {
     const url = dashboard.selected()?.url;
     if (url) opts.openUrl(url);
   };
+  /** The tab's row has its own page (a job, a resource): `o` opens it there rather than the event's. */
   const dashboardRowOpens = () => detail.detailFocused() && detail.detailCursorShortcut()?.key === "o";
+  /** The compact dialog's `o open` hint, clicked: what `o` does there. */
   const openFromDashboardDialog = () => {
     if (!dashboardRowOpens()) return openSelectedEvent();
     const key = parseKeypress("o");

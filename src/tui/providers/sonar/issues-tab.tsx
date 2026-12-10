@@ -30,7 +30,9 @@ export interface SonarIssuesTabProps extends DetailTabNavProps {
   getCommitData: (sha: string) => SonarCommitData | null;
   fetchIssues: SonarService["fetchIssues"];
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
+  /** The server, for a project's issues page. */
   server: () => string;
+  /** How many projects are configured: with several, an analysis names its project before its branch. */
   projectCount?: () => number;
   unavailableReason?: string | null;
   loading?: boolean;
@@ -41,9 +43,13 @@ const RELOAD = "reload";
 const COPY = "copyJson";
 const GROUP_BY = "groupBy";
 const FILTER = "filter";
+/** An analysis whose issues aren't known yet, with nothing reading them (Sonar not asked yet, or unreachable). */
 const UNKNOWN_NOTE = "Its issues aren't read yet. Reload commit reads them.";
+/** The same while Sonar can't be asked (the reason shows above the tabs). */
 const UNKNOWN_UNAVAILABLE = "Its issues aren't read yet.";
+/** The columns a wrapped message takes when the panel's width isn't known. */
 const DEFAULT_WIDTH = 56;
+/** A group without issues (none read, none beyond): muted, and no cursor stop. */
 const isEmptyGroup = (line: IssueLine) => line.kind === "group" && line.count === 0 && !line.of;
 
 export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
@@ -56,6 +62,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
   const [states, setStates] = createSignal<ReadonlyMap<string, IssuesState>>(new Map());
   let controller = new AbortController();
   onCleanup(() => controller.abort());
+  /** An analysis's issues asked for, kept only if the tab still shows the commit it was asked for. */
   const ask = (analysis: SonarAnalysis, force = false) => {
     const { signal } = controller;
     const sha = untrack(() => props.sha);
@@ -100,6 +107,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     sha: null,
     query: "",
   };
+  /** The states of the analyses shown: one replaced since (the commit analysed again) counts no more. */
   const shownStates = () => analyses().flatMap(a => states().get(a.key) ?? []);
   const hasIssues = () => shownStates().some(s => s.kind === "issues");
   const base = () => (reloadEnabled() ? 1 : 0);
@@ -134,6 +142,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       toggled(),
     ),
   );
+  /** The cursor's stops: Reload, then Copy, Group by and the filter once there are issues, then the tree's rows. */
   const keys = createMemo(() => [
     ...(reloadEnabled() ? [RELOAD] : []),
     ...(hasIssues() ? [COPY, GROUP_BY, FILTER] : []),
@@ -203,6 +212,10 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       {value}
     </text>
   );
+  /**
+   * The filter row's count: the issues read (of how many Sonar has, when it has more than are read), and with a filter
+   * how many of those it keeps.
+   */
   const shownTotal = () => {
     const read = shownStates().flatMap(s => (s.kind === "issues" ? [s.issues] : []));
     const listed = read.reduce((sum, i) => sum + i.issues.length, 0);
@@ -212,6 +225,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     return filter.query().trim() ? `${kept}/${of}` : of;
   };
 
+  /** A row's label, its color and what stands on its right, by what it is. */
   const parts = (line: IssueLine, key: string) => {
     switch (line.kind) {
       case "project":

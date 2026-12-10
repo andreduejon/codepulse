@@ -35,12 +35,14 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
   const r = (): GraphRow => row()!;
 
   const commitMap = createMemo(() => new Map<string, Commit>(state.graphRows().map(gr => [gr.commit.hash, gr.commit])));
+  /** Get the first tag name for a commit hash, or null if none */
   const getTagForHash = (hash: string): string | null =>
     commitMap()
       .get(hash)
       ?.refs.find(ref => ref.type === "tag")?.name ?? null;
 
   const panelUsableWidth = () => detailUsableWidth(props.contentWidth, dimensions().width);
+  /** Open sections, folders and tab views, kept by the app (or by this view when it runs alone, as in tests). */
   const memory = props.memory ?? createDetailMemory();
   const commitHash = () => commit()?.hash ?? "";
   const [childrenExpanded, setChildrenExpanded] = createRememberedSignal(
@@ -51,6 +53,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
   );
   const [parentsExpanded, setParentsExpanded] = createRememberedSignal(memory, "info.parents", commitHash, () => true);
 
+  /** Children excluding the synthetic uncommitted node (shown in graph, not in detail). */
   const filteredChildren = createMemo(() => {
     const gr = row();
     if (!gr) return [];
@@ -67,6 +70,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
   const isUncommitted = () => isUncommittedHash(commit()?.hash ?? "");
   const { copiedId: copiedField, copyToClipboard } = useClipboard<CopyableField>();
 
+  /** Get the text to copy for a given copyable field. */
   const getCopyableText = (field: CopyableField): string => {
     const c = commit();
     if (!c) return "";
@@ -113,6 +117,8 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
     onOpenDiff: props.onOpenDiff,
   });
 
+  /** Compute the visible width and text for the currently-cursored item.
+   *  Returns null if the item doesn't need scrolling (section-header or text fits). */
   const cursoredTextInfo = createMemo((): { text: string; visibleWidth: number } | null => {
     if (!state.detailFocused()) return null;
     const item = interactiveItems()[state.detailCursorIndex()];
@@ -335,6 +341,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
                   const itemIdx = () => findItemIndex("stash-entry", stash.hash);
                   const label = () => stash.refs[0]?.name ?? "stash";
                   const stashFw = () => stashState.getStashFileWidths(stash.hash);
+                  /** Pre-compute per-file row display data for StashEntry */
                   const fileRowsData = (): StashFileRowData[] =>
                     stashState.getStashFileTreeRows(stash.hash).map((treeRow, fi) => {
                       const fileItemIdx = findItemIndex(treeRow.isDir ? "stash-dir" : "stash-file", stash.hash, fi);

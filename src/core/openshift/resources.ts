@@ -176,6 +176,7 @@ const PROBLEM_CONDITIONS: Record<string, string> = {
   Degraded: "True",
 };
 
+/** `OOMKilled · exit 137`, `Error · exit 1`: how a container run ended. */
 const endedText = (terminated: AnyObj) =>
   `${str(terminated.reason) ?? "Error"}${typeof terminated.exitCode === "number" ? ` · exit ${terminated.exitCode}` : ""}`;
 
