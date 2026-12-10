@@ -146,7 +146,9 @@ export function useDataLoader({
             const read =
               kind === "worktree" ? await service.refreshWorkTree() : await loadData(undefined, stickyHash, true, true);
             if (disposed || repoPath() !== path) return;
-            // A failed read (Git busy, the working tree unreadable) is read again next time.
+            // A failed read (Git busy, the working tree unreadable) is read again next time. A working-tree read that
+            // fell back to a full one (nothing shown yet, a load running) still counts as a working-tree read: the
+            // safety net isn't put off, so one extra full read may follow. Harmless, and simpler than telling them apart.
             if (read) gate.read(before, await fingerprint(), kind);
             else gate.reset();
           } finally {

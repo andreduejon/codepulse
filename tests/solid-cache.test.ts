@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createSolidTransformPlugin } from "@opentui/solid/bun-plugin";
-import { matchesOpenTui } from "./solid-cache";
+import { matchesOpenTui } from "../scripts/solid-cache";
 
 test("the cache stands in for exactly the handlers OpenTUI's Solid plugin registers", () => {
   const found = matchesOpenTui(createSolidTransformPlugin().setup as (build: never) => void);

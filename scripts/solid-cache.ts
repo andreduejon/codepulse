@@ -141,7 +141,7 @@ function openTuiTransform(): Promise<Handler> {
     const found = matchesOpenTui(createSolidTransformPlugin().setup as (build: never) => void);
     if ("differs" in found)
       throw new Error(
-        `OpenTUI's Solid plugin registers other handlers than tests/solid-cache.ts stands in for (${found.differs}): update it to match.`,
+        `OpenTUI's Solid plugin registers other handlers than scripts/solid-cache.ts stands in for (${found.differs}): update it to match.`,
       );
     return found.handler;
   });

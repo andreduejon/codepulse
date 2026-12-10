@@ -114,7 +114,7 @@ fails now and then, often only at the release. It waits for what it expects, wit
 - `bun run test` runs the files four at a time, each in a process of its own (`--parallel=4`), and the demo's plays
   three at a time (`test.concurrent`, `--max-concurrency=3`). A test never relies on another file having run before
   it, and no test file imports another (its tests would run again). The Solid transform is kept on disk
-  (`tests/solid-cache.ts`), so each process doesn't transform the app again.
+  (`scripts/solid-cache.ts`), so each process doesn't transform the app again.
 - Before a release's pull requests the flake hunt runs the suite five times on Windows ARM64 on its feature branch
   (`.github/workflows/flake-hunt.yml`, [docs/RELEASING.md](docs/RELEASING.md)); a test it lists is fixed there, not
   re-run.
