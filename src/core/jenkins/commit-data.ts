@@ -17,6 +17,7 @@ export function buildJenkinsCommitDataMap(runs: JenkinsRun[], resolved: boolean)
 
 export function buildJenkinsGraphBadges(runs: JenkinsRun[]): Map<string, GraphBadge> {
   const map = new Map<string, GraphBadge>();
+  const underwayStatus = new Map<string, "running" | "queued">();
   for (const run of runs) {
     const badge = map.get(run.headSha) ?? {
       sha: run.headSha,
@@ -38,9 +39,16 @@ export function buildJenkinsGraphBadges(runs: JenkinsRun[]): Map<string, GraphBa
       badge.latestRunAt = run.updatedAt;
       badge.latestStatus = own === "pass" || own === "fail" || own === "running" || own === "queued" ? own : "unknown";
     }
+    // A build underway outweighs the latest: running while any runs, else queued while any waits.
+    if (own === "running" || (own === "queued" && underwayStatus.get(run.headSha) !== "running"))
+      underwayStatus.set(run.headSha, own);
     badge.badge =
       badge.failCount > 0 ? "fail" : badge.runningCount > 0 ? "running" : badge.passCount > 0 ? "pass" : "unknown";
     map.set(run.headSha, badge);
+  }
+  for (const [sha, status] of underwayStatus) {
+    const badge = map.get(sha);
+    if (badge) badge.latestStatus = status;
   }
   return map;
 }
