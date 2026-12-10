@@ -12,10 +12,11 @@ import type { DashboardState } from "../dashboard/use-dashboard";
 import { useT } from "../hooks/use-t";
 import { providerColors } from "../providers/colors";
 import { commandBarPlaceholder, commitCountText, filterBadgeLabel, realCommitCount } from "../utils/command-bar-utils";
-import { fitProjectWindow, groupMembersForRepo, isSameRepo, repoDisplayName } from "../utils/group-repos";
+import { groupMembersForRepo, isSameRepo, repoDisplayName } from "../utils/group-repos";
 import { cellWidth } from "../utils/terminal-text";
 import { uiName } from "../utils/ui-name";
 import Badge from "./badge";
+import { commandBarLayout } from "./command-bar-layout";
 import { useBadgeTip, useHintTip } from "./hover-tip";
 import MarkButton from "./mark-button";
 
@@ -133,112 +134,34 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     const total = dashboard.totalCount();
     return `${shown === total ? total : `${shown} / ${total}`} ${total === 1 ? "event" : "events"}`;
   };
-  /** The Dashboard's filter badge in full: `filter`, or `filter · github fail` (cut) while it filters. */
-  const fullFilterLabel = () => filterBadgeLabel("filter", props.dashboard?.filter() ?? "").trim();
-  /** The filter badge as shown: only `filter` where its term would take the current project's room (its tooltip has it). */
-  const dashboardFilterLabel = () => (filterShort() ? "filter" : fullFilterLabel());
-  // Each label, its padding and the gap after it.
-  const badgesWidth = (labels: readonly string[]) => labels.reduce((w, l) => w + l.length + 3, -1);
-
-  const wide = createMemo(() => {
-    const providersWidth = badgesWidth(enabledProviders().map(providerDisplayName));
-    const modesWidth = dashboardShown()
-      ? badgesWidth([...DASHBOARD_MODES])
-      : 22 +
-        filterBadgeLabel("search", state.searchQuery()).length +
-        filterBadgeLabel("path", state.pathFilter()).length;
-    return contentWidth() >= Math.max(120, providersWidth + modesWidth + 4);
-  });
-  /** The dashboard's provider badges: each name + 2, a column between them. */
-  const sourceBadgesWidth = () => Math.max(0, badgesWidth(eventSources().map(providerDisplayName)));
-  /** The modes' badges (the Git view's or the dashboard's), one column between them. */
-  const modesWidth = () => {
-    const labels = dashboardShown()
-      ? DASHBOARD_MODES.map(mode => ` ${mode} `)
-      : [
-          " normal ",
-          filterBadgeLabel("search", state.searchQuery()),
-          filterBadgeLabel("path", state.pathFilter()),
-          " ancestry ",
-        ];
-    return labels.reduce((w, l) => w + cellWidth(l), Math.max(0, labels.length - 1));
-  };
-  /** The room right of the modes, in the narrow layout where they have a row of their own. */
-  const besideModes = () => contentWidth() - modesWidth() - 2;
-  /** The count's badge: the commits, or the dashboard's events. */
-  const countWidth = () => (dashboardShown() ? eventCountText().length : countText().length) + 2;
-  /** The Dashboard's filter badge before the count, and the column between them. */
-  const filterWidth = () => (dashboardShown() ? cellWidth(dashboardFilterLabel()) + 3 : 0);
-  /** The same, with its term: what it would take whole. */
-  const fullFilterWidth = () => (dashboardShown() ? cellWidth(fullFilterLabel()) + 3 : 0);
-  /**
-   * In the narrow layout, the count goes up beside the modes (the Dashboard's providers), right-aligned, when it fits
-   * there: it counts what those filters show, and stays in one place between Git and the Dashboard. Its row is left to
-   * where you are, the projects and the branch badges.
-   */
-  const countBesideModes = () => !wide() && besideModes() >= countWidth();
-  /** The Dashboard's filter goes up with the count when both fit there; else it stays before the provider badges' end. */
-  const filterBesideModes = () =>
-    dashboardShown() && countBesideModes() && besideModes() >= countWidth() + fullFilterWidth();
-
-  /** The current project's badge, and room for a hidden count either side (`◂1`, `2▸`). */
-  const currentProjectRoom = () => {
-    const current = projectBadges().find(repo => isSameRepo(repo.path, props.currentRepo));
-    return (current ? cellWidth(repoDisplayName(current)) + 2 : 0) + 10;
-  };
-  /**
-   * On the project row, the filter's term gives way first: where with it whole the projects would have less room than
-   * the current one's name, or fewer of them would show than beside `filter` alone, the badge reads `filter` (the term
-   * in its tooltip, and in the bar while it is typed).
-   */
-  const filterShort = () => {
-    if (!dashboardShown() || filterBesideModes() || !props.dashboard?.filter()) return false;
-    const count = countBesideModes() ? 0 : countWidth() + 1;
-    const roomBeside = (filter: number) => contentWidth() - (sourceBadgesWidth() + count + filter) - 2;
-    if (roomBeside(fullFilterWidth()) < currentProjectRoom()) return true;
+  /** Where the bar puts what it shows, from the widths alone (command-bar-layout.ts). */
+  const layout = createMemo(() => {
     const members = projectBadges();
-    const current = Math.max(
-      0,
-      members.findIndex(repo => isSameRepo(repo.path, props.currentRepo)),
-    );
-    const shown = (filter: number) =>
-      fitProjectWindow(members.map(repoDisplayName), current, roomBeside(filter), null, cellWidth).size;
-    return shown(fullFilterWidth()) < shown("filter".length + 3);
-  };
-
-  /** What the project row's right side takes: the branch badges and the commit count, or the provider badges and the event count. */
-  const rightWidth = () => {
-    // The count, unless it went up beside the modes; each branch badge its name + 2, a column after it.
-    const count = countBesideModes() ? 0 : countWidth();
-    if (dashboardShown())
-      return sourceBadgesWidth() + (count === 0 ? 0 : count + 1) + (filterBesideModes() ? 0 : filterWidth());
-    const branches = viewingOtherBranch()
-      ? [viewingBranch() ?? "", checkedOutBranch()]
-      : checkedOutBranch() || viewingBranch()
-        ? [checkedOutBranch() || viewingBranch() || ""]
-        : [];
-    return Math.max(
-      0,
-      branches.reduce((w, name) => w + name.length + 3, count === 0 ? -1 : count),
-    );
-  };
-  /** What the branch badges and the count may take of the row: what they need, at most 45%. */
-  const rightBudget = () => Math.floor(contentWidth() * 0.45);
-  /**
-   * A branch badge's longest name: a long one shortens so the count beside it stays whole (each badge its name + 2,
-   * one column between them).
-   */
-  const branchMaxLength = () => {
-    const badges = viewingOtherBranch() ? 2 : 1;
-    const room = rightBudget() - (countBesideModes() ? 0 : countText().length + 2) - badges * 3;
-    return Math.max(8, Math.floor(room / badges));
-  };
-  /**
-   * The project row's room: the row less what the branch badges (and the count, when it is there) take, at most 45%;
-   * on the dashboard less all its provider badges take, so none is cut.
-   */
-  const projectRoom = () =>
-    contentWidth() - (dashboardShown() ? rightWidth() : Math.min(rightWidth(), rightBudget())) - 2;
+    const manual = projectWindow();
+    return commandBarLayout({
+      width: contentWidth(),
+      dashboard: dashboardShown(),
+      providers: enabledProviders().map(providerDisplayName),
+      sources: eventSources().map(providerDisplayName),
+      searchQuery: state.searchQuery(),
+      pathFilter: state.pathFilter(),
+      count: dashboardShown() ? eventCountText() : countText(),
+      commitCount: countText(),
+      filter: props.dashboard?.filter() ?? "",
+      checkedOutBranch: checkedOutBranch(),
+      viewingBranch: viewingBranch(),
+      projects: members.map(repoDisplayName),
+      current: members.findIndex(repo => isSameRepo(repo.path, props.currentRepo)),
+      manualStart: manual?.members === members && manual.currentRepo === props.currentRepo ? manual.start : null,
+    });
+  });
+  const wide = () => layout().wide;
+  const countBesideModes = () => layout().countBesideModes;
+  const filterBesideModes = () => layout().filterBesideModes;
+  const dashboardFilterLabel = () => layout().filterLabel;
+  const filterShort = () => layout().filterShort;
+  const branchMaxLength = () => layout().branchMaxLength;
+  const projectRoom = () => layout().projectRoom;
 
   /**
    * The projects shown: as many as fit beside the branch and the count, each whole, around the current one or where
@@ -246,19 +169,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
    */
   const visibleProjects = createMemo(() => {
     const members = projectBadges();
-    const currentIdx = Math.max(
-      0,
-      members.findIndex(repo => isSameRepo(repo.path, props.currentRepo)),
-    );
-    const manual = projectWindow();
-    const manualStart = manual?.members === members && manual.currentRepo === props.currentRepo ? manual.start : null;
-    const { start, size } = fitProjectWindow(
-      members.map(repoDisplayName),
-      currentIdx,
-      projectRoom(),
-      manualStart,
-      cellWidth,
-    );
+    const { start, size } = layout().window;
     return { leftHidden: start, repos: members.slice(start, start + size), rightHidden: members.length - start - size };
   });
 
