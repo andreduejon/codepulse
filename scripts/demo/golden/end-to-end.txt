@@ -25,8 +25,8 @@
     │ █ │                 3ad11a2  feat(i18n        │     ├─ ! src/payments/retry.ts:19  'delay' is assigned…                   ·······        ·······
     │ │ │                                           │     └─ ✗ Process completed with exit code 1.
     █─┼─┼─╮               fe7db4d  Merge pul        ├─ deploy                                                 –                 ·······        ·······
-    │ │ │ │                                         └─ ▸ attempt 1                                     2h ago ✗
-    │ │ │ █               9d1b361   PR #9  f                                                                                    ·······        ·······
+    │ │ │ │                                         ├─ Copy run as JSON
+    │ │ │ █               9d1b361   PR #9  f        └─ ▸ attempt 1                                     2h ago ✗                 ·······        ·······
     │ │ │ │
     │ │ │ █               cce93f9  feat(sear                                                                                    ·······        ·······
     │ │ │ │
@@ -63,11 +63,11 @@
     │                                               ├─ Build                                                  ✓
     █─╮                   1bb16fb  Merge pul        ├─ Unit tests                                             ✗                 ·······        ·······
     │ │                                             ├─ Publish image to the internal registry                 –
-    │ █                   0166f71  feat(i18n        └─ Tests                                                  ✗                 ·······        ·······
-    │ │                                                ├─ PaymentServiceTest › refundsTwice
-    │ █─╮                 5245790  Merge bra           ├─ RetryPolicyTest › givesUpAfterThreeRetriesWhenTheG…                   ·······        ·······
-    │ │ │                                              └─ CartTest › roundsDiscountsToCents
-    │ █ │                 484821c  feat(i18n                                                                                    ·······        ·······
+    │ █                   0166f71  feat(i18n        ├─ Tests                                                  ✗                 ·······        ·······
+    │ │                                             │  ├─ PaymentServiceTest › refundsTwice
+    │ █─╮                 5245790  Merge bra        │  ├─ RetryPolicyTest › givesUpAfterThreeRetriesWhenTheG…                   ·······        ·······
+    │ │ │                                           │  └─ CartTest › roundsDiscountsToCents
+    │ █ │                 484821c  feat(i18n        └─ Copy build as JSON                                                       ·······        ·······
     │ │ │
     │ █ │                 3ad11a2  feat(i18n                                                                                    ·······        ·······
     │ │ │

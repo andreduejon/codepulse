@@ -9,8 +9,10 @@ import { eventually, pause, settle, waitForFrame } from "../../../testing/wait";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import * as clipboard from "../../hooks/use-clipboard";
 import {
   ProviderRunTree,
+  type ProviderRunTreeProps,
   type ProviderTreeJob,
   type ProviderTreeNote,
   type ProviderTreeRun,
@@ -70,6 +72,7 @@ async function renderTree(
     targetColor?: string;
     targetOpenDelayMs?: number;
     skipSettle?: boolean;
+    copyRun?: ProviderRunTreeProps<null, null>["copyRun"];
   } = {},
 ) {
   const [runs, setRuns] = createSignal(options.runs ?? [run("in_progress", null, "2026-01-01T00:01:00Z")]);
@@ -109,6 +112,7 @@ async function renderTree(
                 targetRunId={options.targetRunId}
                 targetColor={options.targetColor}
                 targetOpenDelayMs={options.targetOpenDelayMs}
+                copyRun={options.copyRun}
               />
             </Show>
           </box>
@@ -633,5 +637,66 @@ test("a run's, job's or step's mark says its status under the mouse, in the tab 
     jenkins.setRuns([run("completed", "cancelled", "2026-01-01T00:02:00Z")]);
     await jenkins.settle();
     expect(await hoverMark(jenkins, "○")).toContain("│ aborted │");
+  });
+});
+
+test("an open run ends in its copy row: it reads what it needs, then copies the run with every attempt's jobs", async () => {
+  const [copied, setCopied] = createSignal<string | null>(null);
+  const copy = mock((_text: string, id: string) => setCopied(id));
+  const clipboardSpy = spyOn(clipboard, "useClipboard").mockImplementation((() => ({
+    copiedId: copied,
+    copyToClipboard: copy,
+  })) as unknown as typeof clipboard.useClipboard);
+  let finish!: (text: string) => void;
+  const json = mock(
+    (_run: ProviderTreeRun<null>, _jobs: ProviderTreeJob<null>[], _signal: AbortSignal) =>
+      new Promise<string>(resolve => {
+        finish = resolve;
+      }),
+  );
+  try {
+    await withSetup(await renderTree({ copyRun: { label: "Copy run as JSON", json } }), async t => {
+      const jobs = [attemptJob("j1", "test-first", 1, "failure"), attemptJob("j2", "test-again", 2, "success")];
+      t.setJobs(jobs);
+      t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
+      t.setCursor(1);
+      await t.settle();
+      t.navRef.activateCurrentItem();
+      await t.settle();
+      // After the latest attempt's jobs, before the earlier attempts.
+      expect(t.line("test-again")).toMatch(/├─ test-again/);
+      expect(t.line("Copy run as JSON")).toMatch(/├─ Copy run as JSON/);
+      expect(t.lineIndex("Copy run as JSON")).toBeLessThan(t.lineIndex("attempt 1"));
+      // Reload, the run, its job, then the copy row.
+      t.setCursor(3);
+      await t.settle();
+      t.navRef.activateCurrentItem();
+      await t.settle();
+      expect(t.line("Copy run as JSON")).toContain("fetching log…");
+      expect(json.mock.calls[0]?.[1].map(entry => entry.name)).toEqual(["test-first", "test-again"]);
+      // A second Enter while it reads starts nothing.
+      t.navRef.activateCurrentItem();
+      expect(json).toHaveBeenCalledTimes(1);
+      finish('{"run":7}');
+      await eventually(() => expect(copy).toHaveBeenCalledWith('{"run":7}', "copy:run-1"));
+      await t.settle();
+      expect(t.line("Copy run as JSON")).toContain("✓ copied");
+      expect(t.line("Copy run as JSON")).not.toContain("fetching log…");
+    });
+  } finally {
+    clipboardSpy.mockRestore();
+  }
+});
+
+test("without a copy row, a run's last job closes its tree", async () => {
+  await withSetup(await renderTree(), async t => {
+    t.setJobs([job("completed", "success", "completed")]);
+    t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
+    t.setCursor(1);
+    await t.settle();
+    t.navRef.activateCurrentItem();
+    await t.settle();
+    expect(t.line("build")).toMatch(/└─ build/);
+    expect(t.frame()).not.toContain("Copy run as JSON");
   });
 });

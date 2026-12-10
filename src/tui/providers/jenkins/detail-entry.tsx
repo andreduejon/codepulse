@@ -18,6 +18,8 @@ export interface JenkinsDetailSource extends ProviderDetailSource<JenkinsCommitD
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   /** A build in the log viewer at an entry: 0 is the full log, stage `i` is `i + 1`. */
   onOpenBuild?: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) => void;
+  /** A build's console, for `Copy build as JSON`. */
+  readConsole?: (run: JenkinsRun, signal?: AbortSignal) => Promise<string>;
   /** A failed test's error and stack in the log viewer, ←/→ to the other failed tests. */
   onOpenTestFailure?: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) => void;
 }
@@ -37,6 +39,7 @@ export const jenkinsDetail = detailEntry<JenkinsDetailSource>({
       memory={scopedMemory(props.context.memory, "jenkins")}
       onOpenBuild={props.source.onOpenBuild}
       onOpenTestFailure={props.source.onOpenTestFailure}
+      readConsole={props.source.readConsole}
       targetRunId={props.context.target}
       targetColor={props.context.targetColor}
     />

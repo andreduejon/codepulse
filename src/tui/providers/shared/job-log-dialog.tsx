@@ -7,6 +7,7 @@ import { LogViewer, type LogViewerNavigation } from "../../components/dialogs/lo
 import { useProviderSet, useSystem } from "../../context/ports";
 import { BUSY } from "../../utils/busy-text";
 import { stripTerminalControls } from "../../utils/terminal-text";
+import { stripTimestamp } from "./log-excerpt";
 
 type LogLineKind = "group" | "error" | "warning" | "normal" | "muted";
 type LogViewMode = "all" | "issues" | "errors" | "raw";
@@ -97,12 +98,6 @@ const VIEW_MODE_TITLE_LABEL: Record<LogViewMode, string> = {
   errors: "errors only",
   raw: "raw",
 };
-
-function stripTimestamp(line: string): string {
-  return stripTerminalControls(line)
-    .replace(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z\s?/, "")
-    .replace(/^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z\]\s?/, "");
-}
 
 /**
  * A Jenkins Pipeline block's opening, `[Pipeline] { (Unit tests)`: a heading with the block's name. A parallel branch

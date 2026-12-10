@@ -13,9 +13,9 @@
    OpenShift    dev                     ✓ sh     Reload commit                                                                                 bf08113  09:27
    GitHub       main                    ✓ De     total workflow runs                                          2                                3447db9  09:01
    Jenkins      main                    ✓ ma     ├─ ▾ Deploy preview #78                             just now ●                                3447db9  09:00
-   OpenShift    main                    ! Ba     │  └─ deploy                                                 ●                                64ddc8a  09:00
-   GitHub       docs/readme             ✓ PR     └─ ▸ CI #814                                        just now ●                                3447db9  09:00
-   OpenShift    main                    ! Un                                                                                                   64ddc8a  08:59
+   OpenShift    main                    ! Ba     │  ├─ deploy                                                 ●                                64ddc8a  09:00
+   GitHub       docs/readme             ✓ PR     │  └─ Copy run as JSON                                                                        3447db9  09:00
+   OpenShift    main                    ! Un     └─ ▸ CI #814                                        just now ●                                64ddc8a  08:59
    GitHub       main                    ✓ CI                                                                                                   3447db9  08:55
    Sonar        dev                     ✓ sh                                                                                                   e6209dd  08:50
    GitHub       dev                     ○ CI                                                                                                   e6209dd  08:44
@@ -107,12 +107,12 @@
     █─╯                   64ddc8a  feat(paym     total workflow runs                                          2     g enough …   ✗1            51m ago
     │                                            ├─ ▸ Deploy preview #78                             just now ●
     █                     917f7b3  perf(cart     └─ ▾ CI #814                                        just now ●                 ·······        ·······
-    │                                               └─ test                                                   ●
-    █─╮                   1bb16fb  Merge pul           ├─ Set up job                                          ✓                 ·······        ·······
-    │ │                                                ├─ Checkout                                            ✓
-    │ █                   0166f71   PR #23             ├─ Install dependencies                                ●                 ·······        ·······
-    │ │                                                └─ Run tests                                           ●
-    │ █─╮                 5245790  Merge bra                                                                                    ·······        ·······
+    │                                               ├─ test                                                   ●
+    █─╮                   1bb16fb  Merge pul        │  ├─ Set up job                                          ✓                 ·······        ·······
+    │ │                                             │  ├─ Checkout                                            ✓
+    │ █                   0166f71   PR #23          │  ├─ Install dependencies                                ●                 ·······        ·······
+    │ │                                             │  └─ Run tests                                           ●
+    │ █─╮                 5245790  Merge bra        └─ Copy run as JSON                                                         ·······        ·······
     │ │ │
     │ █ │                 484821c  feat(i18n                                                                                    ·······        ·······
     │ │ │

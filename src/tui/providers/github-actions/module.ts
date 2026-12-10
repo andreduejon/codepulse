@@ -26,6 +26,7 @@ export const githubModule = providerModule({
       get status() {
         return state.providerStatusFor(githubProvider.id);
       },
+      readJobLog: github.fetchJobLogForJob,
       onOpenJobLog: (job: GitHubJob, run: GitHubWorkflowRun, jobs?: GitHubJob[], search?: string) =>
         onOpenJobLog(githubJobLogTarget(github, job, run, jobs ?? [job], search)),
       pullRequestsAt: github.pullRequestsAt,

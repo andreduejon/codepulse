@@ -10,6 +10,7 @@ import type {
 import { BUSY } from "../../utils/busy-text";
 import { type DetailTabNavProps, useCommitReload } from "../shared/detail-tree";
 import { ProviderRunTree, type ProviderTreeJob, type ProviderTreeRun } from "../shared/provider-run-tree";
+import { jenkinsBuildJson, type ReadConsole } from "./run-json";
 import { jenkinsTestsJob } from "./tests";
 
 export interface JenkinsDetailTabProps extends DetailTabNavProps {
@@ -24,6 +25,8 @@ export interface JenkinsDetailTabProps extends DetailTabNavProps {
    * is the whole build (its summary, then the console), stage `i` is entry `i + 1`; ←/→ move between them.
    */
   onOpenBuild?: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) => void;
+  /** A build's console, read for `Copy build as JSON` (its failed stage's end). Without it a build has no copy row. */
+  readConsole?: ReadConsole;
   /** Enter on a failed test: its error and stack in the log viewer, ←/→ to the other failed tests. */
   onOpenTestFailure?: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) => void;
   /** The build the tab is shown for (the dashboard's event), and its mark's color. */
@@ -113,6 +116,18 @@ export function JenkinsDetailTab(props: Readonly<JenkinsDetailTabProps>) {
       // A finished build whose test report could not be read asks again on Reload.
       jobsFinal={jobs => jobs.every(job => job.raw.kind !== "log" || job.raw.pipeline.tests !== undefined)}
       noteAction="view failure"
+      copyRun={
+        props.readConsole
+          ? {
+              label: "Copy build as JSON",
+              json: (run, jobs, signal) => {
+                const row = jobs.find(job => job.raw.kind === "log")?.raw;
+                const pipeline = row?.kind === "log" ? row.pipeline : null;
+                return jenkinsBuildJson(run.raw, pipeline, props.readConsole as ReadConsole, signal);
+              },
+            }
+          : undefined
+      }
       noteMarks={false}
       summaryLabel="total builds"
       jobsLoadingText={BUSY.fetchingStages}

@@ -18,8 +18,8 @@
     │ │                  372  (pass) retry > rounds the first case [2.22ms]                                                                                                           'delay' is as…
     │ █                  373  (pass) retry > reads the first case (2) [2.19ms]                                                                                                      xit code 1.
     │ │                  374  (pass) retry > returns the second case [2.74ms]                                                                                                                        –
-    │ █─╮                375  (pass) retry > updates the second case (2) [3.57ms]                                                                                                             2h ago ✗
-    │ │ │                376  (pass) retry > ignores the second case (3) [3.46ms]
+    │ █─╮                375  (pass) retry > updates the second case (2) [3.57ms]
+    │ │ │                376  (pass) retry > ignores the second case (3) [3.46ms]                                                                                                             2h ago ✗
     │ █ │                377  (pass) retry > ignores the third case [2.84ms]
     │ │ │                378  (pass) retry > handles the third case (2) [1.68ms]
     │ █ │                379   36 |       .mockRejectedValueOnce(new DOMException("The operation timed out.", "TimeoutError"))
@@ -65,8 +65,8 @@
     │ │                  418  (fail) retry > charges once after a timeout [12.10ms]                                                                                                   'delay' is as…
     │ █                  419  (fail) gateway > gives up after three retries [30012.40ms]                                                                                            xit code 1.
     │ │                  452  Process completed with exit code 1.                                                                                                                                    –
-    │ █─╮                                                                                                                                                                                     2h ago ✗
-    │ │ │
+    │ █─╮
+    │ │ │                                                                                                                                                                                     2h ago ✗
     │ █ │
     │ │ │
     │ █ │
@@ -112,8 +112,8 @@
     │ │                  372  (pass) retry > rounds the first case [2.22ms]                                                                                                           'delay' is as…
     │ █                  373  (pass) retry > reads the first case (2) [2.19ms]                                                                                                      xit code 1.
     │ │                  374  (pass) retry > returns the second case [2.74ms]                                                                                                                        –
-    │ █─╮                375  (pass) retry > updates the second case (2) [3.57ms]                                                                                                             2h ago ✗
-    │ │ │                376  (pass) retry > ignores the second case (3) [3.46ms]
+    │ █─╮                375  (pass) retry > updates the second case (2) [3.57ms]
+    │ │ │                376  (pass) retry > ignores the second case (3) [3.46ms]                                                                                                             2h ago ✗
     │ █ │                377  (pass) retry > ignores the third case [2.84ms]
     │ │ │                378  (pass) retry > handles the third case (2) [1.68ms]
     │ █ │                379   36 |       .mockRejectedValueOnce(new DOMException("The operation timed out.", "TimeoutError"))
@@ -159,8 +159,8 @@
     │ │                                                                                                                                          │     ├─ ! src/payments/retry.ts:19  'delay' is as…
     │ █                         0166f71   PR #23  feat(i18n): add French                                    ·······        ·······               │     └─ ✗ Process completed with exit code 1.
     │ │                                                                                                                                          ├─ deploy                                           –
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              ·······        ·······               └─ ▸ attempt 1                               2h ago ✗
-    │ │ │
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              ·······        ·······               ├─ Copy run as JSON
+    │ │ │                                                                                                                                        └─ ▸ attempt 1                               2h ago ✗
     │ █ │                       484821c  feat(i18n): add German                                             ·······        ·······
     │ │ │
     │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                           ·······        ·······

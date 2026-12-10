@@ -53,9 +53,9 @@
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Reload commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
    GitHub       dev                     ● Deploy preview #78 queued                                                        bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
-   GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
-   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
-   Sonar        main                    ● shop running                                                                     917f7b3  09:29
+   GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  ├─ deploy                                           ●
+   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     │  └─ Copy run as JSON
+   Sonar        main                    ● shop running                                                                     917f7b3  09:29     └─ ▸ CI #814                                  just now ●
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ shop-api #44 passed in shop-dev                                                  bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -100,9 +100,9 @@
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Reload commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
    GitHub       dev                     ● Deploy preview #78 queued                                                        bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
-   GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
-   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
-   Sonar        main                    ● shop running                                                                     917f7b3  09:29
+   GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  ├─ deploy                                           ●
+   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     │  └─ Copy run as JSON
+   Sonar        main                    ● shop running                                                                     917f7b3  09:29     └─ ▸ CI #814                                  just now ●
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ shop-api #44 passed in shop-dev                                                  bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -147,9 +147,9 @@
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Reload commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
    GitHub       dev                     ● Deploy preview #78 queued                                                        bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
-   GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
-   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
-   Sonar        main                    ● shop running                                                                     917f7b3  09:29
+   GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  ├─ deploy                                           ●
+   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     │  └─ Copy run as JSON
+   Sonar        main                    ● shop running                                                                     917f7b3  09:29     └─ ▸ CI #814                                  just now ●
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ shop-api #44 passed in shop-dev                                                  bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -194,9 +194,9 @@
    Snyk         main                    ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                3447db9  09:30     Reload commit
    Snyk         dev                     ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0 medium · 0 low                bf08113  09:30     total workflow runs                                    2
    GitHub       dev                     ● Deploy preview #78 queued                                                        bf08113  09:30     ├─ ▾ Deploy preview #78                       just now ●
-   GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  └─ deploy                                           ●
-   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     └─ ▸ CI #814                                  just now ●
-   Sonar        main                    ● shop running                                                                     917f7b3  09:29
+   GitHub       dev                     ● CI #814 running                                                                  bf08113  09:30     │  ├─ deploy                                           ●
+   Sonar        dev                     ● shop queued                                                                      bf08113  09:29     │  └─ Copy run as JSON
+   Sonar        main                    ● shop running                                                                     917f7b3  09:29     └─ ▸ CI #814                                  just now ●
    Jenkins      dev                     ● dev #7 running                                                                   bf08113  09:28
    OpenShift    dev                     ✓ shop-api #44 passed in shop-dev                                                  bf08113  09:27
    GitHub       main                    ✓ Deploy to shop-prod with a long workflow name #77 passed                         3447db9  09:01
@@ -240,9 +240,9 @@
     █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
     │                                                                                                                                         total workflow runs                                    2
     █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            ├─ ▾ Deploy preview #78                       just now ●
-    │                                                                                                                                         │  └─ deploy                                           ●
-    █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   ✓2            28m ago            └─ ▸ CI #814                                  just now ●
-    │
+    │                                                                                                                                         │  ├─ deploy                                           ●
+    █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   ✓2            28m ago            │  └─ Copy run as JSON
+    │                                                                                                                                         └─ ▸ CI #814                                  just now ●
     │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   ✗1            4h ago
     │ │
     █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …   ✗1            51m ago

@@ -24,6 +24,7 @@ import {
   type ProviderTreeStep,
 } from "../shared/provider-run-tree";
 import { annotationNotes } from "./annotations";
+import { githubRunJson, type ReadJobLog } from "./run-json";
 
 export interface ActionsDetailTabProps extends DetailTabNavProps {
   /** SHA of the selected commit. */
@@ -49,6 +50,8 @@ export interface ActionsDetailTabProps extends DetailTabNavProps {
    * commit" before the request has even completed.
    */
   loading?: boolean;
+  /** A job's log, read for `Copy run as JSON` (a failed job's end). Without it the run has no copy row. */
+  readJobLog?: ReadJobLog;
   /** Called when Enter is pressed on a job (or an annotation, with its message to search) — opens the log dialog. */
   onOpenJobLog?: (job: GitHubJob, run: GitHubWorkflowRun, jobs?: GitHubJob[], search?: string) => void;
   /** The run the tab is shown for (the dashboard's event), and its mark's color. */
@@ -130,6 +133,22 @@ export function ActionsDetailTab(props: Readonly<ActionsDetailTabProps>) {
         )
       }
       noteAction="view in log"
+      copyRun={
+        props.readJobLog
+          ? {
+              label: "Copy run as JSON",
+              json: (run, jobs, signal) => {
+                const readLog = props.readJobLog as ReadJobLog;
+                return githubRunJson(
+                  run.raw,
+                  jobs.map(job => job.raw),
+                  readLog,
+                  signal,
+                );
+              },
+            }
+          : undefined
+      }
       summaryLabel="total workflow runs"
       jobsLoadingText={BUSY.fetchingJobs}
       reloadBusyText={BUSY.fetchingRuns}

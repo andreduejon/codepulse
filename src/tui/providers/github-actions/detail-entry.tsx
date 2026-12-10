@@ -21,6 +21,8 @@ export interface GitHubDetailSource extends ProviderDetailSource<GitHubCommitDat
   fetchJobsForRun: (run: GitHubWorkflowRun) => Promise<GitHubJobFetchResult>;
   /** Read one commit again (`Reload commit`). */
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
+  /** A job's log, for `Copy run as JSON`. */
+  readJobLog?: (jobId: number, run: GitHubWorkflowRun, signal?: AbortSignal) => Promise<string>;
   /** Enter on a job, or on an annotation with its message to search: the job log. */
   onOpenJobLog?: (job: GitHubJob, run: GitHubWorkflowRun, jobs?: GitHubJob[], search?: string) => void;
   /** The open pull requests whose branch points at a commit, by number; none without it. */
@@ -43,6 +45,7 @@ export const githubDetail = detailEntry<GitHubDetailSource>({
       {...props.context.cursor}
       memory={scopedMemory(props.context.memory, "github-actions")}
       onOpenJobLog={props.source.onOpenJobLog}
+      readJobLog={props.source.readJobLog}
       targetRunId={props.context.target}
       targetColor={props.context.targetColor}
     />

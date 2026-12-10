@@ -11,6 +11,11 @@ All notable changes to this project will be documented in this file.
   leaves "problems only". The same thing is a GitHub workflow, a Jenkins job,
   an OpenShift BuildConfig, a Sonar project or a Snyk scan of the branch. A
   Snyk scan past **Stale after** reads `out of date`.
+- **Copy run as JSON** (GitHub Actions) and **Copy build as JSON** (Jenkins):
+  the last row of an open run copies the run, its jobs or stages with their
+  steps, annotations and failed tests, and the last 40 lines of each failed
+  step's log, ready for an issue or a coding agent. The log is read first
+  (`fetching log…`). One that can't be read is said so in the copy.
 
 ### Changed
 

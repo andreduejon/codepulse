@@ -18,8 +18,8 @@
     │ │                                                                                                                                          │     ├─ ! src/payments/retry.ts:19  'delay' is as…
     │ █                         0166f71   PR #23  feat(i18n): add French                                    ·······        ·······               │     └─ ✗ Process completed with exit code 1.
     │ │                                                                                                                                          ├─ deploy                                           –
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              ·······        ·······               └─ ▸ attempt 1                               2h ago ✗
-    │ │ │
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              ·······        ·······               ├─ Copy run as JSON
+    │ │ │                                                                                                                                        └─ ▸ attempt 1                               2h ago ✗
     │ █ │                       484821c  feat(i18n): add German                                             ·······        ·······
     │ │ │
     │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                           ·······        ·······
@@ -56,11 +56,11 @@
     █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the new cart …   ✓1            29m ago               ├─ Build                                            ✓
     │                                                                                                                                            ├─ Unit tests                                       ✗
     │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types   ✗1            5h ago                ├─ Publish image to the internal registry           –
-    │ │                                                                                                                                          └─ Tests                                            ✗
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …   ✗1            2h ago                   ├─ PaymentServiceTest › refundsTwice
-    │                                                                                                                                               ├─ RetryPolicyTest › givesUpAfterThreeRetriesWh…
-    █                           917f7b3  perf(cart): cache price lookups                                    ·······        ·······                  └─ CartTest › roundsDiscountsToCents
-    │
+    │ │                                                                                                                                          ├─ Tests                                            ✗
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …   ✗1            2h ago                │  ├─ PaymentServiceTest › refundsTwice
+    │                                                                                                                                            │  ├─ RetryPolicyTest › givesUpAfterThreeRetriesWh…
+    █                           917f7b3  perf(cart): cache price lookups                                    ·······        ·······               │  └─ CartTest › roundsDiscountsToCents
+    │                                                                                                                                            └─ Copy build as JSON
     █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                      ·······        ·······
     │ │
     │ █                         0166f71  feat(i18n): add French                                             ·······        ·······

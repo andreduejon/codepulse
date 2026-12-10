@@ -12,7 +12,7 @@ import {
   type SnykScanSummary,
   summarizeSnykScan,
 } from "../../../core/snyk/types";
-import { eventually, pause, settle, waitFor } from "../../../testing/wait";
+import { pause, settle, waitFor } from "../../../testing/wait";
 import type { AppActions, AppState } from "../../context/state";
 import { createAppState } from "../../context/state";
 import {

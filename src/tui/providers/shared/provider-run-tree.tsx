@@ -1,15 +1,17 @@
 import type { MouseEvent, Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, onMount, Show, untrack } from "solid-js";
+import { debugError } from "../../../core/banner";
 import type { DebugEventSource } from "../../../core/debug-events";
 import { categorize } from "../../../core/status";
 import { createRememberedSignal } from "../../components/detail-memory";
 import { useHoverTip } from "../../components/hover-tip";
+import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { statusIcon } from "../../utils/status-icon";
 import { type CancelledWord, runStatusWord } from "./detail-legend";
-import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "./detail-rows";
+import { CopiedBadge, ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "./detail-rows";
 import { type DetailTabNavProps, toggleInSet, useDetailTree } from "./detail-tree";
 import { useOpenRowShortcut } from "./open-row";
 import { fetchProviderJobs } from "./provider-job-fetch";
@@ -136,6 +138,7 @@ type FlatItem<TRaw, TJobRaw> =
   | { kind: "run"; run: ProviderTreeRun<TRaw>; flatIndex: number }
   | { kind: "job"; job: ProviderTreeJob<TJobRaw>; run: ProviderTreeRun<TRaw>; flatIndex: number }
   | { kind: "attempt"; attempt: AttemptGroup<TJobRaw>; run: ProviderTreeRun<TRaw>; flatIndex: number }
+  | { kind: "copy"; run: ProviderTreeRun<TRaw>; flatIndex: number }
   | {
       kind: "note";
       note: ProviderTreeNote;
@@ -199,6 +202,14 @@ export interface ProviderRunTreeProps<TRaw, TJobRaw> extends DetailTabNavProps {
   targetOpenDelayMs?: number;
   /** How a stopped run's mark reads under the mouse, as the tab's legend says it (`cancelled` by default). */
   cancelled?: CancelledWord;
+  /**
+   * A row after an open run's jobs that copies the run as JSON (`Copy run as JSON`): `json` builds it from the run and
+   * every job loaded for it, earlier attempts' too, reading what it needs (a failed step's log) through `signal`.
+   */
+  copyRun?: {
+    label: string;
+    json: (run: ProviderTreeRun<TRaw>, jobs: ProviderTreeJob<TJobRaw>[], signal: AbortSignal) => Promise<string>;
+  };
 }
 
 export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreeProps<TRaw, TJobRaw>>) {
@@ -222,6 +233,10 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     opened.runSignatures.clear();
   }
   const [loadingRuns, setLoadingRuns] = createSignal<Set<string>>(new Set());
+  /** Runs being copied (their failed step's log read first), and what each copy waits on. */
+  const [copyingRuns, setCopyingRuns] = createSignal<ReadonlySet<string>>(new Set());
+  const copyControllers = new Map<string, AbortController>();
+  const { copiedId, copyToClipboard } = useClipboard();
   const [pendingFocusRunId, setPendingFocusRunId] = createSignal<string | null>(null);
   const fetchControllers = new Map<string, AbortController>();
   /** Runs whose status changed while their jobs were loading; they load again when that request settles. */
@@ -237,7 +252,9 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
           ? `job:${item.run.id}:${item.job.id}`
           : item.kind === "attempt"
             ? `attempt:${item.run.id}:${item.attempt.number}`
-            : `note:${item.run.id}:${item.job.id}:${item.note.id}`;
+            : item.kind === "copy"
+              ? `copy:${item.run.id}`
+              : `note:${item.run.id}:${item.job.id}:${item.note.id}`;
 
   const reloadEnabled = () => props.reloadEnabled !== false && !!props.onReloadCommit;
   const reloadBusy = () => !!props.reloadBusy;
@@ -288,6 +305,33 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     return max;
   });
 
+  /** An open run's copy row: once its jobs are there. */
+  const copyShown = (runId: string) => !!props.copyRun && jobsOf(runId).current.length > 0;
+
+  /** Copies a run as JSON: what it needs is read first (`fetching log…` beside the row), then `✓ copied`. */
+  const copyRun = async (run: ProviderTreeRun<TRaw>) => {
+    const copy = props.copyRun;
+    if (!copy || copyingRuns().has(run.id)) return;
+    const ctrl = new AbortController();
+    copyControllers.set(run.id, ctrl);
+    setCopyingRuns(prev => new Set([...prev, run.id]));
+    try {
+      const text = await copy.json(run, fetchedJobs().get(run.id) ?? [], ctrl.signal);
+      if (!ctrl.signal.aborted) copyToClipboard(text, `copy:${run.id}`);
+    } catch (error) {
+      if (!ctrl.signal.aborted) debugError(props.debugSource, error);
+    } finally {
+      if (copyControllers.get(run.id) === ctrl) {
+        copyControllers.delete(run.id);
+        setCopyingRuns(prev => {
+          const next = new Set(prev);
+          next.delete(run.id);
+          return next;
+        });
+      }
+    }
+  };
+
   const flatItems = createMemo((): FlatItem<TRaw, TJobRaw>[] => {
     const expanded = expandedRuns();
     const openAttempts = expandedAttempts();
@@ -303,6 +347,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
         items.push({ kind: "job", job, run, flatIndex: idx++ });
         for (const note of job.notes ?? []) items.push({ kind: "note", note, job, run, flatIndex: idx++ });
       }
+      if (copyShown(run.id)) items.push({ kind: "copy", run, flatIndex: idx++ });
       for (const attempt of attempts) {
         items.push({ kind: "attempt", attempt, run, flatIndex: idx++ });
         if (!openAttempts.has(attemptKey(run.id, attempt.number))) continue;
@@ -437,6 +482,9 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   const stopLoading = () => {
     for (const ctrl of fetchControllers.values()) ctrl.abort();
     fetchControllers.clear();
+    for (const ctrl of copyControllers.values()) ctrl.abort();
+    copyControllers.clear();
+    setCopyingRuns(new Set<string>());
     setLoadingRuns(new Set<string>());
     setPendingFocusRunId(null);
     reloadAfterLoad.clear();
@@ -539,6 +587,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
       if (reloadEnabled() && !reloadBusy()) void reloadCommit();
     } else if (item.kind === "run") toggleRun(item.run);
     else if (item.kind === "attempt") toggleAttempt(item.run.id, item.attempt.number);
+    else if (item.kind === "copy") void copyRun(item.run);
     else if (item.kind === "note") props.onOpenNote?.(item.note, item.job, item.run, jobsOf(item.run.id).current);
     else {
       // ←/→ in the log move between the jobs of the same attempt.
@@ -567,6 +616,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
       props.setDetailCursorAction(reloadEnabled() && !reloadBusy() ? reloadHint() : null);
     else if (item.kind === "run") props.setDetailCursorAction(expandedRuns().has(item.run.id) ? "collapse" : "expand");
     else if (item.kind === "note") props.setDetailCursorAction(props.onOpenNote ? (props.noteAction ?? "open") : null);
+    else if (item.kind === "copy") props.setDetailCursorAction(copyingRuns().has(item.run.id) ? null : "copy");
     else if (item.kind === "attempt")
       props.setDetailCursorAction(
         expandedAttempts().has(attemptKey(item.run.id, item.attempt.number)) ? "collapse" : "expand",
@@ -750,7 +800,8 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                     /** A passed job is one row; a failed or running one lists its steps (where it went wrong). */
                     const steps = () => (jobCat === "fail" || jobCat === "running" ? job.steps : []);
                     // Earlier attempts follow the jobs, so the last job is only last without them.
-                    const jobIsLast = () => jobIndexFn() === jobs().length - 1 && attempts().length === 0;
+                    const jobIsLast = () =>
+                      jobIndexFn() === jobs().length - 1 && attempts().length === 0 && !copyShown(run.id);
                     const notes = () => job.notes ?? [];
                     /** The lead of the job's children: steps, the notes row, and the notes without one. */
                     const childLead = () => runLead() + (jobIsLast() ? "   " : "│  ");
@@ -833,6 +884,45 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                     );
                   }}
                 </For>
+                <Show when={copyShown(run.id) && props.copyRun}>
+                  {copy => {
+                    const key = `copy:${run.id}`;
+                    const isCopyCursored = () => isCursoredKey(key);
+                    return (
+                      <box
+                        ref={tree.ref(key)}
+                        {...mouseRow(key, () => flatIndexOf(key))}
+                        flexDirection="row"
+                        width="100%"
+                        backgroundColor={isCopyCursored() ? t().backgroundElementActive : hoverBg(key)}
+                      >
+                        <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+                          {runLead()}
+                          {attempts().length === 0 ? "└─ " : "├─ "}
+                        </text>
+                        <ScrollingLabel
+                          selectable={!props.mouseEnabled}
+                          text={copy().label}
+                          active={isCopyCursored()}
+                          fg={isCopyCursored() ? t().accent : t().foreground}
+                        />
+                        <Show when={copyingRuns().has(run.id)}>
+                          <text
+                            selectable={!props.mouseEnabled}
+                            flexShrink={0}
+                            fg={t().foregroundMuted}
+                            wrapMode="none"
+                          >
+                            {BUSY.fetchingLog}
+                          </text>
+                        </Show>
+                        <Show when={copiedId() === key}>
+                          <CopiedBadge selectable={!props.mouseEnabled} />
+                        </Show>
+                      </box>
+                    );
+                  }}
+                </Show>
                 <For each={attempts()}>
                   {(attempt, attemptIndexFn) => {
                     const key = `attempt:${run.id}:${attempt.number}`;
