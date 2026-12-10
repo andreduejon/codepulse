@@ -21,76 +21,42 @@ import {
 } from "../src/tui/settings/repository-preferences";
 import { BUILT_IN_PROVIDERS } from "./test-helpers";
 
+/** The app's tokens with this provider's set up. */
 const TOKENS_SET = { isSet: () => true, failure: () => null };
-const BASE_GH: GitHubMenuConfig = {
-  enabled: true,
-  tokenEnvVar: "GITHUB_TOKEN",
-  trustedEnterpriseHost: undefined,
-  fetchDepth: 20,
-  cacheLimit: 200,
-  autoRefreshSeconds: 120,
-};
-const BASE_JK: JenkinsMenuConfig = {
-  enabled: true,
-  username: "user",
-  tokenEnvVar: "JENKINS_TOKEN",
-  fetchDepth: 20,
-  cacheLimit: 200,
-  autoRefreshSeconds: 120,
-  jobs: [],
-};
-const BASE_OS: OpenShiftMenuConfig = {
-  enabled: true,
-  serverUrl: "https://api.example.com:6443",
-  consoleUrl: "",
-  tokenEnvVar: "OPENSHIFT_TOKEN",
-  namespaces: [],
-  commitShaAnnotation: "dev/commit-sha",
-  cacheLimit: 200,
-  fetchDepth: 20,
-  autoRefreshSeconds: 120,
-};
-const BASE_SNYK: SnykMenuConfig = {
-  enabled: true,
-  tokenEnvVar: "SNYK_TOKEN",
-  autoScanBranches: [],
-  maxCachedScans: 200,
-  staleAfterDays: 7,
-};
 
-type Item = ReturnType<typeof buildGitHubProviderItems>[number];
-const findItem = <K extends Item["kind"]>(items: Item[], kind: K, label: string): Extract<Item, { kind: K }> => {
-  const item = items.find((e): e is Extract<Item, { kind: K }> => e.kind === kind && "label" in e && e.label === label);
-  if (!item) throw new Error(`Missing ${kind} "${label}"`);
-  return item;
-};
+describe("buildDashboardItems, turned off", () => {
+  it("is on by default; turned off it shows only Enabled, like a provider", () => {
+    const saved: unknown[] = [];
+    const items = buildDashboardItems({ enabled: false, windowDays: 7, mode: "most recent" }, next => saved.push(next));
+    expect(items.map(item => ("label" in item ? item.label : ""))).toEqual(["Dashboard", "Enabled"]);
+    const enabled = items[1];
+    if (enabled?.kind !== "toggle") throw new Error("expected a toggle");
+    expect(enabled.get()).toBe(false);
+    enabled.set(true);
+    expect(saved).toEqual([{ enabled: true, windowDays: 7, mode: "most recent" }]);
+  });
+});
 
 describe("buildDashboardItems", () => {
-  it("shows only Enabled when off, and offers Time window when on", () => {
+  it("offers the time window and saves the next choice; the mode is the footer's, not the menu's", () => {
     const saved: unknown[] = [];
-    const off = buildDashboardItems({ enabled: false, windowDays: 7, mode: "most recent" }, next => saved.push(next));
-    expect(off.map(i => ("label" in i ? i.label : ""))).toEqual(["Dashboard", "Enabled"]);
-    const toggle = findItem(off, "toggle", "Enabled");
-    expect(toggle.get()).toBe(false);
-    toggle.set(true);
-    expect(saved).toEqual([{ enabled: true, windowDays: 7, mode: "most recent" }]);
-
-    const savedOn: unknown[] = [];
-    const on = buildDashboardItems({ enabled: true, windowDays: 7, mode: "problems first" }, next =>
-      savedOn.push(next),
+    const items = buildDashboardItems({ enabled: true, windowDays: 7, mode: "problems first" }, next =>
+      saved.push(next),
     );
-    expect(on.map(i => ("label" in i ? i.label : ""))).toEqual(["Dashboard", "Enabled", "Time window"]);
-    const win = findItem(on, "cycle", "Time window");
-    expect(win.options).toEqual(["1d", "3d", "7d", "10d", "30d"]);
-    expect(win.get()).toBe("7d");
-    win.set("10d");
-    expect(savedOn).toEqual([{ enabled: true, windowDays: 10, mode: "problems first" }]);
+    expect(items.map(item => ("label" in item ? item.label : ""))).toEqual(["Dashboard", "Enabled", "Time window"]);
+    const window = items[2];
+    if (window?.kind !== "cycle") throw new Error("expected a cycle item");
+    expect(window.options).toEqual(["1d", "3d", "7d", "10d", "30d"]);
+    expect(window.get()).toBe("7d");
+    window.set("10d");
+    expect(saved).toEqual([{ enabled: true, windowDays: 10, mode: "problems first" }]);
   });
 });
 
 describe("preferenceItem", () => {
   const VIEWS = ["dashboard", "git", "jenkins"].map(id => ({ id, name: BUILT_IN_PROVIDERS.displayName(id as never) }));
-  const startIn = REPOSITORY_PREFERENCES.find(d => d.key === "startView");
+  const startIn = REPOSITORY_PREFERENCES.find(definition => definition.key === "startView");
+  /** Menu → Repository → Start in over these preferences: what it writes, and the preferences after. */
   const startInItem = (startView: string) => {
     let preferences = { startView } as RepositoryPreferences;
     const written: unknown[] = [];
@@ -101,12 +67,12 @@ describe("preferenceItem", () => {
       },
     );
     if (!startIn) throw new Error("expected Start in");
-    const item = preferenceItem(startIn, store, { themes: [], startViews: VIEWS }, c => written.push(c));
+    const item = preferenceItem(startIn, store, { themes: [], startViews: VIEWS }, changes => written.push(changes));
     if (item.kind !== "cycle") throw new Error("expected a cycle item");
     return { item, written, preferences: () => preferences };
   };
 
-  it("Start in offers enabled views, saves choice, and falls back to Git when disabled", () => {
+  it("Start in offers the views that are turned on, and saves the chosen one", () => {
     const { item, written, preferences } = startInItem("jenkins");
     expect(item.label).toBe("Start in");
     expect(item.options).toEqual(["Dashboard", "Git", "Jenkins"]);
@@ -114,11 +80,15 @@ describe("preferenceItem", () => {
     item.set("Dashboard");
     expect(preferences().startView).toBe("dashboard");
     expect(written).toEqual([{ startView: "dashboard" }]);
+  });
+
+  it("Start in shows Git when the chosen view's provider is turned off, as codepulse starts there", () => {
     expect(startInItem("snyk").item.get()).toBe("Git");
   });
 
-  it("lists repository preferences in order with explanations", () => {
-    expect(REPOSITORY_PREFERENCES.map(d => d.label)).toEqual([
+  it("the Menu's preferences are the definitions', in their order, each with its explanation", () => {
+    const labels = REPOSITORY_PREFERENCES.map(definition => definition.label);
+    expect(labels).toEqual([
       "Colour theme",
       "Start in",
       "Page size",
@@ -129,56 +99,113 @@ describe("preferenceItem", () => {
       "Tooltips",
       "Tooltip delay",
     ]);
-    for (const d of REPOSITORY_PREFERENCES) expect(d.explanation.length).toBeGreaterThan(0);
+    for (const definition of REPOSITORY_PREFERENCES) expect(definition.explanation.length).toBeGreaterThan(0);
   });
 });
 
 describe("buildGitHubProviderItems", () => {
-  it.each([
-    ["github.com (disabled toggle)", BASE_GH, "https://github.com/owner/repo.git", "github.com", true, true],
-    ["untrusted enterprise host", BASE_GH, "https://ghe.example.com/owner/repo.git", "ghe.example.com", false, false],
-    [
-      "trusted enterprise host",
-      { ...BASE_GH, trustedEnterpriseHost: "ghe.example.com" },
-      "https://ghe.example.com/owner/repo.git",
-      "ghe.example.com",
-      true,
-      false,
-    ],
-  ])("%s", (_l, cfg, remote, host, value, disabled) => {
-    const items = buildGitHubProviderItems(cfg, remote, TOKENS_SET);
-    expect(findItem(items, "info", "Host").get()).toBe(host);
-    const allow = findItem(items, "toggle", "Allow host");
-    expect(allow.get()).toBe(value);
-    expect(allow.disabled?.()).toBe(disabled);
+  const baseCfg: GitHubMenuConfig = {
+    enabled: true,
+    tokenEnvVar: "GITHUB_TOKEN",
+    trustedEnterpriseHost: undefined,
+    fetchDepth: 20,
+    cacheLimit: 200,
+    autoRefreshSeconds: 120,
+  };
+
+  it("shows host info and disabled allow-host toggle for github.com", () => {
+    const items = buildGitHubProviderItems(baseCfg, "https://github.com/owner/repo.git", TOKENS_SET);
+    const host = items.find(item => item.kind === "info" && item.label === "Host");
+    const allowHost = items.find(item => item.kind === "toggle" && item.label === "Allow host");
+
+    expect(host?.kind).toBe("info");
+    if (host?.kind === "info") expect(host.get()).toBe("github.com");
+
+    expect(allowHost?.kind).toBe("toggle");
+    if (allowHost?.kind === "toggle") {
+      expect(allowHost.get()).toBe(true);
+      expect(allowHost.disabled?.()).toBe(true);
+    }
   });
 
-  it("toggle setter stores enterprise host and cycles fetch/cache/refresh", () => {
-    let changed = BASE_GH;
-    let persisted = BASE_GH;
-    const gheItems = buildGitHubProviderItems(
-      BASE_GH,
+  it("shows off + enabled toggle for untrusted enterprise host", () => {
+    const items = buildGitHubProviderItems(baseCfg, "https://ghe.example.com/owner/repo.git", TOKENS_SET);
+    const allowHost = items.find(item => item.kind === "toggle" && item.label === "Allow host");
+
+    expect(allowHost?.kind).toBe("toggle");
+    if (allowHost?.kind === "toggle") {
+      expect(allowHost.get()).toBe(false);
+      expect(allowHost.disabled?.()).toBe(false);
+    }
+  });
+
+  it("shows on for trusted enterprise host", () => {
+    const items = buildGitHubProviderItems(
+      { ...baseCfg, trustedEnterpriseHost: "ghe.example.com" },
       "https://ghe.example.com/owner/repo.git",
       TOKENS_SET,
-      c => (changed = c),
-      c => (persisted = c),
     );
-    findItem(gheItems, "toggle", "Allow host").set(true);
-    expect(changed.trustedEnterpriseHost).toBe("ghe.example.com");
-    expect(persisted.trustedEnterpriseHost).toBe("ghe.example.com");
+    const allowHost = items.find(item => item.kind === "toggle" && item.label === "Allow host");
 
-    changed = BASE_GH;
-    persisted = BASE_GH;
+    expect(allowHost?.kind).toBe("toggle");
+    if (allowHost?.kind === "toggle") {
+      expect(allowHost.get()).toBe(true);
+      expect(allowHost.disabled?.()).toBe(false);
+    }
+  });
+
+  it("toggle setter stores current enterprise host", () => {
+    const capture: { changed: GitHubMenuConfig | null; persisted: GitHubMenuConfig | null } = {
+      changed: null,
+      persisted: null,
+    };
+
     const items = buildGitHubProviderItems(
-      BASE_GH,
+      baseCfg,
+      "https://ghe.example.com/owner/repo.git",
+      TOKENS_SET,
+      cfg => {
+        capture.changed = cfg;
+      },
+      cfg => {
+        capture.persisted = cfg;
+      },
+    );
+    const allowHost = items.find(item => item.kind === "toggle" && item.label === "Allow host");
+
+    expect(allowHost?.kind).toBe("toggle");
+    if (allowHost?.kind === "toggle") {
+      allowHost.set(true);
+    }
+
+    expect(capture.changed).not.toBeNull();
+    expect(capture.persisted).not.toBeNull();
+    if (capture.changed == null || capture.persisted == null) throw new Error("expected callbacks");
+    expect(capture.changed.trustedEnterpriseHost).toBe("ghe.example.com");
+    expect(capture.persisted.trustedEnterpriseHost).toBe("ghe.example.com");
+  });
+
+  it("cycles fetch size, cache count, and auto refresh", () => {
+    let changed = baseCfg;
+    let persisted = baseCfg;
+    const items = buildGitHubProviderItems(
+      baseCfg,
       "https://github.com/owner/repo.git",
       TOKENS_SET,
-      c => (changed = c),
-      c => (persisted = c),
+      cfg => {
+        changed = cfg;
+      },
+      cfg => {
+        persisted = cfg;
+      },
     );
-    const fetchSize = findItem(items, "cycle", "Fetch size");
-    const cacheCount = findItem(items, "cycle", "Cache count");
-    const autoRefresh = findItem(items, "cycle", "Auto refresh");
+    const fetchSize = items.find(item => item.kind === "cycle" && item.label === "Fetch size");
+    const cacheCount = items.find(item => item.kind === "cycle" && item.label === "Cache count");
+    const autoRefresh = items.find(item => item.kind === "cycle" && item.label === "Auto refresh");
+    expect(fetchSize?.kind).toBe("cycle");
+    expect(cacheCount?.kind).toBe("cycle");
+    expect(autoRefresh?.kind).toBe("cycle");
+    if (fetchSize?.kind !== "cycle" || cacheCount?.kind !== "cycle" || autoRefresh?.kind !== "cycle") return;
     fetchSize.set("10");
     expect(changed.fetchDepth).toBe(10);
     expect(fetchSize.options).toEqual(["10", "20", "50"]);
@@ -195,49 +222,124 @@ describe("buildGitHubProviderItems", () => {
 });
 
 describe("buildOpenShiftProviderItems", () => {
-  it("validates Server, Console, and namespaces, and cycles refresh/cache/fetch", () => {
-    let changed = BASE_OS;
-    let persisted = BASE_OS;
-    const items = buildOpenShiftProviderItems(
-      BASE_OS,
-      n => (changed = n),
-      n => (persisted = n),
-    );
-    const labels = items.map(i => ("label" in i ? i.label : ""));
+  it("validates HTTPS server and DNS namespaces", () => {
+    const cfg: OpenShiftMenuConfig = {
+      enabled: true,
+      serverUrl: "https://api.example.com:6443",
+      consoleUrl: "",
+      tokenEnvVar: "OPENSHIFT_TOKEN",
+      namespaces: [],
+      commitShaAnnotation: "dev/commit-sha",
+      cacheLimit: 200,
+      fetchDepth: 20,
+      autoRefreshSeconds: 120,
+    };
+    let changed = cfg;
+    const items = buildOpenShiftProviderItems(cfg, next => {
+      changed = next;
+    });
+    const server = items.find(item => item.kind === "editable" && item.label === "Server");
+    const namespace = items.find(item => item.kind === "editable" && item.label === "New namespace");
+    expect(server?.kind).toBe("editable");
+    expect(namespace?.kind).toBe("editable");
+    if (server?.kind === "editable") {
+      expect(server.isDraftValid?.("https://api.example.com")).toBe(true);
+      expect(server.isDraftValid?.("http://api.example.com")).toBe(false);
+    }
+    if (namespace?.kind === "editable") {
+      expect(namespace.isDraftValid?.("team-one")).toBe(true);
+      expect(namespace.isDraftValid?.("Bad_Name")).toBe(false);
+      namespace.set("Bad_Name");
+      expect(changed.namespaces).toEqual([]);
+      namespace.set("team-one");
+      expect(changed.namespaces).toEqual(["team-one"]);
+    }
+  });
+
+  it("Console takes an HTTPS console URL or nothing, after Server", () => {
+    const cfg: OpenShiftMenuConfig = {
+      enabled: true,
+      serverUrl: "https://api.example.com:6443",
+      consoleUrl: "",
+      tokenEnvVar: "OPENSHIFT_TOKEN",
+      namespaces: [],
+      commitShaAnnotation: "dev/commit-sha",
+      cacheLimit: 200,
+      fetchDepth: 20,
+      autoRefreshSeconds: 120,
+    };
+    let changed = cfg;
+    const items = buildOpenShiftProviderItems(cfg, next => {
+      changed = next;
+    });
+    const labels = items.map(item => ("label" in item ? item.label : ""));
     expect(labels.indexOf("Console")).toBe(labels.indexOf("Server") + 1);
-
-    const server = findItem(items, "editable", "Server");
-    expect(server.isDraftValid?.("https://api.example.com")).toBe(true);
-    expect(server.isDraftValid?.("http://api.example.com")).toBe(false);
-
-    const consoleField = findItem(items, "editable", "Console");
-    expect(consoleField.valid?.()).toBeNull();
-    expect(consoleField.isDraftValid?.("")).toBe(true);
-    expect(consoleField.isDraftValid?.("https://console-openshift-console.apps.example.com")).toBe(true);
-    expect(consoleField.isDraftValid?.("http://console.example.com")).toBe(false);
-    consoleField.set(" https://console.example.com ");
+    const console = items.find(item => item.kind === "editable" && item.label === "Console");
+    if (console?.kind !== "editable") throw new Error("Expected the Console field");
+    // Empty is fine: no mark, as nothing is there to check.
+    expect(console.valid?.()).toBeNull();
+    expect(console.isDraftValid?.("")).toBe(true);
+    expect(console.isDraftValid?.("https://console-openshift-console.apps.example.com")).toBe(true);
+    expect(console.isDraftValid?.("http://console.example.com")).toBe(false);
+    console.set(" https://console.example.com ");
     expect(changed.consoleUrl).toBe("https://console.example.com");
-    consoleField.set("");
+    console.set("");
     expect(changed.consoleUrl).toBe("");
+  });
 
-    const ns = findItem(items, "editable", "New namespace");
-    expect(ns.isDraftValid?.("team-one")).toBe(true);
-    expect(ns.isDraftValid?.("Bad_Name")).toBe(false);
-    ns.set("Bad_Name");
-    expect(changed.namespaces).toEqual([]);
-    ns.set("team-one");
-    expect(changed.namespaces).toEqual(["team-one"]);
-
-    const refresh = findItem(items, "cycle", "Auto refresh");
-    expect(refresh.options).toEqual(["off", "2m", "5m", "10m"]);
-    expect(refresh.get()).toBe("2m");
-    refresh.set("off");
+  it("cycles Auto refresh through off/2m/5m/10m", () => {
+    const cfg: OpenShiftMenuConfig = {
+      enabled: true,
+      serverUrl: "https://api.example.com:6443",
+      consoleUrl: "",
+      tokenEnvVar: "OPENSHIFT_TOKEN",
+      namespaces: ["ns"],
+      commitShaAnnotation: "dev/commit-sha",
+      cacheLimit: 200,
+      fetchDepth: 20,
+      autoRefreshSeconds: 120,
+    };
+    let changed = cfg;
+    const items = buildOpenShiftProviderItems(cfg, next => {
+      changed = next;
+    });
+    const cycle = items.find(item => item.kind === "cycle" && item.label === "Auto refresh");
+    expect(cycle?.kind).toBe("cycle");
+    if (cycle?.kind !== "cycle") return;
+    expect(cycle.options).toEqual(["off", "2m", "5m", "10m"]);
+    expect(cycle.get()).toBe("2m");
+    cycle.set("off");
     expect(changed.autoRefreshSeconds).toBe(0);
-    refresh.set("10m");
+    cycle.set("10m");
     expect(changed.autoRefreshSeconds).toBe(600);
+  });
 
-    const cacheCount = findItem(items, "cycle", "Cache count");
-    const fetchSize = findItem(items, "cycle", "Fetch size");
+  it("offers and persists every cache option without expanding fetch size", () => {
+    const cfg: OpenShiftMenuConfig = {
+      enabled: true,
+      serverUrl: "https://api.example.com:6443",
+      consoleUrl: "",
+      tokenEnvVar: "OPENSHIFT_TOKEN",
+      namespaces: [],
+      commitShaAnnotation: "dev/commit-sha",
+      cacheLimit: 200,
+      fetchDepth: 20,
+      autoRefreshSeconds: 120,
+    };
+    let changed = cfg;
+    let persisted = cfg;
+    const items = buildOpenShiftProviderItems(
+      cfg,
+      next => {
+        changed = next;
+      },
+      next => {
+        persisted = next;
+      },
+    );
+    const cacheCount = items.find(item => item.kind === "cycle" && item.label === "Cache count");
+    const fetchSize = items.find(item => item.kind === "cycle" && item.label === "Fetch size");
+    if (cacheCount?.kind !== "cycle" || fetchSize?.kind !== "cycle") throw new Error("expected limit rows");
     expect(cacheCount.options).toEqual(["50", "100", "200", "500", "1000"]);
     expect(fetchSize.options).toEqual(["10", "20", "50"]);
     for (const limit of [50, 100, 200, 500, 1000] as const) {
@@ -249,64 +351,106 @@ describe("buildOpenShiftProviderItems", () => {
   });
 });
 
-describe("buildJenkinsProviderItems & buildSnykProviderItems", () => {
-  it("Jenkins validates/adds jobs and cycles fetch size, cache count, and auto refresh", () => {
-    const capture: { changed: JenkinsMenuConfig | null; persisted: JenkinsMenuConfig } = {
-      changed: null,
-      persisted: BASE_JK,
+describe("buildJenkinsProviderItems", () => {
+  it("adds a job URL for API auto-detection", () => {
+    const baseCfg: JenkinsMenuConfig = {
+      enabled: true,
+      username: "user",
+      tokenEnvVar: "JENKINS_TOKEN",
+      fetchDepth: 20,
+      cacheLimit: 200,
+      autoRefreshSeconds: 120,
+      jobs: [],
     };
+    const capture: { changed: JenkinsMenuConfig | null } = { changed: null };
+    const items = buildJenkinsProviderItems(baseCfg, cfg => {
+      capture.changed = cfg;
+    });
+    const input = items.find(item => item.kind === "editable" && item.label === "New job");
+    expect(input?.kind).toBe("editable");
+    if (input?.kind === "editable") {
+      expect(input.isDraftValid?.("http://jenkins.example.com/job/foo")).toBe(false);
+      expect(input.isDraftValid?.("https://user:token@jenkins.example.com/job/foo")).toBe(false);
+      expect(input.isDraftValid?.("https://jenkins.example.com/job/service")).toBe(true);
+      input.set("http://jenkins.example.com/job/foo");
+      expect(capture.changed).toBeNull();
+      input.set(" https://jenkins.example.com/job/service ");
+    }
+    expect(capture.changed?.jobs).toEqual([{ url: "https://jenkins.example.com/job/service" }]);
+  });
+
+  it("cycles fetch size, cache count, and auto refresh", () => {
+    const baseCfg: JenkinsMenuConfig = {
+      enabled: true,
+      username: "user",
+      tokenEnvVar: "JENKINS_TOKEN",
+      fetchDepth: 20,
+      cacheLimit: 200,
+      autoRefreshSeconds: 120,
+      jobs: [],
+    };
+    let changed = baseCfg;
+    let persisted = baseCfg;
     const items = buildJenkinsProviderItems(
-      BASE_JK,
-      c => {
-        capture.changed = c;
+      baseCfg,
+      cfg => {
+        changed = cfg;
       },
-      c => {
-        capture.persisted = c;
+      cfg => {
+        persisted = cfg;
       },
     );
-    const input = findItem(items, "editable", "New job");
-    expect(input.isDraftValid?.("http://jenkins.example.com/job/foo")).toBe(false);
-    expect(input.isDraftValid?.("https://user:token@jenkins.example.com/job/foo")).toBe(false);
-    expect(input.isDraftValid?.("https://jenkins.example.com/job/service")).toBe(true);
-    input.set("http://jenkins.example.com/job/foo");
-    expect(capture.changed).toBeNull();
-    input.set(" https://jenkins.example.com/job/service ");
-    expect(capture.changed?.jobs).toEqual([{ url: "https://jenkins.example.com/job/service" }]);
-
-    const fetchSize = findItem(items, "cycle", "Fetch size");
-    const cacheCount = findItem(items, "cycle", "Cache count");
-    const autoRefresh = findItem(items, "cycle", "Auto refresh");
+    const fetchSize = items.find(item => item.kind === "cycle" && item.label === "Fetch size");
+    const cacheCount = items.find(item => item.kind === "cycle" && item.label === "Cache count");
+    const autoRefresh = items.find(item => item.kind === "cycle" && item.label === "Auto refresh");
+    expect(fetchSize?.kind).toBe("cycle");
+    expect(cacheCount?.kind).toBe("cycle");
+    expect(autoRefresh?.kind).toBe("cycle");
+    if (fetchSize?.kind !== "cycle" || cacheCount?.kind !== "cycle" || autoRefresh?.kind !== "cycle") return;
     expect(fetchSize.get()).toBe("20");
     expect(fetchSize.options).toEqual(["10", "20", "50"]);
     fetchSize.set("10");
-    expect(capture.changed?.fetchDepth).toBe(10);
+    expect(changed.fetchDepth).toBe(10);
     fetchSize.set("50");
-    expect(capture.changed?.fetchDepth).toBe(50);
+    expect(changed.fetchDepth).toBe(50);
     expect(cacheCount.options).toEqual(["50", "100", "200", "500", "1000"]);
     for (const limit of [50, 100, 200, 500, 1000] as const) {
       cacheCount.set(String(limit));
-      expect(capture.changed?.cacheLimit).toBe(limit);
-      expect(capture.persisted).toEqual(capture.changed as JenkinsMenuConfig);
-      expect(capture.changed?.fetchDepth).toBe(20);
+      expect(changed.cacheLimit).toBe(limit);
+      expect(persisted).toEqual(changed);
+      expect(changed.fetchDepth).toBe(20);
     }
     expect(autoRefresh.options).toEqual(["off", "2m", "5m", "10m"]);
     autoRefresh.set("off");
-    expect(capture.changed?.autoRefreshSeconds).toBe(0);
+    expect(changed.autoRefreshSeconds).toBe(0);
     autoRefresh.set("10m");
-    expect(capture.changed?.autoRefreshSeconds).toBe(600);
+    expect(changed.autoRefreshSeconds).toBe(600);
   });
+});
 
-  it("Snyk cycles bounded cache options, staleAfterDays, and shows Last scan", () => {
-    let changed = BASE_SNYK;
-    let persisted = BASE_SNYK;
+describe("buildSnykProviderItems", () => {
+  it("offers and persists every bounded cache option", () => {
+    const cfg: SnykMenuConfig = {
+      enabled: true,
+      tokenEnvVar: "SNYK_TOKEN",
+      autoScanBranches: [],
+      maxCachedScans: 200,
+      staleAfterDays: 7,
+    };
+    let changed = cfg;
+    let persisted = cfg;
     const items = buildSnykProviderItems(
-      BASE_SNYK,
+      cfg,
       () => [],
-      n => (changed = n),
-      n => (persisted = n),
-      () => "2m ago",
+      next => {
+        changed = next;
+      },
+      next => {
+        persisted = next;
+      },
     );
-    const cacheCount = findItem(items, "cycle", "Cache count");
+    const cacheCount = items.find(item => item.kind === "cycle" && item.label === "Cache count");
+    if (cacheCount?.kind !== "cycle") throw new Error("expected cache row");
     expect(cacheCount.get()).toBe("200");
     expect(cacheCount.options).toEqual(["50", "100", "200", "500", "1000"]);
     for (const limit of [50, 100, 200, 500, 1000] as const) {
@@ -314,82 +458,169 @@ describe("buildJenkinsProviderItems & buildSnykProviderItems", () => {
       expect(changed.maxCachedScans).toBe(limit);
       expect(persisted).toEqual(changed);
     }
-    const staleAfter = findItem(items, "cycle", "Stale after");
+  });
+
+  it("cycles how old a scan may be before its age shows in yellow, and saves it", () => {
+    const cfg: SnykMenuConfig = {
+      enabled: true,
+      tokenEnvVar: "SNYK_TOKEN",
+      autoScanBranches: [],
+      maxCachedScans: 200,
+      staleAfterDays: 7,
+    };
+    let persisted = cfg;
+    const items = buildSnykProviderItems(
+      cfg,
+      () => [],
+      undefined,
+      next => {
+        persisted = next;
+      },
+    );
+    const staleAfter = items.find(item => item.kind === "cycle" && item.label === "Stale after");
+    if (staleAfter?.kind !== "cycle") throw new Error("expected the Stale after row");
     expect(staleAfter.get()).toBe("7d");
     expect(staleAfter.options).toEqual(["1d", "3d", "5d", "7d", "10d", "14d"]);
     staleAfter.set("1d");
     expect(persisted.staleAfterDays).toBe(1);
-    expect(findItem(items, "info", "Last scan").get()).toBe("2m ago");
   });
 });
 
-describe("provider menu consistency & helpers", () => {
-  it("validates optional repo metadata values", () => {
+describe("repo metadata menu validation", () => {
+  it("allows blank or 64-char repo metadata values", () => {
     expect(isOptionalRepoMetadataValid("")).toBe(true);
     expect(isOptionalRepoMetadataValid(" ".repeat(10))).toBe(true);
     expect(isOptionalRepoMetadataValid("x".repeat(64))).toBe(true);
+  });
+
+  it("rejects trimmed repo metadata values over 64 chars", () => {
     expect(isOptionalRepoMetadataValid("x".repeat(65))).toBe(false);
     expect(isOptionalRepoMetadataValid(`  ${"x".repeat(65)}  `)).toBe(false);
+  });
+
+  it("omits blank repo metadata values", () => {
     expect(optionalRepoMetadataValue("  ")).toBeUndefined();
     expect(optionalRepoMetadataValue("  platform  ")).toBe("platform");
   });
+});
 
-  it("every Token row validates variable names and falls back to its default; duplicates are rejected", () => {
+describe("provider menu consistency", () => {
+  const github: GitHubMenuConfig = {
+    enabled: true,
+    tokenEnvVar: "GITHUB_TOKEN",
+    trustedEnterpriseHost: undefined,
+    fetchDepth: 20,
+    cacheLimit: 200,
+    autoRefreshSeconds: 120,
+  };
+  const jenkins: JenkinsMenuConfig = {
+    enabled: true,
+    tokenEnvVar: "JENKINS_TOKEN",
+    fetchDepth: 20,
+    cacheLimit: 200,
+    autoRefreshSeconds: 120,
+    jobs: [{ url: "https://jenkins.example.com/job/app/" }],
+  };
+  const openshift: OpenShiftMenuConfig = {
+    enabled: true,
+    serverUrl: "https://api.example.com:6443",
+    consoleUrl: "",
+    tokenEnvVar: "OPENSHIFT_TOKEN",
+    namespaces: ["team-a"],
+    commitShaAnnotation: "dev/commit-sha",
+    cacheLimit: 200,
+    fetchDepth: 20,
+    autoRefreshSeconds: 120,
+  };
+  const snyk: SnykMenuConfig = {
+    enabled: true,
+    tokenEnvVar: "SNYK_TOKEN",
+    autoScanBranches: [],
+    maxCachedScans: 200,
+    staleAfterDays: 7,
+  };
+  const editable = (items: ReturnType<typeof buildGitHubProviderItems>, label: string) => {
+    const item = items.find(entry => entry.kind === "editable" && entry.label === label);
+    if (item?.kind !== "editable") throw new Error(`Missing editable ${label}`);
+    return item;
+  };
+
+  it("every Token row asks for a variable name, rejects invalid names and falls back to its default", () => {
     const saved: string[] = [];
-    for (const [items, fallback] of [
+    const cases = [
       [
-        buildGitHubProviderItems(BASE_GH, "https://github.com/o/r.git", TOKENS_SET, c => saved.push(c.tokenEnvVar)),
+        buildGitHubProviderItems(github, "https://github.com/o/r.git", TOKENS_SET, c => saved.push(c.tokenEnvVar)),
         "GITHUB_TOKEN",
       ],
-      [buildJenkinsProviderItems(BASE_JK, c => saved.push(c.tokenEnvVar)), "JENKINS_TOKEN"],
-      [buildOpenShiftProviderItems(BASE_OS, c => saved.push(c.tokenEnvVar)), "OPENSHIFT_TOKEN"],
+      [buildJenkinsProviderItems(jenkins, c => saved.push(c.tokenEnvVar)), "JENKINS_TOKEN"],
+      [buildOpenShiftProviderItems(openshift, c => saved.push(c.tokenEnvVar)), "OPENSHIFT_TOKEN"],
       [
         buildSnykProviderItems(
-          BASE_SNYK,
+          snyk,
           () => [],
           c => saved.push(c.tokenEnvVar),
         ),
         "SNYK_TOKEN",
       ],
-    ] as const) {
-      const token = findItem(items, "editable", "Token variable");
+    ] as const;
+    for (const [items, fallback] of cases) {
+      const token = editable(items, "Token variable");
       expect(token.placeholder).toBe("Enter variable name…");
       expect(token.isDraftValid?.("MY TOKEN")).toBe(false);
       expect(token.isDraftValid?.("MY_TOKEN")).toBe(true);
       token.set("  ");
       expect(saved.at(-1)).toBe(fallback);
     }
-    const ns = findItem(
-      buildOpenShiftProviderItems({ ...BASE_OS, namespaces: ["team-a"] }),
-      "editable",
-      "New namespace",
-    );
-    expect(ns.isDraftValid?.("team-a")).toBe(false);
-    expect(ns.isDraftValid?.("team-b")).toBe(true);
-    const job = findItem(
-      buildJenkinsProviderItems({ ...BASE_JK, jobs: [{ url: "https://jenkins.example.com/job/app/" }] }),
-      "editable",
-      "New job",
-    );
+  });
+
+  it("duplicate namespaces and job URLs are invalid drafts, like duplicate Snyk branches", () => {
+    const namespace = editable(buildOpenShiftProviderItems(openshift), "New namespace");
+    expect(namespace.isDraftValid?.("team-a")).toBe(false);
+    expect(namespace.isDraftValid?.("team-b")).toBe(true);
+    const job = editable(buildJenkinsProviderItems(jenkins), "New job");
     expect(job.isDraftValid?.("https://jenkins.example.com/job/app")).toBe(false);
     expect(job.isDraftValid?.("https://jenkins.example.com/job/other/")).toBe(true);
   });
 
-  test("relativeAgeLabel and placeholder formatting", () => {
-    const now = Date.now();
-    expect(relativeAgeLabel(new Date(now + 22_325_948_000))).toBe("just now");
-    expect(relativeAgeLabel(new Date(now - 5_000))).toBe("just now");
-    expect(relativeAgeLabel(new Date(now - 90_000))).toBe("1m ago");
-    expect(relativeAgeLabel(new Date(now - 3 * 3_600_000))).toBe("3h ago");
-
-    const openShift = buildOpenShiftProviderItems({ ...BASE_OS, serverUrl: "" });
-    const placeholders = openShift.flatMap(i =>
-      i.kind === "editable" ? [[i.label, i.placeholder ?? ""] as const] : [],
+  it("Snyk shows when it last scanned, like the other providers' Last refresh", () => {
+    const items = buildSnykProviderItems(
+      snyk,
+      () => [],
+      undefined,
+      undefined,
+      () => "2m ago",
     );
-    expect(Object.fromEntries(placeholders)).toMatchObject({
-      Server: "Enter server address…",
-      Console: "Enter console address…",
-    });
-    for (const [, p] of placeholders) if (p) expect(p).toMatch(/^Enter [^.…]+…$/);
+    const lastScan = items.find(item => item.kind === "info" && item.label === "Last scan");
+    expect(lastScan?.kind === "info" && lastScan.get()).toBe("2m ago");
   });
+});
+
+test("a last fetch reads as the graph says an age: just now under a minute, or in the future, then whole units", () => {
+  const now = Date.now();
+  expect(relativeAgeLabel(new Date(now + 22_325_948_000))).toBe("just now");
+  expect(relativeAgeLabel(new Date(now - 5_000))).toBe("just now");
+  expect(relativeAgeLabel(new Date(now - 90_000))).toBe("1m ago");
+  expect(relativeAgeLabel(new Date(now - 3 * 3_600_000))).toBe("3h ago");
+});
+
+test("every text field in Menu → Providers has the same placeholder style: Enter …, ending in the one ellipsis", () => {
+  const openShift = buildOpenShiftProviderItems({
+    enabled: true,
+    serverUrl: "",
+    consoleUrl: "",
+    tokenEnvVar: "OPENSHIFT_TOKEN",
+    namespaces: [],
+    commitShaAnnotation: "dev/commit-sha",
+    cacheLimit: 200,
+    fetchDepth: 20,
+    autoRefreshSeconds: 120,
+  });
+  const placeholders = openShift.flatMap(item =>
+    item.kind === "editable" ? [[item.label, item.placeholder ?? ""] as const] : [],
+  );
+  expect(Object.fromEntries(placeholders)).toMatchObject({
+    Server: "Enter server address…",
+    Console: "Enter console address…",
+  });
+  for (const [, placeholder] of placeholders) if (placeholder) expect(placeholder).toMatch(/^Enter [^.…]+…$/);
 });

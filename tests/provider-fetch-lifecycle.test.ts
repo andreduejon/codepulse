@@ -1,49 +1,30 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createRoot, createSignal } from "solid-js";
 import { buildGraph } from "../src/core/git/graph";
-import { makeCommit } from "../src/testing/fixtures";
 import { pause, settle, waitFor } from "../src/testing/wait";
 import { createAppState } from "../src/tui/context/state";
 import { useProviderFetchLifecycle } from "../src/tui/providers/shared/use-provider-fetch-lifecycle";
 
 const disposers: Array<() => void> = [];
-const rows = (shas: string[]) => buildGraph(shas.map(hash => makeCommit({ hash, subject: hash })));
 
-type LifecycleOpts = Parameters<typeof useProviderFetchLifecycle>[0];
-
-function mountLifecycle(
-  overrides:
-    | Partial<Omit<LifecycleOpts, "state">>
-    | ((
-        getLifecycle: () => ReturnType<typeof useProviderFetchLifecycle>,
-      ) => Partial<Omit<LifecycleOpts, "state">>) = {},
-  init?: (app: ReturnType<typeof createAppState>) => void,
-) {
-  let app!: ReturnType<typeof createAppState>;
-  let lifecycle!: ReturnType<typeof useProviderFetchLifecycle>;
-  createRoot(dispose => {
-    disposers.push(dispose);
-    app = createAppState(100, 0, 0);
-    app.actions.setAutoRefreshInterval(0);
-    init?.(app);
-    const extra = typeof overrides === "function" ? overrides(() => lifecycle) : overrides;
-    lifecycle = useProviderFetchLifecycle({
-      state: app.state,
-      providerId: "jenkins",
-      identity: () => "id",
-      isAvailable: () => true,
-      isBackgroundReady: () => false,
-      skipShaBackground: true,
-      queriedSHAs: new Set(),
-      reportUnavailable: () => {},
-      runInitialFetch: async () => {},
-      runRefresh: async () => {},
-      onResetCaches: () => {},
-      ...extra,
-    });
-  });
-  return { ...app, lifecycle };
-}
+/** Graph rows for commits `shas`, newest first. */
+const rows = (shas: string[]) =>
+  buildGraph(
+    shas.map(hash => ({
+      hash,
+      shortHash: hash.slice(0, 7),
+      parents: [],
+      subject: hash,
+      body: "",
+      author: "A",
+      authorEmail: "a@example.test",
+      authorDate: "2026-01-01T00:00:00Z",
+      committer: "A",
+      committerEmail: "a@example.test",
+      commitDate: "2026-01-01T00:00:00Z",
+      refs: [],
+    })),
+  );
 
 afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose();
@@ -52,27 +33,38 @@ afterEach(() => {
 describe("useProviderFetchLifecycle", () => {
   test("suspension aborts and invalidates work without resetting memory, including after resume", async () => {
     const [suspended, setSuspended] = createSignal(false);
+    let lifecycle!: ReturnType<typeof useProviderFetchLifecycle>;
     let memory = "cached";
     let resets = 0;
     const requests: Array<{ signal?: AbortSignal; resolve: () => void }> = [];
-    const { lifecycle } = mountLifecycle(
-      {
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const { state, actions } = createAppState(100, 0, 0);
+      actions.setRepoPath("/repo");
+      actions.setActiveProviderView("jenkins");
+      lifecycle = useProviderFetchLifecycle({
+        state,
+        providerId: "jenkins",
         suspended,
+        identity: () => "id",
+        isAvailable: () => true,
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
+        queriedSHAs: new Set(),
+        reportUnavailable: () => {},
         runInitialFetch: async ({ signal, epoch }) => {
           await new Promise<void>(resolve => requests.push({ signal, resolve }));
           if (lifecycle.isCurrent(epoch, "/repo")) memory = "fresh";
         },
+        runRefresh: async () => {},
         onResetCaches: () => {
           resets++;
           memory = "";
         },
-      },
-      app => {
-        app.actions.setRepoPath("/repo");
-        app.actions.setActiveProviderView("jenkins");
-      },
-    );
+      });
+    });
     const oldEpoch = lifecycle.getEpoch();
+    // Queue catch-up behind the active request: awaiting it waits until it has run, or a cancel drops it.
     const queued = lifecycle.fetchInitial();
     setSuspended(true);
     await queued;
@@ -83,6 +75,7 @@ describe("useProviderFetchLifecycle", () => {
     await lifecycle.fetchInitial(undefined, undefined, true);
     await lifecycle.fetchRefresh(undefined, true);
     expect(requests).toHaveLength(1);
+
     setSuspended(false);
     expect(requests).toHaveLength(2);
     requests[0].resolve();
@@ -96,16 +89,30 @@ describe("useProviderFetchLifecycle", () => {
 
   test("explicit invalidation and timer changes cannot restart a suspended provider", async () => {
     const [suspended, setSuspended] = createSignal(true);
+    let lifecycle!: ReturnType<typeof useProviderFetchLifecycle>;
+    let setInterval!: (value: number) => void;
     let fetches = 0;
     let refreshes = 0;
     let probes = 0;
-    const { actions, lifecycle } = mountLifecycle(
-      {
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const { state, actions } = createAppState(100, 0, 0);
+      actions.setActiveProviderView("jenkins");
+      actions.setAutoRefreshInterval(5);
+      setInterval = actions.setAutoRefreshInterval;
+      lifecycle = useProviderFetchLifecycle({
+        state,
+        providerId: "jenkins",
         suspended,
+        identity: () => "id",
         isAvailable: () => {
           probes++;
           return true;
         },
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
+        queriedSHAs: new Set(),
+        reportUnavailable: () => {},
         runInitialFetch: async () => {
           fetches++;
           lifecycle.noteFetchStarted();
@@ -113,19 +120,18 @@ describe("useProviderFetchLifecycle", () => {
         runRefresh: async () => {
           refreshes++;
         },
-      },
-      app => {
-        app.actions.setActiveProviderView("jenkins");
-        app.actions.setAutoRefreshInterval(5);
-      },
-    );
+        onResetCaches: () => {},
+      });
+    });
     lifecycle.resetCaches();
     lifecycle.startAutoRefresh();
-    actions.setAutoRefreshInterval(3);
+    setInterval(3);
     await lifecycle.fetchInitial();
     await lifecycle.fetchRefresh();
     await pause(15);
-    expect([probes, fetches, refreshes]).toEqual([0, 0, 0]);
+    expect(probes).toBe(0);
+    expect(fetches).toBe(0);
+    expect(refreshes).toBe(0);
     setSuspended(false);
     await waitFor(() => fetches > 0 && refreshes > 0);
     expect(fetches).toBe(1);
@@ -139,53 +145,147 @@ describe("useProviderFetchLifecycle", () => {
   test("queues a second fetch while one is in flight", async () => {
     let resolveFirst!: () => void;
     let initialCalls = 0;
-    const { lifecycle } = mountLifecycle({
-      runInitialFetch: async () => {
-        if (++initialCalls === 1) await new Promise<void>(r => (resolveFirst = r));
-      },
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const { state, actions } = createAppState(100, 0, 0);
+      actions.setAutoRefreshInterval(0);
+      const lifecycle = useProviderFetchLifecycle({
+        state,
+        providerId: "jenkins",
+        identity: () => "id",
+        isAvailable: () => true,
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
+        queriedSHAs: new Set(),
+        reportUnavailable: () => {},
+        runInitialFetch: async () => {
+          initialCalls++;
+          if (initialCalls === 1) {
+            await new Promise<void>(r => {
+              resolveFirst = r;
+            });
+          }
+        },
+        runRefresh: async () => {},
+        onResetCaches: () => {},
+      });
+      void lifecycle.fetchInitial();
+      void lifecycle.fetchInitial();
     });
-    void lifecycle.fetchInitial();
-    void lifecycle.fetchInitial();
     expect(initialCalls).toBe(1);
     resolveFirst();
     await waitFor(() => initialCalls > 1);
     expect(initialCalls).toBe(2);
   });
 
-  test("resetCaches bumps epoch, notifies owner, aborts active work, and invalidates repo context", () => {
+  test("resetCaches bumps epoch and notifies owner", () => {
     let resets = 0;
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const { state, actions } = createAppState(100, 0, 0);
+      actions.setAutoRefreshInterval(0);
+      const lifecycle = useProviderFetchLifecycle({
+        state,
+        providerId: "jenkins",
+        identity: () => "id",
+        isAvailable: () => true,
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
+        queriedSHAs: new Set(),
+        reportUnavailable: () => {},
+        runInitialFetch: async () => {},
+        runRefresh: async () => {},
+        onResetCaches: () => {
+          resets++;
+        },
+      });
+      expect(lifecycle.getEpoch()).toBe(0);
+      lifecycle.resetCaches();
+      expect(lifecycle.getEpoch()).toBe(1);
+    });
+    expect(resets).toBe(1);
+  });
+
+  test("resetCaches aborts active work and invalidates captured repository context", async () => {
     let signal: AbortSignal | undefined;
-    const { actions, lifecycle } = mountLifecycle(
-      {
+    let lifecycle!: ReturnType<typeof useProviderFetchLifecycle>;
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const { state, actions } = createAppState(100, 0, 0);
+      actions.setRepoPath("/repo-a");
+      actions.setAutoRefreshInterval(0);
+      lifecycle = useProviderFetchLifecycle({
+        state,
+        providerId: "jenkins",
+        identity: () => state.repoPath(),
+        isAvailable: () => true,
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
+        queriedSHAs: new Set(),
+        reportUnavailable: () => {},
         runInitialFetch: async args => {
           signal = args.signal;
           await new Promise<void>(() => {});
         },
-        onResetCaches: () => resets++,
-      },
-      app => app.actions.setRepoPath("/repo-a"),
-    );
-    expect(lifecycle.getEpoch()).toBe(0);
-    void lifecycle.fetchInitial(new AbortController().signal);
-    const epoch = lifecycle.getEpoch();
-    expect(lifecycle.isCurrent(epoch, "/repo-a")).toBe(true);
-    lifecycle.resetCaches();
-    expect(lifecycle.getEpoch()).toBe(1);
-    expect(resets).toBe(1);
-    expect(lifecycle.isCurrent(epoch, "/repo-a")).toBe(false);
+        runRefresh: async () => {},
+        onResetCaches: () => {},
+      });
+      void lifecycle.fetchInitial(new AbortController().signal);
+      const epoch = lifecycle.getEpoch();
+      expect(lifecycle.isCurrent(epoch, "/repo-a")).toBe(true);
+      lifecycle.resetCaches();
+      expect(lifecycle.isCurrent(epoch, "/repo-a")).toBe(false);
+    });
     expect(signal?.aborted).toBe(true);
+  });
 
-    const epoch2 = lifecycle.getEpoch();
-    actions.setRepoPath("/repo-b");
-    expect(lifecycle.isCurrent(epoch2, "/repo-a")).toBe(false);
+  test("repository path mismatch invalidates captured work before reactive reset", () => {
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const { state, actions } = createAppState(100, 0, 0);
+      actions.setRepoPath("/repo-a");
+      const lifecycle = useProviderFetchLifecycle({
+        state,
+        providerId: "jenkins",
+        identity: () => state.repoPath(),
+        isAvailable: () => true,
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
+        queriedSHAs: new Set(),
+        reportUnavailable: () => {},
+        runInitialFetch: async () => {},
+        runRefresh: async () => {},
+        onResetCaches: () => {},
+      });
+      const epoch = lifecycle.getEpoch();
+      actions.setRepoPath("/repo-b");
+      expect(lifecycle.isCurrent(epoch, "/repo-a")).toBe(false);
+    });
   });
 
   test("repo switches settle cancelled initial fetches and refreshes without rejecting", async () => {
+    let lifecycle!: ReturnType<typeof useProviderFetchLifecycle>;
     const waitForAbort = ({ signal }: { signal?: AbortSignal }) =>
-      new Promise<void>((_resolve, reject) =>
-        signal?.addEventListener("abort", () => reject(signal.reason), { once: true }),
-      );
-    const { lifecycle } = mountLifecycle({ runInitialFetch: waitForAbort, runRefresh: waitForAbort });
+      new Promise<void>((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const { state } = createAppState(100, 0, 0);
+      lifecycle = useProviderFetchLifecycle({
+        state,
+        providerId: "jenkins",
+        identity: () => "id",
+        isAvailable: () => true,
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
+        queriedSHAs: new Set(),
+        reportUnavailable: () => {},
+        runInitialFetch: waitForAbort,
+        runRefresh: waitForAbort,
+        onResetCaches: () => {},
+      });
+    });
     const initial = lifecycle.fetchInitial();
     lifecycle.resetCaches();
     await expect(initial).resolves.toBeUndefined();
@@ -218,106 +318,154 @@ describe("useProviderFetchLifecycle", () => {
       );
       actions.setProviderStatus("jenkins", { kind: "error", message: "old repo" });
       actions.setProviderLastSuccessfulRefresh("jenkins", new Date());
+
       actions.clearProviderState();
+
       expect(state.graphBadges()).toEqual(new Map());
       expect(state.providerStatusFor("jenkins")).toEqual({ kind: "idle" });
       expect(state.providerLastSuccessfulRefresh()).toEqual(new Map());
     });
   });
 
-  test("reports unavailable instead of fetching, and skips auto refresh during backoff while allowing manual refresh", async () => {
+  test("reports unavailable instead of fetching", () => {
     let reported = false;
     let fetched = false;
-    const unavail = mountLifecycle({
-      isAvailable: () => false,
-      reportUnavailable: show => (reported = show),
-      runInitialFetch: async () => {
-        fetched = true;
-      },
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const { state, actions } = createAppState(100, 0, 0);
+      actions.setAutoRefreshInterval(0);
+      const lifecycle = useProviderFetchLifecycle({
+        state,
+        providerId: "jenkins",
+        identity: () => "id",
+        isAvailable: () => false,
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
+        queriedSHAs: new Set(),
+        reportUnavailable: showStatus => {
+          reported = showStatus;
+        },
+        runInitialFetch: async () => {
+          fetched = true;
+        },
+        runRefresh: async () => {},
+        onResetCaches: () => {},
+      });
+      void lifecycle.fetchInitial(undefined, undefined, true);
     });
-    void unavail.lifecycle.fetchInitial(undefined, undefined, true);
     expect(reported).toBe(true);
     expect(fetched).toBe(false);
+  });
 
+  test("skips auto refresh during backoff and allows a manual refresh", async () => {
     let refreshes = 0;
-    const backed = mountLifecycle({
-      runRefresh: async () => {
-        refreshes++;
-      },
+    await new Promise<void>(resolve => {
+      createRoot(dispose => {
+        disposers.push(dispose);
+        const { state, actions } = createAppState(100, 0, 0);
+        actions.setAutoRefreshInterval(0);
+        const lifecycle = useProviderFetchLifecycle({
+          state,
+          providerId: "jenkins",
+          identity: () => "id",
+          isAvailable: () => true,
+          isBackgroundReady: () => false,
+          skipShaBackground: true,
+          queriedSHAs: new Set(),
+          reportUnavailable: () => {},
+          runInitialFetch: async () => {},
+          runRefresh: async () => {
+            refreshes++;
+          },
+          onResetCaches: () => {},
+        });
+        lifecycle.noteFetchResult(false);
+        void lifecycle.fetchRefresh(undefined, false).then(() => lifecycle.fetchRefresh(undefined, true).then(resolve));
+      });
     });
-    backed.lifecycle.noteFetchResult(false);
-    await backed.lifecycle.fetchRefresh(undefined, false);
-    await backed.lifecycle.fetchRefresh(undefined, true);
     expect(refreshes).toBe(1);
   });
 
-  test("the dashboard counts as the provider's view: quiet first fetch, auto refresh until leave, and cancel on leave", async () => {
+  test("the dashboard counts as the provider's view: a quiet first fetch, then auto refresh until it leaves", async () => {
     const fetches: Array<{ signal?: AbortSignal; showStatus: boolean; resolve: () => void }> = [];
     let refreshes = 0;
-    const { actions } = mountLifecycle(
-      getLifecycle => ({
+    let setView!: (view: "dashboard" | "git" | "jenkins") => void;
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const { state, actions } = createAppState(100, 0, 0);
+      actions.setRepoPath("/repo");
+      actions.setActiveProviderView("dashboard");
+      setView = view => actions.setActiveProviderView(view);
+      const lifecycle = useProviderFetchLifecycle({
+        state,
+        providerId: "jenkins",
+        identity: () => "id",
+        isAvailable: () => true,
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
+        queriedSHAs: new Set(),
         refreshInterval: () => 20,
+        reportUnavailable: () => {},
         runInitialFetch: async ({ signal, showStatus }) => {
-          getLifecycle().noteFetchStarted();
+          lifecycle.noteFetchStarted();
           await new Promise<void>(resolve => fetches.push({ signal, showStatus, resolve }));
         },
         runRefresh: async () => {
           refreshes++;
         },
-      }),
-      app => {
-        app.actions.setRepoPath("/repo");
-        app.actions.setActiveProviderView("dashboard");
-      },
-    );
+        onResetCaches: () => {},
+      });
+    });
     await settle();
-    expect(fetches.map(f => f.showStatus)).toEqual([false]);
-    actions.setActiveProviderView("jenkins");
+    // No loading status or banner on the dashboard: its fetches are the provider's own, quietly.
+    expect(fetches.map(fetch => fetch.showStatus)).toEqual([false]);
+
+    // Opening the provider's tab keeps the fetch: nothing starts over, nothing is cancelled.
+    setView("jenkins");
     await settle();
     expect(fetches).toHaveLength(1);
     expect(fetches[0]?.signal?.aborted).toBe(false);
-    actions.setActiveProviderView("dashboard");
+    setView("dashboard");
     fetches[0]?.resolve();
     await waitFor(() => refreshes > 0);
     expect(refreshes).toBeGreaterThan(0);
-    actions.setActiveProviderView("git");
+
+    // Another view stops it.
+    setView("git");
     const stopped = refreshes;
     await pause(70);
     expect(refreshes).toBe(stopped);
-
-    const signals: Array<AbortSignal | undefined> = [];
-    const leaving = mountLifecycle(
-      {
-        runInitialFetch: ({ signal }) => {
-          signals.push(signal);
-          return new Promise<void>(() => {});
-        },
-      },
-      app => {
-        app.actions.setRepoPath("/repo");
-        app.actions.setActiveProviderView("dashboard");
-      },
-    );
-    await settle();
-    expect(signals).toHaveLength(1);
-    leaving.actions.setActiveProviderView("git");
-    expect(signals[0]?.aborted).toBe(true);
   });
 
   test("fetchOnLoad: one quiet fetch once the repository's graph is read, on any view, and again for a new one", async () => {
     const fetches: boolean[] = [];
-    const [identity, setIdentity] = createSignal("first");
-    const { actions } = mountLifecycle(
-      {
+    let actions!: ReturnType<typeof createAppState>["actions"];
+    let setIdentity!: (value: string) => void;
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const app = createAppState(100, 0, 0);
+      actions = app.actions;
+      actions.setRepoPath("/repo");
+      const [identity, setId] = createSignal("first");
+      setIdentity = setId;
+      useProviderFetchLifecycle({
+        state: app.state,
         providerId: "openshift",
         identity,
+        isAvailable: () => true,
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
         fetchOnLoad: true,
+        queriedSHAs: new Set(),
+        reportUnavailable: () => {},
+        // Fails without marking a fetch: a failure must not make every graph read try again.
         runInitialFetch: async ({ showStatus }) => {
           fetches.push(showStatus);
         },
-      },
-      app => app.actions.setRepoPath("/repo"),
-    );
+        runRefresh: async () => {},
+        onResetCaches: () => {},
+      });
+    });
     await settle();
     expect(fetches).toEqual([]);
     actions.setGraphRows(rows(["a"]));
@@ -329,5 +477,37 @@ describe("useProviderFetchLifecycle", () => {
     setIdentity("second");
     await settle();
     expect(fetches).toEqual([false, false]);
+  });
+
+  test("leaving for a view that is neither cancels the dashboard's first fetch", async () => {
+    const signals: Array<AbortSignal | undefined> = [];
+    let setView!: (view: "dashboard" | "git") => void;
+    createRoot(dispose => {
+      disposers.push(dispose);
+      const { state, actions } = createAppState(100, 0, 0);
+      actions.setRepoPath("/repo");
+      actions.setActiveProviderView("dashboard");
+      setView = view => actions.setActiveProviderView(view);
+      useProviderFetchLifecycle({
+        state,
+        providerId: "jenkins",
+        identity: () => "id",
+        isAvailable: () => true,
+        isBackgroundReady: () => false,
+        skipShaBackground: true,
+        queriedSHAs: new Set(),
+        reportUnavailable: () => {},
+        runInitialFetch: ({ signal }) => {
+          signals.push(signal);
+          return new Promise<void>(() => {});
+        },
+        runRefresh: async () => {},
+        onResetCaches: () => {},
+      });
+    });
+    await settle();
+    expect(signals).toHaveLength(1);
+    setView("git");
+    expect(signals[0]?.aborted).toBe(true);
   });
 });

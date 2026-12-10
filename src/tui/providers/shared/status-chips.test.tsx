@@ -1,15 +1,32 @@
 import { expect, spyOn, test } from "bun:test";
+import { RGBA } from "@opentui/core";
 import type { JSX } from "solid-js";
 import type { GraphBadge } from "../../../core/provider-model";
-import { makeSnykScan } from "../../../testing/fixtures";
+import type { SnykScanResult } from "../../../core/snyk/types";
 import { testRender } from "../../../testing/render";
-import { rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { ActionsCountsColumn } from "../shared/ci-columns";
 import { SnykScanColumn } from "../snyk/graph-columns";
 
 const theme = createThemeState();
+
+async function render(node: () => JSX.Element) {
+  const app = createAppState(100, 0, 0);
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <AppStateContext.Provider value={app}>
+          <box flexDirection="row">{node()}</box>
+        </AppStateContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 40, height: 2 },
+  );
+  await setup.flush();
+  return setup;
+}
+
 const badge: GraphBadge = {
   sha: "a",
   badge: "fail",
@@ -20,84 +37,93 @@ const badge: GraphBadge = {
   latestRunAt: "2026-01-01T00:00:00Z",
   latestStatus: "fail",
 };
-const scan = (partial: boolean, scannedAt = "2026-01-01T00:00:00Z") =>
-  makeSnykScan({ sha: "a", scannedAt, findings: [], partial });
 
-async function render(node: () => JSX.Element) {
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={theme}>
-        <AppStateContext.Provider value={createAppState(100, 0, 0)}>
-          <box flexDirection="row">{node()}</box>
-        </AppStateContext.Provider>
-      </ThemeContext.Provider>
-    ),
-    { width: 40, height: 2 },
-  );
-  const s = screenHelpers(setup);
-  await s.flush();
-  return { ...setup, ...s };
-}
+const spanFor = (setup: Awaited<ReturnType<typeof render>>, text: string) =>
+  setup.captureSpans().lines[0]?.spans.find(span => span.text.includes(text));
 
-test("CI chips show counts with marks, dim on dimmed rows, and collapse into +N on tight widths", async () => {
-  await withSetup(
-    await render(() => <ActionsCountsColumn badge={badge} active={false} dimmed={false} width={18} />),
-    async t => {
-      expect(t.frame()).toContain(" ✗1   ○1   ✓2 ");
-      expect(t.spanOf(" ✗1 ")?.bg).toEqual(rgba(theme.theme().error));
-    },
-  );
-  await withSetup(
-    await render(() => <ActionsCountsColumn badge={badge} active={false} dimmed width={18} />),
-    async t => {
-      for (const span of t.captureSpans().lines[0]?.spans.filter(s => /\d/.test(s.text)) ?? [])
-        expect(span.fg).toEqual(rgba(theme.theme().foregroundMuted));
-    },
-  );
-  const many: GraphBadge = { ...badge, failCount: 12, runningCount: 12, unknownCount: 12, passCount: 12 };
-  await withSetup(
-    await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={18} />),
-    async t => {
-      expect(t.frame()).toMatch(/ ✗12 {3}●12 {3}\+2 /);
-    },
-  );
-  await withSetup(
-    await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={6} />),
-    async t => {
-      expect(t.frame()).toContain(" +4 ");
-    },
-  );
+test("CI chips show a neutral count, and dimmed rows mute every chip", async () => {
+  const bright = await render(() => <ActionsCountsColumn badge={badge} active={false} dimmed={false} width={18} />);
+  try {
+    // Each count with its mark, so it reads without its colour too.
+    expect(bright.captureCharFrame()).toContain(" ✗1   ○1   ✓2 ");
+    expect(spanFor(bright, " ✗1 ")?.bg).toEqual(RGBA.fromHex(theme.theme().error));
+  } finally {
+    await bright.dispose();
+  }
+  const dimmed = await render(() => <ActionsCountsColumn badge={badge} active={false} dimmed width={18} />);
+  try {
+    for (const span of dimmed.captureSpans().lines[0]?.spans.filter(span => /\d/.test(span.text)) ?? []) {
+      expect(span.fg).toEqual(RGBA.fromHex(theme.theme().foregroundMuted));
+    }
+  } finally {
+    await dimmed.dispose();
+  }
 });
 
-test("SnykScanColumn shows partial ?, clean date, scanning… state, and fits same-year absolute date with ?", async () => {
-  await withSetup(
-    await render(() => <SnykScanColumn scan={scan(true)} scanning={false} active={false} dimmed={false} width={11} />),
-    async t => {
-      expect(t.spanOf("?")?.fg).toEqual(rgba(theme.theme().warning));
-    },
-  );
-  await withSetup(
-    await render(() => <SnykScanColumn scan={scan(false)} scanning={false} active={false} dimmed={false} width={11} />),
-    async t => {
-      expect(t.frame()).not.toContain("?");
-    },
-  );
-  await withSetup(
-    await render(() => <SnykScanColumn scan={null} scanning active={false} dimmed={false} width={11} />),
-    async t => {
-      expect(t.frame()).toContain("scanning…");
-    },
-  );
-  const clock = spyOn(Date, "now").mockReturnValue(new Date(2026, 5, 30, 12).getTime());
+const scan = (partial: boolean): SnykScanResult => ({
+  sha: "a",
+  scannedAt: "2026-01-01T00:00:00Z",
+  includesDev: true,
+  dependencyProjects: [],
+  counts: { critical: 0, high: 0, medium: 0, low: 0 },
+  findings: [],
+  partial,
+});
+
+test("a partial Snyk scan adds a warning ? after its time; a scan in progress says scanning…", async () => {
+  const partial = await render(() => (
+    <SnykScanColumn scan={scan(true)} scanning={false} active={false} dimmed={false} width={11} />
+  ));
   try {
-    const old = scan(true, new Date(2026, 5, 16, 12, 30).toISOString());
-    await withSetup(
-      await render(() => <SnykScanColumn scan={old} scanning={false} active={false} dimmed={false} width={15} />),
-      async t => {
-        expect(t.frame()).toContain("16. Jun 12:30 ?");
-      },
-    );
+    expect(spanFor(partial, "?")?.fg).toEqual(RGBA.fromHex(theme.theme().warning));
+  } finally {
+    await partial.dispose();
+  }
+  const clean = await render(() => (
+    <SnykScanColumn scan={scan(false)} scanning={false} active={false} dimmed={false} width={11} />
+  ));
+  try {
+    expect(clean.captureCharFrame()).not.toContain("?");
+  } finally {
+    await clean.dispose();
+  }
+  const scanning = await render(() => <SnykScanColumn scan={null} scanning active={false} dimmed={false} width={11} />);
+  try {
+    expect(scanning.captureCharFrame()).toContain("scanning…");
+  } finally {
+    await scanning.dispose();
+  }
+});
+
+test("Snyk's Last scan fits an absolute same-year date with the partial marker", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(new Date(2026, 5, 30, 12).getTime());
+  const old: SnykScanResult = { ...scan(true), scannedAt: new Date(2026, 5, 16, 12, 30).toISOString() };
+  const setup = await render(() => (
+    <SnykScanColumn scan={old} scanning={false} active={false} dimmed={false} width={15} />
+  ));
+  try {
+    expect(setup.captureCharFrame()).toContain("16. Jun 12:30 ?");
   } finally {
     clock.mockRestore();
+    await setup.dispose();
+  }
+});
+
+test("a tight column keeps the chips that matter, padded, and a muted +N holding the rest", async () => {
+  const many: GraphBadge = { ...badge, failCount: 12, runningCount: 12, unknownCount: 12, passCount: 12 };
+  // All four need 4×5 + 3 = 23 columns. In 18, the passed and the cancelled go first: failed, running, +2.
+  const tight = await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={18} />);
+  try {
+    const frame = tight.captureCharFrame();
+    expect(frame).toMatch(/ ✗12 {3}●12 {3}\+2 /);
+  } finally {
+    await tight.dispose();
+  }
+  // Too tight for any chip beside it: the +N alone, holding them all.
+  const clipped = await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={6} />);
+  try {
+    expect(clipped.captureCharFrame()).toContain(" +4 ");
+  } finally {
+    await clipped.dispose();
   }
 });

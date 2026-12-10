@@ -12,7 +12,6 @@ import {
 } from "../../core/openshift/resources";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../core/openshift/types";
 import { linkWarningsToCommits } from "../../core/openshift/warnings";
-import { makeOpenShiftResource } from "../../testing/fixtures";
 import {
   fetchOpenShiftEvents,
   fetchOpenShiftInventory,
@@ -23,278 +22,373 @@ import {
 } from "./api";
 
 const SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const CFG = { serverUrl: "https://openshift.example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" };
-const TEAM_CFG = { ...CFG, namespaces: ["team-one"] };
-const jsonItems = (items: unknown[], metadata?: Record<string, unknown>) =>
-  Response.json(metadata ? { items, metadata } : { items });
-const res = (overrides: Partial<OpenShiftResource>) =>
-  makeOpenShiftResource({ namespace: "ns", status: "pass", ...overrides });
-
-async function withMockFetch<T>(
-  handler: (url: string, parsed: URL) => Promise<Response> | Response,
-  run: (urls: string[]) => Promise<T>,
-): Promise<T> {
-  const original = globalThis.fetch;
-  const urls: string[] = [];
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = String(input);
-    urls.push(url);
-    return handler(url, new URL(url));
-  }) as unknown as typeof fetch;
-  try {
-    return await run(urls);
-  } finally {
-    globalThis.fetch = original;
-  }
-}
 
 beforeEach(clearDebugEvents);
 afterEach(clearDebugEvents);
 
 describe("fetchOpenShiftInventory", () => {
   test("maps OpenShift Build phase Complete to pass", async () => {
-    await withMockFetch(
-      url =>
-        url.includes("/builds")
-          ? jsonItems([
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (url.includes("/builds")) {
+        return new Response(
+          JSON.stringify({
+            items: [
               {
-                metadata: { name: "build-1", annotations: { "dev/commit-sha": SHA } },
-                status: { phase: "Complete", outputDockerImageReference: "image-registry/ns/app@sha256:abc123" },
+                metadata: {
+                  name: "build-1",
+                  annotations: { "dev/commit-sha": SHA },
+                },
+                status: {
+                  phase: "Complete",
+                  outputDockerImageReference: "image-registry/ns/app@sha256:abc123",
+                },
               },
-            ])
-          : jsonItems([]),
-      async () => {
-        const result = await fetchOpenShiftInventory(CFG, "token");
-        expect(result.error).toBeNull();
-        expect(result.data.get(SHA)?.namespaces[0].builds[0].status).toBe("pass");
-      },
-    );
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const result = await fetchOpenShiftInventory(
+        { serverUrl: "https://openshift.example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+      );
+      expect(result.error).toBeNull();
+      expect(result.data.get(SHA)?.namespaces[0].builds[0].status).toBe("pass");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("maps official Build phases and unresolved ImageStreamTags conservatively", async () => {
-    await withMockFetch(
-      url => {
-        if (url.includes("/builds")) {
-          return jsonItems(
-            ["New", "Pending", "Running", "Failed", "Error", "Cancelled", "Mystery"].map(phase => ({
-              metadata: { name: phase === "Mystery" ? "mystery" : phase, annotations: { "dev/commit-sha": SHA } },
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (url.includes("/builds")) {
+        return Response.json({
+          items: [
+            ...["New", "Pending", "Running"].map(phase => ({
+              metadata: { name: phase, annotations: { "dev/commit-sha": SHA } },
               status: { phase },
             })),
-          );
-        }
-        if (url.includes("/imagestreamtags")) {
-          return jsonItems([
+            ...["Failed", "Error", "Cancelled"].map(phase => ({
+              metadata: { name: phase, annotations: { "dev/commit-sha": SHA } },
+              status: { phase },
+            })),
+            { metadata: { name: "mystery", annotations: { "dev/commit-sha": SHA } }, status: { phase: "Mystery" } },
+          ],
+        });
+      }
+      if (url.includes("/imagestreamtags")) {
+        return Response.json({
+          items: [
             {
               metadata: { name: "resolved", annotations: { "dev/commit-sha": SHA } },
               image: { dockerImageReference: "app@sha256:abc" },
             },
             { metadata: { name: "unresolved", annotations: { "dev/commit-sha": SHA } }, image: {} },
-          ]);
-        }
-        return jsonItems([]);
-      },
-      async () => {
-        const result = await fetchOpenShiftInventory({ ...CFG, serverUrl: "https://example.com" }, "token");
-        const ns = result.data.get(SHA)?.namespaces[0];
-        expect(ns?.builds.map(r => [r.name, r.status])).toEqual([
-          ["New", "running"],
-          ["Pending", "running"],
-          ["Running", "running"],
-          ["Failed", "fail"],
-          ["Error", "fail"],
-          ["Cancelled", "cancelled"],
-          ["mystery", "unknown"],
-        ]);
-        expect(ns?.imageStreamTags.map(r => [r.name, r.status])).toEqual([
-          ["resolved", "pass"],
-          ["unresolved", "unknown"],
-        ]);
-      },
-    );
+          ],
+        });
+      }
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+
+    try {
+      const result = await fetchOpenShiftInventory(
+        { serverUrl: "https://example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+      );
+      const ns = result.data.get(SHA)?.namespaces[0];
+      expect(ns?.builds.map(resource => [resource.name, resource.status])).toEqual([
+        ["New", "running"],
+        ["Pending", "running"],
+        ["Running", "running"],
+        ["Failed", "fail"],
+        ["Error", "fail"],
+        // Stopped, not failed: neutral, as GitHub's cancelled runs and Jenkins' aborted builds.
+        ["Cancelled", "cancelled"],
+        ["mystery", "unknown"],
+      ]);
+      expect(ns?.imageStreamTags.map(resource => [resource.name, resource.status])).toEqual([
+        ["resolved", "pass"],
+        ["unresolved", "unknown"],
+      ]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("retains successful kinds and reports each failed kind", async () => {
-    await withMockFetch(
-      url => {
-        if (url.includes("/builds")) return new Response("forbidden", { status: 403 });
-        if (url.includes("/deploymentconfigs")) return new Response("unavailable", { status: 503 });
-        if (url.includes("/imagestreamtags"))
-          return jsonItems([{ metadata: { name: "app:latest", annotations: { "dev/commit-sha": SHA } }, image: {} }]);
-        return jsonItems([]);
-      },
-      async urls => {
-        const result = await fetchOpenShiftInventory(TEAM_CFG, "token");
-        expect(new Set(urls)).toHaveLength(7);
-        expect(urls.every(url => url.includes("/namespaces/team-one/"))).toBe(true);
-        expect(result.data.get(SHA)?.namespaces[0].imageStreamTags).toHaveLength(1);
-        expect(result.failures).toEqual([
-          expect.objectContaining({ namespace: "team-one", kind: "Build", error: expect.stringContaining("403") }),
-          expect.objectContaining({
-            namespace: "team-one",
-            kind: "DeploymentConfig",
-            error: expect.stringContaining("503"),
-          }),
-        ]);
-        expect(result.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
-      },
-    );
+    const originalFetch = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      urls.push(url);
+      if (url.includes("/builds")) return new Response("forbidden", { status: 403 });
+      if (url.includes("/deploymentconfigs")) return new Response("unavailable", { status: 503 });
+      if (url.includes("/imagestreamtags")) {
+        return Response.json({
+          items: [{ metadata: { name: "app:latest", annotations: { "dev/commit-sha": SHA } }, image: {} }],
+        });
+      }
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+
+    try {
+      const result = await fetchOpenShiftInventory(
+        { serverUrl: "https://openshift.example.com", namespaces: ["team-one"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+      );
+      expect(new Set(urls)).toHaveLength(7);
+      expect(urls.every(url => url.includes("/namespaces/team-one/"))).toBe(true);
+      expect(result.data.get(SHA)?.namespaces[0].imageStreamTags).toHaveLength(1);
+      expect(result.failures).toEqual([
+        expect.objectContaining({ namespace: "team-one", kind: "Build", error: expect.stringContaining("403") }),
+        expect.objectContaining({
+          namespace: "team-one",
+          kind: "DeploymentConfig",
+          error: expect.stringContaining("503"),
+        }),
+      ]);
+      expect(result.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("fetches every list page and keeps final resource version", async () => {
-    await withMockFetch(
-      (url, parsed) => {
-        if (!url.includes("/pods")) return jsonItems([], { resourceVersion: "1" });
-        return parsed.searchParams.get("continue")
-          ? jsonItems([{ metadata: { name: "pod-2" }, status: {} }], { resourceVersion: "11" })
-          : jsonItems([{ metadata: { name: "pod-1" }, status: {} }], {
-              continue: "token/one+two=",
-              resourceVersion: "10",
-            });
-      },
-      async urls => {
-        const result = await fetchOpenShiftResources(TEAM_CFG, "token", undefined, "full");
-        const podUrls = urls.filter(url => url.includes("/pods"));
-        expect(podUrls).toHaveLength(2);
-        expect(podUrls[1]).toContain("continue=token%2Fone%2Btwo%3D");
-        expect(result.resources.filter(r => r.kind === "Pod").map(r => r.name)).toEqual(["pod-1", "pod-2"]);
-        expect(result.resourceVersions.get("team-one:Pod")).toBe("11");
-        expect(result.error).toBeNull();
-      },
-    );
+    const originalFetch = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      urls.push(url);
+      if (!url.includes("/pods")) return Response.json({ items: [], metadata: { resourceVersion: "1" } });
+      const token = new URL(url).searchParams.get("continue");
+      if (!token) {
+        return Response.json({
+          items: [{ metadata: { name: "pod-1" }, status: {} }],
+          metadata: { continue: "token/one+two=", resourceVersion: "10" },
+        });
+      }
+      return Response.json({
+        items: [{ metadata: { name: "pod-2" }, status: {} }],
+        metadata: { resourceVersion: "11" },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const result = await fetchOpenShiftResources(
+        { serverUrl: "https://openshift.example.com", namespaces: ["team-one"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+        undefined,
+        "full",
+      );
+      const podUrls = urls.filter(url => url.includes("/pods"));
+      expect(podUrls).toHaveLength(2);
+      expect(podUrls[1]).toContain("continue=token%2Fone%2Btwo%3D");
+      expect(result.resources.filter(resource => resource.kind === "Pod").map(resource => resource.name)).toEqual([
+        "pod-1",
+        "pod-2",
+      ]);
+      expect(result.resourceVersions.get("team-one:Pod")).toBe("11");
+      expect(result.error).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("retains pages and warns when continuation token repeats", async () => {
+    const originalFetch = globalThis.fetch;
     let podRequests = 0;
-    await withMockFetch(
-      url =>
-        url.includes("/pods")
-          ? jsonItems([{ metadata: { name: `pod-${++podRequests}` }, status: {} }], {
-              continue: "same-token",
-              resourceVersion: String(podRequests),
-            })
-          : jsonItems([]),
-      async () => {
-        const result = await fetchOpenShiftResources(TEAM_CFG, "token");
-        expect(podRequests).toBe(2);
-        expect(result.resources.filter(r => r.kind === "Pod")).toHaveLength(2);
-        expect(result.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
-        expect(result.failures).toContainEqual(
-          expect.objectContaining({ kind: "Pod", error: expect.stringContaining("pagination token repeated") }),
-        );
-        expect(getDebugEvents()).toContainEqual(
-          expect.objectContaining({
-            source: "OpenShift",
-            message: expect.stringContaining("pagination token repeated"),
-          }),
-        );
-      },
-    );
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (!url.includes("/pods")) return Response.json({ items: [] });
+      podRequests++;
+      return Response.json({
+        items: [{ metadata: { name: `pod-${podRequests}` }, status: {} }],
+        metadata: { continue: "same-token", resourceVersion: String(podRequests) },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const result = await fetchOpenShiftResources(
+        { serverUrl: "https://openshift.example.com", namespaces: ["team-one"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+      );
+      expect(podRequests).toBe(2);
+      expect(result.resources.filter(resource => resource.kind === "Pod")).toHaveLength(2);
+      expect(result.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
+      expect(result.failures).toContainEqual(
+        expect.objectContaining({ kind: "Pod", error: expect.stringContaining("pagination token repeated") }),
+      );
+      expect(getDebugEvents()).toContainEqual(
+        expect.objectContaining({ source: "OpenShift", message: expect.stringContaining("pagination token repeated") }),
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("stops at page safety limit and preserves fetched pages", async () => {
+    const originalFetch = globalThis.fetch;
     let podRequests = 0;
-    await withMockFetch(
-      url =>
-        url.includes("/pods")
-          ? jsonItems([{ metadata: { name: `pod-${++podRequests}` }, status: {} }], {
-              continue: `token-${podRequests}`,
-              resourceVersion: String(podRequests),
-            })
-          : jsonItems([]),
-      async () => {
-        const result = await fetchOpenShiftResources(TEAM_CFG, "token");
-        expect(podRequests).toBe(MAX_LIST_PAGES);
-        expect(result.resources.filter(r => r.kind === "Pod")).toHaveLength(MAX_LIST_PAGES);
-        expect(result.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
-        expect(result.failures).toContainEqual(
-          expect.objectContaining({ kind: "Pod", error: expect.stringContaining(`${MAX_LIST_PAGES} pages`) }),
-        );
-      },
-    );
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (!url.includes("/pods")) return Response.json({ items: [] });
+      podRequests++;
+      return Response.json({
+        items: [{ metadata: { name: `pod-${podRequests}` }, status: {} }],
+        metadata: { continue: `token-${podRequests}`, resourceVersion: String(podRequests) },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const result = await fetchOpenShiftResources(
+        { serverUrl: "https://openshift.example.com", namespaces: ["team-one"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+      );
+      expect(podRequests).toBe(MAX_LIST_PAGES);
+      expect(result.resources.filter(resource => resource.kind === "Pod")).toHaveLength(MAX_LIST_PAGES);
+      expect(result.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
+      expect(result.failures).toContainEqual(
+        expect.objectContaining({ kind: "Pod", error: expect.stringContaining(`${MAX_LIST_PAGES} pages`) }),
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("stops at item safety limit and preserves capped items", async () => {
-    await withMockFetch(
-      url =>
-        url.includes("/pods")
-          ? jsonItems(
-              Array.from({ length: MAX_LIST_ITEMS + 1 }, (_, i) => ({ metadata: { name: `pod-${i}` }, status: {} })),
-              { continue: "more", resourceVersion: "1" },
-            )
-          : jsonItems([]),
-      async () => {
-        const result = await fetchOpenShiftResources(TEAM_CFG, "token");
-        expect(result.resources.filter(r => r.kind === "Pod")).toHaveLength(MAX_LIST_ITEMS);
-        expect(result.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
-        expect(result.failures).toContainEqual(
-          expect.objectContaining({ kind: "Pod", error: expect.stringContaining(`${MAX_LIST_ITEMS} items`) }),
-        );
-      },
-    );
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (!url.includes("/pods")) return Response.json({ items: [] });
+      return Response.json({
+        items: Array.from({ length: MAX_LIST_ITEMS + 1 }, (_, index) => ({
+          metadata: { name: `pod-${index}` },
+          status: {},
+        })),
+        metadata: { continue: "more", resourceVersion: "1" },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const result = await fetchOpenShiftResources(
+        { serverUrl: "https://openshift.example.com", namespaces: ["team-one"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+      );
+      expect(result.resources.filter(resource => resource.kind === "Pod")).toHaveLength(MAX_LIST_ITEMS);
+      expect(result.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
+      expect(result.failures).toContainEqual(
+        expect.objectContaining({ kind: "Pod", error: expect.stringContaining(`${MAX_LIST_ITEMS} items`) }),
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("preserves prior pages when a later page fails", async () => {
-    await withMockFetch(
-      (url, parsed) => {
-        if (!url.includes("/pods")) return jsonItems([]);
-        if (parsed.searchParams.has("continue")) return new Response("unavailable", { status: 400 });
-        return jsonItems([{ metadata: { name: "pod-1" }, status: {} }], { continue: "next", resourceVersion: "1" });
-      },
-      async () => {
-        const result = await fetchOpenShiftResources(TEAM_CFG, "token");
-        expect(result.resources.filter(r => r.kind === "Pod").map(r => r.name)).toEqual(["pod-1"]);
-        expect(result.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
-        expect(result.failures).toContainEqual(
-          expect.objectContaining({ kind: "Pod", error: expect.stringContaining("400") }),
-        );
-      },
-    );
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (!url.includes("/pods")) return Response.json({ items: [] });
+      if (new URL(url).searchParams.has("continue")) return new Response("unavailable", { status: 400 });
+      return Response.json({
+        items: [{ metadata: { name: "pod-1" }, status: {} }],
+        metadata: { continue: "next", resourceVersion: "1" },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const result = await fetchOpenShiftResources(
+        { serverUrl: "https://openshift.example.com", namespaces: ["team-one"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+      );
+      expect(result.resources.filter(resource => resource.kind === "Pod").map(resource => resource.name)).toEqual([
+        "pod-1",
+      ]);
+      expect(result.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
+      expect(result.failures).toContainEqual(
+        expect.objectContaining({ kind: "Pod", error: expect.stringContaining("400") }),
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("aborts pagination without reporting a partial inventory", async () => {
+    const originalFetch = globalThis.fetch;
     const ctrl = new AbortController();
     let podRequests = 0;
-    await withMockFetch(
-      url => {
-        if (!url.includes("/pods")) return jsonItems([]);
-        if (++podRequests === 1)
-          return jsonItems([{ metadata: { name: "pod-1" }, status: {} }], { continue: "next", resourceVersion: "1" });
-        ctrl.abort();
-        throw new DOMException("The operation was aborted.", "AbortError");
-      },
-      async () => {
-        await expect(fetchOpenShiftResources(TEAM_CFG, "token", ctrl.signal)).rejects.toMatchObject({
-          name: "AbortError",
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (!url.includes("/pods")) return Response.json({ items: [] });
+      podRequests++;
+      if (podRequests === 1) {
+        return Response.json({
+          items: [{ metadata: { name: "pod-1" }, status: {} }],
+          metadata: { continue: "next", resourceVersion: "1" },
         });
-        expect(getDebugEvents().every(event => event.status !== "error")).toBe(true);
-      },
-    );
+      }
+      ctrl.abort();
+      throw new DOMException("The operation was aborted.", "AbortError");
+    }) as unknown as typeof fetch;
+
+    try {
+      await expect(
+        fetchOpenShiftResources(
+          {
+            serverUrl: "https://openshift.example.com",
+            namespaces: ["team-one"],
+            commitShaAnnotation: "dev/commit-sha",
+          },
+          "token",
+          ctrl.signal,
+        ),
+      ).rejects.toMatchObject({ name: "AbortError" });
+      expect(getDebugEvents().every(event => event.status !== "error")).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("does not request invalid namespace path segments", async () => {
-    await withMockFetch(
-      () => jsonItems([]),
-      async urls => {
-        const result = await fetchOpenShiftInventory({ ...CFG, namespaces: ["../admin"] }, "token");
-        expect(urls).toHaveLength(0);
-        expect(result.failures).toHaveLength(7);
-        expect(result.error).toBe(OPENSHIFT_BANNER.invalidNamespace);
-      },
-    );
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = (async () => {
+      requests++;
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+    try {
+      const result = await fetchOpenShiftInventory(
+        { serverUrl: "https://openshift.example.com", namespaces: ["../admin"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+      );
+      expect(requests).toBe(0);
+      expect(result.failures).toHaveLength(7);
+      expect(result.error).toBe(OPENSHIFT_BANNER.invalidNamespace);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("correlates unannotated resources only through immutable image digests", () => {
+    const resource = (kind: OpenShiftResource["kind"], name: string, imageRefs: string[], commitSha?: string) =>
+      ({ id: name, kind, name, namespace: "ns", status: "pass", imageRefs, commitSha }) as OpenShiftResource;
     const map = buildOpenShiftCommitMap([
-      res({
-        id: "app:latest",
-        kind: "ImageStreamTag",
-        name: "app:latest",
-        imageRefs: ["registry/ns/app:latest", "sha256:abc123"],
-        commitSha: SHA,
-      }),
-      res({ id: "tag-only", kind: "Deployment", name: "tag-only", imageRefs: ["registry/ns/app:latest"] }),
-      res({ id: "digest", kind: "Pod", name: "digest", imageRefs: ["registry/ns/app@sha256:abc123"] }),
+      resource("ImageStreamTag", "app:latest", ["registry/ns/app:latest", "sha256:abc123"], SHA),
+      resource("Deployment", "tag-only", ["registry/ns/app:latest"]),
+      resource("Pod", "digest", ["registry/ns/app@sha256:abc123"]),
     ]);
+
     expect(map.get(SHA)?.namespaces[0].imageStreamTags).toHaveLength(1);
     expect(map.get(SHA)?.namespaces[0].deployments).toHaveLength(0);
     expect(map.get(SHA)?.namespaces[0].pods.map(p => p.name)).toEqual(["digest"]);
@@ -302,15 +396,25 @@ describe("fetchOpenShiftInventory", () => {
 
   test("associates unlabeled pods through a labeled Deployment selector", () => {
     const map = buildOpenShiftCommitMap([
-      res({
+      {
         id: "Deployment:ns:app",
         kind: "Deployment",
         name: "app",
+        namespace: "ns",
         status: "running",
+        imageRefs: [],
         commitSha: SHA,
         podSelector: { app: "svc" },
-      }),
-      res({ id: "Pod:ns:app-1", kind: "Pod", name: "app-1", status: "running", labels: { app: "svc" } }),
+      },
+      {
+        id: "Pod:ns:app-1",
+        kind: "Pod",
+        name: "app-1",
+        namespace: "ns",
+        status: "running",
+        imageRefs: [],
+        labels: { app: "svc" },
+      },
     ]);
     expect(map.get(SHA)?.namespaces[0].pods.map(item => item.name)).toEqual(["app-1"]);
   });
@@ -318,32 +422,37 @@ describe("fetchOpenShiftInventory", () => {
   test("during a rollout an old pod stays with the commit its image is from, and so does its ReplicaSet's warning", () => {
     const OLD = "a".repeat(40);
     const NEW = "b".repeat(40);
-    const pod = (name: string, digest: string, owner: string) =>
-      res({
-        id: `Pod:ns:${name}`,
-        name,
-        status: "running",
-        imageRefs: [`app@sha256:${digest}`],
-        labels: { app: "svc" },
-        ownerReferences: [{ kind: "ReplicaSet", uid: owner }],
-      });
-    const tag = (sha: string, digest: string) =>
-      res({
-        id: `ImageStreamTag:ns:app:${sha[0]}`,
-        kind: "ImageStreamTag",
-        name: `app:${sha[0]}`,
-        imageRefs: [`sha256:${digest}`],
-        commitSha: sha,
-      });
-    const deployment = res({
+    const pod = (name: string, digest: string, owner: string): OpenShiftResource => ({
+      id: `Pod:ns:${name}`,
+      kind: "Pod",
+      name,
+      namespace: "ns",
+      status: "running",
+      imageRefs: [`app@sha256:${digest}`],
+      labels: { app: "svc" },
+      ownerReferences: [{ kind: "ReplicaSet", uid: owner }],
+    });
+    const tag = (sha: string, digest: string): OpenShiftResource => ({
+      id: `ImageStreamTag:ns:app:${sha.slice(0, 1)}`,
+      kind: "ImageStreamTag",
+      name: `app:${sha.slice(0, 1)}`,
+      namespace: "ns",
+      status: "pass",
+      imageRefs: [`sha256:${digest}`],
+      commitSha: sha,
+    });
+    const deployment: OpenShiftResource = {
       id: "Deployment:ns:app",
       uid: "deploy-uid",
       kind: "Deployment",
       name: "app",
+      namespace: "ns",
       status: "running",
+      imageRefs: [],
       commitSha: NEW,
+      // The selector is the same for every rollout: the old pods match it too.
       podSelector: { app: "svc" },
-    });
+    };
     const controllers = [
       {
         kind: "ReplicaSet" as const,
@@ -370,8 +479,8 @@ describe("fetchOpenShiftInventory", () => {
       ],
       controllers,
     );
-    expect(map.get(OLD)?.namespaces[0]?.pods.map(i => i.name)).toEqual(["app-old"]);
-    expect(map.get(NEW)?.namespaces[0]?.pods.map(i => i.name)).toEqual(["app-new"]);
+    expect(map.get(OLD)?.namespaces[0]?.pods.map(item => item.name)).toEqual(["app-old"]);
+    expect(map.get(NEW)?.namespaces[0]?.pods.map(item => item.name)).toEqual(["app-new"]);
     const linked = linkWarningsToCommits(
       [
         {
@@ -394,15 +503,16 @@ describe("fetchOpenShiftInventory", () => {
   });
 
   test("keeps every ImageStreamTag when they share an ImageStream uid", () => {
-    const tag = (name: string) =>
-      res({
-        id: `ImageStreamTag:ns:${name}`,
-        kind: "ImageStreamTag",
-        name,
-        imageRefs: ["sha256:abc"],
-        commitSha: SHA,
-        uid: "shared-imagestream-uid",
-      });
+    const tag = (name: string): OpenShiftResource => ({
+      id: `ImageStreamTag:ns:${name}`,
+      kind: "ImageStreamTag",
+      name,
+      namespace: "ns",
+      status: "pass",
+      imageRefs: ["sha256:abc"],
+      commitSha: SHA,
+      uid: "shared-imagestream-uid",
+    });
     const map = buildOpenShiftCommitMap([tag("app:develop-internal"), tag("app:develop-external")]);
     expect(map.get(SHA)?.namespaces[0].imageStreamTags.map(item => item.name)).toEqual([
       "app:develop-internal",
@@ -411,99 +521,148 @@ describe("fetchOpenShiftInventory", () => {
   });
 
   test("associates digest-matched Pods to owning Deployments through ReplicaSets", () => {
-    const map = buildOpenShiftCommitMap(
-      [
-        res({
-          id: "istag",
-          kind: "ImageStreamTag",
-          name: "app:latest",
-          imageRefs: ["app@sha256:abc123"],
-          commitSha: SHA,
-        }),
-        res({ id: "deployment", uid: "deployment-uid", kind: "Deployment", name: "app", imageRefs: ["app:latest"] }),
-        res({
-          id: "pod",
-          uid: "pod-uid",
-          name: "app-pod",
-          imageRefs: ["app@sha256:abc123"],
-          ownerReferences: [{ kind: "ReplicaSet", uid: "replicaset-uid" }],
-        }),
-      ],
-      [
-        {
-          kind: "ReplicaSet",
-          namespace: "ns",
-          uid: "replicaset-uid",
-          ownerReferences: [{ kind: "Deployment", uid: "deployment-uid" }],
-        },
-      ],
-    );
-    expect(map.get(SHA)?.namespaces[0].pods.map(r => r.name)).toEqual(["app-pod"]);
-    expect(map.get(SHA)?.namespaces[0].deployments.map(r => r.name)).toEqual(["app"]);
-  });
-
-  test("associates digest-matched Pods to owning DeploymentConfigs through ReplicationControllers", () => {
-    const map = buildOpenShiftCommitMap(
-      [
-        res({ id: "build", kind: "Build", name: "build-1", imageRefs: ["app@sha256:def456"], commitSha: SHA }),
-        res({ id: "dc", uid: "dc-uid", kind: "DeploymentConfig", name: "app", imageRefs: ["app:latest"] }),
-        res({
-          id: "pod",
-          name: "app-pod",
-          imageRefs: ["app@sha256:def456"],
-          ownerReferences: [{ kind: "ReplicationController", uid: "rc-uid" }],
-        }),
-      ],
-      [
-        {
-          kind: "ReplicationController",
-          namespace: "ns",
-          uid: "rc-uid",
-          ownerReferences: [{ kind: "DeploymentConfig", uid: "dc-uid" }],
-        },
-      ],
-    );
-    expect(map.get(SHA)?.namespaces[0].deploymentConfigs.map(r => r.name)).toEqual(["app"]);
-  });
-
-  test("does not infer workloads from terminating Pods or owner names", () => {
-    const map = buildOpenShiftCommitMap([
-      res({
+    const resources: OpenShiftResource[] = [
+      {
         id: "istag",
         kind: "ImageStreamTag",
         name: "app:latest",
+        namespace: "ns",
+        status: "pass",
         imageRefs: ["app@sha256:abc123"],
         commitSha: SHA,
-      }),
-      res({ id: "deployment", uid: "deployment-uid", kind: "Deployment", name: "app", imageRefs: ["app:latest"] }),
-      res({
+      },
+      {
+        id: "deployment",
+        uid: "deployment-uid",
+        kind: "Deployment",
+        name: "app",
+        namespace: "ns",
+        status: "pass",
+        imageRefs: ["app:latest"],
+      },
+      {
         id: "pod",
+        uid: "pod-uid",
+        kind: "Pod",
         name: "app-pod",
+        namespace: "ns",
+        status: "pass",
+        imageRefs: ["app@sha256:abc123"],
+        ownerReferences: [{ kind: "ReplicaSet", uid: "replicaset-uid" }],
+      },
+    ];
+    const map = buildOpenShiftCommitMap(resources, [
+      {
+        kind: "ReplicaSet",
+        namespace: "ns",
+        uid: "replicaset-uid",
+        ownerReferences: [{ kind: "Deployment", uid: "deployment-uid" }],
+      },
+    ]);
+
+    expect(map.get(SHA)?.namespaces[0].pods.map(resource => resource.name)).toEqual(["app-pod"]);
+    expect(map.get(SHA)?.namespaces[0].deployments.map(resource => resource.name)).toEqual(["app"]);
+  });
+
+  test("associates digest-matched Pods to owning DeploymentConfigs through ReplicationControllers", () => {
+    const resources: OpenShiftResource[] = [
+      {
+        id: "build",
+        kind: "Build",
+        name: "build-1",
+        namespace: "ns",
+        status: "pass",
+        imageRefs: ["app@sha256:def456"],
+        commitSha: SHA,
+      },
+      {
+        id: "dc",
+        uid: "dc-uid",
+        kind: "DeploymentConfig",
+        name: "app",
+        namespace: "ns",
+        status: "pass",
+        imageRefs: ["app:latest"],
+      },
+      {
+        id: "pod",
+        kind: "Pod",
+        name: "app-pod",
+        namespace: "ns",
+        status: "pass",
+        imageRefs: ["app@sha256:def456"],
+        ownerReferences: [{ kind: "ReplicationController", uid: "rc-uid" }],
+      },
+    ];
+    const map = buildOpenShiftCommitMap(resources, [
+      {
+        kind: "ReplicationController",
+        namespace: "ns",
+        uid: "rc-uid",
+        ownerReferences: [{ kind: "DeploymentConfig", uid: "dc-uid" }],
+      },
+    ]);
+
+    expect(map.get(SHA)?.namespaces[0].deploymentConfigs.map(resource => resource.name)).toEqual(["app"]);
+  });
+
+  test("does not infer workloads from terminating Pods or owner names", () => {
+    const resources: OpenShiftResource[] = [
+      {
+        id: "istag",
+        kind: "ImageStreamTag",
+        name: "app:latest",
+        namespace: "ns",
+        status: "pass",
+        imageRefs: ["app@sha256:abc123"],
+        commitSha: SHA,
+      },
+      {
+        id: "deployment",
+        uid: "deployment-uid",
+        kind: "Deployment",
+        name: "app",
+        namespace: "ns",
+        status: "pass",
+        imageRefs: ["app:latest"],
+      },
+      {
+        id: "pod",
+        kind: "Pod",
+        name: "app-pod",
+        namespace: "ns",
+        status: "pass",
         imageRefs: ["app@sha256:abc123"],
         terminating: true,
         ownerReferences: [{ kind: "ReplicaSet", uid: "missing" }],
-      }),
-    ]);
+      },
+    ];
+    const map = buildOpenShiftCommitMap(resources);
+
     expect(map.get(SHA)?.namespaces[0].pods).toHaveLength(0);
     expect(map.get(SHA)?.namespaces[0].deployments).toHaveLength(0);
   });
 
   test("maps workload and pod health states with correct precedence", async () => {
-    const tpl = { template: { spec: { containers: [{ image: "app@sha256:abc" }] } } };
-    await withMockFetch(
-      url => {
-        if (url.includes("/imagestreamtags"))
-          return jsonItems([
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (url.includes("/imagestreamtags")) {
+        return Response.json({
+          items: [
             {
               metadata: { name: "app:latest", annotations: { "dev/commit-sha": SHA } },
               image: { dockerImageReference: "app@sha256:abc" },
             },
-          ]);
-        if (url.includes("/deployments")) {
-          return jsonItems([
+          ],
+        });
+      }
+      if (url.includes("/deployments")) {
+        return Response.json({
+          items: [
             {
               metadata: { name: "degraded" },
-              spec: tpl,
+              spec: { template: { spec: { containers: [{ image: "app@sha256:abc" }] } } },
               status: {
                 conditions: [
                   { type: "Available", status: "True" },
@@ -513,12 +672,12 @@ describe("fetchOpenShiftInventory", () => {
             },
             {
               metadata: { name: "progressing" },
-              spec: tpl,
+              spec: { template: { spec: { containers: [{ image: "app@sha256:abc" }] } } },
               status: { conditions: [{ type: "Progressing", status: "True" }] },
             },
             {
               metadata: { name: "available", generation: 3 },
-              spec: { replicas: 2, ...tpl },
+              spec: { replicas: 2, template: { spec: { containers: [{ image: "app@sha256:abc" }] } } },
               status: {
                 observedGeneration: 3,
                 replicas: 2,
@@ -533,7 +692,7 @@ describe("fetchOpenShiftInventory", () => {
             },
             {
               metadata: { name: "stale", generation: 4 },
-              spec: { replicas: 2, ...tpl },
+              spec: { replicas: 2, template: { spec: { containers: [{ image: "app@sha256:abc" }] } } },
               status: {
                 observedGeneration: 3,
                 replicas: 2,
@@ -544,7 +703,7 @@ describe("fetchOpenShiftInventory", () => {
             },
             {
               metadata: { name: "deadline", generation: 3 },
-              spec: { replicas: 2, ...tpl },
+              spec: { replicas: 2, template: { spec: { containers: [{ image: "app@sha256:abc" }] } } },
               status: {
                 observedGeneration: 3,
                 replicas: 2,
@@ -555,19 +714,25 @@ describe("fetchOpenShiftInventory", () => {
             },
             {
               metadata: { name: "scaled-zero", generation: 3 },
-              spec: { replicas: 0, ...tpl },
+              spec: { replicas: 0, template: { spec: { containers: [{ image: "app@sha256:abc" }] } } },
               status: { observedGeneration: 3 },
             },
             {
               metadata: { name: "paused-stale", generation: 4 },
-              spec: { paused: true, replicas: 2, ...tpl },
+              spec: { paused: true, replicas: 2, template: { spec: { containers: [{ image: "app@sha256:abc" }] } } },
               status: { observedGeneration: 3, replicas: 2, updatedReplicas: 2, availableReplicas: 2 },
             },
-            { metadata: { name: "unknown" }, spec: tpl, status: {} },
-          ]);
-        }
-        if (url.includes("/pods")) {
-          return jsonItems([
+            {
+              metadata: { name: "unknown" },
+              spec: { template: { spec: { containers: [{ image: "app@sha256:abc" }] } } },
+              status: {},
+            },
+          ],
+        });
+      }
+      if (url.includes("/pods")) {
+        return Response.json({
+          items: [
             {
               metadata: { name: "starting" },
               status: {
@@ -620,60 +785,90 @@ describe("fetchOpenShiftInventory", () => {
               metadata: { name: "unknown" },
               status: { phase: "Unexpected", containerStatuses: [{ imageID: "app@sha256:abc" }] },
             },
-          ]);
-        }
-        return jsonItems([]);
-      },
-      async () => {
-        const ns = (await fetchOpenShiftInventory({ ...CFG, serverUrl: "https://example.com" }, "token")).data.get(SHA)
-          ?.namespaces[0];
-        expect(ns?.deployments.map(r => [r.name, r.status])).toEqual([
-          ["degraded", "fail"],
-          ["progressing", "running"],
-          ["available", "pass"],
-          ["stale", "running"],
-          ["deadline", "fail"],
-          ["scaled-zero", "pass"],
-          ["paused-stale", "unknown"],
-          ["unknown", "unknown"],
-        ]);
-        expect(ns?.pods.map(r => [r.name, r.status])).toEqual([
-          ["starting", "running"],
-          ["crashing", "fail"],
-          ["ready", "pass"],
-          ["not-ready", "running"],
-          ["init-failed", "fail"],
-          ["unknown", "unknown"],
-        ]);
-      },
-    );
+          ],
+        });
+      }
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+    try {
+      const result = await fetchOpenShiftInventory(
+        { serverUrl: "https://example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+      );
+      const ns = result.data.get(SHA)?.namespaces[0];
+      expect(ns?.deployments.map(resource => [resource.name, resource.status])).toEqual([
+        ["degraded", "fail"],
+        ["progressing", "running"],
+        ["available", "pass"],
+        ["stale", "running"],
+        ["deadline", "fail"],
+        ["scaled-zero", "pass"],
+        ["paused-stale", "unknown"],
+        ["unknown", "unknown"],
+      ]);
+      expect(ns?.pods.map(resource => [resource.name, resource.status])).toEqual([
+        ["starting", "running"],
+        ["crashing", "fail"],
+        ["ready", "pass"],
+        ["not-ready", "running"],
+        ["init-failed", "fail"],
+        ["unknown", "unknown"],
+      ]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("stops remaining namespaces after abort", async () => {
+    const originalFetch = globalThis.fetch;
     const ctrl = new AbortController();
-    await withMockFetch(
-      url => {
-        if (url.includes("/namespaces/first/")) ctrl.abort();
-        if (ctrl.signal.aborted) throw new DOMException("The operation was aborted.", "AbortError");
-        return jsonItems([]);
-      },
-      async urls => {
-        await expect(
-          fetchOpenShiftInventory({ ...CFG, namespaces: ["first", "second"] }, "token", ctrl.signal),
-        ).rejects.toThrow();
-        expect(urls.some(url => url.includes("/namespaces/second/"))).toBe(false);
-      },
-    );
+    const seen: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      seen.push(url);
+      if (url.includes("/namespaces/first/")) ctrl.abort();
+      if (ctrl.signal.aborted) throw new DOMException("The operation was aborted.", "AbortError");
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+
+    try {
+      await expect(
+        fetchOpenShiftInventory(
+          {
+            serverUrl: "https://openshift.example.com",
+            namespaces: ["first", "second"],
+            commitShaAnnotation: "dev/commit-sha",
+          },
+          "token",
+          ctrl.signal,
+        ),
+      ).rejects.toThrow();
+      expect(seen.some(url => url.includes("/namespaces/second/"))).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
 
 describe("buildOpenShiftGraphBadges", () => {
-  const badgeFor = (...statuses: OpenShiftResource["status"][]) =>
-    buildOpenShiftGraphBadges(
-      buildOpenShiftCommitMap(
-        statuses.map((status, i) => res({ id: `resource-${i}`, name: `resource-${i}`, status, commitSha: SHA })),
-      ),
-    ).get(SHA);
+  const resource = (name: string, status: OpenShiftResource["status"]): OpenShiftResource => ({
+    id: name,
+    kind: "Pod",
+    namespace: "ns",
+    name,
+    status,
+    imageRefs: [],
+  });
+
+  const badgeFor = (...statuses: OpenShiftResource["status"][]) => {
+    const data = buildOpenShiftCommitMap(
+      statuses.map((status, index) => ({
+        ...resource(`resource-${index}`, status),
+        commitSha: SHA,
+      })),
+    );
+    return buildOpenShiftGraphBadges(data).get(SHA);
+  };
 
   test.each<[string, OpenShiftResource["status"][], "pass" | "fail" | "running" | "unknown"]>([
     ["fail when any matched resource fails", ["pass", "running", "fail"], "fail"],
@@ -690,31 +885,28 @@ describe("buildOpenShiftGraphBadges", () => {
   });
 
   test("does not treat an empty commit as pass", () => {
-    expect(buildOpenShiftGraphBadges(new Map([[SHA, { sha: SHA, namespaces: [], liveFetched: true }]])).has(SHA)).toBe(
-      false,
-    );
+    const data = new Map<string, OpenShiftCommitData>([[SHA, { sha: SHA, namespaces: [], liveFetched: true }]]);
+    expect(buildOpenShiftGraphBadges(data).has(SHA)).toBe(false);
   });
 
   test("a cancelled Build is neutral: a grey chip, not a failure", () => {
-    const badge = buildOpenShiftGraphBadges(
-      buildOpenShiftCommitMap([
-        res({ id: "build-1", name: "build-1", kind: "Build", status: "cancelled", commitSha: SHA }),
-        res({ id: "build-2", name: "build-2", kind: "Build", status: "pass", commitSha: SHA }),
-      ]),
-    ).get(SHA);
+    const data = buildOpenShiftCommitMap([
+      { ...resource("build-1", "cancelled"), kind: "Build", commitSha: SHA },
+      { ...resource("build-2", "pass"), kind: "Build", commitSha: SHA },
+    ]);
+    const badge = buildOpenShiftGraphBadges(data).get(SHA);
     expect(badge?.lanes?.live).toEqual({ passCount: 1, failCount: 0, runningCount: 0, unknownCount: 1 });
     expect(badge?.badge).toBe("unknown");
   });
 
   test("Resources counts what the cluster lists now, finished builds too; what only the cache has apart", () => {
-    const badge = buildOpenShiftGraphBadges(
-      buildOpenShiftCommitMap([
-        res({ id: "pod-1", name: "pod-1", kind: "Pod", status: "pass", commitSha: SHA }),
-        res({ id: "build-1", name: "build-1", kind: "Build", status: "fail", commitSha: SHA }),
-        res({ id: "build-2", name: "build-2", kind: "Build", status: "running", commitSha: SHA }),
-        res({ id: "build-0", name: "build-0", kind: "Build", status: "pass", commitSha: SHA, cacheOnly: true }),
-      ]),
-    ).get(SHA);
+    const data = buildOpenShiftCommitMap([
+      { ...resource("pod-1", "pass"), kind: "Pod", commitSha: SHA },
+      { ...resource("build-1", "fail"), kind: "Build", commitSha: SHA },
+      { ...resource("build-2", "running"), kind: "Build", commitSha: SHA },
+      { ...resource("build-0", "pass"), kind: "Build", commitSha: SHA, cacheOnly: true },
+    ]);
+    const badge = buildOpenShiftGraphBadges(data).get(SHA);
     expect(badge?.lanes?.live).toEqual({ passCount: 1, failCount: 1, runningCount: 1, unknownCount: 0 });
     expect(openShiftBadgeCounts(badge).cached).toBe(1);
   });
@@ -723,7 +915,7 @@ describe("buildOpenShiftGraphBadges", () => {
     const warning = {
       id: "event-1",
       namespace: "ns",
-      kind: "Pod" as const,
+      kind: "Pod",
       name: "gone-pod",
       reason: "BackOff",
       message: "Back-off restarting failed container",
@@ -731,23 +923,21 @@ describe("buildOpenShiftGraphBadges", () => {
       firstSeen: null,
       lastSeen: null,
     };
-    const withResources = buildOpenShiftCommitMap([res({ id: "pod-1", name: "pod-1", commitSha: SHA })]);
+    const withResources = buildOpenShiftCommitMap([{ ...resource("pod-1", "pass"), commitSha: SHA }]);
     const quiet = buildOpenShiftGraphBadges(withResources).get(SHA);
     expect(openShiftBadgeCounts(quiet).warnings).toBeUndefined();
     expect(openShiftBadgeCounts(quiet).cachedEvents).toBeUndefined();
     const commit = withResources.get(SHA) as OpenShiftCommitData;
     const three = [warning, { ...warning, id: "event-2", count: 40 }, { ...warning, id: "event-3" }];
-    const warned = buildOpenShiftGraphBadges(
-      new Map([[SHA, { ...commit, warnings: three }]]),
-      (_sha, e) => e.id === "event-3",
-    ).get(SHA);
+    const cachedOnes = (_sha: string, entry: { id: string }) => entry.id === "event-3";
+    const warned = buildOpenShiftGraphBadges(new Map([[SHA, { ...commit, warnings: three }]]), cachedOnes).get(SHA);
     expect(openShiftBadgeCounts(warned)).toMatchObject({ warnings: 2, cachedEvents: 1 });
-    const left = buildOpenShiftGraphBadges(
-      new Map([[SHA, { sha: SHA, namespaces: [], liveFetched: true, warnings: [warning] }]]),
-      () => true,
-    ).get(SHA);
+    // The pod is gone; its warnings stay with the commit, only in the cache.
+    const onlyWarnings = new Map([[SHA, { sha: SHA, namespaces: [], liveFetched: true, warnings: [warning] }]]);
+    const left = buildOpenShiftGraphBadges(onlyWarnings, () => true).get(SHA);
     expect(left?.resourceCount).toBe(0);
     expect(openShiftBadgeCounts(left)).toMatchObject({ cachedEvents: 1 });
+    // Normal events the cluster lists now: green while their resource is there; about a gone one, with the cached.
     const normal = [
       { ...warning, id: "pulled", reason: "Pulled" },
       { ...warning, id: "started", reason: "Started" },
@@ -756,7 +946,7 @@ describe("buildOpenShiftGraphBadges", () => {
     const live = buildOpenShiftGraphBadges(
       new Map([[SHA, { ...commit, normalEvents: normal }]]),
       () => false,
-      (_sha, e) => e.id === "killing",
+      (_sha, entry) => entry.id === "killing",
     ).get(SHA);
     expect(openShiftBadgeCounts(live)).toMatchObject({ normal: 2, cachedEvents: 1 });
     expect(openShiftBadgeCounts(live).warnings).toBeUndefined();
@@ -764,24 +954,35 @@ describe("buildOpenShiftGraphBadges", () => {
 });
 
 describe("commit identity", () => {
-  test.each([
-    [
-      "prefers label over annotation",
-      { metadata: { labels: { "dev/commit-sha": "b".repeat(40) }, annotations: { "dev/commit-sha": "a".repeat(40) } } },
-      "b".repeat(40),
-    ],
-    ["falls back to annotation when label is missing", { metadata: { annotations: { "dev/commit-sha": SHA } } }, SHA],
-    [
-      "reads oc annotate istag from tag.annotations",
-      {
-        metadata: { name: "app:stage-internal" },
-        tag: { annotations: { "dev/commit-sha": SHA } },
-        image: { dockerImageReference: "app@sha256:abc" },
-      },
-      SHA,
-    ],
-  ])("%s", (_label, item, expected) => {
-    expect(commitShaFromItem(item, "dev/commit-sha")).toBe(expected);
+  test("prefers label over annotation", () => {
+    expect(
+      commitShaFromItem(
+        {
+          metadata: {
+            labels: { "dev/commit-sha": "b".repeat(40) },
+            annotations: { "dev/commit-sha": "a".repeat(40) },
+          },
+        },
+        "dev/commit-sha",
+      ),
+    ).toBe("b".repeat(40));
+  });
+
+  test("falls back to annotation when the label is missing", () => {
+    expect(commitShaFromItem({ metadata: { annotations: { "dev/commit-sha": SHA } } }, "dev/commit-sha")).toBe(SHA);
+  });
+
+  test("reads oc annotate istag from tag.annotations", () => {
+    expect(
+      commitShaFromItem(
+        {
+          metadata: { name: "app:stage-internal" },
+          tag: { annotations: { "dev/commit-sha": SHA } },
+          image: { dockerImageReference: "app@sha256:abc" },
+        },
+        "dev/commit-sha",
+      ),
+    ).toBe(SHA);
   });
 
   test("builds an in-set label selector", () => {
@@ -793,103 +994,199 @@ describe("commit identity", () => {
 });
 
 describe("fetchOpenShiftInventory modes", () => {
-  test.each([
-    ["builds", ["/builds"], ["/pods"]],
-    ["seeds", ["/builds", "/imagestreamtags"], ["/pods"]],
-    ["live", ["/pods"], ["/builds", "/imagestreamtags"]],
-  ] as const)("%s mode lists only its kinds", async (mode, included, excluded) => {
-    await withMockFetch(
-      () => jsonItems([]),
-      async urls => {
-        await fetchOpenShiftInventory(CFG, "token", undefined, mode);
-        for (const path of included) expect(urls.some(url => url.includes(path))).toBe(true);
-        for (const path of excluded) expect(urls.some(url => url.includes(path))).toBe(false);
-      },
-    );
+  test("builds mode lists only builds", async () => {
+    const requested: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      requested.push(input.toString());
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+    try {
+      await fetchOpenShiftInventory(
+        { serverUrl: "https://openshift.example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+        undefined,
+        "builds",
+      );
+      expect(requested.every(url => url.includes("/builds"))).toBe(true);
+      expect(requested.some(url => url.includes("/pods"))).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("seeds mode lists Builds and ImageStreamTags only", async () => {
+    const requested: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      requested.push(input.toString());
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+    try {
+      await fetchOpenShiftInventory(
+        { serverUrl: "https://openshift.example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+        undefined,
+        "seeds",
+      );
+      expect(requested.some(url => url.includes("/builds"))).toBe(true);
+      expect(requested.some(url => url.includes("/imagestreamtags"))).toBe(true);
+      expect(requested.some(url => url.includes("/pods"))).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("live mode lists workloads but not Builds or ImageStreamTags", async () => {
+    const requested: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      requested.push(input.toString());
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+    try {
+      await fetchOpenShiftInventory(
+        { serverUrl: "https://openshift.example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+        undefined,
+        "live",
+      );
+      expect(requested.some(url => url.includes("/pods"))).toBe(true);
+      expect(requested.some(url => url.includes("/builds"))).toBe(false);
+      expect(requested.some(url => url.includes("/imagestreamtags"))).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("seeds with commit SHAs query Builds by label and fall back when empty", async () => {
-    await withMockFetch(
-      () => jsonItems([]),
-      async urls => {
-        await fetchOpenShiftInventory(CFG, "token", undefined, "seeds", { commitShas: [SHA] });
-        const buildUrls = urls.filter(url => url.includes("/builds"));
-        expect(buildUrls.some(url => url.includes("labelSelector="))).toBe(true);
-        expect(buildUrls.some(url => !url.includes("labelSelector="))).toBe(true);
-      },
-    );
+    const requested: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      requested.push(input.toString());
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+    try {
+      await fetchOpenShiftInventory(
+        { serverUrl: "https://openshift.example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+        undefined,
+        "seeds",
+        { commitShas: [SHA] },
+      );
+      const buildUrls = requested.filter(url => url.includes("/builds"));
+      expect(buildUrls.some(url => url.includes("labelSelector="))).toBe(true);
+      expect(buildUrls.some(url => !url.includes("labelSelector="))).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("a namespace with labelled builds beside builds with only the annotation lists both, each once", async () => {
     const OTHER = "b".repeat(40);
-    const labelled = { metadata: { name: "ok", labels: { "dev/commit-sha": SHA } }, status: { phase: "Complete" } };
+    const labelled = (name: string, sha: string) => ({
+      metadata: { name, labels: { "dev/commit-sha": sha } },
+      status: { phase: "Complete" },
+    });
     const annotated = {
       metadata: { name: "broken", annotations: { "dev/commit-sha": OTHER } },
       status: { phase: "Failed" },
     };
-    const list = (withAnnotated: boolean) => () =>
-      withMockFetch(
-        url =>
-          !url.includes("/builds")
-            ? jsonItems([])
-            : url.includes("labelSelector=")
-              ? jsonItems([labelled])
-              : jsonItems([labelled, ...(withAnnotated ? [annotated] : [])]),
-        async urls => {
-          const listed = await fetchOpenShiftResources(
-            { ...CFG, serverUrl: `https://${withAnnotated ? "mixed" : "labelled"}.example.com` },
-            "token",
-            undefined,
-            "builds",
-            { commitShas: [SHA, OTHER] },
-          );
-          return {
-            names: listed.resources.map(r => r.name).sort(),
-            fullLists: urls.filter(u => u.includes("/builds") && !u.includes("labelSelector=")).length,
-          };
-        },
-      );
+    const list = (withAnnotated: boolean) => async () => {
+      const requested: string[] = [];
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = input.toString();
+        requested.push(url);
+        if (!url.includes("/builds")) return Response.json({ items: [] });
+        if (url.includes("labelSelector=")) return Response.json({ items: [labelled("ok", SHA)] });
+        return Response.json({ items: [labelled("ok", SHA), ...(withAnnotated ? [annotated] : [])] });
+      }) as unknown as typeof fetch;
+      try {
+        const listed = await fetchOpenShiftResources(
+          {
+            serverUrl: `https://${withAnnotated ? "mixed" : "labelled"}.example.com`,
+            namespaces: ["ns"],
+            commitShaAnnotation: "dev/commit-sha",
+          },
+          "token",
+          undefined,
+          "builds",
+          { commitShas: [SHA, OTHER] },
+        );
+        const fullLists = requested.filter(url => url.includes("/builds") && !url.includes("labelSelector=")).length;
+        return { names: listed.resources.map(resource => resource.name).sort(), fullLists };
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    };
     const mixed = list(true);
     expect(await mixed()).toEqual({ names: ["broken", "ok"], fullLists: 1 });
     expect(await mixed()).toEqual({ names: ["broken", "ok"], fullLists: 1 });
+    // Labels only: read in full once, then by label alone.
     const labelsOnly = list(false);
     expect(await labelsOnly()).toEqual({ names: ["ok"], fullLists: 1 });
     expect(await labelsOnly()).toEqual({ names: ["ok"], fullLists: 0 });
   });
 
   test("live with labeled Deployments lists only matching Pods", async () => {
-    await withMockFetch(
-      url =>
-        url.includes("/deployments") && url.includes("labelSelector=")
-          ? jsonItems([
-              {
-                metadata: { name: "app", labels: { "dev/commit-sha": SHA } },
-                spec: {
-                  selector: { matchLabels: { app: "e-scrap" } },
-                  template: { spec: { containers: [{ image: "app@sha256:abc" }] } },
-                },
-                status: { replicas: 1, updatedReplicas: 1, availableReplicas: 1, unavailableReplicas: 0 },
+    const requested: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      requested.push(url);
+      if (url.includes("/deployments") && url.includes("labelSelector=")) {
+        return Response.json({
+          items: [
+            {
+              metadata: {
+                name: "app",
+                labels: { "dev/commit-sha": SHA },
               },
-            ])
-          : jsonItems([]),
-      async urls => {
-        await fetchOpenShiftInventory(CFG, "token", undefined, "live", { commitShas: [SHA] });
-        expect(urls.some(u => u.includes("/deployments") && u.includes("labelSelector="))).toBe(true);
-        expect(urls.some(u => u.includes("/pods") && u.includes("labelSelector="))).toBe(true);
-        expect(urls.some(u => u.includes("/replicasets"))).toBe(false);
-      },
-    );
+              spec: {
+                selector: { matchLabels: { app: "e-scrap" } },
+                template: { spec: { containers: [{ image: "app@sha256:abc" }] } },
+              },
+              status: { replicas: 1, updatedReplicas: 1, availableReplicas: 1, unavailableReplicas: 0 },
+            },
+          ],
+        });
+      }
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+    try {
+      await fetchOpenShiftInventory(
+        { serverUrl: "https://openshift.example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+        undefined,
+        "live",
+        { commitShas: [SHA] },
+      );
+      expect(requested.some(url => url.includes("/deployments") && url.includes("labelSelector="))).toBe(true);
+      expect(requested.some(url => url.includes("/pods") && url.includes("labelSelector="))).toBe(true);
+      expect(requested.some(url => url.includes("/replicasets"))).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("stops after an expired token and keeps the auth banner", async () => {
-    await withMockFetch(
-      () => new Response("nope", { status: 401 }),
-      async () => {
-        const result = await fetchOpenShiftInventory({ ...CFG, namespaces: ["one", "two"] }, "token");
-        expect(result.error).toBe(OPENSHIFT_BANNER.tokenExpired);
-        expect(result.successfulRequests).toBe(0);
-      },
-    );
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response("nope", { status: 401 })) as unknown as typeof fetch;
+    try {
+      const result = await fetchOpenShiftInventory(
+        {
+          serverUrl: "https://openshift.example.com",
+          namespaces: ["one", "two"],
+          commitShaAnnotation: "dev/commit-sha",
+        },
+        "token",
+      );
+      expect(result.error).toBe(OPENSHIFT_BANNER.tokenExpired);
+      expect(result.successfulRequests).toBe(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
 
@@ -899,68 +1196,87 @@ describe("failing status", () => {
     metadata: { name: "api-7f9c", namespace: "dev" },
     status,
   });
-  const dep = (status: Record<string, unknown>, replicas = 3) => ({
-    kind: "Deployment",
-    metadata: { name: "api", namespace: "dev", generation: 2 },
-    spec: { replicas },
-    status: { observedGeneration: 2, ...status },
+  const statusOf = (object: unknown) => resourceFromWatchObject(object, "dev/commit-sha")?.status;
+
+  test("a Pod fails on a crash loop, a bad exit, a failed image pull or an eviction", () => {
+    expect(
+      statusOf(
+        pod({
+          phase: "Running",
+          containerStatuses: [
+            {
+              restartCount: 14,
+              state: { waiting: { reason: "CrashLoopBackOff" } },
+              lastState: { terminated: { reason: "Error", exitCode: 1 } },
+            },
+          ],
+        }),
+      ),
+    ).toBe("fail");
+    expect(
+      statusOf(
+        pod({
+          phase: "Running",
+          containerStatuses: [{ restartCount: 0, state: { terminated: { reason: "OOMKilled", exitCode: 137 } } }],
+        }),
+      ),
+    ).toBe("fail");
+    expect(
+      statusOf(pod({ phase: "Pending", containerStatuses: [{ state: { waiting: { reason: "ImagePullBackOff" } } }] })),
+    ).toBe("fail");
+    expect(statusOf(pod({ phase: "Failed", reason: "Evicted" }))).toBe("fail");
   });
 
-  test.each([
-    [
-      "Pod crash loop",
-      pod({
-        phase: "Running",
-        containerStatuses: [
-          {
-            restartCount: 14,
-            state: { waiting: { reason: "CrashLoopBackOff" } },
-            lastState: { terminated: { reason: "Error", exitCode: 1 } },
-          },
-        ],
-      }),
-      "fail",
-    ],
-    [
-      "Pod OOMKilled",
-      pod({
-        phase: "Running",
-        containerStatuses: [{ restartCount: 0, state: { terminated: { reason: "OOMKilled", exitCode: 137 } } }],
-      }),
-      "fail",
-    ],
-    [
-      "Pod ImagePullBackOff",
-      pod({ phase: "Pending", containerStatuses: [{ state: { waiting: { reason: "ImagePullBackOff" } } }] }),
-      "fail",
-    ],
-    ["Pod Evicted", pod({ phase: "Failed", reason: "Evicted" }), "fail"],
-    [
-      "Deployment ProgressDeadlineExceeded",
-      dep({
-        readyReplicas: 1,
-        conditions: [{ type: "Progressing", status: "False", reason: "ProgressDeadlineExceeded" }],
-      }),
-      "fail",
-    ],
-    [
-      "Deployment ReplicaFailure",
-      dep({ conditions: [{ type: "ReplicaFailure", status: "True", reason: "FailedCreate" }] }, 2),
-      "fail",
-    ],
-    ["ready Pod", pod({ phase: "Running", conditions: [{ type: "Ready", status: "True" }] }), "pass"],
-    [
-      "starting Pod",
-      pod({ phase: "Pending", containerStatuses: [{ state: { waiting: { reason: "ContainerCreating" } } }] }),
-      "running",
-    ],
-  ] as const)("%s → %s", (_label, obj, expected) => {
-    expect(resourceFromWatchObject(obj, "dev/commit-sha")?.status).toBe(expected);
+  test("a Deployment fails past its progress deadline or when it cannot create replicas", () => {
+    const deployment = (status: Record<string, unknown>, replicas = 3) => ({
+      kind: "Deployment",
+      metadata: { name: "api", namespace: "dev", generation: 2 },
+      spec: { replicas },
+      status: { observedGeneration: 2, ...status },
+    });
+    expect(
+      statusOf(
+        deployment({
+          readyReplicas: 1,
+          conditions: [{ type: "Progressing", status: "False", reason: "ProgressDeadlineExceeded" }],
+        }),
+      ),
+    ).toBe("fail");
+    expect(
+      statusOf(deployment({ conditions: [{ type: "ReplicaFailure", status: "True", reason: "FailedCreate" }] }, 2)),
+    ).toBe("fail");
+  });
+
+  test("a ready Pod passes and a starting one is in progress", () => {
+    expect(statusOf(pod({ phase: "Running", conditions: [{ type: "Ready", status: "True" }] }))).toBe("pass");
+    expect(
+      statusOf(pod({ phase: "Pending", containerStatuses: [{ state: { waiting: { reason: "ContainerCreating" } } }] })),
+    ).toBe("running");
   });
 });
 
 describe("fetchOpenShiftEvents", () => {
-  const pod = res({ id: "Pod:dev:api-7f9c", namespace: "dev", name: "api-7f9c", status: "fail" });
+  const pod: OpenShiftResource = {
+    id: "Pod:dev:api-7f9c",
+    kind: "Pod",
+    namespace: "dev",
+    name: "api-7f9c",
+    status: "fail",
+    imageRefs: [],
+  };
+  const withFetch = async (response: Response, run: (url: () => string) => Promise<void>) => {
+    const originalFetch = globalThis.fetch;
+    let url = "";
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      url = String(input);
+      return response;
+    }) as typeof fetch;
+    try {
+      await run(() => url);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  };
 
   test("lists the events about the resource, by kind and name, newest first", async () => {
     const items = [
@@ -987,49 +1303,58 @@ describe("fetchOpenShiftEvents", () => {
         eventTime: "2026-01-01T00:01:00Z",
       },
     ];
-    await withMockFetch(
-      () => jsonItems(items),
-      async urls => {
-        const events = await fetchOpenShiftEvents("https://api.example.com:6443", "token", pod);
-        expect(urls[0]).toBe(
-          `https://api.example.com:6443/api/v1/namespaces/dev/events?fieldSelector=${encodeURIComponent("involvedObject.kind=Pod,involvedObject.name=api-7f9c")}`,
-        );
-        expect(events[0]?.id).toBe("event-backoff");
-        expect(events.map(e => [e.reason, e.count, e.lastSeen])).toEqual([
-          ["BackOff", 31, "2026-01-01T00:10:00Z"],
-          ["Unhealthy", 6, "2026-01-01T00:05:00Z"],
-          ["Scheduled", 1, "2026-01-01T00:00:00Z"],
-        ]);
-      },
-    );
+    await withFetch(new Response(JSON.stringify({ items }), { status: 200 }), async url => {
+      const events = await fetchOpenShiftEvents("https://api.example.com:6443", "token", pod);
+      expect(url()).toBe(
+        `https://api.example.com:6443/api/v1/namespaces/dev/events?fieldSelector=${encodeURIComponent(
+          "involvedObject.kind=Pod,involvedObject.name=api-7f9c",
+        )}`,
+      );
+      // The uid: the resource dialog leaves out a cached warning the cluster still lists.
+      expect(events[0]?.id).toBe("event-backoff");
+      expect(events.map(event => [event.reason, event.count, event.lastSeen])).toEqual([
+        ["BackOff", 31, "2026-01-01T00:10:00Z"],
+        ["Unhealthy", 6, "2026-01-01T00:05:00Z"],
+        ["Scheduled", 1, "2026-01-01T00:00:00Z"],
+      ]);
+    });
   });
 
   test("a resource with a uid asks for its own events: not those of one recreated under its name", async () => {
-    await withMockFetch(
-      () => jsonItems([]),
-      async urls => {
-        await fetchOpenShiftEvents("https://api.example.com:6443", "token", { ...pod, uid: "pod-uid" });
-        expect(urls[0]).toBe(
-          `https://api.example.com:6443/api/v1/namespaces/dev/events?fieldSelector=${encodeURIComponent("involvedObject.kind=Pod,involvedObject.name=api-7f9c,involvedObject.uid=pod-uid")}`,
-        );
-      },
-    );
+    await withFetch(new Response(JSON.stringify({ items: [] }), { status: 200 }), async url => {
+      await fetchOpenShiftEvents("https://api.example.com:6443", "token", { ...pod, uid: "pod-uid" });
+      expect(url()).toBe(
+        `https://api.example.com:6443/api/v1/namespaces/dev/events?fieldSelector=${encodeURIComponent(
+          "involvedObject.kind=Pod,involvedObject.name=api-7f9c,involvedObject.uid=pod-uid",
+        )}`,
+      );
+    });
   });
 
   test("a missing events permission says which permission", async () => {
-    await withMockFetch(
-      () => new Response("forbidden", { status: 403 }),
-      async () => {
-        await expect(fetchOpenShiftEvents("https://api.example.com:6443", "token", pod)).rejects.toThrow(
-          "No permission to list events",
-        );
-      },
-    );
+    await withFetch(new Response("forbidden", { status: 403 }), async () => {
+      await expect(fetchOpenShiftEvents("https://api.example.com:6443", "token", pod)).rejects.toThrow(
+        "No permission to list events",
+      );
+    });
   });
 });
 
 describe("fetchOpenShiftWarnings", () => {
   const config = { serverUrl: "https://api.example.com:6443", namespaces: ["dev", "prod"], commitShaAnnotation: "x" };
+  const withFetch = async (answer: (url: URL) => Response, run: (urls: string[]) => Promise<void>) => {
+    const originalFetch = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return answer(new URL(String(input)));
+    }) as typeof fetch;
+    try {
+      await run(urls);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  };
 
   test("lists each namespace's warnings: what they are about, how often and when", async () => {
     const items = [
@@ -1062,16 +1387,19 @@ describe("fetchOpenShiftWarnings", () => {
         involvedObject: { kind: "Pod", name: "api-7f9c", uid: "pod-uid", namespace: "dev" },
       },
     ];
-    await withMockFetch(
-      (_, url) => jsonItems(url.pathname.includes("/dev/") ? items : []),
+    await withFetch(
+      url => new Response(JSON.stringify({ items: url.pathname.includes("/dev/") ? items : [] }), { status: 200 }),
       async urls => {
         const result = await fetchOpenShiftWarnings(config, "token");
-        expect(urls.map(u => decodeURIComponent(u))).toEqual([
+        expect(urls.map(url => decodeURIComponent(url))).toEqual([
           "https://api.example.com:6443/api/v1/namespaces/dev/events",
           "https://api.example.com:6443/api/v1/namespaces/prod/events",
         ]);
         expect(result.denied).toEqual([]);
-        expect(result.normal?.map(e => [e.id, e.reason, e.name])).toEqual([["event-3", "Pulled", "api-7f9c"]]);
+        // A Normal event is shown while the cluster lists it, apart from the warnings, which are kept.
+        expect(result.normal?.map(event => [event.id, event.reason, event.name])).toEqual([
+          ["event-3", "Pulled", "api-7f9c"],
+        ]);
         expect(result.warnings).toEqual([
           {
             id: "event-1",
@@ -1103,24 +1431,24 @@ describe("fetchOpenShiftWarnings", () => {
   });
 
   test("a namespace whose events the token may not list is named, the others still answer", async () => {
-    await withMockFetch(
-      (_, url) => (url.pathname.includes("/prod/") ? new Response("forbidden", { status: 403 }) : jsonItems([])),
+    await withFetch(
+      url =>
+        url.pathname.includes("/prod/")
+          ? new Response("forbidden", { status: 403 })
+          : new Response(JSON.stringify({ items: [] }), { status: 200 }),
       async () => {
-        expect(await fetchOpenShiftWarnings(config, "token")).toEqual({
-          warnings: [],
-          normal: [],
-          denied: ["prod"],
-          failed: [],
-        });
+        const result = await fetchOpenShiftWarnings(config, "token");
+        expect(result).toEqual({ warnings: [], normal: [], denied: ["prod"], failed: [] });
       },
     );
   });
 
   test("an expired token stops at the first namespace", async () => {
-    await withMockFetch(
+    await withFetch(
       () => new Response("unauthorized", { status: 401 }),
       async urls => {
-        expect((await fetchOpenShiftWarnings(config, "token")).failure).toBe("auth");
+        const result = await fetchOpenShiftWarnings(config, "token");
+        expect(result.failure).toBe("auth");
         expect(urls).toHaveLength(1);
       },
     );
@@ -1134,7 +1462,15 @@ describe("buildOpenShiftNamespaceMarkers", () => {
     name: string,
     commitSha: string | undefined,
     status: OpenShiftResource["status"],
-  ) => res({ id: `${kind}:${namespace}:${name}`, kind, namespace, name, status, commitSha });
+  ): OpenShiftResource => ({
+    id: `${kind}:${namespace}:${name}`,
+    kind,
+    namespace,
+    name,
+    status,
+    imageRefs: [],
+    commitSha,
+  });
 
   test("each namespace marks the commits its workloads run, in the configured namespace order", () => {
     const a = "a".repeat(40);
@@ -1146,7 +1482,16 @@ describe("buildOpenShiftNamespaceMarkers", () => {
         workload("DeploymentConfig", "dev", "worker", a, "pass"),
         workload("Deployment", "prod", "api", b.toUpperCase(), "pass"),
         workload("Deployment", "dev", "web", undefined, "pass"),
-        res({ id: "Pod:dev:api-1", namespace: "dev", name: "api-1", status: "fail", commitSha: b }),
+        // A Pod says nothing about what a namespace was deployed with.
+        {
+          id: "Pod:dev:api-1",
+          kind: "Pod",
+          namespace: "dev",
+          name: "api-1",
+          status: "fail",
+          imageRefs: [],
+          commitSha: b,
+        },
       ],
       ["dev", "test", "prod"],
     );
@@ -1190,14 +1535,15 @@ describe("buildOpenShiftNamespaceMarkers", () => {
   });
 
   test("Deployments and DeploymentConfigs with 0 replicas are scaled to 0", () => {
-    const w = (kind: string, spec: Record<string, unknown>) =>
+    const workloadObject = (kind: string, spec: Record<string, unknown>) =>
       resourceFromWatchObject(
         { kind, metadata: { name: "batch", namespace: "test" }, spec, status: { observedGeneration: 1 } },
         "dev/commit-sha",
       );
-    expect(w("Deployment", { replicas: 0 })?.scaledToZero).toBe(true);
-    expect(w("DeploymentConfig", { replicas: 0 })?.scaledToZero).toBe(true);
-    expect(w("Deployment", { replicas: 2 })?.scaledToZero).toBeUndefined();
-    expect(w("Deployment", {})?.scaledToZero).toBeUndefined();
+    expect(workloadObject("Deployment", { replicas: 0 })?.scaledToZero).toBe(true);
+    expect(workloadObject("DeploymentConfig", { replicas: 0 })?.scaledToZero).toBe(true);
+    expect(workloadObject("Deployment", { replicas: 2 })?.scaledToZero).toBeUndefined();
+    // No replicas field means 1.
+    expect(workloadObject("Deployment", {})?.scaledToZero).toBeUndefined();
   });
 });

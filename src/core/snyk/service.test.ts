@@ -1,42 +1,59 @@
+/** The Snyk service without Solid: the app is a plain object, the scanner and the cache are fakes. */
+
 import { expect, mock, test } from "bun:test";
-import { deferred, makeServiceHarness, makeSnykScan } from "../../testing/fixtures";
 import { fixedTokens } from "../../testing/tokens";
-import { UNCOMMITTED_HASH } from "../git/types";
+import { type GraphRow, UNCOMMITTED_HASH } from "../git/types";
 import { ProviderAuthError } from "../provider-failure";
+import type { GraphBadge } from "../provider-model";
+import type { ProviderStatus } from "../provider-status";
 import { SNYK_BANNER } from "./banner";
 import { createSnykService, type SnykServicePorts } from "./service";
 import type { SnykScanResult } from "./types";
 
 const SHA = "c".repeat(40);
-const result = (overrides: Partial<SnykScanResult> = {}): SnykScanResult =>
-  makeSnykScan({
-    sha: SHA,
-    scannedAt: "2026-03-02T09:00:00Z",
-    findings: [],
-    counts: { critical: 1, high: 0, medium: 0, low: 0 },
-    ...overrides,
-  });
-const settleSoon = async () => {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
-};
 
 function harness(view = "snyk", tokens = fixedTokens()) {
-  const { app, appPort } = makeServiceHarness("snyk", []);
-  let current = deferred<SnykScanResult>();
-  let currentTree = deferred<SnykScanResult>();
-  const scan = mock(() => {
-    current = deferred<SnykScanResult>();
-    return current.promise;
-  });
-  const scanWorkingTree = mock(() => {
-    currentTree = deferred<SnykScanResult>();
-    return currentTree.promise;
-  });
+  const app = {
+    status: { kind: "idle" } as ProviderStatus,
+    badges: new Map<string, GraphBadge>(),
+    view,
+  };
+  let finish!: (result: SnykScanResult) => void;
+  let fail!: (error: Error) => void;
+  const scan = mock(
+    () =>
+      new Promise<SnykScanResult>((resolve, reject) => {
+        finish = resolve;
+        fail = reject;
+      }),
+  );
+  let finishTree!: (result: SnykScanResult) => void;
+  const scanWorkingTree = mock(
+    () =>
+      new Promise<SnykScanResult>(resolve => {
+        finishTree = resolve;
+      }),
+  );
   const readCache = mock(async () => null);
+  /** The working tree's dependencies as the fake fingerprint reads them now. */
   const tree = { dependencies: "a" };
   const backgroundErrors: ({ sha: string; message: string } | null)[] = [];
   const service = createSnykService({
-    app: { ...appPort, view: () => view },
+    app: {
+      repoPath: () => "/repo",
+      graphRows: () => [] as GraphRow[],
+      badges: () => app.badges,
+      status: () => app.status,
+      setStatus: status => {
+        app.status = status;
+      },
+      setBadges: badges => {
+        app.badges = badges;
+      },
+      noteSuccess: () => {},
+      suspended: () => false,
+      view: () => app.view,
+    },
     config: () => ({
       enabled: true,
       tokenEnvVar: "SNYK_TOKEN",
@@ -52,7 +69,7 @@ function harness(view = "snyk", tokens = fixedTokens()) {
     onResultsChange: () => {},
     onScanningChange: () => {},
     onWorkChange: () => {},
-    onBackgroundError: f => backgroundErrors.push(f),
+    onBackgroundError: failed => backgroundErrors.push(failed),
   });
   return {
     app,
@@ -63,13 +80,27 @@ function harness(view = "snyk", tokens = fixedTokens()) {
     service,
     backgroundErrors,
     tokens,
-    finish: (r: SnykScanResult) => current.resolve(r),
-    finishTree: (r: SnykScanResult) => currentTree.resolve(r),
-    fail: (e: Error) => current.reject(e),
+    finish: (r: SnykScanResult) => finish(r),
+    finishTree: (r: SnykScanResult) => finishTree(r),
+    fail: (e: Error) => fail(e),
   };
 }
 
-test("deduplicates concurrent scans, refuses short hashes, and reports auth refusal/background errors", async () => {
+/** Lets the queue's awaits (the fingerprint, then the scan) run. */
+const settleSoon = async () => {
+  for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+};
+
+const result = (): SnykScanResult => ({
+  sha: SHA,
+  scannedAt: "2026-03-02T09:00:00Z",
+  includesDev: true,
+  dependencyProjects: [],
+  counts: { critical: 1, high: 0, medium: 0, low: 0 },
+  findings: [],
+});
+
+test("a second request for the same commit waits for the first scan, and its result shows", async () => {
   const h = harness();
   const first = h.service.scanCommit(SHA);
   const second = h.service.scanCommit(SHA.toUpperCase());
@@ -83,80 +114,106 @@ test("deduplicates concurrent scans, refuses short hashes, and reports auth refu
   expect(h.app.badges.has(SHA)).toBe(true);
   expect(h.service.isScanning(SHA)).toBe(false);
   expect(h.app.status.kind).toBe("idle");
-
-  expect(await h.service.scanCommit("abc123")).toBeNull();
-  expect(h.scan).toHaveBeenCalledTimes(1);
-  expect(h.app.status.kind).toBe("error");
-
-  const auth = harness();
-  const req = auth.service.scanCommit(SHA);
-  expect(auth.tokens.retries).toHaveLength(1);
-  await Promise.resolve();
-  auth.fail(new ProviderAuthError(SNYK_BANNER.authFailed));
-  expect(await req).toBeNull();
-  expect(auth.app.status).toEqual({ kind: "error", message: SNYK_BANNER.authFailed });
-  expect(auth.tokens.refusals).toHaveLength(1);
-
-  const bg = harness("git");
-  const failed = bg.service.scanCommit(SHA);
-  await Promise.resolve();
-  bg.fail(new Error("Snyk failed"));
-  expect(await failed).toBeNull();
-  expect(bg.backgroundErrors.at(-1)).toEqual({ sha: SHA, message: "Snyk failed" });
-  const again = bg.service.scanCommit(SHA);
-  await Promise.resolve();
-  bg.finish(result());
-  await again;
-  expect(bg.backgroundErrors.at(-1)).toBeNull();
 });
 
-test("working tree scans bypass cache, detect mid-scan/post-scan dependency changes, and snapshot at start time", async () => {
+test("a scan that fails while another view shows keeps its error until that commit scans", async () => {
+  const h = harness("git");
+  const failed = h.service.scanCommit(SHA);
+  await Promise.resolve();
+  h.fail(new Error("Snyk failed"));
+  expect(await failed).toBeNull();
+  expect(h.backgroundErrors.at(-1)).toEqual({ sha: SHA, message: "Snyk failed" });
+  const again = h.service.scanCommit(SHA);
+  await Promise.resolve();
+  h.finish(result());
+  await again;
+  expect(h.backgroundErrors.at(-1)).toBeNull();
+});
+
+test("Snyk refusing the token forgets a command's token, and a scan asked for runs a failed command again", async () => {
   const h = harness();
-  const s1 = h.service.scanCommit(UNCOMMITTED_HASH);
+  const scanned = h.service.scanCommit(SHA);
+  // Asked for: a command that gave no token runs again (signed in since).
+  expect(h.tokens.retries).toHaveLength(1);
+  await Promise.resolve();
+  h.fail(new ProviderAuthError(SNYK_BANNER.authFailed));
+  expect(await scanned).toBeNull();
+  expect(h.app.status).toEqual({ kind: "error", message: SNYK_BANNER.authFailed });
+  expect(h.tokens.refusals).toHaveLength(1);
+});
+
+test("a commit that isn't a full hash is refused without scanning", async () => {
+  const h = harness();
+  expect(await h.service.scanCommit("abc123")).toBeNull();
+  expect(h.scan).not.toHaveBeenCalled();
+  expect(h.app.status.kind).toBe("error");
+});
+
+test("the uncommitted node scans the working tree: its own scan, never the cache, and its result is the node's", async () => {
+  const h = harness();
+  const scanned = h.service.scanCommit(UNCOMMITTED_HASH);
   expect(h.service.isScanning(UNCOMMITTED_HASH)).toBe(true);
   await settleSoon();
   expect(h.scan).not.toHaveBeenCalled();
   expect(h.scanWorkingTree).toHaveBeenCalledTimes(1);
-  h.finishTree(result({ sha: UNCOMMITTED_HASH }));
-  expect((await s1)?.sha).toBe(UNCOMMITTED_HASH);
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  expect((await scanned)?.sha).toBe(UNCOMMITTED_HASH);
   expect(h.service.getCommitData(UNCOMMITTED_HASH)?.counts.critical).toBe(1);
   expect(h.app.badges.has(UNCOMMITTED_HASH)).toBe(true);
-  await h.service.checkWorkingTree();
-  expect(h.service.getCommitData(UNCOMMITTED_HASH)).not.toBeNull();
-
-  const rescan = h.service.scanCommit(UNCOMMITTED_HASH, true);
+  // A rescan replaces it whatever it found; the graph never reads a cached one for it.
+  const again = h.service.scanCommit(UNCOMMITTED_HASH, true);
   await settleSoon();
-  h.finishTree(result({ sha: UNCOMMITTED_HASH, counts: { critical: 0, high: 0, medium: 0, low: 0 } }));
-  await rescan;
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH, counts: { critical: 0, high: 0, medium: 0, low: 0 } });
+  await again;
   expect(h.service.getCommitData(UNCOMMITTED_HASH)?.counts.critical).toBe(0);
   h.service.readGraphScans("/repo", [UNCOMMITTED_HASH]);
   await h.service.readCachedScan(UNCOMMITTED_HASH);
   await settleSoon();
   expect(h.readCache).not.toHaveBeenCalled();
+});
 
-  // Mid-scan change drops both old and new scan with warning
-  const mid = h.service.scanCommit(UNCOMMITTED_HASH, true);
+test("a working tree scan whose dependencies changed while it ran is dropped with the one before, and says so", async () => {
+  const h = harness();
+  const first = h.service.scanCommit(UNCOMMITTED_HASH);
+  await settleSoon();
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  await first;
+  // A rescan while a manifest changes: neither scan is of the files as they are now.
+  const running = h.service.scanCommit(UNCOMMITTED_HASH, true);
   await settleSoon();
   h.tree.dependencies = "b";
-  h.finishTree(result({ sha: UNCOMMITTED_HASH }));
-  expect(await mid).toBeNull();
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  expect(await running).toBeNull();
   expect(h.service.getCommitData(UNCOMMITTED_HASH)).toBeNull();
   expect(h.app.badges.has(UNCOMMITTED_HASH)).toBe(false);
   expect(h.service.isScanning(UNCOMMITTED_HASH)).toBe(false);
   expect(h.app.status).toEqual({ kind: "warning", message: SNYK_BANNER.workingTreeChanged });
+});
 
-  // Queued behind another scan snapshots dependencies when it starts; later change drops it on checkWorkingTree
-  const c = h.service.scanCommit(SHA);
-  const q = h.service.scanCommit(UNCOMMITTED_HASH);
-  h.tree.dependencies = "c";
+test("a working tree scan queued behind another is of the dependencies when it starts, not when it was queued", async () => {
+  const h = harness();
+  const commit = h.service.scanCommit(SHA);
+  const queued = h.service.scanCommit(UNCOMMITTED_HASH);
+  // Changed while it waits: it snapshots the new files, so its result stands.
+  h.tree.dependencies = "b";
   await settleSoon();
   h.finish(result());
-  await c;
+  await commit;
   await settleSoon();
-  h.finishTree(result({ sha: UNCOMMITTED_HASH }));
-  expect((await q)?.sha).toBe(UNCOMMITTED_HASH);
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  expect((await queued)?.sha).toBe(UNCOMMITTED_HASH);
   expect(h.service.getCommitData(UNCOMMITTED_HASH)).not.toBeNull();
-  h.tree.dependencies = "d";
+});
+
+test("the shown working tree scan goes when its dependencies read otherwise, and stays while they read the same", async () => {
+  const h = harness();
+  const scanned = h.service.scanCommit(UNCOMMITTED_HASH);
+  await settleSoon();
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH });
+  await scanned;
+  await h.service.checkWorkingTree();
+  expect(h.service.getCommitData(UNCOMMITTED_HASH)).not.toBeNull();
+  h.tree.dependencies = "b";
   await h.service.checkWorkingTree();
   expect(h.service.getCommitData(UNCOMMITTED_HASH)).toBeNull();
   expect(h.app.badges.has(UNCOMMITTED_HASH)).toBe(false);

@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createRoot, createSignal } from "solid-js";
 import { snykAdapters } from "../../../adapters/snyk/adapters";
+import { buildGraph } from "../../../core/git/graph";
 import { UNCOMMITTED_HASH } from "../../../core/git/types";
 import { ProviderError } from "../../../core/provider-failure";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
 import type { SnykAdapters } from "../../../core/snyk/service";
 import type { SnykScanOptions, SnykScanResult } from "../../../core/snyk/types";
-import { type Deferred, deferred, makeGraphChain, makeSnykScan } from "../../../testing/fixtures";
 import { eventually, pause, settle, waitFor } from "../../../testing/wait";
-import { type AppActions, type AppState, createAppState } from "../../context/state";
+import type { AppActions, AppState } from "../../context/state";
+import { createAppState } from "../../context/state";
 import {
   collectSnykAutoScanTips,
   type SnykProviderConfig,
@@ -21,39 +22,86 @@ const TOKEN_ENV_VAR = "CODEPULSE_TEST_SNYK_TOKEN";
 const SHA_A = "a".repeat(40);
 const SHA_B = "b".repeat(40);
 const SHA_C = "c".repeat(40);
-const result = (sha: string, scannedAt = "2026-08-24T10:00:00.000Z"): SnykScanResult =>
-  makeSnykScan({ sha, scannedAt, findings: [] });
-const shasOf = (count: number) => Array.from({ length: count }, (_, i) => (i + 1).toString(16).padStart(40, "0"));
+
+type Scan = SnykAdapters["scan"];
+type ReadCache = SnykAdapters["readCache"];
+
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+}
+
+interface MountedSnyk {
+  state: AppState;
+  actions: AppActions;
+  snyk: UseSnykResult;
+  dispose: () => void;
+  setSuspended: (value: boolean) => void;
+}
 
 const disposers: Array<() => void> = [];
 let originalToken: string | undefined;
+
 beforeEach(() => {
   originalToken = process.env[TOKEN_ENV_VAR];
   process.env[TOKEN_ENV_VAR] = "test-token";
 });
+
 afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose();
   if (originalToken === undefined) delete process.env[TOKEN_ENV_VAR];
   else process.env[TOKEN_ENV_VAR] = originalToken;
 });
 
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(settle => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+function result(sha: string, scannedAt = "2026-08-24T10:00:00.000Z"): SnykScanResult {
+  return {
+    sha,
+    scannedAt,
+    includesDev: true,
+    dependencyProjects: [],
+    counts: { critical: 0, high: 0, medium: 0, low: 0 },
+    findings: [],
+  };
+}
+
+function graphRows(shas: string[]) {
+  return buildGraph(
+    shas.map(hash => ({
+      hash,
+      shortHash: hash.slice(0, 7),
+      parents: [],
+      subject: "cached commit",
+      body: "",
+      author: "Author",
+      authorEmail: "author@example.com",
+      authorDate: "2026-01-01T00:00:00Z",
+      committer: "Author",
+      committerEmail: "author@example.com",
+      commitDate: "2026-01-01T00:00:00Z",
+      refs: [],
+    })),
+  );
+}
+
 function mountSnyk(options: {
-  scan: SnykAdapters["scan"];
+  scan: Scan;
   scanWorkingTree?: SnykAdapters["scanWorkingTree"];
   workingTreeFingerprint?: SnykAdapters["workingTreeFingerprint"];
-  readCache?: SnykAdapters["readCache"];
+  readCache?: ReadCache;
   repoPath?: string;
   config?: Partial<SnykProviderConfig>;
   suspended?: boolean;
   setup?: (actions: AppActions) => void;
-}) {
-  let mounted!: {
-    state: AppState;
-    actions: AppActions;
-    snyk: UseSnykResult;
-    dispose: () => void;
-    setSuspended: (v: boolean) => void;
-  };
+}): MountedSnyk {
+  let mounted!: MountedSnyk;
   createRoot(dispose => {
     disposers.push(dispose);
     const { state, actions } = createAppState();
@@ -72,9 +120,9 @@ function mountSnyk(options: {
       suspended,
       adapters: {
         ...snykAdapters(),
-        scan: options.scan,
-        ...(options.scanWorkingTree && { scanWorkingTree: options.scanWorkingTree }),
-        ...(options.workingTreeFingerprint && { workingTreeFingerprint: options.workingTreeFingerprint }),
+        ...(options.scan ? { scan: options.scan } : {}),
+        ...(options.scanWorkingTree ? { scanWorkingTree: options.scanWorkingTree } : {}),
+        ...(options.workingTreeFingerprint ? { workingTreeFingerprint: options.workingTreeFingerprint } : {}),
         readCache: options.readCache ?? (async () => null),
       },
     });
@@ -84,7 +132,7 @@ function mountSnyk(options: {
 }
 
 describe("useSnyk", () => {
-  test("working tree scan drops when dependencies change or HEAD moves", async () => {
+  test("the working tree's scan is checked each time the working tree is read, and goes once its dependencies differ", async () => {
     let dependencies = "package.json a";
     const { actions, snyk } = mountSnyk({
       scan: async () => result(SHA_A),
@@ -93,82 +141,79 @@ describe("useSnyk", () => {
     });
     await snyk.scanCommit(UNCOMMITTED_HASH);
     expect(snyk.getCommitData(UNCOMMITTED_HASH)?.sha).toBe(UNCOMMITTED_HASH);
+    // A refresh read the working tree: the same dependencies, the scan stays.
     actions.noteWorkingTreeRead();
     await settle();
     expect(snyk.getCommitData(UNCOMMITTED_HASH)?.sha).toBe(UNCOMMITTED_HASH);
+    // A manifest changed, also while another commit was selected: the next read drops it.
     dependencies = "package.json b";
     actions.noteWorkingTreeRead();
     await settle();
     expect(snyk.getCommitData(UNCOMMITTED_HASH)).toBeNull();
-    // HEAD movement also invalidates working tree scan.
+  });
+
+  test("the working tree's scan goes when HEAD moves: a commit or another branch reads the graph again", async () => {
+    let dependencies = "head a";
+    const { actions, snyk } = mountSnyk({
+      scan: async () => result(SHA_A),
+      scanWorkingTree: async () => ({ ...result(SHA_A), sha: UNCOMMITTED_HASH }),
+      workingTreeFingerprint: async () => dependencies,
+    });
     await snyk.scanCommit(UNCOMMITTED_HASH);
+    // The refresh that finds HEAD moved builds the graph again, and notes no working tree read of its own.
     dependencies = "head b";
-    actions.setGraphRows(makeGraphChain([SHA_B]));
+    actions.setGraphRows(graphRows([SHA_B]));
     await settle();
     expect(snyk.getCommitData(UNCOMMITTED_HASH)).toBeNull();
   });
 
-  test("empty/failed/skipped dependency projects keep banner idle; errors and partial warnings surface in status", async () => {
-    const empty = mountSnyk({
+  test("scans without supported dependency projects keep the banner clear while retaining findings", async () => {
+    const { state, snyk } = mountSnyk({
       scan: async () => result(SHA_A),
-      setup: a => {
-        a.setActiveProviderView("snyk");
-        a.setGraphRows(makeGraphChain([SHA_A]));
+      setup: actions => {
+        actions.setActiveProviderView("snyk");
+        actions.setGraphRows(graphRows([SHA_A]));
       },
     });
-    await empty.snyk.scanCommit(SHA_A);
-    expect(empty.snyk.getCommitData(SHA_A)).not.toBeNull();
-    expect(empty.state.providerStatusFor("snyk")).toEqual({ kind: "idle" });
+    await snyk.scanCommit(SHA_A);
+    expect(snyk.getCommitData(SHA_A)).not.toBeNull();
+    expect(state.providerStatusFor("snyk")).toEqual({ kind: "idle" });
+  });
 
-    const mixed = {
-      ...result(SHA_A),
-      dependencyProjects: [
-        {
-          targetFile: "pnpm-lock.yaml",
-          packageManager: "pnpm" as const,
-          status: "scanned" as const,
-          graphs: [],
-          reason: null,
-        },
-        {
-          targetFile: "web/bun.lock",
-          packageManager: "bun" as const,
-          status: "skipped" as const,
-          graphs: [],
-          reason: "Bun not found.",
-        },
-        {
-          targetFile: "api/yarn.lock",
-          packageManager: "yarn" as const,
-          status: "failed" as const,
-          graphs: [],
-          reason: "Graph failed.",
-        },
-      ],
-    };
-    const m2 = mountSnyk({ scan: async () => mixed });
-    await m2.snyk.scanCommit(SHA_A);
-    expect(m2.snyk.getCommitData(SHA_A)).toEqual(mixed);
-    expect(m2.state.providerStatusFor("snyk")).toEqual({ kind: "idle" });
+  test("failed and skipped graphs stay in the Dependencies tab without discarding valid findings", async () => {
+    const scan = result(SHA_A);
+    scan.dependencyProjects = [
+      { targetFile: "pnpm-lock.yaml", packageManager: "pnpm", status: "scanned", graphs: [], reason: null },
+      { targetFile: "web/bun.lock", packageManager: "bun", status: "skipped", graphs: [], reason: "Bun not found." },
+      { targetFile: "api/yarn.lock", packageManager: "yarn", status: "failed", graphs: [], reason: "Graph failed." },
+    ];
+    const { state, snyk } = mountSnyk({ scan: async () => scan });
+    await snyk.scanCommit(SHA_A);
+    expect(snyk.getCommitData(SHA_A)).toEqual(scan);
+    expect(state.providerStatusFor("snyk")).toEqual({ kind: "idle" });
+  });
 
-    const err = mountSnyk({
+  test("scan failures stay errors", async () => {
+    const { state, snyk } = mountSnyk({
       scan: async () => {
         throw new Error("Snyk CLI not found on PATH. Install Snyk CLI to scan.");
       },
     });
-    await err.snyk.scanCommit(SHA_A);
-    expect(err.state.providerStatusFor("snyk")).toEqual({
+    await snyk.scanCommit(SHA_A);
+    expect(state.providerStatusFor("snyk")).toEqual({
       kind: "error",
       message: "Snyk CLI not found on PATH. Install Snyk CLI to scan.",
     });
+  });
 
-    const warn = mountSnyk({
+  test("a partial scan that kept the complete snapshot is a warning for the tab notice", async () => {
+    const { state, snyk } = mountSnyk({
       scan: async () => {
         throw new ProviderError(SNYK_BANNER.partialRescan, "partial");
       },
     });
-    await warn.snyk.scanCommit(SHA_A);
-    expect(warn.state.providerStatusFor("snyk")).toEqual({ kind: "warning", message: SNYK_BANNER.partialRescan });
+    await snyk.scanCommit(SHA_A);
+    expect(state.providerStatusFor("snyk")).toEqual({ kind: "warning", message: SNYK_BANNER.partialRescan });
   });
 
   test("reports scanning as background activity while scans run or wait", async () => {
@@ -183,15 +228,15 @@ describe("useSnyk", () => {
     expect(activity()).toBeNull();
   });
 
-  test("background error appears only outside Snyk view and clears on dismiss, view switch, or same-commit success", async () => {
-    let failing = true;
+  test("only a scan that fails in another view leaves an error, until dismissed or the Snyk view opens", async () => {
     const { actions, snyk } = mountSnyk({
-      setup: a => a.setActiveProviderView("snyk"),
-      scan: async o => {
-        if (o.sha !== SHA_B && failing) throw new Error("Snyk scan failed.");
-        return result(o.sha);
+      setup: actions => actions.setActiveProviderView("snyk"),
+      scan: async options => {
+        if (options.sha !== SHA_B) throw new Error("Snyk scan failed.");
+        return result(options.sha);
       },
     });
+    // In the Snyk view the provider status shows the error itself.
     await snyk.scanCommit(SHA_A);
     expect(snyk.backgroundError()).toBeNull();
     actions.setActiveProviderView("git");
@@ -199,6 +244,7 @@ describe("useSnyk", () => {
     expect(snyk.backgroundError()).toBeNull();
     await snyk.scanCommit(SHA_C);
     expect(snyk.backgroundError()).toBe("Snyk scan failed.");
+    // A later success keeps the failure visible.
     await snyk.scanCommit(SHA_B, true);
     expect(snyk.backgroundError()).toBe("Snyk scan failed.");
     snyk.dismissBackgroundError();
@@ -206,8 +252,18 @@ describe("useSnyk", () => {
     await snyk.scanCommit(SHA_C, true);
     actions.setActiveProviderView("snyk");
     expect(snyk.backgroundError()).toBeNull();
-    actions.setActiveProviderView("git");
-    await snyk.scanCommit(SHA_C, true);
+  });
+
+  test("a failed scan's error goes when that commit scans without an error, not when another one does", async () => {
+    let failing = true;
+    const { snyk } = mountSnyk({
+      setup: actions => actions.setActiveProviderView("git"),
+      scan: async options => {
+        if (options.sha === SHA_C && failing) throw new Error("Snyk scan failed.");
+        return result(options.sha);
+      },
+    });
+    await snyk.scanCommit(SHA_C);
     expect(snyk.backgroundError()).toBe("Snyk scan failed.");
     await snyk.scanCommit(SHA_B, true);
     expect(snyk.backgroundError()).toBe("Snyk scan failed.");
@@ -216,14 +272,14 @@ describe("useSnyk", () => {
     expect(snyk.backgroundError()).toBeNull();
   });
 
-  test("suspension preserves results/badges, aborts scans, drops queued work, and ignores late completions", async () => {
+  test("suspension preserves results and badges, aborts scans, and drops queued work", async () => {
     const pending = deferred<SnykScanResult>();
     const calls: SnykScanOptions[] = [];
     const { state, snyk, setSuspended } = mountSnyk({
-      setup: a => a.setActiveProviderView("snyk"),
-      scan: o => {
-        calls.push(o);
-        return o.sha === SHA_B ? pending.promise : Promise.resolve(result(o.sha));
+      setup: actions => actions.setActiveProviderView("snyk"),
+      scan: options => {
+        calls.push(options);
+        return options.sha === SHA_B ? pending.promise : Promise.resolve(result(options.sha));
       },
     });
     await snyk.scanCommit(SHA_A);
@@ -240,6 +296,7 @@ describe("useSnyk", () => {
     expect(snyk.isAvailable()).toBe(true);
     expect(await snyk.scanCommit(SHA_C, true)).toBeNull();
     expect(calls).toHaveLength(2);
+
     setSuspended(false);
     pending.resolve(result(SHA_B));
     expect(await active).toBeNull();
@@ -250,20 +307,20 @@ describe("useSnyk", () => {
   });
 
   test("suspension stops pending hydration batches without clearing already loaded scans", async () => {
-    const shas = shasOf(80);
+    const shas = Array.from({ length: 80 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
     const reads: string[] = [];
     const { snyk, actions, setSuspended } = mountSnyk({
-      setup: a => a.setGraphRows(makeGraphChain(shas)),
-      readCache: async (_r, sha) => {
+      setup: actions => actions.setGraphRows(graphRows(shas)),
+      readCache: async (_repo, sha) => {
         reads.push(sha);
         return result(sha);
       },
-      scan: async o => result(o.sha),
+      scan: async options => result(options.sha),
     });
     for (let i = 0; i < 5; i++) await Promise.resolve();
     expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
     setSuspended(true);
-    actions.setGraphRows(makeGraphChain([...shas, SHA_A]));
+    actions.setGraphRows(graphRows([...shas, SHA_A]));
     await pause(10);
     expect(reads).toHaveLength(20);
     expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
@@ -278,9 +335,9 @@ describe("useSnyk", () => {
     const pending = deferred<SnykScanResult | null>();
     let reads = 0;
     const { snyk, setSuspended } = mountSnyk({
-      setup: a => a.setGraphRows(makeGraphChain([SHA_A])),
+      setup: actions => actions.setGraphRows(graphRows([SHA_A])),
       readCache: () => (++reads === 1 ? pending.promise : Promise.resolve(null)),
-      scan: async o => result(o.sha),
+      scan: async options => result(options.sha),
     });
     setSuspended(true);
     setSuspended(false);
@@ -296,18 +353,18 @@ describe("useSnyk", () => {
     const { snyk, setSuspended } = mountSnyk({
       suspended: true,
       config: { autoScanBranches: ["main"] },
-      setup: a => {
-        a.setActiveProviderView("snyk");
-        a.setGraphRows(makeGraphChain([SHA_A]));
-        a.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]);
+      setup: actions => {
+        actions.setActiveProviderView("snyk");
+        actions.setGraphRows(graphRows([SHA_A]));
+        actions.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]);
       },
       readCache: async () => {
         reads++;
         return null;
       },
-      scan: async o => {
-        calls.push(o);
-        return result(o.sha);
+      scan: async options => {
+        calls.push(options);
+        return result(options.sha);
       },
     });
     await settle();
@@ -338,14 +395,14 @@ describe("useSnyk", () => {
     let scans = 0;
     const { setSuspended } = mountSnyk({
       config: { autoScanBranches: ["main"] },
-      setup: a => {
-        a.setActiveProviderView("snyk");
-        a.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]);
+      setup: actions => {
+        actions.setActiveProviderView("snyk");
+        actions.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]);
       },
       readCache: () => (++reads === 1 ? pending.promise : Promise.resolve(null)),
-      scan: async o => {
+      scan: async options => {
         scans++;
-        return result(o.sha);
+        return result(options.sha);
       },
     });
     setSuspended(true);
@@ -356,35 +413,181 @@ describe("useSnyk", () => {
     expect(scans).toBe(1);
   });
 
-  test("deduplicates concurrent scans, runs distinct scans sequentially, and upgrades queued scan to force", async () => {
-    const calls: Array<{ options: SnykScanOptions; pending: Deferred<SnykScanResult> }> = [];
-    const { snyk } = mountSnyk({
-      scan: options => {
-        const pending = deferred<SnykScanResult>();
-        calls.push({ options, pending });
-        return pending.promise;
-      },
-    });
+  test("deduplicates concurrent scans for the same SHA", async () => {
+    const pending = deferred<SnykScanResult>();
+    const calls: SnykScanOptions[] = [];
+    const scan: Scan = options => {
+      calls.push(options);
+      return pending.promise;
+    };
+    const { snyk } = mountSnyk({ scan });
+
     const first = snyk.scanCommit(SHA_A);
-    expect(snyk.scanCommit(SHA_A.toUpperCase())).toBe(first);
-    const second = snyk.scanCommit(SHA_B);
-    expect(snyk.scanCommit(SHA_B, true)).toBe(second);
-    expect(calls.map(c => c.options.sha)).toEqual([SHA_A]);
+    const second = snyk.scanCommit(SHA_A.toUpperCase());
+
+    expect(second).toBe(first);
+    expect(calls).toHaveLength(1);
     expect(snyk.isScanning(SHA_A)).toBe(true);
-    expect(snyk.isScanning(SHA_B)).toBe(true);
-    calls[0].pending.resolve(result(SHA_A));
-    expect(await first).toEqual(result(SHA_A));
-    expect(calls.map(c => c.options.sha)).toEqual([SHA_A, SHA_B]);
-    expect(calls[1].options).toMatchObject({ sha: SHA_B, force: true });
-    calls[1].pending.resolve(result(SHA_B));
-    expect(await second).toEqual(result(SHA_B));
+
+    const scanResult = result(SHA_A);
+    pending.resolve(scanResult);
+    expect(await first).toEqual(scanResult);
+    expect(await second).toEqual(scanResult);
     expect(snyk.isScanning(SHA_A)).toBe(false);
-    expect(snyk.isScanning(SHA_B)).toBe(false);
-    expect(snyk.getCommitData(SHA_A)).toEqual(result(SHA_A));
+    expect(snyk.getCommitData(SHA_A)).toEqual(scanResult);
   });
 
-  test("selectSnykCacheProbes and collectSnykAutoScanTips pure helpers", () => {
+  test("executes distinct scans sequentially", async () => {
+    const calls: Array<{ options: SnykScanOptions; pending: Deferred<SnykScanResult> }> = [];
+    const scan: Scan = options => {
+      const pending = deferred<SnykScanResult>();
+      calls.push({ options, pending });
+      return pending.promise;
+    };
+    const { snyk } = mountSnyk({ scan });
+
+    const first = snyk.scanCommit(SHA_A);
+    const second = snyk.scanCommit(SHA_B);
+
+    expect(calls.map(call => call.options.sha)).toEqual([SHA_A]);
+    expect(snyk.isScanning(SHA_A)).toBe(true);
+    expect(snyk.isScanning(SHA_B)).toBe(true);
+
+    calls[0].pending.resolve(result(SHA_A));
+    await first;
+    expect(calls.map(call => call.options.sha)).toEqual([SHA_A, SHA_B]);
+
+    calls[1].pending.resolve(result(SHA_B));
+    await second;
+    expect(snyk.isScanning(SHA_A)).toBe(false);
+    expect(snyk.isScanning(SHA_B)).toBe(false);
+  });
+
+  test("upgrades a queued same-SHA scan to force", async () => {
+    const calls: Array<{ options: SnykScanOptions; pending: Deferred<SnykScanResult> }> = [];
+    const scan: Scan = options => {
+      const pending = deferred<SnykScanResult>();
+      calls.push({ options, pending });
+      return pending.promise;
+    };
+    const { snyk } = mountSnyk({ scan });
+
+    const active = snyk.scanCommit(SHA_A);
+    const queued = snyk.scanCommit(SHA_B);
+    const forced = snyk.scanCommit(SHA_B, true);
+
+    expect(forced).toBe(queued);
+    expect(calls).toHaveLength(1);
+
+    calls[0].pending.resolve(result(SHA_A));
+    await active;
+    expect(calls).toHaveLength(2);
+    expect(calls[1].options).toMatchObject({ sha: SHA_B, force: true });
+
+    calls[1].pending.resolve(result(SHA_B));
+    expect(await queued).toEqual(result(SHA_B));
+  });
+
+  test("probes only unseen cache SHAs", () => {
     expect(selectSnykCacheProbes([SHA_A, SHA_B, SHA_C], new Set([SHA_A]), new Set([SHA_C]))).toEqual([SHA_B]);
+  });
+
+  test("hydrates 500 cached scans in yielding batches without remote scans", async () => {
+    const shas = Array.from({ length: 500 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
+    const reads: string[] = [];
+    let scans = 0;
+    const { snyk } = mountSnyk({
+      config: { maxCachedScans: 500 },
+      setup: actions => actions.setGraphRows(graphRows(shas)),
+      readCache: async (_repo, sha) => {
+        reads.push(sha);
+        return result(sha);
+      },
+      scan: async options => {
+        scans++;
+        return result(options.sha);
+      },
+    });
+    await pause(0);
+    const countAtYield = reads.length;
+    expect(countAtYield).toBeGreaterThan(0);
+    expect(countAtYield).toBeLessThan(500);
+    await waitFor(() => snyk.getCommitData(shas[499]));
+    expect(reads).toHaveLength(500);
+    expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
+    expect(snyk.getCommitData(shas[499])).toEqual(result(shas[499]));
+    expect(scans).toBe(0);
+  });
+
+  test("cached scans shown for the graph are read without marking them as used", async () => {
+    const touches: (boolean | undefined)[] = [];
+    const { snyk } = mountSnyk({
+      setup: actions => actions.setGraphRows(graphRows([SHA_A])),
+      readCache: async (_repo, sha, options) => {
+        touches.push(options?.touch);
+        return result(sha);
+      },
+      scan: async options => result(options.sha),
+    });
+    await waitFor(() => snyk.getCommitData(SHA_A));
+    expect(snyk.getCommitData(SHA_A)).toEqual(result(SHA_A));
+    expect(touches).toEqual([false]);
+  });
+
+  test("stops queued hydration batches after disposal", async () => {
+    const shas = Array.from({ length: 80 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
+    const reads: string[] = [];
+    const { dispose } = mountSnyk({
+      setup: actions => actions.setGraphRows(graphRows(shas)),
+      readCache: async (_repo, sha) => {
+        reads.push(sha);
+        return result(sha);
+      },
+      scan: async options => result(options.sha),
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    dispose();
+    await pause(10);
+    expect(reads).toHaveLength(20);
+  });
+
+  test("auto-scans configured branch tips on the Git view too, once the repository loads", async () => {
+    const calls: SnykScanOptions[] = [];
+    const scan: Scan = options => {
+      calls.push(options);
+      return Promise.resolve(result(options.sha));
+    };
+    mountSnyk({
+      scan,
+      config: { autoScanBranches: ["main"] },
+      setup: next => {
+        next.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]);
+      },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls.map(call => call.sha)).toEqual([SHA_A]);
+  });
+
+  test("auto-scans configured branch tips on the dashboard, as on the Snyk view", async () => {
+    const calls: SnykScanOptions[] = [];
+    mountSnyk({
+      scan: options => {
+        calls.push(options);
+        return Promise.resolve(result(options.sha));
+      },
+      config: { autoScanBranches: ["main"] },
+      setup: next => {
+        next.setActiveProviderView("dashboard");
+        next.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]);
+      },
+    });
+    await settle();
+    expect(calls.map(call => call.sha)).toEqual([SHA_A]);
+  });
+
+  test("selects unique configured local branch tips", () => {
     expect(
       collectSnykAutoScanTips(
         [
@@ -398,76 +601,15 @@ describe("useSnyk", () => {
     ).toEqual([SHA_A, SHA_B]);
   });
 
-  test("hydrates 500 cached scans in yielding batches without touching LRU or remote scans, and stops on disposal", async () => {
-    const shas = shasOf(500);
-    const reads: string[] = [];
-    const touches: (boolean | undefined)[] = [];
-    let scans = 0;
-    const { snyk } = mountSnyk({
-      config: { maxCachedScans: 500 },
-      setup: a => a.setGraphRows(makeGraphChain(shas)),
-      readCache: async (_r, sha, opts) => {
-        reads.push(sha);
-        touches.push(opts?.touch);
-        return result(sha);
-      },
-      scan: async o => {
-        scans++;
-        return result(o.sha);
-      },
-    });
-    await pause(0);
-    expect(reads.length).toBeGreaterThan(0);
-    expect(reads.length).toBeLessThan(500);
-    await waitFor(() => snyk.getCommitData(shas[499]));
-    expect(reads).toHaveLength(500);
-    expect(touches.every(t => t === false)).toBe(true);
-    expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
-    expect(snyk.getCommitData(shas[499])).toEqual(result(shas[499]));
-    expect(scans).toBe(0);
-
-    const shortReads: string[] = [];
-    const { dispose } = mountSnyk({
-      setup: a => a.setGraphRows(makeGraphChain(shasOf(80))),
-      readCache: async (_r, sha) => {
-        shortReads.push(sha);
-        return result(sha);
-      },
-      scan: async o => result(o.sha),
-    });
-    await Promise.resolve();
-    await Promise.resolve();
-    dispose();
-    await pause(10);
-    expect(shortReads).toHaveLength(20);
-  });
-
-  test.each(["git", "dashboard"] as const)("auto-scans configured branch tips on the %s view", async view => {
-    const calls: SnykScanOptions[] = [];
-    mountSnyk({
-      scan: async o => {
-        calls.push(o);
-        return result(o.sha);
-      },
-      config: { autoScanBranches: ["main"] },
-      setup: a => {
-        a.setActiveProviderView(view);
-        a.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]);
-      },
-    });
-    await settle();
-    expect(calls.map(c => c.sha)).toEqual([SHA_A]);
-  });
-
   test("reports unavailable and does not scan when the token is missing", async () => {
     delete process.env[TOKEN_ENV_VAR];
     const calls: SnykScanOptions[] = [];
-    const { state, snyk } = mountSnyk({
-      scan: async o => {
-        calls.push(o);
-        return result(o.sha);
-      },
-    });
+    const scan: Scan = async options => {
+      calls.push(options);
+      return result(options.sha);
+    };
+    const { state, snyk } = mountSnyk({ scan });
+
     expect(snyk.isAvailable()).toBe(false);
     expect(await snyk.scanCommit(SHA_A)).toBeNull();
     expect(calls).toHaveLength(0);
@@ -477,54 +619,60 @@ describe("useSnyk", () => {
     });
   });
 
-  test("aborts active scan on disposal and ignores result after disposal or invalidation", async () => {
-    const p1 = deferred<SnykScanResult>();
+  test("aborts the active scan and ignores its result after disposal", async () => {
+    const pending = deferred<SnykScanResult>();
     let signal: AbortSignal | undefined;
-    const m1 = mountSnyk({
-      scan: o => {
-        signal = o.signal;
-        return p1.promise;
-      },
-    });
-    const active1 = m1.snyk.scanCommit(SHA_A);
-    expect(signal?.aborted).toBe(false);
-    m1.dispose();
-    expect(signal?.aborted).toBe(true);
-    expect(m1.snyk.isScanning(SHA_A)).toBe(false);
-    p1.resolve(result(SHA_A));
-    await active1;
-    expect(m1.snyk.getCommitData(SHA_A)).toBeNull();
+    const scan: Scan = options => {
+      signal = options.signal;
+      return pending.promise;
+    };
+    const { dispose, snyk } = mountSnyk({ scan });
 
-    const p2 = deferred<SnykScanResult>();
-    const calls: SnykScanOptions[] = [];
-    const m2 = mountSnyk({
-      scan: o => {
-        calls.push(o);
-        return p2.promise;
-      },
-      repoPath: "/repo-a",
-    });
-    const active2 = m2.snyk.scanCommit(SHA_A);
-    m2.actions.setRepoPath("/repo-b");
-    m2.snyk.invalidate();
-    p2.resolve(result(SHA_A));
-    await active2;
-    expect(calls[0].repoPath).toBe("/repo-a");
-    expect(m2.snyk.getCommitData(SHA_A)).toBeNull();
+    const active = snyk.scanCommit(SHA_A);
+    expect(signal?.aborted).toBe(false);
+
+    dispose();
+    expect(signal?.aborted).toBe(true);
+    expect(snyk.isScanning(SHA_A)).toBe(false);
+
+    pending.resolve(result(SHA_A));
+    await active;
+    expect(snyk.getCommitData(SHA_A)).toBeNull();
   });
 
-  test("readCachedScan reads one commit's cached scan, even outside the graph, without scanning", async () => {
+  test("uses captured repository path and ignores result after invalidation", async () => {
+    const pending = deferred<SnykScanResult>();
+    const calls: SnykScanOptions[] = [];
+    const scan: Scan = options => {
+      calls.push(options);
+      return pending.promise;
+    };
+    const { actions, snyk } = mountSnyk({ scan, repoPath: "/repo-a" });
+
+    const active = snyk.scanCommit(SHA_A);
+    actions.setRepoPath("/repo-b");
+    snyk.invalidate();
+    pending.resolve(result(SHA_A));
+    await active;
+
+    expect(calls[0].repoPath).toBe("/repo-a");
+    expect(snyk.getCommitData(SHA_A)).toBeNull();
+  });
+});
+
+describe("readCachedScan", () => {
+  test("reads one commit's cached scan, also one the graph doesn't hold, without scanning", async () => {
     const reads: string[] = [];
     const calls: SnykScanOptions[] = [];
     const { snyk } = mountSnyk({
-      setup: a => a.setGraphRows(makeGraphChain([SHA_A])),
-      readCache: async (_r, sha) => {
+      setup: actions => actions.setGraphRows(graphRows([SHA_A])),
+      readCache: async (_repo, sha) => {
         reads.push(sha);
         return sha === SHA_C ? result(SHA_C) : null;
       },
-      scan: async o => {
-        calls.push(o);
-        return result(o.sha);
+      scan: async options => {
+        calls.push(options);
+        return result(options.sha);
       },
     });
     expect(snyk.getCommitData(SHA_C)).toBeNull();

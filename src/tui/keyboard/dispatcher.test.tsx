@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
-import { createSignal, type JSX, Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { testRender } from "../../testing/render";
-import { withSetup } from "../../testing/ui-harness";
 import { useKeys, useKeyWatch } from "./dispatcher";
 
 function Keys(props: {
@@ -11,92 +10,112 @@ function Keys(props: {
   onKey?: (name: string, stop: () => void) => void;
 }) {
   useKeys(
-    e => {
-      props.seen.push(`${props.name}:${e.name}`);
-      props.onKey?.(e.name, () => e.stopPropagation());
+    event => {
+      props.seen.push(`${props.name}:${event.name}`);
+      props.onKey?.(event.name, () => event.stopPropagation());
     },
     { modal: props.modal },
   );
   return null;
 }
-function Watch(props: { seen: string[] }) {
-  useKeyWatch(e => props.seen.push(`watch:${e.name}`));
-  return null;
-}
-const mount = (node: () => JSX.Element) => testRender(node, { width: 40, height: 10 });
 
-test("LIFO order, modal isolation, dynamic removal, stopPropagation, and key watches", async () => {
-  const s1: string[] = [];
+test("the newest handler sees a key first; a modal one keeps it from those below until it closes", async () => {
+  const seen: string[] = [];
   const [open, setOpen] = createSignal(true);
-  await withSetup(
-    await mount(() => (
+  const setup = await testRender(
+    () => (
       <>
-        <Keys name="app" seen={s1} />
+        <Keys name="app" seen={seen} />
         <Show when={open()}>
-          <Keys name="dialog" seen={s1} modal onKey={n => n === "q" && setOpen(false)} />
+          <Keys name="dialog" seen={seen} modal onKey={name => name === "q" && setOpen(false)} />
         </Show>
       </>
-    )),
-    async setup => {
-      await setup.flush();
-      setup.mockInput.pressKey("j");
-      setup.mockInput.pressKey("q");
-      await setup.flush();
-      setup.mockInput.pressKey("k");
-      expect(s1).toEqual(["dialog:j", "dialog:q", "app:k"]);
-    },
+    ),
+    { width: 40, height: 10 },
   );
+  try {
+    await setup.flush();
+    setup.mockInput.pressKey("j");
+    // The dialog closes on this key: it is still the dialog's, not the app's too.
+    setup.mockInput.pressKey("q");
+    await setup.flush();
+    setup.mockInput.pressKey("k");
+    expect(seen).toEqual(["dialog:j", "dialog:q", "app:k"]);
+  } finally {
+    await setup.dispose();
+  }
+});
 
-  const s2: string[] = [];
+test("a handler removed while a key is handled doesn't see that key", async () => {
+  const seen: string[] = [];
   const [panel, setPanel] = createSignal(true);
-  await withSetup(
-    await mount(() => (
+  const setup = await testRender(
+    () => (
       <>
         <Show when={panel()}>
-          <Keys name="panel" seen={s2} />
+          <Keys name="panel" seen={seen} />
         </Show>
-        <Keys name="overlay" seen={s2} onKey={n => n === "x" && setPanel(false)} />
+        {/* Mounted later, so it sees keys first: x closes the panel below it. */}
+        <Keys name="overlay" seen={seen} onKey={name => name === "x" && setPanel(false)} />
       </>
-    )),
-    async setup => {
-      await setup.flush();
-      setup.mockInput.pressKey("a");
-      setup.mockInput.pressKey("x");
-      expect(s2).toEqual(["overlay:a", "panel:a", "overlay:x"]);
-    },
+    ),
+    { width: 40, height: 10 },
   );
+  try {
+    await setup.flush();
+    setup.mockInput.pressKey("a");
+    setup.mockInput.pressKey("x");
+    expect(seen).toEqual(["overlay:a", "panel:a", "overlay:x"]);
+  } finally {
+    await setup.dispose();
+  }
+});
 
-  const s3: string[] = [];
-  await withSetup(
-    await mount(() => (
+test("a handler that stops a key keeps it from the handlers below", async () => {
+  const seen: string[] = [];
+  const setup = await testRender(
+    () => (
       <>
-        <Keys name="first" seen={s3} />
-        <Keys name="second" seen={s3} onKey={(n, stop) => n === "x" && stop()} />
-        <Keys name="third" seen={s3} />
+        <Keys name="first" seen={seen} />
+        <Keys name="second" seen={seen} onKey={(name, stop) => name === "x" && stop()} />
+        <Keys name="third" seen={seen} />
       </>
-    )),
-    async setup => {
-      await setup.flush();
-      setup.mockInput.pressKey("a");
-      setup.mockInput.pressKey("x");
-      expect(s3).toEqual(["third:a", "second:a", "first:a", "third:x", "second:x"]);
-    },
+    ),
+    { width: 40, height: 10 },
   );
+  try {
+    await setup.flush();
+    setup.mockInput.pressKey("a");
+    setup.mockInput.pressKey("x");
+    expect(seen).toEqual(["third:a", "second:a", "first:a", "third:x", "second:x"]);
+  } finally {
+    await setup.dispose();
+  }
+});
 
-  const s4: string[] = [];
-  await withSetup(
-    await mount(() => (
+function Watch(props: { seen: string[] }) {
+  useKeyWatch(event => props.seen.push(`watch:${event.name}`));
+  return null;
+}
+
+test("a watch sees every key before any handler, also one a modal handler or a stop keeps from the others", async () => {
+  const seen: string[] = [];
+  const setup = await testRender(
+    () => (
       <>
-        <Watch seen={s4} />
-        <Keys name="app" seen={s4} />
-        <Keys name="dialog" seen={s4} modal onKey={(n, stop) => n === "x" && stop()} />
+        <Watch seen={seen} />
+        <Keys name="app" seen={seen} />
+        <Keys name="dialog" seen={seen} modal onKey={(name, stop) => name === "x" && stop()} />
       </>
-    )),
-    async setup => {
-      await setup.flush();
-      setup.mockInput.pressKey("j");
-      setup.mockInput.pressKey("x");
-      expect(s4).toEqual(["watch:j", "dialog:j", "watch:x", "dialog:x"]);
-    },
+    ),
+    { width: 40, height: 10 },
   );
+  try {
+    await setup.flush();
+    setup.mockInput.pressKey("j");
+    setup.mockInput.pressKey("x");
+    expect(seen).toEqual(["watch:j", "dialog:j", "watch:x", "dialog:x"]);
+  } finally {
+    await setup.dispose();
+  }
 });

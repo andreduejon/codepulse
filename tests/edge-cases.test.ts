@@ -1,104 +1,223 @@
+/**
+ * Test: verifies edge cases in the graph engine.
+ *
+ * Covers: octopus merges, single-commit repos, lane reuse,
+ * multiple refs on same commit, root commit handling,
+ * already-processed parent merging, and detached HEAD states.
+ */
 import { describe, expect, test } from "bun:test";
 import { buildGraph } from "../src/core/git/graph";
 import {
   assertDefined,
-  br,
   CONNECTION_TYPES,
   findConnector,
   findRow,
   hasConnector,
   makeCommit,
   printGraph,
-  rem,
 } from "./test-helpers";
 
-const isCloseConn = (type: string) =>
-  ["corner-bottom-right", "corner-bottom-left", "tee-left", "tee-right", "horizontal"].includes(type);
-
 describe("Edge Cases", () => {
-  test("octopus merge (3 parents) produces node and spanning connectors for secondary parents", () => {
-    const rows = buildGraph([
-      makeCommit("m1", ["d1", "a1", "b1"], [br("develop", true)], "Octopus merge"),
-      makeCommit("a1", ["d0"], [br("feat-A")]),
-      makeCommit("b1", ["d0"], [br("feat-B")]),
-      makeCommit("d1", ["d0"]),
-      makeCommit("d0", []),
-    ]);
+  test("Octopus merge (3 parents)", () => {
+    const commits = [
+      makeCommit("m1", ["d1", "a1", "b1"], [{ name: "develop", type: "branch", isCurrent: true }], "Octopus merge"),
+      makeCommit("a1", ["d0"], [{ name: "feat-A", type: "branch", isCurrent: false }], "feat-A"),
+      makeCommit("b1", ["d0"], [{ name: "feat-B", type: "branch", isCurrent: false }], "feat-B"),
+      makeCommit("d1", ["d0"], [], "develop work"),
+      makeCommit("d0", [], [], "initial"),
+    ];
+
+    // Should not throw
+    const rows = buildGraph(commits);
     printGraph(rows);
-    expect(rows[0].commit.hash).toBe("m1");
-    expect(hasConnector(rows[0].connectors, "node", rows[0].nodeColumn)).toBe(true);
-    expect(rows[0].connectors.filter(c => CONNECTION_TYPES.has(c.type)).length).toBeGreaterThanOrEqual(2);
+
+    // Merge row should exist and have a node
+    const mergeRow = rows[0];
+    expect(mergeRow.commit.hash).toBe("m1");
+    expect(hasConnector(mergeRow.connectors, "node", mergeRow.nodeColumn)).toBe(true);
+
+    // Should have spanning connectors for each secondary parent
+    const spanConnectors = mergeRow.connectors.filter(c => CONNECTION_TYPES.has(c.type));
+    expect(spanConnectors.length).toBeGreaterThanOrEqual(2);
   });
 
-  test("single-commit repo, multiple refs on same commit, and root commit handling", () => {
-    const single = buildGraph([makeCommit("abc123", [], [br("main", true)])]);
-    expect(single).toHaveLength(1);
-    expect(single[0].nodeColumn).toBe(0);
-    expect(findConnector(single[0].connectors, "node")?.column).toBe(0);
-    expect(single[0].connectors.filter(c => c.type !== "empty")).toHaveLength(1);
-    expect(single[0].fanOutRows).toBeUndefined();
+  test("Single-commit repo", () => {
+    const commits = [makeCommit("abc123", [], [{ name: "main", type: "branch", isCurrent: true }], "Initial commit")];
 
-    const multiRef = buildGraph([
-      makeCommit("d2", ["d1"], [br("develop", true), rem("origin/develop"), rem("origin/HEAD")]),
-      makeCommit("d1", []),
-    ]);
-    expect(multiRef).toHaveLength(2);
-    expect(multiRef[0].nodeColumn).toBe(0);
-    expect(multiRef[0].columns.length).toBeLessThanOrEqual(1);
-    expect(multiRef[1].columns.length).toBeLessThanOrEqual(1);
-    expect(hasConnector(multiRef[1].connectors, "node", multiRef[1].nodeColumn)).toBe(true);
-    expect(multiRef[1].columns.filter(c => c.active)).toHaveLength(0);
-  });
-
-  test("lane reuse keeps column width bounded across sequential merges", () => {
-    const rows = buildGraph([
-      makeCommit("d5", ["m2"], [br("develop", true)]),
-      makeCommit("m2", ["d4", "b1"]),
-      makeCommit("b1", ["d3"], [br("feat-B")]),
-      makeCommit("d4", ["m1"]),
-      makeCommit("m1", ["d3", "a1"]),
-      makeCommit("a1", ["d2"], [br("feat-A")]),
-      makeCommit("d3", ["d2"]),
-      makeCommit("r1", ["d2"], [br("release")]),
-      makeCommit("d2", ["d1"]),
-      makeCommit("d1", []),
-    ]);
+    const rows = buildGraph(commits);
     printGraph(rows);
-    expect(rows).toHaveLength(10);
-    expect(findRow(rows, "a1")).toBeDefined();
-    expect(findRow(rows, "b1")).toBeDefined();
-    expect(Math.max(...rows.map(r => r.nodeColumn))).toBeLessThanOrEqual(3);
+
+    expect(rows.length).toBe(1);
+    expect(rows[0].nodeColumn).toBe(0);
+
+    const nodeConn = findConnector(rows[0].connectors, "node");
+    assertDefined(nodeConn, "nodeConn");
+    expect(nodeConn.column).toBe(0);
+
+    // Should only have one meaningful connector (the node)
+    const nonEmpty = rows[0].connectors.filter(c => c.type !== "empty");
+    expect(nonEmpty.length).toBe(1);
+
+    // No fan-out rows
+    expect(rows[0].fanOutRows).toBeUndefined();
   });
 
-  test("already-processed parent closes lane, merges onto existing lane, and records parentColors", () => {
-    const closing = buildGraph([
-      makeCommit("c1", ["p1"], [br("feat-A")]),
-      makeCommit("p1", ["root"]),
-      makeCommit("c2", ["p1"], [br("feat-B", true)]),
-      makeCommit("root", []),
-    ]);
-    expect(findRow(closing, "c2").connectors.some(c => isCloseConn(c.type))).toBe(true);
-    expect(findRow(closing, "p1").columns.some(c => c.active)).toBe(true);
+  test("Lane reuse (freed interior column)", () => {
+    const commits = [
+      makeCommit("d5", ["m2"], [{ name: "develop", type: "branch", isCurrent: true }], "develop after merge B"),
+      makeCommit("m2", ["d4", "b1"], [], "Merge feat-B"),
+      makeCommit("b1", ["d3"], [{ name: "feat-B", type: "branch", isCurrent: false }], "feat-B work"),
+      makeCommit("d4", ["m1"], [], "develop after merge A"),
+      makeCommit("m1", ["d3", "a1"], [], "Merge feat-A"),
+      makeCommit("a1", ["d2"], [{ name: "feat-A", type: "branch", isCurrent: false }], "feat-A work"),
+      makeCommit("d3", ["d2"], [], "develop work 3"),
+      makeCommit("r1", ["d2"], [{ name: "release", type: "branch", isCurrent: false }], "release tip"),
+      makeCommit("d2", ["d1"], [], "develop work 2"),
+      makeCommit("d1", [], [], "initial"),
+    ];
 
-    const merging = buildGraph([
-      makeCommit("c1", ["p1"], [br("feat-A")]),
-      makeCommit("p1", ["root"], [br("main", true)]),
-      makeCommit("c2", ["p1"], [br("feat-B")]),
-      makeCommit("root", []),
-    ]);
-    const c2 = findRow(merging, "c2");
-    expect(c2.connectors.some(c => isCloseConn(c.type))).toBe(true);
-    expect(c2.parentColors).toHaveLength(1);
-    expect(typeof c2.parentColors[0]).toBe("number");
+    const rows = buildGraph(commits);
+    printGraph(rows);
+
+    expect(rows.length).toBe(10);
+
+    const aRow = rows.find(r => r.commit.hash === "a1");
+    const bRow = rows.find(r => r.commit.hash === "b1");
+    expect(aRow).toBeDefined();
+    expect(bRow).toBeDefined();
+
+    const maxUsedCol = Math.max(...rows.map(r => r.nodeColumn));
+    expect(maxUsedCol).toBeLessThanOrEqual(3);
   });
 
-  test("detached HEAD (with and without other branches) is current, local, and named HEAD", () => {
-    const head = { name: "HEAD", type: "head" as const, isCurrent: true };
-    const withBranch = buildGraph([makeCommit("d2", ["d1"], [head]), makeCommit("d1", [], [br("main")])]);
-    expect(withBranch[0]).toMatchObject({ isOnCurrentBranch: true, isRemoteOnly: false, branchName: "HEAD" });
-    const alone = buildGraph([makeCommit("d1", [], [head])]);
-    assertDefined(alone[0]);
-    expect(alone[0]).toMatchObject({ isOnCurrentBranch: true, branchName: "HEAD" });
-    expect(hasConnector(alone[0].connectors, "node", 0)).toBe(true);
+  test("Multiple refs on same commit", () => {
+    const commits = [
+      makeCommit(
+        "d2",
+        ["d1"],
+        [
+          { name: "develop", type: "branch", isCurrent: true },
+          { name: "origin/develop", type: "remote", isCurrent: false },
+          { name: "origin/HEAD", type: "remote", isCurrent: false },
+        ],
+        "develop tip",
+      ),
+      makeCommit("d1", [], [], "initial"),
+    ];
+
+    const rows = buildGraph(commits);
+    printGraph(rows);
+
+    expect(rows.length).toBe(2);
+    expect(rows[0].nodeColumn).toBe(0);
+    expect(rows[0].columns.length).toBeLessThanOrEqual(1);
+    expect(rows[1].columns.length).toBeLessThanOrEqual(1);
+  });
+
+  test("Root commit handling", () => {
+    const commits = [
+      makeCommit("d2", ["d1"], [{ name: "develop", type: "branch", isCurrent: true }], "develop tip"),
+      makeCommit("d1", [], [], "initial (root)"),
+    ];
+
+    const rows = buildGraph(commits);
+    printGraph(rows);
+
+    const rootRow = rows[1];
+    expect(rootRow.commit.hash).toBe("d1");
+    expect(hasConnector(rootRow.connectors, "node", rootRow.nodeColumn)).toBe(true);
+
+    const activeColumns = rootRow.columns.filter(c => c.active);
+    expect(activeColumns.length).toBe(0);
+  });
+
+  test("Single-parent, parent already processed — lane closes", () => {
+    const commits = [
+      makeCommit("c1", ["p1"], [{ name: "feat-A", type: "branch", isCurrent: false }]),
+      makeCommit("p1", ["root"], []),
+      makeCommit("c2", ["p1"], [{ name: "feat-B", type: "branch", isCurrent: true }]),
+      makeCommit("root", [], []),
+    ];
+    const rows = buildGraph(commits);
+    printGraph(rows);
+
+    const c2Row = rows.find(r => r.commit.hash === "c2");
+    assertDefined(c2Row, "c2Row");
+
+    const closeConns = c2Row.connectors.filter(
+      c =>
+        c.type === "corner-bottom-right" ||
+        c.type === "corner-bottom-left" ||
+        c.type === "tee-left" ||
+        c.type === "tee-right" ||
+        c.type === "horizontal",
+    );
+    expect(closeConns.length).toBeGreaterThan(0);
+
+    const p1Row = rows.find(r => r.commit.hash === "p1");
+    assertDefined(p1Row, "p1Row");
+    expect(p1Row.columns.some(c => c.active)).toBe(true);
+  });
+
+  test("Single-parent, parent already processed with existing lane — merge", () => {
+    const commits = [
+      makeCommit("c1", ["p1"], [{ name: "feat-A", type: "branch", isCurrent: false }]),
+      makeCommit("p1", ["root"], [{ name: "main", type: "branch", isCurrent: true }]),
+      makeCommit("c2", ["p1"], [{ name: "feat-B", type: "branch", isCurrent: false }]),
+      makeCommit("root", [], []),
+    ];
+    const rows = buildGraph(commits);
+    printGraph(rows);
+
+    const c2Row = rows.find(r => r.commit.hash === "c2");
+    assertDefined(c2Row, "c2Row");
+
+    const spanConns = c2Row.connectors.filter(
+      c =>
+        c.type === "corner-bottom-right" ||
+        c.type === "corner-bottom-left" ||
+        c.type === "tee-left" ||
+        c.type === "tee-right" ||
+        c.type === "horizontal",
+    );
+    expect(spanConns.length).toBeGreaterThan(0);
+  });
+
+  test("parentColors set correctly after already-processed merge", () => {
+    const commits = [
+      makeCommit("c1", ["p1"], [{ name: "feat-A", type: "branch", isCurrent: false }]),
+      makeCommit("p1", ["root"], [{ name: "main", type: "branch", isCurrent: true }]),
+      makeCommit("c2", ["p1"], [{ name: "feat-B", type: "branch", isCurrent: false }]),
+      makeCommit("root", [], []),
+    ];
+    const rows = buildGraph(commits);
+    printGraph(rows);
+
+    const c2Row = findRow(rows, "c2");
+    expect(c2Row.parentColors.length).toBe(1);
+    expect(typeof c2Row.parentColors[0]).toBe("number");
+  });
+
+  test("Detached HEAD: on current branch, not remote-only, branchName from branchNameMap", () => {
+    const commits = [
+      makeCommit("d2", ["d1"], [{ name: "HEAD", type: "head", isCurrent: true }]),
+      makeCommit("d1", [], [{ name: "main", type: "branch", isCurrent: false }]),
+    ];
+    const rows = buildGraph(commits);
+    printGraph(rows);
+
+    expect(rows[0].isOnCurrentBranch).toBe(true);
+    expect(rows[0].isRemoteOnly).toBe(false);
+    expect(rows[0].branchName).toBe("HEAD");
+  });
+
+  test("Standalone detached HEAD (no other branches)", () => {
+    const commits = [makeCommit("d1", [], [{ name: "HEAD", type: "head", isCurrent: true }])];
+    const rows = buildGraph(commits);
+    printGraph(rows);
+
+    expect(rows[0].isOnCurrentBranch).toBe(true);
+    expect(rows[0].branchName).toBe("HEAD");
+    expect(hasConnector(rows[0].connectors, "node", 0)).toBe(true);
   });
 });

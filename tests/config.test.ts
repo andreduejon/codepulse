@@ -18,36 +18,45 @@ import {
 import { removeFolder } from "../src/testing/remove-folder";
 import { BUILT_IN_PROVIDERS } from "./test-helpers";
 
+/** The built-in providers: the settings read and backfill their sections. */
 const PROVIDERS = BUILT_IN_PROVIDERS.definitions;
-const TEST_ROOT = mkdtempSync(join(tmpdir(), "codepulse-config-test-"));
-const REPO = "/tmp/repo";
 
-const makeTempDir = (name: string) => {
+// A folder of its own: two runs started in the same millisecond (two checkouts) would share a name.
+const TEST_ROOT = mkdtempSync(join(tmpdir(), "codepulse-config-test-"));
+
+function makeTempDir(name: string): string {
   const dir = join(TEST_ROOT, name);
   mkdirSync(dir, { recursive: true });
   return dir;
-};
-const makeTempConfig = (name: string, content: unknown) => {
-  const path = join(makeTempDir(name), "config.json");
+}
+
+function makeTempConfig(name: string, content: unknown): string {
+  const dir = makeTempDir(name);
+  const path = join(dir, "config.json");
   writeFileSync(path, typeof content === "string" ? content : JSON.stringify(content, null, 2));
   return path;
-};
-const makeRepoConfig = (name: string, repoPath: string, repoConfig: Record<string, unknown>) =>
-  makeTempConfig(name, { repos: { [resolve(repoPath)]: repoConfig } });
-const loadRepo = (name: string, repoConfig: Record<string, unknown>, repoPath = REPO) => {
-  const path = makeRepoConfig(name, repoPath, repoConfig);
-  return { path, ...loadConfig(repoPath, path, PROVIDERS) };
-};
+}
 
-afterEach(async () => removeFolder(TEST_ROOT));
+/** Helper: create a config with settings under repos[repoPath]. */
+function makeRepoConfig(name: string, repoPath: string, repoConfig: Record<string, unknown>): string {
+  return makeTempConfig(name, {
+    repos: { [resolve(repoPath)]: repoConfig },
+  });
+}
 
-describe("provider defaults & backfill", () => {
-  test("disables all remote providers for new configs and backfill preserves explicit enabled values", () => {
+afterEach(async () => {
+  await removeFolder(TEST_ROOT);
+});
+
+describe("provider defaults", () => {
+  test("disables all remote providers for new configs", () => {
     const providers = defaultConfig(PROVIDERS).providers;
-    for (const id of ["github", "jenkins", "openshift"] as const) {
-      expect(providers[id]?.enabled).toBe(false);
-      expect(providers[id]?.cacheLimit).toBe(200);
-    }
+    expect(providers.github?.enabled).toBe(false);
+    expect(providers.jenkins?.enabled).toBe(false);
+    expect(providers.openshift?.enabled).toBe(false);
+    expect(providers.github?.cacheLimit).toBe(200);
+    expect(providers.jenkins?.cacheLimit).toBe(200);
+    expect(providers.openshift?.cacheLimit).toBe(200);
     expect(providers.snyk).toEqual({
       enabled: false,
       tokenEnvVar: "SNYK_TOKEN",
@@ -55,8 +64,11 @@ describe("provider defaults & backfill", () => {
       maxCachedScans: 200,
       staleAfterDays: 7,
     });
+  });
 
-    const configPath = makeRepoConfig("provider-enabled-preserved", REPO, {
+  test("backfill preserves explicit provider enabled values", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("provider-enabled-preserved", repoPath, {
       providers: {
         github: { enabled: true },
         jenkins: { enabled: true },
@@ -64,13 +76,17 @@ describe("provider defaults & backfill", () => {
         snyk: { enabled: true },
       },
     });
-    backfillRepoConfig(REPO, configPath, PROVIDERS);
-    const loaded = loadConfig(REPO, configPath, PROVIDERS).config.providers;
-    for (const id of ["github", "jenkins", "openshift"] as const) {
-      expect(loaded?.[id]?.cacheLimit).toBe(200);
-      expect(loaded?.[id]?.enabled).toBe(true);
-    }
-    expect(loaded?.snyk).toEqual({
+
+    backfillRepoConfig(repoPath, configPath, PROVIDERS);
+
+    const providers = loadConfig(repoPath, configPath, PROVIDERS).config.providers;
+    expect(providers?.github?.cacheLimit).toBe(200);
+    expect(providers?.jenkins?.cacheLimit).toBe(200);
+    expect(providers?.openshift?.cacheLimit).toBe(200);
+    expect(providers?.github?.enabled).toBe(true);
+    expect(providers?.jenkins?.enabled).toBe(true);
+    expect(providers?.openshift?.enabled).toBe(true);
+    expect(providers?.snyk).toEqual({
       enabled: true,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
@@ -82,18 +98,21 @@ describe("provider defaults & backfill", () => {
 
 describe("loadConfig", () => {
   test("round-trips every cache limit for all providers without widening fetch limits", () => {
+    const repoPath = "/tmp/repo";
     for (const limit of PROVIDER_CACHE_LIMIT_OPTIONS) {
-      const configPath = makeRepoConfig(`cache-limits-${limit}`, REPO, {});
+      const configPath = makeRepoConfig(`cache-limits-roundtrip-${limit}`, repoPath, {});
       const providers: CodepulseConfig["providers"] = {
         github: { cacheLimit: limit, fetchDepth: 10 },
         jenkins: { cacheLimit: limit, fetchDepth: 20, graphBuildLimit: 50 },
         openshift: { cacheLimit: limit, fetchDepth: 50 },
         snyk: { maxCachedScans: limit },
       };
-      expect(writeConfig({ providers }, REPO, configPath)).toBe(true);
-      expect(loadConfig(REPO, configPath, PROVIDERS)).toEqual({ config: { providers }, warnings: [] });
-      backfillRepoConfig(REPO, configPath, PROVIDERS);
-      const backfilled = loadConfig(REPO, configPath, PROVIDERS).config.providers;
+      expect(writeConfig({ providers }, repoPath, configPath)).toBe(true);
+      const { config, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+      expect(config.providers).toEqual(providers);
+      expect(warnings).toEqual([]);
+      backfillRepoConfig(repoPath, configPath, PROVIDERS);
+      const backfilled = loadConfig(repoPath, configPath, PROVIDERS).config.providers;
       expect(backfilled?.github?.cacheLimit).toBe(limit);
       expect(backfilled?.jenkins?.cacheLimit).toBe(limit);
       expect(backfilled?.openshift?.cacheLimit).toBe(limit);
@@ -101,9 +120,10 @@ describe("loadConfig", () => {
     }
   });
 
-  test("rejects larger cache choices for fetchDepth/graphBuildLimit and invalid cache limits", () => {
+  test("rejects larger cache choices for fetchDepth and legacy graphBuildLimit", () => {
+    const repoPath = "/tmp/repo";
     for (const limit of [100, 200, 500] as const) {
-      const { path, config, warnings } = loadRepo(`fetch-limit-${limit}`, {
+      const configPath = makeRepoConfig(`fetch-limit-${limit}`, repoPath, {
         providers: {
           github: { cacheLimit: limit, fetchDepth: limit },
           jenkins: { cacheLimit: limit, fetchDepth: limit, graphBuildLimit: limit },
@@ -111,6 +131,7 @@ describe("loadConfig", () => {
           snyk: { maxCachedScans: limit },
         },
       });
+      const { config, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
       expect(config.providers).toEqual({
         github: { cacheLimit: limit },
         jenkins: { cacheLimit: limit },
@@ -118,11 +139,21 @@ describe("loadConfig", () => {
         snyk: { maxCachedScans: limit },
       });
       expect(warnings).toHaveLength(4);
-      for (const f of ["github.fetchDepth", "jenkins.fetchDepth", "jenkins.graphBuildLimit", "openshift.fetchDepth"])
-        expect(warnings).toContain(`${path} [repos]: "providers.${f}" must be one of 10, 20, 50, ignoring`);
+      for (const field of [
+        "github.fetchDepth",
+        "jenkins.fetchDepth",
+        "jenkins.graphBuildLimit",
+        "openshift.fetchDepth",
+      ]) {
+        expect(warnings).toContain(`${configPath} [repos]: "providers.${field}" must be one of 10, 20, 50, ignoring`);
+      }
     }
+  });
+
+  test("rejects invalid cache limits with cache-specific options in warnings", () => {
+    const repoPath = "/tmp/repo";
     for (const limit of [0, 30, 501, 2000, "100"]) {
-      const { path, config, warnings } = loadRepo(`invalid-cache-limit-${limit}`, {
+      const configPath = makeRepoConfig(`invalid-cache-limit-${limit}`, repoPath, {
         providers: {
           github: { cacheLimit: limit },
           jenkins: { cacheLimit: limit },
@@ -130,148 +161,111 @@ describe("loadConfig", () => {
           snyk: { maxCachedScans: limit },
         },
       });
+      const { config, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
       expect(config.providers).toEqual({ github: {}, jenkins: {}, openshift: {}, snyk: {} });
       expect(warnings).toHaveLength(4);
-      for (const f of ["github.cacheLimit", "jenkins.cacheLimit", "openshift.cacheLimit", "snyk.maxCachedScans"])
+      for (const field of ["github.cacheLimit", "jenkins.cacheLimit", "openshift.cacheLimit", "snyk.maxCachedScans"]) {
         expect(warnings).toContain(
-          `${path} [repos]: "providers.${f}" must be one of 50, 100, 200, 500, 1000, ignoring`,
+          `${configPath} [repos]: "providers.${field}" must be one of 50, 100, 200, 500, 1000, ignoring`,
         );
+      }
     }
   });
 
-  test.each([
-    ["missing file", () => join(makeTempDir("no-config"), "config.json"), false],
-    ["global top-level fields ignored", () => makeTempConfig("global", { theme: "gruvbox", pageSize: 100 }), false],
-    ["invalid JSON", () => makeTempConfig("bad-json", "not json!!!"), true],
-    ["array config", () => makeTempConfig("array-config", "[1, 2, 3]"), true],
-    ["null config", () => makeTempConfig("null-config", "null"), true],
-    [
-      "repo miss",
-      () => makeTempConfig("repo-miss", { theme: "gruvbox", repos: { "/some/other/repo": { pageSize: 999 } } }),
-      false,
-    ],
-    ["repos not an object", () => makeTempConfig("repos-bad", { theme: "nord", repos: "invalid" }), false],
-    [
-      "repo entry not an object",
-      () => makeTempConfig("entry-bad", { theme: "nord", repos: { [resolve(REPO)]: "not an object" } }),
-      false,
-    ],
-  ])("returns empty config for %s", (_l, make, expectWarn) => {
-    const { config, warnings } = loadConfig(REPO, make(), PROVIDERS);
-    expect(config).toEqual({});
-    if (expectWarn) expect(warnings.length).toBeGreaterThan(0);
+  test("returns empty object when config file does not exist", () => {
+    const configPath = join(makeTempDir("no-config"), "config.json");
+    const { config: result } = loadConfig("/tmp/repo", configPath, PROVIDERS);
+    expect(result).toEqual({});
   });
 
-  test.each([
-    [
-      "full valid fields",
-      {
-        group: "platform",
-        appName: "API Gateway",
-        theme: "catppuccin-latte",
-        pageSize: 500,
-        branch: "develop",
-        showAllBranches: false,
-        autoRefreshSeconds: 10,
-        autoFetchSeconds: 60,
-      },
-      {
-        group: "platform",
-        appName: "API Gateway",
-        theme: "catppuccin-latte",
-        pageSize: 500,
-        branch: "develop",
-        showAllBranches: false,
-        autoRefreshSeconds: 10,
-        autoFetchSeconds: 60,
-      },
-    ],
-    [
-      "trimmed grouping fields",
-      { group: "  e-ant  ", appName: "  e/ant Frontend  " },
-      { group: "e-ant", appName: "e/ant Frontend" },
-    ],
-    ["blank grouping fields", { group: "   ", appName: "" }, {}],
-    [
-      "zero refresh & fetch",
-      { autoRefreshSeconds: 0, autoFetchSeconds: 0 },
-      { autoRefreshSeconds: 0, autoFetchSeconds: 0 },
-    ],
-    ["unknown keys ignored", { theme: "nord", unknownKey: true, foo: "bar" }, { theme: "nord" }],
-    [
-      "mixed valid and invalid",
-      { theme: "dracula", pageSize: -1, branch: "main", showAllBranches: 42 },
-      { theme: "dracula", branch: "main" },
-    ],
-    [
-      "trusted enterprise host",
-      { providers: { github: { trustedEnterpriseHost: "ghe.example.com" } } },
-      { providers: { github: { trustedEnterpriseHost: "ghe.example.com" } } },
-    ],
-    [
-      "Jenkins jobs",
-      {
-        providers: {
-          jenkins: {
-            jobs: [
-              { url: "https://jenkins.example.com/job/direct" },
-              { url: "https://jenkins.example.com/job/service", label: "Service" },
-            ],
-          },
-        },
-      },
-      {
-        providers: {
-          jenkins: {
-            jobs: [
-              { url: "https://jenkins.example.com/job/direct" },
-              { url: "https://jenkins.example.com/job/service", label: "Service" },
-            ],
-          },
-        },
-      },
-    ],
-    [
-      "Jenkins graphBuildLimit → fetchDepth",
-      { providers: { jenkins: { graphBuildLimit: 50 } } },
-      { providers: { jenkins: { graphBuildLimit: 50, fetchDepth: 50 } } },
-    ],
-    [
-      "Jenkins fetchDepth wins",
-      { providers: { jenkins: { graphBuildLimit: 50, fetchDepth: 10 } } },
-      { providers: { jenkins: { graphBuildLimit: 50, fetchDepth: 10 } } },
-    ],
-    [
-      "GitHub & Jenkins knobs",
-      {
-        providers: {
-          github: { fetchDepth: 10, cacheLimit: 50, autoRefreshSeconds: 600 },
-          jenkins: { fetchDepth: 10, cacheLimit: 50, autoRefreshSeconds: 0 },
-        },
-      },
-      {
-        providers: {
-          github: { fetchDepth: 10, cacheLimit: 50, autoRefreshSeconds: 600 },
-          jenkins: { fetchDepth: 10, cacheLimit: 50, autoRefreshSeconds: 0 },
-        },
-      },
-    ],
-    [
-      "OpenShift autoRefreshSeconds",
-      { providers: { openshift: { autoRefreshSeconds: 300 } } },
-      { providers: { openshift: { autoRefreshSeconds: 300 } } },
-    ],
-  ])("loads %s", (label, input, expected) => {
-    expect(loadRepo(label.replace(/\W+/g, "-"), input).config).toEqual(expected);
+  test("ignores global top-level fields (repo-only mode)", () => {
+    const configPath = makeTempConfig("global-fields", { theme: "gruvbox", pageSize: 100 });
+    const { config: result } = loadConfig("/tmp/repo", configPath, PROVIDERS);
+    // Global top-level fields are ignored — only repos[path] entries are read
+    expect(result).toEqual({});
   });
 
-  test("validates and warns on invalid provider, grouping, and oversized fields", () => {
-    const oversized = loadRepo("oversized-group", { group: "g".repeat(65), appName: "a".repeat(65) });
-    expect(oversized.config).toEqual({});
-    expect(oversized.warnings.some(w => w.includes('"group"'))).toBe(true);
-    expect(oversized.warnings.some(w => w.includes('"appName"'))).toBe(true);
+  test("loads repo-specific config fields", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("repo-fields", repoPath, {
+      group: "platform",
+      appName: "API Gateway",
+      theme: "gruvbox",
+      pageSize: 100,
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.group).toBe("platform");
+    expect(result.appName).toBe("API Gateway");
+    expect(result.theme).toBe("gruvbox");
+    expect(result.pageSize).toBe(100);
+  });
 
-    const badJenkins = loadRepo("jenkins-insecure", {
+  test("trims optional repo grouping fields", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("repo-group-trim", repoPath, {
+      group: "  e-ant  ",
+      appName: "  e/ant Frontend  ",
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.group).toBe("e-ant");
+    expect(result.appName).toBe("e/ant Frontend");
+  });
+
+  test("treats blank repo grouping fields as unset", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("repo-group-blank", repoPath, {
+      group: "   ",
+      appName: "",
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.group).toBeUndefined();
+    expect(result.appName).toBeUndefined();
+  });
+
+  test("drops oversized repo grouping fields with warnings", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("repo-group-oversized", repoPath, {
+      group: "g".repeat(65),
+      appName: "a".repeat(65),
+    });
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.group).toBeUndefined();
+    expect(result.appName).toBeUndefined();
+    expect(warnings.some(w => w.includes('"group"'))).toBe(true);
+    expect(warnings.some(w => w.includes('"appName"'))).toBe(true);
+  });
+
+  test("loads trusted enterprise host from repo config", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("github-enterprise-host", repoPath, {
+      providers: { github: { trustedEnterpriseHost: "ghe.example.com" } },
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.github?.trustedEnterpriseHost).toBe("ghe.example.com");
+  });
+
+  test("loads Jenkins job URLs", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("jenkins-job-kinds", repoPath, {
+      providers: {
+        jenkins: {
+          jobs: [
+            { url: "https://jenkins.example.com/job/direct" },
+            { url: "https://jenkins.example.com/job/service", label: "Service" },
+          ],
+        },
+      },
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.jenkins?.jobs).toEqual([
+      { url: "https://jenkins.example.com/job/direct" },
+      { url: "https://jenkins.example.com/job/service", label: "Service" },
+    ]);
+  });
+
+  test("rejects insecure Jenkins job URLs", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("jenkins-job-insecure", repoPath, {
       providers: {
         jenkins: {
           jobs: [
@@ -282,10 +276,14 @@ describe("loadConfig", () => {
         },
       },
     });
-    expect(badJenkins.config.providers?.jenkins?.jobs).toEqual([{ url: "https://jenkins.example.com/job/ok" }]);
-    expect(badJenkins.warnings.filter(w => w.includes("providers.jenkins.jobs"))).toHaveLength(2);
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.jenkins?.jobs).toEqual([{ url: "https://jenkins.example.com/job/ok" }]);
+    expect(warnings.filter(warning => warning.includes("providers.jenkins.jobs"))).toHaveLength(2);
+  });
 
-    const osValid = loadRepo("os-valid", {
+  test("validates OpenShift URL, namespaces, and text limits", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("openshift-validation", repoPath, {
       providers: {
         openshift: {
           serverUrl: " https://api.example.com:6443 ",
@@ -296,33 +294,107 @@ describe("loadConfig", () => {
         },
       },
     });
-    expect(osValid.config.providers?.openshift).toEqual({
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.openshift).toEqual({
       serverUrl: "https://api.example.com:6443",
       consoleUrl: "https://console.example.com",
       tokenEnvVar: "T".repeat(255),
       commitShaAnnotation: "A".repeat(255),
       namespaces: ["team-one"],
     });
-    expect(osValid.warnings.filter(w => w.includes("providers.openshift.namespaces"))).toHaveLength(2);
+    expect(warnings.filter(warning => warning.includes("providers.openshift.namespaces"))).toHaveLength(2);
+  });
 
-    const osBad = loadRepo("os-bad", {
+  test("ignores an OpenShift console URL that is not HTTPS", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("openshift-console", repoPath, {
+      providers: { openshift: { consoleUrl: "http://console.example.com" } },
+    });
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.openshift?.consoleUrl).toBeUndefined();
+    expect(
+      warnings.some(warning => warning.includes('"providers.openshift.consoleUrl" must be a valid HTTPS URL')),
+    ).toBe(true);
+  });
+
+  test("accepts OpenShift autoRefreshSeconds cycle values", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("openshift-refresh", repoPath, {
+      providers: { openshift: { autoRefreshSeconds: 300 } },
+    });
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.openshift?.autoRefreshSeconds).toBe(300);
+    expect(warnings.filter(warning => warning.includes("autoRefreshSeconds"))).toHaveLength(0);
+  });
+
+  test("rejects invalid OpenShift autoRefreshSeconds", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("openshift-refresh-bad", repoPath, {
+      providers: { openshift: { autoRefreshSeconds: 30 } },
+    });
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.openshift?.autoRefreshSeconds).toBeUndefined();
+    expect(warnings.some(warning => warning.includes("providers.openshift.autoRefreshSeconds"))).toBe(true);
+  });
+
+  test("maps Jenkins graphBuildLimit to fetchDepth", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("jenkins-graph-limit", repoPath, {
+      providers: { jenkins: { graphBuildLimit: 50 } },
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.jenkins?.graphBuildLimit).toBe(50);
+    expect(result.providers?.jenkins?.fetchDepth).toBe(50);
+  });
+
+  test("Jenkins fetchDepth wins over graphBuildLimit", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("jenkins-fetch-wins", repoPath, {
+      providers: { jenkins: { graphBuildLimit: 50, fetchDepth: 10 } },
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.jenkins?.fetchDepth).toBe(10);
+  });
+
+  test("accepts GitHub and Jenkins cache/fetch/auto-refresh knobs", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("ci-knobs", repoPath, {
+      providers: {
+        github: { fetchDepth: 10, cacheLimit: 50, autoRefreshSeconds: 600 },
+        jenkins: { fetchDepth: 10, cacheLimit: 50, autoRefreshSeconds: 0 },
+      },
+    });
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.github).toEqual({
+      fetchDepth: 10,
+      cacheLimit: 50,
+      autoRefreshSeconds: 600,
+    });
+    expect(result.providers?.jenkins?.fetchDepth).toBe(10);
+    expect(result.providers?.jenkins?.cacheLimit).toBe(50);
+    expect(result.providers?.jenkins?.autoRefreshSeconds).toBe(0);
+    expect(warnings).toEqual([]);
+  });
+
+  test("rejects insecure OpenShift URL and oversized text", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("openshift-invalid", repoPath, {
       providers: {
         openshift: {
           serverUrl: "http://api.example.com",
-          consoleUrl: "http://console.example.com",
           tokenEnvVar: "T".repeat(256),
           commitShaAnnotation: "A".repeat(256),
-          autoRefreshSeconds: 30,
         },
       },
     });
-    expect(osBad.config.providers?.openshift).toEqual({});
-    expect(osBad.warnings.filter(w => w.includes("providers.openshift"))).toHaveLength(5);
-    expect(osBad.warnings.some(w => w.includes('"providers.openshift.consoleUrl" must be a valid HTTPS URL'))).toBe(
-      true,
-    );
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.openshift).toEqual({});
+    expect(warnings.filter(warning => warning.includes("providers.openshift"))).toHaveLength(3);
+  });
 
-    const snykNorm = loadRepo("snyk-norm", {
+  test("loads and normalizes Snyk config", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("snyk-config", repoPath, {
       providers: {
         snyk: {
           enabled: true,
@@ -332,29 +404,46 @@ describe("loadConfig", () => {
         },
       },
     });
-    expect(snykNorm.config.providers?.snyk).toEqual({
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.snyk).toEqual({
       enabled: true,
       tokenEnvVar: "CUSTOM_SNYK_TOKEN",
       autoScanBranches: ["main", "release/1"],
       maxCachedScans: 50,
     });
-    expect(snykNorm.warnings.filter(w => w.includes("providers.snyk.autoScanBranches"))).toHaveLength(2);
+    expect(warnings.filter(warning => warning.includes("providers.snyk.autoScanBranches"))).toHaveLength(2);
+  });
 
-    const snykBad = loadRepo("snyk-bad", {
+  test("drops invalid Snyk fields", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("snyk-invalid", repoPath, {
       providers: {
-        snyk: { enabled: "yes", tokenEnvVar: "T".repeat(256), autoScanBranches: "main", maxCachedScans: 30 },
+        snyk: {
+          enabled: "yes",
+          tokenEnvVar: "T".repeat(256),
+          autoScanBranches: "main",
+          maxCachedScans: 30,
+        },
       },
     });
-    expect(snykBad.config.providers?.snyk).toEqual({});
-    expect(snykBad.warnings.filter(w => w.includes("providers.snyk"))).toHaveLength(4);
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.snyk).toEqual({});
+    expect(warnings.filter(warning => warning.includes("providers.snyk"))).toHaveLength(4);
+  });
 
-    const badHost = loadRepo("bad-host", {
+  test("drops invalid trusted enterprise host from repo config", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("github-enterprise-host-invalid", repoPath, {
       providers: { github: { trustedEnterpriseHost: "https://bad.example.com" } },
     });
-    expect(badHost.config.providers?.github?.trustedEnterpriseHost).toBeUndefined();
-    expect(badHost.warnings.some(w => w.includes("providers.github.trustedEnterpriseHost"))).toBe(true);
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.providers?.github?.trustedEnterpriseHost).toBeUndefined();
+    expect(warnings.some(w => w.includes("providers.github.trustedEnterpriseHost"))).toBe(true);
+  });
 
-    const overText = loadRepo("over-text", {
+  test("drops oversized general text and provider config fields with warnings", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("oversized-config-fields", repoPath, {
       theme: "t".repeat(256),
       branch: "b".repeat(256),
       providers: {
@@ -366,11 +455,56 @@ describe("loadConfig", () => {
         },
       },
     });
-    expect(overText.config.theme).toBeUndefined();
-    expect(overText.config.branch).toBeUndefined();
-    expect(overText.config.providers?.github?.tokenEnvVar).toBeUndefined();
-    expect(overText.config.providers?.jenkins).toEqual({ jobs: [] });
-    expect(overText.warnings.length).toBeGreaterThanOrEqual(5);
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.theme).toBeUndefined();
+    expect(result.branch).toBeUndefined();
+    expect(result.providers?.github?.tokenEnvVar).toBeUndefined();
+    expect(result.providers?.jenkins?.username).toBeUndefined();
+    expect(result.providers?.jenkins?.tokenEnvVar).toBeUndefined();
+    expect(result.providers?.jenkins?.jobs).toEqual([]);
+    expect(warnings.length).toBeGreaterThanOrEqual(5);
+  });
+
+  test("returns empty object for invalid JSON", () => {
+    const configPath = makeTempConfig("bad-json", "not json!!!");
+    const { config: result, warnings } = loadConfig("/tmp/repo", configPath, PROVIDERS);
+    expect(result).toEqual({});
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  test("returns empty object when config is an array", () => {
+    const configPath = makeTempConfig("array-config", "[1, 2, 3]");
+    const { config: result, warnings } = loadConfig("/tmp/repo", configPath, PROVIDERS);
+    expect(result).toEqual({});
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  test("returns empty object when config is null", () => {
+    const configPath = makeTempConfig("null-config", "null");
+    const { config: result, warnings } = loadConfig("/tmp/repo", configPath, PROVIDERS);
+    expect(result).toEqual({});
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  test("validates all config fields", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("full-config", repoPath, {
+      theme: "catppuccin-latte",
+      pageSize: 500,
+      branch: "develop",
+      showAllBranches: false,
+      autoRefreshSeconds: 10,
+      autoFetchSeconds: 60,
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result).toEqual({
+      theme: "catppuccin-latte",
+      pageSize: 500,
+      branch: "develop",
+      showAllBranches: false,
+      autoRefreshSeconds: 10,
+      autoFetchSeconds: 60,
+    });
   });
 
   test.each([
@@ -399,51 +533,148 @@ describe("loadConfig", () => {
       hasWarning: false,
     },
   ])("drops invalid $label", ({ config, field, hasWarning }) => {
-    const { config: result, warnings } = loadRepo(`bad-${field}`, config);
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig(`bad-${field}`, repoPath, config);
+    const { config: result, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
     expect(result[field]).toBeUndefined();
     if (hasWarning) expect(warnings.length).toBeGreaterThan(0);
   });
 
+  test("allows autoRefreshSeconds of 0 (off)", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("refresh-zero", repoPath, { autoRefreshSeconds: 0 });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.autoRefreshSeconds).toBe(0);
+  });
+
+  test("allows autoFetchSeconds of 0 (off)", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("fetch-zero", repoPath, { autoFetchSeconds: 0 });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.autoFetchSeconds).toBe(0);
+  });
+
+  test("ignores unknown keys silently", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("unknown-keys", repoPath, { theme: "nord", unknownKey: true, foo: "bar" });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result).toEqual({ theme: "nord" });
+    expect((result as Record<string, unknown>).unknownKey).toBeUndefined();
+  });
+
+  test("keeps valid fields and drops invalid ones in same config", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("mixed-validity", repoPath, {
+      theme: "dracula",
+      pageSize: -1,
+      branch: "main",
+      showAllBranches: 42,
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.theme).toBe("dracula");
+    expect(result.pageSize).toBeUndefined();
+    expect(result.branch).toBe("main");
+    expect(result.showAllBranches).toBeUndefined();
+  });
+
   test("reads only from repos[path], ignoring global top-level", () => {
     const repoPath = "/tmp/my-repo";
-    const path = makeTempConfig("repo-overrides", {
+    const configPath = makeTempConfig("repo-overrides", {
       theme: "catppuccin-mocha",
       pageSize: 200,
-      repos: { [resolve(repoPath)]: { pageSize: 500, branch: "develop" } },
+      repos: {
+        [resolve(repoPath)]: {
+          pageSize: 500,
+          branch: "develop",
+        },
+      },
     });
-    expect(loadConfig(repoPath, path, PROVIDERS).config).toEqual({ pageSize: 500, branch: "develop" });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    // Global top-level theme is NOT inherited — only repo entry fields
+    expect(result.theme).toBeUndefined();
+    expect(result.pageSize).toBe(500);
+    expect(result.branch).toBe("develop");
+  });
+
+  test("returns empty config when repos map has no entry for this repo", () => {
+    const configPath = makeTempConfig("repo-miss", {
+      theme: "gruvbox",
+      repos: {
+        "/some/other/repo": { pageSize: 999 },
+      },
+    });
+    const { config: result } = loadConfig("/tmp/my-repo", configPath, PROVIDERS);
+    // No entry for this repo — returns empty (global top-level ignored)
+    expect(result).toEqual({});
+  });
+
+  test("validates repo-specific config fields", () => {
+    const repoPath = "/tmp/my-repo";
+    const configPath = makeRepoConfig("repo-invalid", repoPath, {
+      pageSize: -1,
+      branch: "main",
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result.pageSize).toBeUndefined();
+    expect(result.branch).toBe("main");
+  });
+
+  test("ignores repos key that is not an object", () => {
+    const configPath = makeTempConfig("repos-not-obj", {
+      theme: "nord",
+      repos: "invalid",
+    });
+    const { config: result } = loadConfig("/tmp/repo", configPath, PROVIDERS);
+    expect(result).toEqual({});
+  });
+
+  test("ignores repo entry that is not an object", () => {
+    const repoPath = "/tmp/my-repo";
+    const configPath = makeTempConfig("repo-entry-invalid", {
+      theme: "nord",
+      repos: {
+        [resolve(repoPath)]: "not an object",
+      },
+    });
+    const { config: result } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(result).toEqual({});
   });
 });
 
-test("loadConfigs gives each repository's settings from one read, as loadConfig gives them", () => {
-  const path = makeTempConfig("many", {
-    repos: {
-      [resolve("/code/a")]: { group: "shop", providers: { jenkins: { enabled: true, username: "ci-bot" } } },
-      [resolve("/code/b")]: { group: "other" },
-    },
+describe("loadConfigs", () => {
+  test("gives each repository's settings from one read, as loadConfig gives them", () => {
+    const path = makeTempConfig("many", {
+      repos: {
+        [resolve("/code/a")]: { group: "shop", providers: { jenkins: { enabled: true, username: "ci-bot" } } },
+        [resolve("/code/b")]: { group: "other" },
+      },
+    });
+    const many = loadConfigs(["/code/a", "/code/b", "/code/none"], path, PROVIDERS);
+    expect(many.get("/code/a")).toEqual(loadConfig("/code/a", path, PROVIDERS).config);
+    expect(many.get("/code/b")).toEqual(loadConfig("/code/b", path, PROVIDERS).config);
+    expect(many.get("/code/none")).toEqual(loadConfig("/code/none", path, PROVIDERS).config);
   });
-  const many = loadConfigs(["/code/a", "/code/b", "/code/none"], path, PROVIDERS);
-  for (const p of ["/code/a", "/code/b", "/code/none"])
-    expect(many.get(p)).toEqual(loadConfig(p, path, PROVIDERS).config);
 });
 
 describe("mergeOptions", () => {
-  test.each<[string, CodepulseConfig, Record<string, unknown>]>([
-    [
-      "all defaults",
-      {},
-      {
-        repoPath: "/repo",
-        branch: undefined,
-        all: true,
-        maxCount: DEFAULT_MAX_COUNT,
-        themeName: "codepulse-original",
-        autoRefreshInterval: DEFAULT_AUTO_REFRESH_INTERVAL,
-        autoFetchInterval: 0,
-      },
-    ],
-    [
-      "config values",
+  const emptyConfig: CodepulseConfig = {};
+
+  test("all defaults when no CLI and no config", () => {
+    const result = mergeOptions({ repoPath: "/tmp/repo" }, emptyConfig);
+    expect(result).toEqual({
+      repoPath: "/tmp/repo",
+      branch: undefined,
+      all: true,
+      maxCount: DEFAULT_MAX_COUNT,
+      themeName: "codepulse-original",
+      autoRefreshInterval: DEFAULT_AUTO_REFRESH_INTERVAL,
+      autoFetchInterval: 0,
+    });
+  });
+
+  test("config values used when present", () => {
+    const result = mergeOptions(
+      { repoPath: "/repo" },
       {
         theme: "gruvbox",
         pageSize: 300,
@@ -452,240 +683,421 @@ describe("mergeOptions", () => {
         autoRefreshSeconds: 10,
         autoFetchSeconds: 60,
       },
-      {
-        branch: "develop",
-        all: false,
-        maxCount: 300,
-        themeName: "gruvbox",
-        autoRefreshInterval: 10000,
-        autoFetchInterval: 60000,
-      },
-    ],
-    ["showAllBranches=true", { showAllBranches: true }, { all: true, branch: undefined }],
-    ["showAllBranches=false", { showAllBranches: false }, { all: false, branch: undefined }],
-    ["branch implies all=false", { branch: "main", showAllBranches: true }, { branch: "main", all: false }],
-    ["branch alone", { branch: "release" }, { branch: "release", all: false }],
-    [
-      "zero intervals",
-      { autoRefreshSeconds: 0, autoFetchSeconds: 0 },
-      { autoRefreshInterval: 0, autoFetchInterval: 0 },
-    ],
-  ])("%s", (_label, cfg, expected) => {
-    expect(mergeOptions({ repoPath: "/repo" }, cfg)).toMatchObject(expected);
+    );
+    expect(result.branch).toBe("develop");
+    expect(result.all).toBe(false);
+    expect(result.maxCount).toBe(300);
+    expect(result.themeName).toBe("gruvbox");
+    expect(result.autoRefreshInterval).toBe(10000);
+    expect(result.autoFetchInterval).toBe(60000);
+  });
+
+  test("config showAllBranches respected when no CLI branch and no CLI all", () => {
+    const result = mergeOptions({ repoPath: "/repo" }, { showAllBranches: true });
+    expect(result.all).toBe(true);
+    expect(result.branch).toBeUndefined();
+  });
+
+  test("config showAllBranches=false without branch", () => {
+    const result = mergeOptions({ repoPath: "/repo" }, { showAllBranches: false });
+    expect(result.all).toBe(false);
+    expect(result.branch).toBeUndefined();
+  });
+
+  test("config branch implies all=false even with config showAllBranches=true", () => {
+    const result = mergeOptions({ repoPath: "/repo" }, { branch: "main", showAllBranches: true });
+    expect(result.branch).toBe("main");
+    expect(result.all).toBe(false);
+  });
+
+  test("config branch used when CLI branch is undefined", () => {
+    const result = mergeOptions({ repoPath: "/repo" }, { branch: "release" });
+    expect(result.branch).toBe("release");
+    expect(result.all).toBe(false);
+  });
+
+  test("autoRefreshSeconds=0 in config produces 0ms interval", () => {
+    const result = mergeOptions({ repoPath: "/repo" }, { autoRefreshSeconds: 0 });
+    expect(result.autoRefreshInterval).toBe(0);
+  });
+
+  test("autoFetchSeconds=0 in config produces 0ms interval", () => {
+    const result = mergeOptions({ repoPath: "/repo" }, { autoFetchSeconds: 0 });
+    expect(result.autoFetchInterval).toBe(0);
+  });
+
+  test("default autoRefreshInterval used when config has no autoRefreshSeconds", () => {
+    const result = mergeOptions({ repoPath: "/repo" }, {});
+    expect(result.autoRefreshInterval).toBe(DEFAULT_AUTO_REFRESH_INTERVAL);
+  });
+
+  test("default autoFetchInterval is off", () => {
+    const result = mergeOptions({ repoPath: "/repo" }, {});
+    expect(result.autoFetchInterval).toBe(0);
+  });
+
+  test("default theme is codepulse-original", () => {
+    const result = mergeOptions({ repoPath: "/repo" }, {});
+    expect(result.themeName).toBe("codepulse-original");
+  });
+
+  test("default maxCount is DEFAULT_MAX_COUNT", () => {
+    const result = mergeOptions({ repoPath: "/repo" }, {});
+    expect(result.maxCount).toBe(DEFAULT_MAX_COUNT);
   });
 });
 
-describe("getKnownRepoInfos & resolveConfigInfo", () => {
-  test("returns trimmed repo grouping metadata and drops invalid values", () => {
-    const a = "/tmp/repo-a";
-    expect(getKnownRepoInfos(makeRepoConfig("known-ok", a, { group: " platform ", appName: " API Gateway " }))).toEqual(
-      [{ path: resolve(a), group: "platform", appName: "API Gateway" }],
-    );
-    expect(getKnownRepoInfos(makeRepoConfig("known-bad", a, { group: "g".repeat(65), appName: "" }))).toEqual([
-      { path: resolve(a) },
+describe("getKnownRepoInfos", () => {
+  test("returns repo paths with grouping metadata", () => {
+    const repoPath = "/tmp/repo-a";
+    const configPath = makeRepoConfig("known-repo-infos", repoPath, {
+      group: " platform ",
+      appName: " API Gateway ",
+    });
+    expect(getKnownRepoInfos(configPath)).toEqual([
+      { path: resolve(repoPath), group: "platform", appName: "API Gateway" },
     ]);
   });
 
-  test.each([
-    [
-      "missing file",
-      () => join(makeTempDir("res-miss"), "config.json"),
-      { globalExists: false, hasRepoOverrides: false },
-    ],
-    [
-      "exists without repos",
-      () => makeTempConfig("res-exists", { theme: "nord" }),
-      { globalExists: true, hasRepoOverrides: false },
-    ],
-    [
-      "has repo overrides",
-      () => makeTempConfig("res-repo", { repos: { [resolve(REPO)]: { pageSize: 500 } } }),
-      { globalExists: true, hasRepoOverrides: true },
-    ],
-    [
-      "other repo only",
-      () => makeTempConfig("res-other", { repos: { "/some/other/repo": { pageSize: 100 } } }),
-      { globalExists: true, hasRepoOverrides: false },
-    ],
-    [
-      "repos not an object",
-      () => makeTempConfig("res-bad-repos", { repos: "invalid" }),
-      { globalExists: true, hasRepoOverrides: false },
-    ],
-    [
-      "corrupt JSON",
-      () => makeTempConfig("res-corrupt", "not json!!!"),
-      { globalExists: true, hasRepoOverrides: false },
-    ],
-  ])("resolveConfigInfo: %s", (_l, make, expected) => {
-    const path = make();
-    expect(resolveConfigInfo(REPO, path)).toMatchObject({ globalPath: path, ...expected });
+  test("drops invalid grouping metadata from known repo infos", () => {
+    const repoPath = "/tmp/repo-a";
+    const configPath = makeRepoConfig("known-repo-infos-invalid", repoPath, {
+      group: "g".repeat(65),
+      appName: "",
+    });
+    expect(getKnownRepoInfos(configPath)).toEqual([{ path: resolve(repoPath) }]);
   });
 });
 
-describe("dashboard, startView, autoFastForward & tooltips", () => {
-  test("dashboard settings round-trip, ignore invalid values, and drop legacy knotMinutes on write", () => {
-    const path = makeRepoConfig("dash-rt", REPO, { providers: { github: { enabled: true } } });
-    expect(writeConfig({ dashboard: { windowDays: 10, mode: "problems first" } }, REPO, path)).toBe(true);
-    expect(writeConfig({ dashboard: { mode: "problems only" } }, REPO, path)).toBe(true);
-    expect(loadConfig(REPO, path, PROVIDERS)).toEqual({
-      config: { dashboard: { windowDays: 10, mode: "problems only" }, providers: { github: { enabled: true } } },
-      warnings: [],
+describe("resolveConfigInfo", () => {
+  test("returns globalPath matching the provided configPath", () => {
+    const dir = makeTempDir("resolve-info");
+    const configPath = join(dir, "config.json");
+    const result = resolveConfigInfo("/tmp/repo", configPath);
+    expect(result.globalPath).toBe(configPath);
+  });
+
+  test("reports globalExists=false when config does not exist", () => {
+    const configPath = join(makeTempDir("resolve-missing"), "config.json");
+    const result = resolveConfigInfo("/tmp/repo", configPath);
+    expect(result.globalExists).toBe(false);
+    expect(result.hasRepoOverrides).toBe(false);
+  });
+
+  test("reports globalExists=true when config exists", () => {
+    const configPath = makeTempConfig("resolve-exists", { theme: "nord" });
+    const result = resolveConfigInfo("/tmp/repo", configPath);
+    expect(result.globalExists).toBe(true);
+  });
+
+  test("detects repo overrides when present in config", () => {
+    const repoPath = "/tmp/my-repo";
+    const configPath = makeTempConfig("resolve-repo", {
+      repos: {
+        [resolve(repoPath)]: { pageSize: 500 },
+      },
     });
-    expect(writeConfig({ dashboard: { enabled: false } }, REPO, path)).toBe(true);
-    expect(loadConfig(REPO, path, PROVIDERS).config.dashboard).toEqual({
+    const result = resolveConfigInfo(repoPath, configPath);
+    expect(result.hasRepoOverrides).toBe(true);
+  });
+
+  test("hasRepoOverrides=false when repos map has no entry for this repo", () => {
+    const configPath = makeTempConfig("resolve-no-repo", {
+      repos: {
+        "/some/other/repo": { pageSize: 100 },
+      },
+    });
+    const result = resolveConfigInfo("/tmp/my-repo", configPath);
+    expect(result.hasRepoOverrides).toBe(false);
+  });
+
+  test("hasRepoOverrides=false when repos key is not an object", () => {
+    const configPath = makeTempConfig("resolve-repos-bad", {
+      repos: "invalid",
+    });
+    const result = resolveConfigInfo("/tmp/my-repo", configPath);
+    expect(result.hasRepoOverrides).toBe(false);
+  });
+
+  test("handles corrupt config file gracefully", () => {
+    const configPath = makeTempConfig("resolve-corrupt", "not json!!!");
+    const result = resolveConfigInfo("/tmp/repo", configPath);
+    expect(result.globalExists).toBe(true);
+    expect(result.hasRepoOverrides).toBe(false);
+  });
+});
+
+describe("dashboard settings", () => {
+  test("the time window and mode round-trip, and writing one keeps the other and the providers", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("dashboard-roundtrip", repoPath, { providers: { github: { enabled: true } } });
+    expect(writeConfig({ dashboard: { windowDays: 10, mode: "problems first" } }, repoPath, configPath)).toBe(true);
+    expect(writeConfig({ dashboard: { mode: "problems only" } }, repoPath, configPath)).toBe(true);
+    const { config, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(config.dashboard).toEqual({ windowDays: 10, mode: "problems only" });
+    expect(config.providers?.github?.enabled).toBe(true);
+    expect(writeConfig({ dashboard: { enabled: false } }, repoPath, configPath)).toBe(true);
+    expect(loadConfig(repoPath, configPath, PROVIDERS).config.dashboard).toEqual({
       enabled: false,
       windowDays: 10,
       mode: "problems only",
     });
-
-    const bad = loadRepo("dash-bad", { dashboard: { enabled: "yes", windowDays: 14, mode: "loudest first" } });
-    expect(bad.config.dashboard).toEqual({});
-    expect(bad.warnings).toHaveLength(3);
-    expect(bad.warnings[0]).toContain('"dashboard.enabled" must be a boolean');
-    expect(bad.warnings[2]).toContain('"dashboard.mode" must be one of most recent, problems first, problems only');
-
-    const knots = makeRepoConfig("dash-knots", REPO, { dashboard: { windowDays: 3, knotMinutes: 60 } });
-    expect(loadConfig(REPO, knots, PROVIDERS)).toEqual({ config: { dashboard: { windowDays: 3 } }, warnings: [] });
-    expect(writeConfig({ dashboard: { mode: "problems first" } }, REPO, knots)).toBe(true);
-    expect(readFileSync(knots, "utf-8")).not.toContain("knotMinutes");
+    expect(warnings).toEqual([]);
   });
 
-  test("startView round-trips, warns when invalid, and falls back to git when disabled", () => {
-    const path = makeRepoConfig("start-view", REPO, {});
-    expect(writeConfig({ startView: "dashboard" }, REPO, path)).toBe(true);
-    expect(loadConfig(REPO, path, PROVIDERS)).toEqual({ config: { startView: "dashboard" }, warnings: [] });
-    const bad = loadRepo("start-view-bad", { startView: "graph" });
-    expect(bad.config.startView).toBeUndefined();
-    expect(bad.warnings).toHaveLength(1);
-
-    for (const [cfg, expected] of [
-      [{}, "git"],
-      [{ startView: "dashboard" }, "dashboard"],
-      [{ startView: "dashboard", dashboard: { enabled: false } }, "git"],
-      [{ startView: "jenkins", providers: { jenkins: { enabled: true } } }, "jenkins"],
-      [{ startView: "jenkins", providers: { jenkins: { enabled: false } } }, "git"],
-      [{ startView: "github-actions" }, "git"],
-      [{ startView: "snyk", providers: { snyk: { enabled: true } } }, "snyk"],
-      [{ startView: "openshift", providers: { openshift: { enabled: true } } }, "openshift"],
-    ] as [CodepulseConfig, string][]) {
-      expect(startViewFor(cfg, PROVIDERS)).toBe(expected);
-    }
+  test("values the Dashboard does not offer are ignored with a warning", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("dashboard-invalid", repoPath, {
+      dashboard: { enabled: "yes", windowDays: 14, mode: "loudest first" },
+    });
+    const { config, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(config.dashboard).toEqual({});
+    expect(warnings).toHaveLength(3);
+    expect(warnings[0]).toContain('"dashboard.enabled" must be a boolean');
+    expect(warnings[2]).toContain('"dashboard.mode" must be one of most recent, problems first, problems only');
   });
 
-  test("autoFastForward and tooltips defaults, round-trip, and validation", () => {
-    expect(defaultConfig(PROVIDERS)).toMatchObject({ autoFastForward: false, tooltips: true, tooltipDelayMs: 500 });
-    const path = makeRepoConfig("prefs-rt", REPO, {});
-    expect(writeConfig({ autoFastForward: true, tooltips: false, tooltipDelayMs: 0 }, REPO, path)).toBe(true);
-    expect(loadConfig(REPO, path, PROVIDERS)).toEqual({
-      config: { autoFastForward: true, tooltips: false, tooltipDelayMs: 0 },
+  test("an older version's knot size is left alone, without a warning: the Dashboard has no knots any more", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("dashboard-knots", repoPath, { dashboard: { windowDays: 3, knotMinutes: 60 } });
+    expect(loadConfig(repoPath, configPath, PROVIDERS)).toEqual({
+      config: { dashboard: { windowDays: 3 } },
       warnings: [],
     });
-    const bad = loadRepo("prefs-bad", { autoFastForward: "yes", tooltips: "no", tooltipDelayMs: -5 });
-    expect(bad.config).toEqual({});
-    expect(bad.warnings).toEqual([
-      expect.stringContaining('"autoFastForward" must be a boolean'),
-      expect.stringContaining('"tooltips" must be a boolean'),
-      expect.stringContaining('"tooltipDelayMs" must be a non-negative number'),
-    ]);
+    // The next write of the Dashboard's settings takes it out of the file.
+    expect(writeConfig({ dashboard: { mode: "problems first" } }, repoPath, configPath)).toBe(true);
+    expect(readFileSync(configPath, "utf-8")).not.toContain("knotMinutes");
+  });
+});
+
+describe("start view", () => {
+  test("the view codepulse starts in round-trips, and one it does not have is ignored with a warning", () => {
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("start-view", repoPath, {});
+    expect(writeConfig({ startView: "dashboard" }, repoPath, configPath)).toBe(true);
+    expect(loadConfig(repoPath, configPath, PROVIDERS)).toEqual({ config: { startView: "dashboard" }, warnings: [] });
+    const invalid = makeRepoConfig("start-view-invalid", repoPath, { startView: "graph" });
+    const { config, warnings } = loadConfig(repoPath, invalid, PROVIDERS);
+    expect(config.startView).toBeUndefined();
+    expect(warnings).toHaveLength(1);
+  });
+
+  test("it starts in the chosen view while that provider is turned on, else in Git", () => {
+    expect(startViewFor({}, PROVIDERS)).toBe("git");
+    expect(startViewFor({ startView: "dashboard" }, PROVIDERS)).toBe("dashboard");
+    expect(startViewFor({ startView: "dashboard", dashboard: { enabled: false } }, PROVIDERS)).toBe("git");
+    expect(startViewFor({ startView: "jenkins", providers: { jenkins: { enabled: true } } }, PROVIDERS)).toBe(
+      "jenkins",
+    );
+    expect(startViewFor({ startView: "jenkins", providers: { jenkins: { enabled: false } } }, PROVIDERS)).toBe("git");
+    expect(startViewFor({ startView: "github-actions" }, PROVIDERS)).toBe("git");
+    expect(startViewFor({ startView: "snyk", providers: { snyk: { enabled: true } } }, PROVIDERS)).toBe("snyk");
+    expect(startViewFor({ startView: "openshift", providers: { openshift: { enabled: true } } }, PROVIDERS)).toBe(
+      "openshift",
+    );
   });
 });
 
 describe("writeConfig", () => {
-  test("clearing a provider setting removes it while omitted/undefined fields stay, and invalid raw fields survive backfill", () => {
-    const configPath = join(makeTempDir("write-clear"), "config.json");
+  test("a provider setting cleared is gone from the file: a host no longer trusted stays untrusted after a reload", () => {
+    const dir = makeTempDir("write-clear");
+    const configPath = join(dir, "config.json");
+    const repoPath = "/tmp/my-repo";
     const github = { enabled: true, tokenEnvVar: "GITHUB_TOKEN", trustedEnterpriseHost: "ghe.example.com" };
-    expect(writeConfig({ providers: { github } }, REPO, configPath)).toBe(true);
-    expect(loadConfig(REPO, configPath, PROVIDERS).config.providers?.github?.trustedEnterpriseHost).toBe(
+    expect(writeConfig({ providers: { github } }, repoPath, configPath)).toBe(true);
+    expect(loadConfig(repoPath, configPath, PROVIDERS).config.providers?.github?.trustedEnterpriseHost).toBe(
       "ghe.example.com",
     );
-    expect(writeConfig({ providers: { github: { trustedEnterpriseHost: null } } }, REPO, configPath)).toBe(true);
-    const reloaded = loadConfig(REPO, configPath, PROVIDERS).config.providers?.github;
+    // Allow host turned off: the Menu saves the host as cleared.
+    expect(writeConfig({ providers: { github: { trustedEnterpriseHost: null } } }, repoPath, configPath)).toBe(true);
+    const reloaded = loadConfig(repoPath, configPath, PROVIDERS).config.providers?.github;
     expect(reloaded?.trustedEnterpriseHost).toBeUndefined();
     expect(reloaded?.enabled).toBe(true);
-    expect(writeConfig({ providers: { github: { enabled: false, tokenEnvVar: undefined } } }, REPO, configPath)).toBe(
+    // A field not given, or given as undefined, is kept: only one given as cleared (null) goes.
+    expect(
+      writeConfig({ providers: { github: { enabled: false, tokenEnvVar: undefined } } }, repoPath, configPath),
+    ).toBe(true);
+    expect(loadConfig(repoPath, configPath, PROVIDERS).config.providers?.github?.tokenEnvVar).toBe("GITHUB_TOKEN");
+  });
+
+  test("a setting the app ignores as invalid stays in the file: backfill and saves never remove what they didn't set", () => {
+    const dir = makeTempDir("write-keep-invalid");
+    const configPath = join(dir, "config.json");
+    const repoPath = "/tmp/my-repo";
+    const username = "u".repeat(256);
+    const raw = { trustedEnterpriseHost: "https://ghe.example.com" };
+    expect(writeConfig({ providers: { github: raw, jenkins: { username } } } as never, repoPath, configPath)).toBe(
       true,
     );
-    expect(loadConfig(REPO, configPath, PROVIDERS).config.providers?.github?.tokenEnvVar).toBe("GITHUB_TOKEN");
-
-    const keepPath = join(makeTempDir("write-keep-invalid"), "config.json");
-    const username = "u".repeat(256);
-    expect(
-      writeConfig(
-        { providers: { github: { trustedEnterpriseHost: "https://ghe.example.com" }, jenkins: { username } } } as never,
-        REPO,
-        keepPath,
-      ),
-    ).toBe(true);
-    expect(loadConfig(REPO, keepPath, PROVIDERS).warnings.length).toBeGreaterThan(0);
-    backfillRepoConfig(REPO, keepPath, PROVIDERS);
-    const file = JSON.parse(readFileSync(keepPath, "utf-8")).repos[resolve(REPO)].providers;
+    // Read: both refused with a warning, so the app resolves them to nothing.
+    const { config, warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(config.providers?.github?.trustedEnterpriseHost).toBeUndefined();
+    expect(warnings.length).toBeGreaterThan(0);
+    backfillRepoConfig(repoPath, configPath, PROVIDERS);
+    const file = JSON.parse(readFileSync(configPath, "utf-8")).repos[resolve(repoPath)].providers;
     expect(file.github.trustedEnterpriseHost).toBe("https://ghe.example.com");
     expect(file.jenkins.username).toBe(username);
+    // Backfill writes no default that has no value: OpenShift's console address stays absent.
     expect(Object.hasOwn(file.openshift, "consoleUrl")).toBe(false);
   });
 
-  test("creates new files/parents, formats 2-space JSON, writes only defined fields, and replaces atomically", () => {
-    const nested = join(makeTempDir("write-nested"), "deep", "nested", "config.json");
-    expect(
-      writeConfig(
-        { group: "platform", appName: "API Gateway", theme: "nord", pageSize: 100, branch: "develop" },
-        REPO,
-        nested,
-      ),
-    ).toBe(true);
-    expect(existsSync(nested)).toBe(true);
-    const raw = readFileSync(nested, "utf-8");
-    expect(raw).toContain('"theme": "nord"');
-    expect(raw.endsWith("\n")).toBe(true);
-    expect(JSON.parse(raw).repos[resolve(REPO)]).toEqual({
-      group: "platform",
-      appName: "API Gateway",
-      theme: "nord",
-      pageSize: 100,
-      branch: "develop",
-    });
-
-    const dir = makeTempDir("write-atomic");
-    const path = join(dir, "config.json");
-    writeConfig({ theme: "nord" }, "/tmp/my-repo", path);
-    writeConfig({ theme: "dracula" }, "/tmp/other-repo", path);
-    expect(readdirSync(dir)).toEqual(["config.json"]);
-    const content = JSON.parse(readFileSync(path, "utf-8"));
-    expect(Object.keys(content.repos)).toHaveLength(2);
-    expect(content.repos[resolve("/tmp/my-repo")]).toEqual({ theme: "nord" });
+  test("creates new config file with repo entry", () => {
+    const dir = makeTempDir("write-new");
+    const configPath = join(dir, "config.json");
+    const repoPath = "/tmp/my-repo";
+    const result = writeConfig(
+      { group: "platform", appName: "API Gateway", theme: "nord", pageSize: 100, branch: "develop" },
+      repoPath,
+      configPath,
+    );
+    expect(result).toBe(true);
+    expect(existsSync(configPath)).toBe(true);
+    const content = JSON.parse(readFileSync(configPath, "utf-8"));
+    expect(content.repos[resolve(repoPath)].group).toBe("platform");
+    expect(content.repos[resolve(repoPath)].appName).toBe("API Gateway");
+    expect(content.repos[resolve(repoPath)].theme).toBe("nord");
+    expect(content.repos[resolve(repoPath)].pageSize).toBe(100);
+    expect(content.repos[resolve(repoPath)].branch).toBe("develop");
   });
 
-  test("merges with existing top-level keys, other repos, and existing repo entries", () => {
-    const path = makeTempConfig("write-merge", {
-      customKey: "preserve-me",
-      repos: { [resolve("/tmp/other-repo")]: { pageSize: 100 }, [resolve(REPO)]: { branch: "main", pageSize: 200 } },
-    });
-    expect(writeConfig({ theme: "catppuccin-mocha", pageSize: 500 }, REPO, path)).toBe(true);
-    const content = JSON.parse(readFileSync(path, "utf-8"));
+  test("creates parent directories when they do not exist", () => {
+    const dir = makeTempDir("write-nested");
+    const configPath = join(dir, "deep", "nested", "config.json");
+    const repoPath = "/tmp/my-repo";
+    const result = writeConfig({ theme: "gruvbox" }, repoPath, configPath);
+    expect(result).toBe(true);
+    expect(existsSync(configPath)).toBe(true);
+    const content = JSON.parse(readFileSync(configPath, "utf-8"));
+    expect(content.repos[resolve(repoPath)].theme).toBe("gruvbox");
+  });
+
+  test("merges with existing file preserving unknown top-level keys", () => {
+    const dir = makeTempDir("write-merge");
+    const configPath = join(dir, "config.json");
+    writeFileSync(configPath, JSON.stringify({ customKey: "preserve-me" }, null, 2));
+    const repoPath = "/tmp/my-repo";
+    const result = writeConfig({ theme: "catppuccin-mocha", pageSize: 200 }, repoPath, configPath);
+    expect(result).toBe(true);
+    const content = JSON.parse(readFileSync(configPath, "utf-8"));
     expect(content.customKey).toBe("preserve-me");
-    expect(content.repos[resolve("/tmp/other-repo")].pageSize).toBe(100);
-    expect(content.repos[resolve(REPO)]).toEqual({ branch: "main", theme: "catppuccin-mocha", pageSize: 500 });
+    expect(content.repos[resolve(repoPath)].theme).toBe("catppuccin-mocha");
+    expect(content.repos[resolve(repoPath)].pageSize).toBe(200);
   });
 
-  test.each([
-    ["corrupt JSON", "not valid json!!!"],
-    ["JSON array", "[1,2,3]"],
-  ])("refuses to overwrite %s", (_l, raw) => {
-    const path = makeTempConfig(`write-refuse-${_l.replace(/\s+/g, "-")}`, raw);
+  test("refuses to overwrite corrupt existing file", () => {
+    const dir = makeTempDir("write-corrupt");
+    const configPath = join(dir, "config.json");
+    writeFileSync(configPath, "not valid json!!!");
+    const repoPath = "/tmp/my-repo";
     const errorSpy = spyOn(console, "error").mockImplementation(() => {});
     try {
-      expect(writeConfig({ theme: "dracula" }, REPO, path)).toBe(false);
+      expect(writeConfig({ theme: "dracula" }, repoPath, configPath)).toBe(false);
       expect(errorSpy).toHaveBeenCalledTimes(1);
     } finally {
       errorSpy.mockRestore();
     }
-    expect(readFileSync(path, "utf-8")).toBe(raw);
+    expect(readFileSync(configPath, "utf-8")).toBe("not valid json!!!");
   });
 
-  test("round-trips general, Jenkins, Snyk (keeping unknown keys), and multi-repo configs", () => {
-    const path = join(makeTempDir("write-rt"), "config.json");
-    const general: CodepulseConfig = {
+  test("refuses to overwrite existing file that is an array", () => {
+    const dir = makeTempDir("write-array");
+    const configPath = join(dir, "config.json");
+    writeFileSync(configPath, JSON.stringify([1, 2, 3]));
+    const repoPath = "/tmp/my-repo";
+    const errorSpy = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(writeConfig({ pageSize: 500 }, repoPath, configPath)).toBe(false);
+    } finally {
+      errorSpy.mockRestore();
+    }
+    expect(readFileSync(configPath, "utf-8")).toBe("[1,2,3]");
+  });
+
+  test("replaces the file atomically without leaving temp files", () => {
+    const dir = makeTempDir("write-atomic");
+    const configPath = join(dir, "config.json");
+    writeConfig({ theme: "nord" }, "/tmp/my-repo", configPath);
+    writeConfig({ theme: "dracula" }, "/tmp/other-repo", configPath);
+    expect(readdirSync(dir)).toEqual(["config.json"]);
+    const content = JSON.parse(readFileSync(configPath, "utf-8"));
+    expect(Object.keys(content.repos)).toHaveLength(2);
+  });
+
+  test("writes JSON with 2-space indent and trailing newline", () => {
+    const dir = makeTempDir("write-format");
+    const configPath = join(dir, "config.json");
+    const repoPath = "/tmp/my-repo";
+    writeConfig({ theme: "nord" }, repoPath, configPath);
+    const raw = readFileSync(configPath, "utf-8");
+    expect(raw).toContain('"theme": "nord"');
+    expect(raw.endsWith("\n")).toBe(true);
+  });
+
+  test("only writes config fields that are defined", () => {
+    const dir = makeTempDir("write-partial");
+    const configPath = join(dir, "config.json");
+    const repoPath = "/tmp/my-repo";
+    writeConfig({ theme: "nord" }, repoPath, configPath);
+    const content = JSON.parse(readFileSync(configPath, "utf-8"));
+    const entry = content.repos[resolve(repoPath)];
+    expect(entry.theme).toBe("nord");
+    expect(entry.pageSize).toBeUndefined();
+    expect(entry.branch).toBeUndefined();
+    expect(entry.showAllBranches).toBeUndefined();
+    expect(entry.autoRefreshSeconds).toBeUndefined();
+    expect(entry.autoFetchSeconds).toBeUndefined();
+  });
+
+  test("preserves other repo entries", () => {
+    const dir = makeTempDir("write-repo-others");
+    const configPath = join(dir, "config.json");
+    const otherRepo = "/tmp/other-repo";
+    writeFileSync(
+      configPath,
+      JSON.stringify(
+        {
+          repos: {
+            [resolve(otherRepo)]: { pageSize: 100 },
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    const myRepo = "/tmp/my-repo";
+    writeConfig({ pageSize: 500 }, myRepo, configPath);
+    const content = JSON.parse(readFileSync(configPath, "utf-8"));
+    expect(content.repos[resolve(otherRepo)].pageSize).toBe(100);
+    expect(content.repos[resolve(myRepo)].pageSize).toBe(500);
+  });
+
+  test("merges with existing repo entry", () => {
+    const dir = makeTempDir("write-repo-merge");
+    const configPath = join(dir, "config.json");
+    const repoPath = "/tmp/my-repo";
+    writeFileSync(
+      configPath,
+      JSON.stringify(
+        {
+          repos: {
+            [resolve(repoPath)]: { branch: "main", pageSize: 200 },
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    writeConfig({ pageSize: 500 }, repoPath, configPath);
+    const content = JSON.parse(readFileSync(configPath, "utf-8"));
+    expect(content.repos[resolve(repoPath)].branch).toBe("main");
+    expect(content.repos[resolve(repoPath)].pageSize).toBe(500);
+  });
+
+  test("round-trip: writeConfig then loadConfig reads back same values", () => {
+    const dir = makeTempDir("write-roundtrip");
+    const configPath = join(dir, "config.json");
+    const repoPath = "/tmp/repo";
+    const original: CodepulseConfig = {
       theme: "catppuccin-latte",
       pageSize: 300,
       branch: "develop",
@@ -693,18 +1105,32 @@ describe("writeConfig", () => {
       autoRefreshSeconds: 60,
       autoFetchSeconds: 120,
     };
-    writeConfig(general, REPO, path);
-    expect(loadConfig(REPO, path, PROVIDERS).config).toEqual(general);
+    writeConfig(original, repoPath, configPath);
+    const { config: loaded } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(loaded).toEqual(original);
+  });
 
-    const jenkinsPath = join(makeTempDir("write-jk"), "config.json");
-    const jk: CodepulseConfig = {
-      providers: { jenkins: { jobs: [{ url: "https://jenkins.example.com/job/service", label: "Service" }] } },
+  test("round-trip: Jenkins job", () => {
+    const dir = makeTempDir("write-jenkins-multibranch");
+    const configPath = join(dir, "config.json");
+    const repoPath = "/tmp/repo";
+    const original: CodepulseConfig = {
+      providers: {
+        jenkins: {
+          jobs: [{ url: "https://jenkins.example.com/job/service", label: "Service" }],
+        },
+      },
     };
-    writeConfig(jk, REPO, jenkinsPath);
-    expect(loadConfig(REPO, jenkinsPath, PROVIDERS).config).toEqual(jk);
+    writeConfig(original, repoPath, configPath);
+    expect(loadConfig(repoPath, configPath, PROVIDERS).config).toEqual(original);
+  });
 
-    const snykPath = makeRepoConfig("write-snyk", REPO, { providers: { snyk: { customKey: "preserve-me" } } });
-    const snyk: CodepulseConfig = {
+  test("round-trip: Snyk config preserves unknown provider keys", () => {
+    const configPath = makeRepoConfig("write-snyk", "/tmp/repo", {
+      providers: { snyk: { customKey: "preserve-me" } },
+    });
+    const repoPath = "/tmp/repo";
+    const original: CodepulseConfig = {
       providers: {
         snyk: {
           enabled: true,
@@ -714,37 +1140,93 @@ describe("writeConfig", () => {
         },
       },
     };
-    writeConfig(snyk, REPO, snykPath);
-    expect(loadConfig(REPO, snykPath, PROVIDERS).config).toEqual(snyk);
-    expect(JSON.parse(readFileSync(snykPath, "utf-8")).repos[resolve(REPO)].providers.snyk.customKey).toBe(
-      "preserve-me",
-    );
+    writeConfig(original, repoPath, configPath);
+    expect(loadConfig(repoPath, configPath, PROVIDERS).config).toEqual(original);
+    const content = JSON.parse(readFileSync(configPath, "utf-8"));
+    expect(content.repos[resolve(repoPath)].providers.snyk.customKey).toBe("preserve-me");
+  });
 
-    const multi = join(makeTempDir("write-multi"), "config.json");
-    writeConfig({ theme: "nord", pageSize: 200 }, "/tmp/repo-a", multi);
-    writeConfig({ pageSize: 500, branch: "develop" }, "/tmp/repo-b", multi);
-    expect(loadConfig("/tmp/repo-a", multi, PROVIDERS).config).toEqual({ theme: "nord", pageSize: 200 });
-    expect(loadConfig("/tmp/repo-b", multi, PROVIDERS).config).toEqual({ pageSize: 500, branch: "develop" });
+  test("round-trip: multiple repos with independent settings", () => {
+    const dir = makeTempDir("write-roundtrip-multi");
+    const configPath = join(dir, "config.json");
+    const repo1 = "/tmp/repo-a";
+    const repo2 = "/tmp/repo-b";
+    writeConfig({ theme: "nord", pageSize: 200 }, repo1, configPath);
+    writeConfig({ pageSize: 500, branch: "develop" }, repo2, configPath);
+    const { config: loaded1 } = loadConfig(repo1, configPath, PROVIDERS);
+    const { config: loaded2 } = loadConfig(repo2, configPath, PROVIDERS);
+    expect(loaded1.theme).toBe("nord");
+    expect(loaded1.pageSize).toBe(200);
+    expect(loaded1.branch).toBeUndefined();
+    expect(loaded2.theme).toBeUndefined();
+    expect(loaded2.pageSize).toBe(500);
+    expect(loaded2.branch).toBe("develop");
   });
 });
 
-test("config warnings go to Debug once", () => {
-  clearDebugEvents();
-  const { path, warnings } = loadRepo("warnings-debug", { dashboard: { enabled: "yes" } });
-  expect(warnings).toHaveLength(1);
-  reportConfigWarnings(warnings);
-  reportConfigWarnings(loadConfig(REPO, path, PROVIDERS).warnings);
-  expect(getDebugEvents().map(e => e.message)).toEqual(warnings);
-  expect(getDebugEvents()[0]?.source).toBe("error");
-  clearDebugEvents();
+describe("auto fast-forward", () => {
+  test("is off by default, round-trips per repository, and a value that is not a boolean is ignored with a warning", () => {
+    expect(defaultConfig(PROVIDERS).autoFastForward).toBe(false);
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("auto-fast-forward", repoPath, {});
+    expect(writeConfig({ autoFastForward: true }, repoPath, configPath)).toBe(true);
+    expect(loadConfig(repoPath, configPath, PROVIDERS)).toEqual({ config: { autoFastForward: true }, warnings: [] });
+    const invalid = makeRepoConfig("auto-fast-forward-invalid", repoPath, { autoFastForward: "yes" });
+    const { config, warnings } = loadConfig(repoPath, invalid, PROVIDERS);
+    expect(config.autoFastForward).toBeUndefined();
+    expect(warnings).toEqual([expect.stringContaining('"autoFastForward" must be a boolean')]);
+  });
 });
 
-test.skipIf(process.platform === "win32")("written settings file and created folder are user-only (0600/0700)", () => {
-  const path = makeTempConfig("permissions", {});
-  expect(writeConfig({ dashboard: { mode: "problems only" } }, REPO, path)).toBe(true);
-  expect(statSync(path).mode & 0o777).toBe(0o600);
-  const fresh = join(makeTempDir("permissions-new"), "codepulse", "config.json");
-  expect(writeConfig({ dashboard: { mode: "problems only" } }, REPO, fresh)).toBe(true);
-  expect(statSync(fresh).mode & 0o777).toBe(0o600);
-  expect(statSync(dirname(fresh)).mode & 0o777).toBe(0o700);
+describe("tooltips", () => {
+  test("are on with a 500 ms delay by default, round-trip per repository, and a wrong value is ignored with a warning", () => {
+    expect(defaultConfig(PROVIDERS).tooltips).toBe(true);
+    expect(defaultConfig(PROVIDERS).tooltipDelayMs).toBe(500);
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("tooltips", repoPath, {});
+    expect(writeConfig({ tooltips: false, tooltipDelayMs: 0 }, repoPath, configPath)).toBe(true);
+    expect(loadConfig(repoPath, configPath, PROVIDERS)).toEqual({
+      config: { tooltips: false, tooltipDelayMs: 0 },
+      warnings: [],
+    });
+    const invalid = makeRepoConfig("tooltips-invalid", repoPath, { tooltips: "no", tooltipDelayMs: -5 });
+    const { config, warnings } = loadConfig(repoPath, invalid, PROVIDERS);
+    expect(config.tooltips).toBeUndefined();
+    expect(config.tooltipDelayMs).toBeUndefined();
+    expect(warnings).toEqual([
+      expect.stringContaining('"tooltips" must be a boolean'),
+      expect.stringContaining('"tooltipDelayMs" must be a non-negative number'),
+    ]);
+  });
+});
+
+describe("config warnings", () => {
+  test("go to Debug, each once: the config is read again on every reload and repository switch", () => {
+    clearDebugEvents();
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("warnings-to-debug", repoPath, { dashboard: { enabled: "yes" } });
+    const { warnings } = loadConfig(repoPath, configPath, PROVIDERS);
+    expect(warnings).toHaveLength(1);
+    reportConfigWarnings(warnings);
+    reportConfigWarnings(loadConfig(repoPath, configPath, PROVIDERS).warnings);
+    expect(getDebugEvents().map(event => event.message)).toEqual(warnings);
+    expect(getDebugEvents()[0]?.source).toBe("error");
+    clearDebugEvents();
+  });
+});
+
+describe("the settings file's permissions", () => {
+  test.skipIf(process.platform === "win32")(
+    "a written settings file and a folder made for it are the user's only, as the cache is",
+    () => {
+      const repoPath = "/tmp/repo";
+      const configPath = makeTempConfig("permissions", {});
+      expect(writeConfig({ dashboard: { mode: "problems only" } }, repoPath, configPath)).toBe(true);
+      expect(statSync(configPath).mode & 0o777).toBe(0o600);
+      const fresh = join(makeTempDir("permissions-new"), "codepulse", "config.json");
+      expect(writeConfig({ dashboard: { mode: "problems only" } }, repoPath, fresh)).toBe(true);
+      expect(statSync(fresh).mode & 0o777).toBe(0o600);
+      expect(statSync(dirname(fresh)).mode & 0o777).toBe(0o700);
+    },
+  );
 });

@@ -2,12 +2,15 @@ import { expect, mock, test } from "bun:test";
 import type { MouseEvent } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import { testRender } from "../../testing/render";
-import { screenHelpers, withSetup } from "../../testing/ui-harness";
 import { waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
 import { HoverTipHost, useHoverTip } from "./hover-tip";
 
+/**
+ * A word under the mouse explained by a hook its parent owns, as a row's hook explains many of its parts: the word
+ * can go while the parent, and its hook, stay.
+ */
 async function render() {
   const [shown, setShown] = createSignal(true);
   const [layer, setLayer] = createSignal<string | null>(null);
@@ -18,7 +21,7 @@ async function render() {
       <box flexDirection="column">
         <Show when={shown()}>
           <text
-            onMouseOver={(e: MouseEvent) => hoverTip(e.target, { text: "what it means" }, closed)}
+            onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: "what it means" }, closed)}
             onMouseOut={() => hoverTip(null)}
           >
             word
@@ -38,64 +41,93 @@ async function render() {
     ),
     { width: 40, height: 10, useMouse: true, enableMouseMovement: true },
   );
-  const s = screenHelpers(setup);
   await setup.renderOnce();
   const hover = async () => {
     await setup.mockMouse.moveTo(1, 0);
     await waitForFrame(setup, "what it means");
   };
-  return { ...setup, ...s, setShown, setLayer, closed, hover };
+  return { setup, setShown, setLayer, closed, hover };
 }
 
-test("tooltip closes and runs cleanup on target unmount, dialog layer change, mouse leave, key press, and resize", async () => {
-  await withSetup(await render(), async t => {
-    await t.hover();
-    expect(t.frame()).toContain("what it means");
-    t.setLayer("dialog");
-    await t.renderOnce();
-    expect(t.frame()).not.toContain("what it means");
-    expect(t.closed).toHaveBeenCalledTimes(1);
+test("a tooltip closes when what it explains goes, though the hook that opened it stays, and undoes what it set up", async () => {
+  const { setup, setShown, closed, hover } = await render();
+  try {
+    await hover();
+    expect(setup.captureCharFrame()).toContain("what it means");
+    setShown(false);
+    await waitForFrame(setup, frame => !frame.includes("what it means"));
+    expect(closed).toHaveBeenCalledTimes(1);
+  } finally {
+    await setup.dispose();
+  }
+});
 
-    t.setLayer(null);
-    await t.mockMouse.moveTo(1, 1);
-    await t.hover();
-    await t.mockMouse.moveTo(1, 1);
-    await t.renderOnce();
-    expect(t.closed).toHaveBeenCalledTimes(2);
+test("a dialog opening closes the tooltip and undoes what it set up; so does the mouse leaving", async () => {
+  const { setup, setLayer, closed, hover } = await render();
+  try {
+    await hover();
+    setLayer("dialog");
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("what it means");
+    expect(closed).toHaveBeenCalledTimes(1);
+    setLayer(null);
+    await setup.mockMouse.moveTo(1, 1);
+    await hover();
+    expect(setup.captureCharFrame()).toContain("what it means");
+    await setup.mockMouse.moveTo(1, 1);
+    await setup.renderOnce();
+    expect(closed).toHaveBeenCalledTimes(2);
+  } finally {
+    await setup.dispose();
+  }
+});
 
-    await t.hover();
-    t.mockInput.pressKey("j");
-    await t.renderOnce();
-    expect(t.frame()).not.toContain("what it means");
-    expect(t.closed).toHaveBeenCalledTimes(3);
+test("a key press closes the tooltip and undoes what it set up: the keyboard moves what was under the mouse", async () => {
+  const { setup, closed, hover } = await render();
+  try {
+    await hover();
+    expect(setup.captureCharFrame()).toContain("what it means");
+    setup.mockInput.pressKey("j");
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("what it means");
+    expect(closed).toHaveBeenCalledTimes(1);
+  } finally {
+    await setup.dispose();
+  }
+});
 
-    await t.mockMouse.moveTo(1, 1);
-    await t.hover();
-    t.resize(36, 10);
-    await t.renderOnce();
-    expect(t.frame()).not.toContain("what it means");
-    expect(t.closed).toHaveBeenCalledTimes(4);
-
-    await t.mockMouse.moveTo(1, 1);
-    await t.hover();
-    t.setShown(false);
-    await waitForFrame(t, f => !f.includes("what it means"));
-    expect(t.closed).toHaveBeenCalledTimes(5);
-  });
+test("a resize closes the tooltip and undoes what it set up: what it pointed at has moved", async () => {
+  const { setup, closed, hover } = await render();
+  try {
+    await hover();
+    expect(setup.captureCharFrame()).toContain("what it means");
+    setup.resize(36, 10);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("what it means");
+    expect(closed).toHaveBeenCalledTimes(1);
+  } finally {
+    await setup.dispose();
+  }
 });
 
 test("with a delay, moving from one kind of tooltip to another (a date, then badges) opens the next at once", async () => {
+  // Far longer than "at once" may take on a slow runner, so opening at once can't pass by waiting out the delay.
   const settings = { enabled: () => true, delay: () => 1_000 };
   const atOnce = { timeoutMs: 500 };
   function Targets() {
     const hoverTip = useHoverTip();
     return (
       <box flexDirection="column">
-        <text onMouseOver={(e: MouseEvent) => hoverTip(e.target, { text: "a date" })} onMouseOut={() => hoverTip(null)}>
+        <text
+          onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: "a date" })}
+          onMouseOut={() => hoverTip(null)}
+        >
           date
         </text>
         <text
-          onMouseOver={(e: MouseEvent) => hoverTip(e.target, { badges: [{ name: "hidden-branch", colorIndex: 1 }] })}
+          onMouseOver={(event: MouseEvent) =>
+            hoverTip(event.target, { badges: [{ name: "hidden-branch", colorIndex: 1 }] })
+          }
           onMouseOut={() => hoverTip(null)}
         >
           +1
@@ -115,12 +147,15 @@ test("with a delay, moving from one kind of tooltip to another (a date, then bad
     ),
     { width: 40, height: 12, useMouse: true, enableMouseMovement: true },
   );
-  await withSetup(setup, async () => {
+  try {
     await setup.mockMouse.moveTo(1, 0);
     await waitForFrame(setup, "a date");
     await setup.mockMouse.moveTo(1, 1);
     await waitForFrame(setup, "hidden-branch", atOnce);
+    // And back: the date's opens at once as well.
     await setup.mockMouse.moveTo(1, 0);
     await waitForFrame(setup, "a date", atOnce);
-  });
+  } finally {
+    await setup.dispose();
+  }
 });
