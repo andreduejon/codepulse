@@ -1,4 +1,4 @@
-import { MouseButton, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
+import { type BoxRenderable, MouseButton, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, Index, onCleanup, Show } from "solid-js";
 import packageJson from "../../../package.json";
@@ -20,6 +20,7 @@ import { formatGraphDate } from "../utils/date";
 import { repoDisplayName } from "../utils/group-repos";
 import { duplicateNameDetails } from "../utils/project-selector-rows";
 import { scrollIndexedItemIntoView } from "../utils/scroll";
+import { middleTruncate } from "./dialogs/title-utils";
 import { type KeyHintItem, KeyHintList } from "./key-hint";
 import LogoBanner, { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-banner";
 import MessageBox, { type UIMessageKind } from "./message-box";
@@ -458,39 +459,52 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                         </Show>
                       }
                     >
-                      {file => (
-                        <>
-                          <text
-                            selectable
-                            width={17}
-                            flexShrink={0}
-                            wrapMode="none"
-                            fg={cursor() === index ? t().accent : t().foreground}
-                          >
-                            {file().name}
-                          </text>
-                          <text
-                            id={`${row().id}-path`}
-                            selectable
-                            flexGrow={1}
-                            minWidth={0}
-                            wrapMode="none"
-                            truncate
-                            fg={t().foregroundMuted}
-                            onMouseDown={event => {
-                              if (event.button !== MouseButton.LEFT || blocked()) return;
-                              event.stopPropagation();
-                              setCursor(index);
-                              copyToClipboard(file().path, row().id);
-                            }}
-                          >
-                            {file().path}
-                          </text>
-                          <Show when={copiedId() === row().id}>
-                            <CopiedBadge selectable={false} />
-                          </Show>
-                        </>
-                      )}
+                      {file => {
+                        /** The path's room: a long one is cut in its middle with `…`, its start and its file kept. */
+                        const [pathWidth, setPathWidth] = createSignal(0);
+                        return (
+                          <>
+                            <text
+                              selectable
+                              width={17}
+                              flexShrink={0}
+                              wrapMode="none"
+                              fg={cursor() === index ? t().accent : t().foreground}
+                            >
+                              {file().name}
+                            </text>
+                            <box
+                              flexGrow={1}
+                              flexShrink={1}
+                              flexBasis={0}
+                              minWidth={0}
+                              height={1}
+                              overflow="hidden"
+                              onSizeChange={function (this: BoxRenderable) {
+                                setPathWidth(this.width);
+                              }}
+                            >
+                              <text
+                                id={`${row().id}-path`}
+                                selectable
+                                wrapMode="none"
+                                fg={t().foregroundMuted}
+                                onMouseDown={event => {
+                                  if (event.button !== MouseButton.LEFT || blocked()) return;
+                                  event.stopPropagation();
+                                  setCursor(index);
+                                  copyToClipboard(file().path, row().id);
+                                }}
+                              >
+                                {pathWidth() > 0 ? middleTruncate(file().path, pathWidth()) : file().path}
+                              </text>
+                            </box>
+                            <Show when={copiedId() === row().id}>
+                              <CopiedBadge selectable={false} />
+                            </Show>
+                          </>
+                        );
+                      }}
                     </Show>
                   </box>
                 )}

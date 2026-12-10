@@ -2,7 +2,7 @@
 
 import { expect, mock, test } from "bun:test";
 import { fixedTokens } from "../../testing/tokens";
-import { eventually, settle, waitFor } from "../../testing/wait";
+import { eventually, pause, settle, waitFor } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import type { GraphBadge } from "../provider-model";
@@ -782,4 +782,46 @@ test("a burst of watch events (a rollout) builds the commits once, a moment late
   expect(h.dataChanges.count - before).toBe(2);
   stop.abort();
   await session;
+});
+
+test("a session that stops builds nothing after it: its last events' flush goes with it", async () => {
+  const h = harness();
+  let send!: () => void;
+  Object.assign(h.api, {
+    fetchOpenShiftResources: mock(async () => ({
+      resources: [],
+      controllers: [],
+      error: null,
+      failures: [],
+      successfulRequests: 1,
+      resourceVersions: new Map([["ns:Pod", "1"]]),
+    })),
+    watchOpenShiftStream: mock(
+      (...args: unknown[]) =>
+        new Promise(resolve => {
+          const onEvent = args[5] as (event: unknown) => void;
+          send = () =>
+            onEvent({
+              type: "ADDED",
+              object: {
+                kind: "Pod",
+                metadata: { name: "app-1-a", namespace: "ns", uid: "pod-a", annotations: { "dev/commit-sha": SHA } },
+                status: { phase: "Running" },
+              },
+            });
+          (args[4] as AbortSignal).addEventListener("abort", () => resolve("end"), { once: true });
+        }),
+    ),
+  });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  const stop = new AbortController();
+  const session = h.service.runWatchSession(stop.signal, h.lifecycle.getEpoch());
+  await waitFor(() => send !== undefined);
+  const before = h.dataChanges.count;
+  send();
+  stop.abort();
+  await session;
+  // Past the burst's 100 ms: nothing was built after the session ended.
+  await pause(150);
+  expect(h.dataChanges.count).toBe(before);
 });

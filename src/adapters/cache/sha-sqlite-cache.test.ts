@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
@@ -868,6 +868,24 @@ test("a repository's identity is found once, and a path made later is found by i
   await symlink(repo, link, process.platform === "win32" ? "junction" : "dir");
   const first = await repositoryIdentity(link);
   expect(first.path).not.toBe(before.path);
-  expect(first.hash).toBe((await repositoryIdentity(repo)).hash);
-  expect(await repositoryIdentity(link)).toBe(first);
+  const real = await repositoryIdentity(repo);
+  expect(first.hash).toBe(real.hash);
+  // Its real path is kept (as its real path, a temporary folder can be under a link itself).
+  expect(await repositoryIdentity(real.path)).toBe(await repositoryIdentity(real.path));
 });
+
+test.skipIf(process.platform === "win32")(
+  "a repository opened through a link is looked up each time: a link pointed elsewhere finds that one's cache",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "codepulse-identity-"));
+    roots.push(root);
+    const [shop, docs, link] = ["shop", "docs", "link"].map(name => join(root, name)) as [string, string, string];
+    await mkdir(shop);
+    await mkdir(docs);
+    await symlink(shop, link, "dir");
+    expect((await repositoryIdentity(link)).hash).toBe((await repositoryIdentity(shop)).hash);
+    await unlink(link);
+    await symlink(docs, link, "dir");
+    expect((await repositoryIdentity(link)).hash).toBe((await repositoryIdentity(docs)).hash);
+  },
+);

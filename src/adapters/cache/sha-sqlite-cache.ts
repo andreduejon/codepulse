@@ -245,8 +245,9 @@ export const setProviderCacheSuspended = (suspended: boolean, root?: string): vo
   providerCacheRegistry.setSuspended(suspended, root);
 export const providerCacheDatabase = (root?: string): Database => providerCacheRegistry.database(root);
 /**
- * Each repository's identity, found once: every cache read and write asks for it. Only a path that exists is kept,
- * so a repository made later is still found by its real path.
+ * Each repository's identity, found once: every cache read and write asks for it. Only a path that exists and is its
+ * own real path is kept: a repository made later is still found by its real path, and one opened through a link is
+ * looked up each time, so a link pointed at another repository finds that one's cache.
  */
 const identities = new Map<string, { hash: string; path: string }>();
 
@@ -256,16 +257,17 @@ export const closeProviderCaches = (root?: string): void => {
 };
 
 export async function repositoryIdentity(repoPath: string): Promise<{ hash: string; path: string }> {
-  const known = identities.get(repoPath);
+  const resolved = resolve(repoPath);
+  const known = identities.get(resolved);
   if (known) return known;
-  let path = resolve(repoPath);
+  let path = resolved;
   let real = false;
   try {
     path = await realpath(path);
     real = true;
   } catch {}
   const identity = Object.freeze({ path, hash: createHash("sha256").update(path).digest("hex") });
-  if (real) identities.set(repoPath, identity);
+  if (real && path === resolved) identities.set(resolved, identity);
   return identity;
 }
 

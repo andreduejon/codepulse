@@ -787,7 +787,11 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
         }
       }
     } finally {
-      if (gen === watchGen) ports.onLiveState("idle");
+      // A session that ends builds nothing after it: its last events' flush goes with it. A newer session's stays.
+      if (gen === watchGen) {
+        cancelLiveFlush();
+        ports.onLiveState("idle");
+      }
     }
   }
 

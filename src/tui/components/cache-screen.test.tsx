@@ -26,8 +26,12 @@ import * as clipboard from "../hooks/use-clipboard";
 import { formatGraphDate } from "../utils/date";
 import { scrollElementIntoView } from "../utils/scroll";
 import CacheScreen from "./cache-screen";
+import { middleTruncate } from "./dialogs/title-utils";
 import { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-banner";
 
+/** The path as the row shows it: whole when it fits, else cut in its middle to its room. */
+const expectPath = (text: TextRenderable, full: string) =>
+  expect(text.plainText).toBe(middleTruncate(full, text.parent?.width ?? full.length));
 const ALPHA = resolve("/repo/cache-alpha");
 const BETA = resolve("/repo/cache-beta");
 const withoutWhitespace = (value: string) => value.replace(/[\s│]/g, "");
@@ -325,12 +329,15 @@ test("General shows only Cache data, selectable and copyable even when its path 
       expect(setup.frame()).not.toContain("cache.sqlite-wal");
       expect(setup.frame()).not.toContain("cache.sqlite-shm");
       const row = setup.byId<BoxRenderable>("cache-file-cache.sqlite");
-      const [name, path] = row.getChildren() as TextRenderable[];
+      const name = row.getChildren()[0] as TextRenderable;
+      const path = setup.byId<TextRenderable>("cache-file-cache.sqlite-path");
       expect(name.plainText).toBe("Cache data");
       expect(name.selectable).toBe(true);
       expect(path.selectable).toBe(true);
-      expect(path.plainText).toBe(join(root, "cache.sqlite"));
-      expect(path.plainText.length).toBeGreaterThan(path.width);
+      // Too long for its room: cut in its middle with one `…`, its start and its file kept.
+      expectPath(path, join(root, "cache.sqlite"));
+      expect(path.plainText).toContain("…");
+      expect(path.plainText).toEndWith("cache.sqlite");
       setup.expectSelected("Cache data");
       await setup.click("Cache data", MouseButtons.RIGHT);
       setup.expectSelected("Cache data");
@@ -669,9 +676,7 @@ test("empty and corrupt databases are safe; an injected root never inspects or c
     await withSetup(await screen(invalid.root), async broken => {
       expect(broken.frame()).toContain("Cache error");
       expect(broken.frame()).toContain("Cache unavailable");
-      expect(broken.byId<TextRenderable>("cache-file-cache.sqlite-path").plainText).toBe(
-        join(invalid.root, "cache.sqlite"),
-      );
+      expectPath(broken.byId<TextRenderable>("cache-file-cache.sqlite-path"), join(invalid.root, "cache.sqlite"));
       await broken.keys("e", "r");
       expect(broken.frame()).not.toContain("Repository timer reset");
       await broken.key("ESCAPE");
@@ -685,7 +690,8 @@ test("empty and corrupt databases are safe; an injected root never inspects or c
   });
   try {
     await withSetup(await screen(undefined), async fallback => {
-      expect(fallback.byId<TextRenderable>("cache-file-cache.sqlite-path").plainText).toBe(
+      expectPath(
+        fallback.byId<TextRenderable>("cache-file-cache.sqlite-path"),
         join(resolve(DEFAULT_PROVIDER_CACHE_ROOT), "cache.sqlite"),
       );
       expect(fallback.frame()).toMatch(/Cache error\s*\n.*cannot inspect cache/);
