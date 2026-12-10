@@ -170,18 +170,18 @@ test("each of Sonar's badges names itself, and below it says its rating, count a
   const { setup, hover } = await cells(sonarGraphColumns({ getCommitData: () => data }), undefined);
   try {
     const line = setup.captureCharFrame().split("\n")[0] ?? "";
-    expect(line).toContain(" ✗   Sec0   Rel16   Mnt1   Hot3 ");
+    expect(line).toContain(" ✗   S0   R16   M1   H3 ");
     const gate = await hover(" ✗ ");
     expect(gate).toContain(" Gate ");
     expect(gate).toContain("failed · 2 of 3 conditions");
     // Which ones is in the Quality gate tab.
     expect(gate).not.toContain("Coverage on new code");
-    const reliability = await hover(" Rel16 ");
+    const reliability = await hover(" R16 ");
     expect(reliability).toContain(" Reliability ");
     expect(reliability).toContain("rated C · 16 open issues · 2 more than before");
     expect(reliability).not.toContain("Security");
-    expect(await hover(" Mnt1 ")).toContain("rated A · 1 open issue");
-    expect(await hover(" Hot3 ")).toContain("rated E · 3 to review · 1 fewer than before");
+    expect(await hover(" M1 ")).toContain("rated A · 1 open issue");
+    expect(await hover(" H3 ")).toContain("rated E · 3 to review · 1 fewer than before");
   } finally {
     await setup.dispose();
   }

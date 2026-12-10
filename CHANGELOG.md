@@ -48,7 +48,7 @@ All notable changes to this project will be documented in this file.
   running or failed (`shop-api #44 passed in shop-dev`), every provider says a
   server `refused the token`, and one without a server reads
   `No server configured`. Count chips carry their marks (`✗2 ●1`), Sonar's
-  ratings read Sec, Rel, Mnt and Hot and its legend lists every mark, Help's
+  legend lists every mark, Help's
   colours are the Menu's, and the Menu says `just now`, `Graph colour` and
   `against parent`.
 - A refresh after a file changed reads only the working tree's status, not the

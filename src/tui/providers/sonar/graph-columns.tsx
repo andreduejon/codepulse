@@ -1,6 +1,6 @@
 /**
  * The Sonar view's columns: a commit's quality as badges (its gate's mark, then each software quality's open issues
- * and the hotspots to review, `Sec0 Rel16 Mnt80 Hot3`, each in its rating's color) and its last analysis, or that its scan
+ * and the hotspots to review, `S0 R16 M80 H3`, each in its rating's color) and its last analysis, or that its scan
  * waits in Sonar's queue (queued) or Sonar runs it (running). Under the mouse a badge says its rating and its count in
  * words.
  */
@@ -28,11 +28,8 @@ import { statusColor } from "../shared/status";
 import { chipsWidth, providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
 import { ratingColor } from "./colors";
 
-/**
- * Each badge's name: the software quality, or the hotspots, it counts. Three letters, so none reads as a Snyk
- * severity's (`H3` is Snyk's high).
- */
-const LETTERS = { security: "Sec", reliability: "Rel", maintainability: "Mnt", hotspots: "Hot" } as const;
+/** Each badge's letter: the software quality, or the hotspots, it counts. Its tooltip names it in words. */
+const LETTERS = { security: "S", reliability: "R", maintainability: "M", hotspots: "H" } as const;
 
 /** What a count counts, in words: `16 open issues`, `3 to review`. */
 const countWords = (kind: SonarRatingKind, count: number) =>
@@ -70,7 +67,7 @@ export function gateDetail(analysis: SonarAnalysis): string {
   return total > 0 ? `failed · ${failed} of ${total} ${conditions}` : "failed";
 }
 
-/** A row's badge texts: the gate's mark, then each name with its count (`Rel16`). */
+/** A row's badge texts: the gate's mark, then each letter with its count (`R16`). */
 export function qualityTexts(counts: Readonly<Record<string, number>> | undefined): string[] {
   return ["✓", ...SONAR_RATING_KINDS.map(kind => `${LETTERS[kind]}${counts?.[kind] ?? ""}`)];
 }
