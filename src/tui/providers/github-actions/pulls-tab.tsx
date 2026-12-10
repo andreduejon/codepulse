@@ -1,20 +1,8 @@
-/**
- * GitHub's Pull requests tab: the open pull requests whose branch points at the commit (the graph's `PR #123` chips),
- * one row each with its number, title and age. Enter opens one: muted leaves with its branch and the one it would
- * merge into, its author and whether it is a draft, then the files it changed, as GitHub's Files changed shows them (between where its branch left the target's and its head, read by
- * Git); Enter on a file opens its diff. `o` opens the pull request on GitHub. Only a commit that has one has the tab
- * (as Stashes), so it never shows empty.
- *
- * Receives props directly (not via useContext): it may render during setup, before the AppStateContext.Provider
- * mounts (AGENTS.md rule 5).
- */
-
 import type { MouseEvent } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, Switch, untrack } from "solid-js";
 import type { DiffTarget, FileChange } from "../../../core/git/types";
 import type { GitHubPullRequest } from "../../../core/github/types";
-import type { DetailMemory } from "../../components/detail-memory";
-import type { DetailNavRef } from "../../components/detail-types";
+import { createRememberedSignal } from "../../components/detail-memory";
 import { FileTreeEntry } from "../../components/file-tree-entry";
 import { useHoverTip } from "../../components/hover-tip";
 import type { MergePreview } from "../../graph/merge-preview";
@@ -24,64 +12,39 @@ import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { buildDiffTarget } from "../../utils/diff-target";
 import { buildFileTree, type FileTreeRow, flattenFileTree } from "../../utils/file-tree";
 import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "../shared/detail-rows";
-import { useDetailTree } from "../shared/detail-tree";
-import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
+import { type DetailTabNavProps, toggleInSet, useDetailTree } from "../shared/detail-tree";
+import { useOpenRowShortcut } from "../shared/open-row";
 import { pullMark, pullWord } from "./legend";
 
-/** A pull request's files: where its branch left the target's, and what it changed since. */
 export interface PullFiles {
   mergeBase: string;
   files: FileChange[];
 }
 
-export interface PullRequestsTabProps {
+export interface PullRequestsTabProps extends DetailTabNavProps {
   sha: string;
   pullRequestsAt: (sha: string) => GitHubPullRequest[];
-  /** The ones merged or closed recently whose branch pointed at it: muted rows after the open ones, no files. */
   closedPullRequestsAt?: (sha: string) => GitHubPullRequest[];
-  /** The Dashboard's pull request (its number): its row marked in `targetColor`, an open one's with the cursor. */
   target?: string;
   targetColor?: string;
-  /**
-   * Its files from Git; null when Git hasn't both its commits even after fetching them. `onFetch` says it fetches
-   * them first.
-   */
   loadFiles?: (pr: GitHubPullRequest, onFetch: () => void) => Promise<PullFiles | null>;
-  /** Opens a file's diff; without it the files don't open (the Dashboard's details). */
   onOpenDiff?: (target: DiffTarget) => void;
-  /** Previews the selected pull request's merge in the graph beside the tab; null clears it. */
   onMergePreview?: (preview: MergePreview | null) => void;
-  /** Read the commit again (`Reload commit`): its runs and the open pull requests. */
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
-  /** Why it cannot load; null when it can. */
   unavailableReason?: string | null;
-  /** The provider is fetching. */
   loading?: boolean;
-  mouseEnabled?: boolean;
-  onMouseFocus?: () => void;
-  /** Keeps open pull requests and closed folders while the tab is not shown (another tab, the other layout). */
-  memory?: DetailMemory;
-  navRef?: DetailNavRef;
-  detailCursorIndex: () => number;
-  detailFocused: () => boolean;
-  setDetailCursorAction: (action: string | null) => void;
-  setDetailCursorIndex: (idx: number) => void;
-  setDetailCursorShortcut?: (shortcut: RowShortcut | null) => void;
 }
 
 const RELOAD = "reload";
 const pullKey = (pr: GitHubPullRequest) => `pull:${pr.number}`;
-/** One version of a pull request: another head or target is another set of files. */
 const versionKey = (pr: GitHubPullRequest) => `${pr.number}:${pr.headSha}:${pr.baseSha}:${pr.baseRef}`;
 
-/** A pull request's files read: their stat columns' widths too, measured once (not per row). */
 type ReadyFiles = PullFiles & { state: "ready"; widths: { add: number; del: number } };
 type Loaded = { state: "loading" } | { state: "fetching" } | { state: "missing" } | ReadyFiles;
 
-/** The stat columns' widths: as wide as the widest count of the pull request's files. */
 const statWidths = (files: readonly FileChange[]) => ({
-  add: Math.max(2, ...files.map(file => `+${file.additions}`.length)),
-  del: Math.max(2, ...files.map(file => `-${file.deletions}`.length)),
+  add: Math.max(2, ...files.map(f => `+${f.additions}`.length)),
+  del: Math.max(2, ...files.map(f => `-${f.deletions}`.length)),
 });
 
 type Row =
@@ -90,46 +53,23 @@ type Row =
   | { kind: "note"; key: string; lead: string; text: string; last: boolean }
   | { kind: "file"; key: string; pr: GitHubPullRequest; row: FileTreeRow; loaded: ReadyFiles; collapsed: boolean };
 
-/** The pull requests opened and the folders closed, in one commit. */
-interface PullsMemory {
-  sha: string | null;
-  open: Set<number>;
-  collapsed: Set<string>;
-}
-
-const newPullsMemory = (): PullsMemory => ({ sha: null, open: new Set(), collapsed: new Set() });
-
 export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
   const t = useT();
-  /** A pull request's age shows its full date and time under the mouse. */
   const hoverTip = useHoverTip();
-  const kept = props.memory?.("pulls", newPullsMemory) ?? newPullsMemory();
-  const sameCommit = kept.sha === untrack(() => props.sha);
-  const [open, setOpen] = createSignal<ReadonlySet<number>>(sameCommit ? kept.open : new Set());
-  const [collapsed, setCollapsed] = createSignal<ReadonlySet<string>>(sameCommit ? kept.collapsed : new Set());
-  // Another commit starts with every pull request closed.
-  createEffect(() => {
-    const sha = props.sha;
-    if (kept.sha === sha) return;
-    kept.sha = sha;
-    kept.open = new Set();
-    kept.collapsed = new Set();
-    setOpen(kept.open);
-    setCollapsed(kept.collapsed);
-  });
-  const toggle = <T,>(set: ReadonlySet<T>, item: T) => {
-    const next = new Set(set);
-    if (next.has(item)) next.delete(item);
-    else next.add(item);
-    return next;
-  };
+  const sha = () => props.sha;
+  const [open, setOpen] = createRememberedSignal(props.memory, "pulls.open", sha, () => new Set<number>());
+  const [collapsed, setCollapsed] = createRememberedSignal(
+    props.memory,
+    "pulls.collapsed",
+    sha,
+    () => new Set<string>(),
+  );
 
   const pulls = () => props.pullRequestsAt(props.sha);
   const ended = () => props.closedPullRequestsAt?.(props.sha) ?? [];
   const [loaded, setLoaded] = createSignal<ReadonlyMap<string, Loaded>>(new Map());
-  /** The versions being read now (a mutable ref: an effect run during a read must not start another). */
+  // Mutable refs track in-flight reads so reactive re-runs never double-fetch.
   const reading = new Set<string>();
-  /** Versions whose provider data changed while they were read: a late "not there" is read once more. */
   const changedWhileRead = new Set<string>();
   const read = (load: NonNullable<PullRequestsTabProps["loadFiles"]>, pr: GitHubPullRequest, version: string) => {
     reading.add(version);
@@ -145,8 +85,7 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
         setLoaded(map => new Map(map).set(version, next));
       });
   };
-  // An opened pull request reads its files once per version (a push or a new target reads them again). One Git hadn't
-  // (not fetched) is read again, quietly, with each change of the provider's data: a Reload commit, a refresh.
+
   createEffect(() => {
     for (const pr of pulls()) {
       const version = versionKey(pr);
@@ -177,15 +116,13 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
         text,
         last: isLast,
       });
-      // What the closed row leaves out, a leaf each (branch names run long): its branch and the one it would merge
-      // into, its author, and that it is a draft.
       const facts = [
         `${pr.headRef} → ${pr.baseRef}`,
         ...(pr.author ? [`@${pr.author}`] : []),
         ...(pr.draft ? ["draft"] : []),
       ];
       const info = (more: boolean) =>
-        facts.map((text, index) => note(`info:${index}`, text, !more && index === facts.length - 1));
+        facts.map((text, idx) => note(`info:${idx}`, text, !more && idx === facts.length - 1));
       if (!files || files.state === "loading") return [head, ...info(true), note("note", BUSY.readingFiles, true)];
       if (files.state === "fetching") return [head, ...info(true), note("note", BUSY.fetchingCommits, true)];
       if (files.state === "missing")
@@ -208,11 +145,11 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
         ),
       ];
     }),
-    // Merged or closed: a row each, muted, no files and no cursor stop.
     ...ended().map(
       (pr, index): Row => ({ kind: "ended", key: `ended:${pr.number}`, pr, last: index === ended().length - 1 }),
     ),
   ]);
+
   const reloadEnabled = () => !props.unavailableReason;
   const keys = createMemo(() => [
     ...(reloadEnabled() ? [RELOAD] : []),
@@ -225,8 +162,8 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
     const key = keys()[props.detailCursorIndex()];
     return key === RELOAD ? RELOAD : rows().find(row => row.key === key);
   };
+  const isTarget = (pr: GitHubPullRequest) => !!props.target && props.target === String(pr.number);
 
-  // The Dashboard's open pull request: the tab's focus starts on it, once per commit (kept in the memory).
   const targetFocus = props.memory?.("targetFocus", () => ({ key: null as string | null })) ?? { key: null };
   createEffect(() => {
     const pr = pulls().find(isTarget);
@@ -242,18 +179,16 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
     const row = current();
     if (row === RELOAD) {
       if (reloadEnabled() && !props.loading) void props.fetchCommitData?.(props.sha, true);
-    } else if (row?.kind === "pull") {
-      kept.open = toggle(open(), row.pr.number);
-      setOpen(kept.open);
-    } else if (row?.kind === "file" && row.row.isDir) {
-      kept.collapsed = toggle(collapsed(), `${row.pr.number}:${row.row.dirPath}`);
-      setCollapsed(kept.collapsed);
-    } else if (row?.kind === "file" && row.row.file)
+    } else if (row?.kind === "pull") setOpen(prev => toggleInSet(prev, row.pr.number));
+    else if (row?.kind === "file" && row.row.isDir)
+      setCollapsed(prev => toggleInSet(prev, `${row.pr.number}:${row.row.dirPath}`));
+    else if (row?.kind === "file" && row.row.file)
       props.onOpenDiff?.(
         buildDiffTarget(row.pr.headSha, row.row.file.path, "range", row.loaded.files, row.loaded.mergeBase),
       );
     return false;
   };
+
   const mouse = useDetailRowMouse({
     mouseEnabled: () => props.mouseEnabled,
     onMouseFocus: props.onMouseFocus,
@@ -286,9 +221,6 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
     else props.setDetailCursorAction(props.onOpenDiff ? "view diff" : null);
   });
 
-  // The graph previews the merge of the pull request the mouse is over or the cursor is on (it or its files), whichever
-  // moved last: the mouse stays over a row after a click while the keys move on. None while neither is on one (the
-  // cursor on Reload commit, the keyboard in the graph).
   const [byMouse, setByMouse] = createSignal(false);
   createEffect(on(mouse.hovered, () => setByMouse(true), { defer: true }));
   createEffect(on(props.detailCursorIndex, () => setByMouse(false), { defer: true }));
@@ -300,7 +232,6 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
   });
   onCleanup(() => props.onMergePreview?.(null));
 
-  /** Its age (an open one's last update, an ended one's end) and its mark after it, as a run shows when and how. */
   const when = (pr: GitHubPullRequest) => {
     const at = pr.state === "open" ? pr.updatedAt : (pr.closedAt ?? "");
     const mark = pullMark(pr.state, pr.draft);
@@ -329,68 +260,6 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
       </>
     );
   };
-  /** The Dashboard's pull request: its row in the Dashboard's colour. */
-  const isTarget = (pr: GitHubPullRequest) => !!props.target && props.target === String(pr.number);
-
-  const renderEnded = (row: Extract<Row, { kind: "ended" }>) => (
-    <box flexDirection="row" width="100%">
-      <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
-        {row.last ? "└─ " : "├─ "}
-      </text>
-      <ScrollingLabel
-        selectable={!props.mouseEnabled}
-        text={`PR #${row.pr.number} ${row.pr.title}`}
-        active={false}
-        fg={isTarget(row.pr) && props.targetColor ? props.targetColor : t().foregroundMuted}
-        grow={false}
-      />
-      <box flexGrow={1} />
-      {when(row.pr)}
-    </box>
-  );
-
-  const renderPull = (row: Extract<Row, { kind: "pull" }>) => {
-    const pr = row.pr;
-    // A draft is not ready for review: muted, as its chip in the graph. The Dashboard's: in its colour.
-    const fg = () =>
-      cursored(row.key)
-        ? t().accent
-        : isTarget(pr) && props.targetColor
-          ? props.targetColor
-          : pr.draft
-            ? t().foregroundMuted
-            : t().foreground;
-    return (
-      <box
-        {...mouse.mouseRow(row.key, () => indexOf(row.key))}
-        ref={tree.ref(row.key)}
-        flexDirection="row"
-        width="100%"
-        backgroundColor={cursored(row.key) ? t().backgroundElementActive : mouse.hoverBg(row.key)}
-      >
-        <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
-          {row.last ? "└─ " : "├─ "}
-        </text>
-        <text
-          selectable={!props.mouseEnabled}
-          flexShrink={0}
-          wrapMode="none"
-          fg={cursored(row.key) ? t().accent : t().foregroundMuted}
-        >
-          {row.open ? "▾ " : "▸ "}
-        </text>
-        <ScrollingLabel
-          selectable={!props.mouseEnabled}
-          text={`PR #${pr.number} ${pr.title}`}
-          active={cursored(row.key)}
-          fg={fg()}
-          grow={false}
-        />
-        <box flexGrow={1} />
-        {when(pr)}
-      </box>
-    );
-  };
 
   return (
     <box flexDirection="column" width="100%">
@@ -409,39 +278,95 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
       <For each={rows()}>
         {row => (
           <Switch>
-            <Match when={row.kind === "pull" && row}>{pull => renderPull(pull())}</Match>
-            <Match when={row.kind === "ended" && row}>{done => renderEnded(done())}</Match>
+            <Match when={row.kind === "pull" && row}>
+              {pull => {
+                const pr = pull().pr;
+                const fg = () =>
+                  cursored(pull().key)
+                    ? t().accent
+                    : isTarget(pr) && props.targetColor
+                      ? props.targetColor
+                      : pr.draft
+                        ? t().foregroundMuted
+                        : t().foreground;
+                return (
+                  <box
+                    {...mouse.mouseRow(pull().key, () => indexOf(pull().key))}
+                    ref={tree.ref(pull().key)}
+                    flexDirection="row"
+                    width="100%"
+                    backgroundColor={cursored(pull().key) ? t().backgroundElementActive : mouse.hoverBg(pull().key)}
+                  >
+                    <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+                      {pull().last ? "└─ " : "├─ "}
+                    </text>
+                    <text
+                      selectable={!props.mouseEnabled}
+                      flexShrink={0}
+                      wrapMode="none"
+                      fg={cursored(pull().key) ? t().accent : t().foregroundMuted}
+                    >
+                      {pull().open ? "▾ " : "▸ "}
+                    </text>
+                    <ScrollingLabel
+                      selectable={!props.mouseEnabled}
+                      text={`PR #${pr.number} ${pr.title}`}
+                      active={cursored(pull().key)}
+                      fg={fg()}
+                      grow={false}
+                    />
+                    <box flexGrow={1} />
+                    {when(pr)}
+                  </box>
+                );
+              }}
+            </Match>
+            <Match when={row.kind === "ended" && row}>
+              {done => (
+                <box flexDirection="row" width="100%">
+                  <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+                    {done().last ? "└─ " : "├─ "}
+                  </text>
+                  <ScrollingLabel
+                    selectable={!props.mouseEnabled}
+                    text={`PR #${done().pr.number} ${done().pr.title}`}
+                    active={false}
+                    fg={isTarget(done().pr) && props.targetColor ? props.targetColor : t().foregroundMuted}
+                    grow={false}
+                  />
+                  <box flexGrow={1} />
+                  {when(done().pr)}
+                </box>
+              )}
+            </Match>
             <Match when={row.kind === "note" && row}>
               {note => (
                 <text selectable={!props.mouseEnabled} wrapMode="none" fg={t().foregroundMuted}>
-                  {/* A leaf of the pull request, like its files: its branch and author, or why its files aren't there. */}
                   <span style={{ fg: t().border }}>{`${note().lead}${note().last ? "└─ " : "├─ "}`}</span>
                   {note().text}
                 </text>
               )}
             </Match>
             <Match when={row.kind === "file" && row}>
-              {file => {
-                return (
-                  <FileTreeEntry
-                    row={file().row}
-                    cursored={cursored(file().key)}
-                    collapsed={file().collapsed}
-                    highlightBg={cursored(file().key) ? t().backgroundElementActive : undefined}
-                    scrolledName={null}
-                    addColWidth={file().loaded.widths.add}
-                    delColWidth={file().loaded.widths.del}
-                    mouseEnabled={props.mouseEnabled}
-                    itemIndex={indexOf(file().key)}
-                    onActivate={index => {
-                      props.onMouseFocus?.();
-                      props.setDetailCursorIndex(index);
-                      activate();
-                    }}
-                    ref={tree.ref(file().key)}
-                  />
-                );
-              }}
+              {file => (
+                <FileTreeEntry
+                  row={file().row}
+                  cursored={cursored(file().key)}
+                  collapsed={file().collapsed}
+                  highlightBg={cursored(file().key) ? t().backgroundElementActive : undefined}
+                  scrolledName={null}
+                  addColWidth={file().loaded.widths.add}
+                  delColWidth={file().loaded.widths.del}
+                  mouseEnabled={props.mouseEnabled}
+                  itemIndex={indexOf(file().key)}
+                  onActivate={index => {
+                    props.onMouseFocus?.();
+                    props.setDetailCursorIndex(index);
+                    activate();
+                  }}
+                  ref={tree.ref(file().key)}
+                />
+              )}
             </Match>
           </Switch>
         )}

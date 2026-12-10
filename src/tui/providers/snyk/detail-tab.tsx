@@ -13,7 +13,7 @@ import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
-import { useDetailTree } from "../shared/detail-tree";
+import { toggleInSet, useDetailTree } from "../shared/detail-tree";
 import { useOpenRowShortcut } from "../shared/open-row";
 import { filterSnykFindings, SnykFilterRow, useSnykFilter } from "./filter";
 import { compareSnykScans, diffKey, snykBaselineNote } from "./scan-diff";
@@ -275,13 +275,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
     );
   };
 
-  const toggle = (setter: typeof setExpandedSections, key: string) =>
-    setter(previous => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const toggle = (setter: typeof setExpandedSections, key: string) => setter(prev => toggleInSet(prev, key));
   const update = (setter: typeof setExpandedSections, change: (next: Set<string>) => void) =>
     setter(previous => {
       const next = new Set(previous);

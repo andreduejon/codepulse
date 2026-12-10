@@ -5,17 +5,11 @@ import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useT } from "../../hooks/use-t";
 import { cellWidth, sliceCells, truncateCells } from "../../utils/terminal-text";
 
-/**
- * Hover and left-click handling shared by provider detail rows (CI runs/jobs, OpenShift namespaces/resources, action
- * rows). A click focuses the sidebar, moves the cursor to the row and activates it. Rows outside the cursor order
- * (index < 0) and inert rows (a disabled or busy action) neither react nor highlight.
- */
 export function useDetailRowMouse(opts: {
   mouseEnabled: () => boolean | undefined;
   onMouseFocus?: () => void;
   setDetailCursorIndex: (index: number) => void;
   activate: () => unknown;
-  /** True for a row that is visible but cannot be used right now. */
   inert?: (key: string) => boolean;
 }) {
   const t = useT();
@@ -45,10 +39,15 @@ export function useDetailRowMouse(opts: {
 
 export type DetailRowMouse = ReturnType<typeof useDetailRowMouse>;
 
-/**
- * The first row of a provider tab: `Load commit` / `Reload commit`, with muted status on the right while it works
- * (`fetching runs…`) or what it last saw (`live`). A disabled row is muted and left out of the cursor order.
- */
+export function CopiedBadge(props: Readonly<{ selectable?: boolean }>) {
+  const t = useT();
+  return (
+    <text selectable={props.selectable} flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
+      {" ✓ copied "}
+    </text>
+  );
+}
+
 export function ProviderActionRow(
   props: Readonly<{
     label: string;
@@ -88,7 +87,6 @@ export function ProviderActionRow(
   );
 }
 
-/** The muted `total …  N` line under the action row; hidden until the commit's data is known (unknown ≠ zero). */
 export function ProviderSummaryRow(props: Readonly<{ label: string; count: number }>) {
   const t = useT();
   return (
@@ -106,11 +104,6 @@ export function ProviderSummaryRow(props: Readonly<{ label: string; count: numbe
   );
 }
 
-/**
- * A row label that banner-scrolls while its row is cursored and the text does not fit, like Info fields and Snyk
- * dependencies; otherwise it ends in `…` when cut. `grow: false` keeps it at its text width (for labels followed by a tag).
- */
-/** A tail narrower than this is left out: `  Cr…` says nothing. */
 const MIN_TAIL_WIDTH = 8;
 
 export function ScrollingLabel(
@@ -120,40 +113,27 @@ export function ScrollingLabel(
     fg: string;
     selectable?: boolean;
     grow?: boolean;
-    /** Bold text (the graph's active subject). */
     bold?: boolean;
-    /**
-     * Extra text after the name in its own color (a failure reason, a count): cut first when space is short, so the
-     * name keeps its room, and scrolled into view with the name on the selected row. Starts with its own separator.
-     */
     tail?: string;
     tailFg?: string;
-    /**
-     * The mouse on the label while its text is cut (and off it): for a tooltip with the whole text. Without it, the
-     * app's tooltip shows the whole text.
-     */
     onHover?: (target: Renderable | null) => void;
   }>,
 ) {
   const [width, setWidth] = createSignal(0);
-  // Its own tooltip only when the caller brings none (every graph row's subject brings one): a hook it would not use is
-  // a cost on every row.
+  // Skip useHoverTip allocation when caller handles hover (e.g. every graph row).
   const ownTip = props.onHover ? undefined : useHoverTip();
   const hover = (target: Renderable | null) =>
     props.onHover ? props.onHover(target) : ownTip?.(target, target ? { text: full() } : null);
   const tail = () => props.tail ?? "";
   const full = () => props.text + tail();
   const fullWidth = createMemo(() => cellWidth(full()));
-  // Measured in terminal columns, so wide (CJK) characters and emoji scroll and cut correctly.
   const overflow = () => (props.active && width() > 0 ? Math.max(0, fullWidth() - width()) : 0);
   const offset = useBannerScroll(overflow);
-  /** The visible name and tail. A tail is dropped rather than shown as a stub of a few columns. */
   const parts = createMemo(
     (): [string, string] => {
       const w = width();
       if (w <= 0) return [props.text, tail()];
       const nameWidth = cellWidth(props.text);
-      // At rest at its start (before and between scrolls), a scrolling label ends in … like any cut one.
       if (overflow() > 0 && offset() > 0) {
         const start = offset();
         const head = start < nameWidth ? sliceCells(props.text, start, Math.min(w, nameWidth - start)) : "";
@@ -167,11 +147,8 @@ export function ScrollingLabel(
     undefined,
     { equals: (a, b) => a[0] === b[0] && a[1] === b[1] },
   );
-  // The text is positioned absolutely so only the flex layout sizes the box: measuring a box that the text
-  // itself stretches would feed back into the visible width.
+  // Position text absolutely so flex layout alone sizes the box without feedback loops.
   return (
-    // `grow={false}` keeps the label at its text's width so something can follow it: it grows (strongly, so a spacer
-    // after it only gets what the label leaves) up to that width. A plain flexShrink does not shrink it in opentui.
     <box
       flexGrow={props.grow === false ? 1000 : 1}
       flexShrink={1}

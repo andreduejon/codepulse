@@ -5,6 +5,7 @@ import { useCutTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { severityColor } from "../../utils/severity";
 import { wrapWords } from "../../utils/wrap-words";
+import { CopiedBadge } from "../shared/detail-rows";
 import { highlightMatch } from "./filter";
 import type { SnykRows } from "./tab-shared";
 import {
@@ -86,9 +87,7 @@ function Field(fieldProps: {
           </text>
         </Show>
         <Show when={textIndex === 0 && line.field && v.copiedId() === key}>
-          <text selectable={!v.mouseEnabled()} flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
-            {" \u2713 copied "}
-          </text>
+          <CopiedBadge selectable={!v.mouseEnabled()} />
         </Show>
       </box>
     ));
