@@ -5,9 +5,11 @@
  * - src/tui: core and tui. The terminal front end; it reaches the adapters only through the ports.
  * - the root (src/*.ts, src/cli): anything. It builds the adapters and hands them to the front end.
  * The linter refuses the same imports by folder name as they are written; this catches every other way across.
+ * And no module imports itself again through others, a type aside: in a cycle one module runs before what it imports
+ * is defined, and a value read as it loads is undefined.
  */
 import { expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const src = resolve(import.meta.dir);
@@ -56,4 +58,72 @@ test("core uses no runtime module", () => {
     }
   }
   expect(runtime).toEqual([]);
+});
+
+/** A module's file from an import of it: its own name, with `.ts` or `.tsx`, or its folder's index. */
+function moduleFile(from: string, specifier: string): string | null {
+  const base = resolve(dirname(from), specifier);
+  const candidates = [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts"), join(base, "index.tsx")];
+  return candidates.find(path => /\.tsx?$/.test(path) && existsSync(path)) ?? null;
+}
+
+/** What a module imports that runs: `import type` and imports of types only left out. */
+function runtimeImports(file: string): string[] {
+  const text = readFileSync(file, "utf-8");
+  const imports: string[] = [];
+  for (const [, names, specifier] of text.matchAll(/^(?:import|export)\s+(?!type\b)([^;]*?)\s+from\s+"(\.[^"]+)"/gms)) {
+    const list = names.trim();
+    const typesOnly =
+      /^\{[^}]*\}$/.test(list) &&
+      list
+        .slice(1, -1)
+        .split(",")
+        .map(name => name.trim())
+        .filter(Boolean)
+        .every(name => name.startsWith("type "));
+    const target = typesOnly ? null : moduleFile(file, specifier);
+    if (target) imports.push(target);
+  }
+  for (const [, specifier] of text.matchAll(/^import\s+"(\.[^"]+)"/gm)) {
+    const target = moduleFile(file, specifier);
+    if (target) imports.push(target);
+  }
+  return imports;
+}
+
+test("no module imports itself again through others", () => {
+  const files = modules(src);
+  const graph = new Map(files.map(file => [file, runtimeImports(file)] as const));
+  // Tarjan's strongly connected components: each with more than one module is a cycle.
+  const order = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  const cycles: string[] = [];
+  const visit = (file: string) => {
+    order.set(file, order.size);
+    low.set(file, order.get(file) ?? 0);
+    stack.push(file);
+    onStack.add(file);
+    for (const next of graph.get(file) ?? []) {
+      if (!order.has(next)) {
+        visit(next);
+        low.set(file, Math.min(low.get(file) ?? 0, low.get(next) ?? 0));
+      } else if (onStack.has(next)) low.set(file, Math.min(low.get(file) ?? 0, order.get(next) ?? 0));
+    }
+    if (low.get(file) !== order.get(file)) return;
+    const component: string[] = [];
+    let top: string | undefined;
+    do {
+      top = stack.pop();
+      if (top) {
+        onStack.delete(top);
+        component.push(relative(src, top));
+      }
+    } while (top && top !== file);
+    if (component.length > 1) cycles.push(component.sort().join(", "));
+  };
+  for (const file of files) if (!order.has(file)) visit(file);
+  expect(graph.size).toBeGreaterThan(100);
+  expect(cycles).toEqual([]);
 });
