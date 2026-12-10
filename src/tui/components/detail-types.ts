@@ -110,7 +110,17 @@ export function fileRowOverflow(
   return row.name.length <= available ? null : { text: row.name, visibleWidth: available };
 }
 
-/** Compute column widths for file change stats (total determines column width). */
+export function createDetailNavRef(): DetailNavRef {
+  return {
+    itemCount: 0,
+    activateCurrentItem: () => false,
+    lastJumpFrom: null,
+    pendingJumpDirection: null,
+    scrollToFile: () => {},
+    itemRefs: [],
+  };
+}
+
 export function computeFileWidths(files: readonly { additions: number; deletions: number }[]) {
   const totalAdd = files.reduce((sum, f) => sum + f.additions, 0);
   const totalDel = files.reduce((sum, f) => sum + f.deletions, 0);

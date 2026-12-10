@@ -20,44 +20,34 @@ import { uiName } from "../utils/ui-name";
 import { DashboardEventText } from "./dashboard-event-text";
 import { type HoverTipContent, useHoverTip } from "./hover-tip";
 
-/** Width of the Time column: `09:05` and its padding. */
 const TIME_COL_WIDTH = 7;
-/**
- * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
- * the provider, the branch, what happened, then its commit and time. On the selected row the provider is its tab's
- * badge
- * and the branch its badge in the graph (its lane's colour); on the others both are muted words. Only a problem (a
- * failure, a warning, a running build) keeps its colours on every row; a calm event is muted, its mark too, until it is
- * selected.
- */
+
 export function DashboardView(
   props: Readonly<{
     dashboard: DashboardState;
     mouseEnabled?: () => boolean;
     now?: () => number;
-    /** A click on an event: the event list has the keyboard (also on the event already selected). */
     onRowClick?: () => void;
-    /** A double click on an event, after it selected it: as Enter. */
     onRowOpen?: () => void;
-    /** A click on an event's provider badge, after it selected the event: Show in its provider, as `s`. */
     onShowIn?: () => void;
-    /** A click on an event's branch badge, after it selected the event: its Info (the commit and its branches). */
     onBranchClick?: () => void;
-    /** A branch's lane in the open repository's graph, for its badge's color; null without one (the accent). */
     branchLane?: (name: string) => number | null;
-    /** An event too old to trust as it reads (a stale Snyk scan): its time's tooltip. Its time shows in the warning colour. */
     staleEventTip?: (event: DashboardEvent, now: number) => HoverTipContent | null;
   }>,
 ) {
   const isDoubleClick = doubleClicks();
   const renderer = useRenderer();
-  /** A time's date and year. */
   const hoverTip = useHoverTip();
   const t = useT();
-  /** The row whose provider badge, or branch badge, is under the mouse. */
   const [providerHovered, setProviderHovered] = createSignal<number | null>(null);
   const [branchHovered, setBranchHovered] = createSignal<number | null>(null);
-  /** A badge's click: it selects its event, then does its own thing (one click, not the row's double click). */
+  const modules = useProviderModules();
+  const d = props.dashboard;
+  const [hovered, setHovered] = createSignal<number | null>(null);
+  const isSelected = createSelector(d.cursor);
+  const isHovered = createSelector(hovered);
+  const days = () => d.settings().windowDays;
+
   const badgeClick = (down: MouseEvent, index: number, then?: () => void) => {
     if (down.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
     down.preventDefault();
@@ -68,39 +58,19 @@ export function DashboardView(
     then?.();
     dropRepeatSelection(renderer);
   };
-  const modules = useProviderModules();
-  const d = props.dashboard;
-  const [hovered, setHovered] = createSignal<number | null>(null);
-  // A cursor move or a hover redraws only the row it leaves and the row it reaches, as in the graph.
-  const isSelected = createSelector(d.cursor);
-  const isHovered = createSelector(hovered);
-  const days = () => d.settings().windowDays;
-  /** A branch badge's fill: its lane's color in the graph, else the accent. */
   const laneFill = (name: string) => {
     const lane = props.branchLane?.(name) ?? null;
     return lane === null ? t().accent : getColorForColumn(lane, t().graphColors);
   };
-  /**
-   * Once per set of events, not once per row: every row's Branch column (its name as a badge) has this width. From every
-   * event read, not only those shown, so a filter or a provider's badge never moves the columns.
-   */
   const branchWidth = createMemo(() => branchColumnWidth(d.allEvents()));
-  /**
-   * The Provider column: its longest name as a badge (a column each side) or its header, with the padding before it and
-   * one more column after, so two columns part it from the event as they part the other columns.
-   */
   const providerWidth = createMemo(() => {
     let longest = "Provider".length;
     for (const event of d.allEvents()) longest = Math.max(longest, eventSourceName(event, modules).length + 2);
     return longest + 2;
   });
 
-  // Only the rows near the screen are mounted, each one line: the others take their height as empty space.
   const dimensions = useTerminalDimensions();
-  const rowWindow = useScrollWindow({
-    count: () => d.rows().length,
-    screenHeight: () => dimensions().height,
-  });
+  const rowWindow = useScrollWindow({ count: () => d.rows().length, screenHeight: () => dimensions().height });
   const shownRows = createMemo(() => {
     const { start, end } = rowWindow.range();
     return d.rows().slice(start, end);
@@ -108,8 +78,7 @@ export function DashboardView(
   const schedule = useScrollSchedule();
   createEffect(() => {
     const index = d.cursor();
-    if (index < 0) return;
-    scheduleScrollIntoView(schedule, () => rowWindow.scrollIntoView(index));
+    if (index >= 0) scheduleScrollIntoView(schedule, () => rowWindow.scrollIntoView(index));
   });
 
   const header = (label: string) => (
@@ -162,8 +131,7 @@ export function DashboardView(
                   : d.totalCount() > 0
                     ? d.filter()
                       ? `No event matches "${d.filter()}". Esc clears the filter.`
-                      : // Only the mode leaves them out: a badge would hide one more, `p` goes on to most recent.
-                        d.hidden().size === 0 && d.mode() === "problems only"
+                      : d.hidden().size === 0 && d.mode() === "problems only"
                         ? `No problems in the last ${days() === 1 ? "day" : `${days()} days`}. p shows every event.`
                         : "Every event is hidden. Click a provider's badge to show its events."
                     : days() === 1
@@ -180,10 +148,7 @@ export function DashboardView(
               const selectable = () => row.kind === "event";
               const active = () => isSelected(index());
               const lit = () => active() || (isHovered(index()) && props.mouseEnabled?.() !== false);
-              // The selected row is in the dashboard's color and bold (its rows are words, unlike a provider view's
-              // chips); marks keep their colors.
               const muted = () => (active() ? providerColors(t(), "dashboard", modules).bg : t().foregroundMuted);
-              /** The selected row's text is bold: the Dashboard's rows are words, a whole row of them reads as one. */
               const strong = (text: string) => (active() ? <strong>{text}</strong> : text);
               return (
                 <box
@@ -197,12 +162,9 @@ export function DashboardView(
                   onMouseDown={event => {
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false || !selectable()) return;
                     event.preventDefault();
-                    // Like the graph, a click only selects (the details' first row shows the event in the graph), and a
-                    // double click opens it, as Enter.
                     d.select(index());
                     props.onRowClick?.();
                     if (isDoubleClick(row.kind === "event" ? row.event.id : row)) {
-                      // What it opens is on screen: the tooltip over it goes.
                       hoverTip(null);
                       props.onRowOpen?.();
                     }
@@ -212,8 +174,6 @@ export function DashboardView(
                   <Switch>
                     <Match when={row.kind === "date" && row}>
                       {date => (
-                        // The divider runs from the rows' left edge (where the header's rule starts) under Provider and
-                        // Branch and on to the end; the day starts where the events do.
                         <box flexDirection="row" flexGrow={1} minWidth={0}>
                           <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
                             <span
@@ -228,17 +188,11 @@ export function DashboardView(
                     <Match when={row.kind === "event" && row}>
                       {eventRow => {
                         const colors = () => providerColors(t(), eventRow().event.source, modules);
-                        const name = () => ` ${eventSourceName(eventRow().event, modules)} `;
-                        /** Its time's tooltip when its provider calls it too old to trust (a stale scan). */
+                        const sourceLabel = () => eventSourceName(eventRow().event, modules);
                         const oldTip = () => props.staleEventTip?.(eventRow().event, (props.now ?? clockNow)()) ?? null;
                         return (
                           <>
-                            {/* Its tab's badge: in its colour while selected, else a muted word (its text where the badge's is).
-                                As wide as its name (a row, not stretched): the rest of the column is the row's. No padding: the
-                                badge's own space is the column's, so its name stands under the header's. */}
                             <box flexShrink={0} width={providerWidth()} overflow="hidden" flexDirection="row">
-                              {/* Under the mouse it lightens as a clickable badge does (a muted word brightens) and says what a
-                                  click does: the event in its provider's view, as `s`. */}
                               <text
                                 wrapMode="none"
                                 fg={
@@ -260,7 +214,7 @@ export function DashboardView(
                                   setProviderHovered(index());
                                   hoverTip(over.target, {
                                     text: "",
-                                    hint: `click to show it in ${uiName(eventSourceName(eventRow().event, modules))}`,
+                                    hint: `click to show it in ${uiName(sourceLabel())}`,
                                   });
                                 }}
                                 onMouseOut={() => {
@@ -269,14 +223,10 @@ export function DashboardView(
                                 }}
                                 onMouseDown={(down: MouseEvent) => badgeClick(down, index(), props.onShowIn)}
                               >
-                                {name()}
+                                {` ${sourceLabel()} `}
                               </text>
                             </box>
                             <box flexShrink={0} width={branchWidth() + 3} overflow="hidden" flexDirection="row">
-                              {/* Its badge in the graph while selected (its lane's color, the accent when the graph has none; no padding, as the provider's),
-                                  else a muted word where the badge's text is. One text either way: 1000 rows stay light.
-                                  A click opens the event's Info, as a branch badge in the graph does: lighter under the
-                                  mouse (a muted word brightens), whole there when it is cut, and saying so. */}
                               <text
                                 wrapMode="none"
                                 fg={
@@ -287,21 +237,18 @@ export function DashboardView(
                                       : t().foregroundMuted
                                 }
                                 bg={
-                                  !eventRow().event.branch
-                                    ? undefined
-                                    : active()
-                                      ? branchHovered() === index()
-                                        ? hoverFill(laneFill(eventRow().event.branch ?? ""), t())
-                                        : laneFill(eventRow().event.branch ?? "")
-                                      : undefined
+                                  eventRow().event.branch && active()
+                                    ? branchHovered() === index()
+                                      ? hoverFill(laneFill(eventRow().event.branch ?? ""), t())
+                                      : laneFill(eventRow().event.branch ?? "")
+                                    : undefined
                                 }
                                 onMouseOver={(over: MouseEvent) => {
                                   const branch = eventRow().event.branch;
                                   if (!branch || props.mouseEnabled?.() === false) return;
                                   setBranchHovered(index());
-                                  const cut = cutBranch(branch) !== branch;
                                   hoverTip(over.target, {
-                                    text: cut ? branch : "",
+                                    text: cutBranch(branch) !== branch ? branch : "",
                                     hint: `click to open the ${uiName("Info")} tab`,
                                   });
                                 }}
@@ -333,7 +280,6 @@ export function DashboardView(
                             <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
                               <text
                                 wrapMode="none"
-                                // A stale scan's time keeps the warning colour on every row, as a problem's mark does.
                                 fg={oldTip() ? t().warning : muted()}
                                 onMouseOver={(event: MouseEvent) =>
                                   hoverTip(event.target, oldTip() ?? { text: formatDateTime(eventRow().event.time) })

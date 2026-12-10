@@ -7,7 +7,7 @@ import type { DetailTab } from "../context/state";
 import { useAppState } from "../context/state";
 import { useT } from "../hooks/use-t";
 import type { ProviderDetails } from "../providers/detail-entries";
-import { DetailLegend } from "../providers/shared/detail-legend";
+import { DetailLegend, type LegendItem } from "../providers/shared/detail-legend";
 import { scheduleScrollIntoView, scrollElementIntoView } from "../utils/scroll";
 import { getAvailableTabs } from "../utils/tab-utils";
 import CommitDetailView from "./detail";
@@ -18,33 +18,60 @@ import UncommittedDetailView from "./uncommitted-detail";
 
 export interface DetailPanelProps {
   contentWidth?: number;
-  /** Opt-in for mouse actions; false also blocks native scrolling behind modals. */
   mouseEnabled?: boolean;
-  /** Focus the sidebar before activating an item; omitted in compact dialogs. */
   onMouseFocus?: () => void;
-  /** Ref callback for programmatic scrollbox control */
   scrollboxRef?: (el: ScrollBoxRenderable) => void;
-  /** Navigation ref for interactive items */
   navRef: DetailNavRef;
-  /** Whether search is currently focused (dims tab focus indicators) */
   searchFocused: boolean;
   onJumpToCommit: (hash: string, from: "child" | "parent") => void;
   onOpenDiff: (target: DiffTarget) => void;
-  /** What each provider hands its detail tabs (see `providers/detail-entries.ts`). */
   providers?: ProviderDetails;
-  /** Kept by the app, so the side panel and the compact dialog show the same open folders, runs and namespaces. */
   memory?: DetailMemory;
-  /** Notice pinned under the tab content ("works, but incomplete"); see `tabNoticeFor`. */
   tabNotice?: TabNotice | null;
   onDismissTabNotice?: () => void;
 }
 
-/**
- * The detail panel content: tab bar + scrollable detail view + version badge.
- * Used in both:
- *  - Normal mode: right-side panel in two-column layout
- *  - Compact mode: inside a dialog overlay
- */
+export function DetailNoticeAndLegend(
+  props: Readonly<{
+    notice: TabNotice | null | undefined;
+    legend: readonly LegendItem[] | null | undefined;
+    mouseEnabled?: boolean;
+    onDismissNotice?: () => void;
+  }>,
+) {
+  return (
+    <>
+      <Show when={props.notice}>
+        {notice => (
+          <>
+            <box height={1} flexShrink={0} />
+            <box flexShrink={0}>
+              <MessageBox
+                kind={notice().kind}
+                variant="inset"
+                title={notice().title}
+                message={notice().detail.join("\n")}
+                entries={notice().entries}
+                detail={notice().footer}
+                mouseEnabled={props.mouseEnabled}
+                onDismiss={props.onDismissNotice}
+              />
+            </box>
+          </>
+        )}
+      </Show>
+      <Show when={props.legend}>
+        {items => (
+          <>
+            <box height={1} flexShrink={0} />
+            <DetailLegend items={items()} />
+          </>
+        )}
+      </Show>
+    </>
+  );
+}
+
 export default function DetailPanel(props: Readonly<DetailPanelProps>) {
   const { state, actions } = useAppState();
   const t = useT();
@@ -63,19 +90,16 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
     }
   });
 
-  /** The active provider's source, if it has one (not in the Git view). */
   const providerSource = () => props.providers?.source(state.activeProviderView());
 
   const tabs = (): { id: DetailTab; label: string; disabled: boolean }[] => {
     const commit = state.selectedCommit();
     const commitHash = commit?.hash ?? "";
-    const isUncommitted = isUncommittedHash(commitHash);
     const ud = state.uncommittedDetail();
     const cd = state.commitDetail();
     const stashMap = state.stashByParent();
     const providerView = state.activeProviderView();
     const providerTab = state.providers.set.detailTab(providerView);
-    const isProviderMode = providerTab != null;
     const available = new Set(
       getAvailableTabs({
         providers: state.providers.set,
@@ -89,45 +113,27 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
         tabLabel: props.providers?.label,
       }),
     );
-    if (isUncommitted) {
-      // A provider that scans the working tree (Snyk) shows its tabs instead of the files, as on a commit; the
-      // others have nothing for it, so the files stay.
+    if (isUncommittedHash(commitHash)) {
       if (state.providers.set.hasWorkingTree(providerView))
         return state.providers.set
           .tabsOf(providerView)
           .filter(tab => available.has(tab.id))
           .map(tab => ({ ...tab, label: props.providers?.label(tab.id, commitHash) ?? tab.label, disabled: false }));
-      return [
-        {
-          id: "unstaged",
-          label: `Unstaged${ud ? ` (${ud.unstaged.length})` : ""}`,
-          disabled: ud ? !available.has("unstaged") : false,
-        },
-        {
-          id: "staged",
-          label: `Staged${ud ? ` (${ud.staged.length})` : ""}`,
-          disabled: ud ? !available.has("staged") : false,
-        },
-        {
-          id: "untracked",
-          label: `Untracked${ud ? ` (${ud.untracked.length})` : ""}`,
-          disabled: ud ? !available.has("untracked") : false,
-        },
-      ];
+      return (
+        [
+          ["unstaged", "Unstaged", ud?.unstaged.length],
+          ["staged", "Staged", ud?.staged.length],
+          ["untracked", "Untracked", ud?.untracked.length],
+        ] as const
+      ).map(([id, name, count]) => ({
+        id,
+        label: `${name}${count !== undefined ? ` (${count})` : ""}`,
+        disabled: ud ? !available.has(id) : false,
+      }));
     }
-    const providerTabEntry = providerTab
-      ? [
-          {
-            id: providerTab.id,
-            label: providerTab.label,
-            disabled: !available.has(providerTab.id),
-          },
-        ]
-      : [];
     return [
-      // In provider mode the provider tab always takes the first position. Files tab is hidden.
-      ...(isProviderMode
-        ? providerTabEntry
+      ...(providerTab
+        ? [{ id: providerTab.id, label: providerTab.label, disabled: !available.has(providerTab.id) }]
         : [
             {
               id: "files" as const,
@@ -135,8 +141,6 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
               disabled: cd ? !available.has("files") : false,
             },
           ]),
-      // The tabs its provider adds after its own (Snyk's Dependencies), when the commit has something for them, with
-      // their label for it.
       ...state.providers.set
         .tabsOf(providerView)
         .slice(1)
@@ -147,27 +151,16 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
           disabled: false,
         })),
       ...(available.has("stashes")
-        ? [
-            {
-              id: "stashes" as const,
-              label: `Stashes (${stashMap.get(commitHash)?.length ?? 0})`,
-              disabled: false,
-            },
-          ]
+        ? [{ id: "stashes" as const, label: `Stashes (${stashMap.get(commitHash)?.length ?? 0})`, disabled: false }]
         : []),
       { id: "info", label: "Info", disabled: false },
     ];
   };
 
-  /**
-   * Snyk Vulnerabilities: fix and exploit markers; Dependencies: severity triangles; OpenShift, Jenkins and GitHub:
-   * status marks. Only when there is something to explain (findings, resources, builds).
-   */
   const legend = () => {
     const hash = state.selectedCommit()?.hash ?? "";
     if (isUncommittedHash(hash) && !state.providers.set.hasWorkingTree(state.activeProviderView())) return null;
-    const items = props.providers?.legend(state.detailActiveTab(), hash);
-    return items ? { items } : null;
+    return props.providers?.legend(state.detailActiveTab(), hash) ?? null;
   };
 
   return (
@@ -179,7 +172,6 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
         if (props.mouseEnabled && event.button === MouseButton.LEFT) props.onMouseFocus?.();
       }}
     >
-      {/* Tab bar: each tab has its own top accent line; wrapper provides continuous bottom border */}
       <box flexDirection="row" width="100%" flexShrink={0}>
         <For each={tabs()}>
           {tab => {
@@ -249,8 +241,6 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
         scrollX={false}
         verticalScrollbarOptions={{ visible: false }}
       >
-        {/* A row's mouse event passes this box on its way to the scrollbox, which takes the wheel: while the mouse is
-            off (a dialog open) it stops here. */}
         <box
           flexDirection="column"
           flexGrow={1}
@@ -261,7 +251,6 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
             }
           }}
         >
-          {/* The working tree in the view of a provider that scans it (Snyk): its tabs, as a commit's are. */}
           <Show
             when={
               !isUncommittedHash(state.selectedCommit()?.hash ?? "") ||
@@ -292,33 +281,12 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
           </Show>
         </box>
       </scrollbox>
-      <Show when={props.tabNotice}>
-        {notice => (
-          <>
-            <box height={1} flexShrink={0} />
-            <box flexShrink={0}>
-              <MessageBox
-                kind={notice().kind}
-                variant="inset"
-                title={notice().title}
-                message={notice().detail.join("\n")}
-                entries={notice().entries}
-                detail={notice().footer}
-                mouseEnabled={props.mouseEnabled}
-                onDismiss={props.onDismissTabNotice}
-              />
-            </box>
-          </>
-        )}
-      </Show>
-      <Show when={legend()}>
-        {legend => (
-          <>
-            <box height={1} flexShrink={0} />
-            <DetailLegend items={legend().items} />
-          </>
-        )}
-      </Show>
+      <DetailNoticeAndLegend
+        notice={props.tabNotice}
+        legend={legend()}
+        mouseEnabled={props.mouseEnabled}
+        onDismissNotice={props.onDismissTabNotice}
+      />
     </box>
   );
 }
