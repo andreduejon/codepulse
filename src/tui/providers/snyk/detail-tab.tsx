@@ -7,7 +7,7 @@ import {
   groupSnykVulnerabilities,
   type SnykVulnerabilityEntry,
 } from "../../../core/snyk/parser";
-import type { SnykFinding, SnykSeverity } from "../../../core/snyk/types";
+import type { SnykFinding } from "../../../core/snyk/types";
 import { DETAIL_PANEL_WIDTH_FRACTION } from "../../constants";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
@@ -27,19 +27,22 @@ import {
 } from "./tab-shared";
 import { useSnykTabMemory } from "./view-memory";
 import {
-  detailLines,
+  changeSection,
+  dependencySections,
   type FlatItem,
   itemKey,
   type PackageRow,
-  packagesOf,
   ROW_TAIL_WIDTH,
+  SEVERITIES,
   type Section,
-  shortCoordinate,
+  severityCounts,
+  severitySectionKeys,
+  severitySections,
   snykVulnerabilityUrl,
+  vulnerabilityItems,
 } from "./vulnerabilities-model";
 import { SectionView, type VulnerabilityRowsView } from "./vulnerabilities-rows";
 
-const SEVERITIES: SnykSeverity[] = ["critical", "high", "medium", "low"];
 const MIN_PANEL_WIDTH = 60;
 const PANEL_PADDING_X = 4;
 const FINDING_PREFIX_WIDTH = 5;
@@ -51,9 +54,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
   const t = useT();
   const dimensions = useTerminalDimensions();
   const [groupBy, setGroupBy] = createSignal<GroupBy>("severity");
-  const [expandedSections, setExpandedSections] = createSignal<Set<string>>(
-    new Set(SEVERITIES.map(severity => `severity:${severity}`)),
-  );
+  const [expandedSections, setExpandedSections] = createSignal<Set<string>>(new Set(severitySectionKeys()));
   const [expandedFindings, setExpandedFindings] = createSignal<Set<string>>(new Set());
   /** Dependency groups and packages start open (CVEs closed); track the ones closed. */
   const [collapsedGroups, setCollapsedGroups] = createSignal<Set<string>>(new Set());
@@ -99,24 +100,14 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
     return word === change ? findings : word ? [] : filterSnykFindings(findings, filter.query());
   };
   /** NEW repeats the added findings (they stay under their severity too); FIXED lists the earlier scan's gone ones. */
-  const changeSection = (change: "new" | "fixed", findings: readonly SnykFinding[]): Section | null => {
+  const changeSectionOf = (change: "new" | "fixed", findings: readonly SnykFinding[]): Section | null => {
     const baseline = props.baseline;
     // Shown at 0 when nothing changed: the heading still says what was compared.
     if (!baseline || !diff()) return null;
-    const shown = shownChanges(change, findings);
-    // Own keys: a finding under its severity and under NEW opens and takes the cursor in each on its own.
-    const entries = groupSnykVulnerabilities(shown).map(entry => ({ ...entry, key: `${change}:${entry.key}` }));
-    return {
-      key: change,
-      label: change.toUpperCase(),
-      change,
-      note: snykBaselineNote(baseline),
-      entries,
-      original: groupSnykVulnerabilities(findings).length,
-    };
+    return changeSection(change, findings, shownChanges(change, findings), snykBaselineNote(baseline));
   };
   const changeSections = createMemo(() =>
-    [changeSection("new", [...(diff()?.added ?? [])]), changeSection("fixed", diff()?.fixed ?? [])].filter(
+    [changeSectionOf("new", [...(diff()?.added ?? [])]), changeSectionOf("fixed", diff()?.fixed ?? [])].filter(
       (section): section is Section => section !== null,
     ),
   );
@@ -128,11 +119,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
     if (section) return `${section.entries.length}/${section.original}`;
     return filter.query().trim() ? `${uniqueTotal()}/${originalTotal()}` : `${uniqueTotal()}`;
   };
-  const originalCounts = createMemo(() => {
-    const counts = { critical: 0, high: 0, medium: 0, low: 0 } as Record<SnykSeverity, number>;
-    for (const entry of groupSnykVulnerabilities(props.scan?.findings ?? [])) counts[entry.finding.severity]++;
-    return counts;
-  });
+  const originalCounts = createMemo(() => severityCounts(groupSnykVulnerabilities(props.scan?.findings ?? [])));
   const originalTotal = createMemo(() => SEVERITIES.reduce((sum, severity) => sum + originalCounts()[severity], 0));
   const uniqueTotal = createMemo(() => entries().length);
   /** Copy, Group by and the filter, when there are findings to show: this scan's, or the ones it fixed. */
@@ -142,66 +129,19 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
   const sections = createMemo<Section[]>(() => [...currentSections(), ...changeSections()]);
   function currentSections(): Section[] {
     if (!props.scan) return [];
-    if (groupBy() === "dependency") {
-      const filtered = new Map(groupSnykFixes(entries()).map(group => [group.key, group]));
-      return originalGroups().map(original => {
-        const group = filtered.get(original.key);
-        const key = `fix:${original.key}`;
-        const current = new Map((group ? packagesOf(group) : []).map(pkg => [pkg.name, pkg.entries]));
-        return {
-          key,
-          label: shortCoordinate(original.key),
-          entries: group?.entries ?? [],
-          original: original.entries.length,
-          packages: packagesOf(original).map(pkg => ({
-            key: `package:${key}:${pkg.name}`,
-            name: pkg.name,
-            self: pkg === original.self,
-            entries: current.get(pkg.name) ?? [],
-            original: pkg.entries.length,
-          })),
-        };
-      });
-    }
-    return SEVERITIES.map(severity => ({
-      key: `severity:${severity}`,
-      label: severity.toUpperCase(),
-      severity,
-      entries: entries().filter(entry => entry.finding.severity === severity),
-      original: originalCounts()[severity],
-    }));
+    return groupBy() === "dependency"
+      ? dependencySections(entries(), originalGroups())
+      : severitySections(entries(), originalCounts());
   }
 
-  const entryItems = (entry: SnykVulnerabilityEntry): FlatItem[] => [
-    { kind: "finding", entry },
-    ...(expandedFindings().has(entry.key)
-      ? detailLines(entry)
-          .filter(line => line.field)
-          .map((line): FlatItem => ({ kind: "field", owner: entry.key, line }))
-      : []),
-  ];
-  const flatItems = createMemo<FlatItem[]>(() => [
-    ...(props.unavailable ? [] : [{ kind: "scan" as const }]),
-    ...(hasControls()
-      ? [{ kind: "copyJson" as const }, { kind: "groupBy" as const }, { kind: "filter" as const }]
-      : []),
-    ...sections().flatMap((section): FlatItem[] =>
-      section.entries.length === 0
-        ? []
-        : [
-            { kind: "section", section },
-            ...(isSectionExpanded(section)
-              ? section.packages
-                ? section.packages.flatMap((pkg): FlatItem[] =>
-                    pkg.entries.length === 0
-                      ? []
-                      : [{ kind: "package", pkg }, ...(isPackageExpanded(pkg) ? pkg.entries.flatMap(entryItems) : [])],
-                  )
-                : section.entries.flatMap(entryItems)
-              : []),
-          ],
-    ),
-  ]);
+  const flatItems = createMemo(() =>
+    vulnerabilityItems({
+      scan: !props.unavailable,
+      controls: hasControls(),
+      sections: sections(),
+      open: { section: isSectionExpanded, pkg: isPackageExpanded, finding: key => expandedFindings().has(key) },
+    }),
+  );
   const itemIndexes = createMemo(() => new Map(flatItems().map((item, index) => [itemKey(item), index])));
   const indexOf = (item: FlatItem) => itemIndexes().get(itemKey(item)) ?? -1;
 
@@ -323,7 +263,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
         filter.setQuery(query);
       }
       setGroupBy(restore?.groupBy ?? "severity");
-      setExpandedSections(new Set(restore?.expandedSections ?? SEVERITIES.map(severity => `severity:${severity}`)));
+      setExpandedSections(new Set(restore?.expandedSections ?? severitySectionKeys()));
       setExpandedFindings(new Set(restore?.expandedFindings));
       setCollapsedGroups(new Set(restore?.collapsedGroups));
       if (restore && !pending) {

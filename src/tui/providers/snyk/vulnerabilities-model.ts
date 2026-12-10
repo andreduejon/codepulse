@@ -1,4 +1,6 @@
 import {
+  groupSnykFixes,
+  groupSnykVulnerabilities,
   isMatureExploit,
   type SnykFixGroup,
   type SnykFixKind,
@@ -6,7 +8,7 @@ import {
   type SnykVulnerabilityEntry,
   snykUpgrade,
 } from "../../../core/snyk/parser";
-import type { SnykSeverity } from "../../../core/snyk/types";
+import type { SnykFinding, SnykSeverity } from "../../../core/snyk/types";
 import type { LegendItem } from "../../components/detail-legend";
 import type { Theme } from "../../context/theme";
 
@@ -141,4 +143,124 @@ export function itemKey(item: FlatItem): string {
 function compactDependencyName(value: string): string {
   const separator = value.lastIndexOf(":");
   return separator >= 0 ? value.slice(separator + 1) : value;
+}
+
+export const SEVERITIES: readonly SnykSeverity[] = ["critical", "high", "medium", "low"];
+/** Every severity's section starts open. */
+export const severitySectionKeys = (): string[] => SEVERITIES.map(severity => `severity:${severity}`);
+
+/** How many unique findings of each severity. */
+export function severityCounts(entries: readonly SnykVulnerabilityEntry[]): Record<SnykSeverity, number> {
+  const counts = { critical: 0, high: 0, medium: 0, low: 0 } as Record<SnykSeverity, number>;
+  for (const entry of entries) counts[entry.finding.severity]++;
+  return counts;
+}
+
+/** By severity: a section each, the filter's findings under it, the scan's count as its original. */
+export const severitySections = (
+  entries: readonly SnykVulnerabilityEntry[],
+  original: Readonly<Record<SnykSeverity, number>>,
+): Section[] =>
+  SEVERITIES.map(severity => ({
+    key: `severity:${severity}`,
+    label: severity.toUpperCase(),
+    severity,
+    entries: entries.filter(entry => entry.finding.severity === severity),
+    original: original[severity],
+  }));
+
+/**
+ * By dependency: the unfiltered groups fix the list and its order (filtering only changes the counts, as for the
+ * severities), each with its packages, the dependency itself first.
+ */
+export function dependencySections(
+  entries: readonly SnykVulnerabilityEntry[],
+  originalGroups: readonly SnykFixGroup[],
+): Section[] {
+  const filtered = new Map(groupSnykFixes(entries).map(group => [group.key, group]));
+  return originalGroups.map(original => {
+    const group = filtered.get(original.key);
+    const key = `fix:${original.key}`;
+    const current = new Map((group ? packagesOf(group) : []).map(pkg => [pkg.name, pkg.entries]));
+    return {
+      key,
+      label: shortCoordinate(original.key),
+      entries: group?.entries ?? [],
+      original: original.entries.length,
+      packages: packagesOf(original).map(pkg => ({
+        key: `package:${key}:${pkg.name}`,
+        name: pkg.name,
+        self: pkg === original.self,
+        entries: current.get(pkg.name) ?? [],
+        original: pkg.entries.length,
+      })),
+    };
+  });
+}
+
+/**
+ * NEW (the added findings, which stay under their severity too) or FIXED (the earlier scan's gone ones): `shown` are
+ * those the filter keeps, `all` give the original count. Its entries have keys of their own, so a finding under its
+ * severity and under NEW opens and takes the cursor in each on its own.
+ */
+export const changeSection = (
+  change: "new" | "fixed",
+  all: readonly SnykFinding[],
+  shown: readonly SnykFinding[],
+  note: string,
+): Section => ({
+  key: change,
+  label: change.toUpperCase(),
+  change,
+  note,
+  entries: groupSnykVulnerabilities(shown).map(entry => ({ ...entry, key: `${change}:${entry.key}` })),
+  original: groupSnykVulnerabilities(all).length,
+});
+
+/**
+ * The rows the cursor moves through: Scan (left out while Snyk is unavailable), Copy, Group by and the filter (when
+ * there are findings to show), then each section with findings, an open one's packages and findings, an open
+ * finding's fields.
+ */
+export function vulnerabilityItems(input: {
+  scan: boolean;
+  controls: boolean;
+  sections: readonly Section[];
+  open: {
+    section: (section: Section) => boolean;
+    pkg: (pkg: PackageRow) => boolean;
+    finding: (key: string) => boolean;
+  };
+}): FlatItem[] {
+  const { open } = input;
+  const entryItems = (entry: SnykVulnerabilityEntry): FlatItem[] => [
+    { kind: "finding", entry },
+    ...(open.finding(entry.key)
+      ? detailLines(entry)
+          .filter(line => line.field)
+          .map((line): FlatItem => ({ kind: "field", owner: entry.key, line }))
+      : []),
+  ];
+  return [
+    ...(input.scan ? [{ kind: "scan" as const }] : []),
+    ...(input.controls
+      ? [{ kind: "copyJson" as const }, { kind: "groupBy" as const }, { kind: "filter" as const }]
+      : []),
+    ...input.sections.flatMap((section): FlatItem[] =>
+      section.entries.length === 0
+        ? []
+        : [
+            { kind: "section", section },
+            ...(open.section(section)
+              ? section.packages
+                ? section.packages.flatMap((pkg): FlatItem[] =>
+                    pkg.entries.length === 0
+                      ? []
+                      : [{ kind: "package", pkg }, ...(open.pkg(pkg) ? pkg.entries.flatMap(entryItems) : [])],
+                  )
+                : section.entries.flatMap(entryItems)
+              : []),
+          ],
+    ),
+  ];
 }

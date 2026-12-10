@@ -9,7 +9,8 @@ import { settle } from "../../../testing/wait";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { type GitHubDetailSource, githubPullsDetail } from "./detail-entry";
-import { type PullFiles, PullRequestsTab } from "./pulls-tab";
+import type { PullFiles } from "./pulls-model";
+import { PullRequestsTab } from "./pulls-tab";
 
 const NOW = Date.now();
 const SHA = "a".repeat(40);

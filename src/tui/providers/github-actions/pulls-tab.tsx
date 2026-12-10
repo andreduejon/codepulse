@@ -10,7 +10,7 @@
  */
 import type { MouseEvent } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, Switch, untrack } from "solid-js";
-import type { DiffTarget, FileChange } from "../../../core/git/types";
+import type { DiffTarget } from "../../../core/git/types";
 import type { GitHubPullRequest } from "../../../core/github/types";
 import { FileTreeEntry } from "../../components/file-tree-entry";
 import { useHoverTip } from "../../components/hover-tip";
@@ -21,17 +21,21 @@ import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { buildDiffTarget } from "../../utils/diff-target";
-import { buildFileTree, type FileTreeRow, flattenFileTree } from "../../utils/file-tree";
 import { ProviderActionRow, ProviderSummaryRow, useDetailRowMouse } from "../shared/detail-rows";
 import { type DetailTabNavProps, toggleInSet, useDetailTree } from "../shared/detail-tree";
 import { useOpenRowShortcut } from "../shared/open-row";
 import { pullMark, pullWord } from "./legend";
-
-/** A pull request's files: where its branch left the target's, and what it changed since. */
-export interface PullFiles {
-  mergeBase: string;
-  files: FileChange[];
-}
+import {
+  createPullFilesReader,
+  folderKey,
+  type Loaded,
+  type PullFiles,
+  pullAction,
+  pullKey,
+  pullKeys,
+  pullRows,
+  RELOAD,
+} from "./pulls-model";
 
 export interface PullRequestsTabProps extends DetailTabNavProps {
   sha: string;
@@ -58,27 +62,6 @@ export interface PullRequestsTabProps extends DetailTabNavProps {
   loading?: boolean;
 }
 
-const RELOAD = "reload";
-const pullKey = (pr: GitHubPullRequest) => `pull:${pr.number}`;
-/** One version of a pull request: another head or target is another set of files. */
-const versionKey = (pr: GitHubPullRequest) => `${pr.number}:${pr.headSha}:${pr.baseSha}:${pr.baseRef}`;
-
-/** A pull request's files read: their stat columns' widths too, measured once (not per row). */
-type ReadyFiles = PullFiles & { state: "ready"; widths: { add: number; del: number } };
-type Loaded = { state: "loading" } | { state: "fetching" } | { state: "missing" } | ReadyFiles;
-
-/** The stat columns' widths: as wide as the widest count of the pull request's files. */
-const statWidths = (files: readonly FileChange[]) => ({
-  add: Math.max(2, ...files.map(f => `+${f.additions}`.length)),
-  del: Math.max(2, ...files.map(f => `-${f.deletions}`.length)),
-});
-
-type Row =
-  | { kind: "pull"; key: string; pr: GitHubPullRequest; last: boolean; open: boolean }
-  | { kind: "ended"; key: string; pr: GitHubPullRequest; last: boolean }
-  | { kind: "note"; key: string; lead: string; text: string; last: boolean }
-  | { kind: "file"; key: string; pr: GitHubPullRequest; row: FileTreeRow; loaded: ReadyFiles; collapsed: boolean };
-
 export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
   const t = useT();
   /** A pull request's age shows its full date and time under the mouse. */
@@ -95,99 +78,23 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
   const pulls = () => props.pullRequestsAt(props.sha);
   const ended = () => props.closedPullRequestsAt?.(props.sha) ?? [];
   const [loaded, setLoaded] = createSignal<ReadonlyMap<string, Loaded>>(new Map());
-  // Mutable refs track in-flight reads so reactive re-runs never double-fetch.
-  const reading = new Set<string>();
-  /** Versions whose provider data changed while they were read: a late "not there" is read once more. */
-  const changedWhileRead = new Set<string>();
-  const read = (load: NonNullable<PullRequestsTabProps["loadFiles"]>, pr: GitHubPullRequest, version: string) => {
-    reading.add(version);
-    void load(pr, () => setLoaded(map => new Map(map).set(version, { state: "fetching" })))
-      .catch(() => null)
-      .then(files => {
-        reading.delete(version);
-        if (!files && changedWhileRead.delete(version)) return read(load, pr, version);
-        changedWhileRead.delete(version);
-        const next: Loaded = files
-          ? { state: "ready", ...files, widths: statWidths(files.files) }
-          : { state: "missing" };
-        setLoaded(map => new Map(map).set(version, next));
-      });
-  };
-
-  // An opened pull request reads its files once per version (a push or a new target reads them again). One Git hadn't
-  // (not fetched) is read again, quietly, with each change of the provider's data: a Reload commit, a refresh.
+  const reader = createPullFilesReader({
+    get: version => untrack(loaded).get(version),
+    set: (version, next) => setLoaded(map => new Map(map).set(version, next)),
+  });
+  // An opened pull request's files, read once per version; one Git hadn't is asked again with each change of the
+  // provider's data (a Reload commit, a refresh).
   createEffect(() => {
-    for (const pr of pulls()) {
-      const version = versionKey(pr);
-      const known = untrack(loaded).get(version);
-      if (!open().has(pr.number) || !props.loadFiles) continue;
-      if (reading.has(version)) {
-        changedWhileRead.add(version);
-        continue;
-      }
-      if (known && known.state !== "missing") continue;
-      if (!known) setLoaded(map => new Map(map).set(version, { state: "loading" }));
-      read(props.loadFiles, pr, version);
-    }
+    const load = props.loadFiles;
+    for (const pr of pulls()) if (load && open().has(pr.number)) reader.want(pr, load);
   });
 
-  const rows = createMemo<Row[]>(() => [
-    ...pulls().flatMap((pr, index): Row[] => {
-      const last = index === pulls().length - 1 && ended().length === 0;
-      const isOpen = open().has(pr.number);
-      const head: Row = { kind: "pull", key: pullKey(pr), pr, last, open: isOpen };
-      if (!isOpen) return [head];
-      const lead = last ? "   " : "│  ";
-      const files = loaded().get(versionKey(pr));
-      const note = (key: string, text: string, isLast: boolean): Row => ({
-        kind: "note",
-        key: `${head.key}:${key}`,
-        lead,
-        text,
-        last: isLast,
-      });
-      // What the closed row leaves out, a leaf each (branch names run long): its branch and the one it would merge
-      // into, its author, and that it is a draft.
-      const facts = [
-        `${pr.headRef} → ${pr.baseRef}`,
-        ...(pr.author ? [`@${pr.author}`] : []),
-        ...(pr.draft ? ["draft"] : []),
-      ];
-      const info = (more: boolean) =>
-        facts.map((text, idx) => note(`info:${idx}`, text, !more && idx === facts.length - 1));
-      if (!files || files.state === "loading") return [head, ...info(true), note("note", BUSY.readingFiles, true)];
-      if (files.state === "fetching") return [head, ...info(true), note("note", BUSY.fetchingCommits, true)];
-      if (files.state === "missing")
-        return [head, ...info(true), note("note", "Its commits couldn't be fetched. Reload commit tries again.", true)];
-      const dirs = new Set(
-        [...collapsed()].flatMap(key => (key.startsWith(`${pr.number}:`) ? [key.slice(`${pr.number}:`.length)] : [])),
-      );
-      return [
-        head,
-        ...info(files.files.length > 0),
-        ...flattenFileTree(buildFileTree(files.files), dirs).map(
-          (row): Row => ({
-            kind: "file",
-            key: `${head.key}:${row.isDir ? `dir:${row.dirPath}` : `file:${row.file?.path}`}`,
-            pr,
-            row: { ...row, prefix: lead + row.prefix },
-            loaded: files,
-            collapsed: row.isDir && dirs.has(row.dirPath),
-          }),
-        ),
-      ];
-    }),
-    // Merged or closed: a row each, muted, no files and no cursor stop.
-    ...ended().map(
-      (pr, index): Row => ({ kind: "ended", key: `ended:${pr.number}`, pr, last: index === ended().length - 1 }),
-    ),
-  ]);
+  const rows = createMemo(() =>
+    pullRows({ pulls: pulls(), ended: ended(), open: open(), loaded: loaded(), collapsed: collapsed() }),
+  );
 
   const reloadEnabled = () => !props.unavailableReason;
-  const keys = createMemo(() => [
-    ...(reloadEnabled() ? [RELOAD] : []),
-    ...rows().flatMap(row => (row.kind === "note" || row.kind === "ended" ? [] : [row.key])),
-  ]);
+  const keys = createMemo(() => pullKeys(rows(), reloadEnabled()));
   const indexes = createMemo(() => new Map(keys().map((key, index) => [key, index])));
   const indexOf = (key: string) => indexes().get(key) ?? -1;
   const cursored = (key: string) => props.detailFocused() && props.detailCursorIndex() === indexOf(key);
@@ -216,7 +123,7 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
       if (reloadEnabled() && !props.loading) void props.fetchCommitData?.(props.sha, true);
     } else if (row?.kind === "pull") setOpen(prev => toggleInSet(prev, row.pr.number));
     else if (row?.kind === "file" && row.row.isDir)
-      setCollapsed(prev => toggleInSet(prev, `${row.pr.number}:${row.row.dirPath}`));
+      setCollapsed(prev => toggleInSet(prev, folderKey(row.pr, row.row.dirPath)));
     else if (row?.kind === "file" && row.row.file)
       props.onOpenDiff?.(
         buildDiffTarget(row.pr.headSha, row.row.file.path, "range", row.loaded.files, row.loaded.mergeBase),
@@ -247,14 +154,13 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
     },
     setDetailCursorShortcut: props.setDetailCursorShortcut,
   });
-  createEffect(() => {
-    const row = current();
-    if (!props.detailFocused() || !row) props.setDetailCursorAction(null);
-    else if (row === RELOAD) props.setDetailCursorAction(reloadEnabled() && !props.loading ? "reload" : null);
-    else if (row.kind === "pull") props.setDetailCursorAction(row.open ? "collapse" : "files");
-    else if (row.kind === "file" && row.row.isDir) props.setDetailCursorAction(row.collapsed ? "expand" : "collapse");
-    else props.setDetailCursorAction(props.onOpenDiff ? "view diff" : null);
-  });
+  createEffect(() =>
+    props.setDetailCursorAction(
+      props.detailFocused()
+        ? pullAction(current(), { reload: reloadEnabled() && !props.loading, diff: !!props.onOpenDiff })
+        : null,
+    ),
+  );
 
   // The graph previews the merge of the pull request the mouse is over or the cursor is on (it or its files), whichever
   // moved last: the mouse stays over a row after a click while the keys move on. None while neither is on one (the

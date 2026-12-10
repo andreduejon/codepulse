@@ -2,12 +2,11 @@ import { type BoxRenderable, MouseButton, type Renderable, type ScrollBoxRendera
 import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, Index, onCleanup, Show } from "solid-js";
 import packageJson from "../../../package.json";
-import {
-  CACHE_INACTIVITY_MS,
-  type CacheEvictionResult,
-  type CacheRepositorySummary,
-  type CacheStorePort,
-  type ProviderCacheSummary,
+import type {
+  CacheEvictionResult,
+  CacheRepositorySummary,
+  CacheStorePort,
+  ProviderCacheSummary,
 } from "../../core/cache-store";
 import { isBasicLayout } from "../constants";
 import { useCacheStore, useSettings, useSystem } from "../context/ports";
@@ -21,16 +20,26 @@ import { repoDisplayName } from "../utils/group-repos";
 import { duplicateNameDetails } from "../utils/project-selector-rows";
 import { scrollIndexedItemIntoView } from "../utils/scroll";
 import { middleTruncateCells } from "../utils/terminal-text";
+import {
+  type CacheRow,
+  type Confirmation,
+  cacheNotice,
+  cacheRepositories,
+  cacheRows,
+  cursorAfter,
+  movedCursor,
+  selectable,
+  selectableIndexes,
+} from "./cache-screen-model";
 import { CopiedBadge } from "./copied-badge";
 import { type KeyHintItem, KeyHintList } from "./key-hint";
 import { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-art";
 import LogoBanner from "./logo-banner";
-import MessageBox, { type UIMessageKind } from "./message-box";
+import MessageBox from "./message-box";
 import MoreMarker from "./more-marker";
 
 /** The list shows at most this many rows, like the repository switcher; the rest scrolls. */
 const MAX_LIST_ROWS = 16;
-const INACTIVITY_DAYS = Math.round(CACHE_INACTIVITY_MS / (24 * 60 * 60 * 1_000));
 
 interface CacheScreenProps {
   onClose: () => void;
@@ -40,19 +49,8 @@ interface CacheScreenProps {
   currentRepo?: string;
 }
 
-type CacheRepository = CacheRepositorySummary & { bytes: number };
-type CacheRow =
-  | { kind: "header" | "spacer"; id: string; label: string }
-  | { kind: "file"; id: string; name: string; path: string }
-  | { kind: "repo"; id: string; label: string; repo: CacheRepository };
-type Confirmation =
-  | { kind: "reset"; label: string; repo: CacheRepositorySummary }
-  | { kind: "reset-all"; count: number }
-  | { kind: "evict"; label: string; repo: CacheRepositorySummary };
-
 const cleanupDate = (timestamp: number) =>
   timestamp <= Date.now() ? "Due now" : formatGraphDate(new Date(timestamp).toISOString());
-const selectable = (row: CacheRow) => row.kind === "file" || row.kind === "repo";
 const asFile = (row: CacheRow) => (row.kind === "file" ? row : undefined);
 const asRepo = (row: CacheRow) => (row.kind === "repo" ? row : undefined);
 
@@ -79,30 +77,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   const name = (repo: CacheRepositorySummary) =>
     repoDisplayName(knownRepos.find(known => known.path === repo.repoPath) ?? { path: repo.repoPath });
 
-  const repositories = createMemo(() => {
-    const repos = new Map<string, CacheRepository>();
-    for (const group of summary()?.groups ?? []) {
-      const existing = repos.get(group.repoHash);
-      if (existing) {
-        existing.snapshotCount += group.snapshotCount;
-        existing.bytes += group.payloadBytes + group.artifactBytes;
-        existing.lastAccessed = Math.max(existing.lastAccessed, group.lastAccessed);
-        existing.cleanupAt = Math.max(existing.cleanupAt, group.cleanupAt);
-      } else
-        repos.set(group.repoHash, {
-          repoHash: group.repoHash,
-          repoPath: group.repoPath,
-          snapshotCount: group.snapshotCount,
-          bytes: group.payloadBytes + group.artifactBytes,
-          lastAccessed: group.lastAccessed,
-          cleanupAt: group.cleanupAt,
-        });
-    }
-    return [...repos.values()].sort(
-      (a, b) =>
-        a.lastAccessed - b.lastAccessed || name(a).localeCompare(name(b)) || a.repoPath.localeCompare(b.repoPath),
-    );
-  });
+  const repositories = createMemo(() => cacheRepositories(summary()?.groups ?? [], name));
   /** Same-named repositories get the path part that tells them apart, like in the repository selector. */
   const nameDetails = createMemo(() =>
     duplicateNameDetails(
@@ -111,68 +86,19 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
       system.homeDirectory(),
     ),
   );
-  const rows = createMemo(() => {
-    const path = summary()?.path ?? store.path();
-    const list: CacheRow[] = [
-      { kind: "header", id: "cache-general", label: "General" },
-      { kind: "file", id: "cache-file-cache.sqlite", name: "Cache data", path },
-    ];
-    const groups = new Map<string, CacheRepository[]>();
-    for (const repo of repositories()) {
-      const group = knownRepos.find(k => k.path === repo.repoPath)?.group?.trim() || "ungrouped";
-      groups.set(group, [...(groups.get(group) ?? []), repo]);
-    }
-    for (const [group, members] of [...groups].sort(([a], [b]) =>
-      a === "ungrouped" ? 1 : b === "ungrouped" ? -1 : a.localeCompare(b),
-    )) {
-      list.push(
-        { kind: "spacer", id: `cache-spacer-${group}`, label: "" },
-        { kind: "header", id: `cache-group-${group}`, label: group },
-        ...members.map(repo => ({ kind: "repo" as const, id: `cache-row-${repo.repoHash}`, label: name(repo), repo })),
-      );
-    }
-    if (repositories().length === 0)
-      list.push({
-        kind: "header",
-        id: "cache-empty",
-        label: error() ? "Cache unavailable" : "No cached provider data",
-      });
-    return list;
-  });
-  const selectableIndexes = createMemo(() => rows().flatMap((row, i) => (selectable(row) ? [i] : [])));
+  const rows = createMemo(() =>
+    cacheRows({
+      path: summary()?.path ?? store.path(),
+      repositories: repositories(),
+      groupOf: path => knownRepos.find(known => known.path === path)?.group,
+      name,
+      unavailable: !!error(),
+    }),
+  );
   const selected = () => rows()[cursor()];
   const blocked = () => busy() || confirmation() !== null;
 
-  /** One message at a time, above the card like the repository switcher's: a confirmation, an error, or a result. */
-  const notice = (): { kind: UIMessageKind; title: string; lines: string[] } | null => {
-    const action = confirmation();
-    if (action?.kind === "reset")
-      return {
-        kind: "warning",
-        title: `Reset ${action.label}?`,
-        lines: [`Starts a new ${INACTIVITY_DAYS}-day period across all providers.`, "Nothing is deleted."],
-      };
-    if (action?.kind === "reset-all")
-      return {
-        kind: "warning",
-        title: "Reset all inactivity timers?",
-        lines: [
-          `${action.count === 1 ? "1 repository starts" : `${action.count} repositories start`} a new ${INACTIVITY_DAYS}-day period.`,
-          "Nothing is deleted.",
-        ],
-      };
-    if (action?.kind === "evict")
-      return {
-        kind: "warning",
-        title: `Evict ${action.label}?`,
-        lines: ["Deletes its cached data from every provider. Other repositories keep theirs.", action.repo.repoPath],
-      };
-    if (error()) {
-      const [title = "", ...lines] = error().split("\n");
-      return { kind: "error", title, lines };
-    }
-    return result() ? { kind: "info", title: result(), lines: [] } : null;
-  };
+  const notice = () => cacheNotice(confirmation(), error(), result());
   const showLogo = () => !isBasicLayout(dimensions());
   const cardWidth = () => Math.max(1, Math.min(LOGO_WIDTH, dimensions().width - 2));
   /** Rows the notice takes: its padding, wrapped title and lines, and the gap below it. */
@@ -193,7 +119,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
 
   const refresh = () => {
     const key = selected()?.id;
-    const position = selectableIndexes().indexOf(cursor());
+    const position = selectableIndexes(rows()).indexOf(cursor());
     try {
       setSummary(store.summary());
       setError("");
@@ -201,9 +127,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
       setSummary(null);
       setError(`Cache error\n${cause instanceof Error ? cause.message : String(cause)}`);
     }
-    const index = rows().findIndex(row => row.id === key);
-    const indexes = selectableIndexes();
-    setCursor(index >= 0 ? index : indexes[Math.max(0, Math.min(position, indexes.length - 1))]);
+    setCursor(cursorAfter(rows(), key, position));
     setHovered(null);
   };
   refresh();
@@ -224,8 +148,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   };
   const move = (delta: number) => {
     if (blocked()) return;
-    const indexes = selectableIndexes();
-    setCursor(indexes[Math.max(0, Math.min(indexes.length - 1, indexes.indexOf(cursor()) + delta))]);
+    setCursor(movedCursor(rows(), cursor(), delta));
   };
   const copySelected = () => {
     const row = selected();
@@ -306,7 +229,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
         break;
       case "g":
         event.preventDefault();
-        setCursor(event.shift ? (selectableIndexes().at(-1) ?? 1) : 1);
+        setCursor(event.shift ? (selectableIndexes(rows()).at(-1) ?? 1) : 1);
         break;
       case "return":
         event.preventDefault();

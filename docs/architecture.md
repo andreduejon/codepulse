@@ -119,6 +119,9 @@ Each service is a plain function or class in core with its ports as parameters, 
 A tab's rows (which rows it shows, their keys, where the cursor lands) are a plain module beside the tab in `src/tui`,
 tested without a screen, as `tui/providers/shared/run-tree-model.ts` is for the run tree: they name what the screen
 draws, so they stay with the front end. What they show comes from core: a run's attempts and jobs, an event's state.
+Each tree has one (under `tui/providers/`): the run tree's, `github-actions/pulls-model.ts`,
+`openshift/resources-model.ts` and `events-tree.ts`, `snyk/vulnerabilities-model.ts` and `deps-tree.ts`,
+`sonar/issues-model.ts` and `quality-gate-model.ts`, and the cache screen has `tui/components/cache-screen-model.ts`.
 
 ## Providers
 
