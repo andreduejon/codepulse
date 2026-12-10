@@ -66,17 +66,17 @@
 
 === shot 4: dashboard (80x20) ===
   ────────────────────────────────────────────────────────────────────────────
-   Provider     Branch                  Event                  Commit   Time
+   Provider     Branch           Event                         Commit   Time
   ────────────────────────────────────────────────────────────────────────────
-  ───────────────────────────────────── Today · Mon, 2 Mar ───────────────────
-   Snyk         main                    ▲ scan · 4 vulnerab…   3447db9  09:30
-   Snyk         dev                     ▲ scan · 4 vulnerab…   bf08113  09:30
-   GitHub       dev                     ● Deploy preview #7…   bf08113  09:30
-   GitHub       dev                     ● CI #814 running      bf08113  09:30
-   Sonar        dev                     ● shop queued          bf08113  09:29
-   Sonar        main                    ● shop running         917f7b3  09:29
-   Jenkins      dev                     ● dev #7 running       bf08113  09:28
-   OpenShift    dev                     ✓ shop-api #44 pass…   bf08113  09:27
+  ────────────────────────────── Today · Mon, 2 Mar ──────────────────────────
+   Snyk         main             ▲ scan · 4 vulnerabilities…   3447db9  09:30
+   Snyk         dev              ▲ scan · 4 vulnerabilities…   bf08113  09:30
+   GitHub       dev              ● Deploy preview #78 queued   bf08113  09:30
+   GitHub       dev              ● CI #814 running             bf08113  09:30
+   Sonar        dev              ● shop queued                 bf08113  09:29
+   Sonar        main             ● shop running                917f7b3  09:29
+   Jenkins      dev              ● dev #7 running              bf08113  09:28
+   OpenShift    dev              ✓ shop-api #44 passed in s…   bf08113  09:27
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar        ▾
@@ -88,21 +88,21 @@
 
 === shot 5: dashboard-closed (80x20) ===
   ────────────────────────────────────────────────────────────────────────────
-   Provider     Branch                  Event                  Commit   Time
+   Provider     Branch           Event                         Commit   Time
   ────────────────────────────────────────────────────────────────────────────
-  ───────────────────────────────────── Today · Mon, 2 Mar ───────────────────
-   Snyk         main                    ▲ scan · 4 vulnerab…   3447db9  09:30
-   Snyk         dev                     ▲ scan · 4 vulnerab…   bf08113  09:30
-   GitHub       dev                     ● Deploy preview #7…   bf08113  09:30
-   GitHub       dev                     ● CI #814 running      bf08113  09:30
-   Sonar        dev                     ● shop queued          bf08113  09:29
-   Sonar        main                    ● shop running         917f7b3  09:29
-   Jenkins      dev                     ● dev #7 running       bf08113  09:28
-   OpenShift    dev                     ✓ shop-api #44 pass…   bf08113  09:27
-   GitHub       main                    ✓ Deploy to shop-pr…   3447db9  09:01
-   Jenkins      main                    ✓ main #42 passed      3447db9  09:00
-   OpenShift    main                    ! BackOff · pod sho…   64ddc8a  09:00
-   GitHub       docs/readme             ✓ PR #122 merged ·┌────────────────────┐
+  ────────────────────────────── Today · Mon, 2 Mar ──────────────────────────
+   Snyk         main             ▲ scan · 4 vulnerabilities…   3447db9  09:30
+   Snyk         dev              ▲ scan · 4 vulnerabilities…   bf08113  09:30
+   GitHub       dev              ● Deploy preview #78 queued   bf08113  09:30
+   GitHub       dev              ● CI #814 running             bf08113  09:30
+   Sonar        dev              ● shop queued                 bf08113  09:29
+   Sonar        main             ● shop running                917f7b3  09:29
+   Jenkins      dev              ● dev #7 running              bf08113  09:28
+   OpenShift    dev              ✓ shop-api #44 passed in s…   bf08113  09:27
+   GitHub       main             ✓ Deploy to shop-prod with…   3447db9  09:01
+   Jenkins      main             ✓ main #42 passed             3447db9  09:00
+   OpenShift    main             ! BackOff · pod shop-api-7…   64ddc8a  09:00
+   GitHub       docs/readme      ✓ PR #122 merged · docs: ┌────────────────────┐
                                                           │ 02. Mar 2026 09:00 │
   │                                                       └────────────────────┘
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar        ▴

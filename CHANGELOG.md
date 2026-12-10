@@ -12,30 +12,42 @@ All notable changes to this project will be documented in this file.
   an OpenShift BuildConfig, a Sonar project or a Snyk scan of the branch. A
   Snyk scan past **Stale after** reads `out of date`.
 - **Copy run as JSON** (GitHub Actions) and **Copy build as JSON** (Jenkins):
-  the last row of an open run copies the run, its jobs or stages with their
-  steps, annotations and failed tests, and from each failed step's log where
-  it first went wrong (the first error, 10 lines before it and 20 after, as the
-  Logs dialog finds it) and its last 10 lines, ready for an issue or a coding
-  agent. GitHub's job log is cut to the step by its start and end times.
-  Jenkins's comes from the failed stage's failed step, with what it ran and
+  a row after an open run's jobs copies the run, its jobs or stages with their
+  steps, annotations and failed tests, and from each failed job's or stage's
+  log where it first went wrong (the first error, 10 lines before it and 19
+  after, as the Logs dialog finds it) and its last 10 lines, at most 40, ready
+  for an issue or a coding agent. GitHub's job log is cut to the failed step,
+  from its heading (`Run …`) to its end, and the script in that heading is
+  never taken for its error. Jenkins's comes from each failed stage's failed
+  step (or unstable one, a test report with failures), with what it ran and
   why it failed, as Jenkins's Stage View shows it, so a stage in a parallel
   branch has its own log too (Jenkins gives a step's last 10 KB). Without the
   Pipeline REST API it is the stage's part of the console. A log with no error
   gives its last 40 lines. Each log says where its lines come from, whether it
-  was truncated and what its line numbers count from (`source`, `truncated`,
-  `lineRelativeTo`), and its error is the first found in what was read
-  (`firstErrorInExcerpt`). A finished run or build lists its artifacts, a
-  failed test's evidence first (Playwright's screenshots and error context),
-  at most 50, with links behind the provider's login: a Jenkins build's
-  archived files, a GitHub run's uploaded artifacts. The log is read first
-  (`fetching log…`). One that can't be read is said so in the copy.
+  was truncated, what its line numbers count from and whether the step's lines
+  were found (`source`, `truncated`, `lineRelativeTo`, `scope`), and its error
+  is the first found in what was read (`firstErrorInExcerpt`, with its place
+  in the lines). Annotations not read are `null`, not none. A finished run or
+  build lists its artifacts, a failed test's evidence first (Playwright's
+  screenshots and error context), at most 50 of up to 500 read, with links
+  behind the provider's login: a Jenkins build's archived files, a GitHub
+  run's uploaded artifacts. The row says `fetching…` while it reads, and
+  `✗ not copied` when the copy failed. One log that can't be read is said so
+  in the copy, and a copy that outlives its repository or settings is not
+  copied at all.
 
 ### Changed
 
 - OpenShift's legends list every mark, as the other tabs' do: the Events tab
   always names failure, warning, normal and only in the cache, and the
-  resources tab always names `!` warning. Moving between commits no longer
-  changes them.
+  resources tab always names `?` unknown and `!` warning. Moving between
+  commits no longer changes them. GitHub's Actions tab names `!` warning (a
+  job's warning annotation) and Sonar's Quality tab `·` no quality gate, its
+  ratings simply `A B C D E rating`.
+- A commit with a run underway says `running` in the Last run column while
+  any of its runs or builds runs, though one queued since is newer.
+- The Dashboard's Branch column gives up room below 100 columns (a sixth of
+  the width, at least 12), so at 80 columns more of each event reads.
 - codepulse runs in terminals down to 80 columns and 20 rows, macOS Terminal's
   80×24 window among them (90 and 30 before). Below 90 columns or 30 rows the
   layout is basic: the command bar shows only its views until `b` or ▴ at the
@@ -66,8 +78,7 @@ All notable changes to this project will be documented in this file.
   changes, a repository without stashes starts no `git stash` process, and
   startup runs its Git checks side by side.
 - Less work in the background: a provider's fetch no longer wakes the Git
-  view's rows, Snyk shows the graph's cached scans in one update per twenty
-  (not one per scan) and reads nothing while it is off, Jenkins sorts the
+  view's rows, Snyk reads nothing while it is off, Jenkins sorts the
   builds it saves in one pass, and an open Dashboard sorts its events again
   every five minutes instead of every minute. The graph draws each run of one
   colour as one piece of text.
@@ -80,15 +91,28 @@ All notable changes to this project will be documented in this file.
   drawings instead of 1,024 (6 MB less on a wide graph). Snyk's graph reads
   only each cached scan's counts, not the scan (up to 4 MB each), and a
   commit's whole scan when its tab opens.
-- Ages move on at their tier's tick: a minute age each minute, an hour age
-  each hour, so an idle screen wakes less often.
+- Ages move on at their tier's tick: a minute age each minute, an age in
+  hours or days every five minutes, a date each day, so an idle screen wakes
+  less often.
 
 ### Fixed
 
-- A Snyk scan's tools (the Snyk CLI and the build it runs, Bun) no longer get
-  the other providers' tokens: every provider's token variable, as the
-  repository's settings name it, is left out of their environment. A build
-  from the repository had no business with GitHub's or Jenkins' token.
+- A Snyk scan's tools (the Snyk CLI and the build it runs, Bun, and npm or
+  pnpm asked for the registry's overrides) no longer get the other providers'
+  tokens: every provider's token variable, as the repository's settings name
+  it, is left out of their environment. A build from the repository had no
+  business with GitHub's or Jenkins' token.
+- On the Dashboard, a pass fixes only a failure of the same workflow (by its
+  id, not its name: two workflows can share one) that came before it on the
+  branch, even when the failure was read later.
+- The Details dialog shows its rows at 80×20, and its key hints fit beside
+  `↓  more`, the least needed left out. Debug fits at 80 columns.
+- An open Dashboard lets an out-of-date Snyk scan go once it is older than the
+  window, unless its commit is a branch's tip. `out of date` keeps its warning
+  colour on a muted row.
+- OpenShift builds nothing after its live session stops, and the cache finds
+  a repository opened through a link by where the link points now.
+- The cache screen cuts a long path in its middle with `…`, not `...`.
 - A link with no browser to open it (over SSH, a machine without a desktop) is
   copied instead, and the message box says so with the address. It used to do
   nothing.
@@ -112,7 +136,6 @@ All notable changes to this project will be documented in this file.
   Enabled explains itself in the Menu.
 - The guided setup's refusals name what the field asks for, and an address
   with a trailing slash is found as already listed.
-
 - The cache screen showed while the terminal was too small. The screen saying
   so now covers it, and the cache screen is back as it was once the terminal is
   larger.

@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                                                                                                                                                           ○ cancelled
+                                                                                                                                                                                ○ cancelled  ! warning
 
 
 === shot 2: issues (200x45) ===
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                                                                                                                                                           ○ cancelled
+                                                                                                                                                                                ○ cancelled  ! warning
 
 
 === shot 3: search (200x45) ===
@@ -136,14 +136,14 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                                                                                                                                                           ○ cancelled
+                                                                                                                                                                                ○ cancelled  ! warning
 
 
 === shot 4: back (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                      Actions                       Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
     │                                                                                                                                         total workflow runs                                    1
     █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            └─ ▾ CI #812  attempt 2                        51m ago ✗
     │                                                                                                                                            ├─ build                                            ✓
@@ -183,6 +183,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                       tab Jenkins · enter view in log · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                                 ○ cancelled
+                                                       tab Jenkins · enter view in log · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                      ○ cancelled  ! warning
 
 

@@ -2,7 +2,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
     │                                                                                                                                         total pull requests                                    1
     █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            └─ ▸ PR #123 feat(payments): retry failed pa…  40m ago ◀
     │
@@ -104,7 +104,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
     │                                                                                                                                         total pull requests                                    1
     █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            └─ ▸ PR #123 feat(payments): retry failed pa…  40m ago ◀
     │                                                                                                                                             ┌────────────────────────────────────────────────────┐
@@ -206,7 +206,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █─╮                         bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
+    █─╮                         bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
     │ │                                                                                                                                       total pull requests                                    2
     █ │                         e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            ├─ ▸ PR #124 release: dev into main             5m ago ◀
     │ │                                                                                                                                       └─ ▸ PR #125 release: dev into release/1.x      5m ago ◀
@@ -308,7 +308,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █─────────────────╮         bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
+    █─────────────────╮         bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
     │                 │                                                                                                                       total pull requests                                    2
     █                 │         e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            ├─ ▸ PR #124 release: dev into main             5m ago ◀
     │                 │                                                                                                                       └─ ▾ PR #125 release: dev into release/1.x      5m ago ◀
@@ -410,7 +410,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █◀──────────────╮           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
+    █◀──────────────╮           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
     │               │                                                                                                                         total pull requests                                    1
     █               │           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            └─ ▸ PR #119 feat(theme): dark mode             2h ago ◀
     │               │
@@ -512,7 +512,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
     │                                                                                                                                         total pull requests                                    1
     █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            └─ ▾ PR #127 feat(metrics): sales dashboard     3d ago ◀
     │                                                                                                                                            ├─ feature/metrics-dashboard → staging

@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                                ✓ passed  ● running  ● queued  ✗ failed
-                                                         tab Dashboard · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate                             A B C D E rating, best to worst
+                                                         tab Dashboard · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate                         · no quality gate  A B C D E rating
 
 
 === shot 2: running (200x45) ===
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                                ✓ passed  ● running  ● queued  ✗ failed
-                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                             A B C D E rating, best to worst
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                         · no quality gate  A B C D E rating
 
 
 === shot 3: queued (200x45) ===
@@ -136,7 +136,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                                ✓ passed  ● running  ● queued  ✗ failed
-                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                             A B C D E rating, best to worst
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                         · no quality gate  A B C D E rating
 
 
 === shot 4: quality-gate (200x45) ===
@@ -183,7 +183,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                                ✓ passed  ● running  ● queued  ✗ failed
-                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                             A B C D E rating, best to worst
+                                                                   tab Dashboard · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                         · no quality gate  A B C D E rating
 
 
 === shot 5: issues (200x45) ===

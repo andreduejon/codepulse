@@ -2,7 +2,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   Graph                   Commit   Description                                                                                  Status         Last run
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    █                     bf08113   dev   origin/dev   PR #124   PR #125  feat(api): export request metrics                      ●2            queued
+    █                     bf08113   dev   origin/dev   PR #124   PR #125  feat(api): export request metrics                      ●2            running
     │
     █                     e6209dd  feat(api)     Details                                              esc close                  ○1            45m ago
     │
@@ -36,7 +36,7 @@
     │ │ │ │ │
     │ │ │ █ │             52defc5  feat(sear                                                                                    ·······        ·······
                                                              ✓ passed  ● running  ● queued  ✗ failed  – skipped
-  │                                                                                                 ○ cancelled
+  │                                                                                      ○ cancelled  ! warning
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
   │                                                                    enter view log · o open · ←/→ switch tab
   │   customer-notification-service   shop                                                                                                main   86 commits
@@ -129,8 +129,8 @@
     │ │ │ █ │             a89a18f  feat(sear                                                                                   ·······         ·······
     │ │ │ │ │
     │ │ │ █ │             52defc5  feat(sear                                                                                   ·······         ·······
-
-  │                                                       ✓ passed  ● running  ✗ failed  ○ cancelled  ! warning
+                                                          ✓ passed  ● running  ✗ failed  ○ cancelled  ? unknown
+  │                                                                                                   ! warning
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
   │                                                                enter reload · ←/→ switch tab · ↑/↓ navigate
   │   customer-notification-service   shop                                                                                                main   86 commits

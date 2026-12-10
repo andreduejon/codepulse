@@ -14,7 +14,7 @@
             │  ├─ Set up job                                          ✓
 
                      ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                            ○ cancelled
+                                                 ○ cancelled  ! warning
 
   │      ↓  more               enter view log · o open · ←/→ switch tab
   │
@@ -40,7 +40,7 @@
             │  ├─ Upload coverage                                     –
 
                      ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                            ○ cancelled
+                                                 ○ cancelled  ! warning
 
   │      ↓  more               enter view log · o open · ←/→ switch tab
   │

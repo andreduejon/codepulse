@@ -2,7 +2,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
     │                                                                                                                                         total workflow runs                                    2
     █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            ├─ ▸ Deploy preview #78                       just now ●
     │                                                                                                                                         └─ ▸ CI #814                                  just now ●
@@ -42,14 +42,14 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                                     tab Jenkins · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                                                 ○ cancelled
+                                                                     tab Jenkins · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                                      ○ cancelled  ! warning
 
 
 === shot 2: back (200x45) ===
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █─╮                         bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
+    █─╮                         bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
     │ │                                                                                                                                       total pull requests                                    2
     █ │                         e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            ├─ ▸ PR #124 release: dev into main             5m ago ◀
     │ │                                                                                                                                       └─ ▸ PR #125 release: dev into release/1.x      5m ago ◀
@@ -96,7 +96,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
   Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
-    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            queued             Reload commit
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
     │                                                                                                                                         total workflow runs                                    2
     █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            ├─ ▸ Deploy preview #78                       just now ●
     │                                                                                                                                         └─ ▾ CI #814                                  just now ●
@@ -136,6 +136,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                          tab Jenkins · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                                 ○ cancelled
+                                                          tab Jenkins · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                      ○ cancelled  ! warning
 
 
