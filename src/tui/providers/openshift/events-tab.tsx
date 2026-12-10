@@ -13,12 +13,13 @@ import {
   resourceOfWarning,
   warningTarget,
 } from "../../../core/openshift/warnings";
-import { createRememberedSignal } from "../../components/detail-memory";
 import { useHoverTip } from "../../components/hover-tip";
+import { ScrollingLabel } from "../../components/scrolling-label";
+import { createRememberedSignal } from "../../hooks/detail-memory";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
-import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "../shared/detail-rows";
+import { ProviderActionRow, ProviderSummaryRow, useDetailRowMouse } from "../shared/detail-rows";
 import { type DetailTabNavProps, toggleInSet, useDetailTree } from "../shared/detail-tree";
 import { useOpenRowShortcut } from "../shared/open-row";
 import { openShiftConsoleUrl } from "./console";

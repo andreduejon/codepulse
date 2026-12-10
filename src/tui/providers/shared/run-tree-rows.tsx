@@ -8,15 +8,17 @@ import {
   type ProviderTreeRun,
 } from "../../../core/ci/run-tree";
 import { categorize } from "../../../core/status";
+import { CopiedBadge, NotCopiedBadge } from "../../components/copied-badge";
+import { type CancelledWord, runStatusWord } from "../../components/detail-legend";
 import { useHoverTip } from "../../components/hover-tip";
+import { ScrollingLabel } from "../../components/scrolling-label";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
+import { statusColor } from "../../utils/status-color";
 import { statusIcon } from "../../utils/status-icon";
-import { type CancelledWord, runStatusWord } from "./detail-legend";
-import { CopiedBadge, NotCopiedBadge, ScrollingLabel, type useDetailRowMouse } from "./detail-rows";
+import type { useDetailRowMouse } from "./detail-rows";
 import { rowKey } from "./run-tree-model";
-import { statusColor } from "./status";
 
 const STATUS_COL_WIDTH = 2;
 

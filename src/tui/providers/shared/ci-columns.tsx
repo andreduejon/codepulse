@@ -14,17 +14,11 @@ import { useHoverTip } from "../../components/hover-tip";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import { useT } from "../../hooks/use-t";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
+import { statusColor } from "../../utils/status-color";
 import { cachedWidths, chipColumnWidths, ciBadgeCounts } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
-import { statusColor } from "./status";
-import {
-  type ChipWords,
-  hasStatusCounts,
-  providerTextColor,
-  StatusChips,
-  statusCountChips,
-  twoColumnHeaders,
-} from "./status-chips";
+import { type ChipWords, hasStatusCounts } from "../status-counts";
+import { providerTextColor, StatusChips, statusCountChips, twoColumnHeaders } from "./status-chips";
 
 /**
  * What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's

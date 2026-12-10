@@ -1,7 +1,7 @@
 import { SONAR_ID } from "../../../core/sonar/id";
 import type { SonarService } from "../../../core/sonar/service";
 import type { SonarCommitData } from "../../../core/sonar/types";
-import { scopedMemory } from "../../components/detail-memory";
+import { scopedMemory } from "../../hooks/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { SonarIssuesTab } from "./issues-tab";
 import { SONAR_GATE_LEGEND, SONAR_ISSUES_LEGEND } from "./legend";

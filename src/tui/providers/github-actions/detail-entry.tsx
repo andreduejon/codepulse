@@ -7,10 +7,10 @@ import type {
   GitHubPullRequest,
   GitHubWorkflowRun,
 } from "../../../core/github/types";
-import { scopedMemory } from "../../components/detail-memory";
 import { useGit } from "../../context/ports";
 import { useAppState } from "../../context/state";
 import { targetRowIndex } from "../../graph/merge-preview";
+import { scopedMemory } from "../../hooks/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { ActionsDetailTab } from "./detail-tab";
 import { ACTIONS_TAB_LEGEND, PULLS_LEGEND } from "./legend";

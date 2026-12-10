@@ -1,9 +1,9 @@
 /** OpenShift's marks, explained below its detail tab and beside its events on the Dashboard. */
 import type { StatusCategory } from "../../../core/status";
+import type { LegendItem } from "../../components/detail-legend";
 import type { Theme } from "../../context/theme";
+import { statusColor } from "../../utils/status-color";
 import { statusIcon } from "../../utils/status-icon";
-import type { LegendItem } from "../shared/detail-legend";
-import { statusColor } from "../shared/status";
 import type { EventsRow } from "./events-tree";
 
 /** The row marks, explained below the tree (the namespace badges in the graph carry none), in the CI tabs' words. */

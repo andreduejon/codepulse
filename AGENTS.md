@@ -65,7 +65,9 @@
 | `src/tui` | the terminal front end: Solid and OpenTUI | core, tui |
 | root: `src/*.ts`, `src/cli` | `main.tsx`, `ports.ts`: builds the adapters and hands them to the front end | everything |
 
-`src/layers.test.ts` checks every import against this table, and the linter refuses the same by folder name. What core
+`src/layers.test.ts` checks every import against this table, and the linter refuses the same by folder name. Inside `src/tui` the
+folders keep an order too (helpers, graph, context, hooks, the providers' common files, components, providers/shared, a
+provider, app): a module imports what runs only from its own level or a lower one. What core
 needs from outside (Git, requests, the app's state, the time) comes in through its ports, so it runs in a plain test;
 a Solid hook in `src/tui` adapts a core service (`core/git/data-service.ts` and `tui/hooks/use-data-loader.ts`). New
 logic that doesn't draw goes in `src/core`. A tab's rows (which rows, their keys, where the cursor lands) are a plain

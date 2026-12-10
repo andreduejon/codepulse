@@ -7,8 +7,8 @@ import {
   snykUpgrade,
 } from "../../../core/snyk/parser";
 import type { SnykSeverity } from "../../../core/snyk/types";
+import type { LegendItem } from "../../components/detail-legend";
 import type { Theme } from "../../context/theme";
-import type { LegendItem } from "../shared/detail-legend";
 
 export type Section = {
   key: string;

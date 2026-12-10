@@ -1,9 +1,9 @@
 import type { Accessor } from "solid-js";
 import { createMemo } from "solid-js";
 import type { FileChange } from "../../core/git/types";
-import { createRememberedSignal, type DetailMemory } from "../components/detail-memory";
 import type { FileTreeNode, FileTreeRow } from "../utils/file-tree";
 import { buildFileTree, flattenFileTree } from "../utils/file-tree";
+import { createRememberedSignal, type DetailMemory } from "./detail-memory";
 
 interface UseFileTreeResult {
   /** The built file tree (memoized). */

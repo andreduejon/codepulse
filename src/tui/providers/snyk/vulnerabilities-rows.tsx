@@ -1,11 +1,11 @@
 import type { MouseEvent, Renderable } from "@opentui/core";
 import { For, Show } from "solid-js";
 import { isMatureExploit, type SnykVulnerabilityEntry } from "../../../core/snyk/parser";
+import { CopiedBadge } from "../../components/copied-badge";
 import { useCutTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { severityColor } from "../../utils/severity";
 import { wrapWords } from "../../utils/wrap-words";
-import { CopiedBadge } from "../shared/detail-rows";
 import { highlightMatch } from "./filter";
 import type { SnykRows } from "./tab-shared";
 import {

@@ -23,8 +23,8 @@ import {
 import { type MergePreview, type MergePreviewSpan, mergePreviewSpan as spanOf } from "../graph/merge-preview";
 import { MAX_GRAPH_COLUMNS } from "../graph/viewport";
 import type { MenuTab } from "../hooks/menu-items-types";
-import { createProviderRegistry } from "../providers/provider";
 import { defaultPorts } from "./ports";
+import { createProviderRegistry } from "./provider-registry";
 
 export type {
   DetailActions,

@@ -1,7 +1,7 @@
 import type { Renderable } from "@opentui/core";
 import { type Accessor, createEffect, createSignal, on, onCleanup, untrack } from "solid-js";
-import type { DetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
+import type { DetailMemory } from "../../hooks/detail-memory";
 import type { RowShortcut } from "./open-row";
 
 export interface DetailTabNavProps {

@@ -5,17 +5,11 @@ import type { GraphBadge } from "../../../core/provider-model";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH } from "../../constants";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
+import { statusColor } from "../../utils/status-color";
 import { cachedWidths, FIRST_COLUMN_PADDING } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
-import { statusColor } from "../shared/status";
-import {
-  chipsWidth,
-  type StatusChip,
-  StatusChips,
-  statusCountChips,
-  statusCountTexts,
-  twoColumnHeaders,
-} from "../shared/status-chips";
+import { type StatusChip, StatusChips, statusCountChips, twoColumnHeaders } from "../shared/status-chips";
+import { chipsWidth, statusCountTexts } from "../status-counts";
 
 /** Status colors are semantic tokens, not provider accent (OpenShift brand is red). */
 export function openShiftStatusColor(t: Theme, status: OpenShiftStatus): string {

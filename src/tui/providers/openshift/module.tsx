@@ -5,8 +5,8 @@ import { isOpenShiftWarningEvent, openShiftEvents } from "../../../core/openshif
 import { OPENSHIFT_EVENTS_TAB } from "../../../core/openshift/id";
 import type { OpenShiftResource } from "../../../core/openshift/types";
 import type { TabNotice } from "../../app/app-tab-notice";
+import { runMark } from "../../components/detail-legend";
 import { providerModule } from "../module";
-import { runMark } from "../shared/detail-legend";
 import { type OpenShiftDetailSource, openshiftDetail, openshiftEventsDetail } from "./detail-entry";
 import { OPENSHIFT_GRAPH_COLUMNS } from "./graph-columns";
 import { OPENSHIFT_HELP } from "./help";

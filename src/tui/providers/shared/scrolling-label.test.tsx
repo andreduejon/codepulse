@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { createSignal } from "solid-js";
 import { testRender } from "../../../testing/render";
 import { HoverTipHost } from "../../components/hover-tip";
+import { ScrollingLabel } from "../../components/scrolling-label";
 import { createThemeState, ThemeContext } from "../../context/theme";
-import { ScrollingLabel } from "./detail-rows";
 
 const LONG = "deploy-payments-api-to-the-staging-cluster-and-wait";
 

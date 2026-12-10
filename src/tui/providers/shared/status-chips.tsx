@@ -7,7 +7,8 @@ import type { Theme } from "../../context/theme";
 import { useOpensHint } from "../../hooks/use-opens-hint";
 import { useT } from "../../hooks/use-t";
 import { hoverFill } from "../../utils/hover-fill";
-import { statusColor } from "./status";
+import { statusColor } from "../../utils/status-color";
+import { type ChipKind, type ChipWords, chipsWidth, countEntries, countText } from "../status-counts";
 
 /** One coloured count block in a provider graph column, rendered as ` text `. */
 export interface StatusChip {
@@ -28,32 +29,7 @@ export interface StatusChip {
 /** How much each status count matters: a failure most, a pass least. */
 const KIND_WEIGHT: Readonly<Record<ChipKind, number>> = { fail: 4, running: 3, neutral: 2, pass: 1 };
 
-export type ChipKind = "fail" | "running" | "neutral" | "pass";
-
-/** What each status count means, in words, as the provider's legend names it (`failed`, or `failing` for resources). */
-export type ChipWords = Readonly<Record<ChipKind, string>>;
-
-/** Non-zero counts in display order: fail, running, neutral (cancelled, skipped, unknown), pass. */
-function countEntries(counts: GraphStatusCounts | undefined): { kind: ChipKind; count: number }[] {
-  if (!counts) return [];
-  return [
-    { kind: "fail" as const, count: counts.failCount },
-    { kind: "running" as const, count: counts.runningCount },
-    { kind: "neutral" as const, count: counts.unknownCount },
-    { kind: "pass" as const, count: counts.passCount },
-  ].filter(entry => entry.count > 0);
-}
-
-/** Whether any status is counted: chips to draw, not the placeholder. */
-export function hasStatusCounts(counts: GraphStatusCounts | undefined): boolean {
-  return countEntries(counts).length > 0;
-}
-
 /** Status-count chips for CI runs and runtime resources, in the shared status colours, each saying what it counts. */
-/** Each count's mark before it, as the trees mark a run (`✗2`): what it counts shows without its colour too. */
-const KIND_MARK: Readonly<Record<ChipKind, string>> = { fail: "✗", running: "●", neutral: "○", pass: "✓" };
-const countText = (kind: ChipKind, count: number) => `${KIND_MARK[kind]}${count}`;
-
 export function statusCountChips(theme: Theme, counts: GraphStatusCounts | undefined, words: ChipWords): StatusChip[] {
   return countEntries(counts).map(({ kind, count }) => ({
     text: countText(kind, count),
@@ -69,20 +45,6 @@ const tabOf = (opens: (() => string | undefined) | undefined) => {
   const tab = opens?.();
   return tab ? { tab } : undefined;
 };
-
-/** Columns the chips take: ` text ` each, one column between chips. */
-export function chipsWidth(texts: readonly string[]): number {
-  return texts.reduce((sum, text) => sum + text.length + 2, 0) + Math.max(0, texts.length - 1);
-}
-
-/** The texts of the chips `statusCountChips` would draw for these counts (theme-independent), for a column's width. */
-export const statusCountTexts = (counts: GraphStatusCounts | undefined): string[] =>
-  countEntries(counts).map(entry => countText(entry.kind, entry.count));
-
-/** Width of the chips `statusCountChips` would draw for these counts (theme-independent). */
-export function statusCountChipsWidth(counts: GraphStatusCounts | undefined): number {
-  return chipsWidth(statusCountTexts(counts));
-}
 
 /**
  * A provider graph column of count chips. Dimmed rows (search, path, ancestry) mute the chips like the Git columns. On

@@ -7,9 +7,9 @@ import { makeNavRef } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
 import { rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
 import { eventually, pause, settle, waitFor, waitForFrame } from "../../../testing/wait";
-import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { createDetailMemory, type DetailMemory } from "../../hooks/detail-memory";
 import * as clipboard from "../../hooks/use-clipboard";
 import { ProviderRunTree, type ProviderRunTreeProps } from "./provider-run-tree";
 

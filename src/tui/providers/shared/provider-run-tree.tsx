@@ -9,12 +9,13 @@ import {
 } from "../../../core/ci/run-tree";
 import type { DebugEventSource } from "../../../core/debug-events";
 import { categorize } from "../../../core/status";
-import { createRememberedSignal } from "../../components/detail-memory";
+import type { CancelledWord } from "../../components/detail-legend";
+import { ScrollingLabel } from "../../components/scrolling-label";
+import { createRememberedSignal } from "../../hooks/detail-memory";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatRelativeDate } from "../../utils/date";
-import type { CancelledWord } from "./detail-legend";
-import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "./detail-rows";
+import { ProviderActionRow, ProviderSummaryRow, useDetailRowMouse } from "./detail-rows";
 import { type DetailTabNavProps, toggleInSet, useDetailTree } from "./detail-tree";
 import { useOpenRowShortcut } from "./open-row";
 import {

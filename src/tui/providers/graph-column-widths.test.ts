@@ -6,7 +6,7 @@ import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH } from "../constants";
 import { GIT_WIDTHS } from "./graph-column-widths";
 import { OPENSHIFT_GRAPH_COLUMNS } from "./openshift/graph-columns";
 import { CI_GRAPH_COLUMNS } from "./shared/ci-columns";
-import { chipsWidth, statusCountChipsWidth } from "./shared/status-chips";
+import { chipsWidth, statusCountChipsWidth } from "./status-counts";
 
 const badge = (overrides: Partial<GraphBadge>): GraphBadge => ({
   sha: "a",

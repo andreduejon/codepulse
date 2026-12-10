@@ -5,9 +5,10 @@
  */
 import { type KeyEvent, MouseButton, type Renderable } from "@opentui/core";
 import { createEffect, createSignal, type JSX, onCleanup, Show } from "solid-js";
+import { CopiedBadge } from "../../components/copied-badge";
 import type { DetailNavRef } from "../../components/detail-types";
 import { useT } from "../../hooks/use-t";
-import { CopiedBadge, useDetailRowMouse } from "./detail-rows";
+import { useDetailRowMouse } from "./detail-rows";
 
 /** What the controls read from their tab. */
 export interface TabControlsProps {

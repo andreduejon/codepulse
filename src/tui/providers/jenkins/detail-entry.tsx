@@ -6,7 +6,7 @@ import type {
   JenkinsJobFetchResult,
   JenkinsRun,
 } from "../../../core/jenkins/types";
-import { scopedMemory } from "../../components/detail-memory";
+import { scopedMemory } from "../../hooks/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { JenkinsDetailTab } from "./detail-tab";
 import { JENKINS_LEGEND } from "./legend";

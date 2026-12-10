@@ -2,10 +2,10 @@ import { MouseButton, type Renderable } from "@opentui/core";
 import { createSignal, For, Show } from "solid-js";
 import type { Commit } from "../../core/git/types";
 import { useT } from "../hooks/use-t";
-import { ScrollingLabel } from "../providers/shared/detail-rows";
 import type { FileTreeRow } from "../utils/file-tree";
 import { ENTRY_PADDING_LEFT } from "./detail-types";
 import { FileTreeEntry } from "./file-tree-entry";
+import { ScrollingLabel } from "./scrolling-label";
 import { TotalLinesChangedRow } from "./total-lines-changed-row";
 
 /** Pre-computed display data for a single file row inside a stash. */

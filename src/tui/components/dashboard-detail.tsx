@@ -10,10 +10,10 @@ import type { DetailTab } from "../context/state";
 import { markLegend } from "../dashboard/legend";
 import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
-import type { LegendItem } from "../providers/shared/detail-legend";
 import { formatDateTime } from "../utils/date";
 import { sameList } from "../utils/same-list";
 import { DashboardEventText } from "./dashboard-event-text";
+import type { LegendItem } from "./detail-legend";
 import { DetailNoticeAndLegend } from "./detail-panel";
 
 /** How many commits the panel keeps once read. */

@@ -22,10 +22,11 @@ import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
+import { statusColor } from "../../utils/status-color";
 import { cachedWidths } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
-import { statusColor } from "../shared/status";
-import { chipsWidth, providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
+import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
+import { chipsWidth } from "../status-counts";
 import { ratingColor } from "./colors";
 
 /** Each badge's letter: the software quality, or the hotspots, it counts. Its tooltip names it in words. */

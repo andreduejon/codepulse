@@ -1,8 +1,8 @@
 /** Sonar's marks, explained below its detail tabs and beside its events on the Dashboard. */
 import { SONAR_SEVERITIES, type SonarRating } from "../../../core/sonar/types";
+import type { LegendItem } from "../../components/detail-legend";
+import { statusColor } from "../../utils/status-color";
 import { statusIcon } from "../../utils/status-icon";
-import type { LegendItem } from "../shared/detail-legend";
-import { statusColor } from "../shared/status";
 import { ratingColor, sonarSeverityColor } from "./colors";
 
 const mark = (category: "pass" | "fail" | "running" | "queued", word: string): LegendItem => [

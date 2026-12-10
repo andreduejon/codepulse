@@ -5,9 +5,9 @@
 import type { Renderable } from "@opentui/core";
 import type { JSX } from "solid-js";
 import { For, Show } from "solid-js";
+import { ScrollingLabel } from "../../components/scrolling-label";
 import { useT } from "../../hooks/use-t";
 import { wrapWords } from "../../utils/wrap-words";
-import { ScrollingLabel } from "../shared/detail-rows";
 import type { TabRows } from "../shared/tab-controls";
 import { type TreeRow, treeMarker } from "./tree";
 

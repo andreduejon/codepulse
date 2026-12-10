@@ -1,5 +1,5 @@
-import type { StatusCategory } from "../../../core/status";
-import type { Theme } from "../../context/theme";
+import type { StatusCategory } from "../../core/status";
+import type { Theme } from "../context/theme";
 
 export function statusColor(t: Theme, category: StatusCategory): string {
   switch (category) {

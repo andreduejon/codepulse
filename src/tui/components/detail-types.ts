@@ -1,9 +1,9 @@
 import type { KeyEvent, Renderable } from "@opentui/core";
 import type { Commit, CommitDetail, DiffTarget, GraphRow } from "../../core/git/types";
 import { DETAIL_PANEL_WIDTH_FRACTION } from "../constants";
+import type { DetailMemory } from "../hooks/detail-memory";
 import type { ProviderDetails } from "../providers/detail-entries";
 import type { FileTreeRow } from "../utils/file-tree";
-import type { DetailMemory } from "./detail-memory";
 
 /** Mutable ref populated by a detail view for app.tsx to call */
 export interface DetailNavRef {
@@ -118,17 +118,5 @@ export function createDetailNavRef(): DetailNavRef {
     pendingJumpDirection: null,
     scrollToFile: () => {},
     itemRefs: [],
-  };
-}
-
-/** Compute column widths for file change stats (total determines column width). */
-export function computeFileWidths(files: readonly { additions: number; deletions: number }[]) {
-  const totalAdd = files.reduce((sum, f) => sum + f.additions, 0);
-  const totalDel = files.reduce((sum, f) => sum + f.deletions, 0);
-  return {
-    totalAdd,
-    totalDel,
-    addColWidth: `+${totalAdd}`.length,
-    delColWidth: `-${totalDel}`.length,
   };
 }

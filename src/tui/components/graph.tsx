@@ -38,13 +38,13 @@ import { useT } from "../hooks/use-t";
 import { GIT_WIDTHS, type GraphColumnWidths } from "../providers/graph-column-widths";
 import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
 import type { ColumnOpens, ProviderGraphColumns, RefOpens } from "../providers/module";
-import { ScrollingLabel } from "../providers/shared/detail-rows";
 import { formatDateTime, formatRelativeDate } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { GraphRowBadges } from "./graph-row-badges";
 import { graphCharsToContent } from "./graph-text";
 import { useHoverTip } from "./hover-tip";
+import { ScrollingLabel } from "./scrolling-label";
 
 /** Shared graph dimension computations used by ColumnHeader and GraphLine. */
 function useGraphDimensions(maxGraphColumns: () => number, laneLimit: () => number) {

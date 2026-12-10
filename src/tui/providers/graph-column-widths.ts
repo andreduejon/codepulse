@@ -1,6 +1,6 @@
 import type { GraphBadge, GraphStatusCounts } from "../../core/provider-model";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH } from "../constants";
-import { statusCountChipsWidth } from "./shared/status-chips";
+import { statusCountChipsWidth } from "./status-counts";
 
 /** Right padding inside the first (Author-position) column, before the second column. */
 export const FIRST_COLUMN_PADDING = 2;

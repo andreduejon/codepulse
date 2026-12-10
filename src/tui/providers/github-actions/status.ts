@@ -8,8 +8,8 @@
  */
 
 export { categorize, type StatusCategory } from "../../../core/status";
+export { statusColor } from "../../utils/status-color";
 export { statusIcon } from "../../utils/status-icon";
-export { statusColor } from "../shared/status";
 
 // ── Status category ───────────────────────────────────────────────────────
 

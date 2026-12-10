@@ -1,9 +1,9 @@
 /** GitHub Actions's marks, explained below its detail tabs and beside its events on the Dashboard. */
 import type { GitHubPullRequest } from "../../../core/github/types";
+import { type LegendItem, runLegend } from "../../components/detail-legend";
 import type { Theme } from "../../context/theme";
+import { statusColor } from "../../utils/status-color";
 import { statusIcon } from "../../utils/status-icon";
-import { type LegendItem, runLegend } from "../shared/detail-legend";
-import { statusColor } from "../shared/status";
 
 export const GITHUB_LEGEND: LegendItem[] = runLegend("cancelled");
 

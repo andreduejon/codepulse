@@ -6,9 +6,9 @@ import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/opens
 import { type OpenShiftWarning, warningTarget } from "../../../core/openshift/warnings";
 import { testRender } from "../../../testing/render";
 import { settle } from "../../../testing/wait";
-import { createDetailMemory } from "../../components/detail-memory";
 import type { DetailNavRef } from "../../components/detail-types";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { createDetailMemory } from "../../hooks/detail-memory";
 import type { OpenShiftDetailSource } from "./detail-entry";
 import { openshiftEventsDetail } from "./detail-entry";
 import { OpenShiftEventsTab } from "./events-tab";

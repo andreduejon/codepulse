@@ -18,7 +18,7 @@ import {
   RS,
   resolveRenamePath,
 } from "../src/core/git/log";
-import { computeFileWidths } from "../src/tui/components/detail-types";
+import { computeFileWidths } from "../src/tui/utils/file-tree";
 
 /** Assert a value is not null/undefined and narrow its type. */
 function assertNotNull<T>(value: T, label = "value"): asserts value is NonNullable<T> {

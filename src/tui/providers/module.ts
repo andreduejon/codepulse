@@ -13,6 +13,7 @@ import type { Requirement } from "../../core/requirements";
 import { type SettingsSection, tokenVariableOf } from "../../core/settings/provider-section";
 import type { TabNotice } from "../app/app-tab-notice";
 import type { RepoSettings } from "../app/repo-settings";
+import type { EventMark, LegendItem } from "../components/detail-legend";
 import type { HoverTipContent } from "../components/hover-tip";
 import type { AppActions, AppState } from "../context/state";
 import type { Theme } from "../context/theme";
@@ -21,7 +22,6 @@ import type { SettingItem } from "../hooks/menu-items-types";
 import type { HelpRow } from "../keybinds";
 import type { GraphColumnWidths } from "./graph-column-widths";
 import type { DetailEntry } from "./shared/detail-entry";
-import type { EventMark, LegendItem } from "./shared/detail-legend";
 import type { JobLogTarget } from "./shared/job-log-dialog";
 import type { TokenChecks } from "./shared/menu-rows";
 

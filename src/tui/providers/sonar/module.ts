@@ -3,8 +3,8 @@
 import { sonarProvider } from "../../../core/sonar/definition";
 import { sonarEvents } from "../../../core/sonar/events";
 import { SONAR_ISSUES_TAB } from "../../../core/sonar/id";
+import { runMark } from "../../components/detail-legend";
 import { providerModule } from "../module";
-import { runMark } from "../shared/detail-legend";
 import { type SonarDetailSource, sonarIssuesDetail, sonarQualityGateDetail } from "./detail-entry";
 import { sonarGraphColumns } from "./graph-columns";
 import { SONAR_HELP } from "./help";

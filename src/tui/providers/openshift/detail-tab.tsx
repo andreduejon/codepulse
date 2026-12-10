@@ -4,10 +4,11 @@ import type { OpenShiftCommitData, OpenShiftResource, OpenShiftStatus } from "..
 import { isWarnedNow, type OpenShiftWarning } from "../../../core/openshift/warnings";
 import type { StatusCategory } from "../../../core/status";
 import { useHoverTip } from "../../components/hover-tip";
+import { ScrollingLabel } from "../../components/scrolling-label";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { statusIcon } from "../../utils/status-icon";
-import { ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "../shared/detail-rows";
+import { ProviderActionRow, ProviderSummaryRow, useDetailRowMouse } from "../shared/detail-rows";
 import { type DetailTabNavProps, toggleInSet, useDetailTree } from "../shared/detail-tree";
 import { useOpenRowShortcut } from "../shared/open-row";
 import { openShiftConsoleUrl } from "./console";

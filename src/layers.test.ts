@@ -7,7 +7,7 @@
  * - the root (src/*.ts, src/cli): anything. It builds the adapters and hands them to the front end.
  * The linter refuses the same imports by folder name as they are written; this catches every other way across.
  * And no module imports itself again through others, a type aside: in a cycle one module runs before what it imports
- * is defined, and a value read as it loads is undefined.
+ * is defined, and a value read as it loads is undefined. Inside the front end its folders keep an order (below).
  */
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -148,4 +148,48 @@ test("no module imports itself again through others", () => {
   for (const file of files) if (!order.has(file)) visit(file);
   expect(graph.size).toBeGreaterThan(100);
   expect(cycles).toEqual([]);
+});
+
+/**
+ * The front end's own order, lowest first: a module imports what runs only from its own level or a lower one (a type
+ * from anywhere). The plain helpers come first and the app last; each provider's terminal module sits above what the
+ * providers share, which sits above the screens and parts every view uses.
+ */
+const TUI_ORDER: readonly { level: string; holds: (path: readonly string[]) => boolean }[] = [
+  {
+    level: "helpers (utils, keyboard, settings, debug, the folder's own files)",
+    holds: path => path.length === 1 || ["utils", "keyboard", "settings", "debug"].includes(path[0]),
+  },
+  { level: "graph", holds: path => path[0] === "graph" },
+  { level: "context", holds: path => path[0] === "context" },
+  { level: "hooks", holds: path => path[0] === "hooks" },
+  { level: "providers' common files (providers/*.ts)", holds: path => path[0] === "providers" && path.length === 2 },
+  { level: "components and dashboard", holds: path => path[0] === "components" || path[0] === "dashboard" },
+  { level: "providers/shared", holds: path => path[0] === "providers" && path[1] === "shared" },
+  { level: "a provider (providers/<id>)", holds: path => path[0] === "providers" },
+  { level: "app", holds: path => path[0] === "app" },
+];
+
+const tuiLevel = (file: string): number => {
+  const path = relative(join(src, "tui"), file).split(/[\\/]/);
+  const level = TUI_ORDER.findIndex(entry => entry.holds(path));
+  if (level < 0) throw new Error(`${relative(src, file)} is in no level of the front end's order`);
+  return level;
+};
+
+test("the front end imports what runs only from its own level or below", () => {
+  const upward: string[] = [];
+  const tui = join(src, "tui");
+  for (const file of modules(tui)) {
+    const from = tuiLevel(file);
+    for (const target of runtimeImports(file)) {
+      if (relative(tui, target).startsWith("..")) continue;
+      const to = tuiLevel(target);
+      if (to > from)
+        upward.push(
+          `${relative(src, file)} (${TUI_ORDER[from].level}) → ${relative(src, target)} (${TUI_ORDER[to].level})`,
+        );
+    }
+  }
+  expect(upward).toEqual([]);
 });

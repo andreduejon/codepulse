@@ -1,6 +1,6 @@
 import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
-import { scopedMemory } from "../../components/detail-memory";
+import { scopedMemory } from "../../hooks/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { OpenShiftDetailTab } from "./detail-tab";
 import { OpenShiftEventsTab } from "./events-tab";

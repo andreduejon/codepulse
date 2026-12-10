@@ -67,6 +67,20 @@ src/
 tests/         tests across the layers, and their helpers (the fetch lifecycle contract)
 ```
 
+Inside the front end the folders keep an order, lowest first. A module imports what runs from its own level or a
+lower one. A type it may take from anywhere. The layers test checks it.
+
+1. Helpers: `utils/`, `keyboard/`, `settings/`, `debug/` and the files at the top of `tui/`
+2. `graph/`: the graph's rows, lines and viewport
+3. `context/`: the app's state, theme, ports and provider registry
+4. `hooks/`
+5. What the providers have in common: the files at the top of `providers/` (the module contract, colours, graph
+   column widths, status counts)
+6. `components/` and `dashboard/`: the screens and parts every view uses
+7. `providers/shared/`: what several providers' tabs use (the run tree, the detail rows, the status chips)
+8. Each provider's terminal module, `providers/<provider>/`
+9. `app/`: the root, its controllers and the provider host
+
 ## Ports
 
 `AppPorts` (`core/app-ports.ts`) is every port the app runs on. `src/ports.ts` builds the terminal app's, `startupProps`
@@ -153,7 +167,8 @@ The layers test checks imports. What the code reaches while it runs, without an 
 - **The runtime.** Core uses the clock and timers every JavaScript runtime has: the fetch lifecycle and the commit
   details take timers as a port, Snyk's scan queue and `core/abort.ts` use the global ones. The terminal front end
   imports no runtime module: it uses Bun only for text width (`tui/utils/terminal-text.ts`) and reads the platform
-  only to compare repository paths (`tui/utils/group-repos.ts`, over `core/paths.ts`).
+  only to compare repository paths (`tui/utils/group-repos.ts`, over `core/paths.ts`). The layers test refuses `Bun`
+  and `process` anywhere else in the front end.
 - **Strings that must agree.** A provider's id (`core/<provider>/id.ts`) names its view, its cache rows and its events'
   source; its settings key is its section in the settings file and its `:hide` name. Each comes from its definition.
 - **Known messages.** A message shows as it is, without a fallback, when it is one a `banners()` group made

@@ -9,12 +9,12 @@ import { hasSeveralProjects, latestAnalyses, sonarRunName } from "../../../core/
 import type { SonarService } from "../../../core/sonar/service";
 import type { SonarAnalysis, SonarCommitData } from "../../../core/sonar/types";
 import { sonarIssuePage } from "../../../core/sonar/values";
-import { createRememberedSignal } from "../../components/detail-memory";
+import { CopiedBadge } from "../../components/copied-badge";
+import { createRememberedSignal } from "../../hooks/detail-memory";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatRelativeDate } from "../../utils/date";
-import { CopiedBadge } from "../shared/detail-rows";
 import { type DetailTabNavProps, toggleInSet, useCommitReload, useDetailTree } from "../shared/detail-tree";
 import { useOpenRowShortcut } from "../shared/open-row";
 import { TabControlRow, TabFilterRow, useTabFilter, useTabRows } from "../shared/tab-controls";

@@ -4,9 +4,9 @@
  */
 
 import type { JSX } from "solid-js";
+import type { LegendItem } from "../components/detail-legend";
 import type { AnyProviderModule } from "./module";
 import type { DetailEntryContext, ProviderDetailSource } from "./shared/detail-entry";
-import type { LegendItem } from "./shared/detail-legend";
 
 export interface ProviderDetails {
   /** Every provider tab, in the providers' order. */

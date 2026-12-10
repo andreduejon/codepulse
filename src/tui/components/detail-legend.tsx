@@ -1,9 +1,9 @@
 import { For, Show } from "solid-js";
-import type { StatusCategory } from "../../../core/status";
-import type { Theme } from "../../context/theme";
-import { useT } from "../../hooks/use-t";
-import { statusIcon } from "../../utils/status-icon";
-import { statusColor } from "./status";
+import type { StatusCategory } from "../../core/status";
+import type { Theme } from "../context/theme";
+import { useT } from "../hooks/use-t";
+import { statusColor } from "../utils/status-color";
+import { statusIcon } from "../utils/status-icon";
 
 /** One legend entry: its markers, each in its own colour, then a muted label. */
 export type LegendItem = [markers: [string, (theme: Theme) => string][], label: string];
