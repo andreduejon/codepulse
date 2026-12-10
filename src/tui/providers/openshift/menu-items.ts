@@ -5,7 +5,7 @@ import {
   isValidOpenShiftText,
 } from "../../../core/openshift/validation";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import type { ProviderSetup } from "../module";
+import { listSection, type ProviderSetup } from "../module";
 import {
   commandExplanation,
   dataSetup,
@@ -94,7 +94,7 @@ export const OPENSHIFT_SETUP: ProviderSetup<OpenShiftSettings> = {
     { header: "Server", rows: ["Server", "Console"] },
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
     // The annotation with what it needs: it decides which builds and deployments are a commit's.
-    { header: "Namespaces", rows: ["New namespace", "Namespace #", "Annotation"] },
+    listSection("Namespaces", "namespace", { more: ["Annotation"] }),
     { header: DATA.header, rows: DATA.rows },
   ],
   explanations: {

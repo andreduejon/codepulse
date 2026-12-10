@@ -136,6 +136,8 @@ export type SetupRow =
       listFirst?: boolean;
       /** Adds to a list (New job): the field stays open for the next one, as the Menu's. */
       adds?: boolean;
+      /** What one entry of the list it adds to is (`job`): a refused one is named so. */
+      noun?: string;
     }
   /** A colour theme, shown as the cursor reaches it, picked with Enter. */
   | { kind: "theme"; id: string; label: string; accent?: string; explanation: string }

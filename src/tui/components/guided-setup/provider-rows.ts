@@ -5,18 +5,23 @@
 import type { SettingsSection } from "../../../core/settings/provider-section";
 import { namesInWords, ownGroupHeader, type Suggestion } from "../../../core/settings/suggestions";
 import type { SettingItem } from "../../hooks/menu-items-types";
+import { listLabels } from "../../settings/list-labels";
 import { type CopySource, NO_GROUP, onOff, type SetupProvider, type SetupRow, type SetupSection } from "./model";
 
-/** Whether a Menu row is the one a setup label names: itself, or an entry of the list a `Job #` names. */
-export const named = (item: SettingItem, label: string) =>
-  "label" in item && (label.endsWith("#") ? item.label.startsWith(label) : item.label === label);
+/** Whether a label stands for each entry of its section's list (`Job #`). */
+export const isEntry = (section: SetupSection, label: string) =>
+  !!section.list && label === listLabels(section.list.noun).entry;
+/** Whether a Menu row is the one a setup label names: itself, or (`entry`) an entry of the list (`Job #1`). */
+export const named = (item: SettingItem, label: string, entry = false) =>
+  "label" in item && (entry ? item.label.startsWith(label) : item.label === label);
 /** A row that adds to a list (New job): it holds nothing itself. */
 export const adds = (item: SettingItem) => item.kind === "editable" && item.staySelectedOnSave === true;
 
 /** A list a provider needs that has nothing in it yet (no job): its row to add one shows ✗. */
 export function emptyList(section: SetupSection, items: readonly SettingItem[]): boolean {
-  const list = section.rows.find(label => label.endsWith("#"));
-  return !!list && !section.optional && !items.some(item => named(item, list));
+  if (!section.list || section.optional) return false;
+  const { entry } = listLabels(section.list.noun);
+  return !items.some(item => named(item, entry, true));
 }
 
 /**
@@ -27,16 +32,17 @@ export function emptyList(section: SetupSection, items: readonly SettingItem[]):
 export function providerItems(provider: SetupProvider, items: readonly SettingItem[]) {
   return provider.setup.sections.flatMap(section => {
     const empty = emptyList(section, items);
+    const adder = section.list ? listLabels(section.list.noun).adder : undefined;
     return items.flatMap(item => {
-      const key = section.rows.find(label => named(item, label));
-      return key ? [{ item, key, empty }] : [];
+      const key = section.rows.find(label => named(item, label, isEntry(section, label)));
+      return key ? [{ item, key, empty, noun: key === adder ? section.list?.noun : undefined }] : [];
     });
   });
 }
 
-/** What an entry of a section's list is, as its row to add one names it: `New job` is `Job`. */
+/** What an entry of a section's list is (`Job`); its header without a list. */
 export const entryNoun = (section: SetupSection) => {
-  const noun = section.rows.find(label => label.startsWith("New "))?.replace(/^New /, "");
+  const noun = section.list?.noun;
   return noun ? noun.charAt(0).toUpperCase() + noun.slice(1) : section.header;
 };
 
@@ -51,8 +57,9 @@ export function providerValues(provider: SetupProvider, settings: SettingsSectio
   const lists = new Map<string, string[]>();
   for (const section of provider.setup.sections)
     for (const label of section.rows) {
-      const matching = items.filter(item => named(item, label));
-      if (label.endsWith("#"))
+      const entry = isEntry(section, label);
+      const matching = items.filter(item => named(item, label, entry));
+      if (entry)
         lists.set(
           entryNoun(section),
           matching.flatMap(item => ("get" in item && item.get ? [String(item.get())] : [])),
@@ -67,9 +74,8 @@ export function providerValues(provider: SetupProvider, settings: SettingsSectio
   return { values, lists };
 }
 
-/** What a needed list lacks, as its row to add one names it: `New job`, `a job`. */
-export const aNew = (section: SetupSection) =>
-  (section.rows.find(label => label.startsWith("New ")) ?? section.header).replace(/^New /, "a ");
+/** What a needed list lacks: `a job`; its header without a list. */
+export const aNew = (section: SetupSection) => (section.list ? `a ${section.list.noun}` : section.header);
 /** A row a provider still needs, as a thing it lacks: `Username` is `a username`, `a job` stays. */
 export const aNeed = (need: string) =>
   /^an? /.test(need) ? need : `${/^[aeio]/i.test(need) ? "an" : "a"} ${need.toLowerCase()}`;
@@ -93,7 +99,7 @@ export function providerNeeds(provider: SetupProvider, settings: SettingsSection
   const needs: string[] = [];
   for (const section of provider.setup.sections) {
     for (const label of section.rows) {
-      if (label.endsWith("#")) continue;
+      if (isEntry(section, label)) continue;
       for (const item of items.filter(item => named(item, label))) {
         if (adds(item)) continue;
         const marked = item.kind === "editable" && item.showValidity !== false && item.valid?.() === false;
@@ -115,7 +121,7 @@ export function copiedSettings(provider: SetupProvider, from: SettingsSection, i
   let next: SettingsSection = { ...into, enabled: true };
   for (const section of provider.setup.sections)
     for (const label of section.rows) {
-      if (label.endsWith("#")) continue;
+      if (isEntry(section, label)) continue;
       const source = provider
         .rows({ ...from, enabled: true }, () => {})
         .find(item => named(item, label) && !adds(item));
@@ -168,6 +174,8 @@ export function settingItemToRow(
     skipDisabledToggle?: boolean;
     suggestions?: () => Suggestion[];
     emptyNeeded?: boolean;
+    /** The row adds to a list: what one entry is (`job`). */
+    noun?: string;
   } = {},
 ): SetupRow[] {
   const explanation = opts.explanation ?? ("explanation" in item ? (item.explanation ?? "") : "");
@@ -186,6 +194,7 @@ export function settingItemToRow(
           // The row adding to a list the provider needs shows ✗ while that list is empty, as the badge does.
           mark: adds(item) && opts.emptyNeeded ? () => false : item.showValidity === false ? undefined : item.valid,
           adds: adds(item),
+          ...(opts.noun ? { noun: opts.noun } : {}),
           keepStart: item.keepStart,
         },
       ];

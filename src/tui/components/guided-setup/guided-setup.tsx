@@ -2,59 +2,49 @@ import type { BoxRenderable, Renderable, ScrollBoxRenderable } from "@opentui/co
 import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import packageJson from "../../../../package.json";
-import { type Requirement, shownRequirements } from "../../../core/requirements";
-import { REPO_METADATA_MAX_LENGTH } from "../../../core/settings/config";
-import type { SettingsSection } from "../../../core/settings/provider-section";
-import { appNameSuggestions, groupSuggestions, type Suggestion } from "../../../core/settings/suggestions";
+import type { Suggestion } from "../../../core/settings/suggestions";
 import { BASIC_LAYOUT_HEIGHT, isBasicLayout } from "../../constants";
-import { buildDashboardItems } from "../../hooks/menu-dashboard-items";
-import { createToolChecks } from "../../hooks/tool-checks";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useQuit } from "../../hooks/use-quit";
 import { moreLabel } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import { useModalKeys } from "../../keyboard/dispatcher";
-import { providerExplanation, SETTING_EXPLANATIONS } from "../../setting-explanations";
-import {
-  draftPreferenceStore,
-  type PreferenceChoice,
-  type PreferenceChoices,
-  REPOSITORY_PREFERENCES,
-  type RepositoryPreferences,
-  setCycled,
-  showStored,
-} from "../../settings/repository-preferences";
 import { scheduleScrollIntoView, scrollElementIntoView, useScrollSchedule } from "../../utils/scroll";
-import { wrapWords } from "../../utils/wrap-words";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import { LOGO_WIDTH } from "../logo-art";
 import LogoBanner from "../logo-banner";
 import MessageBox from "../message-box";
 import MoreMarker from "../more-marker";
 import { bannerLineCount, setupBanner } from "./banner";
-import { type SetupSnapshot, saveValues, setupChanges, setupNeeds } from "./changes";
 import { footerLines, setupFooter } from "./footer";
 import {
-  COPY_EXPLANATION,
   FIXED_STEPS,
   FOOTER_LINES,
   type GuidedSetupProps,
-  introduction,
   isFixed,
   LOGO_MIN_HEIGHT,
   MIN_STEP_HEIGHT,
   nextOption,
-  ROW_WIDTH,
   type SelectableRow,
-  type SetupProvider,
   type SetupRow,
   STEP_HEIGHT,
   type StepInfo,
 } from "./model";
-import { copiedSettings, copyChoices, providerItems, settingItemToRow } from "./provider-rows";
 import { type SetupRowContext, SetupRowView } from "./setup-row";
 import { StepBand } from "./step-band";
+import {
+  dashboardRows,
+  generalRows,
+  preferenceRows,
+  providerRows,
+  setupSteps,
+  stepListHeight,
+  summaryHeight,
+  themeRows,
+  welcomeRows,
+} from "./step-rows";
 import { SetupSummary } from "./summary";
+import { useSetupDraft } from "./use-setup-draft";
 
 type TextRow = Extract<SelectableRow, { kind: "text" }>;
 
@@ -96,267 +86,30 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [leaving, setLeaving] = createSignal<"escape" | "q" | null>(null);
   /** The row under the mouse, lit as the selected one. */
   const [hovered, setHovered] = createSignal<SetupRow | null>(null);
-  const [group, setGroup] = createSignal(props.saved.group ?? "");
-  const [appName, setAppName] = createSignal(props.saved.appName ?? "");
-  // Snapshot initial settings untracked because live theme previews mutate props.preferences.
-  const opened: RepositoryPreferences = untrack(() => ({ ...props.preferences }));
-  const [preferences, setPreferences] = createSignal<RepositoryPreferences>({ ...opened });
-  const prefer = <Key extends keyof RepositoryPreferences>(key: Key, value: RepositoryPreferences[Key]) =>
-    setPreferences(current => ({ ...current, [key]: value }));
-  /** Each provider's settings as the setup opened, by its id: Save compares with these. */
-  const original: Readonly<Record<string, SettingsSection>> = untrack(() =>
-    Object.fromEntries(props.providers.map(p => [p.id, p.settings])),
-  );
-  /** Each provider's draft, by its id: written by Save. */
-  const [drafts, setDrafts] = createSignal<Record<string, SettingsSection>>({ ...original });
-  const draftOf = (p: SetupProvider) => drafts()[p.id] ?? p.settings;
-  const setDraft = (p: SetupProvider, next: SettingsSection) => setDrafts(cur => ({ ...cur, [p.id]: next }));
+  const draft = useSetupDraft(props);
+  const { preferences, changes, needs } = draft;
 
-  /**
-   * Each tool a provider on needs, by its id, as looked up (on PATH, a wrapper committed): one two providers need looked
-   * up once. Nothing runs: a broken install shows here as found, and in Menu → Providers as it is.
-   */
-  const tools = createToolChecks(need => need.locate?.(), { failed: { found: false, version: null }, join: true });
-  const located = tools.checks;
-  /** Looks a tool up, unless it was (`again`: once more, as its provider's step opens, after an install). */
-  const locate = (need: Requirement, again = false) => (again ? tools.run(need) : tools.once(need));
-  /**
-   * What a provider on its draft needs on this machine, as Menu → Providers lists it: of tools doing the same job (pnpm
-   * and npm), one found is enough, the others missing left out.
-   */
-  const requirementsOf = (provider: SetupProvider): Requirement[] =>
-    shownRequirements(provider.requirements?.(draftOf(provider)) ?? [], located());
-  // Each tool looked up once it is needed: a provider turned on, the repository's paths read.
-  createEffect(() => {
-    for (const provider of props.providers)
-      for (const need of provider.requirements?.(draftOf(provider)) ?? []) locate(need);
-  });
-  /** The tools a provider on lacks, by the name Still needed gives them: those of a job another does too (npm) only add hints. */
-  const missingTools = (provider: SetupProvider): string[] =>
-    requirementsOf(provider)
-      .filter(n => !n.oneOf && located().get(n.id)?.found === false)
-      .map(n => n.noun ?? n.label);
-  const openedDashboard = untrack(() => props.dashboard);
-  const [dashboard, setDashboard] = createSignal(openedDashboard);
-
-  /** The other repositories by name: Copy from takes one of them. */
-  const sources = new Map(props.sources.map(s => [s.name, s]));
-  /** The one copied from, by name: Copy from shows it. */
-  const [copied, setCopied] = createSignal("");
-  /** Another repository's settings taken over: its group, theme, preferences and providers, never its name or lists. */
-  const copyFrom = (name: string) => {
-    const source = sources.get(name.trim());
-    // The one already copied, left again: the changes since stay.
-    if (!source || source.name === copied()) return;
-    // A copy is the source's: without a group, none.
-    setGroup(source.group ?? "");
-    const known = props.themes.some(th => th.id === source.preferences.theme);
-    setPreferences(cur => ({ ...source.preferences, theme: known ? source.preferences.theme : cur.theme }));
-    // Its switch and time window: the Dashboard's mode is the footer's, as the Git view's are.
-    setDashboard({ ...dashboard(), enabled: source.dashboard.enabled, windowDays: source.dashboard.windowDays });
-    for (const provider of props.providers) {
-      const from = source.providers[provider.id];
-      if (from) setDraft(provider, copiedSettings(provider, from, draftOf(provider)));
-    }
-    setCopied(source.name);
-  };
-
-  /** Welcome: a word on what codepulse does, Copy from under it when another repository has settings. */
-  const welcomeRows: SetupRow[] = [
-    { kind: "header", label: "Welcome" },
-    ...introduction(props.providers.map(p => p.name)).map(text => ({ kind: "note" as const, text })),
-    ...(props.sources.length > 0
-      ? [
-          {
-            kind: "text" as const,
-            label: "Copy from",
-            placeholder: "Select repository…",
-            value: copied,
-            set: copyFrom,
-            suggestions: () => copyChoices(props.sources, group(), props.providers),
-            explanation: COPY_EXPLANATION,
-            accepts: (name: string) => sources.has(name.trim()),
-            listFirst: true,
-          },
-        ]
-      : []),
-  ];
-
-  /** General: the repository, its group and its app name. */
-  const generalRows: SetupRow[] = [
-    {
-      kind: "info",
-      label: "Origin",
-      value: () => props.remoteUrl || "none",
-      explanation: SETTING_EXPLANATIONS.origin,
-      labelled: true,
-      copyable: () => !!props.remoteUrl,
-    },
-    {
-      kind: "info",
-      label: "Path",
-      value: () => props.repoPath,
-      explanation: SETTING_EXPLANATIONS.path,
-      labelled: true,
-      copyable: () => true,
-    },
-    {
-      kind: "text",
-      label: "Group",
-      placeholder: "Enter group…",
-      value: group,
-      set: setGroup,
-      suggestions: () => groupSuggestions(props.knownRepos, props.repoPath),
-      explanation: SETTING_EXPLANATIONS.group,
-      maxLength: REPO_METADATA_MAX_LENGTH,
-    },
-    {
-      kind: "text",
-      label: "App name",
-      placeholder: "Enter name…",
-      value: appName,
-      set: setAppName,
-      suggestions: () => appNameSuggestions(props.repoPath, props.remoteUrl),
-      explanation: SETTING_EXPLANATIONS.appName,
-      maxLength: REPO_METADATA_MAX_LENGTH,
-    },
-  ];
-
-  /** The Dashboard's step, its part of the Menu's Providers tab on a draft: Enabled, then its time window while on. */
-  const dashboardRows = (): SetupRow[] =>
-    buildDashboardItems(dashboard(), setDashboard).flatMap(item =>
-      item.kind === "toggle" || item.kind === "cycle" ? settingItemToRow(item, { toggleTitle: "Dashboard" }) : [],
-    );
-
-  /**
-   * What it needs on this machine, last, as on Menu → Providers: each tool ✓ where it was found, ✗ where not, the
-   * banner saying what it is for, or what is missing without it and how to get it.
-   */
-  const requirementRows = (provider: SetupProvider): SetupRow[] => {
-    const list = requirementsOf(provider);
-    if (list.length === 0) return [];
-    return [
-      { kind: "header", label: "Requirements" },
-      ...list.map((need): SetupRow => {
-        const check = () => located().get(need.id);
-        return {
-          kind: "info",
-          label: need.label,
-          value: () => {
-            const found = check();
-            return found === undefined ? "" : found.found ? (found.version ?? "found") : "not found";
-          },
-          explanation: check()?.found === false ? need.missing : need.neededFor,
-          labelled: true,
-          mark: () => check()?.found ?? null,
-        };
-      }),
-    ];
-  };
-
-  /**
-   * A provider's step, as its part of the Menu's Providers tab: Enabled, then while it is on its Menu rows on its
-   * draft, those its setup names, a section at a time, what it needs first.
-   */
-  const providerRows = (provider: SetupProvider): SetupRow[] => [
-    {
-      kind: "toggle",
-      label: "Enabled",
-      title: provider.name,
-      value: () => draftOf(provider).enabled === true,
-      set: enabled => setDraft(provider, { ...draftOf(provider), enabled }),
-      explanation: providerExplanation(provider.name, provider.setup.shows),
-    },
-    ...(draftOf(provider).enabled === true
-      ? [
-          ...providerItems(
-            provider,
-            provider.rows(draftOf(provider), next => setDraft(provider, next)),
-          ).flatMap(({ item, key, empty }) =>
-            settingItemToRow(item, {
-              explanation: provider.setup.explanations[key] ?? "",
-              skipDisabledToggle: true,
-              suggestions: () => provider.suggestions(key, group().trim()),
-              emptyNeeded: empty,
-            }),
-          ),
-          ...requirementRows(provider),
-        ]
-      : provider.setup.needs
-        ? [{ kind: "note" as const, text: `It needs ${provider.setup.needs}.` }]
-        : []),
-  ];
-
-  /** The themes and the views on in the draft, by name: what the rows offer and the changes show. */
-  const choices = createMemo<PreferenceChoices>(() => ({
-    themes: props.themes,
-    startViews: props.views.filter(
-      v => v.id === "git" || (v.id === "dashboard" ? dashboard().enabled : drafts()[v.id]?.enabled === true),
-    ),
-  }));
-  /** As the setup opened: what Save's list shows before each change. */
-  const openedChoices: PreferenceChoices = untrack(choices);
-  /** The draft the rows change: written by Save, as the Menu's are at once. */
-  const draft = draftPreferenceStore(preferences, prefer);
-  /** Menu → Repository → Preferences, from the same definitions: the theme has its own step. The badge names them. */
-  const preferenceRows = createMemo((): SetupRow[] =>
-    REPOSITORY_PREFERENCES.flatMap((def): SetupRow[] => {
-      if (def.kind === "theme") return [];
-      const common = { label: def.label, explanation: def.explanation };
-      if (def.kind === "toggle")
-        return [{ ...common, kind: "toggle", value: draft[def.key].get, set: draft[def.key].set }];
-      return [
-        {
-          ...common,
-          kind: "cycle",
-          options: def.options(choices()),
-          value: () => showStored(def, draft, choices()),
-          set: label => setCycled(def, draft, label, choices()),
-        },
-      ];
-    }),
-  );
-
-  const themeRow = (choice: PreferenceChoice): SetupRow => ({
-    kind: "theme",
-    id: choice.id,
-    label: choice.name,
-    accent: choice.accent,
-    explanation: SETTING_EXPLANATIONS.colorTheme,
-  });
-  const custom = props.themes.filter(c => c.custom);
-  const themeRows: SetupRow[] = [
-    { kind: "header", label: "Predefined" },
-    ...props.themes.filter(c => !c.custom).map(themeRow),
-    ...(custom.length > 0 ? [{ kind: "header" as const, label: "Custom" }, ...custom.map(themeRow)] : []),
-  ];
-
-  /** Every step, the same however many providers are on: the badges never move. */
-  const allSteps: readonly StepInfo[] = [
-    FIXED_STEPS.welcome,
-    FIXED_STEPS.general,
-    FIXED_STEPS.theme,
-    FIXED_STEPS.dashboard,
-    ...props.providers.map(provider => ({ id: `provider:${provider.id}`, label: provider.name, provider })),
-    FIXED_STEPS.preferences,
-    FIXED_STEPS.save,
-  ];
+  const welcome = welcomeRows(props, draft);
+  const general = generalRows(props, draft);
+  const themes = themeRows(props.themes);
+  const preferenceList = createMemo(() => preferenceRows(draft));
+  const allSteps = setupSteps(props.providers);
   const current = (): StepInfo => allSteps.find(info => info.id === step()) ?? FIXED_STEPS.welcome;
 
   const rows = createMemo((): SetupRow[] => {
     const info = current();
-    if (info.provider) return providerRows(info.provider);
+    if (info.provider) return providerRows(info.provider, draft);
     switch (info.id) {
       case FIXED_STEPS.welcome.id:
-        return welcomeRows;
+        return welcome;
       case FIXED_STEPS.general.id:
-        return generalRows;
+        return general;
       case FIXED_STEPS.theme.id:
-        return themeRows;
+        return themes;
       case FIXED_STEPS.dashboard.id:
-        return dashboardRows();
+        return dashboardRows(draft);
       case FIXED_STEPS.preferences.id:
-        return preferenceRows();
+        return preferenceList();
       default:
         return [];
     }
@@ -378,30 +131,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     return accepts ? all.filter(s => accepts(s.value)) : all;
   });
 
-  /** What the setup opened with: the Summary and Save compare the draft with it. */
-  const before: SetupSnapshot = {
-    group: props.saved.group ?? "",
-    appName: props.saved.appName ?? "",
-    preferences: opened,
-    choices: openedChoices,
-    dashboard: openedDashboard,
-    providers: original,
-  };
-  /** The setup's values now. */
-  const now = (): SetupSnapshot => ({
-    group: group(),
-    appName: appName(),
-    preferences: preferences(),
-    choices: choices(),
-    dashboard: dashboard(),
-    providers: drafts(),
-  });
-  /** What Save changes, under each step's name in the steps' order. */
-  const changes = createMemo(() => setupChanges(props.providers, before, now()));
   /** The steps the changes are under, each counted once: a line of its own above its changes. */
   const changeSections = () => new Set(changes().map(c => c.section)).size;
-  /** Each provider turned on and what it still needs: the Summary lists them before Save. */
-  const needs = createMemo(() => setupNeeds(props.providers, draftOf, missingTools));
 
   let stepList: ScrollBoxRenderable | undefined;
   /** How far the list is scrolled: told at once as it scrolls. */
@@ -417,20 +148,12 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
    * The lines the step's list takes, counted from its rows as they draw (a header with a line above it, a note's
    * wrapped lines): the more marker knows in the frame a step changes in, without waiting for a layout.
    */
-  const listHeight = createMemo(() => {
-    const all = rows();
-    let lines = all.reduce((sum, row, at) => {
-      if (row.kind === "header") return sum + (at === 0 ? 1 : 2);
-      if (row.kind !== "note") return sum + 1;
-      const next = all[at + 1];
-      return sum + wrapWords(row.text, ROW_WIDTH).length + (next && next.kind !== "header" ? 1 : 0);
-    }, 0);
-    if (step() === FIXED_STEPS.save.id) {
-      const needed = needs().length;
-      lines += (needed > 0 ? 1 + needed + 2 : 1) + Math.max(1, changes().length + changeSections());
-    }
-    return lines;
-  });
+  const listHeight = createMemo(() =>
+    stepListHeight(
+      rows(),
+      step() === FIXED_STEPS.save.id ? summaryHeight(needs().length, changes().length, changeSections()) : 0,
+    ),
+  );
   const moreAbove = () => scrolled() > 0.5;
   const moreBelow = () => listHeight() - scrolled() > stepHeight() + 0.5;
   const rowRefs = new WeakMap<SetupRow, Renderable>();
@@ -448,7 +171,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     leaveField();
     // A provider's tools looked up again as its step opens: one installed since shows ✓.
     const provider = allSteps.find(info => info.id === next)?.provider;
-    if (provider) for (const need of requirementsOf(provider)) locate(need, true);
+    if (provider) for (const need of draft.requirementsOf(provider)) draft.locate(need, true);
     setLeaving(null);
     setSaveFailed(false);
     setStep(next);
@@ -467,7 +190,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const row = selected();
     props.previewTheme?.(row?.kind === "theme" ? row.id : preferences().theme);
   });
-  onCleanup(() => props.previewTheme?.(opened.theme));
+  onCleanup(() => props.previewTheme?.(draft.openedTheme));
 
   // Only scroll when step/cursor moves: newly rebuilt rows aren't laid out yet and would read as top=0.
   let scrolledTo = "";
@@ -486,7 +209,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const next = allSteps[allSteps.findIndex(info => info.id === step()) + by];
     if (next) goTo(next.id);
   };
-  const save = () => setSaveFailed(!props.onSave(saveValues(props.providers, before, now())));
+  const save = () => setSaveFailed(!props.onSave(draft.saveValues()));
 
   /**
    * Enter on a row: a value opens its field, a theme is picked, a value cycles, a switch flips, a list's entry is copied
@@ -499,7 +222,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       setRefused(false);
       setAdded(false);
       setEditing(true);
-    } else if (row.kind === "theme") prefer("theme", row.id);
+    } else if (row.kind === "theme") draft.prefer("theme", row.id);
     else if (row.kind === "cycle" && !isFixed(row)) row.set(nextOption(row.options, row.value()));
     else if (row.kind === "toggle" && !row.disabled?.()) row.set(!row.value());
     else if (row.kind === "entry" || (row.kind === "info" && row.copyable?.())) copyToClipboard(row.value(), row.label);
@@ -562,7 +285,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** The banner's text lines: as many as the longest explanation takes, so the card under it never moves. */
   const bannerLines = bannerLineCount(
     props.firstRun,
-    [...welcomeRows, ...generalRows, ...themeRows, ...untrack(preferenceRows)],
+    [...welcome, ...general, ...themes, ...untrack(preferenceList)],
     props.providers,
   );
   /** Worked out once for each change it reads, as the banner reads it three times in a draw. */
@@ -577,7 +300,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       refused: refused(),
       chosen: chosen(),
       leaving: leaving(),
-      copied: copied(),
+      copied: draft.copied(),
       saveFailed: saveFailed(),
       changes: changes().length,
       needs: needs().length,

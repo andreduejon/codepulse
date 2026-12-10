@@ -20,10 +20,35 @@ import type { Theme } from "../context/theme";
 import type { MergePreview } from "../graph/merge-preview";
 import type { SettingItem } from "../hooks/menu-items-types";
 import type { HelpRow } from "../keybinds";
+import { listLabels } from "../settings/list-labels";
 import type { GraphColumnWidths } from "./graph-column-widths";
 import type { DetailEntry } from "./shared/detail-entry";
 import type { JobLogTarget } from "./shared/job-log-dialog";
 import type { TokenChecks } from "./shared/menu-rows";
+
+/** A section of a provider's setup step: a header and the labels of its rows. */
+export interface SetupSectionSpec {
+  header: string;
+  rows: readonly string[];
+  optional?: boolean;
+  /** Its list: what one entry is, in lower case (`job`). */
+  list?: { noun: string };
+}
+
+/** A setup section holding a list: its adder and its entries first, then `more` rows. */
+export const listSection = (
+  header: string,
+  noun: string,
+  options: { more?: readonly string[]; optional?: boolean } = {},
+): SetupSectionSpec => {
+  const { adder, entry } = listLabels(noun);
+  return {
+    header,
+    rows: [adder, entry, ...(options.more ?? [])],
+    list: { noun },
+    ...(options.optional ? { optional: true } : {}),
+  };
+};
 
 /**
  * Its step in the guided setup: which of its Menu rows the step shows, by their label, a section at a time. The step
@@ -36,11 +61,12 @@ export interface ProviderSetup<Settings extends SettingsSection> {
   needs?: string;
   /**
    * The rows its step shows, a section at a time, what it needs first (signing in, its server, its list), each section's
-   * rows in the Menu's order. A header names its rows' list in the Summary's changes (Jobs). A list's `New …` row names
-   * what is still needed while the list is empty (`a job`), and shows ✗ as the badge does. A label ending in `#` stands for each entry of a list (`Job #` for `Job #1`, `Job #2`…).
+   * rows in the Menu's order. A header names its rows' list in the Summary's changes (Jobs). A section with a `list`
+   * (`listSection`) names what its entries are (`job`): its rows `New job`, which adds one and names what is still
+   * needed while the list is empty (`a job`), with ✗ as the badge has, and `Job #`, each entry (`Job #1`, `Job #2`…).
    * `optional`: a list that may stay empty (Snyk's branches), which the Summary doesn't ask for.
    */
-  sections: readonly { header: string; rows: readonly string[]; optional?: boolean }[];
+  sections: readonly SetupSectionSpec[];
   /** What each row is for, by its label: the setup's banner and the Menu's tooltip say it. */
   explanations: Readonly<Record<string, string>>;
   /**

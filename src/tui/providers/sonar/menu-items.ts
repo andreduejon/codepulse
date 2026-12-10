@@ -5,7 +5,7 @@
 import type { SonarSettings } from "../../../core/sonar/definition";
 import { isValidSonarUrl } from "../../../core/sonar/values";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import type { ProviderSetup } from "../module";
+import { listSection, type ProviderSetup } from "../module";
 import {
   dataSetup,
   listFieldItems,
@@ -72,7 +72,7 @@ export const SONAR_SETUP: ProviderSetup<SonarSettings> = {
   sections: [
     { header: "Server", rows: ["Server"] },
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
-    { header: "Projects", rows: ["New project", "Project #"] },
+    listSection("Projects", "project"),
     { header: DATA.header, rows: DATA.rows },
   ],
   explanations: {

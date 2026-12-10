@@ -4,7 +4,7 @@ import { cycleProviderCacheLimit, PROVIDER_CACHE_LIMIT_OPTIONS } from "../../../
 import type { SnykSettings } from "../../../core/snyk/service";
 import { SNYK_STALE_DAYS, snykStaleDaysLabel, snykStaleDaysOf } from "../../../core/snyk/stale-scans";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import type { ProviderSetup } from "../module";
+import { listSection, type ProviderSetup } from "../module";
 import {
   listFieldItems,
   NO_TOKENS,
@@ -80,7 +80,7 @@ export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
   needs: "a token and the Snyk CLI",
   sections: [
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
-    { header: "Branches", rows: ["New branch", "Branch #"], optional: true },
+    listSection("Branches", "branch", { optional: true }),
     { header: "Scans", rows: ["Cache count", "Stale after"] },
   ],
   explanations: {

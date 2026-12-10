@@ -13,6 +13,7 @@ import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import type { TokenChecks } from "../providers/shared/menu-rows";
 import { providerExplanation, SETTING_EXPLANATIONS } from "../setting-explanations";
+import { listLabels } from "../settings/list-labels";
 import {
   livePreferenceStore,
   type PreferenceChoices,
@@ -438,10 +439,12 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         const explanations: Readonly<Record<string, string>> = setup
           ? { Enabled: providerExplanation(def.displayName, setup.shows), ...setup.explanations }
           : {};
+        /** The labels standing for each entry of a list (`Job #`): they explain `Job #1`, `Job #2`… */
+        const entries = new Set(setup?.sections.flatMap(s => (s.list ? [listLabels(s.list.noun).entry] : [])));
         return own.map(item => {
           if (!("label" in item) || item.kind === "header" || "explanation" in item) return item;
           const key = Object.keys(explanations).find(l =>
-            l.endsWith("#") ? item.label.startsWith(l) : item.label === l,
+            entries.has(l) ? item.label.startsWith(l) : item.label === l,
           );
           return key && item.kind !== "section" && item.kind !== "requirement"
             ? { ...item, explanation: explanations[key] }

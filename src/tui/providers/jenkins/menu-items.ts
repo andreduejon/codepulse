@@ -1,7 +1,7 @@
 import type { JenkinsSettings } from "../../../core/jenkins/definition";
 import { isValidJenkinsJobUrl } from "../../../core/jenkins/validation";
 import type { SettingItem } from "../../hooks/menu-items-types";
-import type { ProviderSetup } from "../module";
+import { listSection, type ProviderSetup } from "../module";
 import {
   dataSetup,
   listFieldItems,
@@ -69,7 +69,7 @@ export const JENKINS_SETUP: ProviderSetup<JenkinsSettings> = {
   needs: "a username, a token and a job",
   sections: [
     { header: TOKEN_SETUP.header, rows: ["Username", ...TOKEN_SETUP.rows] },
-    { header: "Jobs", rows: ["New job", "Job #"] },
+    listSection("Jobs", "job"),
     { header: DATA.header, rows: DATA.rows },
   ],
   explanations: {

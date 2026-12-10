@@ -71,7 +71,7 @@ export function bannerLineCount(
  * What a refused value is in the field's words: what its placeholder asks for (`Enter console address…`: console
  * address), else its list's noun (`job`, which says a duplicate is listed) or its label.
  */
-const listNoun = (row: SelectableRow) => (row.label.startsWith("New ") ? row.label.slice(4) : row.label).toLowerCase();
+const listNoun = (row: SelectableRow) => (row.kind === "text" && row.noun) || row.label.toLowerCase();
 const refusedNoun = (row: SelectableRow) =>
   (row.kind === "text" ? /^Enter (.+?)…$/.exec(row.placeholder)?.[1] : undefined) ?? listNoun(row);
 /** The same entry, as the lists compare them: an address with or without its trailing slash. */
