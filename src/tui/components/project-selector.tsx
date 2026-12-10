@@ -16,132 +16,91 @@ import {
   type ProjectSelectorRow,
 } from "../utils/project-selector-rows";
 import { scrollElementIntoView } from "../utils/scroll";
-import { KeyHint, KeyHintSeparator } from "./key-hint";
+import { clipLeft } from "../utils/terminal-text";
+import { KeyHintList } from "./key-hint";
 import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
 import MessageBox from "./message-box";
 
 const DETAIL_COL_WIDTH = 32;
-const clipLeft = (value: string, width: number) => (value.length <= width ? value : `…${value.slice(-(width - 1))}`);
 
 interface ProjectSelectorProps {
-  /** Informational message to show (e.g. "Doesn't look like a git repo"). */
   message?: string;
-  /** Path associated with the message — shown on a separate muted line. */
   messagePath?: string;
-  /** List of known repo paths from the global config. */
   knownRepos: KnownRepoInfo[];
-  /** Currently open repo path — shown as context and excluded from the list.
-   *  When set, Esc goes back (calls onCancel) instead of quitting. */
   currentRepo?: string;
-  /** Called when the user presses Esc to go back (in-app mode only). */
   onCancel?: () => void;
-  /** Called for in-app repo selection. Startup mode falls back to process re-exec. */
   onSelectRepo?: (repoPath: string) => void;
 }
 
-/**
- * Project selector screen — used in two contexts:
- *
- * 1. **Startup** (no currentRepo): shown when codepulse is started from a
- *    non-git directory. Esc quits the app.
- * 2. **In-app** (currentRepo set): shown when "Switch repository" is selected
- *    from the menu. Esc goes back to the graph.
- *
- * Shows previously-used repos from the config file. The user can
- * pick one or type a custom path. Startup selection re-execs; in-app
- * selection can be handled by the parent without leaving the renderer.
- */
 export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
-  /** Where the settings are kept (forgetting a project removes its settings there). */
   const savedSettings = useSettings();
-  /** Git, for a path's repository root, and the system, for `~` and starting again elsewhere. */
   const git = useGit();
   const system = useSystem();
   const expandHome = (path: string) => (path.startsWith("~") ? path.replace("~", system.homeDirectory()) : path);
   const t = useT();
   const renderer = useRenderer();
 
-  /** Whether we're in in-app mode (have a current repo to go back to). */
-  const inApp = () => !!props.currentRepo;
   const [savedRepos, setSavedRepos] = createSignal(props.knownRepos);
-
-  const repos = () => savedRepos();
-  const rows = createMemo(() => buildProjectSelectorRows(repos(), props.currentRepo, system.homeDirectory()));
+  const rows = createMemo(() => buildProjectSelectorRows(savedRepos(), props.currentRepo, system.homeDirectory()));
   const selectableIndexes = createMemo(() =>
     rows().flatMap((row, idx) => (isSelectableProjectSelectorRow(row) ? [idx] : [])),
   );
-  const hasRepos = () => repos().length > 0;
+  const hasRepos = () => savedRepos().length > 0;
   const firstSelectableIndex = () => selectableIndexes()[0] ?? 0;
   const [cursor, setCursor] = createSignal(firstSelectableIndex());
   const [hoveredRow, setHoveredRow] = createSignal<ProjectSelectorRow | null>(null);
-  /** Whether the path input field has focus (cursor is on the input row). */
   const selectedRow = () => rows()[cursor()];
   const pathFocused = () => selectedRow()?.kind === "path-input";
   const [pathInputValue, setPathInputValue] = createSignal("");
   let scrollboxRef: ScrollBoxRenderable | undefined;
   const rowRefs = new Map<ProjectSelectorRow, Renderable>();
-  const escapeHint = () => {
-    if (pathFocused() && hasRepos()) return " list";
-    if (inApp()) return " back";
-    return " quit";
-  };
 
   createEffect(() => {
     const selectable = selectableIndexes();
     setCursor(c => (selectable.includes(c) ? c : (selectable[0] ?? 0)));
   });
-
   createEffect(() => {
     const selected = rows()[cursor()];
     const row = selected ? rowRefs.get(selected) : undefined;
     if (scrollboxRef && row) scrollElementIntoView(scrollboxRef, row);
   });
 
-  /** The pick being looked up: a newer pick or leaving the selector stops it, so only the last pick opens. */
   let lookup: AbortController | undefined;
   onCleanup(() => lookup?.abort());
 
-  /** A repository by its top folder (a path inside it opens the whole repository): switch to it, or start on it. */
   const selectRepo = async (repoPath: string) => {
     const expanded = expandHome(repoPath);
     lookup?.abort();
     const pick = new AbortController();
     lookup = pick;
-    // A folder that isn't a repository (or doesn't exist) opens as typed: the app then says what is wrong with it.
     const canonical = (await git.getRepoRoot(expanded, pick.signal).catch(() => null)) ?? expanded;
     if (pick.signal.aborted) return;
     if (props.onSelectRepo) {
       props.onSelectRepo(canonical);
       return;
     }
-    void reExecWith(canonical, renderer, system.relaunch).catch(error =>
-      console.error("Unable to switch repository:", error),
+    void reExecWith(canonical, renderer, system.relaunch).catch(err =>
+      console.error("Unable to switch repository:", err),
     );
   };
 
-  /** Handle Esc — go back (in-app) or quit (startup). */
   const handleEscape = () => {
     if (pathFocused() && hasRepos()) {
       setCursor(firstSelectableIndex());
       setPathInputValue("");
-    } else if (props.onCancel) {
-      props.onCancel();
-    } else {
-      renderer.destroy();
-    }
+    } else if (props.onCancel) props.onCancel();
+    else renderer.destroy();
   };
 
   const forgetSelectedRepo = () => {
     const row = selectedRow();
-    if (row?.kind !== "repo" || row.current) return;
-    if (!savedSettings.remove(row.repo.path)) return;
+    if (row?.kind !== "repo" || row.current || !savedSettings.remove(row.repo.path)) return;
     setSavedRepos(prev => prev.filter(repo => repo.path !== row.repo.path));
   };
 
   const moveCursor = (delta: number) => {
     const selectable = selectableIndexes();
-    const pos = selectable.indexOf(cursor());
-    const nextPos = Math.max(0, Math.min(selectable.length - 1, pos + delta));
+    const nextPos = Math.max(0, Math.min(selectable.length - 1, selectable.indexOf(cursor()) + delta));
     setCursor(selectable[nextPos] ?? cursor());
   };
   const openSelected = () => {
@@ -155,54 +114,36 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
 
   useModalKeys(e => {
     if (e.eventType === "release") return;
-
-    // q quits from any context except when typing in path input
     if (e.name === "q" && !pathFocused()) {
       e.preventDefault();
       renderer.destroy();
       return;
     }
-
-    // Path input focused — only arrow keys navigate out, letters go to input
     if (pathFocused()) {
       if (e.name === "escape") {
         e.preventDefault();
         handleEscape();
-        return;
-      }
-      if (e.name === "up") {
-        if (hasRepos()) {
-          e.preventDefault();
-          moveCursor(-1);
-        }
-        return;
-      }
-      if (e.name === "return") {
+      } else if (e.name === "up" && hasRepos()) {
+        e.preventDefault();
+        moveCursor(-1);
+      } else if (e.name === "return") {
         e.preventDefault();
         openSelected();
-        return;
       }
-      // Let the input widget handle all other keys (including j, k, etc.)
       return;
     }
-
-    // List mode
     switch (e.name) {
       case "up":
       case "k":
-        e.preventDefault();
-        moveCursor(e.shift ? -SHIFT_JUMP : -1);
-        break;
       case "down":
       case "j":
         e.preventDefault();
-        moveCursor(e.shift ? SHIFT_JUMP : 1);
+        moveCursor((e.name === "up" || e.name === "k" ? -1 : 1) * (e.shift ? SHIFT_JUMP : 1));
         break;
-      case "return": {
+      case "return":
         e.preventDefault();
         openSelected();
         break;
-      }
       case "f":
         e.preventDefault();
         forgetSelectedRepo();
@@ -214,29 +155,23 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
     }
   });
 
-  const shortPath = (p: string) => p.replace(system.homeDirectory(), "~");
-
   return (
     <box width="100%" height="100%" flexDirection="column" backgroundColor={t().backgroundPanel}>
       <box flexGrow={1} flexDirection="column" justifyContent="center" alignItems="center">
         <LogoBanner />
-
         <box height={2} />
 
-        {/* Informational message — separate section with primary border */}
         <Show when={props.message}>
           <box width={LOGO_WIDTH}>
             <MessageBox
               kind="info"
               message={props.message ?? ""}
-              detail={props.messagePath ? shortPath(props.messagePath) : undefined}
+              detail={props.messagePath ? props.messagePath.replace(system.homeDirectory(), "~") : undefined}
             />
           </box>
-
           <box height={1} />
         </Show>
 
-        {/* Main selector card */}
         <box
           width={LOGO_WIDTH}
           flexDirection="column"
@@ -270,7 +205,6 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                     onMouseOut={() => setHoveredRow(null)}
                     onMouseDown={event => {
                       if (event.button !== MouseButton.LEFT || !isSelectableProjectSelectorRow(row)) return;
-                      // Keep native caret positioning when the path input already has focus.
                       if (row.kind === "path-input" && pathFocused()) return;
                       event.preventDefault();
                       event.stopPropagation();
@@ -349,8 +283,6 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
           </Show>
 
           <box height={1} />
-
-          {/* Version — bottom-right within card */}
           <box flexDirection="row" paddingX={4}>
             <box flexGrow={1} />
             <text wrapMode="none" fg={t().foregroundMuted}>
@@ -360,31 +292,26 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
         </box>
 
         <box height={1} />
-
-        {/* Footer hints */}
         <box flexDirection="row" width={LOGO_WIDTH} height={1}>
           <box flexGrow={1} />
-          <KeyHint key="enter" desc=" open" onClick={openSelected} />
-          <KeyHintSeparator />
-          <Show when={!pathFocused() && hasRepos()}>
-            <KeyHint key="f" desc=" forget" onClick={forgetSelectedRepo} />
-          </Show>
-          <Show when={!pathFocused() && hasRepos()}>
-            <KeyHintSeparator />
-          </Show>
-          <KeyHint key="esc" desc={escapeHint()} onClick={handleEscape} />
-          <KeyHintSeparator />
-          <KeyHint key="q" desc=" quit" onClick={() => renderer.destroy()} />
+          <KeyHintList
+            hints={[
+              { key: "enter", desc: " open", onClick: openSelected },
+              ...(!pathFocused() && hasRepos() ? [{ key: "f", desc: " forget", onClick: forgetSelectedRepo }] : []),
+              {
+                key: "esc",
+                desc: pathFocused() && hasRepos() ? " list" : props.currentRepo ? " back" : " quit",
+                onClick: handleEscape,
+              },
+              { key: "q", desc: " quit", onClick: () => renderer.destroy() },
+            ]}
+          />
         </box>
       </box>
     </box>
   );
 }
 
-/**
- * Leaves the screen and starts codepulse again on another repository: the terminal is restored first, so the new
- * process gets clean streams; when restoring fails, nothing starts.
- */
 export async function reExecWith(
   repoPath: string,
   renderer: Pick<CliRenderer, "destroy" | "closed">,

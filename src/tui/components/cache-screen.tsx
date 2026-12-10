@@ -15,22 +15,21 @@ import { useSystem } from "../context/system";
 import { useClipboard } from "../hooks/use-clipboard";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
+import { CopiedBadge } from "../providers/shared/detail-rows";
 import { formatGraphDate } from "../utils/date";
 import { repoDisplayName } from "../utils/group-repos";
 import { duplicateNameDetails } from "../utils/project-selector-rows";
 import { scrollIndexedItemIntoView } from "../utils/scroll";
-import { KeyHint, KeyHintSeparator } from "./key-hint";
+import { type KeyHintItem, KeyHintList } from "./key-hint";
 import LogoBanner, { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-banner";
 import MessageBox, { type UIMessageKind } from "./message-box";
 
-/** The list shows at most this many rows, like the repository switcher; the rest scrolls. */
 const MAX_LIST_ROWS = 16;
 const INACTIVITY_DAYS = Math.round(CACHE_INACTIVITY_MS / (24 * 60 * 60 * 1_000));
 
 interface CacheScreenProps {
   onClose: () => void;
   onEvict?: (repo: CacheRepositorySummary) => Promise<CacheEvictionResult>;
-  /** The providers' cache: the app's unless given (a test's). */
   store?: CacheStorePort;
   currentRepo?: string;
 }
@@ -45,12 +44,11 @@ type Confirmation =
   | { kind: "reset-all"; count: number }
   | { kind: "evict"; label: string; repo: CacheRepositorySummary };
 
-const graphDate = (timestamp: number) => formatGraphDate(new Date(timestamp).toISOString());
-const cleanupDate = (timestamp: number) => (timestamp <= Date.now() ? "Due now" : graphDate(timestamp));
+const cleanupDate = (timestamp: number) =>
+  timestamp <= Date.now() ? "Due now" : formatGraphDate(new Date(timestamp).toISOString());
 const selectable = (row: CacheRow) => row.kind === "file" || row.kind === "repo";
 const asFile = (row: CacheRow) => (row.kind === "file" ? row : undefined);
 const asRepo = (row: CacheRow) => (row.kind === "repo" ? row : undefined);
-const headerLabel = (row: CacheRow) => (row.kind === "header" ? row.label : "");
 
 export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   const contextStore = useCacheStore();
@@ -73,15 +71,16 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   const rowRefs: Renderable[] = [];
   const name = (repo: CacheRepositorySummary) =>
     repoDisplayName(knownRepos.find(known => known.path === repo.repoPath) ?? { path: repo.repoPath });
+
   const repositories = createMemo(() => {
     const repos = new Map<string, CacheRepository>();
     for (const group of summary()?.groups ?? []) {
-      const repository = repos.get(group.repoHash);
-      if (repository) {
-        repository.snapshotCount += group.snapshotCount;
-        repository.bytes += group.payloadBytes + group.artifactBytes;
-        repository.lastAccessed = Math.max(repository.lastAccessed, group.lastAccessed);
-        repository.cleanupAt = Math.max(repository.cleanupAt, group.cleanupAt);
+      const existing = repos.get(group.repoHash);
+      if (existing) {
+        existing.snapshotCount += group.snapshotCount;
+        existing.bytes += group.payloadBytes + group.artifactBytes;
+        existing.lastAccessed = Math.max(existing.lastAccessed, group.lastAccessed);
+        existing.cleanupAt = Math.max(existing.cleanupAt, group.cleanupAt);
       } else
         repos.set(group.repoHash, {
           repoHash: group.repoHash,
@@ -97,7 +96,6 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
         a.lastAccessed - b.lastAccessed || name(a).localeCompare(name(b)) || a.repoPath.localeCompare(b.repoPath),
     );
   });
-  /** Same-named repositories get the path part that tells them apart, like in the repository selector. */
   const nameDetails = createMemo(() =>
     duplicateNameDetails(
       repositories().map(repo => ({ path: repo.repoPath, repo })),
@@ -107,85 +105,80 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   );
   const rows = createMemo(() => {
     const path = summary()?.path ?? store.path();
-    const rows: CacheRow[] = [
+    const list: CacheRow[] = [
       { kind: "header", id: "cache-general", label: "General" },
       { kind: "file", id: "cache-file-cache.sqlite", name: "Cache data", path },
     ];
     const groups = new Map<string, CacheRepository[]>();
     for (const repo of repositories()) {
-      const group = knownRepos.find(known => known.path === repo.repoPath)?.group?.trim() || "ungrouped";
-      const members = groups.get(group) ?? [];
-      members.push(repo);
-      groups.set(group, members);
+      const group = knownRepos.find(k => k.path === repo.repoPath)?.group?.trim() || "ungrouped";
+      groups.set(group, [...(groups.get(group) ?? []), repo]);
     }
-    for (const [group, members] of [...groups].sort(([a], [b]) => {
-      if (a === "ungrouped") return 1;
-      if (b === "ungrouped") return -1;
-      return a.localeCompare(b);
-    })) {
-      rows.push({ kind: "spacer", id: `cache-spacer-${group}`, label: "" });
-      rows.push({ kind: "header", id: `cache-group-${group}`, label: group });
-      rows.push(
+    for (const [group, members] of [...groups].sort(([a], [b]) =>
+      a === "ungrouped" ? 1 : b === "ungrouped" ? -1 : a.localeCompare(b),
+    )) {
+      list.push(
+        { kind: "spacer", id: `cache-spacer-${group}`, label: "" },
+        { kind: "header", id: `cache-group-${group}`, label: group },
         ...members.map(repo => ({ kind: "repo" as const, id: `cache-row-${repo.repoHash}`, label: name(repo), repo })),
       );
     }
     if (repositories().length === 0)
-      rows.push({
+      list.push({
         kind: "header",
         id: "cache-empty",
         label: error() ? "Cache unavailable" : "No cached provider data",
       });
-    return rows;
+    return list;
   });
-  const selectableIndexes = createMemo(() => rows().flatMap((row, index) => (selectable(row) ? [index] : [])));
+  const selectableIndexes = createMemo(() => rows().flatMap((row, i) => (selectable(row) ? [i] : [])));
   const selected = () => rows()[cursor()];
   const blocked = () => busy() || confirmation() !== null;
-  /** One message at a time, above the card like the repository switcher's: a confirmation, an error, or a result. */
+
   const notice = (): { kind: UIMessageKind; title: string; lines: string[] } | null => {
     const action = confirmation();
-    if (action?.kind === "reset") {
+    if (action?.kind === "reset")
       return {
         kind: "warning",
         title: `Reset ${action.label}?`,
         lines: [`Starts a new ${INACTIVITY_DAYS}-day period across all providers.`, "Nothing is deleted."],
       };
-    }
-    if (action?.kind === "reset-all") {
-      const repos = action.count === 1 ? "1 repository starts" : `${action.count} repositories start`;
+    if (action?.kind === "reset-all")
       return {
         kind: "warning",
         title: "Reset all inactivity timers?",
-        lines: [`${repos} a new ${INACTIVITY_DAYS}-day period.`, "Nothing is deleted."],
+        lines: [
+          `${action.count === 1 ? "1 repository starts" : `${action.count} repositories start`} a new ${INACTIVITY_DAYS}-day period.`,
+          "Nothing is deleted.",
+        ],
       };
-    }
-    if (action?.kind === "evict") {
+    if (action?.kind === "evict")
       return {
         kind: "warning",
         title: `Evict ${action.label}?`,
         lines: ["Deletes its cached data from every provider. Other repositories keep theirs.", action.repo.repoPath],
       };
-    }
     if (error()) {
       const [title = "", ...lines] = error().split("\n");
       return { kind: "error", title, lines };
     }
-    if (result()) return { kind: "info", title: result(), lines: [] };
-    return null;
+    return result() ? { kind: "info", title: result(), lines: [] } : null;
   };
   const showLogo = () => dimensions().height >= 26;
   const cardWidth = () => Math.max(1, Math.min(LOGO_WIDTH, dimensions().width - 2));
-  /** Rows the notice takes: its padding, wrapped title and lines, and the gap below it. */
   const noticeHeight = () => {
     const current = notice();
     if (!current) return 0;
-    // Text width inside the message box: border, its padding and the 4-column inset on both sides.
     const width = Math.max(1, cardWidth() - 11);
-    const wrapped = (text: string) => Math.max(1, Math.ceil(text.length / width));
-    return 2 + [current.title, ...current.lines].reduce((height, line) => height + wrapped(line), 0) + 1;
+    return (
+      3 + [current.title, ...current.lines].reduce((h, line) => h + Math.max(1, Math.ceil(line.length / width)), 0)
+    );
   };
-  const availableCardHeight = () =>
-    Math.max(1, dimensions().height - (showLogo() ? LOGO_HEIGHT + 2 : 0) - 2 - noticeHeight());
-  const cardHeight = () => Math.min(Math.min(rows().length, MAX_LIST_ROWS) + 4, availableCardHeight());
+  const cardHeight = () =>
+    Math.min(
+      Math.min(rows().length, MAX_LIST_ROWS) + 4,
+      Math.max(1, dimensions().height - (showLogo() ? LOGO_HEIGHT + 2 : 0) - 2 - noticeHeight()),
+    );
 
   const refresh = () => {
     const key = selected()?.id;
@@ -227,25 +220,17 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
     const row = selected();
     if (!blocked() && row?.kind === "file") copyToClipboard(row.path, row.id);
   };
-  const requestReset = () => {
-    const row = selected();
-    if (blocked() || row?.kind !== "repo") return;
-    setResult("");
+  const askConfirm = (next: Confirmation) => {
     setError("");
-    setConfirmation({ kind: "reset", label: row.label, repo: { ...row.repo } });
+    setResult("");
+    setConfirmation(next);
+  };
+  const requestRepoAction = (kind: "reset" | "evict") => {
+    const row = selected();
+    if (!blocked() && row?.kind === "repo") askConfirm({ kind, label: row.label, repo: { ...row.repo } });
   };
   const requestResetAll = () => {
-    if (blocked() || repositories().length === 0) return;
-    setError("");
-    setResult("");
-    setConfirmation({ kind: "reset-all", count: repositories().length });
-  };
-  const requestEvict = () => {
-    const row = selected();
-    if (blocked() || row?.kind !== "repo") return;
-    setError("");
-    setResult("");
-    setConfirmation({ kind: "evict", label: row.label, repo: { ...row.repo } });
+    if (!blocked() && repositories().length > 0) askConfirm({ kind: "reset-all", count: repositories().length });
   };
   const confirm = async () => {
     const action = confirmation();
@@ -298,21 +283,15 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
         break;
       case "up":
       case "k":
-        event.preventDefault();
-        move(event.shift ? -10 : -1);
-        break;
       case "down":
       case "j":
         event.preventDefault();
-        move(event.shift ? 10 : 1);
+        move((event.name === "up" || event.name === "k" ? -1 : 1) * (event.shift ? 10 : 1));
         break;
       case "pageup":
-        event.preventDefault();
-        move(-Math.max(1, listRef?.viewport.height ?? 1));
-        break;
       case "pagedown":
         event.preventDefault();
-        move(Math.max(1, listRef?.viewport.height ?? 1));
+        move((event.name === "pageup" ? -1 : 1) * Math.max(1, listRef?.viewport.height ?? 1));
         break;
       case "g":
         event.preventDefault();
@@ -324,7 +303,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
         break;
       case "r":
         event.preventDefault();
-        if (!event.shift) requestReset();
+        if (!event.shift) requestRepoAction("reset");
         break;
       case "a":
         event.preventDefault();
@@ -332,10 +311,26 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
         break;
       case "e":
         event.preventDefault();
-        requestEvict();
+        requestRepoAction("evict");
         break;
     }
   });
+
+  const footerHints = (): KeyHintItem[] => [
+    ...(confirmation()
+      ? [{ key: "enter", desc: " confirm", onClick: () => void confirm(), disabled: busy() }]
+      : [
+          selected()?.kind === "file"
+            ? { key: "enter", desc: " copy", onClick: copySelected, disabled: busy() }
+            : { key: "r", desc: " reset", onClick: () => requestRepoAction("reset"), disabled: busy() },
+          { key: "a", desc: " reset all", onClick: requestResetAll, disabled: busy() || repositories().length === 0 },
+          ...(selected()?.kind === "repo"
+            ? [{ key: "e", desc: " evict", onClick: () => requestRepoAction("evict"), disabled: busy() }]
+            : []),
+        ]),
+    { key: "esc", desc: confirmation() ? " cancel" : " back", onClick: handleEscape, disabled: busy() },
+    { key: "q", desc: " quit", onClick: () => renderer.destroy() },
+  ];
 
   return (
     <box width="100%" height="100%" flexDirection="column" backgroundColor={t().backgroundPanel}>
@@ -418,7 +413,12 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                           when={asRepo(row())}
                           fallback={
                             <text selectable={false} width="100%" wrapMode="none" truncate fg={t().accent}>
-                              <strong>{headerLabel(row())}</strong>
+                              <strong>
+                                {(() => {
+                                  const r = row();
+                                  return r.kind === "header" ? r.label : "";
+                                })()}
+                              </strong>
                             </text>
                           }
                         >
@@ -476,15 +476,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                             {file().path}
                           </text>
                           <Show when={copiedId() === row().id}>
-                            <text
-                              selectable={false}
-                              flexShrink={0}
-                              wrapMode="none"
-                              bg={t().primary}
-                              fg={t().background}
-                            >
-                              {" ✓ copied "}
-                            </text>
+                            <CopiedBadge selectable={false} />
                           </Show>
                         </>
                       )}
@@ -505,41 +497,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
         <box height={1} flexShrink={0} />
         <box width={cardWidth()} flexShrink={0} height={1}>
           <box flexDirection="row" height={1} justifyContent="flex-end">
-            <Show
-              when={confirmation()}
-              fallback={
-                <>
-                  <Show
-                    when={selected()?.kind === "file"}
-                    fallback={
-                      <>
-                        <KeyHint key="r" desc=" reset" onClick={requestReset} disabled={busy()} />
-                        <KeyHintSeparator />
-                      </>
-                    }
-                  >
-                    <KeyHint key="enter" desc=" copy" onClick={copySelected} disabled={busy()} />
-                    <KeyHintSeparator />
-                  </Show>
-                  <KeyHint
-                    key="a"
-                    desc=" reset all"
-                    onClick={requestResetAll}
-                    disabled={busy() || repositories().length === 0}
-                  />
-                  <Show when={selected()?.kind === "repo"}>
-                    <KeyHintSeparator />
-                    <KeyHint key="e" desc=" evict" onClick={requestEvict} disabled={busy()} />
-                  </Show>
-                </>
-              }
-            >
-              <KeyHint key="enter" desc=" confirm" onClick={() => void confirm()} disabled={busy()} />
-            </Show>
-            <KeyHintSeparator />
-            <KeyHint key="esc" desc={confirmation() ? " cancel" : " back"} onClick={handleEscape} disabled={busy()} />
-            <KeyHintSeparator />
-            <KeyHint key="q" desc=" quit" onClick={() => renderer.destroy()} />
+            <KeyHintList hints={footerHints()} />
           </box>
         </box>
       </box>
