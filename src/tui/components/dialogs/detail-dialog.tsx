@@ -7,11 +7,12 @@
 
 import { useTerminalDimensions } from "@opentui/solid";
 import { Show } from "solid-js";
+import { BASIC_LAYOUT_HEIGHT } from "../../constants";
 import { useAppState } from "../../context/state";
-import { useScrollMore } from "../../hooks/use-scroll-more";
+import { MORE_WIDTH, useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import DetailPanel, { type DetailPanelProps } from "../detail-panel";
-import { KeyHint, KeyHintSeparator } from "../key-hint";
+import { fitHints, KeyHintList, type RankedHint } from "../key-hint";
 import MessageBox, { type UIMessage } from "../message-box";
 import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTitleBar } from "./dialog-chrome";
@@ -32,11 +33,35 @@ export function DetailDialog(
   const t = useT();
   const { state } = useAppState();
   const dialogWidth = () => Math.min(72, dimensions().width - 8);
-  const dialogHeight = () => dimensions().height - 8;
+  // A short terminal (the basic layout) gives the dialog all but a row above and below: its title, tabs, legend and
+  // hints take 11 rows, and the rows between them are what it is for.
+  const dialogHeight = () => dimensions().height - (dimensions().height < BASIC_LAYOUT_HEIGHT ? 2 : 8);
   const scrollMore = useScrollMore();
 
   // Dynamic enter verb based on what the cursored item does
   const enterVerb = () => state.detailCursorAction() ?? "select";
+  /**
+   * The hints that fit beside the `↓  more` marker (its width is kept, empty or not): the least needed go first, so
+   * none runs into the marker or past the card.
+   */
+  const hints = () => {
+    const shortcut = state.detailCursorShortcut();
+    const list: (RankedHint & { disabled?: boolean; onClick?: () => void })[] = [
+      {
+        key: "enter",
+        desc: ` ${enterVerb()}`,
+        rank: 0,
+        // The cursor's action, not navRef's row count: navRef is not reactive, and the rows register after the dialog
+        // mounts, so a count read here would stay 0 on the first open in the compact layout.
+        disabled: state.detailCursorAction() === null,
+        onClick: () => props.navRef.activateCurrentItem?.(),
+      },
+      ...(shortcut ? [{ key: shortcut.key, desc: ` ${shortcut.desc}`, rank: 1 }] : []),
+      { key: "←/→", desc: " switch tab", rank: 2 },
+      { key: "↑/↓", desc: " navigate", rank: 3 },
+    ];
+    return fitHints(list, dialogWidth() - 10 - MORE_WIDTH - 2);
+  };
 
   return (
     <DialogOverlay visible={props.visible}>
@@ -81,26 +106,7 @@ export function DetailDialog(
           />
         </box>
         <DialogFooter left={<MoreMarker text={scrollMore.more()} />}>
-          <KeyHint
-            key="enter"
-            desc={` ${enterVerb()}`}
-            // The cursor's action, not navRef's row count: navRef is not reactive, and the rows register after
-            // the dialog mounts, so a count read here would stay 0 on the first open in the compact layout.
-            disabled={state.detailCursorAction() === null}
-            onClick={() => props.navRef.activateCurrentItem?.()}
-          />
-          <KeyHintSeparator />
-          <Show when={state.detailCursorShortcut()}>
-            {shortcut => (
-              <>
-                <KeyHint key={shortcut().key} desc={` ${shortcut().desc}`} />
-                <KeyHintSeparator />
-              </>
-            )}
-          </Show>
-          <KeyHint key="←/→" desc=" switch tab" />
-          <KeyHintSeparator />
-          <KeyHint key="↑/↓" desc=" navigate" />
+          <KeyHintList hints={hints()} />
         </DialogFooter>
       </box>
     </DialogOverlay>

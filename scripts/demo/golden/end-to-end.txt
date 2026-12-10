@@ -38,7 +38,7 @@
                                                              ✓ passed  ● running  ● queued  ✗ failed  – skipped
   │                                                                                                 ○ cancelled
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
-  │                                                     enter view log · o open · ←/→ switch tab · ↑/↓ navigate
+  │                                                                    enter view log · o open · ←/→ switch tab
   │   customer-notification-service   shop                                                                                                main   86 commits
   │
 
@@ -85,7 +85,7 @@
 
   │                                               ✓ passed  ● running  ● queued  ✗ failed  – skipped  ○ aborted
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
-  │                                                     enter view log · o open · ←/→ switch tab · ↑/↓ navigate
+  │                                                                    enter view log · o open · ←/→ switch tab
   │   customer-notification-service   shop                                                                                                main   86 commits
   │
 

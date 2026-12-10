@@ -2,7 +2,7 @@ import type { ScrollBoxRenderable } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { For } from "solid-js";
 import { getDebugEvents } from "../../../core/debug-events";
-import { SHIFT_JUMP } from "../../constants";
+import { BASIC_LAYOUT_HEIGHT, SHIFT_JUMP } from "../../constants";
 import { useProviderModules } from "../../context/provider-modules";
 import {
   formatDebugDuration,
@@ -24,8 +24,13 @@ export default function DebugDialog(props: Readonly<{ onClose: () => void; gitCo
   const renderer = useRenderer();
   const dimensions = useTerminalDimensions();
   const events = () => getDebugEvents();
-  const dialogWidth = () => 90;
-  const dialogHeight = () => Math.min(Math.floor(dimensions().height * 0.7), dimensions().height - 8);
+  // 90 wide where there is room, the terminal less its margins where there is not (80 columns).
+  const dialogWidth = () => Math.min(90, dimensions().width - 4);
+  // A short terminal (the basic layout) gives it all but a row above and below, as the Details dialog.
+  const dialogHeight = () =>
+    dimensions().height < BASIC_LAYOUT_HEIGHT
+      ? dimensions().height - 2
+      : Math.min(Math.floor(dimensions().height * 0.7), dimensions().height - 8);
   let scrollboxRef: ScrollBoxRenderable | undefined;
   const scrollMore = useScrollMore();
 

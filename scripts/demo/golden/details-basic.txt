@@ -1,0 +1,48 @@
+=== shot 1: details (80x20) ===
+  ────────────────────────────────────────────────────────────────────────────
+  Gr
+  ──     Details                                              esc close     ──
+
+         ──────────────────────────────────────────────────────────────
+                      Actions                         Info
+         ──────────────────────────────────────────────────────────────
+         Reload commit
+         total workflow runs                                          1
+         └─ ▾ CI #812  attempt 2                              51m ago ✗
+            ├─ build                                                  ✓
+            ├─ test                                                   ✗
+            │  ├─ Set up job                                          ✓
+
+                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                            ○ cancelled
+
+  │      ↓  more               enter view log · o open · ←/→ switch tab
+  │
+  │
+
+=== shot 2: taller (80x24) ===
+  ────────────────────────────────────────────────────────────────────────────
+  Gr
+  ──     Details                                              esc close     ──
+
+         ──────────────────────────────────────────────────────────────
+                      Actions                         Info
+         ──────────────────────────────────────────────────────────────
+         Reload commit
+         total workflow runs                                          1
+         └─ ▾ CI #812  attempt 2                              51m ago ✗
+            ├─ build                                                  ✓
+            ├─ test                                                   ✗
+            │  ├─ Set up job                                          ✓
+            │  ├─ Checkout                                            ✓
+            │  ├─ Install dependencies                                ✓
+            │  ├─ Run tests                                           ✗
+            │  ├─ Upload coverage                                     –
+
+                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                            ○ cancelled
+
+  │      ↓  more               enter view log · o open · ←/→ switch tab
+  │
+  │
+

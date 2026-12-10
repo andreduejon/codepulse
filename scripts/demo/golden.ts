@@ -440,6 +440,18 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "details-basic",
+    covers:
+      "the Details dialog at 80x20 and 80x24: its run rows between the tabs and the legend, and its key hints fitting " +
+      "beside ↓ more, the least needed left out",
+    args: [
+      "--size",
+      "80x20",
+      "--play",
+      'j j enter tab wait:"CI #812" wait:"Set up job" shot:details size:80x24 wait:"Install dependencies" shot:taller',
+    ],
+  },
+  {
     name: "guided-setup-basic",
     covers: "the guided setup at 80x20: no logo, its steps lower so the card and its key hints fit",
     args: [
