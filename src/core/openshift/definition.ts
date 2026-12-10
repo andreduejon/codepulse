@@ -21,6 +21,7 @@ import { isValidOpenShiftNamespace, OPENSHIFT_NAMESPACE_MAX_LENGTH } from "./val
 export interface OpenShiftSettings extends SettingsSection {
   enabled: boolean;
   serverUrl: string;
+  /** Web console, for opening resources in the browser (`o`); empty when not set. */
   consoleUrl: string;
   tokenEnvVar: string;
   /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
@@ -45,6 +46,7 @@ export const openShiftProvider: ProviderDefinition<OpenShiftAdapters, OpenShiftS
   storedEvents: async (adapters, app) =>
     openShiftEvents(app, await adapters.cache(DEFAULT_PROVIDER_CACHE_LIMIT).peekAll(app)),
   settings: {
+    // The service's defaults (types.ts).
     defaults: DEFAULT_OPENSHIFT_CONFIG,
     read: (raw, reader) =>
       definedFields({

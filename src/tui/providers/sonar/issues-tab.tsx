@@ -1,3 +1,9 @@
+/**
+ * Sonar's Issues tab, shaped as Snyk's Vulnerabilities: Reload, `Copy issues as JSON` (the issues the filter keeps, for
+ * a reader or an LLM), Group by (severity, quality, file) and a filter, then the open issues of each of the commit's
+ * analyses as a tree. An issue opens to where it is and what it is. Sonar keeps issues only for a branch's newest
+ * analysis: an older one says so. `o` opens an issue, or a project's issues, on the server.
+ */
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
 import { hasSeveralProjects, latestAnalyses, sonarRunName } from "../../../core/sonar/commit-data";
 import type { SonarService } from "../../../core/sonar/service";
@@ -29,6 +35,7 @@ export interface SonarIssuesTabProps extends DetailTabNavProps {
   sha: string;
   getCommitData: (sha: string) => SonarCommitData | null;
   fetchIssues: SonarService["fetchIssues"];
+  /** Read every branch again (`Reload commit`). */
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   /** The server, for a project's issues page. */
   server: () => string;
@@ -60,6 +67,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
   const reloadEnabled = () => !props.unavailableReason;
 
   const [states, setStates] = createSignal<ReadonlyMap<string, IssuesState>>(new Map());
+  // What it reads is for one commit: another commit stops it, and an answer for a commit no longer shown is dropped.
   let controller = new AbortController();
   onCleanup(() => controller.abort());
   /** An analysis's issues asked for, kept only if the tab still shows the commit it was asked for. */
@@ -72,6 +80,8 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     });
   };
 
+  // Each analysis's issues, read as the commit shows; asked again when the commit's data changes (a fetch read its
+  // branch, a Reload) while not known or failed. Another commit starts over.
   let askedFor: string | null = null;
   createEffect(
     on(
@@ -178,6 +188,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     activate,
     detailCursorIndex: props.detailCursorIndex,
     setDetailCursorIndex: props.setDetailCursorIndex,
+    // Copy, Group by and the filter show once issues arrive: the cursor stays on its row.
     followKey: true,
   });
   useOpenRowShortcut({
@@ -187,6 +198,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       const row = current();
       if (!row || typeof row === "string") return null;
       if (row.value.kind === "issue") return row.value.issue.url;
+      // A project's own issues, or a group's: its severity's, quality's or file's.
       const analysis = row.value.kind === "project" || row.value.kind === "group" ? row.value.analysis : null;
       const groupFilter = row.value.kind === "group" ? row.value.filter : {};
       return analysis?.sonarBranch
@@ -301,8 +313,11 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       </Show>
       <For each={rows()}>
         {row => {
+          // A memo, so the elements it makes are made once, under the row: a label read from a mouse handler makes
+          // none.
           const view = createMemo(() => parts(row.value, row.key));
           const value = row.value;
+          // An issue's message whole, wrapped: its row is cut. A note too: the cursor never reaches it to scroll it.
           if ((value.kind === "field" && value.wrap) || value.kind === "note")
             return (
               <SonarTreeText

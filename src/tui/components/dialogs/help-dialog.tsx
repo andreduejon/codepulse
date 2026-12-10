@@ -76,6 +76,7 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
                 if (row.kind === "section")
                   return (
                     <box flexDirection="row" width="100%" paddingX={4}>
+                      {/* As the Menu's section headers: in the accent colour. */}
                       <text flexGrow={1} wrapMode="none" fg={t().accent}>
                         <strong>{row.label}</strong>
                       </text>
@@ -83,6 +84,7 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
                   );
                 return (
                   <box flexDirection="row" width="100%" paddingX={4} alignItems="flex-start">
+                    {/* As the Menu's row labels: in the text colour, the headers above them in the accent's. */}
                     <text flexShrink={0} width={28} wrapMode="none" fg={t().foreground}>
                       {row.key}
                     </text>

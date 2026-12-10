@@ -1,3 +1,8 @@
+/**
+ * A scrollbox that mounts only the items near the screen (core/scroll-window.ts): give it the items' heights, put
+ * `before()` lines of space above the shown items and `after()` below them, and render `range()`. It follows the
+ * scrollbox's scroll position, so scrolling by key, wheel or `scrollIntoView` brings the next items in.
+ */
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
 import { type Accessor, createMemo, createSignal, onCleanup, untrack } from "solid-js";

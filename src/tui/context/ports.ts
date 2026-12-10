@@ -1,3 +1,8 @@
+/**
+ * The ports a component uses when nothing above it gave any (a component rendered on its own, in a test): the ones
+ * the composition root registered when it started (startupProps), or the test preload's. The UI never builds an
+ * adapter itself.
+ */
 import { createContext, useContext } from "solid-js";
 import type { AppPorts } from "../../core/app-ports";
 

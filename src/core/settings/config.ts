@@ -44,17 +44,28 @@ export interface CodepulseConfig {
   pageSize?: number;
   branch?: string;
   showAllBranches?: boolean;
+  /** Auto-refresh interval in seconds. 0 = off. */
   autoRefreshSeconds?: number;
+  /** Auto-fetch interval in seconds. 0 = off. */
   autoFetchSeconds?: number;
+  /** The view codepulse opens in: Git by default, the dashboard or a provider that is turned on. */
   startView?: ProviderView;
+  /** `f` and Auto fetch also fast-forward the branches that are only behind their remote branch. Off by default. */
   autoFastForward?: boolean;
+  /** A badge whose text is cut or that counts hidden ones shows the rest under the mouse. On by default. */
   tooltips?: boolean;
+  /** How long (ms) the mouse rests on a badge before its tooltip opens; 0 opens it at once. 500 by default. */
   tooltipDelayMs?: number;
+  /** The dashboard: whether it shows (on by default), how many days back it reads, and its mode. */
   dashboard?: {
     enabled?: boolean;
     windowDays?: DashboardWindowDays;
     mode?: DashboardMode;
   };
+  /**
+   * Each provider's section by its key (`github`, `jenkins`): what a section holds is its provider's definition's
+   * (core/<provider>/definition.ts). Read one typed with providerSettings.
+   */
   providers?: Partial<Record<string, ProviderSection>>;
 }
 
@@ -98,6 +109,7 @@ export interface ConfigInfo {
   globalExists: boolean;
   /** Whether the current repo has specific overrides in the config. */
   hasRepoOverrides: boolean;
+  /** Non-fatal warnings encountered while reading/validating the config. */
   warnings: string[];
 }
 
@@ -267,6 +279,8 @@ export function applyConfigFields(target: Record<string, unknown>, config: Codep
     };
   }
   if (config.providers !== undefined) {
+    // Each provider's fields go into its section, keeping the other providers and the fields not given (or given as
+    // undefined); only a field given as null, cleared in the Menu, is removed (Allow host turned off).
     const existingProviders = isRecord(target.providers) ? { ...target.providers } : {};
     for (const [key, section] of Object.entries(config.providers)) {
       if (section === undefined) continue;
@@ -307,6 +321,7 @@ export function repoSettingsIn(
 export function knownReposIn(document: Record<string, unknown>, source: string, warnings: string[]): KnownRepoInfo[] {
   return Object.entries(reposOf(document) ?? {}).map(([path, entry]) => {
     if (!isRecord(entry)) return { path };
+    // Only the group and the app name: no provider's section is read.
     const config = validateConfig(entry, `${source} [repos]`, warnings, []);
     return {
       path,
@@ -347,6 +362,7 @@ export function withoutRepoSettings(document: Record<string, unknown>, repoKey: 
  */
 export function missingDefaults(existing: CodepulseConfig, providers: Providers): CodepulseConfig | null {
   const defaults = defaultConfig();
+  // Build a partial config containing only the fields missing from the existing entry
   const missing: CodepulseConfig = {};
   for (const key of BACKFILL_KEYS) {
     if (existing[key] === undefined) (missing as Record<string, unknown>)[key] = defaults[key];

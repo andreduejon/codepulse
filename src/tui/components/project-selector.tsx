@@ -95,6 +95,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
     lookup?.abort();
     const pick = new AbortController();
     lookup = pick;
+    // A folder that isn't a repository (or doesn't exist) opens as typed: the app then says what is wrong with it.
     const canonical = (await git.getRepoRoot(expanded, pick.signal).catch(() => null)) ?? expanded;
     if (pick.signal.aborted) return;
     if (props.onSelectRepo) {
@@ -137,11 +138,13 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
 
   useModalKeys(e => {
     if (e.eventType === "release") return;
+    // q quits from any context except when typing in path input
     if (e.name === "q" && !pathFocused()) {
       e.preventDefault();
       renderer.destroy();
       return;
     }
+    // Path input focused — only arrow keys navigate out, letters go to input
     if (pathFocused()) {
       if (e.name === "escape") {
         e.preventDefault();
@@ -155,6 +158,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
       }
       return;
     }
+    // List mode
     switch (e.name) {
       case "up":
       case "k":
@@ -184,6 +188,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
         <LogoBanner />
         <box height={2} />
 
+        {/* Informational message — separate section with primary border */}
         <Show when={props.message}>
           <box width={LOGO_WIDTH}>
             <MessageBox
@@ -228,6 +233,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                     onMouseOut={() => setHoveredRow(null)}
                     onMouseDown={event => {
                       if (event.button !== MouseButton.LEFT || !isSelectableProjectSelectorRow(row)) return;
+                      // Keep native caret positioning when the path input already has focus.
                       if (row.kind === "path-input" && pathFocused()) return;
                       event.preventDefault();
                       event.stopPropagation();
@@ -306,6 +312,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
           </Show>
 
           <box height={1} />
+          {/* Version — bottom-right within card */}
           <box flexDirection="row" paddingX={4}>
             <box flexGrow={1} />
             <text wrapMode="none" fg={t().foregroundMuted}>
@@ -315,6 +322,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
         </box>
 
         <box height={1} />
+        {/* Footer hints */}
         <box flexDirection="row" width={LOGO_WIDTH} height={1}>
           <box flexGrow={1} />
           <KeyHintList

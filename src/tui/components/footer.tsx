@@ -150,6 +150,7 @@ export default function Footer(
                 rank: 1,
                 onClick: click(props.onConfirm),
               },
+              // Beside the events, the event's tabs (its provider's, Info) take the keyboard.
               ...(!props.compact ? [{ key: "→", desc: " details", rank: 2 }] : []),
             ]
           : []),

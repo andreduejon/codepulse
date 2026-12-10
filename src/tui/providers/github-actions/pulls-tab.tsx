@@ -1,3 +1,13 @@
+/**
+ * GitHub's Pull requests tab: the open pull requests whose branch points at the commit (the graph's `PR #123` chips),
+ * one row each with its number, title and age. Enter opens one: muted leaves with its branch and the one it would merge
+ * into, its author and whether it is a draft, then the files it changed, as GitHub's Files changed shows them (between
+ * where its branch left the target's and its head, read by Git); Enter on a file opens its diff. `o` opens the pull
+ * request on GitHub. Only a commit that has one has the tab (as Stashes), so it never shows empty.
+ *
+ * Receives props directly (not via useContext): it may render during setup, before the AppStateContext.Provider
+ * mounts (AGENTS.md rule 5).
+ */
 import type { MouseEvent } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, Switch, untrack } from "solid-js";
 import type { DiffTarget, FileChange } from "../../../core/git/types";
@@ -133,6 +143,8 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
         text,
         last: isLast,
       });
+      // What the closed row leaves out, a leaf each (branch names run long): its branch and the one it would merge
+      // into, its author, and that it is a draft.
       const facts = [
         `${pr.headRef} → ${pr.baseRef}`,
         ...(pr.author ? [`@${pr.author}`] : []),
@@ -162,6 +174,7 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
         ),
       ];
     }),
+    // Merged or closed: a row each, muted, no files and no cursor stop.
     ...ended().map(
       (pr, index): Row => ({ kind: "ended", key: `ended:${pr.number}`, pr, last: index === ended().length - 1 }),
     ),
@@ -182,6 +195,7 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
   /** The Dashboard's pull request: its row in the Dashboard's colour. */
   const isTarget = (pr: GitHubPullRequest) => !!props.target && props.target === String(pr.number);
 
+  // The Dashboard's open pull request: the tab's focus starts on it, once per commit (kept in the memory).
   const targetFocus = props.memory?.("targetFocus", () => ({ key: null as string | null })) ?? { key: null };
   createEffect(() => {
     const pr = pulls().find(isTarget);
@@ -239,6 +253,9 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
     else props.setDetailCursorAction(props.onOpenDiff ? "view diff" : null);
   });
 
+  // The graph previews the merge of the pull request the mouse is over or the cursor is on (it or its files), whichever
+  // moved last: the mouse stays over a row after a click while the keys move on. None while neither is on one (the
+  // cursor on Reload commit, the keyboard in the graph).
   const [byMouse, setByMouse] = createSignal(false);
   createEffect(on(mouse.hovered, () => setByMouse(true), { defer: true }));
   createEffect(on(props.detailCursorIndex, () => setByMouse(false), { defer: true }));
@@ -300,6 +317,7 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
             <Match when={row.kind === "pull" && row}>
               {pull => {
                 const pr = pull().pr;
+                // A draft is not ready for review: muted, as its chip in the graph. The Dashboard's: in its colour.
                 const fg = () =>
                   cursored(pull().key)
                     ? t().accent
@@ -361,6 +379,7 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
             <Match when={row.kind === "note" && row}>
               {note => (
                 <text selectable={!props.mouseEnabled} wrapMode="none" fg={t().foregroundMuted}>
+                  {/* A leaf of the pull request, like its files: its branch and author, or why its files aren't there. */}
                   <span style={{ fg: t().border }}>{`${note().lead}${note().last ? "└─ " : "├─ "}`}</span>
                   {note().text}
                 </text>

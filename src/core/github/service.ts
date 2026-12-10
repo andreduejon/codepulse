@@ -403,8 +403,11 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const repoPath = app.repoPath();
     await hydrateCachedCandidates(repoPath, allSHAs, epoch, true);
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+    // An explicit retry asks again for every target, also when a fetch it waited behind just marked them queried.
     const unqueried = retry ? allSHAs : allSHAs.filter(sha => !queriedSHAs.has(sha));
     lifecycle().noteFetchStarted();
+    // The pull requests on the first fetch and on a Reload (a refresh reads them again too), beside the runs: they
+    // never hold up what the runs say.
     if (!pullsRead || retry) void fetchPullRequests(signal, true);
     if (unqueried.length === 0) return;
     if (showStatus) app.setStatus(providerLoading());
@@ -432,10 +435,13 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const repoPath = app.repoPath();
     if (!auth.beginFetch(retry)) return;
     lifecycle().noteRefreshSettled();
+    // The runs still running (its own badges: on the dashboard, the shown view's are none), and the newest commits,
+    // where a workflow may have started since (a deploy, a re-run): one query for both.
     const runningSHAs = collectRunningSHAs(app.badges());
     const shas = [...new Set([...runningSHAs, ...collectTopSHAs(app.graphRows(), ports.config().fetchDepth)])];
     if (shas.length === 0) return;
     try {
+      // A Reload reads them whole: what an update since doesn't tell (one deleted, or out of the token's sight) shows.
       void fetchPullRequests(signal, retry);
       const { firstError, failure } = await fetchForSHAs(shas, signal);
       if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
@@ -543,6 +549,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const fetched = await lifecycle().runRequest(signal => ports.api.fetchRunJobs(repo, token, run.id, signal), signal);
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
     if (fetched.error) {
+      // An expired token here freezes automatic requests as the runs' own 401 does, and says so.
       if (fetched.failure === "auth") {
         auth.record(fetched.failure);
         app.setStatus(providerError(GITHUB_BANNER.tokenExpired));

@@ -1,3 +1,8 @@
+/**
+ * The Dashboard beyond its list: what it reads (cached and held events, the providers turned on), the selected
+ * event's details (its provider's tabs and Info, in the side panel or the compact dialog), its keys in both layouts,
+ * `r`, and showing an event's commit in its provider's view.
+ */
 import { KeyEvent, parseKeypress, type ScrollBoxRenderable } from "@opentui/core";
 import { type Accessor, batch, createEffect, createMemo, createSignal, Show, untrack } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
@@ -29,6 +34,7 @@ export function useDashboardController(opts: {
   repoPath: Accessor<string>;
   /** Reads an app's Dashboard events (the root gives the app's Git and the provider caches). */
   loadEvents: (app: string, options: ReadOptions) => Promise<DashboardEvent[]>;
+  /** Calls back after each provider write to the caches; returns the function that stops it. */
   onCacheWrite: (listener: (repoPath: string) => void) => () => void;
   /** Opens an event's page in the browser. */
   openUrl: (url: string | undefined) => void;
@@ -79,6 +85,7 @@ export function useDashboardController(opts: {
     sourceName: source => state.providers.set.displayName(source),
     settings: opts.settings.dashboard,
     onSettingsChange: opts.settings.saveDashboard,
+    // The graph read again (a refresh, a fetch, a new commit): its main branch may have moved.
     changes: () => state.graphRows(),
     load: opts.loadEvents,
     onCacheWrite: opts.onCacheWrite,
@@ -95,6 +102,7 @@ export function useDashboardController(opts: {
   let dashboardDialogScrollbox: ScrollBoxRenderable | undefined;
   let dashboardDetailScrollbox: ScrollBoxRenderable | undefined;
 
+  /** A commit to select once its repository's graph is there, in the view of the provider that showed it. */
   const [pendingGraphJump, setPendingGraphJump] = createSignal<{
     sha: string;
     view: ProviderView;
@@ -123,6 +131,8 @@ export function useDashboardController(opts: {
     const rows = state.graphRows();
     if (rows.length === 0) return;
     const index = rows.findIndex(row => row.commit.hash === jump.sha);
+    // Not in the graph (older than its loaded pages, or outside its branch filter): stay, and say so, rather than show
+    // another commit in the provider's view.
     if (index < 0) {
       setPendingGraphJump(null);
       opts.setGitNotice({
@@ -135,18 +145,23 @@ export function useDashboardController(opts: {
     }
     batch(() => {
       setPendingGraphJump(null);
+      // The graph's details open on the event's tab when its commit shows next (use-detail-loader reads it once).
       opts.graphNavRef.pendingTab = jump.tab;
+      // And the cursor on the event's own row in it (a run, a build, a warning, a pull request).
       actions.setGraphDetailTarget(jump.entry ? { sha: jump.sha, entry: jump.entry } : null);
       actions.setActiveProviderView(state.providers.getEnabledViews().includes(jump.view) ? jump.view : "git");
       actions.setCursorIndex(index);
       actions.setScrollTargetIndex(index);
     });
+    // Its details, as the dashboard showed them and as Enter in the graph opens them: focused beside the graph, the
+    // details dialog with the keyboard in the compact layout.
     untrack(() => openGraphDetails({ state, actions, layoutMode, setDialog, detailNavRef: opts.graphNavRef }));
   });
 
   /** The selected event's tabs: its provider's own (Snyk's two), then Info, its commit as the graph shows it. */
   const dashboardTabsFor = (event: DashboardEvent | null): DashboardDetailTab[] => {
     if (!event) return [];
+    // A tab only some commits have (GitHub's Pull requests) when this one has it, with its label for it.
     const own = state.providers.set.tabsOf(event.source).flatMap(tab => {
       const label = providers.details.label(tab.id, event.sha);
       return label === null ? [] : [{ ...tab, label: label ?? tab.label }];
@@ -196,11 +211,13 @@ export function useDashboardController(opts: {
   const openSelectedInfo = () => {
     const event = dashboard.selected();
     if (!event) return;
+    // Shown now: the effect above would put the event's own tab back.
     shownEvent.key = event.id;
     if (layoutMode() === "compact") setDialog("dashboard-event");
     focusDashboardTab("info");
   };
 
+  /** The tab's notices closed with `✕` or `:clear`, by key: a new one (another namespace) shows again. */
   const [dismissedNotices, setDismissedNotices] = createSignal<ReadonlySet<string>>(new Set());
   /** The provider's notice under its tab, as in its view (the namespaces whose events it lacks). */
   const dashboardNotice = () => {
@@ -215,6 +232,7 @@ export function useDashboardController(opts: {
     if (notice) setDismissedNotices(keys => new Set([...keys, notice.key]));
   };
 
+  // A tab that moves the cursor itself (onto the event's own row) brings it into view, in either layout.
   detailNavRef.scrollToCursor = () =>
     scheduleScrollIntoView(detailNavRef, () => {
       const scrollbox = dialog() === "dashboard-event" ? dashboardDialogScrollbox : dashboardDetailScrollbox;
@@ -239,6 +257,7 @@ export function useDashboardController(opts: {
             memory={opts.detailMemory}
             mouseEnabled={dialog() == null || dialog() === "dashboard-event"}
             onMouseFocus={() => focusDashboardTab("info")}
+            // A child or parent: that commit in the graph.
             onJumpToCommit={hash => setPendingGraphJump({ sha: hash, view: "git" })}
           />
         )}
@@ -276,8 +295,10 @@ export function useDashboardController(opts: {
           mouseEnabled={dialog() == null || dialog() === "dashboard-event"}
           onMouseFocus={() => focusDashboardTab(tab)}
           memory={opts.detailMemory}
+          // The event's own run, build or resource: open, marked in the dashboard's color like its row.
           target={event.entry}
           targetColor={providerColors(opts.theme(), "dashboard", opts.modules).bg}
+          // A file's diff (a pull request's), over the Dashboard; closing it comes back here.
           onOpenDiff={opts.dialogs.openDiff}
         />
       ),
@@ -293,6 +314,7 @@ export function useDashboardController(opts: {
     handleDetailKey(event, {
       state,
       actions,
+      // The compact dialog holds the tab like the graph's details dialog: ← on the first tab stays.
       dialog: () => (dialog() === "dashboard-event" ? "detail" : dialog()),
       getDetailScrollboxRef: () =>
         dialog() === "dashboard-event" ? dashboardDialogScrollbox : dashboardDetailScrollbox,
@@ -310,6 +332,8 @@ export function useDashboardController(opts: {
   };
   const showSelectedInGraph = () => {
     const event = dashboard.selected();
+    // The event list has the keyboard until the jump lands: then the provider's details take it (a commit outside
+    // the graph only gets a notice).
     setDetail.setDetailFocused(false);
     setDialog(null);
     if (event) showInGraph(event);
@@ -328,6 +352,7 @@ export function useDashboardController(opts: {
   };
 
   const handleDashboardDialogKey = (event: KeyEvent) => {
+    // `o`: the tab's row when it has its own page (a job, a resource), as in the wide layout; else the event's.
     if (event.name === "o" && !dashboardRowOpens()) {
       event.preventDefault();
       openSelectedEvent();
@@ -433,6 +458,7 @@ export function useDashboardController(opts: {
     dashboardAppName: () => dashboardApp().name,
     showSelectedInGraph,
     openSelectedInfo,
+    /** Enter on the event list (and a double click on an event). */
     activateDashboard,
     dashboardTabProps,
     dismissDashboardNotice,

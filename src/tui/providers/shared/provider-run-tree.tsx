@@ -106,10 +106,15 @@ export interface ProviderTreeJobFetchResult<TJobRaw> {
 
 /** What a tree records about a commit besides its open rows; mutable, so no effect runs again on it. */
 interface OpenedMemory {
+  /** The commit the run statuses and the single opened run belong to. */
   dataKey: string | null;
+  /** The commit whose first failed run was opened on entering the tab (once, so closing it sticks). */
   failureOpenedKey: string | null;
+  /** The single run opened on its own (`id:number`), so closing it sticks too. */
   autoExpandedSignature: string | null;
+  /** Each run's last seen status: an open run whose status moved loads its jobs again. */
   runSignatures: Map<string, string>;
+  /** The target run opened on its own, and the one the focus was put on (`commit\0run`): once each. */
   targetOpenedKey: string | null;
   targetFocusedKey: string | null;
 }
@@ -197,9 +202,11 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   const t = useT();
   /** A run's or job's age shows its full date and time under the mouse. */
   const hoverTip = useHoverTip();
+  // What the user opened and what loaded for it, per commit: kept in the memory when there is one.
   const dataKey = () => props.dataKey;
   const remembered = <T,>(key: string, initial: () => T) => createRememberedSignal(props.memory, key, dataKey, initial);
   const [expandedRuns, setExpandedRuns] = remembered("expandedRuns", () => new Set<string>());
+  /** Open earlier attempts, as `runId:number`. */
   const [expandedAttempts, setExpandedAttempts] = remembered("expandedAttempts", () => new Set<string>());
   const [fetchedJobs, setFetchedJobs] = remembered("fetchedJobs", () => new Map<string, ProviderTreeJob<TJobRaw>[]>());
   const [jobErrors, setJobErrors] = remembered("jobErrors", () => new Map<string, string>());
@@ -283,6 +290,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     const openAttempts = expandedAttempts();
     const items: FlatItem<TRaw, TJobRaw>[] = [];
     let idx = 0;
+    // A disabled reload row stays visible (muted) but leaves the cursor order.
     if (props.onReloadCommit && reloadEnabled()) items.push({ kind: "reload", flatIndex: idx++ });
     for (const run of props.runs) {
       items.push({ kind: "run", run, flatIndex: idx++ });
@@ -356,6 +364,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
       if (fetchControllers.get(run.id) === ctrl) {
         fetchControllers.delete(run.id);
         clearLoadingRun(run.id);
+        // The run changed while this request ran: load once more with the current run.
         if (reloadAfterLoad.delete(run.id) && expandedRuns().has(run.id)) {
           const current = props.runs.find(entry => entry.id === run.id);
           if (current) void loadJobsForRun(current);
@@ -397,6 +406,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   };
 
   const reloadCommit = async () => {
+    // Expanded runs that failed to load or were still running get fresh jobs and steps too.
     const stale = new Set(props.runs.filter(run => jobErrors().has(run.id) || !isSettled(run)).map(run => run.id));
     await props.onReloadCommit?.();
     await Promise.all(props.runs.filter(run => stale.has(run.id) && expandedRuns().has(run.id)).map(loadJobsForRun));
@@ -445,6 +455,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   });
 
   onCleanup(stopLoading);
+  // Back from another tab or layout: an open run whose jobs had not arrived yet loads them again.
   onMount(() => {
     for (const run of props.runs)
       if (expandedRuns().has(run.id) && !loadedRuns().has(run.id) && !jobErrors().has(run.id)) void loadJobsForRun(run);
@@ -454,6 +465,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     const runId = pendingFocusRunId();
     if (!runId) return;
     const items = flatItems();
+    // Failure first: an opened run puts the cursor on its first failed job, else on its first job.
     const failedIdx = items.findIndex(
       item =>
         item.kind === "job" && item.run.id === runId && categorize(item.job.status, item.job.conclusion) === "fail",
@@ -472,6 +484,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     if (opened.targetOpenedKey === key) return;
     const open = () => {
       opened.targetOpenedKey = key;
+      // The cursor stays on the event's own row, the run.
       if (!untrack(expandedRuns).has(id)) untrack(() => toggleRun(run, true));
     };
     if (props.detailFocused() || untrack(fetchedJobs).has(id)) {
@@ -521,6 +534,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     else if (item.kind === "attempt") toggleAttempt(item.run.id, item.attempt.number);
     else if (item.kind === "note") props.onOpenNote?.(item.note, item.job, item.run, jobsOf(item.run.id).current);
     else {
+      // ←/→ in the log move between the jobs of the same attempt.
       const split = jobsOf(item.run.id);
       const siblings =
         (item.job.attempt ?? 1) === split.latest
@@ -727,6 +741,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                     const jobCat = categorize(job.status, job.conclusion);
                     /** A passed job is one row; a failed or running one lists its steps (where it went wrong). */
                     const steps = () => (jobCat === "fail" || jobCat === "running" ? job.steps : []);
+                    // Earlier attempts follow the jobs, so the last job is only last without them.
                     const jobIsLast = () => jobIndexFn() === jobs().length - 1 && attempts().length === 0;
                     const notes = () => job.notes ?? [];
                     const childLead = () => runLead() + (jobIsLast() ? "   " : "│  ");

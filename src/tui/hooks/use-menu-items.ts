@@ -45,8 +45,10 @@ export const optionalRepoMetadataValue = (value: string): string | undefined => 
 export interface MenuItemsOptions {
   /** Currently active tab. */
   activeTab: Accessor<MenuTab>;
+  /** Theme name accessor (e.g. "catppuccin-mocha"). */
   themeName: Accessor<string>;
   themes: Record<string, Theme>;
+  /** Set the active theme by name. */
   setTheme: (name: string) => void;
   /** Clipboard copy callback. */
   copyToClipboard: (text: string, id: string) => void;
@@ -74,6 +76,7 @@ export interface MenuItemsOptions {
   onAutoFastForwardChange?: (enabled: boolean) => void;
   tooltips?: Accessor<boolean | undefined>;
   onTooltipsChange?: (enabled: boolean) => void;
+  /** How long (ms) the mouse rests before a tooltip opens. */
   tooltipDelay?: Accessor<number | undefined>;
   onTooltipDelayChange?: (ms: number) => void;
   onRepoDisplayConfigChange?: (cfg: { group?: string; appName?: string }) => void;
@@ -148,6 +151,10 @@ const FOOTER_VERBS: Partial<Record<SettingItem["kind"], string>> = {
 export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   /** The browser and the environment, through the app's system port. */
   const system = useSystem();
+  /**
+   * The tokens as the Menu reads them: a command's mark changes as it runs, while the Menu is open. Each read tracks
+   * the store's changes (it isn't reactive itself).
+   */
   const [tokenAnswers, setTokenAnswers] = createSignal(0);
   onCleanup(system.tokens.subscribe(() => setTokenAnswers(c => c + 1)));
   const tracked =
@@ -229,10 +236,13 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       .map(view => ({ id: view, name: state.providers.set.displayName(view) })),
   });
 
+  // ── Collapsed state for branch sections ───────────────────────────
   const [localCollapsed, setLocalCollapsed] = createSignal(false);
   const [remoteCollapsed, setRemoteCollapsed] = createSignal(false);
 
+  // ── Repository tab items ──────────────────────────────────────────
   const lastFetchLabel = (): string => {
+    // Paging in more history also sets `fetching`; only a remote fetch (`f`) counts here.
     if (state.fetching() && !state.fetchingHistory()) return "fetching…";
     const time = state.lastFetchTime();
     return time ? relativeAgeLabel(time) : "never";
@@ -243,6 +253,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   };
 
   const repoItems = createMemo<SettingItem[]>(() => {
+    // Start in offers the views turned on: read again when a provider is turned on or off.
     state.providers.getVersion();
     const metadataRow = (key: "group" | "appName", label: string, placeholder: string): SettingItem => ({
       kind: "editable",
@@ -302,6 +313,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     return items;
   });
 
+  // ── Branch tab items ──────────────────────────────────────────────
   const localBranches = createMemo(() => state.branches().filter(b => !b.isRemote));
   const remoteBranches = createMemo(() => state.branches().filter(b => b.isRemote));
   const makeBranchItem = (b: { name: string; upstream?: string; ahead?: number; behind?: number }): SettingItem => ({
@@ -363,6 +375,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         for (const b of sorted) result.push(makeBranchItem(b));
       }
     }
+    // ── Remote section (collapsible) ──────────────────────────────
     if (remotes.length > 0) {
       result.push({
         kind: "section",
@@ -391,6 +404,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     return { addColWidth, delColWidth };
   });
 
+  // ── Provider tab items ────────────────────────────────────────────
   const providerItems = createMemo<SettingItem[]>(() => {
     const repoSettings = opts.providerSettings?.();
     const dashboard = buildDashboardItems(opts.dashboardConfig?.() ?? DEFAULT_DASHBOARD_SETTINGS, next => {
@@ -413,6 +427,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
           tokens,
           state,
         });
+        // Its rows explained as its guided setup step explains them: the same text under the mouse.
         const setup = module.setup;
         const explanations: Readonly<Record<string, string>> = setup
           ? { Enabled: providerExplanation(def.displayName, setup.shows), ...setup.explanations }
@@ -430,6 +445,9 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     ];
   });
 
+  // ── What this machine has of what the providers need ──────────────
+  // Read once the Providers tab is first shown: the repository's tracked paths (what its projects need), then each tool
+  // the providers that are on need, through each provider's own check.
   const [trackedFiles, setTrackedFiles] = createSignal<readonly string[] | null>(null);
   const readTrackedFiles = () => git.trackedFiles(state.repoPath()).then(files => files ?? []);
   let filesRequested = false;
@@ -461,6 +479,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     return all.filter((need, idx) => all.findIndex(other => other.id === need.id) === idx);
   });
 
+  /** Each tool's last check, kept while it is checked again (its row says `checking…`, and pnpm's stands for npm). */
   const [toolChecks, setToolChecks] = createSignal<ReadonlyMap<string, ToolCheck>>(new Map());
   const [checking, setChecking] = createSignal<ReadonlySet<string>>(new Set());
   const doneChecking = (id: string) =>
@@ -477,6 +496,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     setChecking(prev => new Set(prev).add(need.id));
     void need
       .check()
+      // A check that fails says so on its row rather than checking forever.
       .catch((): ToolCheck => ({ found: false, version: null, broken: true }))
       .then(result => {
         if (checkRuns.get(need.id) !== run) return;
@@ -514,6 +534,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       missing: need.missing,
       recheck: () => checkAgain(need.id),
     };
+    // A build file just committed names itself in Java's text.
     row.neededFor = need.neededFor;
     row.missing = need.missing;
     requirementRows.set(need.id, row);
@@ -533,6 +554,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     return own.length === 0 ? [] : [{ kind: "header", label: "Requirements" }, ...own.map(requirementRow)];
   });
 
+  // ── Active items depend on tab ────────────────────────────────────
   const activeItems = createMemo<SettingItem[]>(() => {
     const tab = opts.activeTab();
     if (tab === "repository") return repoItems();
@@ -625,6 +647,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     else if (item.kind === "requirement") item.recheck();
   };
 
+  // Format the value display for an item
   const valueDisplay = (item: SettingItem): string => {
     if (
       item.kind === "header" ||
@@ -638,6 +661,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     if (item.kind === "toggle") return item.get() ? "on" : "off";
     return item.get();
   };
+  // Context-aware verb for the footer
   const footerVerb = (): string => {
     const item = activeItems()[selectedItemIndex()];
     if (!item) return "select";

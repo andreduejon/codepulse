@@ -1,3 +1,17 @@
+/**
+ * useDetailCursor — manages the interactive cursor in the CommitDetailView.
+ *
+ * Owns:
+ *   - `interactiveItems` memo (flat list of focusable items for the current tab)
+ *   - Cursor clamping + jump-navigation positioning effect
+ *   - `activateItem` / `activateCurrentItem` (enter-key action dispatch)
+ *   - `itemIndexMap` / `findItemIndex` (O(1) index lookup)
+ *   - Cursor-action hint effect (keeps detailCursorAction in sync)
+ *   - navRef sync effect (keeps DetailNavRef in sync)
+ *
+ * Receives state and all collaborators as parameters so that it can be called
+ * during a component's setup phase without relying on useContext() (see AGENTS.md rule 5).
+ */
 import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, onCleanup } from "solid-js";
 import type { Commit, CommitDetail, FileChange, GraphRow } from "../../core/git/types";
@@ -79,6 +93,7 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
     const items: InteractiveItem[] = [];
 
     if (tab === "info") {
+      // Copyable metadata fields (skip for uncommitted node — values are all "·······")
       if (!isUncommittedHash(c.hash)) {
         const fields: CopyableField[] = [
           "hash",
@@ -98,6 +113,7 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
         if (opts.childrenExpanded())
           items.push(...fc.map((child, index) => ({ type: "child" as const, hash: child.hash, index })));
       }
+      // Parents section (only if parents exist)
       if (r.parentHashes.length > 0) {
         items.push({ type: "section-header", section: "parents" });
         if (opts.parentsExpanded())
@@ -129,13 +145,17 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
     // pendingJumpDirection is a mutable ref that persists across commit-change reactive flushes (AGENTS.md rule 3).
     const jumpDir = navRef?.pendingJumpDirection;
     if (jumpDir && count > 0) {
+      // When jumping from a parent entry → continue walking parents (first parent)
+      // When jumping from a child entry → continue walking children (first child)
       const targetType = jumpDir === "parent" ? "parent" : "child";
+      // Fallback: try the other type
       const fallbackType = targetType === "parent" ? "child" : "parent";
       const targetIdx = items.findIndex(i => i.type === targetType);
       const fallbackIdx = targetIdx >= 0 ? targetIdx : items.findIndex(i => i.type === fallbackType);
       actions.setDetailCursorIndex(Math.max(fallbackIdx, 0));
       return;
     }
+    // Normal clamping: keep cursor in bounds when items change (e.g., section collapse)
     const cursor = state.detailCursorIndex();
     if (count === 0) actions.setDetailCursorIndex(0);
     else if (cursor >= count) actions.setDetailCursorIndex(count - 1);
@@ -222,6 +242,8 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
     };
   });
 
+  // Enter must not reach this view once it is gone (the dashboard's Info fallback has no rows of its own). Only its
+  // own action: another view may have taken the ref already.
   onCleanup(() => {
     if (navRef && navRef.activateCurrentItem === activateCurrentItem) navRef.activateCurrentItem = () => false;
   });

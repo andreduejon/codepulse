@@ -68,6 +68,7 @@ const mapApiJob = (j: GitHubApiJob): GitHubJob => ({
   conclusion: j.conclusion,
   startedAt: j.started_at ?? null,
   completedAt: j.completed_at ?? null,
+  // Hosts that do not report attempts have one attempt per run.
   runAttempt: typeof j.run_attempt === "number" ? j.run_attempt : 1,
   steps: (j.steps ?? []).map(
     (s): GitHubStep => ({
@@ -106,6 +107,7 @@ interface GqlBatchQueryResult {
 }
 
 function mapGqlCheckSuiteToRun(suite: GqlCheckSuite, sha: string): GitHubWorkflowRun | null {
+  // Suites without a workflowRun are non-Actions checks (e.g. Dependabot) — skip.
   if (!suite.workflowRun) return null;
   const wr = suite.workflowRun;
   return {
@@ -201,10 +203,9 @@ function collectRunsFromRepoData(
  * Callers should split large SHA arrays into chunks of ≤ GQL_BATCH_SIZE
  * before calling this function.
  *
- * Returns runs + pre-populated jobs map in a single HTTP request.
- * Schemas without WorkflowRun.jobs retry once without that field.
- * Expand still loads jobs via REST.
- * Falls back gracefully on errors (returns empty result, never throws).
+ * Returns the workflow runs only: a run's jobs load over REST when it is expanded. Commits with more check suites
+ * than one page are followed for up to MAX_CHECK_SUITE_PAGES pages. On an error it returns the runs read so far
+ * with a banner; it throws only when the signal is aborted.
  */
 export async function fetchCIDataForSHAs(
   repo: GitHubRepo,
@@ -294,6 +295,7 @@ export async function fetchRunJobs(
 ): Promise<GitHubJobFetchResult> {
   const headers = createHeaders(token);
   const origin = apiBase(repo);
+  // Every attempt's jobs, so a re-run can show what the earlier attempts did.
   let url: string | null = `${origin}/actions/runs/${runId}/jobs?per_page=100&filter=all`;
   const jobs: GitHubJob[] = [];
   try {
@@ -337,6 +339,7 @@ export async function fetchJobAnnotations(
   let url: string | null = `${origin}/check-runs/${jobId}/annotations?per_page=100`;
   const annotations: GitHubAnnotation[] = [];
   try {
+    // Every page: a failure can come after a page of notices. A page that cannot be read leaves them all unread.
     for (let page = 0; page < MAX_ANNOTATION_PAGES && url; page++) {
       const res = await fetchWithRetry(url, { headers: createHeaders(token), signal });
       if (!res.ok) {
@@ -468,6 +471,7 @@ async function fetchPullRequestPages(
           error: debugGitHubHttp(
             res,
             "fetch",
+            // GitHub answers 404 for a private repository the token can't see, as for one that doesn't exist.
             `${what} HTTP ${res.status}${res.status === 404 ? ": the token can't see the repository, or lacks Pull requests: Read" : ""}`,
           ),
           ...httpFailure(res),

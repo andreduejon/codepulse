@@ -29,6 +29,7 @@ export interface DetailPanelProps {
   searchFocused: boolean;
   onJumpToCommit: (hash: string, from: "child" | "parent") => void;
   onOpenDiff: (target: DiffTarget) => void;
+  /** What each provider hands its detail tabs (see `providers/detail-entries.ts`). */
   providers?: ProviderDetails;
   /** Kept by the app, so the side panel and the compact dialog show the same open folders, runs and namespaces. */
   memory?: DetailMemory;
@@ -127,6 +128,8 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
       }),
     );
     if (isUncommittedHash(commitHash)) {
+      // A provider that scans the working tree (Snyk) shows its tabs instead of the files, as on a commit; the
+      // others have nothing for it, so the files stay.
       if (state.providers.set.hasWorkingTree(providerView))
         return state.providers.set
           .tabsOf(providerView)
@@ -154,6 +157,8 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
               disabled: cd ? !available.has("files") : false,
             },
           ]),
+      // The tabs its provider adds after its own (Snyk's Dependencies), when the commit has something for them, with
+      // their label for it.
       ...state.providers.set
         .tabsOf(providerView)
         .slice(1)
@@ -189,6 +194,7 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
         if (props.mouseEnabled && event.button === MouseButton.LEFT) props.onMouseFocus?.();
       }}
     >
+      {/* Tab bar: each tab has its own top accent line; wrapper provides continuous bottom border */}
       <box flexDirection="row" width="100%" flexShrink={0}>
         <For each={tabs()}>
           {tab => {

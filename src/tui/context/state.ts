@@ -108,6 +108,7 @@ export function createAppState(
   /** The providers the app runs with; the registered ports' unless given. */
   providerSet: ProviderSet = defaultPorts().providers,
 ) {
+  // ── Repository data ───────────────────────────────────────────────
   const [commits, setCommits] = createSignal<Commit[]>([]);
   const [graphRows, setGraphRows] = createSignal<GraphRow[]>([]);
   const [branches, setBranches] = createSignal<Branch[]>([]);
@@ -118,6 +119,7 @@ export function createAppState(
   const [stashByParent, setStashByParent] = createSignal<Map<string, Commit[]>>(new Map());
   const providers = createProviderRegistry(providerSet);
 
+  // ── Navigation & selection ────────────────────────────────────────
   const [cursorIndex, setCursorIndex] = createSignal(0);
   const [scrollTargetIndex, setScrollTargetIndex] = createSignal(0);
   const [commitDetail, setCommitDetail] = createSignal<CommitDetail | null>(null);
@@ -132,8 +134,10 @@ export function createAppState(
     equals: samePreview,
   });
 
+  // ── Path filtering ────────────────────────────────────────────────────
   const [pathFilter, setPathFilter] = createSignal<string | null>(null);
   const [pathMatchSet, setPathMatchSet] = createSignal<Set<string> | null>(null);
+  // ── Ancestry highlighting ─────────────────────────────────────────────
   const [ancestrySet, setAncestrySet] = createSignal<Set<string> | null>(null);
 
   /**
@@ -169,10 +173,12 @@ export function createAppState(
   const [uncommittedDetail, setUncommittedDetail] = createSignal<UncommittedDetail | null>(null);
   const [workingTreeReads, setWorkingTreeReads] = createSignal(0);
 
+  // ── UI state & settings ───────────────────────────────────────────
   const [error, setError] = createSignal<string | null>(null);
   const [loading, setLoading] = createSignal(true);
   const [showAllBranches, setShowAllBranches] = createSignal(initialShowAllBranches);
   const [maxGraphColumns, setMaxGraphColumns] = createSignal(0);
+  /** The most lanes the graph shows (see `graphLaneLimit`): the terminal's width sets it. */
   const [graphLaneLimit, setGraphLaneLimit] = createSignal(MAX_GRAPH_COLUMNS);
   const [maxCount, setMaxCount] = createSignal(initialMaxCount);
   const [autoRefreshInterval, setAutoRefreshInterval] = createSignal(
@@ -191,8 +197,10 @@ export function createAppState(
       setFetchingHistory(value && history);
     });
   const [hasMore, setHasMore] = createSignal(true);
+  /** The last page of older history failed to load; scrolling to the end retries. */
   const [historyError, setHistoryError] = createSignal(false);
 
+  // ── Provider / CI ─────────────────────────────────────────────────
   const [activeProviderView, setActiveProviderView] = createSignal<ProviderView>("git");
   /** The view whose details show: read tracked by what shows them, untracked by what changes them. */
   const detailOwner = (): DetailOwner => (activeProviderView() === "dashboard" ? "dashboard" : "graph");
@@ -208,6 +216,9 @@ export function createAppState(
     new Map(),
   );
 
+  // ── Search memo ───────────────────────────────────────────────────
+  // Memoize parsed search separately so regex compilation only happens when
+  // the query text changes, not on every graphRows update (e.g. auto-refresh).
   const parsedSearch = createMemo(() => {
     const query = searchQuery();
     return query ? parseSearchQuery(query) : null;

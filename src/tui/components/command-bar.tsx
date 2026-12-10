@@ -84,8 +84,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   });
 
   const countColor = () => (state.highlightSet()?.size === 0 ? t().error : t().foregroundMuted);
+  // "1 commit", "12 commits", "1 / 201 commits": the noun follows the total.
   const countText = () => {
     const total = realCommitCount(state.graphRows());
+    // The highlighted count leaves out the working-tree node too, so it can never exceed the total.
     const highlight = state.highlightSet();
     const matched = highlight ? new Set([...highlight].filter(hash => !isUncommittedHash(hash))) : null;
     return `${commitCountText(matched, total)} ${total === 1 ? "commit" : "commits"}`;
@@ -133,6 +135,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   });
   /** The dashboard's provider badges: each name + 2, a column between them. */
   const sourceBadgesWidth = () => Math.max(0, badgesWidth(eventSources().map(providerDisplayName)));
+  /** The modes' badges (the Git view's or the dashboard's), one column between them. */
   const modesWidth = () => {
     const labels = dashboardShown()
       ? DASHBOARD_MODES.map(mode => ` ${mode} `)
@@ -189,6 +192,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
 
   /** What the project row's right side takes: the branch badges and the commit count, or the provider badges and the event count. */
   const rightWidth = () => {
+    // The count, unless it went up beside the modes; each branch badge its name + 2, a column after it.
     const count = countBesideModes() ? 0 : countWidth();
     if (dashboardShown())
       return sourceBadgesWidth() + (count === 0 ? 0 : count + 1) + (filterBesideModes() ? 0 : filterWidth());
@@ -273,6 +277,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     let over: Renderable | null = null;
     const badges = hoverBadges(
       () => hiddenProjects(badgeProps.direction),
+      // As wide as the screen holds (its frame and padding, 6): side by side in the row's order, not one a line.
       () => dimensions().width - 6,
       () => (badgeProps.direction === -1 ? "click to show the previous project" : "click to show the next project"),
     );
@@ -607,6 +612,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
             <CountBadge />
           </Show>
         </box>
+        {/* The narrow layout's count: up beside the modes, right-aligned, when it fits there. */}
         <Show when={countBesideModes()}>
           <box position="absolute" top={2} right={0} flexDirection="row" gap={1} flexShrink={0}>
             <Show when={filterBesideModes()}>

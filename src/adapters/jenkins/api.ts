@@ -171,6 +171,7 @@ export async function resolveJenkinsJobs(
     signal,
   );
 
+  // Branch jobs of every multibranch project, read after the limit is applied to all of them together.
   const candidates: {
     child: JenkinsMultibranchChildApi;
     parentOrigin: string;
@@ -206,6 +207,8 @@ export async function resolveJenkinsJobs(
     }
   }
 
+  // Each branch job once, with a valid URL, and not one configured directly: those are what the limit and its notice
+  // count.
   const branchJobs: {
     child: JenkinsMultibranchChildApi;
     url: string;
@@ -232,6 +235,8 @@ export async function resolveJenkinsJobs(
     seen.add(url);
     branchJobs.push({ child, url, ...rank });
   }
+  // Over the limit, the branches in the graph are read first, then the most recently built (stable otherwise),
+  // whichever project they belong to.
   branchJobs.sort((a, b) => Number(b.preferred) - Number(a.preferred) || b.built - a.built || a.order - b.order);
   for (const { child, url } of branchJobs) {
     if (discoveredCount >= JENKINS_MULTIBRANCH_JOB_LIMIT) {
@@ -240,8 +245,11 @@ export async function resolveJenkinsJobs(
       continue;
     }
     const label = child.displayName?.trim() || child.name?.trim() || deriveJenkinsJobLabel({ url });
+    // Jenkins names a branch job after its branch; a pull request's job (`PR-12`, `MR-3`) builds no branch.
     const branch = child.name ? safeDecode(child.name).trim() : "";
     resolved.set(url, { url, label, ...(branch && !/^(PR|MR)-\d+$/.test(branch) ? { branch } : {}) });
+    // Its last build, from the project's one listing: a probe skips the branch job when it is unchanged. Kept as listed:
+    // `null` is a job never built, a listing without the field says nothing (and the job is read).
     branchLastBuilds.set(url, child.lastBuild);
     discoveredCount++;
   }
@@ -524,6 +532,7 @@ export const fetchJenkinsGraphDataForSHAs = (
     loadJob: async (job, resolved, wanted, runs, lastBuilds) => {
       const url = normalizeJenkinsJobUrl(job.url);
       const probed = resolved.rootData.get(url);
+      // Unchanged since the last fetch, and finished: nothing new to list.
       const lastNumber = settledNumber(probed ? probed.lastBuild : resolved.branchLastBuilds.get(url));
       if (lastNumber !== null && opts.knownLastBuilds?.get(url) === lastNumber) {
         lastBuilds.set(url, lastNumber);
@@ -538,6 +547,8 @@ export const fetchJenkinsGraphDataForSHAs = (
               token,
               opts.signal,
             );
+      // Only a job whose listed builds have all finished is remembered: one still building (the last or an earlier
+      // one) may not have checked out its commit yet, so its job is listed again next time.
       const listed = settledNumber(api.lastBuild);
       if (listed !== null && !(api.builds ?? []).some(b => b.building)) lastBuilds.set(url, listed);
       for (const build of api.builds ?? [])
@@ -568,7 +579,9 @@ export async function fetchJenkinsTestReport(
     );
     if (!isSafeJenkinsRequestUrl(url)) return null;
     const res = await fetchWithRetry(url, { headers: authHeaders(username, token), signal, redirect: "manual" });
+    // Most builds have no report: that is no error, so Debug stays quiet about it.
     if (res.status === 404) return null;
+    // Not read: unknown rather than none, so it is asked for again.
     if (!res.ok || /text\/html/i.test(res.headers.get("content-type") ?? "")) {
       debugError("Jenkins", `${res.status} ${res.statusText} ${url}`);
       return undefined;
@@ -611,6 +624,8 @@ export async function fetchJenkinsRunJobs(
   signal?: AbortSignal,
 ): Promise<{ jobs: JenkinsJob[]; error: string | null; failure?: ProviderFailure }> {
   try {
+    // Stages come from the Pipeline REST API plugin. Without it (or for a freestyle build) the build has none, and
+    // still its console and test report.
     const wfapi = await fetchJson<JenkinsWfapiDescribe>(
       jenkinsApiUrl(onOrigin(run.url, run.jobUrl), "wfapi/describe"),
       username,
@@ -636,10 +651,12 @@ export async function fetchJenkinsRunJobs(
       completedAt: endIsoOrNull(wfapi.startTimeMillis, wfapi.durationMillis),
       steps: stages,
     };
+    // Reports are written when the build ends, so only a finished build is asked for one.
     const tests = run.status === "completed" ? await fetchJenkinsTestReport(run, username, token, signal) : undefined;
     return { jobs: [tests === undefined ? job : { ...job, tests }], error: null };
   } catch (err) {
     if (isAbortError(err, signal)) throw err;
+    // Like GitHub's "jobs failed": say which part failed, not a generic fetch failure.
     return { jobs: [], error: bannerOrFallback(err, JENKINS_BANNER.stagesFailed, "Jenkins"), failure: failureOf(err) };
   }
 }

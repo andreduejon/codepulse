@@ -1,3 +1,7 @@
+/**
+ * Sonar's section of Menu → Providers: the server, the token, the cache and fetch size, and the projects, each added
+ * by its exact key (`New project`).
+ */
 import type { SonarSettings } from "../../../core/sonar/definition";
 import { isValidSonarUrl } from "../../../core/sonar/values";
 import type { SettingItem } from "../../hooks/menu-items-types";
@@ -51,6 +55,7 @@ export function buildSonarProviderItems(
       placeholder: "Enter project key…",
       itemPrefix: "Project",
       values: settings.projects.map(project => project.key),
+      // A key already in the list is an invalid draft, like a Jenkins job's URL.
       isDraftValid: isNewProject,
       onAdd: key => update({ projects: [...settings.projects, { key }] }),
       onRemove: idx => update({ projects: settings.projects.filter((_, i) => i !== idx) }),
@@ -73,6 +78,7 @@ export const SONAR_SETUP: ProviderSetup<SonarSettings> = {
   explanations: {
     ...TOKEN_SETUP.explanations,
     ...DATA.explanations,
+    // Each of a project's branches has its own window of analyses.
     "Fetch size": "Fetches this many of the newest analyses for each branch.",
     Server: "The Sonar server's address: https://sonar.example.com.",
     "New project": "The key of this repository's project in Sonar, as its page there shows it.",

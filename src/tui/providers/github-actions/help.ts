@@ -1,3 +1,7 @@
+/**
+ * GitHub Actions's section of Help → Providers and of `codepulse --help`: its Menu rows explained, then its pull
+ * requests in the graph, the details and the Dashboard.
+ */
 import { cacheCountHelpRow, providerHelpSection, tokenHelpRows } from "../../keybinds";
 import { providerExplanation } from "../../setting-explanations";
 import { GITHUB_SETUP } from "./menu-items";

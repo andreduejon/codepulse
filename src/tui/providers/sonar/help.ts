@@ -1,3 +1,4 @@
+/** Sonar's section of Help → Providers and of `codepulse --help`: its Menu rows explained. */
 import { cacheCountHelpRow, providerHelpSection, tokenHelpRows } from "../../keybinds";
 import { providerExplanation } from "../../setting-explanations";
 import { SONAR_SETUP } from "./menu-items";

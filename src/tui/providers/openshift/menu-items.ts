@@ -57,6 +57,7 @@ export function buildOpenShiftProviderItems(
       placeholder: "Enter console address…",
       get: () => cfg.consoleUrl,
       set: v => update({ consoleUrl: v.trim() }),
+      // Empty is fine, and no ✓ says it holds something.
       valid: () => (cfg.consoleUrl ? isValidOpenShiftServerUrl(cfg.consoleUrl) : null),
       isDraftValid: value => !value.trim() || isValidOpenShiftServerUrl(value),
     },
@@ -75,6 +76,7 @@ export function buildOpenShiftProviderItems(
       placeholder: "Enter namespace…",
       itemPrefix: "Namespace",
       values: cfg.namespaces,
+      // Like Snyk branches: a duplicate is an invalid draft, not a silent no-op.
       isDraftValid: isNewNamespace,
       onAdd: namespace => update({ namespaces: [...cfg.namespaces, namespace] }),
       onRemove: idx => update({ namespaces: cfg.namespaces.filter((_, i) => i !== idx) }),
@@ -91,6 +93,7 @@ export const OPENSHIFT_SETUP: ProviderSetup<OpenShiftSettings> = {
   sections: [
     { header: "Server", rows: ["Server", "Console"] },
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
+    // The annotation with what it needs: it decides which builds and deployments are a commit's.
     { header: "Namespaces", rows: ["New namespace", "Namespace #", "Annotation"] },
     { header: DATA.header, rows: DATA.rows },
   ],

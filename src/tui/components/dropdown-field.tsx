@@ -92,6 +92,7 @@ export interface DropdownFieldProps {
  */
 export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const t = useT();
+  /** Where the field is on the screen, once laid out (its size set): the list hangs under it. */
   const [anchor, setAnchor] = createSignal<TooltipAnchor | null>(null);
   const [value, setValue] = createSignal(untrack(() => props.initial));
   /** Values to pick from at all: the ▾'s room is kept for them, so typing never moves the field. */
@@ -107,6 +108,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       items().findIndex(item => item.value === value()),
     );
   const [open, setOpen] = createSignal(untrack(() => props.listFirst === true && props.suggestions.length > 0));
+  /** Open with values to show: typing that narrows it to none closes what shows, not what was asked for. */
   const shown = () => open() && items().length > 0;
   const [chosen, setChosen] = createSignal(untrack(() => (props.listFirst === true ? firstChoice() : -1)));
   const [badgeHovered, setBadgeHovered] = createSignal(false);
@@ -130,6 +132,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   /** Longer than the list: its last line says which way there is more, as under the setup's steps, after an empty one. */
   const scrolls = () => lines().length > LIST_ROWS;
   const rows = () => (scrolls() ? LIST_ROWS - 2 : LIST_ROWS);
+  /** The first line shown: the wheel scrolls it, ↑/↓ move it as little as keeps the chosen in view. */
   const [view, setView] = createSignal(0);
   const within = (at: number) => Math.max(0, Math.min(at, lines().length - rows()));
   const top = () => within(view());
@@ -228,8 +231,10 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             placeholder={props.placeholder}
             maxLength={props.maxLength}
             onInput={next => {
+              // The input reports the value it opens with: nothing was typed, so the choice the list opened on stays.
               if (next === value()) return;
               setValue(next);
+              // What was typed is what Enter takes, but in a list it takes only from (Copy from): its first match.
               setChosen(props.listFirst ? 0 : -1);
               setView(0);
               props.onInput?.(next);
@@ -263,6 +268,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
               wrapMode="none"
               fg={shown() ? t().accent : badgeHovered() ? t().foreground : t().foregroundMuted}
             >
+              {/* Nothing typed matches: no arrow, its room kept. */}
               {shown() ? " ▴ " : listable() ? " ▾ " : "   "}
             </text>
           </box>
@@ -271,10 +277,12 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       <Show when={shown() && anchor()}>
         {at => (
           <TooltipBox
+            // Its right edge the field's (and its mark's): wider, it grows to the left.
             anchor={{ ...at(), x: at().x + props.width + (props.listOverhang ?? 0) - (inner() + 4) }}
             width={inner()}
             height={visible().length + (scrolls() ? 2 : 0)}
             bottom={props.listBottom?.()}
+            // The screen resized: the field moved, and the list closes.
             onResize={() => setOpenList(false)}
           >
             <box

@@ -189,6 +189,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     [":switch", "Open repository switcher"],
     [":theme", "Open theme dialog"],
   ]),
+  // Each provider's section is its module's (`help`): helpRows lists them.
   providers: [],
 };
 

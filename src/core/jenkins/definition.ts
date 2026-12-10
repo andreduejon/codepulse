@@ -44,6 +44,7 @@ export const jenkinsProvider: ProviderDefinition<JenkinsAdapters, JenkinsSetting
   storedEvents: async (adapters, app) =>
     jenkinsEvents(app, await adapters.cache(DEFAULT_PROVIDER_CACHE_LIMIT).peekAll(app)),
   settings: {
+    // The service's defaults (types.ts); graphBuildLimit is read only as fetchDepth's fallback, never written.
     defaults: { ...DEFAULT_JENKINS_CONFIG, username: undefined, graphBuildLimit: undefined },
     read: (raw, reader) => {
       const polling = readPollingSettings(raw, reader);
@@ -68,6 +69,7 @@ export const jenkinsProvider: ProviderDefinition<JenkinsAdapters, JenkinsSetting
         jobs,
       });
     },
+    // A section with only the older graphBuildLimit keeps it as its fetch depth.
     missing: (existing, defaults) => {
       const fetchDepth = existing.fetchDepth ?? existing.graphBuildLimit;
       if (

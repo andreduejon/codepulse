@@ -1,3 +1,9 @@
+/**
+ * OpenShift's Events tab: what the status of a commit's failing resources says (core/openshift/failures.ts), the
+ * warnings Kubernetes reported about its resources, kept with the commit (core/openshift/warnings.ts), then the Normal
+ * events the cluster lists now, as a tree (events-tree.ts): namespace, reason, then the resources it happened to.
+ * Enter on a resource opens its events in the resource dialog, where the whole message is.
+ */
 import type { MouseEvent } from "@opentui/core";
 import { createEffect, createMemo, For, Show } from "solid-js";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
@@ -35,7 +41,9 @@ export interface OpenShiftEventsTabProps extends DetailTabNavProps {
   loading?: boolean;
   /** Web console URL from the settings; `o` opens the resource there when it is set. */
   consoleUrl?: () => string;
+  /** Whether only the cache has the warning (OpenShift deleted it): its row says `(cached)`. */
   isCached?: (warning: OpenShiftWarning) => boolean;
+  /** Whether the commit still has what the warning is about; a resource it no longer has says `(removed)`. */
   isPresent?: (warning: OpenShiftWarning) => boolean;
   /** Enter on a resource or a warning: the resource, with its events shown (only them, for a removed one). */
   onOpenResource?: (resource: OpenShiftResource, options: { eventsOnly: boolean }) => void;
@@ -65,6 +73,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
   const failures = () => data()?.failures ?? [];
   const commitLoading = () => props.isLoading?.(props.sha) ?? false;
   const reloadBusy = () => commitLoading() || !!props.loading;
+  // An expired token only stops automatic fetches; Reload commit stays the explicit retry, as in Resources.
   const reloadEnabled = () => !props.unavailableReason;
 
   const rows = createMemo(() =>
@@ -106,6 +115,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
     if (targetFocus.key === key) return;
     const row = rows().find(candidate => isTarget(candidate, target));
     if (!row) {
+      // Under a closed namespace or reason: open them, and the rows that follow have it.
       const [namespace = "", reason = ""] = target.split("\u0000");
       const closed = [namespaceKey(namespace), reasonKey(namespace, reason)].filter(name => collapsed().has(name));
       if (closed.length > 0) setCollapsed(prev => new Set([...prev].filter(name => !closed.includes(name))));
@@ -123,6 +133,8 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
     } else if (row?.kind === "namespace" || row?.kind === "reason") setCollapsed(prev => toggleInSet(prev, row.key));
     else if (row) {
       const resource = openable(row.warning);
+      // Only its events once the cluster no longer has it and the commit holds nothing of it (a replaced pod); a pruned
+      // build opens from the cache, a build's pod or a ReplicaSet the cluster has opens in full.
       if (resource)
         props.onOpenResource?.(resource, { eventsOnly: row.removed && !heldResourceOf(row.warning, data()) });
     }
@@ -152,6 +164,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
       const consoleUrl = props.consoleUrl?.() ?? "";
       if (!row || row === RELOAD || row.kind === "reason") return null;
       if (row.kind === "namespace") return openShiftConsoleUrl(consoleUrl, { namespace: row.namespace });
+      // A resource the cluster no longer has has no console page.
       const resource = row.removed ? null : openable(row.warning);
       return resource ? openShiftConsoleUrl(consoleUrl, { namespace: resource.namespace, resource }) : null;
     },
@@ -261,6 +274,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
         index={() => indexOf(RELOAD)}
         rowRef={tree.ref(RELOAD)}
       />
+      {/* As Resources: the count once the commit is loaded, the tree when there is one. */}
       <Show when={!!data()}>
         <ProviderSummaryRow label="total events" count={failures().length + warnings().length + normal().length} />
         <For each={rows()}>{renderRow}</For>

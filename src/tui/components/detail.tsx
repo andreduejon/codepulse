@@ -41,10 +41,13 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
       .get(hash)
       ?.refs.find(ref => ref.type === "tag")?.name ?? null;
 
+  // ── Cursor-aware banner scroll for long text ──────────────────────
+  // Only the currently-cursored item scrolls when its text overflows.
   const panelUsableWidth = () => detailUsableWidth(props.contentWidth, dimensions().width);
   /** Open sections, folders and tab views, kept by the app (or by this view when it runs alone, as in tests). */
   const memory = props.memory ?? createDetailMemory();
   const commitHash = () => commit()?.hash ?? "";
+  // Collapsible sections: open again for every other commit.
   const [childrenExpanded, setChildrenExpanded] = createRememberedSignal(
     memory,
     "info.children",
@@ -62,12 +65,16 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
       .filter(c => !isUncommittedHash(c.hash));
   });
 
+  // Active tab for committed commits: "info" | "files" | "stashes"
   const activeTab = () => state.detailActiveTab();
+  // Whether to show committer info (only when different from author)
   const showCommitter = () => {
     const c = commit();
     return !!c && (c.committer !== c.author || c.committerEmail !== c.authorEmail);
   };
+  // Whether the selected commit is the synthetic uncommitted-changes node
   const isUncommitted = () => isUncommittedHash(commit()?.hash ?? "");
+  // ── Clipboard copy with "✓ copied" feedback ────────────────────────
   const { copiedId: copiedField, copyToClipboard } = useClipboard<CopyableField>();
 
   /** Get the text to copy for a given copyable field. */
@@ -93,6 +100,9 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
   };
 
   const stashState = useStashState(commit, memory);
+  // Element refs for each interactive item, indexed by flat item position.
+  // Populated via ref callbacks on each rendered interactive item, used by
+  // use-keyboard-navigation to call scrollElementIntoView after cursor moves.
   const itemRefs: Renderable[] = [];
 
   // Must follow stashState/expanded signals because useDetailCursor creates eager memos.
@@ -136,6 +146,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
     });
   });
 
+  // Drive banner scroll via shared hook — overflow is derived from cursoredTextInfo
   const bannerOverflow = createMemo(() => {
     const info = cursoredTextInfo();
     return info ? Math.max(0, info.text.length - info.visibleWidth) : 0;
@@ -149,6 +160,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
     return text.substring(off, off + info.visibleWidth);
   };
 
+  // Highlight helpers — thin wrappers binding local state/theme
   const itemHighlightBg = (itemIndex: number) => _itemHighlightBg(state, t(), itemIndex);
   const isCursored = (itemIndex: number) => _isCursored(state, itemIndex);
   const activateMouseItem = (event: MouseEvent, itemIndex: number) => {
@@ -265,6 +277,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
       >
         {c => (
           <>
+            {/* ══════════════ Info tab ══════════════ */}
             <Show when={activeTab() === "info"}>
               <DetailRefs commit={c()} row={r()} panelWidth={panelUsableWidth()} getTagForHash={getTagForHash} />
               {infoField({ label: "Commit", field: "hash", spaced: false, value: () => c().hash })}
@@ -319,6 +332,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
               })}
             </Show>
 
+            {/* ══════════════ Files tab ══════════════ */}
             <Show when={activeTab() === "files"}>
               <FileListView
                 contentWidth={props.contentWidth}
@@ -335,6 +349,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
               />
             </Show>
 
+            {/* ══════════════ Stashes tab ══════════════ */}
             <Show when={activeTab() === "stashes"}>
               <For each={stashState.stashEntries()}>
                 {(stash, si) => {
@@ -396,6 +411,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
               </Show>
             </Show>
 
+            {/* ══════════════ Provider tabs ══════════════ */}
             <ProviderDetailTabs view={props} sha={c().hash} memory={memory} />
           </>
         )}

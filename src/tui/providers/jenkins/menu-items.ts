@@ -53,6 +53,7 @@ export function buildJenkinsProviderItems(
       placeholder: "Enter job address…",
       itemPrefix: "Job",
       values: jenkinsCfg.jobs.map(job => job.url),
+      // A job already in the list (same URL, ignoring a trailing slash) is an invalid draft, like a duplicate branch.
       isDraftValid: isNewJob,
       onAdd: url => update({ jobs: [...jenkinsCfg.jobs, { url }] }),
       onRemove: idx => update({ jobs: jenkinsCfg.jobs.filter((_, i) => i !== idx) }),

@@ -725,6 +725,7 @@ export function createSonarService(ports: SonarServicePorts) {
     const result = await run();
     if (result.stale) return;
     auth.record(result.failure, result.error);
+    // One project's failure while the others answered is said, but asks no less often.
     lifecycle().noteFetchResult(!result.error || !!result.partial);
     if (result.error) app.setStatus(providerError(result.error));
     else {

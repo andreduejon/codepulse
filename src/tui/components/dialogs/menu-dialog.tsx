@@ -27,11 +27,15 @@ interface MenuDialogProps {
   onFetch: () => void;
   onPull?: () => void;
   onOpenDialog?: (dialogId: "theme") => void;
+  /** View graph from a specific branch's perspective. null clears the filter. */
   onViewBranch: (branch: string | null) => void;
+  /** Config file info from startup, used by the Configuration section. */
   configInfo?: ConfigInfo;
+  /** Open the project selector to switch repos. */
   onSwitchRepo?: () => void;
   onOpenCache?: () => void;
   onGuidedSetup?: () => void;
+  /** Each provider's settings: its rows in the Providers tab read and change them. */
   providerSettings?: RepoSettings;
   dashboardConfig?: DashboardSettings;
   onDashboardConfigChange?: (cfg: DashboardSettings) => void;
@@ -60,11 +64,13 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   const dialogWidth = 72;
   const dialogHeight = () => Math.min(Math.floor(dimensions().height * 0.7), dimensions().height - 8);
 
+  // ── Tab state ─────────────────────────────────────────────────────
   const { state: appState, actions: appActions } = useAppState();
   const [activeTab, setActiveTab] = createSignal<MenuTab>(appState.menuTab());
   const [hoveredItem, setHoveredItem] = createSignal<SettingItem | null>(null);
   createEffect(() => appActions.setMenuTab(activeTab()));
 
+  // ── Clipboard feedback ────────────────────────────────────────────
   const { copiedId: copiedLabel, copyToClipboard } = useClipboard();
   const {
     activeItems,
@@ -111,6 +117,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   /** Returns the visible slice of a copyable value, applying banner offset when selected. */
   const copyableBannerText = (text: string, isSelected: boolean, width = COPYABLE_VISIBLE_WIDTH): string => {
     if (text.length <= width) return text;
+    // Cut in the middle with the app's one `…` (OpenTUI's own cut writes `...`): a path keeps its start and its end.
     if (!isSelected) return middleTruncate(text, width);
     return text.substring(bannerOffset(), bannerOffset() + width);
   };
@@ -129,6 +136,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (item?.kind === "action" && !item.disabled?.()) item.run();
   };
 
+  // ── Token edit mode (native OpenTUI input only while explicitly editing) ──
   const [editingIdx, setEditingIdx] = createSignal<number | null>(null);
   const [editDraft, setEditDraft] = createSignal("");
   const [autoEditSuppressedIdx, setAutoEditSuppressedIdx] = createSignal<number | null>(null);
@@ -176,6 +184,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     onMouseDown: (event: MouseEvent) => {
       if (event.button !== MouseButton.LEFT) return;
       event.stopPropagation();
+      // Let the native input position its caret without restarting the draft.
       if (editingIdx() === idx()) return;
       event.preventDefault();
       batch(() => {
@@ -237,6 +246,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         activateItem();
         break;
       case "forget":
+        // `f` forgets a removable row; anywhere else it is the Fetch remote hotkey the menu shows.
         if (!forgetSelected()) runHotkey("f");
         break;
       case "pull":
@@ -276,6 +286,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         return;
       }
     }
+    // Quit, unless a field is being edited: there `q` is typed like any other letter.
     if (e.name === "q" && editingIdx() == null) {
       e.preventDefault();
       e.stopPropagation();
@@ -297,6 +308,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     }
   });
 
+  // ── Scrollbox ref and auto-scroll into view ──────────────────────
   let scrollboxRef: ScrollBoxRenderable | undefined;
   const itemRefs = new Map<SettingItem, Renderable>();
   createEffect(() => {
@@ -306,6 +318,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (scrollboxRef && ref) scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
   });
 
+  // ── Rows ──────────────────────────────────────────────────────────
   const hoverTip = useHoverTip();
   const rowsView: MenuRowsView = {
     t,
@@ -388,6 +401,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
             </For>
           </box>
         </scrollbox>
+        {/* Context-aware footer */}
         <DialogFooter>
           <KeyHintList hints={footerHints()} />
         </DialogFooter>

@@ -35,21 +35,34 @@ export function usePollingProvider<
   TCache,
   TService extends PollingServiceLifecycle,
 >(opts: {
+  /** The provider's view, and its name on its tab and in its notices. */
   id: ProviderView;
   displayName: string;
   state: AppState;
   actions: AppActions;
+  /** While true (the cache screen is open) its requests are cancelled and it fetches nothing. */
   suspended?: Accessor<boolean>;
+  /** The settings a repository hasn't set. */
   defaults: TConfig;
+  /** The repository's settings: pass the accessor, so turning the provider on or off in the Menu works at once. */
   config?: Partial<TConfig> | Accessor<Partial<TConfig>>;
+  /** Merges the settings with `defaults` when a list in them needs its own default (else a plain spread). */
   normalize?: (partial: Partial<TConfig>) => TConfig;
+  /** Opens the provider's disk cache at the size the settings ask for, again when that changes. */
   cache: (limit: ProviderCacheLimit) => TCache;
+  /** The auto-refresh period when the settings set none (the app's by default). */
   defaultAutoRefreshSeconds?: number;
+  /** What the tab's busy mark says (`fetching` while the lifecycle fetches, by default). */
   activity?: (lifecycle: PollingLifecycle) => string | null;
+  /** The settings that decide what is fetched, as a key: when it changes, the provider fetches again from scratch. */
   identity: (partial: Partial<TConfig>) => string;
+  /** Whether the graph's commits may be fetched in the background (by default: turned on and available). */
   isBackgroundReady?: (partial: Partial<TConfig>, service: TService) => boolean;
+  /** No catch-up for the graph's commits (an inventory provider: OpenShift). */
   skipShaBackground?: boolean;
+  /** One quiet first fetch once the graph is read, whatever the view (see LifecycleProvider). */
   fetchOnLoad?: boolean;
+  /** Builds the core service with its ports: the app, the cache and settings as they are now, and the lifecycle. */
   createService: (ctx: {
     app: ReturnType<typeof providerAppPort>;
     cache: () => TCache;
@@ -123,6 +136,7 @@ export function usePollingProvider<
     onResetCaches: service.onResetCaches,
   });
 
+  /** Wraps a service read so the effect or memo that calls it runs again when the service's data changes. */
   const track =
     <Args extends unknown[], R>(fn: (...args: Args) => R) =>
     (...args: Args): R => {

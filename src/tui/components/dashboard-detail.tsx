@@ -42,6 +42,7 @@ export function DashboardDetail(
     /** The selected event's provider tabs; none for a commit. */
     tabs?: Accessor<readonly DashboardDetailTab[]>;
     activeTab?: Accessor<DetailTab | null>;
+    /** The tab's rows have the keyboard (→ from the events). */
     focused?: Accessor<boolean>;
     onSelectTab?: (tab: DetailTab) => void;
     /** The tab's content for the event's commit: its provider's own tab, or Info (with the commit as Git reads it). */
@@ -92,6 +93,7 @@ export function DashboardDetail(
       setCommit(commits.get(key) ?? null);
       return;
     }
+    // Like the graph's details: moving fast through the events starts no Git.
     timer = setTimeout(() => {
       timer = undefined;
       const read = new AbortController();
@@ -126,6 +128,7 @@ export function DashboardDetail(
       <Show
         when={tabs().length > 0}
         fallback={
+          // One tab, drawn like the graph's detail tabs.
           <box flexDirection="column" width="100%" flexShrink={0}>
             <box border={["top"]} borderStyle="single" borderColor={t().foregroundMuted} flexShrink={0} />
             <box flexDirection="row" justifyContent="center" flexShrink={0}>
@@ -137,6 +140,7 @@ export function DashboardDetail(
           </box>
         }
       >
+        {/* The provider's tabs, drawn and colored like the graph's detail tabs. */}
         <box flexDirection="row" width="100%" flexShrink={0}>
           <For each={tabs()}>
             {tab => {

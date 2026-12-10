@@ -313,6 +313,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     const repoPath = app.repoPath();
     await hydrateCachedCandidates(repoPath, window, epoch, true);
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+    // An explicit retry asks again for every target, also when a fetch it waited behind just marked them queried.
     const target = retry ? window : window.filter(sha => !queriedSHAs.has(sha));
     if (target.length === 0) {
       if (showStatus) app.setStatus(settledStatus());
@@ -323,6 +324,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     if (stale || !lifecycle().isCurrent(epoch, repoPath)) return;
     lifecycle().noteFetchStarted();
     auth.record(failure, firstError ?? null);
+    // Reading only some branch jobs is a notice (its own banner), not a failure that delays the next refresh.
     lifecycle().noteFetchResult(!firstError);
     if (!firstError) app.noteSuccess();
     app.setStatus(firstError ? providerError(firstError) : settledStatus());
@@ -332,6 +334,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     const repoPath = app.repoPath();
     if (!auth.beginFetch(retry)) return;
     if (showStatus) app.setStatus(providerLoading());
+    // The builds still running, asked about directly (its own badges: on the dashboard, the shown view's are none).
     const target = collectRunningSHAs(app.badges());
     const wanted = new Set(target.map(sha => sha.toLowerCase()));
     const runningRuns = [...runCache.values()].filter(
@@ -343,6 +346,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
       const config = ports.config();
       const token = await ports.token.get(config);
       if (!token) {
+        // The command gave none: say why, not loading forever.
         if (showStatus) app.setStatus(providerError(missingToken()));
         return;
       }
@@ -392,6 +396,8 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
   async function fetchJobsForRun(run: JenkinsRun, signal?: AbortSignal): Promise<JenkinsJobFetchResult> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
+    // Only finished stages with a known test report are final; a cached snapshot with a running job or stage, or
+    // without its report (not read, or cached before reports were), is fetched again.
     const cached = jobsCache.get(run.id);
     if (cached && jobsSettled(cached.jobs) && reportsKnown(cached.jobs)) return cached;
     if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
@@ -405,6 +411,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
       signal,
     );
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    // An expired token here freezes automatic requests as the builds' own failure does, and says so.
     if (result.failure === "auth") {
       auth.record(result.failure, result.error);
       app.setStatus(providerError(result.error ?? JENKINS_BANNER.authFailed));
@@ -451,6 +458,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     const repoPath = app.repoPath();
     await hydrateCachedCandidates(repoPath, [sha], epoch);
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
+    // Turned off or not set up (a cached event on the dashboard can still offer Load commit): the cache only.
     if (!force || !isAvailable()) return;
     queriedSHAs.delete(sha);
     auth.reset();

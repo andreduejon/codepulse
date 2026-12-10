@@ -64,11 +64,14 @@ export function AppContent(props: Readonly<AppContentProps>) {
   );
   const themeState = props.themeState;
   const renderer = useRenderer();
+  // The terminal's focus (when it reports it): the providers poll less while another window has it.
   const onFocus = () => actions.setTerminalFocused(true);
   const onBlur = () => actions.setTerminalFocused(false);
   renderer.on("focus", onFocus);
   renderer.on("blur", onBlur);
+  // A key pressed is the user here, whatever the terminal said (a focus report lost, or none sent before it started).
   useKeyWatch(onFocus);
+  // Ages on screen ("5m ago", a scan going stale) move on with the clock, not only when something else draws.
   const clock = setInterval(tickClock, CLOCK_TICK_MS);
 
   const [activeRepoPath, setActiveRepoPath] = createSignal(props.repoPath);
@@ -77,6 +80,8 @@ export function AppContent(props: Readonly<AppContentProps>) {
   /** The providers' cache, as the cache screen manages it. */
   const cacheStore = ports.cacheStore;
   createEffect(() => cacheStore.setSuspended(cacheScreenVisible()));
+  // After the first frame, not before it: what startup would have waited for. Never under the cache screen, which shows
+  // what the cache held when it opened: then once it closes.
   const cleanup = deferredCleanup(() => props.cleanupCache?.(), cacheScreenVisible);
   const cleanupTimer = setTimeout(cleanup.due, props.cleanupDelayMs ?? CACHE_CLEANUP_DELAY_MS);
   createEffect(() => {
@@ -92,11 +97,13 @@ export function AppContent(props: Readonly<AppContentProps>) {
   });
 
   const { settings: settingsPort, git: gitPort } = ports;
+  /** The guided setup: open by itself on a repository codepulse has no settings for, again from the Menu or `:setup`. */
   const [guidedSetup, setGuidedSetup] = createSignal<{ firstRun: boolean } | null>(
     props.startupMode.kind === "setup" ? { firstRun: true } : null,
   );
   const settings = useRepoSettings({
     repoPath: activeRepoPath,
+    // The first run writes nothing before its Save: Esc leaves the repository without settings.
     holdBackfill: () => untrack(guidedSetup)?.firstRun === true,
     initial: props.initialProviderSettings,
     providers: ports.providers,
@@ -154,6 +161,10 @@ export function AppContent(props: Readonly<AppContentProps>) {
    * before: nothing the setup shows asks a server or runs a program.
    */
   const setupTokens: TokenChecks = { isSet: ports.system.tokens.isSet, failure: () => null, ran: () => false };
+  /**
+   * The repository's tracked paths, read from Git as the setup opens: the tools its providers need for them (Snyk's for
+   * its projects). Null until read.
+   */
   const [setupFiles, setSetupFiles] = createSignal<readonly string[] | null>(null);
   createEffect(() => {
     if (!guidedSetup()) return setSetupFiles(null);
@@ -220,6 +231,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
       const repoPath = activeRepoPath();
       return providerModules.map((module): SetupProvider => {
         const { definition } = module;
+        // Without steps of its own, a provider still has its switch.
         const setup: ProviderSetup<SettingsSection> = module.setup ?? {
           shows: "results",
           sections: [],
@@ -297,6 +309,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     clearAnchor,
     runCommand: command => handleCommandExecute(command),
   });
+  // Reactive terminal dimensions for adaptive layout
   const dimensions = useTerminalDimensions();
   /** Derived layout mode based on terminal size. */
   const layoutMode = createMemo((): "too-small" | "compact" | "normal" => {
@@ -304,6 +317,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     if (width < MIN_TERMINAL_WIDTH || height < MIN_TERMINAL_HEIGHT) return "too-small";
     return width < COMPACT_THRESHOLD_WIDTH ? "compact" : "normal";
   });
+  // Before the first frame (a computation runs at once), so the graph never draws with the wrong number of lanes.
   createComputed(() => actions.setGraphLaneLimit(graphLaneLimit(dimensions().width)));
 
   const dialogs = useDialogHost({ state, layoutMode });
@@ -436,6 +450,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
       setCommandBarValue: commandBar.setCommandBarValue,
     });
 
+  // Keyboard handling
   const { onFooterEnter, onFooterEscape } = useKeyboardNavigation({
     state,
     actions,
@@ -458,6 +473,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     setCommandBarValue: commandBar.setCommandBarValue,
     onCommandExecute: handleCommandExecute,
     onPathExecute: commandBar.handlePathExecute,
+    // On the Dashboard, the search bar filters its events: the graph behind it keeps its search.
     onSearchExecute: value =>
       state.activeProviderView() === "dashboard"
         ? dashboardController.dashboard.setFilter(value)
@@ -491,6 +507,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
   const providerTheme = createMemo(() => {
     const base = themeState.theme();
     const view = state.activeProviderView();
+    // Git view keeps the theme's own accent (built-in themes set it equal to gitBg), so a custom accent applies.
     return view === "git" ? base : { ...base, accent: providerAccent(base, view, providerModules) };
   });
 
@@ -519,6 +536,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
                       },
                       previewTheme: themeState.setTheme,
                       onSave: saveGuidedSetup,
+                      // The first run's Esc keeps the defaults, as a Save without changes does: it doesn't open again.
                       onClose: () => {
                         if (guidedSetup()?.firstRun) settingsPort.backfill(activeRepoPath());
                         setGuidedSetup(null);

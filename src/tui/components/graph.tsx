@@ -49,6 +49,7 @@ import { useHoverTip } from "./hover-tip";
 function useGraphDimensions(maxGraphColumns: () => number, laneLimit: () => number) {
   const effectiveGraphColumns = () => Math.min(maxGraphColumns(), laneLimit());
   const viewportActive = () => maxGraphColumns() > laneLimit();
+  // While scrolling sideways, a 2-character mark column on each side (see `edgeMarks`).
   const graphWidth = () => Math.max(effectiveGraphColumns() * 2 + 1 + (viewportActive() ? 4 : 0), 6);
   return { effectiveGraphColumns, viewportActive, graphWidth };
 }
@@ -64,6 +65,8 @@ const subjectKeeps = (description: number) => Math.max(MIN_SUBJECT_WIDTH, Math.c
 
 /** Columns the graph panel gets: the terminal minus the sidebar (wide layout) and the panel's own padding. */
 function graphPanelWidth(terminalWidth: number): number {
+  // Detail panel box width = 25% of W (minWidth=60). Its paddingX=2 is internal, so it does NOT reduce the left
+  // panel's allocated width. 4 = left panel paddingX=2 each side.
   const detailPanelWidth =
     terminalWidth >= COMPACT_THRESHOLD_WIDTH
       ? Math.max(Math.floor(terminalWidth * DETAIL_PANEL_WIDTH_FRACTION), 60)
@@ -137,9 +140,11 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
       }}
     >
       <box flexDirection="row" width="100%" border={["top"]} borderStyle="single" borderColor={color()}>
+        {/* Graph header */}
         <text flexShrink={0} width={graphWidth()} wrapMode="none" fg={color()}>
           <strong>{"Graph "}</strong>
         </text>
+        {/* Commit hash */}
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1}>
           <text wrapMode="none" truncate fg={color()}>
             <strong>Commit</strong>
@@ -155,11 +160,13 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
           keyed
           fallback={
             <>
+              {/* Author */}
               <box flexShrink={0} width={AUTHOR_COL_WIDTH} paddingRight={2}>
                 <text wrapMode="none" truncate fg={color()}>
                   <strong>Author</strong>
                 </text>
               </box>
+              {/* Date */}
               <box flexShrink={0} width={DATE_COL_WIDTH}>
                 <text wrapMode="none" truncate fg={color()}>
                   <strong>Date</strong>
@@ -171,6 +178,7 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
           {columns => <columns.Headers {...columnWidths()} color={color()} />}
         </Show>
       </box>
+      {/* Muted separator below headers */}
       <box width="100%" border={["top"]} borderStyle="single" borderColor={t().border} />
     </box>
   );
@@ -200,6 +208,8 @@ function GraphLine(
     onMouseDown: (event: MouseEvent, opens: RefOpens | undefined) => void;
     mouseEnabled?: () => boolean;
     viewportOffset: () => number;
+    /** Whether ancestry highlighting is currently active (any commit selected).
+     *  Derived from brightColumnsByHash in the parent — avoids a second signal read. */
     ancestryActive: () => boolean;
     /** Whether this specific row should be dimmed by ancestry highlighting.
      *  True when ancestry is active AND this row is NOT in the first-parent chain. */
@@ -207,6 +217,8 @@ function GraphLine(
     /** Whether this row is dimmed by search/path highlighting (non-ancestry).
      *  When true, the entire row (graph + text) is dimmed except the commit node. */
     isDimmedByHighlight: () => boolean;
+    /** Set of column indices that should stay bright on this row (passthrough ancestry
+     *  lanes). Undefined = ancestry inactive or this row has no passthrough lanes. */
     brightColumns: () => Set<number> | undefined;
     /** Per-fan-out-row horizontal bright columns. Map from fan-out row index to the set
      *  of column indices where ─, corners, and tees should stay bright. Only the specific
@@ -243,7 +255,9 @@ function GraphLine(
 
   // Must precede fullGraphChars (createMemo evaluates eagerly).
   const isUncommitted = () => commit().refs.some(r => r.type === "uncommitted");
+  // Combined dimming: true when the row is dimmed by any highlight mode or is uncommitted
   const isDimmed = () => isUncommitted() || props.isDimmedByAncestry() || props.isDimmedByHighlight();
+  // Node lane color — used for selective ancestry dimming (must be before dimChars).
   const laneColor = () => getColorForColumn(props.row.nodeColor, t().graphColors);
 
   /** Thin wrapper around the pure `dimGraphChars` function, binding reactive closure values. */
@@ -255,6 +269,7 @@ function GraphLine(
     pathTurnColumn?: number,
   ): GraphChar[] => {
     let vBright = props.brightColumns();
+    // A fan-out line the ancestry path doesn't run down: the node's column there is its children's lanes joining.
     if (nodeColumnDim && vBright?.has(props.row.nodeColumn)) {
       vBright = new Set(vBright);
       vBright.delete(props.row.nodeColumn);
@@ -301,21 +316,28 @@ function GraphLine(
   /** A line with the previewed merge drawn on it, when it runs here. */
   const withPreview = (chars: GraphChar[], part: GraphLinePart) =>
     withMergePreview(chars, state.mergePreviewSpan(), props.index, part, t().foregroundMuted);
+  // Drawn on the full-width line, before it is fitted to a sideways-scrolled viewport.
   const graphContent = () =>
     graphCharsToContent(frameRow(withPreview(fullGraphChars(), "commit"), props.row.nodeColumn));
   const connectorContent = () => graphCharsToContent(frameRow(withPreview(fullConnectorChars(), "below"), null));
   const canMergeFanOut = () => !!(props.row.fanOutRows?.length && !rowHasConnections(props.row));
 
+  // Full-width fan-out renders — memoized, NOT dependent on viewportOffset.
+  // Each fan-out row gets its own horizontal bright set (if any) from
+  // brightFanOutHorizontals — only the fan-out row connecting an ancestry child
+  // to this parent's nodeColumn gets horizontal brightening.
   const fullFanOutChars = createMemo(() => {
     const foRows = props.row.fanOutRows;
     if (!foRows || foRows.length === 0) return [];
     const foHBrightMap = props.brightFanOutHorizontals();
     const foVBright = props.brightFanOutVerticals();
     const nodeFrom = props.fanOutNodeFrom();
+    // The last row stands in for the commit's own row when the commit has no connections: only it draws the block.
     const lastIsCommitRow = canMergeFanOut();
     return foRows.map((foConnectors, idx) => {
       const isCommitRow = lastIsCommitRow && idx === foRows.length - 1;
       const hBright = foHBrightMap?.get(idx);
+      // The line the path comes in on from another lane: it turns down the node's column there.
       const turns = !isCommitRow && idx === nodeFrom && [...(hBright ?? [])].some(col => col !== props.row.nodeColumn);
       return dimChars(
         renderFanOutRow(foConnectors, renderOpts(), props.row.nodeColumn, isCommitRow),
@@ -333,6 +355,8 @@ function GraphLine(
     ),
   );
 
+  // Use refs to set StyledText content directly on TextRenderable,
+  // bypassing the Solid reconciler which stringifies the content prop.
   let graphTextRef: TextRenderable | undefined;
   createEffect(() => {
     if (graphTextRef) graphTextRef.content = fanOutDisplay().commitRowGraphContent;
@@ -350,6 +374,7 @@ function GraphLine(
   const secondaryColumnColor = () =>
     isDimmed() ? t().foregroundMuted : props.active ? t().accent : t().foregroundMuted;
 
+  // The badges keep the subject at least half of the Description column (MIN_SUBJECT_WIDTH at least).
   const refLayout = createMemo(() => {
     const description = rowTextRoom(props.terminalWidth(), graphWidth()) - columnWidths().first - columnWidths().second;
     return layoutBadges(visibleRefs(), description - subjectKeeps(description));
@@ -406,7 +431,9 @@ function GraphLine(
       </For>
 
       <box flexDirection="row" width="100%">
+        {/* Graph part: styled via ref + StyledText to bypass reconciler stringification */}
         <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" truncate />
+        {/* Short hash */}
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
           <text fg={secondaryColumnColor()} wrapMode="none" truncate>
             {activeText(commit().shortHash)}
@@ -422,6 +449,7 @@ function GraphLine(
               onPoint={point}
             />
           </Show>
+          {/* Measured like the detail rows: cut with … in terminal columns, and the active subject scrolls. */}
           <ScrollingLabel
             text={subjectText()}
             active={!!props.active}
@@ -435,6 +463,7 @@ function GraphLine(
           keyed
           fallback={
             <>
+              {/* Author, with their email in a tooltip */}
               <box flexShrink={0} width={AUTHOR_COL_WIDTH} paddingRight={2} overflow="hidden">
                 <text
                   fg={secondaryColumnColor()}
@@ -451,6 +480,7 @@ function GraphLine(
                   {activeText(isUncommitted() ? UNCOMMITTED_PLACEHOLDER : commit().author)}
                 </text>
               </box>
+              {/* Date, whole in a tooltip */}
               <box flexShrink={0} width={DATE_COL_WIDTH} overflow="hidden">
                 <text
                   fg={secondaryColumnColor()}
@@ -474,6 +504,7 @@ function GraphLine(
                 badge={rowBadge()}
                 uncommitted={isUncommitted()}
                 active={props.active}
+                // Not for the working tree: a scan of it (Snyk's) is a result in its colors, as a commit's.
                 dimmed={props.isDimmedByAncestry() || props.isDimmedByHighlight()}
                 widths={columnWidths()}
                 opens={columnOpens}
@@ -483,6 +514,7 @@ function GraphLine(
         </Show>
       </box>
 
+      {/* Connector row: vertical lines between commits. */}
       <Show when={!props.isLast}>
         <ConnectorRow content={connectorContent} width={graphWidth()} />
       </Show>
@@ -530,6 +562,7 @@ function buildFanOutDisplay(
   if (allFanOutChars.length === 0) return { fanOutAboveContents: [], commitRowGraphContent: normalGraphContent() };
   const toContent = (chars: GraphChar[], isCommitRow: boolean) => graphCharsToContent(frame(chars, isCommitRow));
   if (canMerge) {
+    // Show all fan-out rows except the last (which merges into the commit row)
     const aboveContents = allFanOutChars.length <= 1 ? [] : allFanOutChars.slice(0, -1).map(c => toContent(c, false));
     return {
       fanOutAboveContents: aboveContents,
@@ -567,10 +600,14 @@ export default function GraphView(
   const t = useT();
   const dimensions = useTerminalDimensions();
 
+  // For each row, compute which columns stay bright when ancestry highlighting
+  // is active. Delegates to the pure `computeBrightColumns` function.
   const brightColumnsByHash = createMemo(() => {
     const aSet = state.ancestrySet();
     return aSet === null ? null : computeBrightColumns(aSet, state.graphRows());
   });
+  // Single viewport offset: reacts to the highlighted commit's node column.
+  // All rows share the same offset, giving a horizontal "scroll" effect.
   const [viewportOffset, setViewportOffset] = createSignal(0);
 
   let scrollboxRef: ScrollBoxRenderable | undefined;
@@ -610,6 +647,8 @@ export default function GraphView(
     if (idx >= 0) scrollRowIntoView(idx);
   });
 
+  // Trigger pagination when cursor approaches the end of loaded rows.
+  // Only fires when there are more commits to load and no load is in progress.
   const LOAD_MORE_THRESHOLD = 5;
   /** Cursor position when a history page failed: no automatic retry until the cursor moves (or the wheel scrolls). */
   let failedAtCursor: number | null = null;
@@ -627,6 +666,7 @@ export default function GraphView(
   // createSelector reduces cursor move re-evaluations from O(N) rows to 2.
   const isActive = createSelector(() => state.cursorIndex());
   const providerColumns = useGraphColumns();
+  // A previewed merge's line takes one more column only when every column is taken (never to scroll sideways for).
   const { viewportActive, graphWidth } = useGraphDimensions(
     () => state.maxGraphColumns() + (state.mergePreviewSpan()?.extra ? 1 : 0),
     state.graphLaneLimit,

@@ -1,3 +1,8 @@
+/**
+ * The controls a provider's detail tab can have above its tree, as Snyk's and Sonar's tabs show them: rows a click
+ * selects and activates, a one-line control (an action such as `Copy as JSON`, or a `[value]` switch such as Group by),
+ * and a filter row that starts editing when the cursor lands on it.
+ */
 import { type KeyEvent, MouseButton, type Renderable } from "@opentui/core";
 import { createEffect, createSignal, type JSX, onCleanup, Show } from "solid-js";
 import type { DetailNavRef } from "../../components/detail-types";

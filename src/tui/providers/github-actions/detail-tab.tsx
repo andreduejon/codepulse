@@ -1,3 +1,12 @@
+/**
+ * GitHub Actions detail tab, on the shared run tree (`ProviderRunTree`):
+ *   - A run row: its workflow, number, attempt, age and mark. Enter expands it and reads its jobs.
+ *   - A job that passed is one row; a failed or running one lists its steps and annotations.
+ *   - Enter on a job opens its log; on an annotation, the log with its message searched.
+ *
+ * Receives props directly (not via useContext) because this component may be
+ * rendered during setup before the AppStateContext.Provider mounts (AGENTS.md rule 5).
+ */
 import { createMemo } from "solid-js";
 import type {
   GitHubCommitData,
@@ -17,6 +26,7 @@ import {
 import { annotationNotes } from "./annotations";
 
 export interface ActionsDetailTabProps extends DetailTabNavProps {
+  /** SHA of the selected commit. */
   sha: string;
   /** Get all CI data for the commit (run list). */
   getCommitData: (sha: string) => GitHubCommitData | null;
@@ -25,6 +35,7 @@ export interface ActionsDetailTabProps extends DetailTabNavProps {
    * Called when the user expands a run entry. Checks cache first.
    */
   fetchJobsForRun: (run: GitHubWorkflowRun, signal?: AbortSignal) => Promise<GitHubJobFetchResult>;
+  /** Fetch CI data for the selected SHA. `force` re-queries even if already loaded. */
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   /**
    * When set, the provider is enabled but not yet available (e.g. missing
@@ -32,6 +43,11 @@ export interface ActionsDetailTabProps extends DetailTabNavProps {
    * run data.  The string is the human-readable reason from providerStatus.
    */
   unavailableReason?: string | null;
+  /**
+   * True while the initial CI data fetch is in-flight.  Shown as a loading
+   * indicator in the fallback so the user doesn't see "No CI data for this
+   * commit" before the request has even completed.
+   */
   loading?: boolean;
   /** Called when Enter is pressed on a job (or an annotation, with its message to search) — opens the log dialog. */
   onOpenJobLog?: (job: GitHubJob, run: GitHubWorkflowRun, jobs?: GitHubJob[], search?: string) => void;

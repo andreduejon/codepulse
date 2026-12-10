@@ -90,7 +90,9 @@ export function splitCells(text: string, width: number): string[] {
   return pieces;
 }
 
+/** Cuts a string to `width` characters (not terminal columns), keeping its end: `…` stands for what is cut. */
 export const clipLeft = (value: string, width: number) =>
   value.length <= width ? value : `…${value.slice(-(width - 1))}`;
+/** Cuts a string to `width` characters (not terminal columns), keeping its start: `…` stands for what is cut. */
 export const clipRight = (value: string, width: number) =>
   value.length <= width ? value : `${value.slice(0, width - 1)}…`;

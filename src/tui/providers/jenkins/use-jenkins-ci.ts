@@ -1,3 +1,8 @@
+/**
+ * Jenkins in the app: the Solid side of the Jenkins service (core/jenkins/service.ts), which holds the builds, stages
+ * and logs and decides what to ask Jenkins. This hook gives it its ports through usePollingProvider, which keeps its
+ * settings, registers the provider and makes the service's reads reactive.
+ */
 import type { Accessor } from "solid-js";
 import type { JenkinsAdapters } from "../../../core/jenkins/service";
 import { createJenkinsService } from "../../../core/jenkins/service";
@@ -40,6 +45,10 @@ export function useJenkinsCI(opts: {
 
   return {
     getCommitData: track(service.getCommitData),
+    /**
+     * Every build it holds for the open repository, shaped like its cache entries: the dashboard shows the running ones
+     * from here (the cache keeps only what ended). Reactive.
+     */
     heldEntries: track(service.heldEntries),
     fetchJobsForRun: service.fetchJobsForRun,
     fetchRunLog: service.fetchRunLog,

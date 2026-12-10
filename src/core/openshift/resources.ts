@@ -225,6 +225,7 @@ export function openShiftStatusRows(kind: OpenShiftResourceKind, object: unknown
       .filter(c => PROBLEM_CONDITIONS[String(c.type)] === c.status)
       .map(c => row(`${c.type} ${c.status}`, str(c.reason), c.message));
   if (kind === "Build" && buildStatus(object) === "fail") {
+    // Its reason is optional: without one, the phase says it failed.
     const phase = str(status.phase) ?? "Failed";
     return [row(phase, str(status.reason) ?? phase, status.message)];
   }
@@ -484,6 +485,8 @@ export function buildOpenShiftCommitMap(
   }
   for (const r of shown) {
     if (r.commitSha) continue;
+    // The commits its image is from: during a rollout an old pod still matches the Deployment's selector, but runs
+    // the previous commit's image, so a known image wins over the selector.
     const digests = r.imageRefs.flatMap(imageDigests);
     const byImage = new Set(
       [...tokensBySha].filter(([, tokens]) => digests.some(ref => tokens.has(ref))).map(([sha]) => sha),
@@ -532,6 +535,7 @@ const statusCounts = (resources: readonly OpenShiftResource[]): GraphStatusCount
   failCount: resources.filter(r => r.status === "fail").length,
   runningCount: resources.filter(r => r.status === "running").length,
   passCount: resources.filter(r => r.status === "pass").length,
+  // Neutral, as CI counts its cancelled runs: a grey chip.
   unknownCount: resources.filter(r => r.status === "unknown" || r.status === "cancelled").length,
 });
 
@@ -554,6 +558,7 @@ export function buildOpenShiftNamespaceMarkers(
     if ((r.kind !== "Deployment" && r.kind !== "DeploymentConfig") || !r.commitSha || r.terminating || r.scaledToZero)
       continue;
     const state = r.status === "pass" ? "live" : r.status === "running" ? "rolling" : r.status;
+    // Only a Build is ever cancelled; a workload's unknown state marks nothing.
     if (state === "unknown" || state === "cancelled") continue;
     const sha = r.commitSha.toLowerCase();
     const states = byCommit.get(sha) ?? new Map<string, NamespaceMarker["state"]>();
@@ -612,6 +617,7 @@ export function buildOpenShiftGraphBadges(
     ]);
     const warnings = entry.warnings ?? [];
     const normal = entry.normalEvents ?? [];
+    // A failure is the status of what it is about: shown from the cache once that is gone (a pruned Build).
     const failures = entry.failures ?? [];
     if (resources.length === 0 && warnings.length === 0 && normal.length === 0) continue;
     const cachedWarnings = warnings.filter(w => isCachedWarning(sha, w)).length;

@@ -24,6 +24,7 @@ export const sonarProvider: ProviderDefinition<SonarAdapters, SonarSettings> = {
   category: "scan-quality",
   messages: SONAR_BANNER,
   moreTabs: [{ id: SONAR_ISSUES_TAB, label: "Issues" }],
+  // As the view shows them: only the configured projects' analyses on the configured server.
   storedEvents: async (adapters, app, settings) => {
     const analyses = (await adapters.cache(DEFAULT_PROVIDER_CACHE_LIMIT).peekAll(app)).flatMap(entry => entry.analyses);
     if (!settings) return sonarEvents(app, analyses);

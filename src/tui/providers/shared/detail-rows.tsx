@@ -156,6 +156,7 @@ export function ScrollingLabel(
       const w = width();
       if (w <= 0) return [props.text, tail()];
       const nameWidth = cellWidth(props.text);
+      // At rest at its start (before and between scrolls), a scrolling label ends in … like any cut one.
       if (overflow() > 0 && offset() > 0) {
         const start = offset();
         const head = start < nameWidth ? sliceCells(props.text, start, Math.min(w, nameWidth - start)) : "";

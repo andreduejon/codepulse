@@ -1,3 +1,9 @@
+/**
+ * Sonar's Quality tab, a tree as the other tabs' are: a scan still waiting in Sonar's queue, then each project's
+ * and branch's newest analysis of the commit, with its gate's conditions and what it measured, and the earlier analyses
+ * of the commit folded below. `Copy analysis as JSON` copies it all, for
+ * a reader or an LLM. `o` on an analysis opens it on the server.
+ */
 import { createEffect, createMemo, For, Show } from "solid-js";
 import { hasSeveralProjects, latestAnalyses, sonarRunName } from "../../../core/sonar/commit-data";
 import { sonarConditionName } from "../../../core/sonar/conditions";
@@ -56,6 +62,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   const toggle = (key: string) => setToggled(prev => toggleInSet(prev, key));
 
   const nodes = createMemo(() => qualityGateTree(data()));
+  // Under the summary row, each on its branch, as a CI tab's builds.
   const rows = createMemo(() => treeRows(nodes(), toggled(), { branchedTop: true }));
   /** The cursor's stops: Reload commit, Copy (once there is something to copy), then every row of the tree. */
   const keys = createMemo(() => [
@@ -161,6 +168,9 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         const { analysis } = line;
         const mark = analysis.gate === "failed" ? "✗" : analysis.gate === "passed" ? "✓" : "·";
         return {
+          // As a CI run's: its branch (its project in front when there are several). An earlier one of the commit:
+          // when,
+          // and the build its pipeline named muted after it (what tells a build run again apart).
           label: line.earlier ? formatRelativeDate(analysis.date) : sonarRunName(analysis, several()),
           tail: line.earlier && analysis.build ? `  ${analysis.build}` : undefined,
           labelColor: props.target === analysis.key && props.targetColor ? props.targetColor : undefined,
@@ -233,10 +243,13 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
           mouseEnabled={props.mouseEnabled}
           rowRef={tree.ref(COPY)}
         />
+        {/* As a CI tab's `total builds`: every analysis of the commit, the earlier ones too, not a scan still to come. */}
         <ProviderSummaryRow label="total analyses" count={data()?.analyses.length ?? 0} />
       </Show>
       <For each={rows()}>
         {row => {
+          // A memo, so the elements it makes are made once, under the row: a label read from a mouse handler makes
+          // none.
           const view = createMemo(() => parts(row.value, row.key));
           return (
             <SonarTreeRow

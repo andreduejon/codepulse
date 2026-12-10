@@ -50,6 +50,7 @@ export default function LogoBanner() {
 
   return (
     <box flexDirection="column" alignItems="center" height={LOGO_HEIGHT} flexShrink={0} overflow="hidden">
+      {/* Logo */}
       <box flexDirection="column" alignItems="flex-start" backgroundColor={t().backgroundPanel}>
         <For each={LOGO_ROWS}>
           {row => (

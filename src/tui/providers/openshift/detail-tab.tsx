@@ -100,7 +100,9 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
   const commitLoading = () => props.isLoading?.(props.sha) ?? false;
   const reloadBusy = () => commitLoading() || !!props.loading;
   const liveUnavailable = () => !!props.liveUnavailable;
+  // An expired token only stops automatic fetches (below); Reload commit stays available as the explicit retry.
   const reloadEnabled = () => !props.unavailableReason;
+  // The open namespaces of one commit, and the ones it had: kept in the memory, so coming back is no new commit.
   const kept = props.memory?.("namespaces", newNamespaceMemory) ?? newNamespaceMemory();
   const [expandedNamespaces, setExpandedNamespaces] = createSignal<Set<string>>(
     kept.sha === untrack(() => props.sha) ? kept.expanded : new Set(),
@@ -113,6 +115,7 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
         ? `namespace:${item.namespace}`
         : `resource:${item.resource.id}`;
 
+  // Namespaces without matched resources are left out of both the tree and the cursor order (no invisible stops).
   const namespaces = createMemo(() => (data()?.namespaces ?? []).filter(ns => namespaceResources(ns).length > 0));
   const resources = createMemo(() => namespaces().flatMap(namespaceResources));
   /** The resources OpenShift still warns about, by id: they get `!`. What it said is in the Events tab. */
@@ -399,6 +402,7 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
                       <For each={streams()}>
                         {(stream, streamIdx) => {
                           const streamIsLast = () => streamIdx() === streams().length - 1;
+                          // ImageStreams is always the last group, so its children hang off blank space.
                           const streamLead = () => `${childLead()}   `;
                           return (
                             <box flexDirection="column" width="100%">

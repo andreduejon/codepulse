@@ -1,3 +1,7 @@
+/**
+ * The whole app on a test screen without a repository: the loader, the detail loader, the settings, the Dashboard's
+ * reads and the terminal title are replaced by spies, and the graph shows the commits a test gives.
+ */
 import { mock, spyOn } from "bun:test";
 import { resolve } from "node:path";
 import { CliRenderer } from "@opentui/core";
@@ -23,6 +27,7 @@ type CommitInfo = Awaited<ReturnType<typeof repoDashboard.getCommitInfo>>;
 type RepoDisplayConfig = ReturnType<typeof config.getRepoDisplayConfig>;
 type ThemeState = ReturnType<typeof createThemeState>;
 
+/** What the app finds: its settings, repositories, commits, a commit's details and Dashboard events. */
 export interface MountAppOptions {
   repo?: string;
   config?: CodepulseConfig | ((path: string) => CodepulseConfig);
@@ -38,10 +43,16 @@ export interface MountAppOptions {
   themeState?: ThemeState;
   width?: number;
   height?: number;
+  /** Called when the app starts its loader, after the commits are set: a test reads or changes the state there. */
   onLoader?: (options: LoaderOptions) => void;
+  /** More spies, restored with the others when the app is disposed of. */
   extraSpies?: () => Array<{ mockRestore(): void }>;
 }
 
+/**
+ * Opens the app with `opts` and returns its screen, its state and actions, the screen helpers and `dispose`, which a
+ * test awaits at its end (it closes the screen and restores the spies).
+ */
 export async function mountApp(opts: MountAppOptions = {}) {
   const repo = resolve(opts.repo ?? "/repo/test");
   let app: { state: AppState; actions: AppActions; options: LoaderOptions } | undefined;

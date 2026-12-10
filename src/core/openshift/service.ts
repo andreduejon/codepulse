@@ -784,6 +784,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   const runInitialFetch = async ({ signal, showStatus, retry, epoch }: ProviderFetchArgs) => {
     if (!auth.beginFetch(retry)) return;
     await runBuildInventory({ signal, showStatus, epoch });
+    // A retry the queue merged into a first fetch restarts the live list too.
     if (retry) restartLive(signal, epoch);
   };
   const runRefresh = async ({ signal, showStatus, retry, epoch }: ProviderFetchArgs) => {
@@ -860,7 +861,10 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
         shownFromCache.delete(sha.toLowerCase());
         if (!adoptCommit(sha) && !force) return;
         if (force) {
+          // Setup missing: nothing can load, so do not look busy (the row is disabled; guard the direct call too).
           if (!isAvailable()) return;
+          // Reload commit is an explicit retry: it lifts an auth freeze and reloads the build inventory as well as
+          // the live list (OpenShift matches by window, so this is the same as :reload).
           await lifecycle().fetchRefresh(undefined, true, true);
           return;
         }
@@ -874,6 +878,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       const repoPath = app.repoPath();
       if (!lifecycle().isCurrent(epoch, repoPath)) return "";
       const sha = resource.commitSha;
+      // A build only the cache has: its saved log or none, also on refresh. The cluster would only answer 404.
       if (sha && isTerminalBuildStatus(resource.status) && (!force || resource.cacheOnly)) {
         const cached = await ports.cache().readLog(repoPath, sha, resource.namespace, resource.name);
         if (!lifecycle().isCurrent(epoch, repoPath)) return "";

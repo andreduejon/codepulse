@@ -172,6 +172,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   const noticeHeight = () => {
     const current = notice();
     if (!current) return 0;
+    // Text width inside the message box: border, its padding and the 4-column inset on both sides.
     const width = Math.max(1, cardWidth() - 11);
     return (
       3 + [current.title, ...current.lines].reduce((h, line) => h + Math.max(1, Math.ceil(line.length / width)), 0)

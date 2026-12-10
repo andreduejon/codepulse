@@ -49,6 +49,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   const t = useT();
   const dimensions = useTerminalDimensions();
 
+  // ── State ──────────────────────────────────────────────────────────
   const [diff, setDiff] = createSignal<FileDiff | null>(null);
   const [fileContent, setFileContent] = createSignal<FileContent | null>(null);
   const [loading, setLoading] = createSignal(true);
@@ -61,6 +62,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   const [blameError, setBlameError] = createSignal<string | null>(null);
   const [viewMode, setViewMode] = createSignal<DiffViewMode>("mixed");
   const [fullFileMode, setFullFileMode] = createSignal(false);
+  /** Whether line wrapping is enabled (default on). */
   const [wrapEnabled, setWrapEnabled] = createSignal(true);
   const diffRequestState: AbortableRequestState = { currentId: 0, abortCtrl: null };
   const fileRequestState: AbortableRequestState = { currentId: 0, abortCtrl: null };
@@ -103,6 +105,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   createEffect(() => {
     const { commitHash, filePath, source, base } = props.target;
     fileFetchedForKey = null;
+    // Reset blame data for new file (but preserve visibility toggle)
     blameFetchedForKey = null;
     abortActiveRequest(fileRequestState);
     abortActiveRequest(blameRequestState);
@@ -165,6 +168,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     abortActiveRequest(blameRequestState);
   });
 
+  // ── Derived display data ───────────────────────────────────────────
   const displayLines = createMemo(() => {
     const d = diff();
     return d ? buildDisplayLines(d) : ([] as DisplayLine[]);
@@ -175,6 +179,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   });
   const activeLines = () => (fullFileMode() ? fileDisplayLines() : displayLines());
   const activeIsTruncated = () => (fullFileMode() ? (fileContent()?.truncated ?? false) : (diff()?.truncated ?? false));
+  // Compute +additions / -deletions from the (potentially truncated) diff
   const diffStats = createMemo(() => {
     const d = diff();
     return d ? computeDiffStats(d.hunks) : { additions: 0, deletions: 0 };
@@ -195,6 +200,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   const dialogWidth = () => dialogFrame().width;
   const dialogHeight = () => dialogFrame().height;
 
+  // Filter lines based on view mode (mixed / new only / old only)
   const filteredLines = createMemo(() => {
     const mode = viewMode();
     const lines = activeLines();
@@ -236,6 +242,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     scrollboxRef?.scrollTo(0);
   });
 
+  // ── File navigation ────────────────────────────────────────────────
   const hasMultipleFiles = () => props.target.fileList.length > 1;
   const navigateFile = (direction: -1 | 1) => {
     const newIndex = props.target.fileIndex + direction;
@@ -259,6 +266,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   const toggleFullFile = () => setFullFileMode(v => !v);
   const toggleWrap = () => setWrapEnabled(v => !v);
 
+  // ── Keyboard navigation ────────────────────────────────────────────
   useModalKeys(e => {
     if (e.eventType === "release") return;
     if (handleLogScrollKey(e, scrollboxRef, dialogHeight() - 6)) {
@@ -483,6 +491,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
           }
         </Show>
 
+        {/* Footer with keybinds */}
         <DialogFooter
           left={
             <>

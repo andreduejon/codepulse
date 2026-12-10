@@ -1,3 +1,9 @@
+/**
+ * OpenShift in the app: the Solid side of the OpenShift service (core/openshift/service.ts), which holds the builds and
+ * live resources and decides what to ask the cluster. This hook gives it its ports through usePollingProvider (which
+ * keeps its settings, registers the provider and makes the service's reads reactive) and runs the live session while a
+ * view shows live resources.
+ */
 import type { Accessor } from "solid-js";
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { OpenShiftAdapters } from "../../../core/openshift/service";
@@ -18,7 +24,9 @@ export function useOpenShift(opts: {
   watchRetryDelayMs?: number;
 }) {
   const { state, actions } = opts;
+  /** Live list/watch state: `loading` while a live list is requested, `live` while watches stream. */
   const [liveState, setLiveState] = createSignal<OpenShiftLiveState>("idle");
+  /** Bumped to start the live session again (a retry, a reset, the token freeze). */
   const [watchEpoch, setWatchEpoch] = createSignal(0);
 
   const { service, lifecycle, configAccessor, track } = usePollingProvider({
@@ -33,6 +41,7 @@ export function useOpenShift(opts: {
     cache: opts.adapters.cache,
     defaultAutoRefreshSeconds: DEFAULT_OPENSHIFT_AUTO_REFRESH_SECONDS,
     skipShaBackground: true,
+    // The build list once the repository loads, so the graph and the dashboard show builds before the tab is opened.
     fetchOnLoad: true,
     activity: lc => (lc.isFetching() || liveState() === "loading" ? "fetching" : null),
     isBackgroundReady: () => false,
@@ -81,22 +90,33 @@ export function useOpenShift(opts: {
 
   return {
     getCommitData: track(service.getCommitData),
+    /**
+     * Every build it holds for the open repository, shaped like its cache entries: the dashboard shows the running ones
+     * from here (the cache keeps only what ended). Reactive.
+     */
     heldEntries: track(service.heldEntries),
     refresh: service.refresh,
     fetchCommitDataForSHA: service.fetchCommitDataForSHA,
     isLoading: (_sha: string) => liveState() === "loading",
     liveAge: () => (liveState() === "live" ? "live" : ""),
+    /** Whether an expired token stopped the live list until a Reload. */
     isFrozen: service.isFrozen,
     isAvailable: service.isAvailable,
     invalidate: lifecycle.resetCaches,
     loadBuildLog: service.loadBuildLog,
     loadPodLog: service.loadPodLog,
     followLog: service.followLog,
+    /** The resource's object; `force` (refresh) asks the API instead of using the embedded or cached copy. */
     loadResourceObject: service.loadResourceObject,
+    /** The events about the resource, always from the API (they change by the minute and are not cached). */
     loadResourceEvents: service.loadResourceEvents,
+    /** Whether the commit still has what the warning is about; true until the live list loaded. Reactive. */
     warningIsPresent: track(service.warningIsPresent),
+    /** Whether only the cache has the warning: its namespace's last list didn't. Reactive. */
     warningIsCached: track(service.warningIsCached),
+    /** Every warning kept about a resource, newest first. Reactive. */
     warningsAboutResource: track(service.warningsAboutResource),
+    /** The namespaces whose warnings the token may not read. Reactive. */
     warningsDenied: track(service.warningsDenied),
     warningsFailed: track(service.warningsFailed),
   };

@@ -1,8 +1,13 @@
+/**
+ * Helpers for a UI test's screen: find text on it, press keys, type, click and move the mouse, each followed by a
+ * flush, and find the renderables behind what it shows.
+ */
 import { expect } from "bun:test";
 import { type Renderable, RGBA, TextRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import type { TestSetup } from "./render";
 
+/** A screen that takes the mouse (clicks and movement) and the Kitty keyboard protocol. */
 export const MOUSE_RENDER_OPTS = {
   width: 80,
   height: 30,
@@ -11,11 +16,13 @@ export const MOUSE_RENDER_OPTS = {
   kittyKeyboard: true,
 } as const;
 
+/** Every renderable below a node, depth first. */
 export const descendants = (node: Renderable): Renderable[] =>
   node.getChildren().flatMap(child => [child, ...descendants(child)]);
 
 export const rgba = (hex: string): RGBA => RGBA.fromHex(hex);
 
+/** Runs a test on a screen and disposes of the screen afterwards, though the test fails. */
 export async function withSetup<T extends { dispose: () => Promise<void> }>(
   setup: T,
   run: (setup: T) => Promise<void>,
@@ -28,10 +35,15 @@ export async function withSetup<T extends { dispose: () => Promise<void> }>(
 }
 
 export type Point = { x: number; y: number };
+/** A text on the screen (the cell one column into it) or a cell. */
 export type Target = string | Point;
 type KeyName = Parameters<TestSetup["mockInput"]["pressKey"]>[0];
 type KeyMods = Parameters<TestSetup["mockInput"]["pressKey"]>[1];
 
+/**
+ * The helpers for one screen. `defaultPasses` caps the flush after each action (the screen's own default if unset).
+ * `point` and `click` take the first row that shows a text, and the cell `offset` columns into it.
+ */
 export function screenHelpers(setup: TestSetup, defaultPasses?: number) {
   const flush = (maxPasses = defaultPasses) => (maxPasses === undefined ? setup.flush() : setup.flush({ maxPasses }));
   const frame = () => setup.captureCharFrame();

@@ -110,6 +110,8 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
       if (field === "name") return [];
       const overridden = base !== undefined && custom?.overrides.includes(field as Exclude<keyof Theme, "name">);
       const baseValue = base?.[field as keyof Theme];
+      // A color is changed only when it differs from the base: graph colors are one override but compare one by one,
+      // and an override that repeats the base value changes nothing. `baseHex` is the old value, when there is one.
       const entry = (label: string, hex: string, old: string | undefined) => {
         const changed = !!overridden && old?.toLowerCase() !== hex.toLowerCase();
         return { label, hex, changed, baseHex: changed ? old : undefined };
@@ -272,6 +274,7 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
         </Show>
 
         <Show when={showDetails()}>
+          {/* Clipped, so details that do not fit a small terminal never draw over the footer */}
           <box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={0} paddingX={4} overflow="hidden">
             <box flexDirection="row" width="100%" flexShrink={0}>
               <box flexDirection="row" flexGrow={1} minWidth={0}>
@@ -310,6 +313,7 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
                 <For each={palette()}>
                   {entry => (
                     <box flexDirection="row" width="100%">
+                      {/* A changed color: label and new value in normal text, the old value muted before → */}
                       <text flexGrow={1} wrapMode="none" fg={entry.changed ? t().foreground : t().foregroundMuted}>
                         {entry.label.toLowerCase()}
                       </text>
@@ -326,6 +330,7 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
           </box>
         </Show>
 
+        {/* Navigation footer */}
         <DialogFooter>
           <KeyHint key="enter" desc=" select" onClick={selectTheme} />
           <KeyHintSeparator />

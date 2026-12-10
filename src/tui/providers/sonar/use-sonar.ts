@@ -1,3 +1,8 @@
+/**
+ * Sonar in the app: the Solid side of the Sonar service (core/sonar/service.ts), which holds the analyses and decides
+ * what to ask Sonar. This hook gives it its ports through usePollingProvider, which keeps its settings, registers the
+ * provider and makes the service's reads reactive.
+ */
 import type { Accessor } from "solid-js";
 import { SONAR_ID } from "../../../core/sonar/id";
 import { createSonarService, type SonarAdapters } from "../../../core/sonar/service";
@@ -40,13 +45,19 @@ export function useSonar(opts: {
 
   return {
     getCommitData: track(service.getCommitData),
+    /**
+     * Every analysis and queued scan it holds for the open repository: the Dashboard's queued ones come from here.
+     * Reactive.
+     */
     held: track(service.held),
     fetchCommitDataForSHA: service.fetchCommitDataForSHA,
     fetchIssues: service.fetchIssues,
     refresh: service.refreshWindow,
     isAvailable: service.isAvailable,
     invalidate: lifecycle.resetCaches,
+    /** The server, for the pages rows open. */
     server: () => opts.config().url ?? "",
+    /** How many projects are configured: with several, a row names its project before its branch. */
     projectCount: () => opts.config().projects?.length ?? 0,
   };
 }

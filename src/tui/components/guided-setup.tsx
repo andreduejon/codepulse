@@ -64,6 +64,7 @@ export interface GuidedSetupValues {
   /** Those that differ from what the setup opened with: the app's own show the theme under the cursor meanwhile. */
   changed: Partial<RepositoryPreferences>;
   providers: Readonly<Record<string, SettingsSection>>;
+  /** The Dashboard's settings whole when its step changed them; undefined when they stay as they were. */
   dashboard?: DashboardSettings;
 }
 
@@ -77,6 +78,7 @@ export interface SetupProvider {
   rows: (settings: SettingsSection, update: (next: SettingsSection) => void) => SettingItem[];
   /** Which of its rows its step shows, and what they are for. */
   setup: ProviderSetup<SettingsSection>;
+  /** What other repositories have for a row, by its label in `setup`: those of `group` (this one's) first. */
   suggestions: (label: string, group: string) => Suggestion[];
   /** What it needs on this machine on these settings (its tools, its token command's program): none while it is off. */
   requirements?: (settings: SettingsSection) => Requirement[];
@@ -85,6 +87,7 @@ export interface SetupProvider {
 /** Another repository's settings as Copy from takes them, by its name as the project list shows it. */
 export interface CopySource {
   name: string;
+  /** Its group: the list's header it is under. */
   group?: string;
   preferences: RepositoryPreferences;
   dashboard: DashboardSettings;
@@ -104,6 +107,7 @@ export interface GuidedSetupProps {
   previewTheme?: (id: string) => void;
   /** Every view by name: Git, the Dashboard, each provider's. Start in offers those turned on. */
   views: readonly PreferenceChoice[];
+  /** The providers, in the Menu's order. */
   providers: readonly SetupProvider[];
   dashboard: DashboardSettings;
   /** The other repositories with settings, to copy from: all but their app name and their lists. */
@@ -137,6 +141,7 @@ const FIXED_STEPS = {
 /** A row of a step, as the Menu's: what the banner says of it, and how Enter changes it. */
 type SetupRow =
   | { kind: "header"; label: string }
+  /** Words to read, not a row to select: General's opening. */
   | { kind: "note"; text: string }
   | {
       kind: "info";
@@ -145,6 +150,7 @@ type SetupRow =
       explanation: string;
       labelled?: boolean;
       mark?: () => boolean | null;
+      /** Enter copies it, as the Menu's (Origin, Path): read as it is now, the remote known after the setup opens. */
       copyable?: () => boolean;
     }
   | {
@@ -156,12 +162,17 @@ type SetupRow =
       suggestions: () => Suggestion[];
       explanation: string;
       maxLength?: number;
+      /** What Enter takes: anything else keeps the field open. */
       accepts?: (value: string) => boolean;
       mark?: () => boolean | null;
+      /** Cut at its end (a command), not its start (an address). */
       keepStart?: boolean;
+      /** Opens on its list: it takes only what the list has (Copy from). */
       listFirst?: boolean;
+      /** Adds to a list (New job): the field stays open for the next one, as the Menu's. */
       adds?: boolean;
     }
+  /** A colour theme, shown as the cursor reaches it, picked with Enter. */
   | { kind: "theme"; id: string; label: string; accent?: string; explanation: string }
   | {
       kind: "cycle";
@@ -174,13 +185,16 @@ type SetupRow =
   | {
       kind: "toggle";
       label: string;
+      /** The banner's title, where the label alone says too little (the Dashboard's Enabled). */
       title?: string;
       value: () => boolean;
       set: (value: boolean) => void;
       explanation: string;
+      /** Shown, not changed (GitHub's Allow host on github.com). */
       disabled?: () => boolean;
       mark?: () => boolean | null;
     }
+  /** An entry of a list (a Jenkins job): `f` forgets it. */
   | { kind: "entry"; label: string; value: () => string; forget: () => void; explanation: string };
 
 type FooterHint = { key: string; desc: string; rank: number; run?: () => void };
@@ -300,6 +314,7 @@ const entryNoun = (section: SetupSection) => {
 
 /** A provider's values as Save compares them, by label, and each list's entries, by what an entry is (`Job`). */
 function providerValues(provider: SetupProvider, settings: SettingsSection) {
+  // Built on: a provider off has only its switch in the Menu.
   const items = provider.rows({ ...settings, enabled: true }, () => {});
   const values = new Map<string, string>();
   const lists = new Map<string, string[]>();
@@ -492,12 +507,19 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [step, setStep] = createSignal<string>(FIXED_STEPS.welcome.id);
   const [cursor, setCursor] = createSignal(0);
   const [editing, setEditing] = createSignal(false);
+  /** The edited field's list is open: ↑/↓ choose in it and Esc closes it, the footer says. */
   const [listOpen, setListOpen] = createSignal(false);
+  /** What the field being edited holds now: taken when it is left for another row or step, as the Menu's. */
   const [typed, setTyped] = createSignal("");
+  /** A list's field (New job) added an entry since it opened: Esc ends it, done, not cancelling. */
   const [added, setAdded] = createSignal(false);
+  /** Enter refused what the field holds: the banner says so until it changes. */
   const [refused, setRefused] = createSignal(false);
+  /** Save couldn't write the settings: the Summary says so until Enter tries again. */
   const [saveFailed, setSaveFailed] = createSignal(false);
+  /** Esc or q pressed once with changes made: the banner asks for it again, any other key forgets it. */
   const [leaving, setLeaving] = createSignal<"escape" | "q" | null>(null);
+  /** The row under the mouse, lit as the selected one. */
   const [hovered, setHovered] = createSignal<SetupRow | null>(null);
   const [hoveredStep, setHoveredStep] = createSignal<string | null>(null);
   const [group, setGroup] = createSignal(props.saved.group ?? "");
@@ -511,10 +533,15 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const original: Readonly<Record<string, SettingsSection>> = untrack(() =>
     Object.fromEntries(props.providers.map(p => [p.id, p.settings])),
   );
+  /** Each provider's draft, by its id: written by Save. */
   const [drafts, setDrafts] = createSignal<Record<string, SettingsSection>>({ ...original });
   const draftOf = (p: SetupProvider) => drafts()[p.id] ?? p.settings;
   const setDraft = (p: SetupProvider, next: SettingsSection) => setDrafts(cur => ({ ...cur, [p.id]: next }));
 
+  /**
+   * Each tool a provider on needs, by its id, as looked up (on PATH, a wrapper committed): one two providers need looked
+   * up once. Nothing runs: a broken install shows here as found, and in Menu → Providers as it is.
+   */
   const [located, setLocated] = createSignal<ReadonlyMap<string, ToolCheck>>(new Map());
   const locating = new Set<string>();
   /** Looks a tool up, unless it was (`again`: once more, as its provider's step opens, after an install). */
@@ -553,14 +580,18 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
   /** The other repositories by name: Copy from takes one of them. */
   const sources = new Map(props.sources.map(s => [s.name, s]));
+  /** The one copied from, by name: Copy from shows it. */
   const [copied, setCopied] = createSignal("");
   /** Another repository's settings taken over: its group, theme, preferences and providers, never its name or lists. */
   const copyFrom = (name: string) => {
     const source = sources.get(name.trim());
+    // The one already copied, left again: the changes since stay.
     if (!source || source.name === copied()) return;
+    // A copy is the source's: without a group, none.
     setGroup(source.group ?? "");
     const known = props.themes.some(th => th.id === source.preferences.theme);
     setPreferences(cur => ({ ...source.preferences, theme: known ? source.preferences.theme : cur.theme }));
+    // Its switch and time window: the Dashboard's mode is the footer's, as the Git view's are.
     setDashboard({ ...dashboard(), enabled: source.dashboard.enabled, windowDays: source.dashboard.windowDays });
     for (const provider of props.providers) {
       const from = source.providers[provider.id];
@@ -825,6 +856,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       ...props.providers.flatMap(provider => {
         const before = original[provider.id] ?? provider.settings;
         const now = draftOf(provider);
+        // Off too: Save writes its settings whole, as the Menu keeps them. Its name says it stays off (copied from
+        // another repository), so none reads as if it is used.
         const section = provider.name;
         const note = before.enabled !== true && now.enabled !== true ? "stays off" : undefined;
         const own: Change[] = [
@@ -857,6 +890,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   });
   /** The steps the changes are under, each counted once: a line of its own above its changes. */
   const changeSections = () => new Set(changes().map(c => c.section)).size;
+  /** Each provider turned on and what it still needs: the Summary lists them before Save. */
   const needs = createMemo(() =>
     props.providers.flatMap(provider => {
       const settings = draftOf(provider);
@@ -868,11 +902,13 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   );
 
   let stepList: ScrollBoxRenderable | undefined;
+  /** How far the list is scrolled: told at once as it scrolls. */
   const [scrolled, setScrolled] = createSignal(0);
   const attachStepList = (box: ScrollBoxRenderable) => {
     stepList = box;
     const follow = () => setScrolled(box.scrollTop);
     box.verticalScrollBar.on("change", follow);
+    // A list grown shorter takes the scroll back with it.
     box.content.on("resize", follow);
   };
   /**
@@ -908,6 +944,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   };
   const goTo = (next: string) => {
     leaveField();
+    // A provider's tools looked up again as its step opens: one installed since shows ✓.
     const provider = allSteps.find(info => info.id === next)?.provider;
     if (provider) for (const need of requirementsOf(provider)) locate(need, true);
     setLeaving(null);
@@ -944,6 +981,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     if (next) goTo(next.id);
   };
   const save = () => {
+    // Start in on a view turned off opens Git, as the app does: Save writes what the Summary shows.
     const after = { ...preferences(), startView: startViewIn(preferences(), choices()) };
     const was = { ...opened, startView: startViewIn(opened, openedChoices) };
     const changed = Object.fromEntries(
@@ -997,6 +1035,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     else props.onClose();
   };
 
+  // While a value is edited, its field has the keys (it is newer, and modal).
   useModalKeys(event => {
     if (event.eventType === "release") return;
     const own = () => {
@@ -1004,6 +1043,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       event.stopPropagation();
     };
     const name = event.name;
+    // j and k as ↓ and ↑, as on the project list: a field being edited types them.
     const down = name === "down" || (name === "j" && !editing());
     const up = name === "up" || (name === "k" && !editing());
     const isLeave = name === "escape" || (name === "q" && !editing());
@@ -1149,6 +1189,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const footer = (): { action: FooterHint[]; rest: FooterHint[]; widest: FooterHint[] } => {
     if (editing()) {
       const row = selected();
+      // What its list offers: not what it would refuse (a job already listed), as the list leaves it out, and only what
+      // holds the text typed since it opened, as the list narrows.
       const listed =
         row?.kind === "text" &&
         matchingSuggestions(
@@ -1177,9 +1219,12 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     }
     const switching = { key: "←/→", desc: " switch step", rank: 2 };
     const navigate = { key: "↑/↓", desc: " navigate", rank: 1 };
+    // As the Menu's: Esc closes. Pressed or clicked, the same question with changes made.
     const close = { key: "esc", desc: " close", rank: 1, run: () => leave("escape") };
+    // As the project list and the cache screen: the app can always be left.
     const quit = { key: "q", desc: " quit", rank: 1, run: () => leave("q") };
     if (step() === FIXED_STEPS.save.id) {
+      // ↑/↓ scroll the Summary when it is longer than the step.
       const scroll = moreAbove() || moreBelow() ? [{ key: "↑/↓", desc: " scroll", rank: 1 }] : [];
       const action = [{ key: "enter", desc: " save", rank: 1, run: save }];
       return { action, widest: action, rest: [switching, ...scroll, close, quit] };
@@ -1205,9 +1250,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           ];
       }
     };
+    // The same on every row and step: only the action before them changes, on its left.
     const widest = selectable()
       .map(enterOf)
       .reduce((most, hints) => (hintsWidth(hints) > hintsWidth(most) ? hints : most), []);
+    // ↑/↓ only where there is another row to move to (not on Welcome with Copy from alone, or a provider turned off).
     const moves = selectable().length > 1 || moreAbove() || moreBelow() ? [navigate] : [];
     return { action: enterOf(selected()), widest, rest: [switching, ...moves, close, quit] };
   };
@@ -1223,11 +1270,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       const kept = new Set(fitHints(hints, LOGO_WIDTH));
       return hints.filter(h => kept.has(h));
     };
+    // A field's hints are its own, on one line while they fit. A step's leave on the second line on every step (the
+    // Summary's too), so esc and q stay where they were.
     if (editing() && hintsWidth([...widest, ...rest]) <= LOGO_WIDTH) return [fit([...action, ...rest])];
     const leaveHints = rest.filter(h => h.key === "esc" || h.key === "q");
     return [fit([...action, ...rest.filter(h => !leaveHints.includes(h))]), fit(leaveHints)];
   };
 
+  /** Whether a step's rows have a ✓ or ✗ column, as the Menu's provider rows have. */
   const marked = () => current().provider !== undefined;
   /** The room a value has: less its mark's on a provider's step. */
   const valueRoom = () => VALUE_WIDTH - (marked() ? MARK_WIDTH : 0);
@@ -1253,6 +1303,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     );
   };
 
+  /** A row's columns as the Menu draws them: the label, then the value right-aligned, then its mark on a provider's. */
   const columns = (label: string, labelColor: () => string, value: JSX.Element, mark?: () => boolean | null) => (
     <>
       <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
@@ -1283,6 +1334,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
               </text>
             )}
           </For>
+          {/* A line between it and a row: a header brings its own. */}
           <Show when={next && next.kind !== "header"}>
             <box height={1} />
           </Show>
@@ -1291,6 +1343,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     if (row.kind === "header") return sectionHeader(row.label, !first);
     const isSelected = () => selected() === row;
     const edited = () => isSelected() && editing();
+    /** A value cut to its column, whole: under the mouse in a tooltip. */
     const whole = (): string | null => {
       const [value, room] =
         row.kind === "info"
@@ -1310,6 +1363,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         height={1}
         flexShrink={0}
         paddingX={4}
+        // As the Menu's: an edited row in the active colour, its input the same.
         backgroundColor={
           edited() ? t().backgroundElementActive : isSelected() || hovered() === row ? t().backgroundElement : undefined
         }
@@ -1326,6 +1380,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           if (event.button !== MouseButton.LEFT || edited()) return;
           event.stopPropagation();
           event.preventDefault();
+          // A click on the selected row changes it, as Enter does. Another's selects it.
           if (isSelected()) activate(row);
           else {
             leaveField();
@@ -1382,6 +1437,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           </Match>
           <Match when={edited() && row.kind === "text" && row}>
             {field => {
+              // Worked out once as the field opens, not at each key typed.
+              // What it would refuse (a job already listed) isn't offered.
               const offered = createMemo(() => {
                 const { accepts } = field();
                 const all = field().suggestions();
@@ -1397,10 +1454,13 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                     placeholder={field().placeholder}
                     maxLength={field().maxLength}
                     width={valueRoom()}
+                    // Wider than the field only as a value needs, at most to the label's column: a job's address.
                     listRoom={ROW_WIDTH - (marked() ? MARK_WIDTH : 0) - 2}
                     suggestions={offered()}
                     listFirst={field().listFirst}
+                    // Over the ✓ or ✗ column too, and above the field when it would run past the step.
                     listOverhang={marked() ? MARK_WIDTH : 0}
+                    // Inside the card, its version line covered whole: past the card, the list opens above.
                     listBottom={() => (stepList ? stepList.screenY + STEP_HEIGHT + 3 : undefined)}
                     onListChange={setListOpen}
                     onSubmit={value => {
@@ -1606,7 +1666,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       const index = all.findIndex(b => b.info.id === step());
       if (index < 0) return { at: 0, index: 0 };
       const starts = all.map(b => b.x);
+      // The first badge start from which `end` shows: the band's end at or past it.
       const showing = (end: number) => starts.find(start => start + bandWidth() >= end) ?? 0;
+      // Where it was, on a badge's start (a ✗ appearing moves the badges).
       let at = [...starts].reverse().find(start => start <= previous.at) ?? 0;
       const before = all[Math.max(0, index - 1)];
       const after = all[Math.min(all.length - 1, index + 1)];
@@ -1616,6 +1678,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       const showAfter = () => {
         if (after.x + after.width > at + bandWidth()) at = showing(after.x + after.width);
       };
+      // Where both neighbours don't fit, the one the move goes on to wins: the later the one that stays.
       if (index < previous.index) {
         showAfter();
         showBefore();
@@ -1623,6 +1686,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         showBefore();
         showAfter();
       }
+      // Never past the current badge's start: it shows whole even where its neighbours don't fit beside it.
       if (all[index].x < at) at = all[index].x;
       return { at, index };
     },
@@ -1648,9 +1712,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       const nameStart = badge.x + 1;
       const nameEnd = nameStart + badge.info.label.length;
       const cutStart = start > badge.x + 1;
+      // Only its ✗ past the edge: the name shows whole, without the ✗ (the arrow's tooltip names it), never `Jenkin…`.
       const markOnly = end < badge.x + badge.width - 1 && end >= nameEnd;
       if (markOnly) end = nameEnd;
       const cutEnd = !markOnly && end < badge.x + badge.width - 1;
+      // The letters left once a cut edge's is `…`.
       const letters =
         Math.min(end, nameEnd) - Math.max(start, nameStart) - (cutStart ? 1 : 0) - (cutEnd && end <= nameEnd ? 1 : 0);
       const stub = letters < 1;
@@ -1720,6 +1786,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       () => hiddenSteps(direction).map(info => ({ name: `${info.label}${missing(info) ? " ✗" : ""}`, dimmed: true })),
       () => CARD_TIP_ROOM,
       hint,
+      // Over the banner on the Summary, not over what it still needs.
       () => step() === FIXED_STEPS.save.id,
       cardEnd,
     );
@@ -1858,6 +1925,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             <box flexDirection="column">
               <For each={rows()}>{(row, at) => renderRow(row, at() === 0, rows()[at() + 1])}</For>
               <Show when={step() === FIXED_STEPS.save.id}>
+                {/* What a provider on still needs, first: Enter saves anyway, it shows once it has them. */}
                 <Show when={needs().length > 0}>
                   {sectionHeader("Still needed", false)}
                   <For each={needs()}>
@@ -1875,6 +1943,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                     </box>
                   }
                 >
+                  {/* Each step's name above its first change. */}
                   <For each={changes()}>
                     {(change, at) => (
                       <>
@@ -1899,6 +1968,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
           <box height={1} />
           <box flexDirection="row" paddingX={4}>
+            {/* Always there, its width fixed: one arrow first, the second only both ways, so `more` never moves. */}
             <text wrapMode="none" width={MORE_WIDTH} fg={t().foregroundMuted}>
               {moreAbove() && moreBelow() ? "↑↓ more" : moreAbove() ? "↑  more" : moreBelow() ? "↓  more" : ""}
             </text>
@@ -1910,6 +1980,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         </box>
 
         <box height={1} />
+        {/* As wide as the card, its right edge the card's: a second line when one doesn't hold it, room for it always. */}
         <box flexDirection="column" width={LOGO_WIDTH} height={FOOTER_LINES}>
           <For each={footerLines()}>
             {line => (

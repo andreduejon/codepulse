@@ -55,11 +55,13 @@ export function DashboardView(
   /** A time's date and year. */
   const hoverTip = useHoverTip();
   const t = useT();
+  /** The row whose provider badge, or branch badge, is under the mouse. */
   const [providerHovered, setProviderHovered] = createSignal<number | null>(null);
   const [branchHovered, setBranchHovered] = createSignal<number | null>(null);
   const modules = useProviderModules();
   const d = props.dashboard;
   const [hovered, setHovered] = createSignal<number | null>(null);
+  // A cursor move or a hover redraws only the row it leaves and the row it reaches, as in the graph.
   const isSelected = createSelector(d.cursor);
   const isHovered = createSelector(hovered);
   const days = () => d.settings().windowDays;
@@ -95,6 +97,7 @@ export function DashboardView(
     return longest + 2;
   });
 
+  // Only the rows near the screen are mounted, each one line: the others take their height as empty space.
   const dimensions = useTerminalDimensions();
   const rowWindow = useScrollWindow({ count: () => d.rows().length, screenHeight: () => dimensions().height });
   const shownRows = createMemo(() => {
@@ -174,6 +177,8 @@ export function DashboardView(
               const selectable = () => row.kind === "event";
               const active = () => isSelected(index());
               const lit = () => active() || (isHovered(index()) && props.mouseEnabled?.() !== false);
+              // The selected row is in the dashboard's color and bold (its rows are words, unlike a provider view's
+              // chips); marks keep their colors.
               const muted = () => (active() ? providerColors(t(), "dashboard", modules).bg : t().foregroundMuted);
               /** The selected row's text is bold: the Dashboard's rows are words, a whole row of them reads as one. */
               const strong = (text: string) => (active() ? <strong>{text}</strong> : text);
@@ -189,6 +194,8 @@ export function DashboardView(
                   onMouseDown={event => {
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false || !selectable()) return;
                     event.preventDefault();
+                    // Like the graph, a click only selects (the details' first row shows the event in the graph), and a
+                    // double click opens it, as Enter.
                     d.select(index());
                     props.onRowClick?.();
                     if (isDoubleClick(row.kind === "event" ? row.event.id : row)) {
@@ -201,6 +208,8 @@ export function DashboardView(
                   <Switch>
                     <Match when={row.kind === "date" && row}>
                       {date => (
+                        // The divider runs from the rows' left edge (where the header's rule starts) under Provider and
+                        // Branch and on to the end; the day starts where the events do.
                         <box flexDirection="row" flexGrow={1} minWidth={0}>
                           <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
                             <span
@@ -308,6 +317,7 @@ export function DashboardView(
                             <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
                               <text
                                 wrapMode="none"
+                                // A stale scan's time keeps the warning colour on every row, as a problem's mark does.
                                 fg={oldTip() ? t().warning : muted()}
                                 onMouseOver={(event: MouseEvent) =>
                                   hoverTip(event.target, oldTip() ?? { text: formatDateTime(eventRow().event.time) })

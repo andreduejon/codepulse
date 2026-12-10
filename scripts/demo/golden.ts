@@ -491,6 +491,11 @@ const goldenDir = join(here, "golden");
 /** The screens a golden play keeps, as written by `--update`. */
 export const keptScreens = (name: string): string => readFileSync(join(goldenDir, `${name}.txt`), "utf8");
 
+/**
+ * Runs one play in its own process, with no latency unless the play sets one (the screens are the same, only sooner).
+ * With `templateDir` the world is copied from the template the run made once (its Git repositories and their SHAs),
+ * not built again for each play. demo.test.ts builds its world afresh, so the kept end-to-end screens hold for both.
+ */
 async function playOnce(
   play: GoldenPlay,
   templateDir?: string,
