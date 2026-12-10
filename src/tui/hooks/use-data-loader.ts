@@ -139,7 +139,7 @@ export function useDataLoader({
             const fingerprint = () => git.repoFingerprint?.(path).catch(() => null) ?? Promise.resolve(null);
             const before = await fingerprint();
             if (disposed || repoPath() !== path) return;
-            const kind = gate.dueKind(before, watch?.watching() ?? false);
+            const kind = gate.due(before, watch?.watching() ?? false);
             if (kind === "none") return;
             gate.begin();
             const stickyHash = state.selectedCommit()?.hash;
@@ -147,7 +147,7 @@ export function useDataLoader({
               kind === "worktree" ? await service.refreshWorkTree() : await loadData(undefined, stickyHash, true, true);
             if (disposed || repoPath() !== path) return;
             // A failed read (Git busy, the working tree unreadable) is read again next time.
-            if (read) gate.read(before, await fingerprint());
+            if (read) gate.read(before, await fingerprint(), kind);
             else gate.reset();
           } finally {
             reading = false;
