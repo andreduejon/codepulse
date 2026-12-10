@@ -89,3 +89,8 @@ export function splitCells(text: string, width: number): string[] {
   if (piece) pieces.push(piece);
   return pieces;
 }
+
+export const clipLeft = (value: string, width: number) =>
+  value.length <= width ? value : `…${value.slice(-(width - 1))}`;
+export const clipRight = (value: string, width: number) =>
+  value.length <= width ? value : `${value.slice(0, width - 1)}…`;

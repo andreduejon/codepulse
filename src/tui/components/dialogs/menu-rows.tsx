@@ -2,19 +2,12 @@ import type { MouseEvent, Renderable } from "@opentui/core";
 import type { JSX } from "solid-js";
 import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
+import { clipLeft, clipRight } from "../../utils/terminal-text";
 import Badge from "../badge";
 
-/** Column widths for the menu item value and hotkey display columns. */
 const VALUE_COL_WIDTH = 34;
 const HOTKEY_COL_WIDTH = 9;
 
-const clipLeft = (value: string, width: number) => (value.length <= width ? value : `…${value.slice(-(width - 1))}`);
-const clipRight = (value: string, width: number) => (value.length <= width ? value : `${value.slice(0, width - 1)}…`);
-
-/**
- * A row's own mouse, with a tooltip under the mouse: its whole value while the row shows it cut (a long command, a
- * job's URL), and what the setting does, muted below it. What's cut comes first: the row doesn't show it.
- */
 const withWholeValue = (
   v: MenuRowsView,
   mouse: ReturnType<MenuRowsView["rowMouse"]>,
@@ -33,28 +26,46 @@ const withWholeValue = (
   },
 });
 
-/** What the menu rows read from the dialog: selection, hover, mouse handlers, copy feedback and the token editor. */
 export interface MenuRowsView {
   t: () => Theme;
   selectedIndex: () => number | undefined;
   hoveredItem: () => SettingItem | null;
   rowMouse: (
     item: SettingItem,
-    /** The row's place, which moves as rows above it come or go. */
     idx: () => number,
   ) => { onMouseOver: () => void; onMouseOut: () => void; onMouseDown: (event: MouseEvent) => void };
   itemRef: (item: SettingItem) => (el: Renderable) => void;
   copiedLabel: () => string | null;
-  /** The visible slice of a copyable value; selected values banner-scroll. */
   copyableText: (text: string, isSelected: boolean, width?: number) => string;
   branchTrackWidths: () => { addColWidth: number; delColWidth: number };
   valueDisplay: (item: SettingItem) => string;
   editingIdx: () => number | null;
   editDraft: () => string;
   setEditDraft: (value: string) => void;
-  /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
   hoverTip?: (target: Renderable | null, text: string | null, note?: string) => void;
 }
+
+const rowBg = (v: MenuRowsView, item: SettingItem, selected: boolean) =>
+  selected || v.hoveredItem() === item ? v.t().backgroundElement : undefined;
+
+const validityMark = (v: MenuRowsView, ok: boolean, symbol = ok ? "✓" : "✗") => (
+  <text flexShrink={0} width={HOTKEY_COL_WIDTH} wrapMode="none" fg={ok ? v.t().success : v.t().error}>
+    {symbol.padStart(HOTKEY_COL_WIDTH)}
+  </text>
+);
+
+const editInputProps = (v: MenuRowsView, placeholder: string | undefined, bg: string, focusedBg: string) => ({
+  focused: true,
+  placeholder,
+  value: v.editDraft(),
+  onInput: v.setEditDraft,
+  textColor: v.t().foreground,
+  focusedTextColor: v.t().foreground,
+  placeholderColor: v.t().foregroundMuted,
+  cursorColor: v.t().accent,
+  backgroundColor: bg,
+  focusedBackgroundColor: focusedBg,
+});
 
 const renderHeader = (v: MenuRowsView, item: Extract<SettingItem, { kind: "header" }>, idx: () => number) => (
   <box ref={v.itemRef(item)} flexDirection="column" width="100%" paddingX={4}>
@@ -79,35 +90,24 @@ const renderHeader = (v: MenuRowsView, item: Extract<SettingItem, { kind: "heade
   </box>
 );
 
-const renderInfo = (v: MenuRowsView, item: Extract<SettingItem, { kind: "info" }>) => {
-  const hasStatus = () => item.valid != null;
-  const isValid = () => item.valid?.() ?? false;
-  return (
-    // A fact, not a row to select: under the mouse, what it is (GitHub's Host), as the guided setup says it.
-    <box
-      ref={v.itemRef(item)}
-      flexDirection="row"
-      width="100%"
-      paddingX={4}
-      onMouseOver={(event: MouseEvent) => v.hoverTip?.(event.target, item.explanation ?? null)}
-      onMouseOut={() => v.hoverTip?.(null, null)}
-    >
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={v.t().foregroundMuted}>
-        {item.label}
-      </text>
-      <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
-        {clipLeft(item.get(), VALUE_COL_WIDTH).padStart(VALUE_COL_WIDTH)}
-      </text>
-      {hasStatus() ? (
-        <text flexShrink={0} width={HOTKEY_COL_WIDTH} wrapMode="none" fg={isValid() ? v.t().success : v.t().error}>
-          {(isValid() ? "✓" : "✗").padStart(HOTKEY_COL_WIDTH)}
-        </text>
-      ) : (
-        <box width={HOTKEY_COL_WIDTH} flexShrink={0} />
-      )}
-    </box>
-  );
-};
+const renderInfo = (v: MenuRowsView, item: Extract<SettingItem, { kind: "info" }>) => (
+  <box
+    ref={v.itemRef(item)}
+    flexDirection="row"
+    width="100%"
+    paddingX={4}
+    onMouseOver={(event: MouseEvent) => v.hoverTip?.(event.target, item.explanation ?? null)}
+    onMouseOut={() => v.hoverTip?.(null, null)}
+  >
+    <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={v.t().foregroundMuted}>
+      {item.label}
+    </text>
+    <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
+      {clipLeft(item.get(), VALUE_COL_WIDTH).padStart(VALUE_COL_WIDTH)}
+    </text>
+    {item.valid != null ? validityMark(v, item.valid() ?? false) : <box width={HOTKEY_COL_WIDTH} flexShrink={0} />}
+  </box>
+);
 
 const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "requirement" }>, idx: () => number) => {
   const check = item.check;
@@ -117,10 +117,9 @@ const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "
     const known = check();
     if (!known) return "checking…";
     if (known.found) return known.version ?? "";
-    // On PATH, but its version command fails (the macOS `java` stub without a Java).
+    // On PATH, but its version command fails (e.g. macOS `java` stub without a JVM).
     return known.broken ? "doesn't run" : "not on PATH";
   };
-  const mark = () => (check() ? (missing() ? "✗" : "✓") : "");
   const mouse = v.rowMouse(item, idx);
   return (
     <box
@@ -131,8 +130,6 @@ const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "
       {...mouse}
       onMouseOver={(event: MouseEvent) => {
         mouse.onMouseOver();
-        // Who needs it for which files; when missing, what happens without it and the fix (on PATH but not running, it
-        // says so first: installing it isn't what's missing).
         const tip = !missing()
           ? item.neededFor
           : check()?.broken
@@ -144,7 +141,7 @@ const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "
         mouse.onMouseOut();
         v.hoverTip?.(null, null);
       }}
-      backgroundColor={isSelected() || v.hoveredItem() === item ? v.t().backgroundElement : undefined}
+      backgroundColor={rowBg(v, item, isSelected())}
     >
       <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={isSelected() ? v.t().accent : v.t().foreground}>
         {item.label}
@@ -152,24 +149,13 @@ const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "
       <text flexShrink={0} wrapMode="none" fg={check() ? v.t().foreground : v.t().foregroundMuted}>
         {` ${value()}`}
       </text>
-      <text flexShrink={0} width={HOTKEY_COL_WIDTH} wrapMode="none" fg={missing() ? v.t().error : v.t().success}>
-        {mark().padStart(HOTKEY_COL_WIDTH)}
-      </text>
-    </box>
-  );
-};
-
-const renderBadge = (v: MenuRowsView, item: Extract<SettingItem, { kind: "badge" }>) => {
-  return (
-    <box ref={v.itemRef(item)} flexDirection="row" width="100%" paddingX={4}>
-      <Badge name={item.name} colorIndex={item.colorIndex} dimmed={item.dimmed} maxLength={30} />
+      {validityMark(v, !missing(), check() ? (missing() ? "✗" : "✓") : "")}
     </box>
   );
 };
 
 const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "copyable" }>, idx: () => number) => {
   const isSel = () => v.selectedIndex() === idx();
-  const isCopied = () => v.copiedLabel() === item.label;
   const textWidth = () => Math.max(1, COPYABLE_VISIBLE_WIDTH - (item.visualPrefix?.length ?? 0));
   const whole = () => (item.get().length > textWidth() ? item.get() : null);
   return (
@@ -179,7 +165,7 @@ const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "cop
       width="100%"
       paddingX={4}
       {...withWholeValue(v, v.rowMouse(item, idx), whole, item.explanation)}
-      backgroundColor={isSel() || v.hoveredItem() === item ? v.t().backgroundElement : undefined}
+      backgroundColor={rowBg(v, item, isSel())}
     >
       {item.visualPrefix ? (
         <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
@@ -189,7 +175,7 @@ const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "cop
       <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={isSel() ? v.t().accent : v.t().foreground}>
         {v.copyableText(item.get(), isSel(), textWidth())}
       </text>
-      {isCopied() ? (
+      {v.copiedLabel() === item.label ? (
         <text flexShrink={0} wrapMode="none" bg={v.t().primary} fg={v.t().background}>
           {" \u2713 copied "}
         </text>
@@ -200,19 +186,13 @@ const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "cop
 
 const renderSection = (v: MenuRowsView, item: Extract<SettingItem, { kind: "section" }>, idx: () => number) => {
   const isSel = () => v.selectedIndex() === idx();
-  const indicator = () => (item.collapsed() ? "▸" : "▾");
   return (
     <box ref={v.itemRef(item)} flexDirection="column" width="100%" paddingX={4}>
       {idx() > 0 ? <box height={1} /> : null}
-      <box
-        flexDirection="row"
-        width="100%"
-        {...v.rowMouse(item, idx)}
-        backgroundColor={isSel() || v.hoveredItem() === item ? v.t().backgroundElement : undefined}
-      >
+      <box flexDirection="row" width="100%" {...v.rowMouse(item, idx)} backgroundColor={rowBg(v, item, isSel())}>
         <text flexShrink={0} wrapMode="none" fg={v.t().accent}>
           <strong>
-            <span>{`${indicator()} ${item.label}`}</span>
+            <span>{`${item.collapsed() ? "▸" : "▾"} ${item.label}`}</span>
           </strong>
         </text>
         <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
@@ -225,7 +205,6 @@ const renderSection = (v: MenuRowsView, item: Extract<SettingItem, { kind: "sect
 
 const renderBranch = (v: MenuRowsView, item: Extract<SettingItem, { kind: "branch" }>, idx: () => number) => {
   const isSel = () => v.selectedIndex() === idx();
-  const hasTracking = () => item.upstream != null;
   return (
     <box
       ref={v.itemRef(item)}
@@ -234,12 +213,12 @@ const renderBranch = (v: MenuRowsView, item: Extract<SettingItem, { kind: "branc
       paddingLeft={6}
       paddingRight={4}
       {...v.rowMouse(item, idx)}
-      backgroundColor={isSel() || v.hoveredItem() === item ? v.t().backgroundElement : undefined}
+      backgroundColor={rowBg(v, item, isSel())}
     >
       <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={isSel() ? v.t().accent : v.t().foreground}>
         {item.name}
       </text>
-      {hasTracking() ? (
+      {item.upstream != null ? (
         <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
           {"  "}
           {`↑${item.ahead ?? 0}`.padStart(v.branchTrackWidths().addColWidth)}{" "}
@@ -257,26 +236,14 @@ const renderSettingRow = (
 ) => {
   const isDisabled = () => (item.kind === "action" || item.kind === "toggle") && !!item.disabled?.();
   const isSelected = () => !isDisabled() && v.selectedIndex() === idx();
-  const val = () => v.valueDisplay(item);
-
   const paddedVal = () => {
-    const v = val();
-    if (!v) return " ".padStart(VALUE_COL_WIDTH);
-    if (item.kind === "dialog" || item.kind === "action") return v.padStart(VALUE_COL_WIDTH);
-    return `[${v}]`.padStart(VALUE_COL_WIDTH);
+    const val = v.valueDisplay(item);
+    if (!val) return " ".padStart(VALUE_COL_WIDTH);
+    return (item.kind === "dialog" || item.kind === "action" ? val : `[${val}]`).padStart(VALUE_COL_WIDTH);
   };
-  const paddedHotkey = () => {
-    if (isDisabled()) return " ".repeat(HOTKEY_COL_WIDTH);
-    const h =
-      item.kind === "toggle" || item.kind === "cycle" || item.kind === "dialog" || item.kind === "action"
-        ? (item.hotkey ?? "")
-        : "";
-    return h.padStart(HOTKEY_COL_WIDTH);
-  };
-
+  const paddedHotkey = () =>
+    isDisabled() ? " ".repeat(HOTKEY_COL_WIDTH) : (item.hotkey ?? "").padStart(HOTKEY_COL_WIDTH);
   const labelColor = () => (isDisabled() ? v.t().foregroundMuted : isSelected() ? v.t().accent : v.t().foreground);
-  const valueColor = () => (isDisabled() ? v.t().foregroundMuted : v.t().foreground);
-
   return (
     <box
       ref={v.itemRef(item)}
@@ -284,14 +251,12 @@ const renderSettingRow = (
       width="100%"
       paddingX={4}
       {...(!isDisabled() ? withWholeValue(v, v.rowMouse(item, idx), () => null, item.explanation) : {})}
-      backgroundColor={
-        isSelected() || (!isDisabled() && v.hoveredItem() === item) ? v.t().backgroundElement : undefined
-      }
+      backgroundColor={isDisabled() ? undefined : rowBg(v, item, isSelected())}
     >
       <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
         {item.label}
       </text>
-      <text flexShrink={0} wrapMode="none" fg={valueColor()}>
+      <text flexShrink={0} wrapMode="none" fg={isDisabled() ? v.t().foregroundMuted : v.t().foreground}>
         {paddedVal()}
       </text>
       <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
@@ -308,9 +273,8 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
   const showValidity = () => item.showValidity ?? true;
   const savedValue = () => item.get().trim();
   const displayValue = () => savedValue() || item.placeholder || "";
-  const labelColor = () => (isSel() ? v.t().accent : v.t().foreground);
   const displayColor = () => (savedValue() ? (isSel() ? v.t().accent : v.t().foreground) : v.t().foregroundMuted);
-  // While it is edited, the input shows it all.
+  // While editing, the input shows the full value.
   const whole = () => (!isEditing() && savedValue().length > VALUE_COL_WIDTH ? savedValue() : null);
   if (item.fullWidth) {
     return (
@@ -323,19 +287,7 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
         backgroundColor={isEditing() || isSel() || v.hoveredItem() === item ? v.t().backgroundElement : undefined}
       >
         {isEditing() ? (
-          <input
-            focused
-            flexGrow={1}
-            placeholder={item.placeholder}
-            value={v.editDraft()}
-            onInput={v.setEditDraft}
-            textColor={v.t().foreground}
-            focusedTextColor={v.t().foreground}
-            placeholderColor={v.t().foregroundMuted}
-            cursorColor={v.t().accent}
-            backgroundColor={v.t().background}
-            focusedBackgroundColor={v.t().backgroundElement}
-          />
+          <input flexGrow={1} {...editInputProps(v, item.placeholder, v.t().background, v.t().backgroundElement)} />
         ) : (
           <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={displayColor()}>
             {displayValue()}
@@ -351,30 +303,15 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
       width="100%"
       paddingX={4}
       {...withWholeValue(v, v.rowMouse(item, idx), whole, item.explanation)}
-      backgroundColor={
-        isEditing()
-          ? v.t().backgroundElementActive
-          : isSel() || v.hoveredItem() === item
-            ? v.t().backgroundElement
-            : undefined
-      }
+      backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
+      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={isSel() ? v.t().accent : v.t().foreground}>
         {item.label}
       </text>
       {isEditing() ? (
         <input
-          focused
           width={VALUE_COL_WIDTH + HOTKEY_COL_WIDTH}
-          placeholder={item.placeholder}
-          value={v.editDraft()}
-          onInput={v.setEditDraft}
-          textColor={v.t().foreground}
-          focusedTextColor={v.t().foreground}
-          placeholderColor={v.t().foregroundMuted}
-          cursorColor={v.t().accent}
-          backgroundColor={v.t().backgroundElementActive}
-          focusedBackgroundColor={v.t().backgroundElementActive}
+          {...editInputProps(v, item.placeholder, v.t().backgroundElementActive, v.t().backgroundElementActive)}
         />
       ) : (
         <box width={VALUE_COL_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
@@ -388,23 +325,23 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
           {" ".repeat(HOTKEY_COL_WIDTH)}
         </text>
       ) : (
-        <text flexShrink={0} width={HOTKEY_COL_WIDTH} wrapMode="none" fg={valid() ? v.t().success : v.t().error}>
-          {(valid() ? "✓" : "✗").padStart(HOTKEY_COL_WIDTH)}
-        </text>
+        validityMark(v, !!valid())
       )}
     </box>
   );
 };
 
-/** One menu row, rendered by its kind. */
 export function MenuRow(props: Readonly<{ view: MenuRowsView; item: SettingItem; index: () => number }>): JSX.Element {
-  const v = props.view;
-  const item = props.item;
-  const idx = props.index;
+  const { view: v, item, index: idx } = props;
   if (item.kind === "header") return renderHeader(v, item, idx);
   if (item.kind === "info") return renderInfo(v, item);
   if (item.kind === "requirement") return renderRequirement(v, item, idx);
-  if (item.kind === "badge") return renderBadge(v, item);
+  if (item.kind === "badge")
+    return (
+      <box ref={v.itemRef(item)} flexDirection="row" width="100%" paddingX={4}>
+        <Badge name={item.name} colorIndex={item.colorIndex} dimmed={item.dimmed} maxLength={30} />
+      </box>
+    );
   if (item.kind === "copyable") return renderCopyable(v, item, idx);
   if (item.kind === "section") return renderSection(v, item, idx);
   if (item.kind === "branch") return renderBranch(v, item, idx);

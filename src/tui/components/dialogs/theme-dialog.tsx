@@ -45,15 +45,51 @@ const colorLabels: Record<Exclude<keyof Theme, "name" | "graphColors">, string> 
   dashboardBg: "Dashboard background",
 };
 
+export function ThemeSwatch(
+  props: Readonly<{
+    picked: boolean;
+    lit: boolean;
+    accent: string;
+    bg: string;
+    idleFg?: string;
+    selectable?: boolean;
+  }>,
+) {
+  return (
+    <text
+      selectable={props.selectable}
+      flexShrink={0}
+      wrapMode="none"
+      fg={props.lit || props.picked ? props.accent : (props.idleFg ?? props.accent)}
+    >
+      {"  "}
+      <span
+        style={{
+          fg: props.picked ? props.bg : undefined,
+          bg: props.picked ? props.accent : undefined,
+        }}
+      >
+        {props.picked ? "✓" : props.lit ? "█" : " "}
+      </span>
+    </text>
+  );
+}
+
+const SCROLL_PROPS = {
+  flexGrow: 1,
+  flexShrink: 1,
+  minHeight: 0,
+  scrollY: true,
+  scrollX: false,
+  verticalScrollbarOptions: { visible: false },
+} as const;
+
 export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSelect?: (name: string) => void }>) {
   const renderer = useRenderer();
   const { theme, setTheme, themeName, themes, customThemes } = useTheme();
   const themeOptions = [
     ...themeNames.map(key => ({ key, name: themes[key].name })),
-    ...customThemes.map(custom => ({
-      key: custom.id,
-      name: custom.theme.name,
-    })),
+    ...customThemes.map(custom => ({ key: custom.id, name: custom.theme.name })),
   ];
   const customTheme = () => customThemes.find(custom => custom.id === themeName());
   const baseLabel = () => {
@@ -69,20 +105,18 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
   const palette = createMemo(() => {
     const custom = customTheme();
     const base = custom?.base ? predefinedThemes[custom.base] : undefined;
-    // The stored theme, not the app's provider-aware view of it (which swaps `accent` for the provider colour).
+    // Use stored theme (not provider-aware view which swaps `accent`).
     return Object.entries(themes[themeName()] ?? theme()).flatMap(([field, value]) => {
       if (field === "name") return [];
       const overridden = base !== undefined && custom?.overrides.includes(field as Exclude<keyof Theme, "name">);
       const baseValue = base?.[field as keyof Theme];
-      // A color is changed only when it differs from the base: graph colors are one override but compare one by one,
-      // and an override that repeats the base value changes nothing. `baseHex` is the old value, when there is one.
       const entry = (label: string, hex: string, old: string | undefined) => {
         const changed = !!overridden && old?.toLowerCase() !== hex.toLowerCase();
         return { label, hex, changed, baseHex: changed ? old : undefined };
       };
       return Array.isArray(value)
-        ? value.map((hex, index) =>
-            entry(`Graph colour ${index + 1}`, hex, Array.isArray(baseValue) ? baseValue[index] : undefined),
+        ? value.map((hex, i) =>
+            entry(`Graph colour ${i + 1}`, hex, Array.isArray(baseValue) ? baseValue[i] : undefined),
           )
         : [
             entry(
@@ -96,35 +130,28 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
 
   const originalTheme = themeName();
   const [savedTheme, setSavedTheme] = createSignal(originalTheme);
-
   // Discard only previews; selections already saved remain active on close.
-  onCleanup(() => {
-    setTheme(savedTheme());
-  });
+  onCleanup(() => setTheme(savedTheme()));
 
-  // Initialize cursor to the currently selected theme
-  const initialIdx = themeOptions.findIndex(o => o.key === originalTheme);
-  const [cursor, setCursor] = createSignal(Math.max(initialIdx, 0));
+  const [cursor, setCursor] = createSignal(
+    Math.max(
+      themeOptions.findIndex(o => o.key === originalTheme),
+      0,
+    ),
+  );
   let scrollboxRef: ScrollBoxRenderable | undefined;
   let detailsRef: ScrollBoxRenderable | undefined;
   const itemRefs: Renderable[] = [];
 
-  // Preview theme when cursor changes
   createEffect(() => {
     const opt = themeOptions[cursor()];
     if (opt) setTheme(opt.key);
   });
-
   createEffect(() => {
-    if (showDetails()) return;
-    scrollIndexedItemIntoView(scrollboxRef, itemRefs, cursor());
+    if (!showDetails()) scrollIndexedItemIntoView(scrollboxRef, itemRefs, cursor());
   });
 
-  const moveCursor = (delta: number) => {
-    const len = themeOptions.length;
-    setCursor(c => Math.max(0, Math.min(len - 1, c + delta)));
-  };
-
+  const moveCursor = (delta: number) => setCursor(c => Math.max(0, Math.min(themeOptions.length - 1, c + delta)));
   const selectTheme = () => {
     props.onSelect?.(themeName());
     setSavedTheme(themeName());
@@ -132,7 +159,6 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
 
   useModalKeys(e => {
     if (e.eventType === "release") return;
-
     switch (e.name) {
       case "q":
         e.preventDefault();
@@ -144,23 +170,21 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
         break;
       case "down":
       case "j":
-        e.preventDefault();
-        if (showDetails()) detailsRef?.scrollBy(e.shift ? SHIFT_JUMP : 1, "absolute");
-        else moveCursor(e.shift ? SHIFT_JUMP : 1);
-        break;
       case "up":
-      case "k":
+      case "k": {
         e.preventDefault();
-        if (showDetails()) detailsRef?.scrollBy(e.shift ? -SHIFT_JUMP : -1, "absolute");
-        else moveCursor(e.shift ? -SHIFT_JUMP : -1);
+        const step = (e.name === "down" || e.name === "j" ? 1 : -1) * (e.shift ? SHIFT_JUMP : 1);
+        if (showDetails()) detailsRef?.scrollBy(step, "absolute");
+        else moveCursor(step);
         break;
+      }
       case "return":
         e.preventDefault();
         selectTheme();
         break;
       case "d":
         e.preventDefault();
-        setShowDetails(value => !value);
+        setShowDetails(v => !v);
         break;
       case "pageup":
       case "pagedown":
@@ -185,23 +209,12 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
         <DialogTitleBar title="Colour theme" onClose={props.onClose} />
 
         <Show when={!showDetails()}>
-          {/* Theme list — scrollable when terminal height is small */}
-          <scrollbox
-            ref={scrollboxRef}
-            flexGrow={1}
-            flexShrink={1}
-            minHeight={0}
-            scrollY
-            scrollX={false}
-            verticalScrollbarOptions={{ visible: false }}
-          >
+          <scrollbox ref={scrollboxRef} {...SCROLL_PROPS}>
             <box flexDirection="column">
               <For each={themeOptions}>
                 {(opt, optIndex) => {
-                  const isPreviewed = () => cursor() === optIndex();
                   const isApplied = () => savedTheme() === opt.key;
-                  const isHighlighted = () => isPreviewed() || hoveredTheme() === opt.key;
-
+                  const isHighlighted = () => cursor() === optIndex() || hoveredTheme() === opt.key;
                   return (
                     <>
                       <Show when={optIndex() === 0 || optIndex() === themeNames.length}>
@@ -242,21 +255,13 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
                         >
                           {opt.name}
                         </text>
-                        <text
-                          flexShrink={0}
-                          wrapMode="none"
-                          fg={isHighlighted() || isApplied() ? themes[opt.key].accent : t().backgroundPanel}
-                        >
-                          {"  "}
-                          <span
-                            style={{
-                              fg: isApplied() ? themes[opt.key].background : undefined,
-                              bg: isApplied() ? themes[opt.key].accent : undefined,
-                            }}
-                          >
-                            {isApplied() ? "✓" : isHighlighted() ? "█" : " "}
-                          </span>
-                        </text>
+                        <ThemeSwatch
+                          picked={isApplied()}
+                          lit={isHighlighted()}
+                          accent={themes[opt.key].accent}
+                          bg={themes[opt.key].background}
+                          idleFg={t().backgroundPanel}
+                        />
                       </box>
                     </>
                   );
@@ -267,7 +272,6 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
         </Show>
 
         <Show when={showDetails()}>
-          {/* Clipped, so details that do not fit a small terminal never draw over the footer */}
           <box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={0} paddingX={4} overflow="hidden">
             <box flexDirection="row" width="100%" flexShrink={0}>
               <box flexDirection="row" flexGrow={1} minWidth={0}>
@@ -275,17 +279,12 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
                   <strong>{t().name}</strong>
                 </text>
               </box>
-              <text flexShrink={0} wrapMode="none" fg={themes[themeName()].accent}>
-                {"  "}
-                <span
-                  style={{
-                    fg: savedTheme() === themeName() ? themes[themeName()].background : undefined,
-                    bg: savedTheme() === themeName() ? themes[themeName()].accent : undefined,
-                  }}
-                >
-                  {savedTheme() === themeName() ? "✓" : "█"}
-                </span>
-              </text>
+              <ThemeSwatch
+                picked={savedTheme() === themeName()}
+                lit
+                accent={themes[themeName()].accent}
+                bg={themes[themeName()].background}
+              />
             </box>
             <box flexDirection="row" width="100%" flexShrink={0} paddingRight={2}>
               <text flexGrow={1} wrapMode="none" fg={t().foregroundMuted}>
@@ -306,20 +305,11 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
               </box>
             </Show>
             <box height={1} flexShrink={0} />
-            <scrollbox
-              ref={detailsRef}
-              flexGrow={1}
-              flexShrink={1}
-              minHeight={0}
-              scrollY
-              scrollX={false}
-              verticalScrollbarOptions={{ visible: false }}
-            >
+            <scrollbox ref={detailsRef} {...SCROLL_PROPS}>
               <box flexDirection="column">
                 <For each={palette()}>
                   {entry => (
                     <box flexDirection="row" width="100%">
-                      {/* A changed color: label and new value in normal text, the old value muted before → */}
                       <text flexGrow={1} wrapMode="none" fg={entry.changed ? t().foreground : t().foregroundMuted}>
                         {entry.label.toLowerCase()}
                       </text>
@@ -336,17 +326,12 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
           </box>
         </Show>
 
-        {/* Navigation footer */}
         <DialogFooter>
           <KeyHint key="enter" desc=" select" onClick={selectTheme} />
           <KeyHintSeparator />
           <KeyHint key="↑/↓" desc={showDetails() ? " scroll" : " navigate"} />
           <KeyHintSeparator />
-          <KeyHint
-            key="d"
-            desc={showDetails() ? " themes" : " details"}
-            onClick={() => setShowDetails(value => !value)}
-          />
+          <KeyHint key="d" desc={showDetails() ? " themes" : " details"} onClick={() => setShowDetails(v => !v)} />
         </DialogFooter>
       </box>
     </DialogOverlay>
