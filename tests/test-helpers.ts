@@ -139,6 +139,28 @@ export function printGraph(rows: GraphRow[], themeColors: string[] = THEME_COLOR
   }
 }
 
-/** The built-in providers' set (their definitions and adapters) and their terminal modules, as the app starts with. */
+export const br = (name: string, isCurrent = false): RefInfo => ({ name, type: "branch", isCurrent });
+export const rem = (name: string): RefInfo => ({ name, type: "remote", isCurrent: false });
+
+export function makeRow(hash: string, isOnCurrentBranch = false): GraphRow {
+  return {
+    commit: makeCommit(hash, []),
+    columns: [],
+    nodeColumn: 0,
+    connectors: [],
+    isOnCurrentBranch,
+    nodeColor: 0,
+    branchName: "main",
+    parentHashes: [],
+    parentBranches: [],
+    parentColors: [],
+    children: [],
+    childBranches: [],
+    childColors: [],
+    isRemoteOnly: false,
+    remoteOnlyBranches: new Set(),
+  };
+}
+
 export const BUILT_IN_PROVIDERS = providerSetOf(builtInProviders);
 export const BUILT_IN_MODULES = modulesOf(builtInProviders);

@@ -1,102 +1,47 @@
-/**
- * Test: lane colors are decoupled from column indices.
- *
- * When lanes reuse interior null slots, they should get fresh sequential
- * color indices rather than inheriting the color of the column position.
- * This prevents visually incorrect connector colors.
- */
 import { describe, expect, test } from "bun:test";
 import { buildGraph } from "../src/core/git/graph";
 import { getColorForColumn, renderGraphRow } from "../src/tui/graph/render";
-import { assertDefined, findRow, makeCommit, printGraph } from "./test-helpers";
+import { assertDefined, br, findRow, makeCommit, printGraph } from "./test-helpers";
+
+const isTopCorner = (type: string) => type === "corner-top-right" || type === "corner-top-left";
 
 describe("Lane Color Consistency", () => {
-  test("New lane at reused interior slot gets fresh color", () => {
-    const commits = [
-      makeCommit("A", ["C"], [{ name: "main", type: "branch", isCurrent: true }]),
-      makeCommit("B", ["C"], [{ name: "feature", type: "branch", isCurrent: false }]),
-      makeCommit("C", ["D"], []),
-      makeCommit("D", ["F", "E"], []),
-      makeCommit("E", ["F"], [{ name: "hotfix", type: "branch", isCurrent: false }]),
-      makeCommit("F", [], []),
-    ];
-    const rows = buildGraph(commits);
-    printGraph(rows);
+  test("new lanes at reused interior slots get fresh colors distinct from freed lanes", () => {
+    const r1 = buildGraph([
+      makeCommit("A", ["C"], [br("main", true)]),
+      makeCommit("B", ["C"], [br("feature")]),
+      makeCommit("C", ["D"]),
+      makeCommit("D", ["F", "E"]),
+      makeCommit("E", ["F"], [br("hotfix")]),
+      makeCommit("F", []),
+    ]);
+    printGraph(r1);
+    const corner1 = findRow(r1, "D").connectors.find(c => isTopCorner(c.type));
+    assertDefined(corner1, "corner1");
+    expect(corner1.color).not.toBe(findRow(r1, "B").nodeColor);
+    expect(findRow(r1, "A").nodeColor).not.toBe(findRow(r1, "E").nodeColor);
 
-    const rowB = rows.find(r => r.commit.hash === "B");
-    assertDefined(rowB, "rowB");
-
-    const bNodeColor = rowB.nodeColor;
-
-    const rowD = findRow(rows, "D");
-
-    const branchCorner = rowD.connectors.find(c => c.type === "corner-top-right" || c.type === "corner-top-left");
-    expect(branchCorner).toBeDefined();
-
-    if (branchCorner) {
-      expect(branchCorner.color).not.toBe(bNodeColor);
-    }
-
-    const rowA = findRow(rows, "A");
-    const rowE = findRow(rows, "E");
-    expect(rowA.nodeColor).not.toBe(rowE.nodeColor);
+    const r2 = buildGraph([
+      makeCommit("A", ["B"], [br("main", true)]),
+      ...["1", "2", "3", "4"].map(n => makeCommit(`B${n}`, ["D"], [br(`f${n}`)])),
+      makeCommit("B", ["D", "E"]),
+      makeCommit("E", ["D"], [br("hotfix")]),
+      makeCommit("D", []),
+    ]);
+    const corner2 = findRow(r2, "B").connectors.find(c => isTopCorner(c.type));
+    assertDefined(corner2, "corner2");
+    expect(corner2.color).not.toBe(findRow(r2, "B4").nodeColor);
   });
 
-  test("Color indices increase monotonically across lanes", () => {
-    const commits = [
-      makeCommit("A", ["D"], [{ name: "main", type: "branch", isCurrent: true }]),
-      makeCommit("B", ["D"], [{ name: "feat1", type: "branch", isCurrent: false }]),
-      makeCommit("C", ["D"], [{ name: "feat2", type: "branch", isCurrent: false }]),
-      makeCommit("D", [], []),
-    ];
-    const rows = buildGraph(commits);
-    printGraph(rows);
+  test("colors increase monotonically across lanes, match straight/column/rendered colors", () => {
+    const three = buildGraph([
+      makeCommit("A", ["D"], [br("main", true)]),
+      makeCommit("B", ["D"], [br("feat1")]),
+      makeCommit("C", ["D"], [br("feat2")]),
+      makeCommit("D", []),
+    ]);
+    expect(new Set([three[0].nodeColor, three[1].nodeColor, three[2].nodeColor]).size).toBe(3);
 
-    expect(rows[0].nodeColor).not.toBe(rows[1].nodeColor);
-    expect(rows[0].nodeColor).not.toBe(rows[2].nodeColor);
-    expect(rows[1].nodeColor).not.toBe(rows[2].nodeColor);
-  });
-
-  test("Straight connector colors match lane color, not column index", () => {
-    const commits = [
-      makeCommit("A", ["C"], [{ name: "main", type: "branch", isCurrent: true }]),
-      makeCommit("B", ["C"], [{ name: "feature", type: "branch", isCurrent: false }]),
-      makeCommit("C", [], []),
-    ];
-    const rows = buildGraph(commits);
-    printGraph(rows);
-
-    const rowB = findRow(rows, "B");
-    const straightAtCol0 = rowB.connectors.find(c => c.type === "straight" && c.column === 0);
-    expect(straightAtCol0).toBeDefined();
-
-    if (straightAtCol0) {
-      const rowA = findRow(rows, "A");
-      expect(straightAtCol0.color).toBe(rowA.nodeColor);
-    }
-  });
-
-  test("GraphColumn.color matches lane color (not column index)", () => {
-    const commits = [
-      makeCommit("A", ["C"], [{ name: "main", type: "branch", isCurrent: true }]),
-      makeCommit("B", ["C"], [{ name: "feature", type: "branch", isCurrent: false }]),
-      makeCommit("C", [], []),
-    ];
-    const rows = buildGraph(commits);
-    printGraph(rows);
-
-    const rowB = findRow(rows, "B");
-    const rowA = findRow(rows, "A");
-
-    expect(rowB.columns.length).toBeGreaterThanOrEqual(2);
-
-    if (rowB.columns.length >= 2) {
-      expect(rowB.columns[0].color).toBe(rowA.nodeColor);
-      expect(rowB.columns[1].color).toBe(rowB.nodeColor);
-    }
-  });
-
-  test("Rendered graph row uses correct hex colors from lane colors", () => {
     const COLORS = [
       "#f38ba8",
       "#a6e3a1",
@@ -111,46 +56,19 @@ describe("Lane Color Consistency", () => {
       "#b4befe",
       "#eba0ac",
     ];
-    const commits = [
-      makeCommit("A", ["C"], [{ name: "main", type: "branch", isCurrent: true }]),
-      makeCommit("B", ["C"], [{ name: "feature", type: "branch", isCurrent: false }]),
-      makeCommit("C", [], []),
-    ];
-    const rows = buildGraph(commits);
-    printGraph(rows);
-    const rowA = findRow(rows, "A");
-    const rendered = renderGraphRow(rowA, { themeColors: COLORS });
-
-    const nodeGlyph = rendered.find(gc => gc.char.includes("█"));
-    expect(nodeGlyph).toBeDefined();
-    if (nodeGlyph) {
-      const expectedColor = getColorForColumn(rowA.nodeColor, COLORS);
-      expect(nodeGlyph.color).toBe(expectedColor);
-    }
-  });
-
-  test("Interior null slot reuse - new lane gets fresh color", () => {
-    const commits = [
-      makeCommit("A", ["B"], [{ name: "main", type: "branch", isCurrent: true }]),
-      makeCommit("B1", ["D"], [{ name: "f1", type: "branch", isCurrent: false }]),
-      makeCommit("B2", ["D"], [{ name: "f2", type: "branch", isCurrent: false }]),
-      makeCommit("B3", ["D"], [{ name: "f3", type: "branch", isCurrent: false }]),
-      makeCommit("B4", ["D"], [{ name: "f4", type: "branch", isCurrent: false }]),
-      makeCommit("B", ["D", "E"], []), // merge commit — opens lane for E
-      makeCommit("E", ["D"], [{ name: "hotfix", type: "branch", isCurrent: false }]),
-      makeCommit("D", [], []),
-    ];
-    const rows = buildGraph(commits);
-    printGraph(rows);
-
-    const rowB = findRow(rows, "B");
-    const rowB4 = findRow(rows, "B4");
-
-    const branchCorner = rowB.connectors.find(c => c.type === "corner-top-right" || c.type === "corner-top-left");
-    expect(branchCorner).toBeDefined();
-
-    if (branchCorner) {
-      expect(branchCorner.color).not.toBe(rowB4.nodeColor);
-    }
+    const two = buildGraph([
+      makeCommit("A", ["C"], [br("main", true)]),
+      makeCommit("B", ["C"], [br("feature")]),
+      makeCommit("C", []),
+    ]);
+    const rowA = findRow(two, "A");
+    const rowB = findRow(two, "B");
+    const straight = rowB.connectors.find(c => c.type === "straight" && c.column === 0);
+    assertDefined(straight, "straight");
+    expect(straight.color).toBe(rowA.nodeColor);
+    expect(rowB.columns.slice(0, 2).map(c => c.color)).toEqual([rowA.nodeColor, rowB.nodeColor]);
+    const glyph = renderGraphRow(rowA, { themeColors: COLORS }).find(gc => gc.char.includes("█"));
+    assertDefined(glyph, "glyph");
+    expect(glyph.color).toBe(getColorForColumn(rowA.nodeColor, COLORS));
   });
 });

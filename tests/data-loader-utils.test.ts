@@ -7,259 +7,94 @@ import {
   injectUncommittedNode,
   isStaleResult,
 } from "../src/core/git/loading";
-import type { GraphRow } from "../src/core/git/types";
 import { UNCOMMITTED_HASH } from "../src/core/git/types";
-import { makeCommit } from "./test-helpers";
+import { br, makeCommit, makeRow } from "./test-helpers";
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function makeRow(hash: string, isOnCurrentBranch = false): GraphRow {
-  return {
-    commit: makeCommit(hash, []),
-    columns: [],
-    nodeColumn: 0,
-    connectors: [],
-    isOnCurrentBranch,
-    nodeColor: 0,
-    branchName: "main",
-    parentHashes: [],
-    parentBranches: [],
-    parentColors: [],
-    children: [],
-    childBranches: [],
-    childColors: [],
-    isRemoteOnly: false,
-    remoteOnlyBranches: new Set(),
-  };
-}
-
-// ── computeSilentMaxCount ────────────────────────────────────────────────────
+const many = (n: number) => Array.from({ length: n }, (_, i) => makeCommit(`h${i}`, []));
 
 describe("computeSilentMaxCount", () => {
-  test("returns pageSize for a normal (non-silent, non-preserve) load", () => {
-    const commits = [makeCommit("a", []), makeCommit("b", [])];
-    expect(computeSilentMaxCount(200, commits, false, false)).toBe(200);
-  });
-
-  test("returns pageSize when silent but fewer commits than pageSize are loaded", () => {
-    const commits = [makeCommit("a", []), makeCommit("b", [])];
-    // 2 real commits, pageSize=200 → max(200, 2) = 200
-    expect(computeSilentMaxCount(200, commits, true, false)).toBe(200);
-  });
-
-  test("returns loadedCount when silent and more commits than pageSize are loaded", () => {
-    // Simulate 300 real commits loaded with pageSize=200
-    const commits = Array.from({ length: 300 }, (_, i) => makeCommit(`h${i}`, []));
-    expect(computeSilentMaxCount(200, commits, true, false)).toBe(300);
-  });
-
-  test("returns loadedCount when preserveLoaded and more than pageSize loaded", () => {
-    const commits = Array.from({ length: 250 }, (_, i) => makeCommit(`h${i}`, []));
-    expect(computeSilentMaxCount(200, commits, false, true)).toBe(250);
-  });
-
-  test("excludes the synthetic uncommitted node from the real-commit count", () => {
-    const uncommittedCommit = makeCommit(UNCOMMITTED_HASH, []);
-    const realCommits = Array.from({ length: 250 }, (_, i) => makeCommit(`h${i}`, []));
-    const commits = [uncommittedCommit, ...realCommits];
-    // 251 total commits, but 250 are real → max(200, 250) = 250
-    expect(computeSilentMaxCount(200, commits, true, false)).toBe(250);
-  });
-
-  test("with both silent and preserveLoaded, still respects the larger count", () => {
-    const commits = Array.from({ length: 350 }, (_, i) => makeCommit(`h${i}`, []));
-    expect(computeSilentMaxCount(200, commits, true, true)).toBe(350);
+  test.each([
+    ["normal load", [makeCommit("a", []), makeCommit("b", [])], false, false, 200],
+    ["silent below pageSize", [makeCommit("a", []), makeCommit("b", [])], true, false, 200],
+    ["silent above pageSize", many(300), true, false, 300],
+    ["preserveLoaded above pageSize", many(250), false, true, 250],
+    ["excludes synthetic uncommitted node", [makeCommit(UNCOMMITTED_HASH, []), ...many(250)], true, false, 250],
+    ["both silent and preserveLoaded", many(350), true, true, 350],
+  ])("%s", (_l, commits, silent, preserve, expected) => {
+    expect(computeSilentMaxCount(200, commits, silent, preserve)).toBe(expected);
   });
 });
 
-// ── isStaleResult ────────────────────────────────────────────────────────────
-
 describe("isStaleResult", () => {
-  test("returns true when lists are identical (same hashes, same refs)", () => {
-    const a = [makeCommit("abc", [], [{ name: "main", type: "branch", isCurrent: true }])];
-    const b = [makeCommit("abc", [], [{ name: "main", type: "branch", isCurrent: true }])];
-    expect(isStaleResult(a, b)).toBe(true);
-  });
-
-  test("returns false when lengths differ", () => {
-    const a = [makeCommit("a", [])];
-    const b = [makeCommit("a", []), makeCommit("b", [])];
-    expect(isStaleResult(a, b)).toBe(false);
-  });
-
-  test("returns false when a commit hash changed", () => {
-    const a = [makeCommit("a", []), makeCommit("b", [])];
-    const b = [makeCommit("a", []), makeCommit("c", [])];
-    expect(isStaleResult(a, b)).toBe(false);
-  });
-
-  test("returns false when a ref changed (e.g. HEAD moved)", () => {
-    const a = [makeCommit("a", [], [{ name: "main", type: "branch", isCurrent: true }])];
-    const b = [makeCommit("a", [], [{ name: "main", type: "branch", isCurrent: false }])];
-    expect(isStaleResult(a, b)).toBe(false);
-  });
-
-  test("returns false when a ref was added", () => {
-    const a = [makeCommit("a", [], [])];
-    const b = [makeCommit("a", [], [{ name: "main", type: "branch", isCurrent: false }])];
-    expect(isStaleResult(a, b)).toBe(false);
-  });
-
-  test("returns true for empty lists", () => {
-    expect(isStaleResult([], [])).toBe(true);
-  });
+  test.each([
+    ["identical lists", [makeCommit("abc", [], [br("main", true)])], [makeCommit("abc", [], [br("main", true)])], true],
+    ["empty lists", [], [], true],
+    ["length differs", [makeCommit("a", [])], [makeCommit("a", []), makeCommit("b", [])], false],
+    ["hash changed", [makeCommit("a", []), makeCommit("b", [])], [makeCommit("a", []), makeCommit("c", [])], false],
+    ["ref changed", [makeCommit("a", [], [br("main", true)])], [makeCommit("a", [], [br("main")])], false],
+    ["ref added", [makeCommit("a", [])], [makeCommit("a", [], [br("main")])], false],
+  ])("%s → %s", (_l, a, b, expected) => expect(isStaleResult(a, b)).toBe(expected));
 });
 
 describe("findCurrentHeadHash", () => {
-  test("uses the current ref when another branch commit appears first", () => {
-    const commits = [
-      makeCommit("newer-other-branch", [], [{ name: "other", type: "branch", isCurrent: false }]),
-      makeCommit("current-head", [], [{ name: "main", type: "branch", isCurrent: true }]),
-    ];
-
-    expect(findCurrentHeadHash(commits)).toBe("current-head");
-  });
-
-  test("supports detached HEAD", () => {
-    const commits = [makeCommit("detached", [], [{ name: "HEAD", type: "head", isCurrent: true }])];
-    expect(findCurrentHeadHash(commits)).toBe("detached");
-  });
-
-  test("returns undefined when HEAD is not loaded", () => {
-    expect(findCurrentHeadHash([makeCommit("other", [])])).toBeUndefined();
-  });
+  test.each([
+    [
+      "current ref after other branch",
+      [makeCommit("other", [], [br("other")]), makeCommit("head", [], [br("main", true)])],
+      "head",
+    ],
+    ["detached HEAD", [makeCommit("det", [], [{ name: "HEAD", type: "head", isCurrent: true }])], "det"],
+    ["no HEAD loaded", [makeCommit("other", [])], undefined],
+  ])("%s", (_l, commits, expected) => expect(findCurrentHeadHash(commits)).toBe(expected));
 });
 
-// ── injectUncommittedNode ────────────────────────────────────────────────────
-
-describe("injectUncommittedNode", () => {
-  test("prepends the uncommitted node at index 0", () => {
-    const commits = [makeCommit("head", [])];
-    injectUncommittedNode(commits, "head");
-    expect(commits).toHaveLength(2);
-    expect(commits[0].hash).toBe(UNCOMMITTED_HASH);
+test("injectUncommittedNode prepends synthetic node pointing at HEAD without altering existing commits", () => {
+  const original = makeCommit("head", [], [br("main", true)]);
+  const commits = [original];
+  injectUncommittedNode(commits, "head");
+  expect(commits).toHaveLength(2);
+  expect(commits[0]).toMatchObject({
+    hash: UNCOMMITTED_HASH,
+    parents: ["head"],
+    subject: "Uncommitted changes",
+    refs: [{ type: "uncommitted", name: "uncommitted" }],
   });
-
-  test("uncommitted node has the HEAD hash as its parent", () => {
-    const commits = [makeCommit("abc123", [])];
-    injectUncommittedNode(commits, "abc123");
-    expect(commits[0].parents).toEqual(["abc123"]);
-  });
-
-  test("uncommitted node has the 'uncommitted' ref type", () => {
-    const commits = [makeCommit("abc", [])];
-    injectUncommittedNode(commits, "abc");
-    expect(commits[0].refs).toHaveLength(1);
-    expect(commits[0].refs[0].type).toBe("uncommitted");
-    expect(commits[0].refs[0].name).toBe("uncommitted");
-  });
-
-  test("existing commits are shifted down but otherwise unchanged", () => {
-    const original = makeCommit("head", [], [{ name: "main", type: "branch", isCurrent: true }]);
-    const commits = [original];
-    injectUncommittedNode(commits, "head");
-    expect(commits[1]).toBe(original);
-  });
-
-  test("subject is 'Uncommitted changes'", () => {
-    const commits = [makeCommit("h", [])];
-    injectUncommittedNode(commits, "h");
-    expect(commits[0].subject).toBe("Uncommitted changes");
-  });
+  expect(commits[1]).toBe(original);
 });
-
-// ── buildStashByParent ───────────────────────────────────────────────────────
 
 describe("buildStashByParent", () => {
-  test("returns empty map when stashes is empty", () => {
-    const commits = [makeCommit("a", [])];
-    const result = buildStashByParent([], commits);
-    expect(result.size).toBe(0);
-  });
+  test("groups stashes by loaded parent, ignores orphan/unloaded stashes, and injects count badges", () => {
+    expect(buildStashByParent([], [makeCommit("a", [])]).size).toBe(0);
+    expect(
+      buildStashByParent([makeCommit("s1", ["not-loaded"]), makeCommit("s2", [])], [makeCommit("present", [])]).size,
+    ).toBe(0);
 
-  test("groups stashes by parent hash", () => {
-    const commits = [makeCommit("parent1", []), makeCommit("parent2", [])];
-    const stash1 = makeCommit("s1", ["parent1"]);
-    const stash2 = makeCommit("s2", ["parent1"]);
-    const stash3 = makeCommit("s3", ["parent2"]);
+    const p1 = makeCommit("parent1", []);
+    const p2 = makeCommit("parent2", []);
+    const map = buildStashByParent(
+      [makeCommit("s1", ["parent1"]), makeCommit("s2", ["parent1"]), makeCommit("s3", ["parent2"])],
+      [p1, p2],
+    );
+    expect(map.size).toBe(2);
+    expect(map.get("parent1")).toHaveLength(2);
+    expect(map.get("parent2")).toHaveLength(1);
+    expect(p1.refs.find(r => r.type === "stash")?.name).toBe("stash (2)");
 
-    const result = buildStashByParent([stash1, stash2, stash3], commits);
-    expect(result.size).toBe(2);
-    expect(result.get("parent1")).toHaveLength(2);
-    expect(result.get("parent2")).toHaveLength(1);
-  });
-
-  test("ignores stashes whose parent is not in the loaded commits", () => {
-    const commits = [makeCommit("present", [])];
-    const stash = makeCommit("s1", ["not-loaded"]);
-    const result = buildStashByParent([stash], commits);
-    expect(result.size).toBe(0);
-  });
-
-  test("ignores stashes with no parent", () => {
-    const commits = [makeCommit("a", [])];
-    const stash = makeCommit("s1", []); // no parents
-    const result = buildStashByParent([stash], commits);
-    expect(result.size).toBe(0);
-  });
-
-  test("injects stash badge refs onto parent commits", () => {
-    const parent = makeCommit("p1", []);
-    const stash1 = makeCommit("s1", ["p1"]);
-    const stash2 = makeCommit("s2", ["p1"]);
-
-    buildStashByParent([stash1, stash2], [parent]);
-
-    const stashRef = parent.refs.find(r => r.type === "stash");
-    expect(stashRef).toBeDefined();
-    expect(stashRef?.name).toBe("stash (2)");
-  });
-
-  test("stash badge reflects the count of stashes for that parent", () => {
-    const parent = makeCommit("p1", []);
-    const stashes = [makeCommit("s1", ["p1"]), makeCommit("s2", ["p1"]), makeCommit("s3", ["p1"])];
-
-    buildStashByParent(stashes, [parent]);
-
-    const stashRef = parent.refs.find(r => r.type === "stash");
-    expect(stashRef?.name).toBe("stash (3)");
+    const p3 = makeCommit("p3", []);
+    buildStashByParent([makeCommit("s1", ["p3"]), makeCommit("s2", ["p3"]), makeCommit("s3", ["p3"])], [p3]);
+    expect(p3.refs.find(r => r.type === "stash")?.name).toBe("stash (3)");
   });
 });
-
-// ── computeTargetIndex ───────────────────────────────────────────────────────
 
 describe("computeTargetIndex", () => {
   test.each([
-    [
-      "returns 0 as fallback when no stickyHash and no current-branch row",
-      [makeRow("a"), makeRow("b"), makeRow("c")],
-      undefined,
-      0,
-    ],
-    [
-      "returns the current-branch row index when no stickyHash",
-      [makeRow("a"), makeRow("b", true), makeRow("c")],
-      undefined,
-      1,
-    ],
-    ["restores to stickyHash index when found", [makeRow("a"), makeRow("b"), makeRow("c", true)], "b", 1],
-    ["stickyHash takes priority over current-branch row", [makeRow("a"), makeRow("b", true), makeRow("c")], "c", 2],
-    // stickyHash 'gone' is not in rows → fall through to current branch at index 1
-    [
-      "falls back to current-branch row when stickyHash is not found",
-      [makeRow("a"), makeRow("b", true), makeRow("c")],
-      "gone",
-      1,
-    ],
-    [
-      "falls back to 0 when stickyHash not found and no current-branch row",
-      [makeRow("a"), makeRow("b"), makeRow("c")],
-      "gone",
-      0,
-    ],
-    ["handles empty rows array without throwing", [], undefined, 0],
-    ["handles empty rows with stickyHash without throwing", [], "abc", 0],
-  ])("%s", (_label, rows, stickyHash, expected) => {
-    expect(computeTargetIndex(rows, stickyHash)).toBe(expected);
-  });
+    ["fallback 0", [makeRow("a"), makeRow("b"), makeRow("c")], undefined, 0],
+    ["current-branch row", [makeRow("a"), makeRow("b", true), makeRow("c")], undefined, 1],
+    ["stickyHash found", [makeRow("a"), makeRow("b"), makeRow("c", true)], "b", 1],
+    ["stickyHash beats current branch", [makeRow("a"), makeRow("b", true), makeRow("c")], "c", 2],
+    ["missing stickyHash falls back to current branch", [makeRow("a"), makeRow("b", true), makeRow("c")], "gone", 1],
+    ["missing stickyHash without current branch → 0", [makeRow("a"), makeRow("b"), makeRow("c")], "gone", 0],
+    ["empty rows", [], undefined, 0],
+    ["empty rows with stickyHash", [], "abc", 0],
+  ])("%s", (_l, rows, stickyHash, expected) => expect(computeTargetIndex(rows, stickyHash)).toBe(expected));
 });
