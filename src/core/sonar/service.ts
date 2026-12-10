@@ -10,7 +10,13 @@
 
 import { bannerOrFallback } from "../banner";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
-import type { GraphRow } from "../git/types";
+import {
+  createAuthFreeze,
+  graphBranches,
+  readCachedEntries,
+  refreshProviderWindow,
+  type ShaCachePort,
+} from "../polling-service";
 import { failureOf, type ProviderFailure } from "../provider-failure";
 import type { GraphBadge } from "../provider-model";
 import type { ProviderAppPort, ProviderLifecycle } from "../provider-ports";
@@ -119,18 +125,10 @@ export interface SonarApiPort {
  * The cache: the analyses of each commit, and apart from them (read only when asked) each analysis's open issues as
  * read while it was its branch's newest. They go with their commit's entry.
  */
-export interface SonarCachePort {
-  read: (repoPath: string, sha: string) => Promise<SonarCacheEntry | null>;
-  peekAll: (repoPath: string) => Promise<SonarCacheEntry[]>;
+export interface SonarCachePort extends ShaCachePort<SonarCacheEntry> {
   readIssues: (repoPath: string, sha: string, analysis: string) => Promise<SonarIssues | null>;
   /** Kept only while the commit's entry is: an evicted commit's issues aren't written. */
   writeIssues: (repoPath: string, sha: string, analysis: string, issues: SonarIssues) => Promise<void>;
-  mergeMany: <I>(
-    repoPath: string,
-    items: readonly { sha: string; incoming: readonly I[] }[],
-    merge: (sha: string, existing: SonarCacheEntry | null, incoming: I[]) => SonarCacheEntry,
-    isCurrent?: () => boolean,
-  ) => Promise<number>;
 }
 
 /**
@@ -162,18 +160,6 @@ const PARALLEL_GATES = 4;
  */
 function graphName(name: string, shown: ReadonlySet<string>): string {
   return shown.has(name) ? name : sonarBranchName(name);
-}
-
-/** Branch names in the graph (local, and remote without the remote's name): their analyses are read. */
-function graphBranches(rows: readonly GraphRow[]): Set<string> {
-  const names = new Set<string>();
-  for (const row of rows) {
-    for (const ref of row.commit.refs) {
-      if (ref.type === "branch") names.add(ref.name);
-      else if (ref.type === "remote") names.add(ref.name.slice(ref.name.indexOf("/") + 1));
-    }
-  }
-  return names;
 }
 
 /** Runs `work` on each item, `limit` at a time, in order. */
@@ -236,8 +222,7 @@ export function createSonarService(ports: SonarServicePorts) {
   /** Each project's name, asked until Sonar says it; its key meanwhile. */
   const projectNames = new Map<string, string>();
   const queriedSHAs = new Set<string>();
-  let authFrozen = false;
-  let authError: string | null = null;
+  const auth = createAuthFreeze(ports.token, ports.config);
 
   const isAvailable = () => {
     const config = ports.config();
@@ -245,15 +230,6 @@ export function createSonarService(ports: SonarServicePorts) {
     return ports.token.isSet(config);
   };
 
-  function rememberAuthError(error: string | null, failure: ProviderFailure | undefined): void {
-    if (failure === "auth") {
-      authFrozen = true;
-      authError = error;
-      // A command's token runs the command again on the Reload that ends the freeze: signed in again since.
-      ports.token.refused(ports.config());
-    }
-  }
-  /** Why there is no token: its variable missing, or what its command said. */
   const missingToken = () => SONAR_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
 
   function rebuild(): void {
@@ -705,21 +681,20 @@ export function createSonarService(ports: SonarServicePorts) {
     );
   }
 
-  /** The cached analyses of these commits, and with `everyCached` every other one the cache holds (peeked). */
   async function hydrate(repoPath: string, shas: readonly string[], epoch: number, everyCached = false): Promise<void> {
-    if (!lifecycle().isCurrent(epoch, repoPath)) return;
-    const disk = ports.cache();
-    const [read, peeked] = await Promise.all([
-      Promise.all(shas.map(sha => disk.read(repoPath, sha))),
-      everyCached ? disk.peekAll(repoPath) : Promise.resolve([]),
-    ]);
-    if (!lifecycle().isCurrent(epoch, repoPath)) return;
-    // Only this server's analyses of the projects configured: a project forgotten, or another server, stays out.
+    const loaded = await readCachedEntries({
+      cache: ports.cache(),
+      repoPath,
+      shas,
+      everyCached,
+      isCurrent: () => lifecycle().isCurrent(epoch, repoPath),
+    });
+    if (!loaded) return;
     const config = ports.config();
     const projects = new Set(config.projects.map(project => project.key));
 
     let changed = false;
-    for (const entry of [...read, ...peeked]) {
+    for (const entry of [...loaded.read.map(({ entry }) => entry), ...loaded.peeked]) {
       for (const analysis of entry?.analyses ?? []) {
         if (analyses.has(analysis.key) || !projects.has(analysis.project) || !isOnSonarServer(analysis.url, config.url))
           continue;
@@ -729,8 +704,6 @@ export function createSonarService(ports: SonarServicePorts) {
     }
     if (changed) rebuild();
   }
-
-  // ── What the lifecycle runs ─────────────────────────────────────────────────────────────────────
 
   const reportUnavailable = (showStatus: boolean) => {
     if (!showStatus) return;
@@ -749,8 +722,7 @@ export function createSonarService(ports: SonarServicePorts) {
   ) {
     const result = await run();
     if (result.stale) return;
-    rememberAuthError(result.error, result.failure);
-    // One project's failure while the others answered is said, but asks no less often.
+    auth.record(result.failure, result.error);
     lifecycle().noteFetchResult(!result.error || !!result.partial);
     if (result.error) app.setStatus(providerError(result.error));
     else {
@@ -760,12 +732,7 @@ export function createSonarService(ports: SonarServicePorts) {
   }
 
   const runInitialFetch = async ({ signal, shas, showStatus, retry, epoch }: ProviderFetchArgs) => {
-    if (authFrozen && !retry) return;
-    if (retry) {
-      authFrozen = false;
-      // Reload: a command that gave no token runs again (signed in since).
-      ports.token.retry(ports.config());
-    }
+    if (!auth.beginFetch(retry)) return;
     if (showStatus) app.setStatus(providerLoading());
     const window = shas ?? collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
     const repoPath = app.repoPath();
@@ -777,12 +744,7 @@ export function createSonarService(ports: SonarServicePorts) {
   };
 
   const runRefresh = async ({ signal, showStatus, retry, epoch }: ProviderFetchArgs) => {
-    if (authFrozen && !retry) return;
-    if (retry) {
-      authFrozen = false;
-      // Reload: a command that gave no token runs again (signed in since).
-      ports.token.retry(ports.config());
-    }
+    if (!auth.beginFetch(retry)) return;
     if (showStatus) app.setStatus(providerLoading());
     const repoPath = app.repoPath();
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
@@ -802,22 +764,16 @@ export function createSonarService(ports: SonarServicePorts) {
     issuesCache.clear();
     projectNames.clear();
     queriedSHAs.clear();
-    authFrozen = false;
-    authError = null;
+    auth.reset();
     ports.onDataChange();
     app.setBadges(new Map());
     app.setStatus(providerIdle());
   };
 
-  // ── What the app asks ───────────────────────────────────────────────────────────────────────────
-
-  /** Reload: every branch read again. */
   async function refreshWindow(): Promise<void> {
     if (app.suspended()) return;
     branchRead.clear();
-    const window = collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
-    await lifecycle().fetchInitial(undefined, window, true, true);
-    if (app.view() === "sonar") lifecycle().startAutoRefresh();
+    await refreshProviderWindow(app, lifecycle(), "sonar", ports.config().fetchDepth);
   }
 
   /**
@@ -872,7 +828,7 @@ export function createSonarService(ports: SonarServicePorts) {
     const newest = isNewest(analysis);
     if (held && !(force && newest === true)) return { kind: "issues", issues: held };
     const kept = (otherwise: IssuesResult): IssuesResult => (held ? { kind: "issues", issues: held } : otherwise);
-    if (authFrozen) return kept({ kind: "error", message: authError ?? SONAR_BANNER.authFailed });
+    if (auth.isFrozen()) return kept({ kind: "error", message: auth.error() ?? SONAR_BANNER.authFailed });
     if (newest === false) return kept({ kind: "older" });
     if (newest === null) return kept({ kind: "unknown" });
     const config = ports.config();
@@ -896,8 +852,7 @@ export function createSonarService(ports: SonarServicePorts) {
       case "stale":
         return { kind: "unknown" };
       case "refused":
-        // Refused credentials stop the automatic requests: the provider says so, not only this tab.
-        rememberAuthError(read.message, "auth");
+        auth.record("auth", read.message);
         app.setStatus(providerError(read.message));
         return kept({ kind: "error", message: read.message });
       case "failed":
