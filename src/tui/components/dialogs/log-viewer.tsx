@@ -325,7 +325,12 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
                 <>
                   <box height={lineWindow.before()} flexShrink={0} />
                   <For each={shownLines()}>
-                    {(line, shownIndex) => renderLine(line, () => lineWindow.range().start + shownIndex())}
+                    {(line, shownIndex) =>
+                      renderLine(
+                        line,
+                        createMemo(() => lineWindow.range().start + shownIndex()),
+                      )
+                    }
                   </For>
                   <box height={lineWindow.after()} flexShrink={0} />
                 </>

@@ -173,7 +173,8 @@ export function DashboardView(
           <box height={rowWindow.before()} flexShrink={0} />
           <For each={shownRows()}>
             {(row, shownIndex) => {
-              const index = () => rowWindow.range().start + shownIndex();
+              // One value for the row: the window moving and the row's place in it change together.
+              const index = createMemo(() => rowWindow.range().start + shownIndex());
               const selectable = () => row.kind === "event";
               const active = () => isSelected(index());
               const lit = () => active() || (isHovered(index()) && props.mouseEnabled?.() !== false);

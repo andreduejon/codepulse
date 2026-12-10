@@ -6,7 +6,7 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
 import { type Accessor, createMemo, createSignal, onCleanup, untrack } from "solid-js";
-import { itemOffsets, scrollDeltaFor, visibleRange } from "../../core/scroll-window";
+import { itemOffsets, keepsRange, scrollDeltaFor, visibleRange } from "../../core/scroll-window";
 
 /** Lines mounted beyond the screen on both sides: a page of keys or a wheel turn finds them there. */
 const OVERSCAN = 40;
@@ -66,17 +66,25 @@ export function useScrollWindow(opts: {
     return true;
   }
 
-  const range = createMemo(
-    () => {
+  /** The layout the range was worked out for: another (the list, its heights, the screen) works it out afresh. */
+  let rangeLayout: { offsets: readonly number[] | null; count: number; height: number } | null = null;
+  const range = createMemo<{ start: number; end: number }>(
+    previous => {
       const o = offsets();
-      if (o) return visibleRange(o, top(), opts.screenHeight(), overscan);
       const n = totalCount();
+      const height = opts.screenHeight();
+      const at = top();
+      const sameLayout = rangeLayout?.offsets === o && rangeLayout.count === n && rangeLayout.height === height;
+      rangeLayout = { offsets: o, count: n, height };
+      // Scrolling within the mounted items keeps them: the window moves by a block near its edge, not at each line.
+      if (sameLayout && keepsRange(previous, o, n, at, height, overscan)) return previous;
+      if (o) return visibleRange(o, at, height, overscan);
       if (n <= 0) return { start: 0, end: 0 };
-      const start = Math.min(n - 1, Math.floor(Math.max(0, top() - overscan)));
-      const end = Math.max(start, Math.min(n, Math.ceil(top() + opts.screenHeight() + overscan)));
+      const start = Math.min(n - 1, Math.floor(Math.max(0, at - overscan)));
+      const end = Math.max(start, Math.min(n, Math.ceil(at + height + overscan)));
       return { start, end };
     },
-    undefined,
+    { start: 0, end: 0 },
     { equals: (a, b) => a.start === b.start && a.end === b.end },
   );
 

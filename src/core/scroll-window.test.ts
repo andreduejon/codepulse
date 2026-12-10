@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { itemOffsets, scrollDeltaFor, visibleRange } from "./scroll-window";
+import { itemOffsets, keepsRange, scrollDeltaFor, visibleRange } from "./scroll-window";
 
 test("offsets are where each item starts, and the last one is the total height", () => {
   expect(itemOffsets([2, 1, 3])).toEqual([0, 2, 3, 6]);
@@ -24,4 +24,29 @@ test("the scroll delta brings an item into view with padding, and is 0 when it s
   expect(scrollDeltaFor(40, 2, 10, 10, 1)).toBe(23);
   // Taller than the screen: its top goes to the padding line.
   expect(scrollDeltaFor(40, 30, 10, 10, 1)).toBe(29);
+});
+
+test("the mounted items stay while the screen keeps half the overscan inside them, and move on by a block near an edge", () => {
+  // 1,000 one-line items, a screen of 50, an overscan of 40: from line 100 the items 60 to 190 are mounted.
+  const range = { start: 60, end: 190 };
+  // Line 120: 60 lines above it mounted, 20 below the screen: the window stays.
+  expect(keepsRange(range, null, 1000, 120, 50, 40)).toBe(true);
+  // Line 121: 19 below, less than half the overscan: the window moves on.
+  expect(keepsRange(range, null, 1000, 121, 50, 40)).toBe(false);
+  // Up to line 80, 20 above: it stays. Line 79: it moves.
+  expect(keepsRange(range, null, 1000, 80, 50, 40)).toBe(true);
+  expect(keepsRange(range, null, 1000, 79, 50, 40)).toBe(false);
+  // At the list's ends nothing more can be mounted: the start and the end hold whatever the room.
+  expect(keepsRange({ start: 0, end: 90 }, null, 1000, 0, 50, 40)).toBe(true);
+  expect(keepsRange({ start: 910, end: 1000 }, null, 1000, 950, 50, 40)).toBe(true);
+  // A list now shorter than what was mounted, or nothing mounted, works the range out afresh.
+  expect(keepsRange(range, null, 150, 100, 50, 40)).toBe(false);
+  expect(keepsRange({ start: 0, end: 0 }, null, 1000, 0, 50, 40)).toBe(false);
+});
+
+test("with heights, the room is counted in lines, not items", () => {
+  // Two lines each: items 30 to 95 cover lines 60 to 190.
+  const offsets = itemOffsets(Array.from({ length: 500 }, () => 2));
+  expect(keepsRange({ start: 30, end: 95 }, offsets, 500, 120, 50, 40)).toBe(true);
+  expect(keepsRange({ start: 30, end: 95 }, offsets, 500, 121, 50, 40)).toBe(false);
 });
