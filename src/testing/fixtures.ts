@@ -1,7 +1,11 @@
-import type { Commit, CommitDetail, FileChange } from "../core/git/types";
+import type { LifecycleEnvironment } from "../core/fetch-lifecycle";
+import { buildGraph } from "../core/git/graph";
+import type { Commit, CommitDetail, FileChange, GraphRow } from "../core/git/types";
 import type { GitHubJob, GitHubWorkflowRun } from "../core/github/types";
 import type { JenkinsJob, JenkinsRun } from "../core/jenkins/types";
 import type { OpenShiftCommitData, OpenShiftNamespaceData, OpenShiftResource } from "../core/openshift/types";
+import type { GraphBadge, ProviderDetailView } from "../core/provider-model";
+import type { ProviderStatus } from "../core/provider-status";
 import type { SnykFinding, SnykScanResult } from "../core/snyk/types";
 import type { DetailNavRef } from "../tui/components/detail-types";
 
@@ -202,3 +206,74 @@ export const makeSnykScan = (overrides: Partial<SnykScanResult> = {}): SnykScanR
     ...overrides,
   };
 };
+
+export interface Deferred<T = void> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason?: unknown) => void;
+}
+
+export function deferred<T = void>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+export const makeGraphChain = (hashes: string[], firstRefs: Commit["refs"] = []): GraphRow[] =>
+  buildGraph(
+    hashes.map((hash, i) =>
+      makeCommit({ hash, parents: hashes[i + 1] ? [hashes[i + 1]] : [], refs: i === 0 ? firstRefs : [] }),
+    ),
+  );
+
+export function makeServiceHarness<E>(view: ProviderDetailView, rows: GraphRow[]) {
+  const app = {
+    repoPath: "/repo",
+    rows,
+    status: { kind: "idle" } as ProviderStatus,
+    badges: new Map<string, GraphBadge>(),
+  };
+  const saved = new Map<string, E>();
+  const appPort = {
+    repoPath: () => app.repoPath,
+    graphRows: () => app.rows,
+    badges: () => app.badges,
+    status: () => app.status,
+    setStatus: (status: ProviderStatus) => {
+      app.status = status;
+    },
+    setBadges: (badges: Map<string, GraphBadge>) => {
+      app.badges = badges;
+    },
+    noteSuccess: () => {},
+    suspended: () => false,
+    view: () => view,
+  };
+  const lifecycleHost: LifecycleEnvironment = {
+    view: () => view,
+    repoPath: () => app.repoPath,
+    graphRows: () => app.rows,
+    autoRefreshInterval: () => 0,
+    suspended: () => false,
+    untracked: fn => fn(),
+    onReset: () => {},
+    onActiveFetches: () => {},
+  };
+  const cacheBase = {
+    read: async (_repo: string, sha: string) => saved.get(sha) ?? null,
+    peekAll: async () => [...saved.values()],
+    mergeMany: async <I>(
+      _repo: string,
+      items: readonly { sha: string; incoming: readonly I[] }[],
+      merge: (sha: string, existing: E | null, incoming: I[]) => E,
+    ) => {
+      for (const item of items) saved.set(item.sha, merge(item.sha, saved.get(item.sha) ?? null, [...item.incoming]));
+      return items.length;
+    },
+  };
+  return { app, saved, appPort, lifecycleHost, cacheBase };
+}

@@ -1,12 +1,9 @@
-/** The Jenkins service with its lifecycle, without Solid: the app is a plain object, Jenkins and the cache are fakes. */
-
 import { expect, mock, test } from "bun:test";
+import { makeJenkinsRun, makeServiceHarness } from "../../testing/fixtures";
 import { fixedTokens } from "../../testing/tokens";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import { ProviderAuthError } from "../provider-failure";
-import type { GraphBadge } from "../provider-model";
-import type { ProviderStatus } from "../provider-status";
 import { JENKINS_BANNER } from "./banner";
 import type { JenkinsCacheEntry } from "./merge";
 import { createJenkinsService, type JenkinsApiPort, type JenkinsCachePort } from "./service";
@@ -15,11 +12,9 @@ import { DEFAULT_JENKINS_CONFIG } from "./types";
 
 const SHA = "b".repeat(40);
 const JOB = "https://jenkins.example.com/job/app/";
-const build: JenkinsRun = {
+const build = makeJenkinsRun({
   id: `${JOB}#3`,
   name: "app",
-  status: "completed",
-  conclusion: "success",
   headSha: SHA,
   runNumber: 3,
   startedAt: "2026-03-02T09:00:00Z",
@@ -27,30 +22,21 @@ const build: JenkinsRun = {
   url: `${JOB}3/`,
   jobLabel: "app",
   jobUrl: JOB,
-};
+});
 
 function harness(tokens = fixedTokens()) {
-  const app = {
-    status: { kind: "idle" } as ProviderStatus,
-    badges: new Map<string, GraphBadge>(),
-    rows: [{ commit: { hash: SHA, refs: [] } }] as unknown as GraphRow[],
-  };
-  const saved = new Map<string, JenkinsCacheEntry>();
+  const { app, saved, appPort, lifecycleHost, cacheBase } = makeServiceHarness<JenkinsCacheEntry>("jenkins", [
+    { commit: { hash: SHA, refs: [] } } as unknown as GraphRow,
+  ]);
   const logs = new Map<string, string>();
   const cache: JenkinsCachePort = {
-    read: async (_repo, sha) => saved.get(sha) ?? null,
-    peekAll: async () => [...saved.values()],
+    ...cacheBase,
     readLog: async (_repo, sha, key) => logs.get(`${sha}:${key}`) ?? null,
     writeLog: async (_repo, sha, key, log) => {
       logs.set(`${sha}:${key}`, log);
     },
-    mergeMany: async (_repo, items, merge) => {
-      for (const item of items) saved.set(item.sha, merge(item.sha, saved.get(item.sha) ?? null, [...item.incoming]));
-      return items.length;
-    },
   };
   let error: string | null = null;
-  /** What Jenkins lists next, over the one build of the one job. */
   const overrides: { data?: JenkinsRun[]; jobUrls?: string[] } = {};
   const listed = () => ({
     data: error ? [] : (overrides.data ?? [build]),
@@ -74,21 +60,7 @@ function harness(tokens = fixedTokens()) {
   let lifecycle!: FetchLifecycle;
   const config = { ...DEFAULT_JENKINS_CONFIG, enabled: true, username: "user", jobs: [{ url: JOB }] };
   const service = createJenkinsService({
-    app: {
-      repoPath: () => "/repo",
-      graphRows: () => app.rows,
-      badges: () => app.badges,
-      status: () => app.status,
-      setStatus: status => {
-        app.status = status;
-      },
-      setBadges: badges => {
-        app.badges = badges;
-      },
-      noteSuccess: () => {},
-      suspended: () => false,
-      view: () => "jenkins",
-    },
+    app: appPort,
     api: api as unknown as JenkinsApiPort,
     cache: () => cache,
     config: () => config,
@@ -96,19 +68,12 @@ function harness(tokens = fixedTokens()) {
     lifecycle: () => lifecycle,
     onDataChange: () => {},
   });
-  lifecycle = new FetchLifecycle(
-    {
-      view: () => "jenkins",
-      repoPath: () => "/repo",
-      graphRows: () => app.rows,
-      autoRefreshInterval: () => 0,
-      suspended: () => false,
-      untracked: fn => fn(),
-      onReset: () => {},
-      onActiveFetches: () => {},
-    },
-    { providerId: "jenkins", isBackgroundReady: () => true, skipShaBackground: true, ...service },
-  );
+  lifecycle = new FetchLifecycle(lifecycleHost, {
+    providerId: "jenkins",
+    isBackgroundReady: () => true,
+    skipShaBackground: true,
+    ...service,
+  });
   return {
     app,
     saved,
@@ -128,13 +93,12 @@ function harness(tokens = fixedTokens()) {
 test("a first fetch shows the commit's builds and badge, and saves the finished ones", async () => {
   const h = harness();
   await h.lifecycle.fetchInitial(undefined, undefined, true);
-  expect(h.service.getCommitData(SHA)?.runs.map(run => run.runNumber)).toEqual([3]);
+  expect(h.service.getCommitData(SHA)?.runs.map(r => r.runNumber)).toEqual([3]);
   expect(h.app.badges.get(SHA)?.badge).toBe("pass");
   expect(h.saved.get(SHA)?.runs).toHaveLength(1);
   expect(h.app.status.kind).toBe("idle");
 });
 
-// A multibranch project configured, its branch jobs listed under it (Jenkins gives them without the trailing slash).
 const PROJECT = "https://jenkins.example.com/job/backend";
 const DEVELOP = `${PROJECT}/job/develop`;
 const MERGED = `${PROJECT}/job/tspd-719`;
@@ -147,20 +111,20 @@ const branchBuild = (jobUrl: string, number: number, status: "completed" | "runn
   url: `${jobUrl}/${number}/`,
   jobUrl,
 });
-function multibranch() {
+const multibranch = () => {
   const h = harness();
   h.config.jobs = [{ url: `${PROJECT}/` }];
   return h;
-}
+};
 
 test("a finished build of a branch job Jenkins no longer lists (its branch merged and deleted) stays the commit's", async () => {
   const h = multibranch();
   h.saved.set(SHA, { sha: SHA, runs: [branchBuild(MERGED, 29, "completed")] });
   h.list({ data: [], jobUrls: [DEVELOP] });
   await h.lifecycle.fetchInitial(undefined, undefined, true);
-  expect(h.service.getCommitData(SHA)?.runs.map(run => run.id)).toEqual([`${MERGED}#29`]);
+  expect(h.service.getCommitData(SHA)?.runs.map(r => r.id)).toEqual([`${MERGED}#29`]);
   await h.service.refreshWindow();
-  expect(h.service.getCommitData(SHA)?.runs.map(run => run.id)).toEqual([`${MERGED}#29`]);
+  expect(h.service.getCommitData(SHA)?.runs.map(r => r.id)).toEqual([`${MERGED}#29`]);
   expect(h.app.badges.get(SHA)?.badge).toBe("fail");
 });
 
@@ -200,15 +164,13 @@ test("a running build's refresh without a token (its command gave none) says why
   let token: string | null = "token";
   tokens.get = async () => token;
   const h = harness(tokens);
-  const running: JenkinsRun = { ...build, id: `${JOB}#4`, runNumber: 4, status: "running", conclusion: null };
-  h.list({ data: [running] });
+  h.list({ data: [{ ...build, id: `${JOB}#4`, runNumber: 4, status: "running", conclusion: null }] });
   await h.lifecycle.fetchInitial(undefined, undefined, true);
-  expect(h.service.getCommitData(SHA)?.runs.map(run => run.status)).toEqual(["running"]);
+  expect(h.service.getCommitData(SHA)?.runs.map(r => r.status)).toEqual(["running"]);
   token = null;
   await h.lifecycle.fetchRefresh(undefined, true, false);
   expect(h.app.status).toEqual({ kind: "error", message: "Jenkins unavailable. Missing JENKINS_TOKEN." });
   expect(h.api.fetchJenkinsRunsForBuilds).not.toHaveBeenCalled();
-  // Reload runs a command that gave none again (signed in since); an automatic refresh doesn't.
   expect(h.tokens.retries).toHaveLength(0);
   await h.lifecycle.fetchRefresh(undefined, true, true);
   expect(h.tokens.retries).toHaveLength(1);
@@ -219,19 +181,16 @@ test("a log Jenkins refuses the token for forgets a command's token, so the next
   h.api.fetchJenkinsConsoleLog.mockImplementation(async () => {
     throw new ProviderAuthError(JENKINS_BANNER.authFailed);
   });
-  const running: JenkinsRun = { ...build, id: `${JOB}#4`, runNumber: 4, status: "running", conclusion: null };
-  await expect(h.service.fetchRunLog(running)).rejects.toThrow(JENKINS_BANNER.authFailed);
+  await expect(
+    h.service.fetchRunLog({ ...build, id: `${JOB}#4`, runNumber: 4, status: "running", conclusion: null }),
+  ).rejects.toThrow(JENKINS_BANNER.authFailed);
   expect(h.tokens.refusals).toHaveLength(1);
 });
 
 test("an authentication failure on a build's stages freezes automatic requests too, and says so", async () => {
   const h = harness();
   await h.lifecycle.fetchInitial(undefined, undefined, true);
-  h.api.fetchJenkinsRunJobs.mockImplementation(async () => ({
-    jobs: [],
-    error: JENKINS_BANNER.authFailed,
-    failure: "auth" as const,
-  }));
+  h.api.fetchJenkinsRunJobs.mockResolvedValue({ jobs: [], error: JENKINS_BANNER.authFailed, failure: "auth" });
   const running = { ...build, id: `${JOB}#4`, runNumber: 4, status: "in_progress", conclusion: null };
   await h.service.fetchJobsForRun(running);
   expect(h.app.status).toEqual({ kind: "error", message: JENKINS_BANNER.authFailed });
@@ -248,10 +207,8 @@ test("a finished build's log is kept in the cache, not in memory: once the cache
   await h.lifecycle.fetchInitial(undefined, undefined, true);
   expect(await h.service.fetchRunLog(build)).toBe("log");
   expect(await h.service.fetchRunLog(build)).toBe("log");
-  // The second open read the cache.
   expect(h.api.fetchJenkinsConsoleLog).toHaveBeenCalledTimes(1);
   expect(h.logs.get(`${SHA}:${build.id}`)).toBe("log");
-  // Evicted (the cache screen, or its limit): asked again.
   h.logs.clear();
   expect(await h.service.fetchRunLog(build)).toBe("log");
   expect(h.api.fetchJenkinsConsoleLog).toHaveBeenCalledTimes(2);

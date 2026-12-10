@@ -7,12 +7,12 @@ import { closeProviderCaches } from "../../../adapters/cache/sha-sqlite-cache";
 import { jenkinsAdapters } from "../../../adapters/jenkins/adapters";
 import * as api from "../../../adapters/jenkins/api";
 import { JenkinsCache } from "../../../adapters/jenkins/cache";
-import { buildGraph } from "../../../core/git/graph";
 import type { Commit } from "../../../core/git/types";
 import { JENKINS_BANNER } from "../../../core/jenkins/banner";
 import type { JenkinsRun } from "../../../core/jenkins/types";
 import * as monotonic from "../../../core/monotonic";
 import type { ProviderFailure } from "../../../core/provider-failure";
+import { deferred, makeGraphChain, makeJenkinsJob, makeJenkinsRun } from "../../../testing/fixtures";
 import { removeFolder } from "../../../testing/remove-folder";
 import { settle, waitFor } from "../../../testing/wait";
 import { tabNoticeFor } from "../../app/app-tab-notice";
@@ -23,20 +23,18 @@ const SHA = "c".repeat(40);
 const TOKEN_ENV = "CODEPULSE_TEST_JENKINS_TOKEN";
 const JOB_URL = "https://jenkins.example.com/job/app/";
 
-const run = (overrides: Partial<JenkinsRun> = {}): JenkinsRun => ({
-  id: `${JOB_URL}#1`,
-  name: "app",
-  status: "completed",
-  conclusion: "success",
-  headSha: SHA,
-  runNumber: 1,
-  startedAt: "2026-01-01T00:00:00Z",
-  updatedAt: "2026-01-01T00:01:00Z",
-  url: `${JOB_URL}1/`,
-  jobLabel: "app",
-  jobUrl: JOB_URL,
-  ...overrides,
-});
+const run = (overrides: Partial<JenkinsRun> = {}): JenkinsRun =>
+  makeJenkinsRun({
+    id: `${JOB_URL}#1`,
+    name: "app",
+    headSha: SHA,
+    startedAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-01T00:01:00Z",
+    url: `${JOB_URL}1/`,
+    jobLabel: "app",
+    jobUrl: JOB_URL,
+    ...overrides,
+  });
 
 const result = (data: JenkinsRun[], error: string | null = null, failure?: ProviderFailure) => ({
   data,
@@ -53,21 +51,18 @@ const cleanup: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
   for (const finish of cleanup.splice(0).reverse()) await finish();
 });
-
-const commit = (hash: string, parent?: string) => ({
-  hash,
-  shortHash: hash.slice(0, 7),
-  parents: parent ? [parent] : [],
-  subject: "build",
-  body: "",
-  author: "Author",
-  authorEmail: "author@example.com",
-  authorDate: "2026-01-01T00:00:00Z",
-  committer: "Author",
-  committerEmail: "author@example.com",
-  commitDate: "2026-01-01T00:00:00Z",
-  refs: [],
-});
+const until = async (check: () => boolean) => {
+  await waitFor(check);
+  await settle();
+};
+const withClockOffset = async (ms: number, fn: () => Promise<void>) => {
+  const clock = spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + ms);
+  try {
+    await fn();
+  } finally {
+    clock.mockRestore();
+  }
+};
 
 async function mountJenkins(
   options: {
@@ -85,17 +80,17 @@ async function mountJenkins(
     else process.env[TOKEN_ENV] = original;
   });
   const root = await mkdtemp(join(tmpdir(), "codepulse-jenkins-hook-"));
-  cleanup.push(async () => {
-    await removeFolder(root, () => closeProviderCaches());
-  });
+  cleanup.push(() => removeFolder(root, () => closeProviderCaches()));
   await options.seed?.(root);
   const answer = options.truncated
     ? { ...result([run()]), discoveryComplete: false, discoveryTruncated: true, branchJobs: { shown: 25, total: 61 } }
     : result([run()]);
   const graph = spyOn(api, "fetchJenkinsGraphDataForSHAs").mockResolvedValue(answer);
   const full = spyOn(api, "fetchJenkinsDataForSHAs").mockResolvedValue(answer);
-  cleanup.push(() => graph.mockRestore());
-  cleanup.push(() => full.mockRestore());
+  cleanup.push(() => {
+    graph.mockRestore();
+    full.mockRestore();
+  });
   let mounted!: {
     state: ReturnType<typeof createAppState>["state"];
     actions: ReturnType<typeof createAppState>["actions"];
@@ -106,15 +101,7 @@ async function mountJenkins(
     const { state, actions } = createAppState();
     actions.setRepoPath("/repo/jenkins-hook");
     actions.setActiveProviderView("jenkins");
-    const hashes = [SHA, ...(options.older ?? [])];
-    actions.setGraphRows(
-      buildGraph(
-        hashes.map((hash, index) => ({
-          ...commit(hash, hashes[index + 1]),
-          refs: index === 0 ? (options.refs ?? []) : [],
-        })),
-      ),
-    );
+    actions.setGraphRows(makeGraphChain([SHA, ...(options.older ?? [])], options.refs));
     const jenkins = useJenkinsCI({
       state,
       actions,
@@ -132,12 +119,6 @@ async function mountJenkins(
   });
   return { ...mounted, graph, full, root };
 }
-
-/** Until `check` holds, and what it let resolve has run (disk cache work is asynchronous). */
-const until = async (check: () => boolean) => {
-  await waitFor(check);
-  await settle();
-};
 
 test("over the branch-job limit, the graph's branches are asked for first and the notice gives the counts", async () => {
   const { state, graph, full } = await mountJenkins({
@@ -157,7 +138,6 @@ test("over the branch-job limit, the graph's branches are asked for first and th
     message:
       "Jenkins branch jobs · 25 of 61 read. Branches in the graph come first. Builds on the other 36 do not show.",
   });
-  // Like the other tab notices: a short headline, then a muted line on what it means.
   expect(tabNoticeFor({ view: "jenkins", source: "Jenkins", status, providerNotice: null })).toMatchObject({
     kind: "warning",
     title: "Branch jobs · 25 of 61 read",
@@ -170,7 +150,7 @@ test("over the branch-job limit, the finished builds that were read are still ca
   await jenkins.refresh();
   await until(() => state.providerStatusFor("jenkins").kind === "warning");
   const cached = await new JenkinsCache({ root, maxEntries: 200 }).read("/repo/jenkins-hook", SHA, { touch: false });
-  expect(cached?.runs.map(cachedRun => cachedRun.id)).toEqual([`${JOB_URL}#1`]);
+  expect(cached?.runs.map(r => r.id)).toEqual([`${JOB_URL}#1`]);
 });
 
 test("manual refresh re-queries the whole graph window even when no build is running", async () => {
@@ -202,12 +182,12 @@ test("the footer activity says fetching only while a Jenkins fetch runs", async 
   await settle();
   const activity = () => state.providers.get("jenkins")?.activity?.() ?? null;
   expect(activity()).toBeNull();
-  let release!: () => void;
-  graph.mockImplementationOnce(() => new Promise(resolve => (release = () => resolve(result([run()])))));
+  const gate = deferred<ReturnType<typeof result>>();
+  graph.mockImplementationOnce(() => gate.promise);
   const pending = jenkins.refresh();
   await until(() => activity() === "fetching");
   expect(activity()).toBe("fetching");
-  release();
+  gate.resolve(result([run()]));
   await pending;
   await until(() => activity() === null);
   expect(activity()).toBeNull();
@@ -217,25 +197,19 @@ test("after a 401, entering the view again stays frozen; only Reload retries", a
   const { jenkins, state, actions, graph } = await mountJenkins();
   const running = spyOn(api, "fetchJenkinsRunsForBuilds").mockResolvedValue({ data: [], error: null });
   cleanup.push(() => running.mockRestore());
-  // A running build arrives with the 401, so re-entering the view would normally re-check it.
   graph.mockResolvedValue(result([run({ status: "running", conclusion: null })], JENKINS_BANNER.authFailed, "auth"));
   await jenkins.refresh();
   await settle();
   expect(state.providerStatusFor("jenkins")).toEqual({ kind: "error", message: JENKINS_BANNER.authFailed });
   const calls = graph.mock.calls.length;
-  // Come back after the stale threshold: an automatic fetch, which must not lift the freeze.
-  const clock = spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + 120_000);
-  try {
+  await withClockOffset(120_000, async () => {
     actions.setActiveProviderView("git");
     actions.setActiveProviderView("jenkins");
     await settle();
     expect(graph.mock.calls.length).toBe(calls);
     expect(running).not.toHaveBeenCalled();
-    // Jobs are not requested while frozen either; the reason is shown instead.
     expect(await jenkins.fetchJobsForRun(run(), undefined)).toEqual({ jobs: [], error: JENKINS_BANNER.authFailed });
-  } finally {
-    clock.mockRestore();
-  }
+  });
   graph.mockResolvedValue(result([run()]));
   await jenkins.refresh();
   await until(() => graph.mock.calls.length > calls);
@@ -244,24 +218,24 @@ test("after a 401, entering the view again stays frozen; only Reload retries", a
 
 test("stages of a finished build are cached only once every stage has finished", async () => {
   const { jenkins } = await mountJenkins();
-  const stage = (status: string) => ({
-    id: "s",
-    name: "build",
-    status,
-    conclusion: status === "completed" ? "success" : null,
-    startedAt: null,
-    completedAt: null,
-  });
-  const job = (stageStatus: string) => ({
-    id: "j",
-    name: "app",
-    status: "completed",
-    conclusion: "success",
-    startedAt: null,
-    completedAt: null,
-    steps: [stage(stageStatus)],
-    tests: null,
-  });
+  const job = (stageStatus: string) =>
+    makeJenkinsJob({
+      id: "j",
+      name: "app",
+      startedAt: null,
+      completedAt: null,
+      tests: null,
+      steps: [
+        {
+          id: "s",
+          name: "build",
+          status: stageStatus,
+          conclusion: stageStatus === "completed" ? "success" : null,
+          startedAt: null,
+          completedAt: null,
+        },
+      ],
+    });
   const stages = spyOn(api, "fetchJenkinsRunJobs")
     .mockResolvedValueOnce({ jobs: [job("running")], error: null })
     .mockResolvedValue({ jobs: [job("completed")], error: null });
@@ -275,15 +249,7 @@ test("stages of a finished build are cached only once every stage has finished",
 
 test("a finished build whose test report could not be read is asked for again, then cached", async () => {
   const { jenkins } = await mountJenkins();
-  const job = {
-    id: "j",
-    name: "app",
-    status: "completed",
-    conclusion: "unstable",
-    startedAt: null,
-    completedAt: null,
-    steps: [],
-  };
+  const job = makeJenkinsJob({ id: "j", name: "app", conclusion: "unstable", startedAt: null, completedAt: null });
   const report = { passCount: 3, failCount: 1, skipCount: 0, failed: [] };
   const stages = spyOn(api, "fetchJenkinsRunJobs")
     .mockResolvedValueOnce({ jobs: [job], error: null })
@@ -296,18 +262,16 @@ test("a finished build whose test report could not be read is asked for again, t
 });
 
 test("a Reload queued behind a fetch of the same window still asks Jenkins again", async () => {
-  let release!: () => void;
-  const gate = new Promise<void>(resolve => (release = resolve));
+  const gate = deferred();
   const { jenkins, graph } = await mountJenkins();
   graph.mockImplementationOnce(async () => {
-    await gate;
+    await gate.promise;
     return result([run()]);
   });
   await until(() => graph.mock.calls.length === 1);
-  // The view-entry fetch covers the window; Reload waits behind it.
   const reload = jenkins.refresh();
   await settle();
-  release();
+  gate.resolve();
   await reload;
   await until(() => graph.mock.calls.length > 1);
   expect(graph.mock.calls.length).toBe(2);
@@ -315,7 +279,6 @@ test("a Reload queued behind a fetch of the same window still asks Jenkins again
 });
 
 test("loading shows every cached commit, also below the fetch depth, and asks Jenkins only for the depth", async () => {
-  // Ten newer commits fill the fetch depth of 10; the cached one sits below it.
   const newer = Array.from({ length: 9 }, (_, i) => String(i + 1).repeat(40));
   const older = "a".repeat(40);
   const { state, graph } = await mountJenkins({
@@ -341,18 +304,12 @@ test("on the dashboard, the refresh asks Jenkins about running builds again, as 
   await jenkins.refresh();
   await settle();
   expect(jenkins.getCommitData(SHA)?.runs[0]?.status).toBe("running");
-  // Listed again, Jenkins has it finished too.
   graph.mockResolvedValue(result([run()]));
-
-  // The dashboard shows Jenkins' events: past the stale time, showing it refreshes the running build.
-  const clock = spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + 120_000);
-  try {
+  await withClockOffset(120_000, async () => {
     actions.setActiveProviderView("git");
     actions.setActiveProviderView("dashboard");
     await until(() => running.mock.calls.length > 0);
-  } finally {
-    clock.mockRestore();
-  }
+  });
   expect(running).toHaveBeenCalledTimes(1);
   expect(jenkins.getCommitData(SHA)?.runs[0]).toMatchObject({ status: "completed", conclusion: "success" });
 });
@@ -363,36 +320,28 @@ test("automatic refresh finds a build that started after the first fetch, for a 
   await jenkins.refresh();
   await settle();
   expect(jenkins.getCommitData(SHA)?.runs ?? []).toEqual([]);
-
   graph.mockResolvedValue(result([run({ status: "running", conclusion: null })]));
   const calls = graph.mock.calls.length;
-  const clock = spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + 120_000);
-  try {
+  await withClockOffset(120_000, async () => {
     actions.setActiveProviderView("git");
     actions.setActiveProviderView("dashboard");
     await until(() => graph.mock.calls.length > calls);
-  } finally {
-    clock.mockRestore();
-  }
+  });
   await until(() => (jenkins.getCommitData(SHA)?.runs.length ?? 0) > 0);
   expect(jenkins.getCommitData(SHA)?.runs[0]?.status).toBe("running");
-  // A refresh of commits already asked about may skip jobs whose last build is unchanged.
   expect(graph.mock.calls.at(-1)?.[4]?.knownLastBuilds).toBeDefined();
 });
 
 test("commits Jenkins hasn't been asked about, and Reload, skip no job and discover the jobs again", async () => {
   const { jenkins, actions, graph } = await mountJenkins();
-  // Discovery found a branch job: the next fetches still start from the configured job, to find new branches.
   graph.mockResolvedValue({ ...result([run()]), jobUrls: [`${JOB_URL}job/main`] });
   await jenkins.refresh();
   await settle();
   expect(graph.mock.calls.at(-1)?.[0]).toEqual([{ url: JOB_URL }]);
   expect(graph.mock.calls.at(-1)?.[4]?.knownLastBuilds).toBeUndefined();
-
-  // A commit the graph just got (after a fetch): asked about without the last-build shortcut.
   const NEW = "d".repeat(40);
   const calls = graph.mock.calls.length;
-  actions.setGraphRows(buildGraph([commit(NEW, SHA), commit(SHA)]));
+  actions.setGraphRows(makeGraphChain([NEW, SHA]));
   await until(() => graph.mock.calls.length > calls);
   const [jobs, , , shas, options] = graph.mock.calls.at(-1) ?? [];
   expect(shas).toEqual([NEW]);
@@ -407,15 +356,11 @@ test("reading only some branch jobs is a notice, not a failure: automatic refres
   await jenkins.refresh();
   await settle();
   const calls = graph.mock.calls.length;
-  // 45 seconds on: past the 30-second staleness, within the minute two failures would have to wait.
-  const clock = spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + 45_000);
-  try {
+  await withClockOffset(45_000, async () => {
     actions.setActiveProviderView("git");
     actions.setActiveProviderView("dashboard");
     await until(() => graph.mock.calls.length > calls);
-  } finally {
-    clock.mockRestore();
-  }
+  });
   expect(graph.mock.calls.length).toBeGreaterThan(calls);
 });
 
