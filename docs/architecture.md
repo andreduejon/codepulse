@@ -96,7 +96,8 @@ Each service is a plain function or class in core with its ports as parameters, 
 | the graph's Git data: load, pages, fetch | `core/git/data-service.ts` | `tui/hooks/use-data-loader.ts` |
 | the selected commit's details | `core/git/commit-detail.ts` | `tui/hooks/use-detail-loader.ts` |
 | path mode | `core/git/path-filter.ts` | `tui/hooks/use-path-filter.ts` |
-| the Dashboard's events | `core/dashboard/load.ts` | `tui/dashboard/use-dashboard.ts` |
+| the Dashboard's events: read, merged with what the providers hold, fixed marked | `core/dashboard/load.ts`, `core/dashboard/events.ts` | `tui/dashboard/use-dashboard.ts` |
+| a CI run's jobs (GitHub, Jenkins): loading, rows, attempts, where the cursor lands | `core/ci/run-jobs.ts`, `core/ci/run-tree.ts` | `tui/providers/shared/provider-run-tree.tsx` |
 | a provider's fetch lifecycle (when, how often, backoff) | `core/fetch-lifecycle.ts` | `tui/providers/shared/use-provider-fetch-lifecycle.ts` |
 | GitHub, Jenkins, OpenShift, Snyk, Sonar | `core/<provider>/service.ts` | `tui/providers/<provider>/use-*.ts` |
 | which rows a long list mounts | `core/scroll-window.ts` | `tui/hooks/use-scroll-window.ts` |

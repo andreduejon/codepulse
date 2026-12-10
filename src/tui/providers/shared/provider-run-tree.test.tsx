@@ -2,6 +2,7 @@ import { expect, mock, spyOn, test } from "bun:test";
 import type { KeyEvent } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
+import type { ProviderTreeJob, ProviderTreeNote, ProviderTreeRun } from "../../../core/ci/run-tree";
 import { makeNavRef } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
 import { rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
@@ -10,13 +11,7 @@ import { createDetailMemory, type DetailMemory } from "../../components/detail-m
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import * as clipboard from "../../hooks/use-clipboard";
-import {
-  ProviderRunTree,
-  type ProviderRunTreeProps,
-  type ProviderTreeJob,
-  type ProviderTreeNote,
-  type ProviderTreeRun,
-} from "./provider-run-tree";
+import { ProviderRunTree, type ProviderRunTreeProps } from "./provider-run-tree";
 
 const date = "2026-01-01T00:00:00Z";
 const RUN_URL = "https://github.com/o/r/actions/runs/1";

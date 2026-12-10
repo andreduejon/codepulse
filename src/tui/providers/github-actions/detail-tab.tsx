@@ -8,6 +8,7 @@
  * rendered during setup before the AppStateContext.Provider mounts (AGENTS.md rule 5).
  */
 import { createMemo } from "solid-js";
+import type { ProviderTreeJob, ProviderTreeRun, ProviderTreeStep } from "../../../core/ci/run-tree";
 import { githubRunJson, type ReadJobLog, type ReadRunArtifacts, runPage } from "../../../core/github/run-json";
 import type {
   GitHubCommitData,
@@ -18,12 +19,7 @@ import type {
 } from "../../../core/github/types";
 import { BUSY } from "../../utils/busy-text";
 import { type DetailTabNavProps, useCommitReload } from "../shared/detail-tree";
-import {
-  ProviderRunTree,
-  type ProviderTreeJob,
-  type ProviderTreeRun,
-  type ProviderTreeStep,
-} from "../shared/provider-run-tree";
+import { ProviderRunTree } from "../shared/provider-run-tree";
 import { annotationNotes } from "./annotations";
 
 export interface ActionsDetailTabProps extends DetailTabNavProps {

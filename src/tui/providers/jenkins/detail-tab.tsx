@@ -1,4 +1,5 @@
 import { createMemo } from "solid-js";
+import type { ProviderTreeJob, ProviderTreeRun } from "../../../core/ci/run-tree";
 import {
   jenkinsBuildJson,
   type ReadArtifacts,
@@ -15,7 +16,7 @@ import type {
 } from "../../../core/jenkins/types";
 import { BUSY } from "../../utils/busy-text";
 import { type DetailTabNavProps, useCommitReload } from "../shared/detail-tree";
-import { ProviderRunTree, type ProviderTreeJob, type ProviderTreeRun } from "../shared/provider-run-tree";
+import { ProviderRunTree } from "../shared/provider-run-tree";
 import { jenkinsTestsJob } from "./tests";
 
 export interface JenkinsDetailTabProps extends DetailTabNavProps {

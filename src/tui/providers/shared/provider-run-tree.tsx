@@ -2,6 +2,23 @@ import type { MouseEvent, Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, onMount, Show, untrack } from "solid-js";
 import { isAbortError } from "../../../core/abort";
 import { debugError } from "../../../core/banner";
+import { createRunJobsLoader } from "../../../core/ci/run-jobs";
+import {
+  attemptKey,
+  attemptStatus,
+  firstJobIndex,
+  lastFinished,
+  type ProviderTreeJob,
+  type ProviderTreeJobFetchResult,
+  type ProviderTreeNote,
+  type ProviderTreeRun,
+  type RunAttempts,
+  type RunTreeItem,
+  runTreeItemKey,
+  runTreeItems,
+  siblingJobs,
+  splitAttempts,
+} from "../../../core/ci/run-tree";
 import type { DebugEventSource } from "../../../core/debug-events";
 import { categorize } from "../../../core/status";
 import { createRememberedSignal } from "../../components/detail-memory";
@@ -22,100 +39,7 @@ import {
 } from "./detail-rows";
 import { type DetailTabNavProps, toggleInSet, useDetailTree } from "./detail-tree";
 import { useOpenRowShortcut } from "./open-row";
-import { fetchProviderJobs } from "./provider-job-fetch";
 import { statusColor } from "./status";
-
-export interface ProviderTreeStep {
-  id: string;
-  name: string;
-  status: string;
-  conclusion: string | null;
-}
-
-export interface ProviderTreeRun<TRaw> {
-  id: string;
-  label: string;
-  status: string;
-  conclusion: string | null;
-  runNumber: number;
-  /** When it last changed: its age. */
-  updatedAt: string;
-  /** The run's web page, opened with `o`. */
-  url?: string;
-  raw: TRaw;
-}
-
-export interface ProviderTreeJob<TJobRaw> {
-  id: string;
-  name: string;
-  status: string;
-  conclusion: string | null;
-  /** When it ended: an earlier attempt's age. */
-  completedAt: string | null;
-  steps: ProviderTreeStep[];
-  /** The job's web page, opened with `o`. */
-  url?: string;
-  /** Why it failed, one selectable row each after the steps (GitHub annotations, Jenkins failed tests). */
-  notes?: ProviderTreeNote[];
-  /** A row above the notes with their count (`Annotations`); without it the notes follow the steps directly. */
-  notesLabel?: string;
-  /** The run attempt it belongs to (GitHub re-runs). The latest attempt's jobs show; earlier ones fold away. */
-  attempt?: number;
-  /** Muted text after the name (`  3 failed · 1,204 passed`), cut before the name when space is short. */
-  tail?: string;
-  raw: TJobRaw;
-}
-
-/** The jobs of an earlier attempt of a re-run, folded into one `attempt N` row. */
-interface AttemptGroup<TJobRaw> {
-  number: number;
-  jobs: ProviderTreeJob<TJobRaw>[];
-}
-
-/** A run's jobs split by attempt: the latest attempt's jobs, and earlier attempts newest first. */
-function splitAttempts<TJobRaw>(jobs: ProviderTreeJob<TJobRaw>[]) {
-  const latest = jobs.reduce((max, job) => Math.max(max, job.attempt ?? 1), 1);
-  const earlier = new Map<number, ProviderTreeJob<TJobRaw>[]>();
-  for (const job of jobs) {
-    const number = job.attempt ?? 1;
-    if (number !== latest) earlier.set(number, [...(earlier.get(number) ?? []), job]);
-  }
-  return {
-    latest,
-    current: jobs.filter(job => (job.attempt ?? 1) === latest),
-    attempts: [...earlier]
-      .sort((a, b) => b[0] - a[0])
-      .map(([number, attemptJobs]): AttemptGroup<TJobRaw> => ({ number, jobs: attemptJobs })),
-  };
-}
-
-/** An attempt's status from its jobs: failed if one failed, running if one runs, cancelled if all were. */
-function attemptStatus<TJobRaw>(jobs: ProviderTreeJob<TJobRaw>[]): { status: string; conclusion: string | null } {
-  const categories = jobs.map(job => categorize(job.status, job.conclusion));
-  if (categories.includes("fail")) return { status: "completed", conclusion: "failure" };
-  if (categories.includes("running")) return { status: "in_progress", conclusion: null };
-  if (categories.includes("queued")) return { status: "queued", conclusion: null };
-  if (categories.length > 0 && categories.every(c => c === "cancelled"))
-    return { status: "completed", conclusion: "cancelled" };
-  return { status: "completed", conclusion: "success" };
-}
-
-/** A selectable row under a job that says why it failed: `✗ src/auth.test.ts:42  Expected 200, received 401`. */
-export interface ProviderTreeNote {
-  id: string;
-  /** `✗` in the error colour for a failure, `!` in the warning colour for a warning. */
-  mark: "fail" | "warning";
-  text: string;
-  /** Its web page for `o`; the job's page otherwise. */
-  url?: string;
-  /** Text to find in the job's log when the note is opened (an annotation's message). */
-  search?: string;
-}
-
-export interface ProviderTreeJobFetchResult<TJobRaw> {
-  jobs: ProviderTreeJob<TJobRaw>[];
-  error: string | null;
-}
 
 /** What a tree records about a commit besides its open rows; mutable, so no effect runs again on it. */
 interface OpenedMemory {
@@ -140,20 +64,6 @@ const newOpenedMemory = (): OpenedMemory => ({
   targetOpenedKey: null,
   targetFocusedKey: null,
 });
-
-type FlatItem<TRaw, TJobRaw> =
-  | { kind: "reload"; flatIndex: number }
-  | { kind: "run"; run: ProviderTreeRun<TRaw>; flatIndex: number }
-  | { kind: "job"; job: ProviderTreeJob<TJobRaw>; run: ProviderTreeRun<TRaw>; flatIndex: number }
-  | { kind: "attempt"; attempt: AttemptGroup<TJobRaw>; run: ProviderTreeRun<TRaw>; flatIndex: number }
-  | { kind: "copy"; run: ProviderTreeRun<TRaw>; flatIndex: number }
-  | {
-      kind: "note";
-      note: ProviderTreeNote;
-      job: ProviderTreeJob<TJobRaw>;
-      run: ProviderTreeRun<TRaw>;
-      flatIndex: number;
-    };
 
 /** How long the dashboard's event stays selected before its run opens (and loads its jobs) on its own. */
 const TARGET_OPEN_DELAY_MS = 400;
@@ -230,9 +140,12 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   const [expandedRuns, setExpandedRuns] = remembered("expandedRuns", () => new Set<string>());
   /** Open earlier attempts, as `runId:number`. */
   const [expandedAttempts, setExpandedAttempts] = remembered("expandedAttempts", () => new Set<string>());
-  const [fetchedJobs, setFetchedJobs] = remembered("fetchedJobs", () => new Map<string, ProviderTreeJob<TJobRaw>[]>());
-  const [jobErrors, setJobErrors] = remembered("jobErrors", () => new Map<string, string>());
-  const [loadedRuns, setLoadedRuns] = remembered("loadedRuns", () => new Set<string>());
+  const [fetchedJobs, setFetchedJobs] = remembered(
+    "fetchedJobs",
+    (): ReadonlyMap<string, ProviderTreeJob<TJobRaw>[]> => new Map(),
+  );
+  const [jobErrors, setJobErrors] = remembered("jobErrors", (): ReadonlyMap<string, string> => new Map());
+  const [loadedRuns, setLoadedRuns] = remembered("loadedRuns", (): ReadonlySet<string> => new Set());
   /** Which commit already had its failed run opened, the single run opened, and each run's last seen status. */
   const opened = props.memory?.("opened", newOpenedMemory) ?? newOpenedMemory();
   if (opened.dataKey !== props.dataKey) {
@@ -240,7 +153,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     opened.autoExpandedSignature = null;
     opened.runSignatures.clear();
   }
-  const [loadingRuns, setLoadingRuns] = createSignal<Set<string>>(new Set());
+  const [loadingRuns, setLoadingRuns] = createSignal<ReadonlySet<string>>(new Set());
   /** Runs being copied (their failed step's log read first), and what each copy waits on. */
   const [copyingRuns, setCopyingRuns] = createSignal<ReadonlySet<string>>(new Set());
   const copyControllers = new Map<string, AbortController>();
@@ -257,23 +170,29 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     if (notCopiedTimer) clearTimeout(notCopiedTimer);
   });
   const [pendingFocusRunId, setPendingFocusRunId] = createSignal<string | null>(null);
-  const fetchControllers = new Map<string, AbortController>();
-  /** Runs whose status changed while their jobs were loading; they load again when that request settles. */
-  const reloadAfterLoad = new Set<string>();
   let previousDataKey = props.dataKey;
-
-  const itemKey = (item: FlatItem<TRaw, TJobRaw>) =>
-    item.kind === "reload"
-      ? "reload"
-      : item.kind === "run"
-        ? `run:${item.run.id}`
-        : item.kind === "job"
-          ? `job:${item.run.id}:${item.job.id}`
-          : item.kind === "attempt"
-            ? `attempt:${item.run.id}:${item.attempt.number}`
-            : item.kind === "copy"
-              ? `copy:${item.run.id}`
-              : `note:${item.run.id}:${item.job.id}:${item.note.id}`;
+  /**
+   * Its runs' jobs, loaded into what this tree keeps per commit. The loader reads them untracked, as an update does: an
+   * effect that opens a run doesn't run again on what the loading changes.
+   */
+  const cell = <T,>(get: () => T, set: (value: T) => void) => ({ get: () => untrack(get), set });
+  const jobs = createRunJobsLoader<TRaw, TJobRaw>({
+    store: {
+      jobs: cell(fetchedJobs, setFetchedJobs),
+      errors: cell(jobErrors, setJobErrors),
+      loaded: cell(loadedRuns, setLoadedRuns),
+      loading: cell(loadingRuns, setLoadingRuns),
+    },
+    fetchJobs: (run, signal) => props.fetchJobsForRun(run, signal),
+    debugSource: props.debugSource,
+    isOpen: runId => expandedRuns().has(runId),
+    currentRun: runId => props.runs.find(entry => entry.id === runId),
+    jobsFinal: jobsList => props.jobsFinal?.(jobsList) ?? true,
+    onNothing: () => setPendingFocusRunId(null),
+    onAbort: runId => {
+      if (pendingFocusRunId() === runId) setPendingFocusRunId(null);
+    },
+  });
 
   const reloadEnabled = () => props.reloadEnabled !== false && !!props.onReloadCommit;
   const reloadBusy = () => !!props.reloadBusy;
@@ -290,10 +209,9 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   const { mouseRow, hoverBg } = rows;
 
   // Before every memo that reads them (createMemo runs eagerly).
-  const runJobs = createMemo(() => new Map([...fetchedJobs()].map(([id, jobs]) => [id, splitAttempts(jobs)])));
-  const jobsOf = (runId: string) =>
-    runJobs().get(runId) ?? { latest: 1, current: [] as ProviderTreeJob<TJobRaw>[], attempts: [] };
-  const attemptKey = (runId: string, number: number) => `${runId}:${number}`;
+  const runJobs = createMemo(() => new Map([...fetchedJobs()].map(([id, list]) => [id, splitAttempts(list)])));
+  const noJobs: RunAttempts<TJobRaw> = { latest: 1, current: [], attempts: [] };
+  const jobsOf = (runId: string) => runJobs().get(runId) ?? noJobs;
   const toggleAttempt = (runId: string, number: number) =>
     setExpandedAttempts(prev => toggleInSet(prev, attemptKey(runId, number)));
 
@@ -301,13 +219,6 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   /** A mark under the mouse: its status in words, as the tab's legend says it. */
   const hoverMark = (target: Renderable | null, status: string, conclusion: string | null) =>
     hoverTip(target, { text: runStatusWord(categorize(status, conclusion), props.cancelled ?? "cancelled") });
-  /** When the last of these jobs ended: an earlier attempt's age. */
-  const lastFinished = (jobs: readonly ProviderTreeJob<TJobRaw>[]) =>
-    jobs.reduce<string | null>(
-      (latest, job) => (job.completedAt && (!latest || job.completedAt > latest) ? job.completedAt : latest),
-      null,
-    );
-
   /**
    * The ages column of runs and earlier attempts. Rows show no times or counts, like the OpenShift tree: a job's and
    * a step's time are in the log viewer.
@@ -357,93 +268,22 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     }
   };
 
-  const flatItems = createMemo((): FlatItem<TRaw, TJobRaw>[] => {
-    const expanded = expandedRuns();
-    const openAttempts = expandedAttempts();
-    const items: FlatItem<TRaw, TJobRaw>[] = [];
-    let idx = 0;
-    // A disabled reload row stays visible (muted) but leaves the cursor order.
-    if (props.onReloadCommit && reloadEnabled()) items.push({ kind: "reload", flatIndex: idx++ });
-    for (const run of props.runs) {
-      items.push({ kind: "run", run, flatIndex: idx++ });
-      if (!expanded.has(run.id)) continue;
-      const { current, attempts } = jobsOf(run.id);
-      for (const job of current) {
-        items.push({ kind: "job", job, run, flatIndex: idx++ });
-        for (const note of job.notes ?? []) items.push({ kind: "note", note, job, run, flatIndex: idx++ });
-      }
-      if (copyShown(run.id)) items.push({ kind: "copy", run, flatIndex: idx++ });
-      for (const attempt of attempts) {
-        items.push({ kind: "attempt", attempt, run, flatIndex: idx++ });
-        if (!openAttempts.has(attemptKey(run.id, attempt.number))) continue;
-        for (const job of attempt.jobs) items.push({ kind: "job", job, run, flatIndex: idx++ });
-      }
-    }
-    return items;
-  });
-  const indexByKey = createMemo(() => new Map(flatItems().map(item => [itemKey(item), item.flatIndex])));
+  const flatItems = createMemo((): RunTreeItem<TRaw, TJobRaw>[] =>
+    runTreeItems({
+      runs: props.runs,
+      // A disabled reload row stays visible (muted) but leaves the cursor order.
+      reload: !!props.onReloadCommit && reloadEnabled(),
+      expandedRuns: expandedRuns(),
+      expandedAttempts: expandedAttempts(),
+      jobsOf,
+      copy: !!props.copyRun,
+    }),
+  );
+  const indexByKey = createMemo(() => new Map(flatItems().map(item => [runTreeItemKey(item), item.flatIndex])));
   const flatIndexOf = (key: string) => indexByKey().get(key) ?? -1;
   const isCursoredKey = (key: string) => {
     const idx = flatIndexOf(key);
     return idx >= 0 && props.detailFocused() && props.detailCursorIndex() === idx;
-  };
-
-  const clearLoadingRun = (runId: string) =>
-    setLoadingRuns(prev => {
-      const next = new Set(prev);
-      next.delete(runId);
-      return next;
-    });
-
-  const abortRunFetch = (runId: string) => {
-    fetchControllers.get(runId)?.abort();
-    fetchControllers.delete(runId);
-    clearLoadingRun(runId);
-    if (pendingFocusRunId() === runId) setPendingFocusRunId(null);
-  };
-
-  const loadJobsForRun = async (run: ProviderTreeRun<TRaw>) => {
-    if (loadingRuns().has(run.id)) return;
-    const ctrl = new AbortController();
-    fetchControllers.set(run.id, ctrl);
-    setLoadingRuns(prev => new Set([...prev, run.id]));
-    setJobErrors(prev => {
-      const next = new Map(prev);
-      next.delete(run.id);
-      return next;
-    });
-    try {
-      const outcome = await fetchProviderJobs(
-        () => props.fetchJobsForRun(run, ctrl.signal),
-        ctrl.signal,
-        props.debugSource,
-      );
-      if (fetchControllers.get(run.id) !== ctrl || outcome.kind === "cancelled") return;
-      setFetchedJobs(prev => new Map(prev).set(run.id, outcome.jobs));
-      setJobErrors(prev => {
-        const next = new Map(prev);
-        if (outcome.error) next.set(run.id, outcome.error);
-        else next.delete(run.id);
-        return next;
-      });
-      setLoadedRuns(prev => {
-        const next = new Set(prev);
-        if (outcome.error) next.delete(run.id);
-        else next.add(run.id);
-        return next;
-      });
-      if (outcome.error || outcome.jobs.length === 0) setPendingFocusRunId(null);
-    } finally {
-      if (fetchControllers.get(run.id) === ctrl) {
-        fetchControllers.delete(run.id);
-        clearLoadingRun(run.id);
-        // The run changed while this request ran: load once more with the current run.
-        if (reloadAfterLoad.delete(run.id) && expandedRuns().has(run.id)) {
-          const current = props.runs.find(entry => entry.id === run.id);
-          if (current) void loadJobsForRun(current);
-        }
-      }
-    }
   };
 
   /**
@@ -459,13 +299,11 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   const toggleRun = (run: ProviderTreeRun<TRaw>, stay = false) => {
     const opening = !expandedRuns().has(run.id);
     const wasFocusedRun = !stay && props.detailCursorIndex() === flatIndexOf(`run:${run.id}`);
-    if (!opening) abortRunFetch(run.id);
+    if (!opening) jobs.abort(run.id);
     setExpandedRuns(prev => toggleInSet(prev, run.id));
-    if (opening && !loadedRuns().has(run.id) && !loadingRuns().has(run.id)) {
+    if (opening && !jobs.has(run.id)) {
       if (!stay) setPendingFocusRunId(run.id);
-      const initialJobs = props.getInitialJobsForRun?.(run) ?? [];
-      if (initialJobs.length > 0 && !fetchedJobs().has(run.id)) {
-        setFetchedJobs(prev => new Map(prev).set(run.id, initialJobs));
+      if (jobs.seed(run.id, props.getInitialJobsForRun?.(run) ?? [])) {
         if (wasFocusedRun) {
           queueMicrotask(() => {
             // Tracked: a run that arrives later (its commit's data loads after the focus) still gets the cursor, once.
@@ -474,54 +312,31 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
           });
         }
       }
-      void loadJobsForRun(run);
+      void jobs.load(run);
     }
-  };
-
-  /** Completed, with every loaded job and step completed: its jobs and steps cannot change any more. */
-  const isSettled = (run: ProviderTreeRun<TRaw>) => {
-    const jobs = fetchedJobs().get(run.id) ?? [];
-    return (
-      run.status === "completed" &&
-      jobs.every(job => job.status === "completed" && job.steps.every(step => step.status === "completed")) &&
-      (props.jobsFinal?.(jobs) ?? true)
-    );
   };
 
   const reloadCommit = async () => {
     // Expanded runs that failed to load or were still running get fresh jobs and steps too.
-    const stale = new Set(props.runs.filter(run => jobErrors().has(run.id) || !isSettled(run)).map(run => run.id));
+    const stale = jobs.unsettled(props.runs);
     await props.onReloadCommit?.();
-    await Promise.all(props.runs.filter(run => stale.has(run.id) && expandedRuns().has(run.id)).map(loadJobsForRun));
+    await Promise.all(props.runs.filter(run => stale.has(run.id) && expandedRuns().has(run.id)).map(jobs.load));
   };
 
   // Reload open runs whose status moved or that are still running (e.g. Jenkins stages progress while running).
   const runSignatures = opened.runSignatures;
   createEffect(() => {
     const runs = props.runs;
-    untrack(() => {
-      for (const run of runs) {
-        const signature = `${run.status}:${run.conclusion}:${run.updatedAt}`;
-        const previous = runSignatures.get(run.id);
-        runSignatures.set(run.id, signature);
-        if (previous === undefined || !expandedRuns().has(run.id)) continue;
-        if (previous === signature && run.status === "completed") continue;
-        if (loadingRuns().has(run.id)) reloadAfterLoad.add(run.id);
-        else if (loadedRuns().has(run.id)) void loadJobsForRun(run);
-      }
-    });
+    untrack(() => jobs.runsMoved(runs, runSignatures));
   });
 
   /** Stops what this tree has running: a tree mounted again (or for another commit) starts its own. */
   const stopLoading = () => {
-    for (const ctrl of fetchControllers.values()) ctrl.abort();
-    fetchControllers.clear();
+    jobs.stop();
     for (const ctrl of copyControllers.values()) ctrl.abort();
     copyControllers.clear();
     setCopyingRuns(new Set<string>());
-    setLoadingRuns(new Set<string>());
     setPendingFocusRunId(null);
-    reloadAfterLoad.clear();
     rows.clearHover();
   };
 
@@ -532,9 +347,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     stopLoading();
     setExpandedRuns(new Set<string>());
     setExpandedAttempts(new Set<string>());
-    setFetchedJobs(new Map<string, ProviderTreeJob<TJobRaw>[]>());
-    setJobErrors(new Map<string, string>());
-    setLoadedRuns(new Set<string>());
+    jobs.reset();
     opened.dataKey = props.dataKey;
     opened.autoExpandedSignature = null;
     runSignatures.clear();
@@ -542,21 +355,13 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
 
   onCleanup(stopLoading);
   // Back from another tab or layout: an open run whose jobs had not arrived yet loads them again.
-  onMount(() => {
-    for (const run of props.runs)
-      if (expandedRuns().has(run.id) && !loadedRuns().has(run.id) && !jobErrors().has(run.id)) void loadJobsForRun(run);
-  });
+  onMount(() => jobs.resume(props.runs));
 
   createEffect(() => {
     const runId = pendingFocusRunId();
     if (!runId) return;
-    const items = flatItems();
     // Failure first: an opened run puts the cursor on its first failed job, else on its first job.
-    const failedIdx = items.findIndex(
-      item =>
-        item.kind === "job" && item.run.id === runId && categorize(item.job.status, item.job.conclusion) === "fail",
-    );
-    const jobIdx = failedIdx >= 0 ? failedIdx : items.findIndex(item => item.kind === "job" && item.run.id === runId);
+    const jobIdx = firstJobIndex(flatItems(), runId);
     if (jobIdx < 0) return;
     focusRow(jobIdx);
     setPendingFocusRunId(null);
@@ -623,21 +428,14 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     else if (item.kind === "attempt") toggleAttempt(item.run.id, item.attempt.number);
     else if (item.kind === "copy") void copyRun(item.run);
     else if (item.kind === "note") props.onOpenNote?.(item.note, item.job, item.run, jobsOf(item.run.id).current);
-    else {
-      // ←/→ in the log move between the jobs of the same attempt.
-      const split = jobsOf(item.run.id);
-      const siblings =
-        (item.job.attempt ?? 1) === split.latest
-          ? split.current
-          : (split.attempts.find(a => a.number === item.job.attempt)?.jobs ?? [item.job]);
-      props.onOpenJobAction?.(item.job, item.run, siblings);
-    }
+    // ←/→ in the log move between the jobs of the same attempt.
+    else props.onOpenJobAction?.(item.job, item.run, siblingJobs(jobsOf(item.run.id), item.job));
     return false;
   };
 
   const tree = useDetailTree({
     navRef: props.navRef,
-    keys: () => flatItems().map(itemKey),
+    keys: () => flatItems().map(runTreeItemKey),
     activate: activateCurrentItem,
     detailCursorIndex: props.detailCursorIndex,
     setDetailCursorIndex: props.setDetailCursorIndex,
