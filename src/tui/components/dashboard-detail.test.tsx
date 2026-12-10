@@ -232,7 +232,7 @@ test("with its provider's tabs, the panel shows the tab bar and the provider's o
   }
 });
 
-test("an event read again under another commit (a warning's newest copy) shows that commit's tab", async () => {
+test("an event read again under another commit (a warning's newest copy), or another event, shows in the same tab", async () => {
   const warning: DashboardEvent = {
     id: "/shop:openshift:warning:shop-test/event-1",
     app: "/shop",
@@ -243,6 +243,7 @@ test("an event read again under another commit (a warning's newest copy) shows t
     sha: SHA,
   };
   const [event, setEvent] = createSignal(warning);
+  let mounts = 0;
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={createThemeState()}>
@@ -255,7 +256,10 @@ test("an event read again under another commit (a warning's newest copy) shows t
           activeTab={() => "openshift-events"}
           focused={() => true}
           onSelectTab={() => {}}
-          renderTab={shown => <text>{`events of ${shown.sha.slice(0, 7)}`}</text>}
+          renderTab={shown => {
+            mounts++;
+            return <text>{`events of ${shown().sha.slice(0, 7)}`}</text>;
+          }}
         />
       </ThemeContext.Provider>
     ),
@@ -267,6 +271,11 @@ test("an event read again under another commit (a warning's newest copy) shows t
     setEvent({ ...warning, sha: "b".repeat(40) });
     await setup.renderOnce();
     expect(setup.captureCharFrame()).toContain("events of bbbbbbb");
+    // j/k to the next event of the same provider: its tab follows, not built again.
+    setEvent({ ...warning, id: "/shop:openshift:warning:shop-test/event-2", sha: "c".repeat(40) });
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).toContain("events of ccccccc");
+    expect(mounts).toBe(1);
   } finally {
     await setup.dispose();
   }

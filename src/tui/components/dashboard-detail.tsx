@@ -46,7 +46,7 @@ export function DashboardDetail(
     focused?: Accessor<boolean>;
     onSelectTab?: (tab: DetailTab) => void;
     /** The tab's content for the event's commit: its provider's own tab, or Info (with the commit as Git reads it). */
-    renderTab?: (event: DashboardEvent, tab: DetailTab, commit: Accessor<CommitInfo | null>) => JSX.Element;
+    renderTab?: (event: Accessor<DashboardEvent>, tab: DetailTab, commit: Accessor<CommitInfo | null>) => JSX.Element;
     /** The legend below: the active tab's own, else the provider's. */
     legend?: () => readonly LegendItem[] | null;
     /** The active tab's notice, as in its provider's view (the namespaces whose events it lacks). */
@@ -115,11 +115,13 @@ export function DashboardDetail(
     return !event ? null : props.legend ? props.legend() : markLegend(event.source, modules);
   };
   const tabs = () => (props.event() ? (props.tabs?.() ?? []) : []);
-  /** The shown tab's identity: another event, commit (a warning's newest copy moved) or tab builds its own content. */
-  const tabKey = (): string | null => {
-    const event = props.event();
+  /**
+   * The shown tab: only another tab builds its own content. Another event or commit (j/k, a warning's newest copy that
+   * moved) reaches the tab through the event it reads, as a commit reaches the graph's tabs.
+   */
+  const tabKey = (): DetailTab | null => {
     const tab = props.activeTab?.();
-    return props.renderTab && event && tab ? `${event.id}\u0000${event.sha}\u0000${tab}` : null;
+    return props.renderTab && props.event() && tab ? tab : null;
   };
   const [hoveredTab, setHoveredTab] = createSignal<DetailTab | null>(null);
 
@@ -238,11 +240,7 @@ export function DashboardDetail(
                   </>
                 }
               >
-                {(_key: string) => {
-                  const tab = props.activeTab?.();
-                  const shown = props.event();
-                  return tab && shown ? props.renderTab?.(shown, tab, commit) : null;
-                }}
+                {(tab: DetailTab) => props.renderTab?.(event, tab, commit)}
               </Show>
             </box>
           )}

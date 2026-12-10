@@ -286,20 +286,20 @@ export function useDashboardController(opts: {
     },
     notice: dashboardNotice,
     onDismissNotice: dismissDashboardNotice,
-    renderTab: (event: DashboardEvent, tab: DetailTab, info: Accessor<CommitInfo | null>) =>
+    renderTab: (event: Accessor<DashboardEvent>, tab: DetailTab, info: Accessor<CommitInfo | null>) =>
       tab === "info" ? (
-        <DashboardInfoTab event={event} info={info} />
+        <DashboardInfoTab event={event()} info={info} />
       ) : (
         <ProviderTab
           tab={tab}
-          sha={event.sha}
+          sha={event().sha}
           providers={providers.details}
           navRef={detailNavRef}
           mouseEnabled={dialog() == null || dialog() === "dashboard-event"}
           onMouseFocus={() => focusDashboardTab(tab)}
           memory={opts.detailMemory}
           // The event's own run, build or resource: open, marked in the dashboard's color like its row.
-          target={event.entry}
+          target={event().entry}
           targetColor={providerColors(opts.theme(), "dashboard", opts.modules).bg}
           // A file's diff (a pull request's), over the Dashboard; closing it comes back here.
           onOpenDiff={opts.dialogs.openDiff}
