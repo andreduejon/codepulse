@@ -7,7 +7,6 @@
  * Everything outside comes through ports; the Solid hook (providers/openshift/use-openshift.ts) builds them.
  */
 
-import { sleep } from "../abort";
 import { debugError } from "../banner";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
 import { createAuthFreeze, runTokenRequest, type ShaCachePort } from "../polling-service";
@@ -21,7 +20,6 @@ import { OPENSHIFT_BANNER } from "./banner";
 import {
   commitDataFromCacheEntry,
   emptyGraphBadge,
-  keepFailedLiveSlices,
   markUnlistedBuilds,
   mergeLiveIntoCommit,
   selectOpenShiftCandidateSHAs,
@@ -29,13 +27,11 @@ import {
 import { commitFailures, type OpenShiftFailure } from "./failures";
 import { mergeById, type OpenShiftCachedBuild, type OpenShiftCacheEntry, toCachedBuild } from "./merge";
 import {
-  applyOpenShiftWatchEvent,
   buildOpenShiftCommitMap,
   buildOpenShiftGraphBadges,
   buildOpenShiftNamespaceMarkers,
   isTerminalBuildStatus,
   openShiftBuildLogUrl,
-  openShiftKindPath,
   openShiftPodLogUrl,
 } from "./resources";
 import type {
@@ -45,11 +41,11 @@ import type {
   OpenShiftFetchOptions,
   OpenShiftInventoryMode,
   OpenShiftInventoryResult,
+  OpenShiftListedInventory,
   OpenShiftProviderConfig,
   OpenShiftResource,
   OpenShiftWatchResult,
 } from "./types";
-import { OPENSHIFT_WATCH_KINDS, type OpenShiftListedInventory } from "./types";
 import {
   isAboutPresentResource,
   linkWarningsToCommits,
@@ -61,6 +57,7 @@ import {
 } from "./warnings";
 import type { OpenShiftWatchEvent } from "./watch";
 import { appendOpenShiftLogFollow } from "./watch";
+import { createWatchSessions } from "./watch-session";
 
 /** OpenShift's API: the requests the service makes. */
 export interface OpenShiftApiPort {
@@ -164,8 +161,6 @@ export interface OpenShiftServicePorts {
 }
 
 /** Whether two lists hold the same failures, each saying the same: nothing to redraw. */
-/** How long a burst of watch events (a rollout) is gathered before the commits are built again. */
-const WATCH_BURST_MS = 100;
 
 const sameFailures = (a: readonly OpenShiftFailure[], b: readonly OpenShiftFailure[]) =>
   a.length === b.length && a.every((entry, i) => entry.id === b[i]?.id && entry.message === b[i]?.message);
@@ -212,13 +207,6 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
    */
   const shownFromCache = new Set<string>();
   const queriedSHAs = new Set<string>();
-  let watchGen = 0;
-  /** The watch events taken since the commits were last built from the list: they are built once, a moment later. */
-  let liveFlush: ReturnType<typeof setTimeout> | undefined;
-  const cancelLiveFlush = () => {
-    clearTimeout(liveFlush);
-    liveFlush = undefined;
-  };
   const live = {
     listed: null as OpenShiftListedInventory | null,
   };
@@ -640,7 +628,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   }
 
   function applyLive(listed: OpenShiftListedInventory, targets?: Set<string>): void {
-    if (!targets) cancelLiveFlush();
+    if (!targets) watches.cancelFlush();
     const seedResources = [...seeds.values()].flatMap(commit =>
       commit.namespaces.flatMap(ns => [...ns.builds, ...ns.imageStreamTags]),
     );
@@ -662,139 +650,25 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     return true;
   }
 
-  async function runWatchSession(signal: AbortSignal, epoch: number): Promise<void> {
+  const watches = createWatchSessions({
+    api: ports.api,
+    config: ports.config,
+    token: () => ports.token.get(ports.config()),
+    retryDelayMs: ports.watchRetryDelayMs,
+    onLiveState: ports.onLiveState,
+    listed: () => live.listed,
+    setListed: listed => {
+      live.listed = listed;
+    },
+    apply: listed => applyLive(listed),
+    setStatus: setLiveStatus,
+    clearStatus: clearLiveStatus,
+    freeze: () => auth.freeze(),
+  });
+  /** The live session for the repository open now: it stops once another opens or the epoch moves on. */
+  function runWatchSession(signal: AbortSignal, epoch: number): Promise<void> {
     const repoPath = app.repoPath();
-    const token = await ports.token.get(ports.config());
-    if (!token || signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
-    const gen = ++watchGen;
-    // A session before it that hasn't ended yet builds nothing more: this one builds from its own list.
-    cancelLiveFlush();
-    const baseDelayMs = ports.watchRetryDelayMs ?? 1000;
-    let delayMs = baseDelayMs;
-    /** Watches the cluster refused: not asked again this session, and their warning stays. */
-    const denied = new Set<string>();
-    ports.onLiveState("loading");
-    try {
-      while (!signal.aborted && lifecycle().isCurrent(epoch, repoPath)) {
-        try {
-          ports.onLiveState("loading");
-          const listed = await ports.api.fetchOpenShiftResources(ports.config(), token, signal, "live", {
-            commitShas: [],
-          });
-          if (signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
-          if (listed.failure === "auth") {
-            auth.freeze();
-            setLiveStatus("error", OPENSHIFT_BANNER.tokenExpired);
-            return;
-          }
-          // Every request failed: keep the last live data visible, report, and retry with backoff.
-          if (listed.successfulRequests === 0 && listed.error) {
-            setLiveStatus("error", listed.error);
-            await sleep(delayMs, signal);
-            delayMs = Math.min(delayMs * 2, 10_000);
-            continue;
-          }
-          const merged = keepFailedLiveSlices(live.listed, listed);
-          live.listed = merged;
-          applyLive(merged);
-          if (listed.error) setLiveStatus("warning", listed.error);
-          else if (denied.size > 0) setLiveStatus("warning", OPENSHIFT_BANNER.watchDenied);
-          else clearLiveStatus();
-          const child = new AbortController();
-          const onAbort = () => child.abort();
-          signal.addEventListener("abort", onAbort, { once: true });
-          const onEvent = (event: Parameters<typeof applyOpenShiftWatchEvent>[1]) => {
-            // A watch of a session that ended (one of its watches failed) changes nothing any more.
-            if (child.signal.aborted || signal.aborted || !lifecycle().isCurrent(epoch, repoPath) || !live.listed)
-              return;
-            const result = applyOpenShiftWatchEvent(live.listed, event, ports.config().commitShaAnnotation);
-            if (result === "gone") {
-              child.abort();
-              return;
-            }
-            // A rollout sends many events at once: the list takes each now, the commits and badges follow once.
-            if (result === "applied" && !liveFlush) {
-              liveFlush = setTimeout(() => {
-                liveFlush = undefined;
-                if (lifecycle().isCurrent(epoch, repoPath) && live.listed) applyLive(live.listed);
-              }, WATCH_BURST_MS);
-            }
-          };
-          const watches = ports.config().namespaces.flatMap(ns =>
-            OPENSHIFT_WATCH_KINDS.map(kind => {
-              const key = `${ns}:${kind}`;
-              const resourceVersion = listed.resourceVersions.get(key);
-              if (!resourceVersion || resourceVersion === "0" || denied.has(key)) return null;
-              // One watch that ends ends the others too: the list is read again and every watch starts from it, so
-              // none stays stale behind ones still open. A refused one is said at once and the others go on.
-              return ports.api
-                .watchOpenShiftStream(
-                  ports.config().serverUrl,
-                  token,
-                  openShiftKindPath(ns, kind),
-                  resourceVersion,
-                  child.signal,
-                  onEvent,
-                )
-                .then(result => {
-                  if (result !== "forbidden") child.abort();
-                  else if (!signal.aborted && lifecycle().isCurrent(epoch, repoPath)) {
-                    denied.add(key);
-                    setLiveStatus("warning", OPENSHIFT_BANNER.watchDenied);
-                  }
-                  return result;
-                });
-            }),
-          );
-          const running = watches.filter((job): job is NonNullable<typeof job> => job !== null);
-          // Every watch refused: nothing would ever end to read the list again.
-          if (running.length === 0 && denied.size > 0) {
-            signal.removeEventListener("abort", onAbort);
-            return;
-          }
-          ports.onLiveState(running.length > 0 ? "live" : "idle");
-          let results: Awaited<(typeof running)[number]>[] = [];
-          try {
-            results = running.length > 0 ? await Promise.all(running) : [];
-          } finally {
-            // Also when one failed (a reset connection): the others stop before the list is read again.
-            child.abort();
-            signal.removeEventListener("abort", onAbort);
-          }
-          if (!signal.aborted && lifecycle().isCurrent(epoch, repoPath)) ports.onLiveState("loading");
-          if (signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
-          if (results.includes("auth")) {
-            auth.freeze();
-            setLiveStatus("error", OPENSHIFT_BANNER.tokenExpired);
-            return;
-          }
-          if (results.length > 0 && results.every(result => result === "forbidden")) {
-            // The live list's own warning: a build inventory that lands later must not clear it, a good list after
-            // Reload does.
-            setLiveStatus("warning", OPENSHIFT_BANNER.watchDenied);
-            return;
-          }
-          delayMs = baseDelayMs;
-          await sleep(delayMs, signal);
-        } catch (err) {
-          if (signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
-          debugError("OpenShift", err);
-          ports.onLiveState("loading");
-          try {
-            await sleep(delayMs, signal);
-            delayMs = Math.min(delayMs * 2, 10_000);
-          } catch {
-            return;
-          }
-        }
-      }
-    } finally {
-      // A session that ends builds nothing after it: its last events' flush goes with it. A newer session's stays.
-      if (gen === watchGen) {
-        cancelLiveFlush();
-        ports.onLiveState("idle");
-      }
-    }
+    return watches.run(signal, () => lifecycle().isCurrent(epoch, repoPath));
   }
 
   // ── What the lifecycle runs ─────────────────────────────────────────────────────────────────────
@@ -817,7 +691,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     if (showStatus || retry) restartLive(signal, epoch);
   };
   const onResetCaches = () => {
-    cancelLiveFlush();
+    watches.cancelFlush();
     auth.reset();
     commits.clear();
     seeds.clear();
