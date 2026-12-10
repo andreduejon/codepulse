@@ -142,7 +142,8 @@ export function useSnyk(opts: {
   createEffect(() => {
     workVersion();
     if (opts.suspended?.()) return;
-    config();
+    // Off, the graph's commits aren't read at all: the effect then waits for the switch, not for every graph change.
+    if (!config().enabled) return;
     const repoPath = state.repoPath();
     const visibleSHAs = [
       ...new Set(

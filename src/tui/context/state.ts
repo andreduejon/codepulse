@@ -101,6 +101,11 @@ const setMapEntry =
   (key: K, value: V) =>
     setter(prev => new Map(prev).set(key, value));
 
+/** A view's badges when it has none, shared: read only. */
+const NO_BADGES: ReadonlyMap<string, GraphBadge> = new Map();
+/** A view's status when it has none, shared: read only. */
+const IDLE: ProviderStatus = Object.freeze(providerIdle());
+
 export function createAppState(
   initialMaxCount: number = DEFAULT_MAX_COUNT,
   initialAutoRefreshInterval?: number,
@@ -211,8 +216,10 @@ export function createAppState(
     new Map(),
   );
   const [providerStatusMap, setProviderStatusMap] = createSignal<Map<ProviderView, ProviderStatus>>(new Map());
-  const graphBadges = createMemo(() => providerGraphBadges().get(activeProviderView()) ?? new Map());
-  const providerStatus = createMemo(() => providerStatusMap().get(activeProviderView()) ?? providerIdle());
+  // A view without badges or a status reads the same empty map and idle status each time: a new one would wake every
+  // row and the footer of the Git view whenever another provider writes its own.
+  const graphBadges = createMemo(() => providerGraphBadges().get(activeProviderView()) ?? NO_BADGES);
+  const providerStatus = createMemo(() => providerStatusMap().get(activeProviderView()) ?? IDLE);
   const [providerLastSuccessfulRefresh, setProviderLastSuccessfulRefreshMap] = createSignal<Map<ProviderView, Date>>(
     new Map(),
   );
@@ -308,8 +315,8 @@ export function createAppState(
     activeProviderView,
     graphBadges,
     providerStatus,
-    providerStatusFor: view => providerStatusMap().get(view) ?? providerIdle(),
-    graphBadgesFor: view => providerGraphBadges().get(view) ?? new Map(),
+    providerStatusFor: view => providerStatusMap().get(view) ?? IDLE,
+    graphBadgesFor: view => providerGraphBadges().get(view) ?? NO_BADGES,
     providerLastSuccessfulRefresh,
     providers,
   };

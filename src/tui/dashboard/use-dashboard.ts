@@ -19,6 +19,13 @@ import {
 import type { EventSource } from "../../core/provider-model";
 import { RECENT_APPS } from "../constants";
 import { clockNow } from "../utils/clock";
+
+/**
+ * The time on the 5-minute clock: the window is days long and a pass goes stale after days, so a minute's tick would
+ * only sort the events again for nothing.
+ */
+const coarseNow = () => clockNow("coarse");
+
 import { rememberRecent } from "../utils/recent";
 
 export interface DashboardApp {
@@ -183,7 +190,7 @@ export function useDashboard(
    * The window's start, on the clock: an open Dashboard drops what grew older than its window as the minutes pass,
    * without reading again.
    */
-  const since = () => (opts.now ?? clockNow)() - windowDays() * DAY;
+  const since = () => (opts.now ?? coarseNow)() - windowDays() * DAY;
   const readOn = createMemo<DashboardEvent[]>(previous => {
     if (!opts.active()) return previous;
     const read = events();
@@ -223,7 +230,7 @@ export function useDashboard(
   /** Each failure a later run of the same thing on its branch passed: marked with what passed, no problem any more. */
   const all = createMemo<readonly DashboardEvent[]>(previous => {
     if (!opts.active()) return previous;
-    return markFixed(merged(), (opts.now ?? clockNow)());
+    return markFixed(merged(), (opts.now ?? coarseNow)());
   }, []);
   const mode = () => settings().mode;
   const shown = createMemo<readonly DashboardEvent[]>(previous => {

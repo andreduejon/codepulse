@@ -10,7 +10,7 @@ import {
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Show, untrack } from "solid-js";
 import { commitRowHasConnections, computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
-import type { GraphRow } from "../../core/git/types";
+import type { Commit, GraphRow } from "../../core/git/types";
 import type { GraphBadge } from "../../core/provider-model";
 import {
   AUTHOR_COL_WIDTH,
@@ -719,9 +719,15 @@ export default function GraphView(
     undefined,
     { equals: (a, b) => a.first === b.first && a.second === b.second },
   );
+  /** The loaded commits' hashes, built again only when the commits change (not on each badge change). */
+  let loaded: { commits: readonly Commit[]; hashes: Set<string> } | undefined;
+  const loadedHashes = (commits: readonly Commit[]) => {
+    if (loaded?.commits !== commits) loaded = { commits, hashes: new Set(commits.map(c => c.hash.toLowerCase())) };
+    return loaded.hashes;
+  };
   const unseenDeployments = createMemo(() => {
     const unseen = providerColumns()?.unseen;
-    return unseen ? unseen(new Set(state.commits().map(c => c.hash.toLowerCase())), state.graphBadges()) : null;
+    return unseen ? unseen(loadedHashes(state.commits()), state.graphBadges()) : null;
   });
 
   return (

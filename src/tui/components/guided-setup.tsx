@@ -845,6 +845,17 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const all = selectable();
     return all[Math.min(cursor(), all.length - 1)];
   };
+  /**
+   * What the field being edited offers its list (not what it would refuse: a job already listed), worked out as it
+   * opens and read by the list and the footer alike, not again at each key typed.
+   */
+  const offered = createMemo<readonly Suggestion[]>(() => {
+    const row = editing() ? selected() : undefined;
+    if (row?.kind !== "text") return [];
+    const all = row.suggestions();
+    const accepts = row.accepts;
+    return accepts ? all.filter(s => accepts(s.value)) : all;
+  });
 
   /**
    * What Save changes: each value that differs from what this repository has, as before → after, under its step's name
@@ -1238,12 +1249,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       const row = selected();
       // What its list offers: not what it would refuse (a job already listed), as the list leaves it out, and only what
       // holds the text typed since it opened, as the list narrows.
+      // Only for a closed list: an open one says how to close it instead.
       const listed =
+        !listOpen() &&
         row?.kind === "text" &&
-        matchingSuggestions(
-          row.suggestions().filter(s => !row.accepts || row.accepts(s.value)),
-          typed() === row.value() ? "" : typed(),
-        ).length > 0;
+        matchingSuggestions(offered(), typed() === row.value() ? "" : typed()).length > 0;
       // As the list is: open, ↑/↓ choose in it and Esc closes it; closed, ↓ opens it and Esc leaves the field.
       return {
         action: [],
@@ -1490,13 +1500,6 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           </Match>
           <Match when={edited() && row.kind === "text" && row}>
             {field => {
-              // Worked out once as the field opens, not at each key typed.
-              // What it would refuse (a job already listed) isn't offered.
-              const offered = createMemo(() => {
-                const { accepts } = field();
-                const all = field().suggestions();
-                return accepts ? all.filter(s => accepts(s.value)) : all;
-              });
               return (
                 <>
                   <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().accent}>

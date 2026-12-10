@@ -163,12 +163,17 @@ export function createSnykService(ports: SnykServicePorts) {
   }
 
   function mergeResult(result: SnykScanResult, expectedEpoch: number, rescan = false): void {
-    if (disposed || app.suspended() || expectedEpoch !== epoch) return;
+    if (keepResult(result, expectedEpoch, rescan)) publishResults();
+  }
+
+  /** Keeps a result that replaces what is held, without publishing it: whether it did. */
+  function keepResult(result: SnykScanResult, expectedEpoch: number, rescan = false): boolean {
+    if (disposed || app.suspended() || expectedEpoch !== epoch) return false;
     const sha = result.sha.toLowerCase();
     const existing = results.get(sha);
-    if (!shouldReplaceSnykResult(existing, result, rescan)) return;
+    if (!shouldReplaceSnykResult(existing, result, rescan)) return false;
     results.set(sha, result);
-    publishResults();
+    return true;
   }
 
   function clearQueuedScans(): void {
@@ -347,7 +352,10 @@ export function createSnykService(ports: SnykServicePorts) {
             .map(sha => ports.readCache(repoPath, sha, { maxCachedScans: settings.maxCachedScans, touch: false })),
         );
         if (!current(expectedEpoch, repoPath)) return;
-        for (const result of cached) if (result) mergeResult(result, expectedEpoch);
+        // One publish for the batch: each rebuilds every badge and wakes the rows showing them.
+        let kept = false;
+        for (const result of cached) if (result && keepResult(result, expectedEpoch)) kept = true;
+        if (kept) publishResults();
         if (offset + 20 < cachedSHAs.length) await new Promise(resolve => setTimeout(resolve, 0));
       }
     })();

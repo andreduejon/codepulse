@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +10,7 @@ import type { DashboardSettings } from "../../core/dashboard-settings";
 import { removeFolder } from "../../testing/remove-folder";
 import { pause, settle, waitFor } from "../../testing/wait";
 import { RECENT_APPS } from "../constants";
+import { tickClock } from "../utils/clock";
 import { type DashboardApp, useDashboard } from "./use-dashboard";
 
 const NOW = Date.parse("2026-03-02T11:00:00Z");
@@ -36,6 +37,8 @@ afterEach(async () => {
 function dashboard(
   events: DashboardEvent[],
   settings: DashboardSettings = { enabled: true, windowDays: 7, mode: "most recent" },
+  /** Off, it reads the app's clock, as it runs. */
+  ownClock = true,
 ) {
   const [active, setActive] = createSignal(false);
   const [app, setApp] = createSignal(SHOP);
@@ -52,7 +55,7 @@ function dashboard(
       settings: config,
       onSettingsChange: setConfig,
       changes: graph,
-      now,
+      ...(ownClock ? { now } : {}),
       load: async (path, options) => {
         loads.push({ app: path, since: options.since });
         return events.filter(item => item.app === path && item.time >= options.since);
@@ -72,6 +75,38 @@ test("an open Dashboard drops what grows older than its window as time passes, w
   d.setNow(NOW + 5 * 24 * 60 * 60_000);
   expect(d.state.allEvents().map(item => item.id)).toEqual(["/shop:5", "stale tip"]);
   expect(d.loads).toHaveLength(1);
+});
+
+test("on the app's clock, a minute's tick doesn't sort the events again: the window and staleness tick every 5 minutes", async () => {
+  // 12:01: a tick a minute later stays in the same 5-minute bucket.
+  let time = Date.parse("2026-03-02T12:01:00Z");
+  const clock = spyOn(Date, "now").mockImplementation(() => time);
+  // The clock's buckets start at the mocked time.
+  tickClock();
+  try {
+    const failed = { ...event("/shop", 30), id: "fail", status: "fail" as const, subject: "ci", branch: "main" };
+    const passed = { ...event("/shop", 10), id: "pass", status: "pass" as const, subject: "ci", branch: "main" };
+    const d = dashboard(
+      [
+        { ...failed, time: time - 30 * 60_000 },
+        { ...passed, time: time - 10 * 60_000 },
+      ],
+      undefined,
+      false,
+    );
+    d.setActive(true);
+    await settle();
+    const before = d.state.allEvents();
+    expect(before.find(item => item.id === "fail")?.fixedBy).toBeDefined();
+    time += 60_000;
+    tickClock();
+    expect(d.state.allEvents()).toBe(before);
+    time += 5 * 60_000;
+    tickClock();
+    expect(d.state.allEvents()).not.toBe(before);
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test("reads only once shown; the cursor starts on the newest event and skips date rows", async () => {

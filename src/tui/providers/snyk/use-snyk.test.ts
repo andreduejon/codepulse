@@ -37,6 +37,7 @@ interface MountedSnyk {
   snyk: UseSnykResult;
   dispose: () => void;
   setSuspended: (value: boolean) => void;
+  setConfig: (value: Partial<SnykProviderConfig>) => void;
 }
 
 const disposers: Array<() => void> = [];
@@ -107,7 +108,7 @@ function mountSnyk(options: {
     const { state, actions } = createAppState();
     actions.setRepoPath(options.repoPath ?? "/repo-a");
     options.setup?.(actions);
-    const [config] = createSignal<Partial<SnykProviderConfig>>({
+    const [config, setConfig] = createSignal<Partial<SnykProviderConfig>>({
       enabled: true,
       tokenEnvVar: TOKEN_ENV_VAR,
       ...options.config,
@@ -126,7 +127,7 @@ function mountSnyk(options: {
         readCache: options.readCache ?? (async () => null),
       },
     });
-    mounted = { state, actions, snyk, dispose, setSuspended };
+    mounted = { state, actions, snyk, dispose, setSuspended, setConfig };
   });
   return mounted;
 }
@@ -517,6 +518,24 @@ describe("useSnyk", () => {
     expect(snyk.getCommitData(shas[0])).toEqual(result(shas[0]));
     expect(snyk.getCommitData(shas[499])).toEqual(result(shas[499]));
     expect(scans).toBe(0);
+  });
+
+  test("off, the graph's cached scans aren't read, and turned on they are", async () => {
+    const reads: string[] = [];
+    const { snyk, setConfig } = mountSnyk({
+      config: { enabled: false },
+      setup: actions => actions.setGraphRows(graphRows([SHA_A])),
+      readCache: async (_repo, sha) => {
+        reads.push(sha);
+        return result(sha);
+      },
+      scan: async options => result(options.sha),
+    });
+    await pause(0);
+    expect(reads).toEqual([]);
+    setConfig({ enabled: true, tokenEnvVar: TOKEN_ENV_VAR });
+    await waitFor(() => snyk.getCommitData(SHA_A));
+    expect(reads).toEqual([SHA_A]);
   });
 
   test("cached scans shown for the graph are read without marking them as used", async () => {

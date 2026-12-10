@@ -2,6 +2,7 @@
 
 import { expect, mock, test } from "bun:test";
 import { fixedTokens } from "../../testing/tokens";
+import { eventually } from "../../testing/wait";
 import { type GraphRow, UNCOMMITTED_HASH } from "../git/types";
 import { ProviderAuthError } from "../provider-failure";
 import type { GraphBadge } from "../provider-model";
@@ -17,6 +18,8 @@ function harness(view = "snyk", tokens = fixedTokens()) {
     status: { kind: "idle" } as ProviderStatus,
     badges: new Map<string, GraphBadge>(),
     view,
+    /** How often the badges were set. */
+    publishes: 0,
   };
   let finish!: (result: SnykScanResult) => void;
   let fail!: (error: Error) => void;
@@ -49,6 +52,7 @@ function harness(view = "snyk", tokens = fixedTokens()) {
       },
       setBadges: badges => {
         app.badges = badges;
+        app.publishes++;
       },
       noteSuccess: () => {},
       suspended: () => false,
@@ -220,4 +224,14 @@ test("the shown working tree scan goes when its dependencies read otherwise, and
   await h.service.checkWorkingTree();
   expect(h.service.getCommitData(UNCOMMITTED_HASH)).toBeNull();
   expect(h.app.badges.has(UNCOMMITTED_HASH)).toBe(false);
+});
+
+test("the graph's cached scans show in one publish per batch of 20, not one per scan", async () => {
+  const h = harness();
+  const shas = Array.from({ length: 40 }, (_, i) => (i + 1).toString(16).padStart(40, "a"));
+  h.readCache.mockImplementation((async (_repo: string, sha: string) => ({ ...result(), sha })) as never);
+  h.service.readGraphScans("/repo", shas);
+  await eventually(() => expect(h.app.badges.size).toBe(40));
+  expect(h.readCache).toHaveBeenCalledTimes(40);
+  expect(h.app.publishes).toBe(2);
 });

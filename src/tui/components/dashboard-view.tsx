@@ -227,7 +227,8 @@ export function DashboardView(
                         const colors = () => providerColors(t(), eventRow().event.source, modules);
                         const sourceLabel = () => eventSourceName(eventRow().event, modules);
                         /** Its time's tooltip when its provider calls it too old to trust (a stale scan). */
-                        const oldTip = () => props.staleEventTip?.(eventRow().event, (props.now ?? clockNow)()) ?? null;
+                        const oldTip = () =>
+                          props.staleEventTip?.(eventRow().event, (props.now ?? (() => clockNow("coarse")))()) ?? null;
                         return (
                           <>
                             {/* Its tab's badge: in its colour while selected, else a muted word (its text where the

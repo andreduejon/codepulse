@@ -43,6 +43,12 @@ All notable changes to this project will be documented in this file.
   history again. The Dashboard keeps its Git reads until the repository
   changes, a repository without stashes starts no `git stash` process, and
   startup runs its Git checks side by side.
+- Less work in the background: a provider's fetch no longer wakes the Git
+  view's rows, Snyk shows the graph's cached scans in one update per twenty
+  (not one per scan) and reads nothing while it is off, Jenkins sorts the
+  builds it saves in one pass, and an open Dashboard sorts its events again
+  every five minutes instead of every minute. The graph draws each run of one
+  colour as one piece of text.
 - Ages move on at their tier's tick: a minute age each minute, an hour age
   each hour, so an idle screen wakes less often.
 

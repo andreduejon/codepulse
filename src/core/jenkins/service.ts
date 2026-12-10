@@ -265,13 +265,17 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
   async function persistTerminalRuns(repoPath: string, shas: readonly string[], epoch: number): Promise<void> {
     const isCurrent = () => lifecycle().isCurrent(epoch, repoPath);
     if (!isCurrent()) return;
+    // The finished runs grouped by commit in one pass over the runs, each group in the runs' order.
+    const finished = new Map<string, JenkinsRun[]>();
+    for (const run of runCache.values()) {
+      if (!isTerminalJenkinsRun(run)) continue;
+      const sha = run.headSha.toLowerCase();
+      const group = finished.get(sha);
+      if (group) group.push(run);
+      else finished.set(sha, [run]);
+    }
     const items = shas
-      .map(sha => ({
-        sha,
-        incoming: [...runCache.values()].filter(
-          run => isTerminalJenkinsRun(run) && run.headSha.toLowerCase() === sha.toLowerCase(),
-        ),
-      }))
+      .map(sha => ({ sha, incoming: finished.get(sha.toLowerCase()) ?? [] }))
       .filter(item => item.incoming.length > 0);
     if (items.length === 0) return;
     await ports.cache().mergeMany(

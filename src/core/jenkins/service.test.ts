@@ -99,6 +99,27 @@ test("a first fetch shows the commit's builds and badge, and saves the finished 
   expect(h.app.status.kind).toBe("idle");
 });
 
+test("the finished builds of a commit are saved whatever the case of their SHA, in their order, and a running one isn't", async () => {
+  const h = harness();
+  const numbered = (runNumber: number, status: "completed" | "in_progress" = "completed"): JenkinsRun => ({
+    ...build,
+    id: `${JOB}#${runNumber}`,
+    runNumber,
+    url: `${JOB}${runNumber}/`,
+    headSha: runNumber % 2 === 0 ? SHA.toUpperCase() : SHA,
+    status,
+    conclusion: status === "completed" ? "success" : null,
+  });
+  h.list({ data: [numbered(3), numbered(4), numbered(5, "in_progress")] });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(
+    h.saved
+      .get(SHA)
+      ?.runs.map(r => r.runNumber)
+      .sort(),
+  ).toEqual([3, 4]);
+});
+
 const PROJECT = "https://jenkins.example.com/job/backend";
 const DEVELOP = `${PROJECT}/job/develop`;
 const MERGED = `${PROJECT}/job/tspd-719`;

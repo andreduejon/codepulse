@@ -40,12 +40,15 @@ export function DashboardEventText(
    * After the text: what fixed a failure (`fixed by #813`, muted), and that a scan is past Stale after (`out of date`,
    * in the warning colour its time has).
    */
-  const tail = (): { text: string; fg: string }[] => [
-    ...(event().fixedBy === undefined ? [] : [{ text: ` · fixed by ${event().fixedBy}`, fg: t().foregroundMuted }]),
-    ...((event().staleAt ?? Number.POSITIVE_INFINITY) <= (props.now ?? clockNow())
-      ? [{ text: " · out of date", fg: t().warning }]
-      : []),
-  ];
+  const tail = (): { text: string; fg: string }[] => {
+    const staleAt = event().staleAt;
+    // Only an event that goes out of date reads the clock (the 5-minute one: it goes after days).
+    const outOfDate = staleAt !== undefined && staleAt <= (props.now ?? clockNow("coarse"));
+    return [
+      ...(event().fixedBy === undefined ? [] : [{ text: ` · fixed by ${event().fixedBy}`, fg: t().foregroundMuted }]),
+      ...(outOfDate ? [{ text: " · out of date", fg: t().warning }] : []),
+    ];
+  };
   const tailSpans = () => <For each={tail()}>{piece => <span style={{ fg: piece.fg }}>{piece.text}</span>}</For>;
   const body = () => (
     <Show when={counts()} fallback={[event().text, tailSpans()]}>

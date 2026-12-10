@@ -120,7 +120,8 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
       !props.scanning &&
       !!scan &&
       props.staleAfterDays !== undefined &&
-      isStaleSnykScan(scan.scannedAt, (props.now ?? clockNow)(), props.staleAfterDays)
+      // Stale after days: the 5-minute clock is soon enough.
+      isStaleSnykScan(scan.scannedAt, (props.now ?? (() => clockNow("coarse")))(), props.staleAfterDays)
     );
   };
   // A stale scan's age in the warning colour, as its partial `?`: the counts beside it may be fewer than today's.
