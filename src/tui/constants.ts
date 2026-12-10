@@ -13,11 +13,21 @@ export const NAV_REPEAT_MIN_MS = 16;
 export const DETAIL_PANEL_WIDTH_FRACTION = 0.25;
 
 /**
- * Terminal size breakpoints for adaptive layout: narrower than 90 columns (or lower than 30 rows) is too small; from
- * 90 the layout is narrow, from 135 medium, and from 180 wide, with the details panel beside the graph.
+ * Terminal size breakpoints for adaptive layout: narrower than 80 columns (or lower than 20 rows) is too small. Below
+ * 90 columns or 30 rows the layout is basic: no screen shows the logo, the footer no key hints, and the guided setup's
+ * steps are lower. Below 90 columns the graph also has no columns after its Description (no Author and Date, no
+ * provider's): a wide terminal that is only low has room for them. From 90 the layout is narrow, from 135 medium, and
+ * from 180 wide, with the details panel beside the graph.
  */
-export const MIN_TERMINAL_WIDTH = 90;
-export const MIN_TERMINAL_HEIGHT = 30;
+export const MIN_TERMINAL_WIDTH = 80;
+export const MIN_TERMINAL_HEIGHT = 20;
+export const BASIC_LAYOUT_WIDTH = 90;
+export const BASIC_LAYOUT_HEIGHT = 30;
+/** Below 90 columns or 30 rows: basic support, the screens without the logo and the footer without key hints. */
+export const isBasicLayout = (size: { width: number; height: number }) =>
+  size.width < BASIC_LAYOUT_WIDTH || size.height < BASIC_LAYOUT_HEIGHT;
+/** Below 90 columns the graph has only its Graph, Commit and Description columns. */
+export const hasGraphColumns = (width: number) => width >= BASIC_LAYOUT_WIDTH;
 export const MEDIUM_THRESHOLD_WIDTH = 135;
 export const COMPACT_THRESHOLD_WIDTH = 180;
 

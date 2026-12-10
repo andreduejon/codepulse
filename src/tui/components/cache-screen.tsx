@@ -9,6 +9,7 @@ import {
   type CacheStorePort,
   type ProviderCacheSummary,
 } from "../../core/cache-store";
+import { isBasicLayout } from "../constants";
 import { useCacheStore, useSettings, useSystem } from "../context/ports";
 import { useClipboard } from "../hooks/use-clipboard";
 import { useT } from "../hooks/use-t";
@@ -166,7 +167,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
     }
     return result() ? { kind: "info", title: result(), lines: [] } : null;
   };
-  const showLogo = () => dimensions().height >= 26;
+  const showLogo = () => !isBasicLayout(dimensions());
   const cardWidth = () => Math.max(1, Math.min(LOGO_WIDTH, dimensions().width - 2));
   /** Rows the notice takes: its padding, wrapped title and lines, and the gap below it. */
   const noticeHeight = () => {

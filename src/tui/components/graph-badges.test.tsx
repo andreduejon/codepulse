@@ -286,9 +286,10 @@ test("the stashes' badge is its own, not one of the refs' +N", async () => {
 
 test("on a tight row the stashes' badge folds into its own +N, whose click opens the Stashes tab", async () => {
   const opened = mock((_index: number, _opens?: unknown) => {});
+  // The narrowest graph with its Author and Date columns (below 90 there are none, and the row has room again).
   const { setup, moveTo, clickOn } = await render([], opened, [ref("main", "branch"), STASH], {
     view: "git",
-    width: 86,
+    width: 90,
   });
   try {
     const frame = setup.captureCharFrame();

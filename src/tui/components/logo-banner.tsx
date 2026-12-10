@@ -1,4 +1,6 @@
-import { For } from "solid-js";
+import { useTerminalDimensions } from "@opentui/solid";
+import { For, Show } from "solid-js";
+import { isBasicLayout } from "../constants";
 import { useT } from "../hooks/use-t";
 
 /**
@@ -67,5 +69,16 @@ export default function LogoBanner() {
         </For>
       </box>
     </box>
+  );
+}
+
+/** The logo above a screen's content and the 2 rows under it: none in the basic layout (below 90 columns or 30 rows). */
+export function ScreenLogo() {
+  const dimensions = useTerminalDimensions();
+  return (
+    <Show when={!isBasicLayout(dimensions())}>
+      <LogoBanner />
+      <box height={2} flexShrink={0} />
+    </Show>
   );
 }

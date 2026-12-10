@@ -29,6 +29,7 @@ import {
   matchingSuggestions,
   type Suggestion,
 } from "../../core/settings/suggestions";
+import { BASIC_LAYOUT_HEIGHT, isBasicLayout } from "../constants";
 import { buildDashboardItems } from "../hooks/menu-dashboard-items";
 import type { SettingItem } from "../hooks/menu-items-types";
 import { useClipboard } from "../hooks/use-clipboard";
@@ -230,9 +231,11 @@ const MARK_WIDTH = 2;
 const ROW_WIDTH = LOGO_WIDTH - 1 - 2 - 8;
 /**
  * Every step this tall, each provider's rows and Save's usual list: the card and the banner above it never move, and
- * with the steps' band it fits 30 rows. What is longer (the themes, many changes) scrolls.
+ * with the steps' band it fits 30 rows. What is longer (the themes, many changes) scrolls. Lower than 30 rows, a row
+ * less for each row the terminal lacks, down to MIN_STEP_HEIGHT at 20.
  */
 const STEP_HEIGHT = 14;
+const MIN_STEP_HEIGHT = 4;
 /** A tooltip's lines of badges on the card: the card less its frame, and the tooltip's own frame and padding. */
 const CARD_TIP_ROOM = LOGO_WIDTH - 1 - 4;
 /** An arrow at an end of the steps' band: ` ◂ `. */
@@ -508,6 +511,9 @@ function settingItemToRow(
 export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const t = useT();
   const dimensions = useTerminalDimensions();
+  /** The steps' height: STEP_HEIGHT from 30 rows, less below, so the card fits the terminal. */
+  const stepHeight = () =>
+    Math.max(MIN_STEP_HEIGHT, STEP_HEIGHT - Math.max(0, BASIC_LAYOUT_HEIGHT - dimensions().height));
   const renderer = useRenderer();
   const hoverTip = useHoverTip();
   const badgeTip = useBadgeTip();
@@ -942,7 +948,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     return lines;
   });
   const moreAbove = () => scrolled() > 0.5;
-  const moreBelow = () => listHeight() - scrolled() > STEP_HEIGHT + 0.5;
+  const moreBelow = () => listHeight() - scrolled() > stepHeight() + 0.5;
   const rowRefs = new WeakMap<SetupRow, Renderable>();
   /** A list's field holding an entry it takes: Esc or leaving the field adds it. */
   const canAdd = (row: Extract<SelectableRow, { kind: "text" }>) =>
@@ -1485,7 +1491,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                     // Over the ✓ or ✗ column too, and above the field when it would run past the step.
                     listOverhang={marked() ? MARK_WIDTH : 0}
                     // Inside the card, its version line covered whole: past the card, the list opens above.
-                    listBottom={() => (stepList ? stepList.screenY + STEP_HEIGHT + 3 : undefined)}
+                    listBottom={() => (stepList ? stepList.screenY + stepHeight() + 3 : undefined)}
                     onListChange={setListOpen}
                     onSubmit={value => {
                       // Read `field()` before closing editing so the Match branch hasn't unmounted.
@@ -1910,7 +1916,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   return (
     <box width="100%" height="100%" flexDirection="column" backgroundColor={t().backgroundPanel}>
       <box flexGrow={1} flexDirection="column" justifyContent="center" alignItems="center">
-        <Show when={dimensions().height >= LOGO_MIN_HEIGHT}>
+        <Show when={dimensions().height >= LOGO_MIN_HEIGHT && !isBasicLayout(dimensions())}>
           <LogoBanner />
           <box height={2} />
         </Show>
@@ -1953,7 +1959,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           {/* Every step as tall: the card and the banner above it never move. What is longer scrolls. */}
           <scrollbox
             ref={attachStepList}
-            height={STEP_HEIGHT}
+            height={stepHeight()}
             flexShrink={0}
             scrollY
             scrollX={false}

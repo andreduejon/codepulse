@@ -17,6 +17,7 @@ import { cellWidth } from "../utils/terminal-text";
 import { uiName } from "../utils/ui-name";
 import Badge from "./badge";
 import { useBadgeTip, useHintTip } from "./hover-tip";
+import MarkButton from "./mark-button";
 
 interface CommandBarProps {
   commandBarMode: () => CommandBarMode;
@@ -25,6 +26,8 @@ interface CommandBarProps {
   searchFocused: () => boolean;
   onInput: (val: string) => void;
   mouseEnabled?: () => boolean;
+  /** The basic layout (below 90 columns or 30 rows): the bar shows its views only, until ▴ after them opens it. */
+  basic?: () => boolean;
   onSelectMode?: (mode: "normal" | "search" | "path" | "ancestry") => void;
   onSelectProject?: (path: string) => void;
   /** Whether detail panel is focused — switches border to muted. */
@@ -77,6 +80,13 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     start: number;
   } | null>(null);
   const [contentWidth, setContentWidth] = createSignal(0);
+  /**
+   * In the basic layout (below 90 columns or 30 rows) the bar shows only its views until ▴ after them opens it whole;
+   * ▾ there closes it again. Kept while the app runs, not saved.
+   */
+  const [opened, setOpened] = createSignal(false);
+  const basic = () => props.basic?.() ?? false;
+  const collapsed = () => basic() && !opened();
   const dashboardShown = () => state.activeProviderView() === "dashboard" && !!props.dashboard;
   const enabledProviders = createMemo(() => {
     state.providers.getVersion();
@@ -381,7 +391,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   return (
     <box
       width="100%"
-      minHeight={wide() ? 5 : 7}
+      minHeight={collapsed() ? 3 : wide() ? 5 : 7}
       flexShrink={0}
       backgroundColor={t().background}
       paddingX={2}
@@ -418,7 +428,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       {/* Measure this panel, not terminal width; keep controls mounted across resizes. */}
       <box
         width="100%"
-        height={wide() ? 3 : 5}
+        height={collapsed() ? 1 : wide() ? 3 : 5}
         flexShrink={0}
         onSizeChange={function (this: BoxRenderable) {
           setContentWidth(this.width);
@@ -447,7 +457,21 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
             </For>
           </box>
         </box>
+        {/* The basic layout's: the rest of the bar, opened or closed. At the views row's end, drawn as a banner's ✕. */}
+        <Show when={basic()}>
+          <box position="absolute" top={0} right={0}>
+            <MarkButton
+              mark={opened() ? "▾" : "▴"}
+              mouseEnabled={props.mouseEnabled}
+              onHover={hoverHint(() =>
+                opened() ? "click to show only the views" : "click to show the modes, the projects and the branch",
+              )}
+              onClick={() => setOpened(open => !open)}
+            />
+          </box>
+        </Show>
         <box
+          visible={!collapsed()}
           position="absolute"
           top={wide() ? 2 : 4}
           left={0}
@@ -494,10 +518,11 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           </box>
         </box>
         <box
+          visible={!collapsed()}
           position="absolute"
           top={wide() ? 0 : 2}
           left={wide() ? "auto" : 0}
-          right={wide() ? 0 : "auto"}
+          right={wide() ? (basic() ? 4 : 0) : "auto"}
           flexDirection="row"
           width="auto"
           minWidth={0}
@@ -570,6 +595,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           </Show>
         </box>
         <box
+          visible={!collapsed()}
           position="absolute"
           top={wide() ? 2 : 4}
           right={0}
@@ -622,7 +648,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           </Show>
         </box>
         {/* The narrow layout's count: up beside the modes, right-aligned, when it fits there. */}
-        <Show when={countBesideModes()}>
+        <Show when={countBesideModes() && !collapsed()}>
           <box position="absolute" top={2} right={0} flexDirection="row" gap={1} flexShrink={0}>
             <Show when={filterBesideModes()}>
               <DashboardFilterBadge />

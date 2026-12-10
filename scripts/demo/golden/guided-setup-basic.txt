@@ -1,0 +1,44 @@
+=== shot 1: welcome (80x20) ===
+
+         │
+         │     New repository
+         │     This repository is new to codepulse. Its settings
+         │     follow, a step at a time.
+         │
+
+         │
+         │      ◂   Welcome   Repository   Theme   Dashboard     ▸
+         │
+         │     Each step can be skipped. Nothing is saved before
+         │     Enter on the Summary.
+         │
+         │     Copy from                         Select repository…
+         │
+         │     ↑  more                                      v0.24.0
+         │
+
+                           enter select · ←/→ switch step · ↑/↓ navigate
+                                                      esc close · q quit
+
+=== shot 2: themes (80x20) ===
+
+         │
+         │     Colour theme
+         │     The colours of this repository. Your own themes go
+         │     in themes.json, next to the settings file.
+         │
+
+         │
+         │      ◂   Welcome   Repository   Theme   Dashboard     ▸
+         │
+         │     Predefined
+         │     Codepulse Original                                 ✓
+         │     Catppuccin Mocha
+         │     Tokyo Night
+         │
+         │     ↓  more                                      v0.24.0
+         │
+
+                           enter select · ←/→ switch step · ↑/↓ navigate
+                                                      esc close · q quit
+

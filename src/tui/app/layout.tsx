@@ -18,7 +18,7 @@ import GraphView, { ColumnHeader } from "../components/graph";
 import GuidedSetup, { type CopySource, type GuidedSetupValues, type SetupProvider } from "../components/guided-setup";
 import MessageBox from "../components/message-box";
 import ProjectSelector from "../components/project-selector";
-import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
+import { isBasicLayout, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import { openGraphDetails } from "../hooks/handle-graph-keys";
@@ -158,11 +158,19 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                 />
               }
             >
-              <CacheScreen
-                currentRepo={props.repoPath()}
-                onEvict={props.session.evictCache}
-                onClose={props.session.closeCacheScreen}
-              />
+              {/* As the guided setup: it stays while the terminal is too small, under the screen saying so. */}
+              <box width="100%" height="100%">
+                <CacheScreen
+                  currentRepo={props.repoPath()}
+                  onEvict={props.session.evictCache}
+                  onClose={props.session.closeCacheScreen}
+                />
+                <Show when={props.layoutMode() === "too-small"}>
+                  <box position="absolute" left={0} top={0} width="100%" height="100%" zIndex={10}>
+                    {tooSmall()}
+                  </box>
+                </Show>
+              </box>
             </Show>
           }
         >
@@ -232,6 +240,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
 
                   {/* Command bar section */}
                   <CommandBar
+                    basic={() => isBasicLayout(dimensions())}
                     onSelectMode={props.commandBar.selectMode}
                     onSelectProject={props.session.switchTo}
                     mouseEnabled={mouseEnabled}
@@ -248,22 +257,25 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                     dashboard={dashboard()}
                   />
 
-                  {/* Footer - hotkey hints, 1 char gap above, right-aligned */}
-                  <box height={1} />
-                  <Footer
-                    onConfirm={props.keys.onEnter}
-                    onClose={props.keys.onEscape}
-                    mouseEnabled={mouseEnabled()}
-                    onOpenDetails={() => {
-                      if (mouseEnabled()) openDetails();
-                    }}
-                    commandBarMode={props.commandBar.commandBarMode}
-                    filterActive={!!state.highlightSet() || !!state.viewingBranch()}
-                    compact={props.layoutMode() === "compact"}
-                    covered={props.dialogs.dialog() !== null}
-                    dashboard={dashboard()}
-                    onDashboardRefresh={props.dashboard.refreshDashboard}
-                  />
+                  {/* Footer - hotkey hints, 1 char gap above, right-aligned. The basic layout has none: its rows go to the
+                      graph. */}
+                  <Show when={!isBasicLayout(dimensions())}>
+                    <box height={1} />
+                    <Footer
+                      onConfirm={props.keys.onEnter}
+                      onClose={props.keys.onEscape}
+                      mouseEnabled={mouseEnabled()}
+                      onOpenDetails={() => {
+                        if (mouseEnabled()) openDetails();
+                      }}
+                      commandBarMode={props.commandBar.commandBarMode}
+                      filterActive={!!state.highlightSet() || !!state.viewingBranch()}
+                      compact={props.layoutMode() === "compact"}
+                      covered={props.dialogs.dialog() !== null}
+                      dashboard={dashboard()}
+                      onDashboardRefresh={props.dashboard.refreshDashboard}
+                    />
+                  </Show>
                 </box>
               </box>
 

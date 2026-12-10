@@ -415,6 +415,42 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "basic-layout",
+    covers:
+      "below 90 columns or 30 rows: the command bar showing only its views until ▴ opens it (▾ closing it again), the " +
+      "graph without Author and Date (and a provider's view without its columns), the Dashboard, no footer key hints, a " +
+      "wide but low terminal keeping the columns, the cache screen without its logo, and the screen saying the terminal " +
+      "is too small over it, gone again once it is larger",
+    args: [
+      "--size",
+      "80x20",
+      "--play",
+      [
+        'wait:"health endpoint" shot:graph',
+        'click:▴ wait:"commits" shot:opened',
+        'tab wait:"PR #124" shot:github',
+        'click:Dashboard wait:"events" shot:dashboard',
+        'click:▾ gone:"events" shot:dashboard-closed',
+        'tab wait:"health endpoint" size:120x24 wait:"Author" shot:low-wide',
+        // The cache screen's sizes change from run to run: checked, not kept.
+        'size:80x20 : type:cache enter wait:"a reset all" absent:"██████▌"',
+        'size:79x20 wait:"Terminal too small" shot:too-small',
+        'size:80x20 wait:"a reset all" absent:"Terminal too small"',
+      ].join("\n"),
+    ],
+  },
+  {
+    name: "guided-setup-basic",
+    covers: "the guided setup at 80x20: no logo, its steps lower so the card and its key hints fit",
+    args: [
+      "--setup",
+      "--size",
+      "80x20",
+      "--play",
+      'wait:"New repository" shot:welcome tab tab wait:"Predefined" shot:themes',
+    ],
+  },
+  {
     name: "dashboard-compact",
     covers: "the Dashboard's compact dialog and s",
     args: [

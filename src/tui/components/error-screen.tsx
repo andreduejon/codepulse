@@ -4,7 +4,7 @@ import packageJson from "../../../package.json";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { KeyHint } from "./key-hint";
-import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
+import { LOGO_WIDTH, ScreenLogo } from "./logo-banner";
 
 interface ErrorScreenProps {
   error: string;
@@ -35,10 +35,7 @@ export default function ErrorScreen(props: Readonly<ErrorScreenProps>) {
     <box width="100%" height="100%" flexDirection="column" backgroundColor={t().backgroundPanel}>
       {/* Centered content area */}
       <box flexGrow={1} flexDirection="column" justifyContent="center" alignItems="center">
-        <LogoBanner />
-
-        {/* Spacer */}
-        <box height={2} />
+        <ScreenLogo />
 
         {/* Error section — width matches logo */}
         <box

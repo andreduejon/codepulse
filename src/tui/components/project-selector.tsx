@@ -16,7 +16,7 @@ import {
 import { scrollElementIntoView } from "../utils/scroll";
 import { clipLeft } from "../utils/terminal-text";
 import { KeyHintList } from "./key-hint";
-import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
+import { LOGO_WIDTH, ScreenLogo } from "./logo-banner";
 import MessageBox from "./message-box";
 
 const DETAIL_COL_WIDTH = 32;
@@ -186,8 +186,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
   return (
     <box width="100%" height="100%" flexDirection="column" backgroundColor={t().backgroundPanel}>
       <box flexGrow={1} flexDirection="column" justifyContent="center" alignItems="center">
-        <LogoBanner />
-        <box height={2} />
+        <ScreenLogo />
 
         {/* Informational message — separate section with primary border */}
         <Show when={props.message}>

@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- codepulse runs in terminals down to 80 columns and 20 rows, macOS Terminal's
+  80×24 window among them (90 and 30 before). Below 90 columns or 30 rows the
+  layout is basic: the command bar shows only its views until ▴ at the end of
+  their row opens it whole (▾ closes it again), no screen shows the logo, there
+  is no footer, and the guided setup's steps are lower. Below 90 columns the
+  graph also leaves out Author and Date, or a provider's two columns, for the
+  commit's subject.
+
+### Fixed
+
+- The cache screen showed while the terminal was too small. The screen saying
+  so now covers it, and the cache screen is back as it was once the terminal is
+  larger.
+
 ## [0.24.0] - 2026-12-09
 
 ### Added

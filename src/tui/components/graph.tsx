@@ -18,6 +18,7 @@ import {
   DATE_COL_WIDTH,
   DETAIL_PANEL_WIDTH_FRACTION,
   HASH_COL_WIDTH,
+  hasGraphColumns,
   UNCOMMITTED_PLACEHOLDER,
 } from "../constants";
 import { useAppState } from "../context/state";
@@ -55,6 +56,8 @@ function useGraphDimensions(maxGraphColumns: () => number, laneLimit: () => numb
 }
 
 const NO_COLUMN_OPENS: ColumnOpens = [undefined, undefined];
+/** Below 90 columns: no column after the Description. */
+const NO_COLUMNS: GraphColumnWidths = { first: 0, second: 0 };
 /** The subject keeps at least this many columns before provider columns or ref badges take more. */
 const MIN_SUBJECT_WIDTH = 20;
 /** Provider columns also leave room for one shortened ref badge and a `+N` badge (8 + 3 and `+N` + 3). */
@@ -87,7 +90,9 @@ function budgetedColumnWidths(
   badges: ReadonlyMap<string, GraphBadge>,
   terminalWidth: number,
   graphWidth: number,
+  noColumns: boolean,
 ): GraphColumnWidths {
+  if (noColumns) return NO_COLUMNS;
   if (!columns) return GIT_WIDTHS;
   const wanted = columns.widths(badges);
   const base = columns.widths(NO_BADGES);
@@ -125,7 +130,13 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
   );
   /** Provider columns grow to fit their widest chips (within budget); header, row and subject width share these. */
   const columnWidths = () =>
-    budgetedColumnWidths(providerColumns(), state.graphBadges(), dimensions().width, graphWidth());
+    budgetedColumnWidths(
+      providerColumns(),
+      state.graphBadges(),
+      dimensions().width,
+      graphWidth(),
+      !hasGraphColumns(dimensions().width),
+    );
 
   return (
     <box
@@ -157,28 +168,30 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
             <strong>Description</strong>
           </text>
         </box>
-        {/* Author / Date columns — swapped for provider headers when in provider view */}
-        <Show
-          when={providerColumns()}
-          keyed
-          fallback={
-            <>
-              {/* Author */}
-              <box flexShrink={0} width={AUTHOR_COL_WIDTH} paddingRight={2}>
-                <text wrapMode="none" truncate fg={color()}>
-                  <strong>Author</strong>
-                </text>
-              </box>
-              {/* Date */}
-              <box flexShrink={0} width={DATE_COL_WIDTH}>
-                <text wrapMode="none" truncate fg={color()}>
-                  <strong>Date</strong>
-                </text>
-              </box>
-            </>
-          }
-        >
-          {columns => <columns.Headers {...columnWidths()} color={color()} />}
+        {/* Author / Date columns — swapped for provider headers when in provider view, none below 90 columns */}
+        <Show when={hasGraphColumns(dimensions().width)}>
+          <Show
+            when={providerColumns()}
+            keyed
+            fallback={
+              <>
+                {/* Author */}
+                <box flexShrink={0} width={AUTHOR_COL_WIDTH} paddingRight={2}>
+                  <text wrapMode="none" truncate fg={color()}>
+                    <strong>Author</strong>
+                  </text>
+                </box>
+                {/* Date */}
+                <box flexShrink={0} width={DATE_COL_WIDTH}>
+                  <text wrapMode="none" truncate fg={color()}>
+                    <strong>Date</strong>
+                  </text>
+                </box>
+              </>
+            }
+          >
+            {columns => <columns.Headers {...columnWidths()} color={color()} />}
+          </Show>
         </Show>
       </box>
       {/* Muted separator below headers */}
@@ -207,6 +220,8 @@ function GraphLine(
     active: boolean;
     isLast: boolean;
     terminalWidth: () => number;
+    /** Below 90 columns: no Author and Date, no provider's columns. */
+    noColumns: () => boolean;
     /** With what the badge or column under the mouse opens on a click, if it is on one. */
     onMouseDown: (event: MouseEvent, opens: RefOpens | undefined) => void;
     mouseEnabled?: () => boolean;
@@ -472,60 +487,62 @@ function GraphLine(
             onHover={hoverSubject}
           />
         </box>
-        {/* Author / Date — replaced by the provider's columns in its view */}
-        <Show
-          when={providerColumns()}
-          keyed
-          fallback={
-            <>
-              {/* Author, with their email in a tooltip */}
-              <box flexShrink={0} width={AUTHOR_COL_WIDTH} paddingRight={2} overflow="hidden">
-                <text
-                  fg={secondaryColumnColor()}
-                  wrapMode="none"
-                  truncate
-                  onMouseOver={(event: MouseEvent) =>
-                    hoverTip(
-                      event.target,
-                      isUncommitted() ? null : { text: `${commit().author} <${commit().authorEmail}>` },
-                    )
-                  }
-                  onMouseOut={() => hoverTip(null)}
-                >
-                  {activeText(isUncommitted() ? UNCOMMITTED_PLACEHOLDER : commit().author)}
-                </text>
+        {/* Author / Date — replaced by the provider's columns in its view, none below 90 columns */}
+        <Show when={!props.noColumns()}>
+          <Show
+            when={providerColumns()}
+            keyed
+            fallback={
+              <>
+                {/* Author, with their email in a tooltip */}
+                <box flexShrink={0} width={AUTHOR_COL_WIDTH} paddingRight={2} overflow="hidden">
+                  <text
+                    fg={secondaryColumnColor()}
+                    wrapMode="none"
+                    truncate
+                    onMouseOver={(event: MouseEvent) =>
+                      hoverTip(
+                        event.target,
+                        isUncommitted() ? null : { text: `${commit().author} <${commit().authorEmail}>` },
+                      )
+                    }
+                    onMouseOut={() => hoverTip(null)}
+                  >
+                    {activeText(isUncommitted() ? UNCOMMITTED_PLACEHOLDER : commit().author)}
+                  </text>
+                </box>
+                {/* Date, whole in a tooltip */}
+                <box flexShrink={0} width={DATE_COL_WIDTH} overflow="hidden">
+                  <text
+                    fg={secondaryColumnColor()}
+                    wrapMode="none"
+                    truncate
+                    onMouseOver={(event: MouseEvent) =>
+                      hoverTip(event.target, isUncommitted() ? null : { text: formatDateTime(commit().authorDate) })
+                    }
+                    onMouseOut={() => hoverTip(null)}
+                  >
+                    {activeText(isUncommitted() ? UNCOMMITTED_PLACEHOLDER : formatRelativeDate(commit().authorDate))}
+                  </text>
+                </box>
+              </>
+            }
+          >
+            {columns => (
+              <box ref={cellsBox} flexDirection="row" flexShrink={0} onMouseDown={pointColumn}>
+                <columns.Cells
+                  sha={commit().hash}
+                  badge={rowBadge()}
+                  uncommitted={isUncommitted()}
+                  active={props.active}
+                  // Not for the working tree: a scan of it (Snyk's) is a result in its colors, as a commit's.
+                  dimmed={props.isDimmedByAncestry() || props.isDimmedByHighlight()}
+                  widths={columnWidths()}
+                  opens={columnOpens}
+                />
               </box>
-              {/* Date, whole in a tooltip */}
-              <box flexShrink={0} width={DATE_COL_WIDTH} overflow="hidden">
-                <text
-                  fg={secondaryColumnColor()}
-                  wrapMode="none"
-                  truncate
-                  onMouseOver={(event: MouseEvent) =>
-                    hoverTip(event.target, isUncommitted() ? null : { text: formatDateTime(commit().authorDate) })
-                  }
-                  onMouseOut={() => hoverTip(null)}
-                >
-                  {activeText(isUncommitted() ? UNCOMMITTED_PLACEHOLDER : formatRelativeDate(commit().authorDate))}
-                </text>
-              </box>
-            </>
-          }
-        >
-          {columns => (
-            <box ref={cellsBox} flexDirection="row" flexShrink={0} onMouseDown={pointColumn}>
-              <columns.Cells
-                sha={commit().hash}
-                badge={rowBadge()}
-                uncommitted={isUncommitted()}
-                active={props.active}
-                // Not for the working tree: a scan of it (Snyk's) is a result in its colors, as a commit's.
-                dimmed={props.isDimmedByAncestry() || props.isDimmedByHighlight()}
-                widths={columnWidths()}
-                opens={columnOpens}
-              />
-            </box>
-          )}
+            )}
+          </Show>
         </Show>
       </box>
 
@@ -691,7 +708,14 @@ export default function GraphView(
     state.graphLaneLimit,
   );
   const columnWidths = createMemo(
-    () => budgetedColumnWidths(providerColumns(), state.graphBadges(), dimensions().width, graphWidth()),
+    () =>
+      budgetedColumnWidths(
+        providerColumns(),
+        state.graphBadges(),
+        dimensions().width,
+        graphWidth(),
+        !hasGraphColumns(dimensions().width),
+      ),
     undefined,
     { equals: (a, b) => a.first === b.first && a.second === b.second },
   );
@@ -754,6 +778,7 @@ export default function GraphView(
                   active={isActive(index())}
                   isLast={index() === state.graphRows().length - 1}
                   terminalWidth={() => dimensions().width}
+                  noColumns={() => !hasGraphColumns(dimensions().width)}
                   mouseEnabled={props.mouseEnabled}
                   onMouseDown={(event, opens) => {
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
