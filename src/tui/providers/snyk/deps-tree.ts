@@ -19,6 +19,7 @@ import {
 } from "./deps-model";
 import { buildPackages } from "./deps-packages";
 
+/** Filter results up to this many rows open fully; larger ones open one level and show match counts. */
 const FULL_EXPANSION_ROWS = 200;
 // shortcut: cap cyclic descendant searches at 100,000 steps per build; add path-aware caching if incomplete paths are common.
 const MAX_FILTER_SEARCH_STEPS = 100000;

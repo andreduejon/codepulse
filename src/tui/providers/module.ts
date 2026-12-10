@@ -1,3 +1,10 @@
+/**
+ * The contract every provider meets in the terminal: a module the provider host starts for the open repository, with
+ * everything the rest of the app shows of it (its colors, its Menu rows, its detail tabs, its graph columns, its
+ * Dashboard legend). The root lists the modules once (src/providers.ts); no other file names a provider. Its
+ * definition in core holds its names and settings; the adapters it runs on come from the app's provider set.
+ */
+
 import type { Accessor, Component, JSX } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { GraphBadge } from "../../core/provider-model";
@@ -18,10 +25,23 @@ import type { EventMark, LegendItem } from "./shared/detail-legend";
 import type { JobLogTarget } from "./shared/job-log-dialog";
 import type { TokenChecks } from "./shared/menu-rows";
 
+/**
+ * Its step in the guided setup: which of its Menu rows the step shows, by their label, a section at a time. The step
+ * builds them with `menuItems` on a draft of its settings, so they read and change as the Menu's do.
+ */
 export interface ProviderSetup<Settings extends SettingsSection> {
+  /** What it shows next to each commit (workflow runs, builds): its Enabled says it. */
   shows: string;
+  /** What it needs before it shows anything (`a username, a token and a job`): its step says it while it is off. */
   needs?: string;
+  /**
+   * The rows its step shows, a section at a time, what it needs first (signing in, its server, its list), each section's
+   * rows in the Menu's order. A header names its rows' list in the Summary's changes (Jobs). A list's `New …` row names
+   * what is still needed while the list is empty (`a job`), and shows ✗ as the badge does. A label ending in `#` stands for each entry of a list (`Job #` for `Job #1`, `Job #2`…).
+   * `optional`: a list that may stay empty (Snyk's branches), which the Summary doesn't ask for.
+   */
   sections: readonly { header: string; rows: readonly string[]; optional?: boolean }[];
+  /** What each row is for, by its label: the setup's banner and the Menu's tooltip say it. */
   explanations: Readonly<Record<string, string>>;
   /**
    * What other repositories have for a row, by its label: offered in its list, what this repository's group uses first.
@@ -30,20 +50,34 @@ export interface ProviderSetup<Settings extends SettingsSection> {
   suggest?: Readonly<Record<string, (other: Partial<Settings>) => string | readonly string[] | undefined>>;
 }
 
+/** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */
 export interface ProviderContext<Adapters, Settings extends SettingsSection> {
   state: AppState;
   actions: AppActions;
+  /** Its settings, its defaults filled in; they change when the Menu changes them or another repository opens. */
   settings: Accessor<Settings>;
+  /** Every provider's settings and the repository's. */
   repoSettings: RepoSettings;
+  /** The cache screen is open: providers pause and touch no cache. */
   suspended: Accessor<boolean>;
+  /** Opens the log viewer on a job, a build's stage or a failed test. */
   onOpenJobLog: (target: JobLogTarget | null) => void;
+  /** Opens one of its own dialogs (OpenShift's resource) over the app; it calls `close` to go back. */
   onOpenDialog: (render: (close: () => void) => JSX.Element) => void;
+  /** Its API, cache and token: the root's (src/ports.ts). */
   adapters: Adapters;
 }
 
+/** A provider's two columns in the graph, in place of Author and Date. */
 export interface ProviderGraphColumns {
+  /** How wide the two columns are for these badges: wide enough for the widest. */
   widths: (badges: ReadonlyMap<string, GraphBadge>) => GraphColumnWidths;
+  /** Its column headers, in the color the graph's header has now (focused, hovered or not). */
   Headers: Component<GraphColumnWidths & { color: string }>;
+  /**
+   * A commit's two cells. `opens` is what a click on each opens, from `opens` below: the one source for what the click
+   * does and for the cell showing it (lighter under the mouse, its tooltip naming the tab). Read it only on hover.
+   */
   Cells: Component<{
     sha: string;
     badge: GraphBadge | undefined;
@@ -59,12 +93,20 @@ export interface ProviderGraphColumns {
    * a cut number reads as another): when it does not fit, it goes into `+N`.
    */
   refs?: (sha: string, badge: GraphBadge | undefined) => readonly ProviderRef[];
+  /**
+   * The tab a click on each of its two columns opens for this commit: none where the column is empty (`·······`) or
+   * says when (a date), where the click only selects the row, as elsewhere on it. A column that opens one draws
+   * chips that show it (`StatusChips`' `opens`).
+   */
   opens?: (sha: string, badge: GraphBadge | undefined) => ColumnOpens;
+  /** A line at the end of the graph about what it holds for commits the graph doesn't show. */
   unseen?: (shown: ReadonlySet<string>, badges: ReadonlyMap<string, GraphBadge>) => string | null;
 }
 
+/** The tab a click on each of a provider's two graph columns opens for a commit, or none. */
 export type ColumnOpens = readonly [first: string | undefined, second: string | undefined];
 
+/** A name a provider adds after a commit's refs in the graph (`refs`). */
 export interface ProviderRef {
   name: string;
   muted?: boolean;
@@ -74,38 +116,64 @@ export interface ProviderRef {
    * its branch, in their lanes' colors); below, its state in its tab legend's word and its title (`merged · Retry…`).
    */
   about?: { title: string; from?: string; into?: string; state?: string };
+  /** The merge the graph previews while the mouse is on it (a pull request's). */
   preview?: MergePreview;
+  /** Where a click on it goes: the commit's details on this tab, the cursor on this entry (a pull request's). */
   open?: RefOpens;
 }
 
+/**
+ * A tab of a commit's details and the entry in it the cursor starts on, as a Dashboard event's jump names them; with no
+ * entry, the cursor starts on the tab's first row.
+ */
 export interface RefOpens {
   tab: string;
   entry?: string;
 }
 
+/** What one of its messages says: a failure in the background, or a notice on its tab. */
 export interface ProviderMessage {
   message: string;
   dismiss: () => void;
 }
 
+/** A started provider, as the host and the rest of the app reach it. */
 export interface StartedProvider<Instance, DetailSource> {
+  /** The provider itself, for what only it does. */
   instance: Instance;
+  /** Its data for a commit, for the graph's badges' details and the detail tabs. */
   getCommitData: (sha: string) => unknown;
+  /** Starts over: another repository, or its cache was removed. */
   invalidate: () => void;
+  /** Fetches again, as its Reload does; a provider without a list to fetch (Snyk) has none. */
   refresh?: () => Promise<void>;
+  /** The open app's events it holds now (a running build is only here, not in a cache). */
   heldEvents?: (app: string) => DashboardEvent[];
+  /** What its detail tabs read, and where the tabs' rows open. */
   detailSource: DetailSource;
+  /** Its columns in the graph; a CI provider's pass and fail counts and last run when it has none of its own. */
   graphColumns?: ProviderGraphColumns;
+  /** A failure of work it does on its own (Snyk's scans), shown in every view until dismissed. */
   backgroundError?: Accessor<ProviderMessage | null>;
+  /** A notice under its detail tab for a commit (Snyk: what a partial scan left out). */
   tabNotice?: (sha: string, tab: string) => TabNotice | null;
+  /** The Dashboard selected one of its events: it can read what the event's tab will show. */
   onDashboardSelect?: (event: DashboardEvent) => void;
+  /**
+   * An event too old to trust as it reads (a stale Snyk scan): what its time says under the mouse, drawn in the warning
+   * colour. Null for one that isn't.
+   */
   staleEventTip?: (event: DashboardEvent, now: number) => HoverTipContent | null;
 }
 
+/** What its rows in Menu → Providers get. */
 export interface ProviderMenuContext<Settings extends SettingsSection> {
   settings: Settings;
+  /** Changes its settings and saves them. */
   update: (next: Settings) => void;
+  /** When it last fetched or scanned, as its rows show it. */
   lastRefresh: () => string;
+  /** The app's tokens (the system port's): whether one is set up, and why a command gave none. */
   tokens: TokenChecks;
   state: AppState;
 }
@@ -113,24 +181,41 @@ export interface ProviderMenuContext<Settings extends SettingsSection> {
 export interface ProviderModule<Adapters, Settings extends SettingsSection, Instance, DetailSource> {
   definition: ProviderDefinition<Adapters, Settings>;
   start: (context: ProviderContext<Adapters, Settings>) => StartedProvider<Instance, DetailSource>;
+  /** Its badge's colors, from the theme; one a theme lacks (made before the provider) falls back to the accent. */
   colors: (theme: Theme) => { bg?: string; fg?: string };
+  /** Its section of Menu → Providers, its header first. */
   menuItems: (menu: ProviderMenuContext<Settings>) => SettingItem[];
+  /**
+   * The tools it needs on this machine for a repository with these tracked paths, each checked through its adapters,
+   * listed last on Menu → Providers.
+   */
   requirements?: (files: readonly string[], adapters: Adapters) => Requirement[];
+  /** What its own detail tab and the ones it adds render, by tab. */
   detailEntries: Readonly<Record<string, DetailEntry<DetailSource>>>;
+  /** Its step in the guided setup. */
   setup?: ProviderSetup<Settings>;
+  /** Its section of Help → Providers and of `codepulse --help`: its Menu rows explained, its name first. */
   help?: readonly HelpRow[];
+  /** The marks its events show on the Dashboard, explained in the side panel. */
   legend: readonly LegendItem[];
+  /** The mark before one of its events on the Dashboard; how its run or build ended by default. */
   eventMark?: (event: DashboardEvent) => EventMark | null;
 }
 
+/** A module with its types left out, so one list holds every provider's. */
 export type AnyProviderModule = ProviderModule<unknown, SettingsSection, unknown, unknown>;
 
+/** A module, its parts checked against each other (its start, Menu rows and detail tabs against its definition). */
 export function providerModule<Adapters, Settings extends SettingsSection, Instance, DetailSource>(
   module: ProviderModule<Adapters, Settings, Instance, DetailSource>,
 ): ProviderModule<Adapters, Settings, Instance, DetailSource> {
   return module;
 }
 
+/**
+ * Each provider's module, in the set's order: exactly one per provider, carrying the definition the set has, with a
+ * detail entry for each of its tabs and for no other. Anything else is refused before any module starts.
+ */
 export function modulesFor(providers: ProviderSet, modules: readonly AnyProviderModule[]): AnyProviderModule[] {
   const byId = new Map<string, AnyProviderModule>();
   for (const module of modules) {
@@ -155,6 +240,7 @@ export function modulesFor(providers: ProviderSet, modules: readonly AnyProvider
   });
 }
 
+/** Starts a module with its own adapters and settings from the app's. */
 export function startModule(
   module: AnyProviderModule,
   context: Omit<ProviderContext<unknown, SettingsSection>, "adapters" | "settings"> & { providers: ProviderSet },

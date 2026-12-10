@@ -13,9 +13,11 @@ import {
   STATUS_COL_WIDTH,
 } from "./detail-types";
 
+/** What the scroll width calculation reads from the detail view. */
 export interface CursoredTextSource {
   row: GraphRow | null | undefined;
   getTagForHash: (hash: string) => string | null;
+  /** The stash header label, or null when the stash is gone. */
   stashLabel: (stashIndex: number) => string | null;
   stashTreeRows: (stashHash: string) => FileTreeRow[];
   stashFileWidths: (stashHash: string) => StashFileWidths;

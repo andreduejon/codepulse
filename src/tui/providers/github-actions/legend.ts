@@ -1,3 +1,4 @@
+/** GitHub Actions's marks, explained below its detail tabs and beside its events on the Dashboard. */
 import type { GitHubPullRequest } from "../../../core/github/types";
 import type { Theme } from "../../context/theme";
 import { statusIcon } from "../../utils/status-icon";
@@ -18,6 +19,7 @@ export function pullMark(state: GitHubPullRequest["state"], draft = false): Mark
   return { icon: "◀", color: theme => (draft ? theme.foregroundMuted : theme.githubActionsBg) };
 }
 
+/** A pull request's state in words, as the legend and its mark's tooltip say it. */
 export const pullWord = (state: GitHubPullRequest["state"], draft = false): string =>
   state === "open" && draft ? "draft" : state;
 
@@ -26,4 +28,5 @@ const item = (state: GitHubPullRequest["state"], draft = false): LegendItem => {
   return [[[mark.icon, mark.color]], pullWord(state, draft)];
 };
 
+/** The Pull requests tab's marks, below it. */
 export const PULLS_LEGEND: LegendItem[] = [item("open"), item("open", true), item("merged"), item("closed")];

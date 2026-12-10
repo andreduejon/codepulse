@@ -1,3 +1,10 @@
+/**
+ * Pure helper for merging paginated commit results.
+ *
+ * Extracted from App.loadMoreData() so it can be unit-tested without
+ * SolidJS, reactive state, or git subprocess dependencies.
+ */
+
 import type { Commit } from "./types";
 import { isUncommittedHash } from "./types";
 

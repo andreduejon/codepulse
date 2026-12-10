@@ -1,3 +1,12 @@
+/**
+ * LogViewer: what the CI log and the OpenShift resource dialogs share. A full-size dialog with a title, numbered lines
+ * (or a status mark in the number column), `/` search with sideways reveal, loading, empty and error states, scroll
+ * keys, wrap, and the footer in one order: `← … · → … · / search · c view · w wrap · r refresh · o open`.
+ *
+ * The dialogs keep only what is their own: what the lines are, their views (`c`), refresh (`r`), the page `o` opens,
+ * and the entries ←/→ move between.
+ */
+
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onMount, Show, untrack } from "solid-js";
@@ -23,18 +32,25 @@ import { fitTitleSegments, type TitleSegmentInput } from "./title-utils";
 
 export interface LogViewerLine {
   text: string;
+  /** Its number in the gutter; 0 shows none (a summary line). */
   lineNo: number;
   /** `group`: a bold heading with `▸`; `error`: error colour on a red row; `warning`; `muted`; plain otherwise. */
   kind?: "group" | "error" | "warning" | "muted" | "normal";
+  /** A status mark in the number column instead of a number, right-aligned (a summary row). */
   mark?: StatusCategory;
 }
 
+/** The keys a dialog offers besides search and wrap; each shows its hint while set. */
 export interface LogViewerActions {
+  /** `c`: the next view. */
   view?: () => void;
+  /** `r`: read what is on screen again. */
   refresh?: () => void;
+  /** `o`: open its page in the browser. */
   open?: () => void;
 }
 
+/** ←/→ between entries (jobs, stages, failed tests): where each arrow goes, or null to leave it out. */
 export interface LogViewerNavigation {
   previous: string | null;
   next: string | null;
@@ -43,6 +59,10 @@ export interface LogViewerNavigation {
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+/**
+ * The rows a line takes wrapped by character at `width` columns, as the renderer draws it: a character (a grapheme,
+ * so a joined emoji is one) that doesn't fit at a row's end starts the next one, and a tab takes two columns.
+ */
 export function wrappedRows(text: string, width: number): number {
   // Plain ASCII (most logs): one column a character, the length alone says it.
   if (/^[\x20-\x7e]*$/.test(text)) return Math.max(1, Math.ceil(text.length / width));
@@ -61,16 +81,24 @@ export function wrappedRows(text: string, width: number): number {
 }
 
 interface LogViewerProps {
+  /** Title segments, fitted to the dialog's width (context drops first, the primary segment shrinks last). */
   title: () => TitleSegmentInput[];
   lines: () => LogViewerLine[];
+  /** Loading, failed or empty: shown instead of the lines. */
   state: () => LogViewState | null;
   searchPlaceholder: () => string;
   actions?: () => LogViewerActions;
   navigation?: () => LogViewerNavigation | null;
+  /** Keep the view at the bottom as lines arrive (a followed log). */
   stickToBottom?: () => boolean;
+  /**
+   * Where a new entry or view starts, read each time `scrollKey` changes: the top, the bottom (a log), or where it
+   * is (null).
+   */
   scrollKey?: () => unknown;
   scrollStart?: () => "top" | "bottom" | null;
   onClose: () => void;
+  /** Searched once mounted, so the first hit shows when the lines arrive. */
   initialSearch?: string;
 }
 
@@ -86,6 +114,10 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
   const texts = () => props.lines().map(line => line.text);
   // Before the window: its heights need the text's width, which needs the numbers' (rule 1 in agents.md).
   const [textWidth, setTextWidth] = createSignal(1);
+  /**
+   * Only the lines near the screen are mounted, the others are empty space. Unwrapped every line is one row; wrapped
+   * (by character) one takes as many rows as its width needs, so its height is known before it mounts.
+   */
   const lineWindow = useScrollWindow({
     heights: () => {
       if (!wrapEnabled()) return null;
@@ -134,6 +166,10 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
 
   const toggleWrap = () => setWrapEnabled(value => !value);
 
+  /**
+   * The footer's hints, fitted to the dialog: the arrows and search stay longest, wrap goes first. Inside the frame's
+   * padding (1) and the footer's (4) on both sides.
+   */
   const footerHints = () => {
     const navigation = props.navigation?.();
     const { view, refresh, open } = actions();

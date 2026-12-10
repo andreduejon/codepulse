@@ -10,6 +10,14 @@ interface ErrorScreenProps {
   error: string;
 }
 
+/**
+ * Full-screen error display with the codepulse logo.
+ *
+ * Used for fatal startup errors (e.g. "Git is not installed") and
+ * the "terminal too small" runtime fallback.
+ *
+ * q exits the application. No other keys are handled.
+ */
 export default function ErrorScreen(props: Readonly<ErrorScreenProps>) {
   const t = useT();
   const renderer = useRenderer();

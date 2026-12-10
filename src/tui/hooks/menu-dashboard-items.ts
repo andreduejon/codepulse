@@ -2,6 +2,10 @@ import { DASHBOARD_WINDOW_DAYS, type DashboardSettings, windowDaysLabel } from "
 import { SETTING_EXPLANATIONS } from "../setting-explanations";
 import type { SettingItem } from "./menu-items-types";
 
+/**
+ * The dashboard's own section: whether it shows and how far back it reads. Each saves at once. Its mode is the footer's
+ * (a click, or `p`), as the Git view's are.
+ */
 export function buildDashboardItems(cfg: DashboardSettings, save: (next: DashboardSettings) => void): SettingItem[] {
   const next = <T>(options: readonly T[], label: (value: T) => string, chosen: string, fallback: T): T =>
     options.find(option => label(option) === chosen) ?? fallback;

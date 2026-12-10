@@ -28,32 +28,49 @@ export interface DashboardApp {
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+/** How long the dashboard waits after a provider's write before reading again, so a fetch's writes read once. */
 const RELOAD_DELAY_MS = 300;
 
+/** A selectable row's identity, so the cursor stays on its event when the rows are read again. */
 export function dashboardRowKey(row: DashboardRow | undefined): string | null {
   return row?.kind === "event" ? `event:${row.event.id}` : null;
 }
 
 export interface DashboardState {
+  /** The open app. */
   app: Accessor<DashboardApp>;
   settings: Accessor<DashboardSettings>;
   rows: Accessor<DashboardRow[]>;
+  /** What it lists: by time, each day's problems first, or only the problems. */
   mode: Accessor<DashboardMode>;
+  /** A mode's badge clicked: lists that way, and saves it for the repository. */
   setMode: (mode: DashboardMode) => void;
+  /** `p`: the next mode, from the last back to the first. */
   nextMode: () => void;
+  /** The filter typed after `/`: only the events with each of its words show. Empty shows all. */
   filter: Accessor<string>;
+  /** Enter after `/`: lists only the events that match it ("" lists all again). Not saved. */
   setFilter: (filter: string) => void;
+  /** The events shown: all but the hidden providers', the filtered out and, in `problems only`, all but the problems. */
   eventCount: Accessor<number>;
+  /** Every event read, shown or not. */
   totalCount: Accessor<number>;
+  /** The events counted in `totalCount`: the columns fit any of them, so a filter or a hidden provider moves none. */
   allEvents: Accessor<readonly DashboardEvent[]>;
+  /** The providers whose events are left out, from their badges. */
   hidden: Accessor<ReadonlySet<EventSource>>;
+  /** A provider badge's click: hides its events, or shows them again. */
   toggleSource: (source: EventSource) => void;
+  /** The selected row's index in `rows`, -1 without any event. */
   cursor: Accessor<number>;
+  /** The event of the selected row, for the side panel. */
   selected: Accessor<DashboardEvent | null>;
   select: (index: number) => void;
   move: (delta: number) => void;
   moveToEnd: (end: "first" | "last") => void;
+  /** Enter: the selected event, for the caller to show. */
   activate: () => DashboardEvent | null;
+  /** Reading the app's events for the first time: nothing to show yet. Re-reads don't count. */
   loading: Accessor<boolean>;
   reload: () => Promise<void>;
 }
@@ -69,19 +86,33 @@ export function useDashboard(
     active: Accessor<boolean>;
     reloadDelayMs?: number;
     settings?: Accessor<DashboardSettings>;
+    /** Saves the settings for the repository: a new mode. */
     onSettingsChange?: (next: DashboardSettings) => void;
+    /** Read again when this changes while shown: the graph's commits, after a refresh or a fetch. */
     changes?: Accessor<unknown>;
     now?: () => number;
     /** How the app's events are read (tests); from Git and the provider caches otherwise. */
     load: (app: string, options: ReadOptions) => Promise<DashboardEvent[]>;
+    /** Calls back after each provider write to the caches; returns the function that stops it. */
     onCacheWrite?: (listener: (repoPath: string) => void) => () => void;
+    /**
+     * The open app's events its providers hold now: their caches keep only what ended, so a running build comes from
+     * here. With the same id, the newer wins; one without a branch takes its commit's from a read event.
+     */
     live?: Accessor<DashboardEvent[]>;
+    /** The providers turned on: a turned-off one's cached events stay out, so nothing offers to ask it. All without. */
     shownSources?: Accessor<ReadonlySet<EventSource>>;
+    /** A provider's name as the Dashboard shows it, which the filter matches too. Its id without. */
     sourceName?: (source: EventSource) => string;
   }>,
 ): DashboardState {
   const settings = () => opts.settings?.() ?? DEFAULT_DASHBOARD_SETTINGS;
+  /** Only a new window reads again: a new mode lays out the same events. */
   const windowDays = createMemo(() => settings().windowDays);
+  /**
+   * The events read, per app: another app shows none of them while its own load, and an app read before shows its
+   * last ones at once while they are read again.
+   */
   const [loaded, setLoaded] = createSignal<ReadonlyMap<string, DashboardEvent[]>>(new Map());
   const events = () => loaded().get(opts.app().path) ?? [];
   const [loading, setLoading] = createSignal(false);
@@ -116,6 +147,7 @@ export function useDashboard(
       if (controller === current) setLoading(false);
     }
   };
+  /** Many writes in a row (one per commit of a fetch) read once, after the last. */
   const reloadSoon = () => {
     if (reloadTimer) clearTimeout(reloadTimer);
     reloadTimer = setTimeout(() => {
@@ -147,6 +179,11 @@ export function useDashboard(
     if (stop) onCleanup(stop);
   });
 
+  /** The events read, without those of providers turned off. */
+  /**
+   * The window's start, on the clock: an open Dashboard drops what grew older than its window as the minutes pass,
+   * without reading again.
+   */
   const since = () => (opts.now ?? clockNow)() - windowDays() * DAY;
   const readOn = createMemo<DashboardEvent[]>(previous => {
     if (!opts.active()) return previous;
@@ -158,6 +195,7 @@ export function useDashboard(
       (!on || on.has(event.source)) && (event.time >= start || event.staleAt !== undefined);
     return read.every(keep) ? read : read.filter(keep);
   }, []);
+  /** The events read and those the providers hold now, one per id. */
   const merged = createMemo<DashboardEvent[]>(previous => {
     if (!opts.active()) return previous;
     const read = readOn();
@@ -183,6 +221,7 @@ export function useDashboard(
     }
     return changed ? [...byId.values()].sort((a, b) => b.time - a.time) : read;
   }, []);
+  /** Each failure a later run of the same thing on its branch passed: marked with what passed, no problem any more. */
   const all = createMemo<readonly DashboardEvent[]>(previous => {
     if (!opts.active()) return previous;
     return markFixed(merged(), (opts.now ?? clockNow)());
@@ -217,6 +256,7 @@ export function useDashboard(
       return next;
     });
   const selectable = createMemo(() => rows().flatMap((row, index) => (dashboardRowKey(row) === null ? [] : [index])));
+  /** The selected row: the one with the selected key, else the first event. */
   const cursor = createMemo(() => {
     const key = selectedKey();
     const index = key === null ? -1 : rows().findIndex(row => dashboardRowKey(row) === key);

@@ -8,26 +8,38 @@ import { wrapWords } from "../utils/wrap-words";
 import Badge from "./badge";
 import { hintNotes, moreNote, Tooltip, type TooltipAnchor, type TooltipClock, tooltipRows } from "./tooltip";
 
+/** A badge as a tooltip shows it: its name, and its color as `Badge` takes it. */
 export interface TipBadge {
   name: string;
   color?: string;
   colorIndex?: number;
   dimmed?: boolean;
+  /** Its text color, when not the badge's own (a status chip's). */
   fg?: string;
 }
 
+/** The widest line of badges in a tooltip. */
 const TOOLTIP_ROOM = 60;
 
+/** A hovered badge's tooltip: where it is, the badges it shows, and how wide a line of them may be. */
 export interface BadgeTip {
   anchor: TooltipAnchor;
   badges: readonly TipBadge[];
   room?: number;
+  /** What a click opens, muted below. */
   hint?: string;
+  /** Opens above the badge where that has room. */
   above?: boolean;
 }
 
+/**
+ * A tooltip of badges, in their colors and order, whole (up to its room): side by side in lines `room` columns wide,
+ * a line between two lines of badges, as between the command bar's rows. More lines than the screen holds at its
+ * anchor: those that fit, then `and N more`.
+ */
 export function BadgeTooltip(
   props: Readonly<{
+    /** What to show and where; its `room` is the widest line of badges, 60 columns by default. */
     tip: BadgeTip | null;
     clock?: TooltipClock;
     onResize?: () => void;
@@ -35,6 +47,11 @@ export function BadgeTooltip(
 ) {
   const renderer = useRenderer();
   const room = () => props.tip?.room ?? TOOLTIP_ROOM;
+  /**
+   * The longest name: what the screen holds inside the frame (its border and padding, 4) and the badge's own padding
+   * (2). `room` only decides where badges wrap: one longer than a line has a line of its own, whole. Read from the
+   * renderer when the tooltip changes, not tracked: the screen's size matters only as it opens.
+   */
   const longest = () => Math.max(8, renderer.width - 6);
   const layout = createMemo(() => {
     const tip = props.tip;
@@ -119,11 +136,17 @@ export interface TitledBadge {
   title?: string;
 }
 
+/**
+ * A tooltip of badges that say what they stand for (a pull request's, or a `+N`'s pull requests): each its line, then
+ * its title wrapped within `room` columns (60 by default) or the widest line's, a blank line between two. More than
+ * the screen holds at its anchor: those that fit (the first at least, its title cut), then `and N more`.
+ */
 export function TitledBadgeTooltip(
   props: Readonly<{
     anchor: TooltipAnchor | null;
     tips: readonly TitledBadge[] | null;
     room?: number;
+    /** What a click opens, muted below. */
     hint?: string;
     clock?: TooltipClock;
     onResize?: () => void;

@@ -24,27 +24,38 @@ import type { createThemeState } from "../context/theme";
 type ThemeState = ReturnType<typeof createThemeState>;
 
 export interface RepoSettings {
+  /** A provider's settings, its defaults filled in. */
   of: <Settings extends SettingsSection>(definition: SettingsOwner<Settings>) => Accessor<Settings>;
+  /** Changes a provider's settings (the Menu saves them itself). */
   set: <Settings extends SettingsSection>(definition: SettingsOwner<Settings>, next: Settings) => void;
   dashboard: Accessor<ReturnType<typeof dashboardSettings>>;
   setDashboard: Setter<ReturnType<typeof dashboardSettings>>;
+  /** Changes the Dashboard's settings and saves them for the open repository: its mode, from the footer or `p`. */
   saveDashboard: (next: ReturnType<typeof dashboardSettings>) => void;
+  /** The view this repository opens in, as Menu → Providers → Start in shows it. */
   startView: Accessor<ProviderView>;
   setStartView: Setter<ProviderView>;
+  /** Menu → Repository → Preferences → Auto fast-forward: `f` and Auto fetch fast-forward too. */
   autoFastForward: Accessor<boolean>;
   setAutoFastForward: Setter<boolean>;
+  /** Menu → Repository → Preferences → Tooltips: a badge whose text is cut or that counts hidden ones shows the rest. */
   tooltips: Accessor<boolean>;
   setTooltips: Setter<boolean>;
+  /** Menu → Repository → Preferences → Tooltip delay (ms): how long the mouse rests before a tooltip opens. */
   tooltipDelay: Accessor<number>;
   setTooltipDelay: Setter<number>;
+  /** The app's name and group, for the project row and switching within the group. */
   display: Accessor<Pick<CodepulseConfig, "group" | "appName">>;
   setDisplay: Setter<Pick<CodepulseConfig, "group" | "appName">>;
   /** A repository's config; what it ignores goes to Debug. */
   read: (path: string) => CodepulseConfig;
+  /** Reads the open repository's settings again (`:reload` and Menu → Reload). */
   reload: () => void;
+  /** Where the settings are kept. */
   port: SettingsPort;
 }
 
+/** A provider's section with its defaults filled in. */
 export function resolvedSettings<Settings extends SettingsSection>(
   definition: SettingsOwner<Settings>,
   config: CodepulseConfig,
@@ -54,12 +65,18 @@ export function resolvedSettings<Settings extends SettingsSection>(
 
 export function useRepoSettings(opts: {
   repoPath: Accessor<string>;
+  /** The providers' settings the app started with (startupProps read them). */
   initial: CodepulseConfig["providers"];
   providers: ProviderSet;
   themeState: ThemeState;
   state: AppState;
   actions: AppActions;
+  /** Where the settings are kept. */
   port: SettingsPort;
+  /**
+   * While true, a repository's missing settings aren't written as it opens: the first run's guided setup writes them
+   * with its Save, and Esc leaves the repository without settings, so the setup opens again next time.
+   */
   holdBackfill?: () => boolean;
 }): RepoSettings {
   const { state, actions, themeState, providers } = opts;
@@ -71,6 +88,7 @@ export function useRepoSettings(opts: {
   const initialPath = untrack(opts.repoPath);
   const startConfig = read(initialPath);
   const initialProviders = opts.initial ? { providers: opts.initial } : startConfig;
+  /** Each provider's settings by its key. */
   const sections = new Map<string, ReturnType<typeof createSignal<SettingsSection>>>(
     providers.definitions.map(definition => [
       definition.key,

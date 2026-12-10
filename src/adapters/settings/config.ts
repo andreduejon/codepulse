@@ -11,10 +11,16 @@ import {
 } from "../../core/settings/config";
 import { storageRoot } from "../system/storage-path";
 
+/** Default path to the global config file. */
 export function defaultConfigPath(): string {
   return join(storageRoot("config"), "config.json");
 }
 
+/**
+ * Read and parse the raw config JSON from disk.
+ * Returns the parsed object and the resolved path, or null if the file
+ * doesn't exist or can't be parsed. Warnings are pushed to the provided array.
+ */
 function readRawConfig(
   configPath: string | undefined,
   warnings: string[],
@@ -36,6 +42,13 @@ function readRawConfig(
   }
 }
 
+/**
+ * Resolve the global config file path and check whether it exists
+ * and whether the current repo has overrides within it.
+ *
+ * @param repoPath - The repository directory path.
+ * @param configPath - Override the global config path (used by tests).
+ */
 export function resolveConfigInfo(repoPath: string, configPath?: string): ConfigInfo {
   const globalPath = configPath ?? defaultConfigPath();
   const globalExists = existsSync(globalPath);
@@ -55,6 +68,7 @@ export function getRepoDisplayConfig(
   return { group: config.group, appName: config.appName };
 }
 
+/** Several repositories' settings, read from the file once: as `loadConfig` gives each, its warnings left out. */
 export function loadConfigs(
   repoPaths: readonly string[],
   configPath?: string,
@@ -70,6 +84,7 @@ export function loadConfigs(
   );
 }
 
+/** Return all known repositories with optional display metadata from config. */
 export function getKnownRepoInfos(configPath?: string): KnownRepoInfo[] {
   const warnings: string[] = [];
   const result = readRawConfig(configPath, warnings);
@@ -77,6 +92,18 @@ export function getKnownRepoInfos(configPath?: string): KnownRepoInfo[] {
 
   return knownReposIn(result.parsed, result.globalPath, warnings);
 }
+
+/**
+ * Load config from the global config file.
+ *
+ * Reads the repo-specific entry from `repos[absoluteRepoPath]` in the config
+ * file. Global top-level fields are ignored — each repo gets its own settings,
+ * and defaults are hardcoded in the app.
+ *
+ * @param repoPath - The repository directory (used to look up the repo entry).
+ * @param configPath - Override the global config path (used by tests).
+ * @param providers - The providers whose sections are read: the app's provider set.
+ */
 
 export function loadConfig(
   repoPath: string,

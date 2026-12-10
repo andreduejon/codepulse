@@ -13,11 +13,16 @@ export function stripTerminalControls(text: string): string {
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+/**
+ * Terminal columns `text` takes (wide CJK characters take two, combining marks none). The terminal front end's one
+ * use of the runtime: every width goes through here, so another runtime replaces only this.
+ */
 export function cellWidth(text: string): number {
   if (ASCII_PRINTABLE.test(text)) return text.length;
   return Bun.stringWidth(text);
 }
 
+/** The part of `text` that starts `start` columns in and fits in `width` columns, cut at whole characters. */
 export function sliceCells(text: string, start: number, width: number): string {
   if (width <= 0) return "";
   if (start >= 0 && ASCII_PRINTABLE.test(text)) return text.slice(start, start + width);
@@ -32,6 +37,7 @@ export function sliceCells(text: string, start: number, width: number): string {
   return out;
 }
 
+/** `text` cut to `width` columns, ending in `…` when anything was cut. */
 export function truncateCells(text: string, width: number): string {
   if (width <= 0) return "";
   if (ASCII_PRINTABLE.test(text)) return text.length <= width ? text : `${text.slice(0, width - 1)}…`;
@@ -39,6 +45,10 @@ export function truncateCells(text: string, width: number): string {
   return `${sliceCells(text, 0, width - 1)}…`;
 }
 
+/**
+ * Pieces of one line, each in its own color, cut together to `width` columns at the end, as `truncateCells` cuts one
+ * text: the last piece kept ends in `…`, in its own color.
+ */
 export function truncatePieces<Piece extends { text: string }>(pieces: readonly Piece[], width: number): Piece[] {
   if (width <= 0) return [];
   if (pieces.reduce((sum, piece) => sum + cellWidth(piece.text), 0) <= width) return [...pieces];

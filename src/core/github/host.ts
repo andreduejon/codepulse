@@ -1,5 +1,10 @@
+/** A GitHub host name as the settings may name it. */
 import type { GitHubRepo } from "./types";
 
+/**
+ * Normalize a user-entered GitHub host. Accepts host or host:port only.
+ * Rejects protocols, paths, auth, query/hash, and whitespace.
+ */
 export function normalizeGitHubHost(value: string): string | null {
   const trimmed = value.trim().toLowerCase();
   if (!trimmed) return null;

@@ -37,6 +37,7 @@ function dependencyPath(value: unknown): string[] {
   return entries.length > 1 ? entries.slice(1) : entries;
 }
 
+/** The direct dependency to bump, or null when Snyk's path keeps every listed version (seen in pnpm results). */
 function upgradeTarget(value: unknown, from: unknown): { name: string; version: string } | null {
   if (!Array.isArray(value)) return null;
   const installed = Array.isArray(from) ? from : [];
@@ -115,6 +116,7 @@ function normalizeFinding(
   value: unknown,
   project: string | null,
   targetFile: string | null,
+  /** The project's package manager: a vulnerability without its own has the project's. */
   projectManager: unknown,
 ): SnykFinding | null {
   if (!isObject(value)) return null;
@@ -170,6 +172,10 @@ function preferFinding(current: SnykFinding, incoming: SnykFinding): SnykFinding
 export type SnykFixKind = "upgrade" | "override" | "no fix";
 const FIX_RANK: Record<SnykFixKind, number> = { upgrade: 0, override: 1, "no fix": 2 };
 
+/**
+ * The direct dependency bump that fixes a finding: name, installed version, target. Null when there is none or the
+ * target is the installed version (older snapshots stored Snyk's no-op paths).
+ */
 export function snykUpgrade(finding: SnykFinding): { name: string; from: string | null; version: string } | null {
   if (!finding.upgradeDependency || !finding.upgradeVersion) return null;
   const from = pathVersion(finding.dependencyPath, finding.upgradeDependency);
@@ -185,10 +191,12 @@ export function snykFixKind(finding: SnykFinding): SnykFixKind {
   return "no fix";
 }
 
+/** Snyk maturity levels meaning a working exploit is known in the wild. */
 export function isMatureExploit(finding: SnykFinding): boolean {
   return ["mature", "high", "functional"].includes(finding.exploit?.toLowerCase() ?? "");
 }
 
+/** CVE IDs label a vulnerability; Snyk ID is the fallback when no CVE exists. */
 export function snykVulnerabilityLabel(finding: SnykFinding): string {
   return finding.cves?.length ? finding.cves.join(", ") : finding.id;
 }
@@ -201,6 +209,10 @@ export interface SnykVulnerabilityEntry {
   paths: number;
 }
 
+/**
+ * One entry per vulnerability + manifest + package; multiple dependency paths to the
+ * same package merge. Sorted by {@link compareSnykEntries}.
+ */
 export function groupSnykVulnerabilities(findings: readonly SnykFinding[]): SnykVulnerabilityEntry[] {
   const entries = new Map<string, SnykVulnerabilityEntry>();
   for (const finding of findings) {
@@ -226,6 +238,7 @@ export function groupSnykVulnerabilities(findings: readonly SnykFinding[]): Snyk
 
 const SEVERITY_RANK: Record<SnykSeverity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
+/** One CVE order for every view: severity, score (highest first), fix kind, then label. */
 export function compareSnykEntries(left: SnykVulnerabilityEntry, right: SnykVulnerabilityEntry): number {
   return (
     SEVERITY_RANK[left.finding.severity] - SEVERITY_RANK[right.finding.severity] ||
@@ -237,16 +250,22 @@ export function compareSnykEntries(left: SnykVulnerabilityEntry, right: SnykVuln
 }
 
 export interface SnykFixPackage {
+  /** Package to change: the vulnerable package (override) or the dependency to upgrade. */
   name: string;
+  /** Installed version of `name`, when known. */
   from: string | null;
+  /** Highest version needed across its entries; null when none has a fix. */
   version: string | null;
   entries: SnykVulnerabilityEntry[];
 }
 
 export interface SnykFixGroup {
+  /** Direct dependency (`name@version`) the entries come through. */
   key: string;
   entries: SnykVulnerabilityEntry[];
+  /** Fix of the direct dependency itself (vulnerable directly, or an upgrade path); null when none. */
   self: SnykFixPackage | null;
+  /** Other packages to override. */
   packages: SnykFixPackage[];
 }
 
@@ -267,6 +286,12 @@ function fixPackage(entry: SnykVulnerabilityEntry): Omit<SnykFixPackage, "entrie
   return { name: finding.dependency, from: finding.installedVersion, version: finding.fixedVersion };
 }
 
+/**
+ * Groups entries by the direct dependency they come through (or the package itself when
+ * direct), then by the package to change: the dependency itself (`self`) or an override.
+ * Each entry lands in exactly one place, so sizes sum to the total. Groups with a direct
+ * fix first, then override-only, then unfixable; larger first within each.
+ */
 export function groupSnykFixes(entries: readonly SnykVulnerabilityEntry[]): SnykFixGroup[] {
   const groups = new Map<string, SnykFixGroup>();
   for (const entry of entries) {

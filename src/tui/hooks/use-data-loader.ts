@@ -5,25 +5,34 @@ import type { GitPort } from "../../core/git/port";
 import { createRefreshGate } from "../../core/git/refresh-gate";
 import { monotonicNow } from "../../core/monotonic";
 
+/** How long after mounting (or a switch) the working tree's watch is set up: off the first frame. */
 const WATCH_DELAY_MS = 1_000;
 
 import type { AppActions, AppState } from "../context/state";
 
 interface UseDataLoaderOptions {
+  /** Git, through the app's port. */
   git: GitPort;
+  /** Absolute path to the git repository. */
   repoPath: Accessor<string>;
+  /** Initial branch to scope the log to on mount. */
   initialBranch?: string;
   /** Reactive app state — passed directly to avoid reading from context before the Provider renders. */
   state: AppState;
   /** App actions — passed directly to avoid reading from context before the Provider renders. */
   actions: AppActions;
+  /** Menu → Repository → Preferences → Auto fast-forward: `f` and Auto fetch fast-forward too. Off by default. */
   autoFastForward?: Accessor<boolean>;
+  /** After a fast-forward: `explicit` for ctrl+f and `:pull`, which always report. */
   onFastForward?: (result: FastForwardResult, explicit: boolean) => void;
 }
 
 interface UseDataLoaderResult {
+  /** Reload all git data (branches, commits, stashes, working tree). */
   loadData: (branch?: string, stickyHash?: string, silent?: boolean, preserveLoaded?: boolean) => Promise<void>;
+  /** Load the next page of commits and append to the existing list. */
   loadMoreData: () => Promise<void>;
+  /** Fetch from the configured remote and reload data; `pull` (ctrl+f, `:pull`) also fast-forwards. */
   handleFetch: (mode?: "fetch" | "pull") => Promise<void>;
 }
 
@@ -103,6 +112,7 @@ export function useDataLoader({
     watch = null;
   };
   let reading = false;
+  /** The hook's owner is gone: a tick whose fingerprint answers now starts nothing. */
   let disposed = false;
   createEffect(() => {
     const interval = state.autoRefreshInterval();

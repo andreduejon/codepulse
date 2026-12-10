@@ -1,9 +1,15 @@
+/**
+ * An OpenShift commit's data, without any UI: from a cache entry, merged with the live list, which commits the build
+ * list may show. Plain functions; the service (service.ts) and the hook's tests use them.
+ */
+
 import type { GraphBadge } from "../provider-model";
 import { cachedBuildToResource, mergeById, type OpenShiftCacheEntry } from "./merge";
 import { isTerminalBuildStatus } from "./resources";
 import type { OpenShiftCommitData, OpenShiftListedInventory, OpenShiftNamespaceData, OpenShiftResource } from "./types";
 import { mergeWarnings } from "./warnings";
 
+/** A graph badge with no resources, for a commit that only carries namespace markers. */
 export function emptyGraphBadge(sha: string): GraphBadge {
   const none = { passCount: 0, failCount: 0, runningCount: 0, unknownCount: 0 };
   return {
@@ -28,6 +34,10 @@ function emptyNamespace(namespace: string): OpenShiftNamespaceData {
   };
 }
 
+/**
+ * A live list that failed for some namespace/kind keeps that slice of the previous list, so a failed request does not
+ * look like the workloads went away. Successful slices replace their previous contents as usual.
+ */
 export function keepFailedLiveSlices(
   previous: OpenShiftListedInventory | null | undefined,
   next: OpenShiftListedInventory,
@@ -57,6 +67,11 @@ export function commitDataFromCacheEntry(entry: OpenShiftCacheEntry): OpenShiftC
   };
 }
 
+/**
+ * A commit the build list was asked about, after it answered: a finished Build it held as listed that the list no
+ * longer has is shown from the cache from now on (OpenShift pruned it); an unfinished one is gone. A namespace whose
+ * list failed keeps what it had. The same commit when nothing changed.
+ */
 export function markUnlistedBuilds(
   commit: OpenShiftCommitData,
   listed: ReadonlySet<string>,

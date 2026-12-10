@@ -147,6 +147,11 @@ export async function getTagDetails(repoPath: string, signal?: AbortSignal): Pro
 
 // ── Stash support ─────────────────────────────────────────────────────
 
+/**
+ * Fetch all stash entries as synthetic Commit objects.
+ * Each stash commit's parents[0] is the HEAD commit at the time of stashing,
+ * which allows buildGraph to connect the stash to the correct point in history.
+ */
 export async function getStashList(repoPath: string, signal?: AbortSignal): Promise<Commit[]> {
   try {
     const gitDir = join(repoPath, ".git");
@@ -236,6 +241,7 @@ export async function getCurrentBranch(repoPath: string, signal?: AbortSignal): 
   return stdout.trim();
 }
 
+/** Resolve any path inside a repo to its git top-level directory. */
 export async function getRepoRoot(repoPath: string, signal?: AbortSignal): Promise<string | null> {
   const { stdout, exitCode } = await runGit(repoPath, ["rev-parse", "--show-toplevel"], signal);
   if (exitCode !== 0) return null;
@@ -261,6 +267,10 @@ export async function getRemoteUrl(repoPath: string, signal?: AbortSignal): Prom
   }
 }
 
+/**
+ * What `git --version` prints, or null when Git can't run: not installed, not on PATH. Distinguishes "no Git" (and,
+ * read by the core, "Git too old") from "not a git repo".
+ */
 export async function gitVersion(): Promise<string | null> {
   try {
     const proc = Bun.spawn(["git", "--version"], {
@@ -276,6 +286,14 @@ export async function gitVersion(): Promise<string | null> {
   }
 }
 
+/**
+ * Return the set of commit hashes that touch the given pathspec.
+ * Runs `git log --format=%H [all branches | branch] -- <path>` to get the full list
+ * of hashes matching the path, without loading commit metadata.
+ *
+ * Used for display-level path filtering: the set is stored in state and used
+ * to dim non-matching rows while keeping the full graph topology intact.
+ */
 export async function getPathMatchingHashes(
   repoPath: string,
   pathspec: string,
@@ -308,6 +326,10 @@ export async function isGitRepo(path: string): Promise<boolean> {
   return exitCode === 0;
 }
 
+/**
+ * Fetch from all remotes, pruning deleted remote branches.
+ * This is the only git operation in codepulse that updates local remote refs.
+ */
 export async function fetchRemote(repoPath: string): Promise<{ ok: boolean; error?: string }> {
   const { stderr, exitCode } = await runGit(repoPath, ["fetch", "--all", "--prune"]);
 
@@ -347,6 +369,12 @@ export async function fetchRemoteRefs(
   return fetched;
 }
 
+/**
+ * Moves each local branch that is only behind its remote branch up to it, like `git pull --ff-only`, after a fetch.
+ * The checked-out branch moves with its files (`git merge --ff-only`), and only while no tracked file has changes.
+ * Other branches move with `git update-ref`, unless another worktree has them checked out. Nothing is merged or
+ * rebased, so a branch with commits of its own stays.
+ */
 export async function fastForwardBranches(repoPath: string): Promise<FastForwardResult> {
   const result: FastForwardResult = { moved: [], skipped: [] };
   const { stdout, exitCode } = await runGit(repoPath, [

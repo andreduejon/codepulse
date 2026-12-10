@@ -1,5 +1,9 @@
 import type { GraphRow } from "./types";
 
+/**
+ * Compute the maximum graph width (in columns) across all rows.
+ * This ensures consistent alignment for content after the graph.
+ */
 export function getMaxGraphColumns(rows: GraphRow[]): number {
   let max = 0;
   for (const row of rows) {

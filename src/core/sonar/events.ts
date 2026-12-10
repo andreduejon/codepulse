@@ -1,3 +1,4 @@
+/** Sonar's Dashboard events: each analysis's quality gate, and each scan still waiting in Sonar's queue. */
 import { type DashboardEvent, fact, runEvents } from "../dashboard/events";
 import type { StatusCategory } from "../status";
 import { SONAR_ID } from "./id";
@@ -19,6 +20,7 @@ export function sonarRatingsLine(analysis: Pick<SonarAnalysis, "measures">): str
   return ratings.length > 0 ? ratings.join(", ") : null;
 }
 
+/** A percent as the details show it: `84.6%`. */
 export const sonarPercentText = (value: number | null) =>
   value === null ? null : `${Number.isInteger(value) ? value : value.toFixed(1)}%`;
 

@@ -9,21 +9,31 @@ import { useT } from "../../hooks/use-t";
 import { hoverFill } from "../../utils/hover-fill";
 import { statusColor } from "./status";
 
+/** One coloured count block in a provider graph column, rendered as ` text `. */
 export interface StatusChip {
   text: string;
   fg: string;
   bg: string;
+  /** What it counts, in words, for its column's tooltip (`2 failed`). */
   tip?: string;
+  /** More about it, below its badge in its own tooltip (Sonar's: a rating, its count and how it moved). */
   detail?: string;
+  /**
+   * How much it matters beside the others (a failure more than a pass, a 0 least): where they don't all fit, the
+   * least go into the `+N` first. The same for each, the last first.
+   */
   weight?: number;
 }
 
+/** How much each status count matters: a failure most, a pass least. */
 const KIND_WEIGHT: Readonly<Record<ChipKind, number>> = { fail: 4, running: 3, neutral: 2, pass: 1 };
 
 export type ChipKind = "fail" | "running" | "neutral" | "pass";
 
+/** What each status count means, in words, as the provider's legend names it (`failed`, or `failing` for resources). */
 export type ChipWords = Readonly<Record<ChipKind, string>>;
 
+/** Non-zero counts in display order: fail, running, neutral (cancelled, skipped, unknown), pass. */
 function countEntries(counts: GraphStatusCounts | undefined): { kind: ChipKind; count: number }[] {
   if (!counts) return [];
   return [
@@ -34,10 +44,13 @@ function countEntries(counts: GraphStatusCounts | undefined): { kind: ChipKind; 
   ].filter(entry => entry.count > 0);
 }
 
+/** Whether any status is counted: chips to draw, not the placeholder. */
 export function hasStatusCounts(counts: GraphStatusCounts | undefined): boolean {
   return countEntries(counts).length > 0;
 }
 
+/** Status-count chips for CI runs and runtime resources, in the shared status colours, each saying what it counts. */
+/** Each count's mark before it, as the trees mark a run (`✗2`): what it counts shows without its colour too. */
 const KIND_MARK: Readonly<Record<ChipKind, string>> = { fail: "✗", running: "●", neutral: "○", pass: "✓" };
 const countText = (kind: ChipKind, count: number) => `${KIND_MARK[kind]}${count}`;
 
@@ -51,22 +64,32 @@ export function statusCountChips(theme: Theme, counts: GraphStatusCounts | undef
   }));
 }
 
+/** A tab to open, as a hint takes it. */
 const tabOf = (opens: (() => string | undefined) | undefined) => {
   const tab = opens?.();
   return tab ? { tab } : undefined;
 };
 
+/** Columns the chips take: ` text ` each, one column between chips. */
 export function chipsWidth(texts: readonly string[]): number {
   return texts.reduce((sum, text) => sum + text.length + 2, 0) + Math.max(0, texts.length - 1);
 }
 
+/** The texts of the chips `statusCountChips` would draw for these counts (theme-independent), for a column's width. */
 export const statusCountTexts = (counts: GraphStatusCounts | undefined): string[] =>
   countEntries(counts).map(entry => countText(entry.kind, entry.count));
 
+/** Width of the chips `statusCountChips` would draw for these counts (theme-independent). */
 export function statusCountChipsWidth(counts: GraphStatusCounts | undefined): number {
   return chipsWidth(statusCountTexts(counts));
 }
 
+/**
+ * A provider graph column of count chips. Dimmed rows (search, path, ancestry) mute the chips like the Git columns. On
+ * the selected row they stay as they are: its highlight marks it, as it does the branch badges'. No chips shows the
+ * placeholder. Under the mouse a chip's tooltip says what it counts, in words, as a chip in its color. Where they don't
+ * all fit, the least weighty go into a muted `+N`, whose tooltip shows them, as the branch badges' does.
+ */
 export function StatusChips(
   props: Readonly<{
     chips: StatusChip[];
@@ -74,14 +97,21 @@ export function StatusChips(
     paddingRight?: number;
     dimmed: boolean;
     placeholder?: string;
+    /**
+     * The tab a click on them opens (the columns' `opens`): under the mouse they show it, 20% lighter, as a badge does,
+     * and their tooltip names it.
+     */
     opens?: () => string | undefined;
   }>,
 ) {
   const t = useT();
   const hoverTip = useHoverTip();
+  /** The chip under the mouse (its place), or none. */
   const [hovered, setHovered] = createSignal<number | null>(null);
+  /** This chip is under the mouse, and a click on it opens something: it shows that, lighter. */
   const hot = (index: number) => hovered() === index && !!props.opens?.();
   const hintOf = useOpensHint();
+  /** These chips again, each saying what it counts (one with its detail below it), and what a click opens. */
   const chipsTip = (chips: readonly StatusChip[]) => {
     const hint = hintOf(tabOf(props.opens));
     // Chips with a detail line (Sonar's) say it below each, also under a `…` that holds several.
@@ -97,6 +127,7 @@ export function StatusChips(
       ? { badges: chips.map(chip => ({ name: chip.tip ?? chip.text, color: chip.bg, fg: chip.fg })), hint }
       : null;
   };
+  /** A chip's (or the `…`'s) own tooltip under the mouse, and only that chip lighter. */
   const tipOn = (index: number, chips: () => readonly StatusChip[]) => ({
     onMouseOver: (event: MouseEvent) => {
       setHovered(index);
@@ -129,6 +160,7 @@ export function StatusChips(
       hidden: chips.filter((_, at) => hidden.has(at)),
     };
   });
+  /** The `+N` is under the mouse: lighter, as a chip. */
   const MORE = -1;
   return (
     <box
@@ -185,11 +217,13 @@ export function StatusChips(
   );
 }
 
+/** Text colour for provider text columns (dates, scan times), matching the Git author/date columns. */
 export function providerTextColor(theme: Theme, active: boolean, dimmed: boolean): string {
   if (dimmed) return theme.foregroundMuted;
   return active ? theme.accent : theme.foregroundMuted;
 }
 
+/** Shared two-column header component replacing Author / Date in provider graph views. */
 export function twoColumnHeaders(firstLabel: string, secondLabel: string, paddingRight = 2) {
   return (props: Readonly<{ first: number; second: number; color: string }>) => (
     <>

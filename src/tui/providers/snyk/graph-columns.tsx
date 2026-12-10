@@ -16,15 +16,22 @@ import type { ProviderGraphColumns } from "../module";
 import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
 
 export interface SnykGraphColumnProps {
+  /** Exact scan for the row's commit, or null when that commit has not been scanned. */
   scan: SnykScanResult | null;
   active: boolean;
   dimmed: boolean;
   width: number;
+  /** The tab a click on the counts opens (the columns' `opens`). */
   opens?: () => string | undefined;
+  /** A scan older than this many days shows its age in the warning colour (Menu → Providers → Snyk). */
   staleAfterDays?: number;
   now?: () => number;
 }
 
+/**
+ * What a scan's time says under the mouse: when it ran, as other times do. A stale one's date is in the warning colour,
+ * as on its row, and after a blank line it says its counts may be out of date. Also the Dashboard's, for a scan event.
+ */
 export function snykScanTimeTip(scannedAt: string | number, stale: boolean): HoverTipContent {
   const when = formatDateTime(scannedAt);
   if (!stale) return { text: when };
@@ -41,9 +48,12 @@ const SEVERITIES: { severity: SnykSeverity; label: string }[] = [
   { severity: "low", label: "L" },
 ];
 
+/** The date column's width, like CI's Last run: fits absolute dates with the partial marker (`16. Jun 12:30 ?`). */
+/** How much each severity matters where the chips don't all fit: critical most. */
 const SEVERITY_WEIGHT: Readonly<Record<SnykSeverity, number>> = { critical: 4, high: 3, medium: 2, low: 1 };
 
 export const LAST_SCAN_COL_WIDTH = DATE_COL_WIDTH;
+/** Four ` C0 ` chips (16) + three `gap={1}` (3) + padding before the date (2). */
 const SEVERITY_CHIPS_WIDTH = 21;
 
 export function severityColumnWidth(badges: Iterable<GraphBadge>): number {
@@ -76,6 +86,7 @@ function severityChips(theme: Theme, scan: SnykScanResult): StatusChip[] {
   });
 }
 
+/** Four compact severity counts occupying the author column. */
 export function SnykCountsColumn(props: Readonly<SnykGraphColumnProps>) {
   const t = useT();
   return (
@@ -94,6 +105,10 @@ export function snykScanLabel(scan: SnykScanResult | null): string {
   return formatRelativeDate(scan.scannedAt);
 }
 
+/**
+ * Relative scan time in the date column. A partial scan adds a `?` in the warning colour (some projects failed, so
+ * zero findings is not a clean result); a scan in progress for this commit says `scanning…`.
+ */
 export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning: boolean }>) {
   const t = useT();
   const label = () => (props.scanning ? BUSY.scanning : snykScanLabel(props.scan));
@@ -136,11 +151,13 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
 
 export const SnykColumnHeaders = twoColumnHeaders("Severity", "Last scan");
 
+/** Snyk's columns: each scanned commit's findings by severity, and when it was scanned. */
 export function snykGraphColumns(
   scans: {
     getCommitData: (sha: string) => SnykScanResult | null;
     isScanning: (sha: string) => boolean;
   },
+  /** The setting: how many days a scan stays recent. */
   staleAfterDays?: () => number,
 ): ProviderGraphColumns {
   return {

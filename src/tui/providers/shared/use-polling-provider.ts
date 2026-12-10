@@ -1,3 +1,8 @@
+/**
+ * Shared Solid bridge for polling provider services (GitHub, Jenkins, OpenShift, Sonar):
+ * keeps a non-tracking merged config snapshot + disk cache, registers/unregisters the provider tab,
+ * wires `useProviderFetchLifecycle`, and exposes a `track()` helper so service reads react to updates.
+ */
 import type { Accessor } from "solid-js";
 import { createEffect, createSignal, untrack } from "solid-js";
 import type { ProviderView } from "../../../core/provider-model";

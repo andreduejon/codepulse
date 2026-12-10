@@ -11,6 +11,7 @@ export const DEFAULT_PROVIDER_LIMIT: ProviderLimit = 20;
 export const PROVIDER_CACHE_LIMIT_OPTIONS = [50, 100, 200, 500, 1000] as const;
 export type ProviderCacheLimit = (typeof PROVIDER_CACHE_LIMIT_OPTIONS)[number];
 export const DEFAULT_PROVIDER_CACHE_LIMIT: ProviderCacheLimit = 200;
+/** Retired cache counts written by earlier versions: read as default without warning. */
 const RETIRED_CACHE_LIMITS: readonly unknown[] = [10, 20];
 
 export function readProviderCacheLimit(
@@ -45,6 +46,7 @@ export function readHttpsUrl(reader: SettingsReader, field: string, value: unkno
   return undefined;
 }
 
+/** Shared polling-provider settings fields: enabled, token source/envVar, cacheLimit, fetchDepth, autoRefreshSeconds. */
 export function readPollingSettings(raw: Record<string, unknown>, reader: SettingsReader) {
   return {
     ...readTokenSource(raw, reader),

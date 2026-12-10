@@ -1,13 +1,23 @@
+/** Ancestry and search dimming applied to the rendered graph's characters (the bright columns are core's). */
 import type { GraphChar } from "./render";
 
 export interface DimOptions {
+  /** Whether this row is the synthetic uncommitted-changes node. */
   isUncommitted: boolean;
+  /** Whether ancestry highlighting is currently active. */
   ancestryActive: boolean;
   /** Column indices where │ passthroughs and █ nodes stay bright. */
   brightColumns?: Set<number>;
   /** Column indices where ─, corners, and tees stay bright (fan-out rows). */
   brightHorizontal?: Set<number>;
+  /** Whether a non-ancestry highlight mode (search/path) is currently active.
+   *  When true, graph chars are dimmed even on matching rows (only the commit
+   *  node stays bright). */
   highlightActive: boolean;
+  /** Whether this specific row is dimmed by the active highlight (not in match set).
+   *  Only meaningful when highlightActive is true. When true, ALL graph chars are
+   *  dimmed including the node. When false, all graph chars except the commit node
+   *  at `nodeColumn` are dimmed. */
   highlightDimmed: boolean;
   /** The column index of this row's commit node (█ symbol). Used to keep the
    *  node bright on matching rows in search/path mode. */

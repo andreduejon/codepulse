@@ -32,6 +32,7 @@ export function DialogLayer(
     dashboard: DashboardController;
     repoPath: Accessor<string>;
     configInfo: AppContentProps["configInfo"];
+    /** What the Menu's actions do. */
     menu: {
       onReload: () => void;
       onFetch: () => void;
@@ -41,6 +42,7 @@ export function DialogLayer(
       onViewBranch: (branch: string | null) => void;
       onSwitchRepo: () => void;
     };
+    /** The graph's details, for the compact details dialog. */
     details: {
       navRef: DetailNavRef;
       setScrollbox: (element: ScrollBoxRenderable) => void;
@@ -52,6 +54,7 @@ export function DialogLayer(
     };
   }>,
 ) {
+  /** Where the settings are kept (the theme picked here is saved there). */
   const savedSettings = useSettings();
   const { actions } = useAppState();
   const t = useT();

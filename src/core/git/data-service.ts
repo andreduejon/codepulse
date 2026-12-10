@@ -1,3 +1,11 @@
+/**
+ * The repository's Git data for the graph, without any UI framework: the first load and reloads (history, branches,
+ * tags, stashes, the working tree; HEAD found past the first page), pages of older history, and fetching (with
+ * fast-forward). A reload that brings the same commits and refs keeps the rows and updates only what changed beside
+ * them. A newer load supersedes an older one, and nothing from another repository is written.
+ *
+ * The Solid hook (hooks/use-data-loader.ts) gives it the app's state as ports and runs its timers.
+ */
 import { BANNER, bannerOrFallback, debugError } from "../banner";
 import { buildGraph, getMaxGraphColumns } from "./graph";
 import {
@@ -14,6 +22,7 @@ import type { GitPort } from "./port";
 import type { Branch, Commit, GraphRow, TagInfo } from "./types";
 import { isUncommittedHash } from "./types";
 
+/** What the loader reads of the app's state. */
 export interface GitDataState {
   commits: () => Commit[];
   branches: () => Branch[];
@@ -21,14 +30,18 @@ export interface GitDataState {
   stashByParent: () => Map<string, Commit[]>;
   cursorIndex: () => number;
   selectedCommit: () => Commit | null;
+  /** The branch the graph shows on its own, or null for the usual view. */
   viewingBranch: () => string | null;
   showAllBranches: () => boolean;
+  /** The page size. */
   maxCount: () => number;
   fetching: () => boolean;
   hasMore: () => boolean;
+  /** The error shown: a working tree readable again clears its own. */
   error: () => string | null;
 }
 
+/** What the loader changes in the app's state. */
 export interface GitDataActions {
   setCommits: (commits: Commit[]) => void;
   setGraphRows: (rows: GraphRow[]) => void;
@@ -41,6 +54,7 @@ export interface GitDataActions {
   setStashByParent: (map: Map<string, Commit[]>) => void;
   setCursorIndex: (index: number) => void;
   setScrollTargetIndex: (index: number) => void;
+  /** The working tree was read again: the selected Uncommitted row reloads its files. */
   noteWorkingTreeRead: () => void;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
@@ -52,11 +66,15 @@ export interface GitDataActions {
 
 export interface GitDataPorts {
   git: GitPort;
+  /** The repository shown now: a load for another one is dropped. */
   repoPath: () => string;
   state: GitDataState;
   actions: GitDataActions;
+  /** Applies several changes as one (Solid's batch); calling `fn` will do. */
   batch: (fn: () => void) => void;
+  /** Menu → Repository → Preferences → Auto fast-forward: a fetch fast-forwards too. */
   autoFastForward?: () => boolean;
+  /** After a fast-forward: `explicit` for ctrl+f and `:pull`, which always report. */
   onFastForward?: (result: FastForwardResult, explicit: boolean) => void;
 }
 
@@ -64,6 +82,7 @@ export function createGitDataService(ports: GitDataPorts) {
   const { git, repoPath, state, actions, batch, autoFastForward, onFastForward } = ports;
 
   let loadAbortCtrl: AbortController | null = null;
+  /** Whether the running load shows its loading (not a quiet one). */
   let loadVisible = false;
   let loadMoreAbortCtrl: AbortController | null = null;
 
@@ -214,6 +233,7 @@ export function createGitDataService(ports: GitDataPorts) {
     }
   }
 
+  /** Cheap refresh when only the working tree changed (`.git` fingerprint unchanged): checks status without reloading history. */
   async function refreshWorkTree(): Promise<boolean> {
     const path = repoPath();
     if (loadAbortCtrl !== null || state.commits().length === 0) {
@@ -386,9 +406,11 @@ export function createGitDataService(ports: GitDataPorts) {
     refreshWorkTree,
     loadMoreData,
     handleFetch,
+    /** Another repository: a fetch under way no longer writes. */
     newRepository: () => {
       fetchOperation++;
     },
+    /** The owner is gone: running work stops and writes nothing. */
     dispose: () => {
       loadAbortCtrl?.abort();
       loadMoreAbortCtrl?.abort();

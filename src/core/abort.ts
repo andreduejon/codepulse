@@ -1,3 +1,5 @@
+/** Waiting that an abort signal stops, and telling an abort from other errors. */
+
 export const sleep = (ms: number, signal?: AbortSignal | null) =>
   new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {

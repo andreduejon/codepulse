@@ -1,12 +1,19 @@
+/** Built-in theme color palettes; every exported constant satisfies Theme. */
 import type { Theme } from "./theme";
 
 interface ThemeSpec {
   name: string;
+  /** [background, backgroundPanel, backgroundElement, backgroundElementActive, border] */
   bg: readonly [string, string, string, string, string];
+  /** [foreground, foregroundMuted, primary, accent] */
   fg: readonly [string, string, string, string];
+  /** [error, warning, success] */
   status: readonly [string, string, string];
+  /** [severityHigh, severityLow, severityMedium?] (severityCritical defaults to error, medium to warning) */
   sev: readonly [string, string, string?];
+  /** [diffAddedBg, diffRemovedBg, diffRemoved?, diffAdded?] (diffAdded defaults to success, diffRemoved to error) */
   diff: readonly [string, string, string?, string?];
+  /** [githubActionsBg, jenkinsBg, snykBg, openShiftBg, sonarBg, dashboardBg] */
   badges: readonly [string, string, string, string, string, string];
   graphColors: readonly string[];
   info?: string;

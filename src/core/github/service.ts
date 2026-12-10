@@ -30,8 +30,10 @@ import type {
   GraphQLFetchResult,
 } from "./types";
 
+/** The app, as GitHub sees it. */
 export type GitHubAppPort = ProviderAppPort;
 
+/** GitHub's API: the requests the service makes. */
 export interface GitHubApiPort {
   fetchCIDataForSHAs: (
     repo: GitHubRepo,
@@ -47,16 +49,22 @@ export interface GitHubApiPort {
     signal?: AbortSignal,
   ) => Promise<GitHubAnnotation[] | null>;
   fetchJobLog: (repo: GitHubRepo, token: string, jobId: number, signal?: AbortSignal) => Promise<string>;
+  /** The repository's open pull requests. */
   fetchOpenPullRequests: (
     repo: GitHubRepo,
     token: string,
     signal?: AbortSignal,
   ) => Promise<GitHubResult<GitHubPullRequest[]>>;
+  /** The pull requests merged or closed most recently. */
   fetchClosedPullRequests: (
     repo: GitHubRepo,
     token: string,
     signal?: AbortSignal,
   ) => Promise<GitHubResult<GitHubPullRequest[]>>;
+  /**
+   * The pull requests updated since a time (an ISO date), open or ended. `complete` is false when GitHub had more than
+   * the list reads: then the service reads both lists whole.
+   */
   fetchUpdatedPullRequests: (
     repo: GitHubRepo,
     token: string,
@@ -69,6 +77,10 @@ export type GitHubCachePort = LogCachePort<GitHubCacheEntry>;
 
 export type GitHubLifecycle = ProviderLifecycle;
 
+/**
+ * What the app gives the provider from outside: its API, a cache with a limit, and the token in an environment
+ * variable. The terminal app's are in src/providers/github-actions/adapters.ts.
+ */
 export interface GitHubAdapters {
   api: GitHubApiPort;
   cache: (maxEntries: ProviderCacheLimit) => GitHubCachePort;
@@ -78,31 +90,59 @@ export interface GitHubAdapters {
 export interface GitHubServicePorts {
   app: GitHubAppPort;
   api: GitHubApiPort;
+  /** The cache as configured now (its limit follows the settings). */
   cache: () => GitHubCachePort;
+  /** The settings as they are now. */
   config: () => GitHubProviderConfig;
+  /** The open repository's GitHub repository, when its host is trusted. */
   repo: () => GitHubRepo | null;
+  /** The remote read as a GitHub repository, trusted or not (to say why it is unavailable). */
   parsedRepo: () => GitHubRepo | null;
+  /** The token, from its variable or its command. */
   token: TokenPort;
   lifecycle: () => GitHubLifecycle;
+  /** Runs or jobs changed: what shows them reads again. */
   onDataChange: () => void;
+  /** The time, in milliseconds since 1970 (`Date.now`): when the pull requests were last read whole. */
   now?: () => number;
 }
 
+/**
+ * The pull requests are read whole (the open ones and those ended lately, two lists) on the first fetch, on a Reload
+ * and at least this often; in between a refresh asks only for those updated since the newest one held, one request.
+ * The whole read is what notices one that went out of sight without an update (deleted, or the token lost access).
+ */
 export const PULLS_FULL_EVERY_MS = 15 * 60_000;
+/**
+ * GitHub's update times are to the second, and two can share one: the list of updated ones reaches this far back past
+ * the newest held, so one updated in the same second as it is not missed. What it reads again is the same.
+ */
 export const PULLS_OVERLAP_MS = 60_000;
+/**
+ * How far this machine's clock may be ahead of GitHub's: the list of updated ones reaches at least this far back past
+ * the last whole read. Without it a repository whose newest pull request is old (or with none) would list every one
+ * updated since, ended long ago included.
+ */
 export const PULLS_CLOCK_SKEW_MS = 10 * 60_000;
 
 export function createGitHubService(ports: GitHubServicePorts) {
   const { app } = ports;
   const lifecycle = () => ports.lifecycle();
 
+  /** SHA → all runs for that commit. */
   let commitDataCache = new Map<string, GitHubCommitData>();
+  /** runId → jobs (pre-populated from GraphQL; REST fallback for on-demand fetches) */
   const jobsCache = new Map<number, GitHubJob[]>();
+  /**
+   * runId → the run's `updatedAt` its cached jobs belong to. A re-run keeps the run id but changes the run, so jobs
+   * cached for an earlier version are not reused for it.
+   */
   const jobsRunVersion = new Map<number, string>();
   const cacheJobs = (run: Pick<GitHubWorkflowRun, "id" | "updatedAt">, jobs: GitHubJob[]) => {
     jobsCache.set(run.id, jobs);
     jobsRunVersion.set(run.id, run.updatedAt);
   };
+  /** The cached jobs, when they belong to this version of the run. */
   const cachedJobsFor = (run: GitHubWorkflowRun) =>
     jobsRunVersion.get(run.id) === run.updatedAt ? jobsCache.get(run.id) : undefined;
   const queriedSHAs = new Set<string>();
@@ -129,6 +169,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     app.setBadges(buildGraphBadges(cachedRuns));
   }
 
+  /** Fetch CI data for the given SHAs and merge results into caches. The caller dedups and filters. */
   async function fetchForSHAs(
     shas: string[],
     signal?: AbortSignal,
@@ -234,12 +275,18 @@ export function createGitHubService(ports: GitHubServicePorts) {
     ports.onDataChange();
   }
 
+  /** The newest update among these, in milliseconds (-Infinity when none says). */
   const newestUpdate = (pulls: readonly GitHubPullRequest[]) =>
     pulls.reduce(
       (newest, pr) => Math.max(newest, Date.parse(pr.updatedAt) || Number.NEGATIVE_INFINITY),
       Number.NEGATIVE_INFINITY,
     );
 
+  /**
+   * Pull requests updated since the last read, into what is held: each replaces the one of its number, in the list of
+   * its state now (an open one merged moves to the ended ones). The ended list keeps what it held until the next whole
+   * read trims it to the Dashboard's window.
+   */
   function mergeUpdatedPullRequests(listed: readonly GitHubPullRequest[]): void {
     // One copy of each, the first (the newest); none older than what is held (a late answer of an earlier list).
     const held = new Map([...pullRequests, ...closedPullRequests].map(pr => [pr.number, pr]));
@@ -258,6 +305,11 @@ export function createGitHubService(ports: GitHubServicePorts) {
     pullsNewest = Math.max(pullsNewest, newestUpdate(updated));
   }
 
+  /**
+   * Read cached commits from disk (no network). With `everyCached`, also the commits below the fetch depth: the
+   * cache limit decides how many commits keep their runs, the fetch depth only how many GitHub is asked about.
+   * Those are peeked, not read, so showing them does not count as a use for eviction.
+   */
   async function hydrateCachedCandidates(
     repoPath: string,
     shas: readonly string[],
@@ -295,6 +347,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     publishBadges();
   }
 
+  /** The finished runs of these commits, with the jobs read for them, into the cache (one write for all). */
   async function persistTerminalRuns(repoPath: string, shas: readonly string[], epoch: number): Promise<void> {
     const isCurrent = () => lifecycle().isCurrent(epoch, repoPath);
     if (!isCurrent()) return;
@@ -406,6 +459,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
 
   const refreshWindow = () => refreshProviderWindow(app, lifecycle(), "github-actions", ports.config().fetchDepth);
 
+  /** One commit's runs: from the cache, and with `force` asked of GitHub again. */
   async function fetchCommitDataForSHA(sha: string, force = false): Promise<void> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
@@ -415,8 +469,10 @@ export function createGitHubService(ports: GitHubServicePorts) {
     await lifecycle().fetchInitial(undefined, [sha], true, true);
   }
 
+  /** Failed jobs say why: their annotations are read once (a job is a check run) and kept with the job. */
   const latestAttempt = (jobs: readonly GitHubJob[]) =>
     jobs.reduce((max, job) => Math.max(max, job.runAttempt ?? 1), 1);
+  /** Only the latest attempt's failed jobs: earlier attempts are history, folded away in the tree. */
   const annotationsMissing = (jobs: readonly GitHubJob[]) => {
     const latest = latestAttempt(jobs);
     return (job: GitHubJob) =>
@@ -440,6 +496,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     );
   }
 
+  /** A run's jobs: from the cache once every job and step finished, else asked of GitHub. */
   async function fetchJobsForRun(run: GitHubWorkflowRun, signal?: AbortSignal): Promise<GitHubJobFetchResult> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
@@ -524,14 +581,19 @@ export function createGitHubService(ports: GitHubServicePorts) {
   }
 
   return {
+    /** A commit's runs, or null before any were read. Not reactive: the adapter makes it so. */
     getCommitData: (sha: string) => commitDataCache.get(sha) ?? null,
+    /** The open pull requests whose branch points at this commit, by number. Not reactive: the adapter makes it so. */
     pullRequestsAt: (sha: string): GitHubPullRequest[] =>
       pullRequests.filter(pr => pr.headSha.toLowerCase() === sha.toLowerCase()).sort((a, b) => a.number - b.number),
+    /** The merged or closed ones whose branch pointed at this commit, last ended first. Not reactive. */
     closedPullRequestsAt: (sha: string): GitHubPullRequest[] =>
       closedPullRequests
         .filter(pr => pr.headSha.toLowerCase() === sha.toLowerCase())
         .sort((a, b) => (b.closedAt ?? "").localeCompare(a.closedAt ?? "")),
+    /** Every pull request it holds, open and recently ended: the Dashboard's events. Not reactive. */
     heldPullRequests: (): GitHubPullRequest[] => [...pullRequests, ...closedPullRequests],
+    /** Every run held for the open repository. Not reactive: the adapter makes it so. */
     heldEntries: () => [...commitDataCache.values()],
     queriedSHAs,
     isAvailable,

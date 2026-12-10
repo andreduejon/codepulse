@@ -1,3 +1,4 @@
+/** Jenkins's Dashboard events: what it stored for an app, as the Dashboard shows it. */
 import { type DashboardEvent, fact, runEvents, VERBS } from "../dashboard/events";
 import { formatDuration } from "../duration";
 import { categorize } from "../status";

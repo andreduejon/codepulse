@@ -1,3 +1,8 @@
+/**
+ * The app's screens as the terminal draws them: too small, setup, the project selector, the cache screen, and the main
+ * screen (graph or Dashboard, command bar and footer on the left, their details on the right, dialogs over it). It only
+ * draws: the root (app-content.tsx) builds the controllers it shows and hands them over.
+ */
 import { useTerminalDimensions } from "@opentui/solid";
 import { type Accessor, Show } from "solid-js";
 import type { ConfigInfo } from "../../core/settings/config";
@@ -30,17 +35,24 @@ import type { RepoSession } from "./repo-session";
 import type { RepoSettings } from "./repo-settings";
 
 export interface AppLayoutProps {
+  /** The theme without the provider view's accent, for the screen's backgrounds. */
   baseTheme: Accessor<Theme>;
   layoutMode: Accessor<LayoutMode>;
   repoPath: Accessor<string>;
   configInfo?: ConfigInfo;
+  /** The guided setup: open (and whether by itself, on a repository without settings), or null. */
   setup: {
     open: Accessor<{ firstRun: boolean } | null>;
+    /** Menu → Repository → Preferences as they are now. */
     preferences: () => RepositoryPreferences;
+    /** The themes, and every view by name. */
     choices: () => PreferenceChoices;
+    /** The providers, as the setup offers them. */
     providers: () => readonly SetupProvider[];
+    /** The other repositories, as Copy from offers them. */
     sources: () => readonly CopySource[];
     openFromApp: () => void;
+    /** Shows a theme while the cursor is on it, without saving it. */
     previewTheme: (id: string) => void;
     onSave: (values: GuidedSetupValues) => boolean;
     onClose: () => void;
@@ -54,10 +66,13 @@ export interface AppLayoutProps {
   commandBar: ReturnType<typeof useCommandBar>;
   graph: ReturnType<typeof useGraphController>;
   dashboard: ReturnType<typeof useDashboardController>;
+  /** The footer's Enter and Esc: the same as the keys. */
   keys: { onEnter: () => void; onEscape: () => void };
+  /** Reload, fetch and pull for the Menu. */
   run: { reloadAll: () => Promise<void>; fetchAll: () => Promise<void>; pullAll: () => Promise<void> };
   detail: {
     navRef: DetailNavRef;
+    /** Provider data and dialogs for the detail panel and the compact detail dialog. */
     providerProps: Pick<DetailPanelProps, "memory" | "providers" | "tabNotice" | "onDismissTabNotice">;
   };
 }
@@ -65,7 +80,9 @@ export interface AppLayoutProps {
 export function AppLayout(props: Readonly<AppLayoutProps>) {
   const { state, actions } = useAppState();
   const dimensions = useTerminalDimensions();
+  /** The mouse works on the graph, the dashboard and their panels while no dialog covers them. */
   const mouseEnabled = () => props.dialogs.dialog() == null;
+  /** The selected commit's details, as Enter: focused beside the graph, or the dialog in the compact layout. */
   const openDetails = () =>
     openGraphDetails({
       state,
@@ -74,6 +91,11 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
       setDialog: props.dialogs.setDialog,
       detailNavRef: props.detail.navRef,
     });
+  /**
+   * A double click on a graph row: its details; a click on a badge or column that opens something (a pull request, a
+   * namespace, the stashes, a provider's counts), on its tab with the cursor on its entry, as a Dashboard event's jump opens it (a new target each time: it
+   * lands on it again after the cursor moved), else on the tab's first row.
+   */
   const openRow = (_index: number, opens?: RefOpens) => {
     const sha = state.selectedCommit()?.hash;
     if (opens && sha) {

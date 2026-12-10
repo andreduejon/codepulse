@@ -1,3 +1,7 @@
+/**
+ * One row of a Sonar tab's tree: its branches in the border color, its marker, its label (cut with `…` when it doesn't
+ * fit) and what stands on its right; the cursor's row in the accent, as the other tabs' trees.
+ */
 import type { Renderable } from "@opentui/core";
 import type { JSX } from "solid-js";
 import { For, Show } from "solid-js";
@@ -15,10 +19,14 @@ export function SonarTreeRow(
     rowRef: (element: Renderable) => void;
     mouseEnabled?: boolean;
     label: string;
+    /** The label's color when not under the cursor. */
     labelColor?: string;
+    /** Muted after the label, cut first when the row is short (a file's folder). */
     tail?: string;
+    /** Before the label, after the marker (a severity's triangle). */
     lead?: JSX.Element;
     right?: JSX.Element;
+    /** No cursor stop (an empty group): muted, nothing under the mouse. */
     inert?: boolean;
   }>,
 ) {
@@ -75,8 +83,10 @@ export function SonarTreeText(
     rowRef: (element: Renderable) => void;
     mouseEnabled?: boolean;
     text: string;
+    /** The columns the text may take. */
     width: number;
     right?: JSX.Element;
+    /** Its colour when not cursored: muted without it (an error note's is the error colour). */
     color?: string;
   }>,
 ) {

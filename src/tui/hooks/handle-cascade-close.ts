@@ -25,6 +25,7 @@ export interface CascadeCloseOptions {
   exitCommandBar: () => void;
   onClearAncestry: () => void;
   loadData: (branch?: string, stickyHash?: string, silent?: boolean, preserveLoaded?: boolean) => void;
+  /** The Dashboard's event filter: Esc clears it once nothing else is open there. */
   dashboardFilter?: { value: () => string; clear: () => void };
 }
 

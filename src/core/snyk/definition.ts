@@ -1,3 +1,5 @@
+/** Snyk as core knows it: its names, its second detail tab and its settings. */
+
 import type { ProviderDefinition } from "../provider-set";
 import { DEFAULT_PROVIDER_CACHE_LIMIT, readProviderCacheLimit } from "../provider-settings";
 import { definedFields } from "../settings/provider-section";

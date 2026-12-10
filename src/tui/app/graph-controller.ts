@@ -1,3 +1,9 @@
+/**
+ * The graph and its details: loading the history (pages, refresh, fetch), the selected commit's details, selecting a
+ * row, jumping to a child or parent from the details, a branch view, and the scroll positions of both. The details'
+ * cursor, tab and focus are the graph's own (`state.detailFor("graph")`); the Dashboard has its own.
+ */
+
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { type Accessor, batch, createEffect } from "solid-js";
 import type { FastForwardResult } from "../../core/git/log";
@@ -11,18 +17,28 @@ export function useGraphController(opts: {
   state: AppState;
   actions: AppActions;
   repoPath: Accessor<string>;
+  /** Git, through the app's port. */
   git: GitPort;
+  /** The branch the command line asked for, for the first load. */
   initialBranch?: string;
   autoFastForward: Accessor<boolean>;
   onFastForward: (result: FastForwardResult, explicit: boolean) => void;
+  /** The graph's details' rows to activate and scroll to (the Dashboard has its own). */
   navRef: DetailNavRef;
+  /** The shown provider's data for a commit: which detail tabs have something. */
   commitData: (sha: string) => unknown;
+  /** A provider tab's label for a commit: null hides a tab only some commits have (GitHub's Pull requests). */
   tabLabel: (tab: string, sha: string) => string | null | undefined;
+  /** Before a row is selected with the mouse: the ancestry follows it, the command bar is left. */
   beforeSelect: (hash: string) => void;
 }) {
   const { state, actions, navRef } = opts;
   let graphScrollbox: ScrollBoxRenderable | undefined;
   let detailScrollbox: ScrollBoxRenderable | undefined;
+  /**
+   * Set while a jump to a child or parent moves the cursor: the detail loader keeps the tab instead of resetting it. A
+   * plain flag: the cursor's change reaches the loader synchronously, inside the jump.
+   */
   let isJumpNavigation = false;
 
   // All Git data: the first load, pages, fetch, and the refresh timers.
@@ -75,6 +91,7 @@ export function useGraphController(opts: {
     loadData,
     loadMoreData,
     handleFetch,
+    /** A child or parent in the details: that commit, with the same tab. */
     jumpToCommit: (hash: string, from: "child" | "parent") => {
       const idx = state.graphRows().findIndex(row => row.commit.hash === hash);
       if (idx < 0) return;
@@ -86,12 +103,14 @@ export function useGraphController(opts: {
       actions.setScrollTargetIndex(idx);
       detailScrollbox?.scrollTo(0);
     },
+    /** The graph from a branch's view (null: all branches again, at the checked-out one). */
     viewBranch: (branch: string | null) => {
       actions.setViewingBranch(branch);
       // Into a branch the cursor tries to stay on its commit; back out, it goes to the checked-out branch's head.
       const stickyHash = branch ? state.selectedCommit()?.hash : undefined;
       loadData(undefined, stickyHash);
     },
+    /** A click on a row: it is selected, and the graph has the keyboard. */
     selectRow: (index: number) => {
       const commit = state.graphRows()[index]?.commit;
       if (!commit) return;

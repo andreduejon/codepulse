@@ -54,7 +54,9 @@ class OpenShiftListError extends Error {
   constructor(
     message: string,
     readonly items: unknown[],
+    /** The kind of the failure it wraps (an expired token), for failureOf. */
     readonly failure?: ProviderFailure,
+    /** The HTTP status that ended the list, when the server answered with one. */
     readonly status?: number,
   ) {
     super(message);
@@ -334,9 +336,15 @@ async function runRequests(ctx: NsCtx, requests: InventoryRequest[], acc: ListAc
   });
 }
 
+/**
+ * Namespaces (by server, namespace and annotation key) whose full Build list held a build with the commit only in its
+ * annotation: a label query misses those, so the list is read in full each time. Another namespace is read in full
+ * once, then by label while labelled builds come back.
+ */
 const annotatedBuildNamespaces = new Map<string, boolean>();
 const buildNamespaceKey = (ctx: NsCtx) => `${ctx.config.serverUrl}|${ctx.ns}|${ctx.key}`;
 
+/** Lists one kind of resource and keeps what `onItems` makes of it, also of a list cut short. */
 async function fetchWithPartial(
   ctx: NsCtx,
   acc: ListAcc,
@@ -366,11 +374,13 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
   if (acc.authFailed || !commitQuery) return;
   const known = new Set(acc.resources.filter(r => r.kind === "Build" && r.namespace === ctx.ns).map(r => r.id));
   const listInFull = known.size === 0 || annotatedBuildNamespaces.get(buildNamespaceKey(ctx)) !== false;
+  // Every Build in the namespace, keeping those the label query didn't bring.
   if (!listInFull || acc.failures.some(f => f.namespace === ctx.ns && f.kind === "Build")) return;
   await fetchWithPartial(ctx, acc, "Build", buildPath(ctx.encoded, "Build"), null, (items, complete) => {
     const annotatedOnly = items.some(
       item => commitShaFromItem(item, ctx.key) !== undefined && labelValue(item, ctx.key) === undefined,
     );
+    // A list cut short can't tell that no such build exists.
     if (annotatedOnly || complete) annotatedBuildNamespaces.set(buildNamespaceKey(ctx), annotatedOnly);
     return items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []).filter(b => !known.has(b.id));
   });
@@ -435,6 +445,7 @@ function parseOpenShiftEvent(item: unknown): OpenShiftEvent {
   };
 }
 
+/** A warning event as kept: what it is about (the core API's involvedObject, events.k8s.io's regarding). */
 function parseOpenShiftWarning(item: unknown, namespace: string): OpenShiftWarning | null {
   const event = obj(item) ?? {};
   const about = obj(event.involvedObject) ?? obj(event.regarding);
@@ -458,6 +469,11 @@ function parseOpenShiftWarning(item: unknown, namespace: string): OpenShiftWarni
   };
 }
 
+/**
+ * Every configured namespace's events: the warnings (type Warning: OpenShift says what went wrong, codepulse adds
+ * nothing), kept with their commits, and the Normal ones, shown while listed. A namespace whose events the token may
+ * not list is named, not a failure of the others.
+ */
 export async function fetchOpenShiftWarnings(
   config: OpenShiftClusterConfig,
   token: string,
@@ -491,6 +507,7 @@ export async function fetchOpenShiftWarnings(
   return result;
 }
 
+/** The events about one resource (by kind and name in its namespace), newest first. */
 export async function fetchOpenShiftEvents(
   serverUrl: string,
   token: string,

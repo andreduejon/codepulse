@@ -1,3 +1,10 @@
+/**
+ * Pure functions for ancestry-highlight column computation (the dimming of the drawn graph is tui/graph/dim.ts).
+ *
+ * These are extracted from the reactive component code in graph.tsx so they can
+ * be unit-tested without a SolidJS runtime.
+ */
+
 import type { GraphRow } from "./types";
 
 // ── Bright-column computation ───────────────────────────────────────────────
@@ -17,6 +24,9 @@ export interface BrightColumns {
    *  nodeColumn). Only the specific fan-out row that reaches the ancestry child
    *  gets brightened — other fan-out rows stay dimmed. */
   fanOutHorizontal: Map<string, Map<number, Set<number>>>;
+  /** Per-row-hash set of column indices where horizontal glyphs on the commit row
+   *  itself stay bright (when the ancestry connection uses the commit row's own
+   *  connectors rather than a fan-out row). */
   commitHorizontal: Map<string, Set<number>>;
   /** Per-row-hash: the first of its fan-out rows (above its own line) from which its node column is bright, where the
    *  ancestry path runs down into the node: 0 when it comes straight down the node's column, the row it joins on when

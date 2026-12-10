@@ -15,11 +15,17 @@ import { ActionsDetailTab } from "./detail-tab";
 import { GITHUB_LEGEND, PULLS_LEGEND } from "./legend";
 import { PullRequestsTab } from "./pulls-tab";
 
+/** What GitHub Actions hands the detail view. */
 export interface GitHubDetailSource extends ProviderDetailSource<GitHubCommitData> {
+  /** A run's jobs (with steps), read when it is expanded. */
   fetchJobsForRun: (run: GitHubWorkflowRun) => Promise<GitHubJobFetchResult>;
+  /** Read one commit again (`Reload commit`). */
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
+  /** Enter on a job, or on an annotation with its message to search: the job log. */
   onOpenJobLog?: (job: GitHubJob, run: GitHubWorkflowRun, jobs?: GitHubJob[], search?: string) => void;
+  /** The open pull requests whose branch points at a commit, by number; none without it. */
   pullRequestsAt?: (sha: string) => GitHubPullRequest[];
+  /** The merged or closed ones whose branch pointed at it. */
   closedPullRequestsAt?: (sha: string) => GitHubPullRequest[];
 }
 
@@ -47,13 +53,19 @@ export const githubDetail = detailEntry<GitHubDetailSource>({
 const hasPulls = (source: GitHubDetailSource, sha: string) =>
   (source.pullRequestsAt?.(sha).length ?? 0) + (source.closedPullRequestsAt?.(sha).length ?? 0) > 0;
 
+/** The pull request versions fetched wholly: one whose commits are still missing after that isn't fetched again. */
 const fetchedPulls = new Set<string>();
 
+/** The Pull requests tab: only on a commit a pull request's branch points (or pointed, merged or closed) at. */
 export const githubPullsDetail = detailEntry<GitHubDetailSource>({
   Tab: props => {
     // Rendered inside the details, below the app's providers: Git and the open repository are there.
     const git = useGit();
     const { state } = useAppState();
+    /**
+     * Its files as Git has them: from where its branch left the target's. The target as GitHub names it, else the commit
+     * its branch points at in the graph (on any remote, as the merge preview finds it), else the local branch.
+     */
     // Reads and fetches stop with the tab (another commit, another repository): none lands in the wrong one.
     const reads = new AbortController();
     onCleanup(() => reads.abort());
@@ -67,6 +79,10 @@ export const githubPullsDetail = detailEntry<GitHubDetailSource>({
       }
       return null;
     };
+    /**
+     * When Git hasn't its commits: they are fetched (this pull request's alone), then read again. Once both arrived they
+     * aren't fetched again for this version; a fetch that failed, wholly or in part, is tried again with the next read.
+     */
     const loadFiles = async (pr: GitHubPullRequest, onFetch: () => void) => {
       const repo = state.repoPath();
       const found = await readFiles(repo, pr);

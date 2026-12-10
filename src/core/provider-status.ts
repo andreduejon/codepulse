@@ -1,3 +1,5 @@
+/** A provider's status as the app shows it (idle, loading, a problem with its message), built without any UI. */
+
 export type ProviderStatus =
   | { kind: "idle" }
   | { kind: "loading" }

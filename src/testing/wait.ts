@@ -14,6 +14,7 @@
  * `src/testing/test-rules.test.ts` refuses `Bun.sleep` and `setTimeout(resolve, …)` in tests: use these.
  */
 
+/** What `settle` and `waitForFrame` draw with: `testRender`'s result. */
 export interface Screen {
   renderOnce(): Promise<void>;
   captureCharFrame(): string;
@@ -21,13 +22,21 @@ export interface Screen {
 
 const POLL_MS = 5;
 const DEFAULT_TIMEOUT_MS = 5_000;
+/** Turns of the event loop `settle` gives: a chain of mocks resolving now, each step on its own turn. */
 const SETTLE_TURNS = 5;
+/** Frames `settle` draws at most: a layout measured in one frame and cut in the next needs two or three. */
 const SETTLE_FRAMES = 20;
 
 const turn = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
+/**
+ * Waits until no screen is in the middle of a draw. A screen read mid-draw fails (OpenTUI's `OutputBusy`), and the app
+ * draws on its own after a key or a change, so a test that reads right after `settle()` or `waitFor` could meet one.
+ * `src/testing/render.ts` sets it for the screens it opens; this file stays free of OpenTUI for the core's tests.
+ */
 let drawsDone: () => Promise<void> = async () => {};
 
+/** Called by `src/testing/render.ts`: how to wait until no screen it opened is mid-draw. */
 export function setDrawsDone(wait: () => Promise<void>): void {
   drawsDone = wait;
 }
@@ -38,6 +47,11 @@ export function setDrawsDone(wait: () => Promise<void>): void {
  */
 export const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
+/**
+ * Lets what resolves now run: promises (a mock's `mockResolvedValue`) and timers of 0 ms, a few turns deep, and waits
+ * out a draw under way, so the screen can be read. Given the test renderer, it then draws frames until two in a row are
+ * the same.
+ */
 export async function settle(screen?: Screen): Promise<void> {
   for (let each = 0; each < SETTLE_TURNS; each++) await turn();
   await drawsDone();
@@ -54,6 +68,10 @@ export async function settle(screen?: Screen): Promise<void> {
 
 type Truthy<T> = Exclude<T, false | null | undefined | 0 | "">;
 
+/**
+ * Waits until `check` returns a truthy value, and returns it once no screen is mid-draw. A check that throws counts as
+ * not yet. After `timeoutMs` (5 s) it fails with the check's last error, or says what it waited for.
+ */
 export async function waitFor<T>(
   check: () => T | Promise<T>,
   options: { timeoutMs?: number; what?: string } = {},
@@ -79,6 +97,7 @@ export async function waitFor<T>(
   }
 }
 
+/** Waits until `assertion` (`expect`s) passes. After `timeoutMs` (5 s) it fails with the assertion's own error. */
 export async function eventually(
   assertion: () => void | Promise<void>,
   options: { timeoutMs?: number } = {},
@@ -89,6 +108,10 @@ export async function eventually(
   }, options);
 }
 
+/**
+ * Draws frames until the screen holds `expected` (text it shows, or a check of the whole screen), and returns that
+ * screen. Fails after `timeoutMs` (5 s) with the last screen.
+ */
 export async function waitForFrame(
   screen: Screen,
   expected: string | ((frame: string) => boolean),

@@ -28,13 +28,17 @@ export { EXACT_SHA };
 export interface SnykSettings {
   enabled: boolean;
   tokenEnvVar: string;
+  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
   tokenFrom?: TokenFrom;
+  /** What `command` runs for the token (`gh auth token`). */
   tokenCommand?: string;
   autoScanBranches: string[];
   maxCachedScans: SnykCacheLimit;
+  /** A scan older than this many days shows its age in the warning colour: new vulnerabilities may be out since. */
   staleAfterDays: SnykStaleDays;
 }
 
+/** The local branch tips the settings opt in to scanning (each once). */
 export function collectSnykAutoScanTips(
   branches: readonly { name: string; isRemote: boolean; lastCommitHash: string }[],
   configuredBranchNames: readonly string[],
@@ -50,6 +54,7 @@ export function collectSnykAutoScanTips(
   ];
 }
 
+/** The graph's commits whose cached scan wasn't read yet. */
 export function selectSnykCacheProbes(
   visibleSHAs: readonly string[],
   loadedSHAs: ReadonlySet<string>,
@@ -58,14 +63,18 @@ export function selectSnykCacheProbes(
   return visibleSHAs.filter(sha => !loadedSHAs.has(sha) && !probedSHAs.has(sha));
 }
 
+/** What the app gives Snyk from outside: scanning, its cache, and whether its token is set. */
 export interface SnykAdapters {
   scan: SnykServicePorts["scan"];
   scanWorkingTree: SnykServicePorts["scanWorkingTree"];
   workingTreeFingerprint: SnykServicePorts["workingTreeFingerprint"];
   readCache: SnykServicePorts["readCache"];
   token: TokenPort;
+  /** What the Dashboard shows of every scan its cache holds for an app. */
   storedScans: (app: string) => Promise<SnykScanSummary[]>;
+  /** Whether a tool it needs is on this machine and runs, for a repository with these tracked paths (Menu → Providers). */
   checkTool: (tool: SnykTool, files: readonly string[]) => Promise<ToolCheck>;
+  /** The same, looked up without running it (the guided setup's). */
   locateTool: (tool: SnykTool, files: readonly string[]) => Promise<ToolCheck>;
 }
 
@@ -73,18 +82,25 @@ export interface SnykServicePorts {
   app: ProviderAppPort;
   config: () => SnykSettings;
   token: TokenPort;
+  /** Scans a commit (or reads its cached scan unless `force`). */
   scan: (options: SnykScanOptions) => Promise<SnykScanResult>;
   /** Scans the working tree as it is now, for the uncommitted node: never cached. */
   scanWorkingTree: (options: Pick<SnykScanOptions, "repoPath" | "token" | "signal">) => Promise<SnykScanResult>;
+  /** What a working tree scan is of: HEAD and the contents of the changed dependency files, as one string. */
   workingTreeFingerprint: (repoPath: string, signal?: AbortSignal) => Promise<string>;
+  /** A commit's cached scan, or null; `touch: false` leaves the eviction order alone. */
   readCache: (
     repoPath: string,
     sha: string,
     options?: { maxCachedScans?: SnykCacheLimit; touch?: boolean },
   ) => Promise<SnykScanResult | null>;
+  /** Results changed (getCommitData reads again). */
   onResultsChange: () => void;
+  /** Which commits scan changed (isScanning, the footer's activity). */
   onScanningChange: () => void;
+  /** A new repository or settings: the cache reads and auto scans start again. */
   onWorkChange: () => void;
+  /** The error of a scan that failed out of sight, or none. */
   onBackgroundError: (failed: { sha: string; message: string } | null) => void;
 }
 
@@ -103,7 +119,9 @@ export function createSnykService(ports: SnykServicePorts) {
     const current = ports.config();
     return current.enabled && ports.token.isSet(current);
   };
+  /** Why there is no token: its variable missing, or what its command said. */
   const missingToken = () => SNYK_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
+  /** The token as a scan asks for it, when Snyk runs: why there is none, thrown. */
   const scanToken = async (): Promise<string> => {
     const token = await ports.token.get(ports.config());
     if (!token) throw new Error(missingToken());
@@ -119,8 +137,13 @@ export function createSnykService(ports: SnykServicePorts) {
   let activeEntry: ScanQueueEntry | null = null;
   let activeController: AbortController | null = null;
   let epoch = 0;
+  /** The dependencies the shown working tree scan is of (`workingTreeFingerprint`): another reading drops it. */
   let workingTreeBasis: string | null = null;
   let disposed = false;
+  /**
+   * A scan that failed out of sight, with its commit: a scan of that commit without an error takes it away. Finished
+   * scans need no message, the footer hint just goes away.
+   */
   let failedOutOfSight: { sha: string; message: string } | null = null;
   const setFailedOutOfSight = (failed: { sha: string; message: string } | null) => {
     failedOutOfSight = failed;
@@ -151,6 +174,7 @@ export function createSnykService(ports: SnykServicePorts) {
     ports.onScanningChange();
   }
 
+  /** Suspension: the running scan stops, the queue empties; results stay. */
   function cancelWork(): void {
     epoch++;
     activeController?.abort();
@@ -160,6 +184,7 @@ export function createSnykService(ports: SnykServicePorts) {
     for (const sha of autoScanAttempted) if (!results.has(sha)) autoScanAttempted.delete(sha);
   }
 
+  /** Another repository or other settings: everything starts over. */
   function resetForIdentityChange(): void {
     cancelWork();
     autoScanAttempted.clear();
@@ -295,6 +320,7 @@ export function createSnykService(ports: SnykServicePorts) {
     return entry.promise;
   }
 
+  /** The graph's commits: their cached scans show, read in batches without counting as a use. */
   function readGraphScans(repoPath: string, visibleSHAs: readonly string[]): void {
     const settings = ports.config();
     if (!settings.enabled || !repoPath || visibleSHAs.length === 0) return;
@@ -321,6 +347,7 @@ export function createSnykService(ports: SnykServicePorts) {
     })();
   }
 
+  /** The configured branches' tips: each new tip's cached scan, else a scan, once. */
   function autoScanTips(
     repoPath: string,
     branches: readonly { name: string; isRemote: boolean; lastCommitHash: string }[],
@@ -345,13 +372,21 @@ export function createSnykService(ports: SnykServicePorts) {
   }
 
   return {
+    /** A commit's scan, or null. Not reactive: the adapter makes it so. */
     getCommitData: (sha: string) => results.get(sha.toLowerCase()) ?? null,
+    /** Whether a commit is being scanned or waits for it. Not reactive: the adapter makes it so. */
     isScanning: (sha: string) => scanningSHAs.has(sha.toLowerCase()),
+    /** How many commits scan or wait. */
     scanningCount: () => scanningSHAs.size,
+    /** Scan or Rescan, asked for: a command that gave no token runs again (signed in since). */
     scanCommit: (sha: string, force = false) => {
       ports.token.retry(ports.config());
       return enqueueScan(sha, force);
     },
+    /**
+     * One commit's cached scan, read without scanning (and without counting as a use): for a commit the graph doesn't
+     * hold, which the dashboard shows a scan of.
+     */
     readCachedScan: async (sha: string) => {
       const key = sha.toLowerCase();
       const repoPath = app.repoPath();
@@ -381,6 +416,7 @@ export function createSnykService(ports: SnykServicePorts) {
     clearBackgroundError,
     readGraphScans,
     autoScanTips,
+    /** The adapter's owner is gone: nothing runs on. */
     dispose: () => {
       disposed = true;
       epoch++;

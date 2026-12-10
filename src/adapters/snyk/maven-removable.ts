@@ -2,6 +2,11 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { type Pom, type PomSource, parsePom, parseXml } from "../../core/snyk/maven-managed";
 
+/**
+ * The POMs Maven's `removable` rule (core/snyk/maven-removable.ts) reads: from the local Maven repository, where Maven
+ * put them while Snyk resolved the tree. Nothing is downloaded, and a POM that is not there keeps the pin.
+ */
+
 const REPO_LOCAL = /-Dmaven\.repo\.local=("[^"]*"|\S+)/;
 const repoLocal = (text: string | undefined) => text?.match(REPO_LOCAL)?.[1]?.replace(/^"|"$/g, "") || null;
 
@@ -32,8 +37,10 @@ export async function mavenLocalRepository(
   return join(opts.home, ".m2", "repository");
 }
 
+/** A coordinate is one path segment of a repository's layout (dots in a groupId become folders). */
 const SEGMENT = /^(?!\.{1,2}$)[\w.+~-]+$/;
 
+/** POMs in a local Maven repository's layout, read once each. A POM's `path` is its file. */
 export class LocalRepositoryPoms implements PomSource {
   private readonly cache = new Map<string, Promise<Pom | null>>();
 

@@ -1,3 +1,5 @@
+/** Snyk's adapters for its service: the scanner (the Snyk CLI), its cache, and the token in the environment. */
+
 import type { SnykAdapters } from "../../core/snyk/service";
 import type { ProviderCacheRegistry } from "../cache/sha-sqlite-cache";
 import { terminalTokens } from "../system/token";

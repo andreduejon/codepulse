@@ -1,3 +1,17 @@
+/**
+ * handleGraphKeys — processes key events for graph navigation (non-detail context).
+ *
+ * Handles:
+ *   - ↑/↓ / j/k  — cursor movement (highlight-aware)
+ *   - ←/→ / h/l  — enter detail panel / no-op
+ *   - Enter       — focus details in normal mode or open detail dialog in compact mode
+ *   - a           — toggle ancestry highlighting
+ *   - p           — open path mode
+ *   - g/G         — jump to first/last (or first/last highlighted)
+ *
+ * Returns true when the key was consumed.
+ */
+
 import type { KeyEvent, ScrollBoxRenderable } from "@opentui/core";
 import { createGraphNavigation } from "../../core/navigation";
 import type { CommandBarMode, DialogId } from "../app/ui-state";
@@ -33,11 +47,16 @@ export function openGraphDetails(
   return true;
 }
 
+/**
+ * Handle a key event for graph navigation.
+ * Returns true if the event was consumed (caller should stop processing).
+ */
 export function handleGraphKey(e: KeyEvent, opts: GraphKeyOptions): boolean {
   const { state, actions, layoutMode, getDetailScrollboxRef, loadMoreData, onCommandExecute } = opts;
 
   const scrollbox = getDetailScrollboxRef();
 
+  /** Reset detail scrollbox to top — called when the graph cursor moves. */
   const resetDetailScroll = () => scrollbox?.scrollTo(0);
 
   const navigation = createGraphNavigation({ state, actions, loadMore: loadMoreData });

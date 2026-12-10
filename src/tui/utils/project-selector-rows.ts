@@ -14,6 +14,7 @@ export type ProjectSelectorRow =
 export function duplicateNameDetails<T extends { path: string }>(
   repos: readonly T[],
   name: (repo: T) => string,
+  /** The home folder, shown as `~`; none leaves the paths as they are. */
   home = "",
 ): Map<string, string> {
   const labelCounts = new Map<string, number>();

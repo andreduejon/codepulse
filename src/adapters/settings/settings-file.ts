@@ -1,3 +1,8 @@
+/**
+ * The settings in the user's JSON file (src/config.ts reads it, src/config-write.ts writes it) as the app's settings
+ * port. The calls go through the modules at call time, so a test's spy on one of their functions sees them.
+ */
+
 import type { ProviderDefinition } from "../../core/provider-set";
 import type { SettingsPort } from "../../core/settings/port";
 import * as config from "./config";

@@ -10,6 +10,7 @@ const VERSION = 1;
 const HEADER_BYTES = 8;
 const AS_IS = 0;
 const ZSTD = 1;
+/** Below this a text isn't worth compressing: the frame would come out about as big. */
 const COMPRESS_FROM_BYTES = 256;
 /** zstd's default: about 0.1 ms for 200 KB, and within a few percent of level 9 on these texts. */
 const ZSTD_LEVEL = 3;

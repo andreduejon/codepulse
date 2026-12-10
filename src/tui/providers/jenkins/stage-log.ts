@@ -1,10 +1,16 @@
 const PIPELINE_OPEN = /^\[Pipeline\] \{/;
 const PIPELINE_CLOSE = /^\[Pipeline\] \}/;
 
+/** A stage's part of the console, or why there is none: a stage in a parallel branch, or one the log does not have. */
 export type StageLog = { log: string; missing?: undefined } | { log?: undefined; missing: "parallel" | "absent" };
 
 const PIPELINE_BRANCH = /^\[Pipeline\] \{ \(Branch: /;
 
+/**
+ * One stage's part of a Pipeline console log: from its `[Pipeline] { (Name)` line to the `[Pipeline] }` that closes
+ * it, nested blocks included (a running stage: up to the end). A stage inside a parallel branch has none: the
+ * branches write to the console at the same time, so its block holds the other branches' lines too.
+ */
 export function sliceStageLog(consoleLog: string, stageName: string): StageLog {
   const lines = consoleLog.split("\n");
   const start = lines.findIndex(line => line.trimEnd() === `[Pipeline] { (${stageName})`);

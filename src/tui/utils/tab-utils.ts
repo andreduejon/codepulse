@@ -11,13 +11,25 @@ interface TabAvailabilityInput {
   uncommittedDetail: UncommittedDetail | null;
   commitDetail: CommitDetail | null;
   stashByParent: Map<string, Commit[]>;
+  /** The app's providers: a provider's view shows its tabs. */
   providers: ProviderSet;
+  /**
+   * The active provider view.
+   */
   activeProviderView?: ProviderView;
+  /** Optional snapshot getter supplied by provider-aware callers. */
   getCommitData?: (sha: string) => unknown;
+  /**
+   * True while the initial provider fetch is in-flight. When loading, the
+   * tab is kept in the available set so the user is not switched to the
+   * info tab before the request completes.
+   */
   providerLoading?: boolean;
+  /** A provider tab's label for a commit: null hides a tab only some commits have (GitHub's Pull requests). */
   tabLabel?: (tab: string, sha: string) => string | null | undefined;
 }
 
+/** Returns the initial detail tab for normal (non-jump) navigation. */
 export function getDefaultDetailTab(
   commit: Commit,
   activeProviderView: ProviderView,
@@ -34,6 +46,12 @@ export function getUncommittedProviderNotice(activeProviderView: ProviderView, p
   return `No ${providers.displayName(activeProviderView)} data for uncommitted changes.`;
 }
 
+/**
+ * Returns the list of available tabs for the current commit.
+ * Each provider takes the first position and no files tab is shown. The
+ * info tab is always shown. In Git view, stashes on the commit are
+ * presented in an additional tab.
+ */
 export function getAvailableTabs(input: TabAvailabilityInput): DetailTab[] {
   const { commit, uncommittedDetail, commitDetail, stashByParent, activeProviderView, providers } = input;
 
@@ -73,6 +91,7 @@ export function getAvailableTabs(input: TabAvailabilityInput): DetailTab[] {
   return tabs;
 }
 
+/** A detail tab's name as its tab bar shows it, without a count: `Info`, `Pull requests`. */
 export function detailTabName(providers: ProviderSet, tab: string): string {
   if (tab === INFO_TAB) return "Info";
   if (tab === STASHES_TAB) return "Stashes";
@@ -80,6 +99,10 @@ export function detailTabName(providers: ProviderSet, tab: string): string {
   return (provider && providers.tabsOf(provider.id).find(each => each.id === tab)?.label) || tab;
 }
 
+/**
+ * What a click on a badge or a column's counts opens, for its tooltip: `click to open the Info tab`; with an entry
+ * picked, `click to open it in the Pull requests tab`.
+ */
 export function opensHint(providers: ProviderSet, opens: Readonly<{ tab: string; entry?: string }>): string {
   const name = uiName(detailTabName(providers, opens.tab));
   return opens.entry ? `click to open it in the ${name} tab` : `click to open the ${name} tab`;

@@ -29,6 +29,18 @@ export function backfillRepoConfig(
   if (missing) writeConfig(missing, repoPath, configPath);
 }
 
+/**
+ * Write config to the platform's per-user global config file.
+ *
+ * Always writes under `repos[repoPath]`. Global top-level fields are not used.
+ *
+ * @param config - The config fields to write.
+ * @param repoPath - The absolute repo path used as the key under `repos`.
+ * @param configPath - Override the global config path (used by tests).
+ *
+ * Reads the existing file first to preserve other repo entries.
+ * Creates parent directories as needed. Returns `true` on success, `false` on failure.
+ */
 export function writeConfig(config: CodepulseConfig, repoPath: string, configPath?: string): boolean {
   const globalPath = configPath ?? defaultConfigPath();
 
@@ -75,6 +87,7 @@ function writeJsonAtomic(path: string, value: unknown): void {
   }
 }
 
+/** Remove one saved repo entry from the global config file. */
 export function removeRepoConfig(repoPath: string, configPath?: string): boolean {
   const globalPath = configPath ?? defaultConfigPath();
 

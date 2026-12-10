@@ -4,6 +4,7 @@ import type { OpenShiftEvent, OpenShiftResourceKind } from "../../../core/opensh
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import { formatRelativeDate } from "../../utils/date";
 
+/** Kinds whose events say something about a failure. An ImageStreamTag has hardly any. */
 export const OPENSHIFT_EVENT_KINDS: ReadonlySet<OpenShiftResourceKind> = new Set([
   "Pod",
   "Build",
@@ -17,9 +18,11 @@ export const OPENSHIFT_NO_EVENTS = "No recent events. OpenShift keeps them for 3
 
 export interface OpenShiftEventLine {
   text: string;
+  /** `error`: what the status says is wrong (why the resource is ✗); `warning`: a Warning event. */
   kind: "header" | "error" | "warning" | "normal";
 }
 
+/** The events view: a header and one aligned row per event, `LAST SEEN  TYPE  REASON  COUNT  MESSAGE`. */
 export function formatOpenShiftEvents(events: readonly OpenShiftEvent[]): OpenShiftEventLine[] {
   const rows = events.map(event => ({
     age: event.lastSeen ? formatRelativeDate(event.lastSeen) : "",
@@ -57,8 +60,14 @@ export function formatOpenShiftEvents(events: readonly OpenShiftEvent[]): OpenSh
 }
 
 export const OPENSHIFT_CACHED_WARNINGS = "Cached (no longer in the cluster)";
+/** The kept warnings when the cluster's events did not load: nothing says whether it still has them. */
 export const OPENSHIFT_SAVED_WARNINGS = "Saved warnings";
 
+/**
+ * Below the events: the warnings codepulse kept that the cluster's events no longer have (OpenShift deleted them), in
+ * the same columns, newest first; `live` null when the events failed to load: every kept one, without that claim.
+ * Nothing when there are none.
+ */
 export function formatCachedWarnings(
   saved: readonly OpenShiftWarning[],
   live: readonly OpenShiftEvent[] | null,
@@ -82,6 +91,10 @@ export function formatCachedWarnings(
   ];
 }
 
+/**
+ * Above the events: what the resource's status says is wrong, a header and one aligned row per problem,
+ * `STATUS  REASON  MESSAGE`. Nothing when it is fine (or its object is not loaded).
+ */
 export function formatOpenShiftStatus(kind: OpenShiftResourceKind, object: unknown): OpenShiftEventLine[] {
   const rows = openShiftStatusRows(kind, object);
   if (rows.length === 0) return [];

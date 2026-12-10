@@ -1,5 +1,6 @@
 import type { FileChange } from "../../core/git/types";
 
+/** Tree node for building the file tree structure */
 export interface FileTreeNode {
   name: string; // segment name (directory name or file basename)
   fullPath: string; // full path for identification
@@ -7,6 +8,7 @@ export interface FileTreeNode {
   children: FileTreeNode[];
 }
 
+/** A flattened row from the file tree, ready for rendering */
 export interface FileTreeRow {
   prefix: string; // connector prefix chars (│, spaces from ancestors)
   connector: string; // this row's connector (├── or └──)
@@ -17,6 +19,11 @@ export interface FileTreeRow {
   depth: number; // nesting depth (0 = root children)
 }
 
+/**
+ * Build a file tree from a flat list of file changes.
+ * Directories are sorted before files, both alphabetically.
+ * Single-child directory chains are compacted (e.g. src/components/dialogs/).
+ */
 export function buildFileTree(files: FileChange[]): FileTreeNode {
   const root: FileTreeNode = { name: "/", fullPath: "/", children: [] };
 
@@ -74,6 +81,10 @@ export function buildFileTree(files: FileChange[]): FileTreeNode {
   return root;
 }
 
+/**
+ * Flatten a file tree into renderable rows with connector prefixes.
+ * Directories in `collapsedDirs` have their children hidden.
+ */
 export function flattenFileTree(root: FileTreeNode, collapsedDirs: ReadonlySet<string>): FileTreeRow[] {
   const rows: FileTreeRow[] = [];
 

@@ -7,47 +7,83 @@ import type { DetailMemory } from "./detail-memory";
 
 /** Mutable ref populated by a detail view for app.tsx to call */
 export interface DetailNavRef {
+  /** Number of interactive items currently visible */
   itemCount: number;
+  /** Activate the item at the current cursor index. Returns true if it was a jump-to-commit action. */
   activateCurrentItem: () => boolean;
+  /** Direction of the last jump: "child" means we selected a child entry, "parent" means we selected a parent entry */
   lastJumpFrom: "child" | "parent" | null;
+  /** Pending jump direction — persists across interactiveItems recomputations.
+   *  Set by handleJumpToCommit, cleared by app.tsx commit-change effect on non-jump navigation. */
   pendingJumpDirection: "child" | "parent" | null;
+  /**
+   * The tab the next commit's details open on instead of their provider's first: the Dashboard's "Show in" jumps to
+   * the event's own (a pull request's: Pull requests; an OpenShift warning's: Events). Read once.
+   */
   pendingTab?: string;
+  /** Move the detail cursor to the file with the given path (if visible in the current tab). */
   scrollToFile: (filePath: string) => void;
+  /** Element refs for all interactive items, indexed by item position in the flat list. */
   itemRefs: Renderable[];
+  /** Coalesced scroll-into-view timer for fast cursor movement. */
   scrollTimer?: ReturnType<typeof setTimeout>;
+  /** Row shortcuts of the active tab (e.g. `v` on a vulnerable dependency); true when handled. */
   handleKey?: (event: KeyEvent) => boolean;
+  /** Native detail-filter input owns typing before app shortcuts run. */
   handleFilterKey?: (event: KeyEvent) => boolean;
+  /** Reveal the current row after a filter or scan resets its cursor. */
   scrollToCursor?: () => void;
 }
 
 export interface DetailViewProps {
   contentWidth?: number;
+  /** Opt-in for detail row mouse actions, reactive to modal ownership. */
   mouseEnabled?: boolean;
   onMouseFocus?: () => void;
   onJumpToCommit?: (hash: string, from: "child" | "parent") => void;
+  /** Open the diff+blame dialog for a file. */
   onOpenDiff?: (target: DiffTarget) => void;
   /** Mutable ref object populated by the detail view with navigation callbacks */
   navRef?: DetailNavRef;
+  /** What each provider hands its detail tabs (see `providers/detail-entries.ts`). */
   providers?: ProviderDetails;
+  /** Open folders, runs and namespaces kept while the details are not shown (see `detail-memory.ts`). */
   memory?: DetailMemory;
+  /**
+   * Another commit than the graph's selected one (the dashboard's event): its commit, graph row and details. Without
+   * them, the graph's selection.
+   */
   commit?: () => Commit | null | undefined;
   row?: () => GraphRow | null | undefined;
   detail?: () => CommitDetail | null | undefined;
 }
 
+/** Layout constants shared between committed and uncommitted detail views */
+/** Horizontal padding (paddingX=2 each side) subtracted from panel width. */
 export const PANEL_PADDING_X = 4;
+/** Width of the abbreviated commit hash (7 hex chars). */
 export const SHORT_HASH_LEN = 7;
+/** Space between hash and badge in child/parent entry rows. */
 export const HASH_BADGE_GAP = 1;
+/** Badge inner padding (1 space each side of the text). */
 export const BADGE_PADDING = 2;
+/** Left indent for child/parent/file entry rows. */
 export const ENTRY_PADDING_LEFT = 2;
 /** Width of the directory collapse indicator ("▸ " / "▾ "). */
 export const DIR_INDICATOR_WIDTH = 2;
+/** Padding before the status letter in file rows. */
 export const STAT_PADDING_LEFT = 1;
+/** Width of the status letter column (padding + letter). */
 export const STATUS_COL_WIDTH = 2;
+/** Padding between the stat columns (status→+, +→-). */
 export const STAT_GAP = 1;
 
 const MIN_DETAIL_PANEL_WIDTH = 60;
 
+/**
+ * Usable columns inside the detail panel: the compact dialog passes its exact content width; the sidebar is a share
+ * of the terminal. Every detail tab uses this, so selected text scrolls within the same width in both layouts.
+ */
 export function detailUsableWidth(contentWidth: number | undefined, terminalWidth: number): number {
   return (
     contentWidth ??
@@ -55,6 +91,10 @@ export function detailUsableWidth(contentWidth: number | undefined, terminalWidt
   );
 }
 
+/**
+ * The cursored file-tree row's name and visible width when the name does not fit (it then banner-scrolls), else
+ * null. Shared by the committed Files tab and the working-tree tabs.
+ */
 export function fileRowOverflow(
   row: FileTreeRow,
   panelWidth: number,

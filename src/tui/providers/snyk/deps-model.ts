@@ -24,15 +24,21 @@ export interface DependencyTreeRow {
   reference: boolean;
   cycle: boolean;
   path: string[];
+  /** Project/module headers: unique packages (matches while filtering) and the unfiltered total. */
   count?: number;
   total?: number;
+  /** Group by package: the package is itself a direct dependency. */
   direct?: boolean;
+  /** The package's worst finding severity; details live in Vulnerabilities. */
   vulnerability?: SnykSeverity;
+  /** The project forces this version (`override`, `managed`); `removable` when the pin could go. */
   pin?: SnykDependencyPin;
   removable?: boolean;
+  /** While filtering, closed rows: unique matching packages below them (`N+` when the search stopped early). */
   matches?: string;
 }
 
+/** Rows of one view (tree or package), with what the Dependencies tab reports below them. */
 export interface DependencyRows {
   rows: DependencyTreeRow[];
   matchCount: number;
@@ -40,15 +46,19 @@ export interface DependencyRows {
   filterIncomplete: boolean;
 }
 
+/** A package's own findings: worst severity and their CVE (or Snyk) IDs, worst first. */
 export interface DependencyVulnerability {
   severity: SnykSeverity;
   ids: string[];
 }
+/** Per {@link vulnerabilityKey}: the graph's manifest and `name@version`. */
 export type DependencyVulnerabilities = ReadonlyMap<string, DependencyVulnerability>;
 export const NO_VULNERABILITIES: DependencyVulnerabilities = new Map();
 
+/** Findings without a manifest use an empty one and match any graph. */
 export const vulnerabilityKey = (targetFile: string, label: string) => `${targetFile}\u0000${label}`;
 
+/** Each finding's own package (manifest + `name@version`), as Vulnerabilities lists them. */
 export function dependencyVulnerabilities(findings: readonly SnykFinding[]): DependencyVulnerabilities {
   const packages = new Map<string, DependencyVulnerability>();
   // Entries arrive worst first, so the first one per package sets its severity.
@@ -74,7 +84,9 @@ export function lookupVulnerability<T>(
   return undefined;
 }
 
+/** Which direct dependencies (and their subtrees) to show: `prod` is everything not flagged dev. */
 export type DependencyScopeFilter = "all" | "prod" | "dev";
+/** `tree`: the dependency graph; `package`: unique packages A–Z, each opening to the direct dependencies that pull it in. */
 export type DependencyGroupBy = "tree" | "package";
 
 export const inScope = (node: SnykDependencyNode, scope: DependencyScopeFilter) =>
@@ -84,16 +96,20 @@ export function packageLabel(pkg: SnykDependencyPackage): string {
   return `${pkg.name}@${pkg.version ?? "unknown"}`;
 }
 
+/** Row keywords for a pinned package, as shown after its name: `override`, `managed`, `removable`. */
 export function pinKeywords(pkg: Pick<SnykDependencyPackage, "pin" | "removable">): string[] {
   return [pkg.pin ?? "", pkg.removable ? "removable" : ""].filter(Boolean);
 }
 
+/** Row fields for a pinned package; empty when the project doesn't force its version. */
 export function pinFields(pkg: SnykDependencyPackage): Pick<DependencyTreeRow, "pin" | "removable"> {
   return { ...(pkg.pin ? { pin: pkg.pin } : {}), ...(pkg.removable ? { removable: true } : {}) };
 }
 
+/** Filter words beyond the shown keywords: `pinned` finds every override and managed pin at once. */
 const filterKeywords = (pkg: SnykDependencyPackage) => [...pinKeywords(pkg), ...(pkg.pin ? ["pinned"] : [])];
 
+/** `name@version` queries match exactly; anything else is a substring of the name or a pin keyword. */
 export function matchesQuery(pkg: SnykDependencyPackage, query: string): boolean {
   return query.lastIndexOf("@") > 0
     ? packageLabel(pkg).toLowerCase() === query
@@ -103,6 +119,7 @@ export function matchesQuery(pkg: SnykDependencyPackage, query: string): boolean
 // shortcut: cap rows at 1,000 since rendering cost grows per row (~0.1 ms each); add viewport virtualization for larger trees.
 export const MAX_DEPENDENCY_ROWS = 1000;
 
+/** Project header at column 0, like severity headers; children connect from there. */
 export function projectRow(
   project: SnykDependencyProjectResult,
   projectIndex: number,
@@ -142,6 +159,7 @@ export interface IndexedGraph {
   relevant: Set<string>;
   filtered: boolean;
   acyclic: boolean;
+  /** Nodes under in-scope direct dependencies; null when every scope is shown. */
   included: Set<string> | null;
 }
 

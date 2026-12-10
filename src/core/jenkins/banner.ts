@@ -1,3 +1,4 @@
+/** Jenkins's messages: what its status and banners say. */
 import { banners } from "../banner";
 import { missingTokenText, type TokenSettings } from "../token";
 
@@ -8,6 +9,7 @@ export const JENKINS_BANNER = banners({
   /** A 401, or a redirect to the sign-in page: the server took no token. */
   authFailed: "Jenkins refused the token. Live data unavailable. Reload to retry.",
   fetchFailed: "Jenkins fetch failed.",
+  /** A headline with the counts, then what it means, like the other tab notices. */
   branchLimit: (shown: number, total: number) =>
     `Jenkins branch jobs · ${shown} of ${total} read. Branches in the graph come first. Builds on the other ${total - shown} do not show.`,
   invalidJobUrl: "Jenkins job address invalid.",

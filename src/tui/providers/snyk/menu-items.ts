@@ -1,3 +1,4 @@
+/** Snyk's section of Menu → Providers. */
 import type { Accessor } from "solid-js";
 import { cycleProviderCacheLimit, PROVIDER_CACHE_LIMIT_OPTIONS } from "../../../core/provider-settings";
 import type { SnykSettings } from "../../../core/snyk/service";

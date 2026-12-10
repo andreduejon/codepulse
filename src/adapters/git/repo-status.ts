@@ -2,14 +2,17 @@ import { parseDiffTreeOutput, parseStatusPorcelain, type WorkingTreeStatus } fro
 import type { FileChange, UncommittedDetail } from "../../core/git/types";
 import { runGit } from "./repo-git";
 
+/** Git saying a revision doesn't exist (a stash's third parent without -u), not that it couldn't read one. */
 export const NO_REVISION = /unknown revision|bad revision|ambiguous argument/i;
 
+/** A read's output; a failed one (not cancelled) is an error, not a clean working tree. */
 function succeeded(result: { stdout: string; exitCode: number; stderr: string }, signal?: AbortSignal): string {
   if (result.exitCode !== 0 && !signal?.aborted)
     throw new Error(result.stderr.trim() || "git could not read the working tree");
   return result.stdout;
 }
 
+/** Every tracked path, NUL-separated as Git prints them; null when Git can't list them (logged by `runGit`). */
 export async function getTrackedFiles(repoPath: string, signal?: AbortSignal): Promise<string[] | null> {
   const result = await runGit(repoPath, ["ls-files", "-z"], signal);
   if (result.exitCode !== 0) return null;
@@ -27,6 +30,11 @@ export async function getWorkingTreeStatus(repoPath: string, signal?: AbortSigna
   return parseStatusPorcelain(stdout);
 }
 
+/**
+ * Fetch file changes for a specific stash entry.
+ * Uses `git diff-tree` against the stash's parent to get the diff.
+ * Returns the same FileChange[] format as CommitDetail.files.
+ */
 export async function getStashFiles(repoPath: string, stashHash: string, signal?: AbortSignal): Promise<FileChange[]> {
   // Stash commits are merges (2-3 parents). diff-tree on a merge commit
   // with just one revision produces no output. We must explicitly diff
@@ -51,6 +59,7 @@ export async function getStashFiles(repoPath: string, stashHash: string, signal?
   ];
 }
 
+/** What `head` changed since it left `base`: the files between their merge base and `head`, and that base. */
 export async function getRangeFiles(
   repoPath: string,
   base: string,
@@ -71,12 +80,20 @@ export async function getRangeFiles(
   return { mergeBase, files: stdout.trim() ? parseDiffTreeOutput(stdout) : [] };
 }
 
+/**
+ * Fetch staged file changes (index vs HEAD).
+ * Uses `git diff --cached --raw --numstat` to get files staged for commit.
+ */
 export async function getStagedFiles(repoPath: string, signal?: AbortSignal): Promise<FileChange[]> {
   // --no-renames: numstat would print "dir/{old => new}", which is not a real path.
   const result = await runGit(repoPath, ["diff", "--cached", "--no-renames", "--raw", "--numstat", "-z", "--"], signal);
   return parseDiffTreeOutput(succeeded(result, signal));
 }
 
+/**
+ * Fetch unstaged file changes (working tree vs index).
+ * Uses `git diff --raw --numstat` (no HEAD, no --cached) to get modified tracked files.
+ */
 export async function getUnstagedFiles(repoPath: string, signal?: AbortSignal): Promise<FileChange[]> {
   const result = await runGit(repoPath, ["diff", "--no-renames", "--raw", "--numstat", "-z", "--"], signal);
   return parseDiffTreeOutput(succeeded(result, signal));

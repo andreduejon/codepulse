@@ -1,38 +1,74 @@
+/**
+ * The dashboard's events: what each provider did for an app, one event per commit, run, build or scan, at the time it
+ * happened. `dashboardRows` lays them out by day, newest first.
+ */
+
 import type { EventSource } from "../provider-model";
 import type { Severity, SeverityCounts } from "../severity";
 import type { StatusCategory } from "../status";
 
+/** One line of an event's side panel: a label and its value. */
 export interface DashboardFact {
   label: string;
   value: string;
 }
 
 export interface DashboardEvent {
+  /** Unique across apps and providers. */
   id: string;
+  /** The app's repository path. */
   app: string;
   source: EventSource;
+  /** When it happened (a commit) or ended (a run, a build, a scan), in milliseconds. */
   time: number;
+  /** How it ended; null for a commit. */
   status: StatusCategory | null;
+  /** A scan's highest severity; null for a clean scan. */
   severity?: Severity | null;
+  /** A scan's findings per severity: the dashboard colors each count. */
   counts?: SeverityCounts;
+  /** A scan that left projects out: its counts end in the warning `?`. */
   partial?: boolean;
+  /** A warning (OpenShift's): not how something ended, but a problem all the same. */
   warning?: boolean;
+  /**
+   * When it stops being trusted (ms): a Snyk scan past Stale after. A stale one on a branch's tip stays on the Dashboard
+   * older than its window, as what that branch has: a scan read before it doesn't say what is known today.
+   */
   staleAt?: number;
+  /** What happened, without the commit (shown beside it). */
   text: string;
+  /** The branch it happened on: the provider's own (GitHub), else the one Git finds holding the commit. */
   branch?: string;
   sha: string;
+  /** Its page (a run, a build), for `o`. */
   url?: string;
+  /** Its entry in its provider's tab (a run's, a build's id): the details open and mark it. */
   entry?: string;
+  /** The tab the details open on, when not its provider's first (an OpenShift warning: Events). */
   tab?: string;
+  /** What the side panel shows beside the commit. */
   facts?: DashboardFact[];
+  /**
+   * What it is a run of, so a later one on its branch is the same thing again: a GitHub workflow, a Jenkins job, an
+   * OpenShift BuildConfig in its namespace, a Sonar project, Snyk's scans. None for what no later run settles (a
+   * warning about a pod, a pull request).
+   */
   subject?: string;
+  /** How it is named as the run that fixed one before it (`#813`); its commit's short hash without. */
   label?: string;
+  /**
+   * A failure (or a scan's findings) that a later run of the same thing on its branch passed: what passed (`#813`). It
+   * is no problem any more: muted, and out of `problems only`.
+   */
   fixedBy?: string;
 }
 
+/** A fact for the side panel, when it has a value. */
 export const fact = (label: string, value: string | null | undefined): DashboardFact[] =>
   value ? [{ label, value }] : [];
 
+/** How a run that ended in each status reads: `CI #812 failed`. */
 export const VERBS: Record<StatusCategory, string> = {
   pass: "passed",
   fail: "failed",
@@ -43,17 +79,20 @@ export const VERBS: Record<StatusCategory, string> = {
   unknown: "finished",
 };
 
+/** An ISO time in milliseconds; null when it isn't one. */
 export const timeOf = (value: string | null | undefined) => {
   const time = value ? Date.parse(value) : Number.NaN;
   return Number.isFinite(time) ? time : null;
 };
 
+/** A commit on the app's main branch. */
 export interface GitCommitEvent {
   hash: string;
   time: number;
   subject: string;
 }
 
+/** The commits on the app's main branch, `branch`. */
 export function gitEvents(app: string, commits: readonly GitCommitEvent[], branch?: string): DashboardEvent[] {
   return commits.map(commit => ({
     id: `${app}:git:${commit.hash}`,
@@ -67,6 +106,7 @@ export function gitEvents(app: string, commits: readonly GitCommitEvent[], branc
   }));
 }
 
+/** One event per run, however many commits' snapshots hold it. */
 export function runEvents<T extends { id: string | number; updatedAt: string; headSha: string }>(
   app: string,
   source: EventSource,
@@ -86,16 +126,24 @@ export function runEvents<T extends { id: string | number; updatedAt: string; he
   return [...events.values()];
 }
 
-export type DashboardRow = { kind: "date"; time: number } | { kind: "event"; event: DashboardEvent };
+export type DashboardRow =
+  /** The first row of a day: the date, so the times beside the events stay short. */
+  { kind: "date"; time: number } | { kind: "event"; event: DashboardEvent };
 
 export interface DashboardRowOptions {
+  /** Each day's problems first, newest first, then the rest (the mode `problems first`). */
   problemsFirst?: boolean;
+  /** Milliseconds to add to a UTC time to get local time, so days follow the local clock. */
   utcOffset?: (time: number) => number;
 }
 
 const DAY = 86_400_000;
 const localOffset = (time: number) => -new Date(time).getTimezoneOffset() * 60_000;
 
+/**
+ * What needs someone: a failure or a warning no later run fixed, or something still running. A run or scan still
+ * queued (hours in Sonar's queue) needs nobody yet: it is muted as the rest, and a problem once it runs.
+ */
 export const isDashboardProblem = (event: DashboardEvent): boolean =>
   event.status === "running" || ((event.status === "fail" || event.warning === true) && event.fixedBy === undefined);
 
@@ -106,6 +154,11 @@ export const isDashboardProblem = (event: DashboardEvent): boolean =>
 const settles = (event: DashboardEvent, now: number): boolean =>
   event.status === "pass" && event.partial !== true && (event.staleAt === undefined || event.staleAt > now);
 
+/**
+ * The events, each failure (or scan with findings) that a later run of the same thing on the same branch settled
+ * marked with what settled it (`fixedBy`): the first such run after it. Only events with a subject and a branch take
+ * part, so nothing is settled by a run of something else, or on another branch.
+ */
 export function markFixed(events: readonly DashboardEvent[], now: number): readonly DashboardEvent[] {
   const groups = new Map<string, DashboardEvent[]>();
   for (const event of events) {
@@ -135,14 +188,20 @@ export function markFixed(events: readonly DashboardEvent[], now: number): reado
   });
 }
 
+/** A Dashboard filter's words (`/`): what it is typed as, split at spaces, in lower case. */
 export const dashboardFilterWords = (filter: string): string[] => filter.toLowerCase().split(/\s+/).filter(Boolean);
 
+/**
+ * Whether an event matches a Dashboard filter: every word somewhere in its provider's name, its branch, what happened
+ * or its commit, in any case (`github fail` lists GitHub's failures, `payments` a branch's events, `bf08` a commit's).
+ */
 export function matchesDashboardFilter(event: DashboardEvent, words: readonly string[], providerName: string): boolean {
   if (words.length === 0) return true;
   const text = `${providerName}\n${event.branch ?? ""}\n${event.text}\n${event.sha}`.toLowerCase();
   return words.every(word => text.includes(word));
 }
 
+/** The rows of the dashboard: each day's events newest first (its problems first, when asked), under its date. */
 export function dashboardRows(events: readonly DashboardEvent[], options: DashboardRowOptions = {}): DashboardRow[] {
   const offset = options.utcOffset ?? localOffset;
   const dayOf = (time: number) => Math.floor((time + offset(time)) / DAY);
@@ -169,8 +228,10 @@ export function dashboardRows(events: readonly DashboardEvent[], options: Dashbo
   return rows;
 }
 
+/** Each row's identity: an event by its id, a date by its time. */
 const rowKey = (row: DashboardRow): string => (row.kind === "event" ? `event:${row.event.id}` : `date:${row.time}`);
 
+/** Each row's content, once per row: a row kept stays kept, so it is serialized only when it is new. */
 const contents = new WeakMap<DashboardRow, string>();
 const contentOf = (row: DashboardRow): string => {
   let content = contents.get(row);
@@ -181,6 +242,11 @@ const contentOf = (row: DashboardRow): string => {
   return content;
 };
 
+/**
+ * The rows read again, with each row that did not change replaced by the one before it: a list keyed by row (Solid's
+ * `For`) keeps those rows as they are and draws only the new and the changed ones. A date row is always new: its label
+ * ("Today", "Yesterday") depends on the clock, not on the row.
+ */
 export function keepUnchangedRows(previous: readonly DashboardRow[], next: DashboardRow[]): DashboardRow[] {
   if (previous.length === 0) return next;
   const before = new Map<string, DashboardRow>();

@@ -1,5 +1,7 @@
+/** The kind of a display line in the diff viewer. */
 export type DisplayLineKind = "hunk-header" | "add" | "delete" | "context" | "spacer" | "continuation";
 
+/** A single flattened display line built from a parsed diff. */
 export interface DisplayLine {
   kind: "hunk-header" | "add" | "delete" | "context" | "spacer";
   content: string;
@@ -7,6 +9,7 @@ export interface DisplayLine {
   newLineNo?: number;
 }
 
+/** Flatten all hunks of a FileDiff into a single display-line array. */
 import type { FileContent, FileDiff } from "../../../core/git/types";
 export function buildDisplayLines(diff: FileDiff): DisplayLine[] {
   const lines: DisplayLine[] = [];
@@ -29,6 +32,10 @@ export function buildDisplayLines(diff: FileDiff): DisplayLine[] {
   return lines;
 }
 
+/**
+ * Expand full-file content with diff styling overlaid, without hunk headers.
+ * Unchanged lines outside hunks are inserted as context rows.
+ */
 export function buildFileDisplayLines(file: FileContent, diff?: FileDiff): DisplayLine[] {
   if (!diff || diff.hunks.length === 0) {
     const lines = file.lines.map((content, idx) => ({
@@ -83,15 +90,18 @@ export function buildFileDisplayLines(file: FileContent, diff?: FileDiff): Displ
 
 // ── Gutter helpers ────────────────────────────────────────────────────
 
+/** Width (in characters) needed for a line-number gutter column. */
 export function gutterWidth(maxLineNo: number): number {
   return String(maxLineNo).length;
 }
 
+/** Pad a line number to a fixed width, or return spaces if undefined. */
 export function padLineNo(lineNo: number | undefined, width: number): string {
   if (lineNo === undefined) return " ".repeat(width);
   return String(lineNo).padStart(width);
 }
 
+/** Build the merged gutter string: "oldLineNo newLineNo". */
 export function buildGutter(
   line: Pick<DisplayLine, "oldLineNo" | "newLineNo">,
   oldWidth: number,
@@ -104,6 +114,7 @@ export function buildGutter(
 // These accept theme color strings as parameters so they remain pure and
 // framework-agnostic (no SolidJS or opentui imports needed).
 
+/** Foreground color for a diff line kind. */
 export function diffLineColor(
   kind: DisplayLineKind,
   colors: { diffAdded: string; diffRemoved: string; accent: string; foreground: string },
@@ -122,6 +133,7 @@ export function diffLineColor(
   }
 }
 
+/** Prefix character (+/-/space/empty) for a diff line kind. */
 export function diffLinePrefix(kind: DisplayLineKind): string {
   switch (kind) {
     case "add":
@@ -137,6 +149,7 @@ export function diffLinePrefix(kind: DisplayLineKind): string {
   }
 }
 
+/** Background color (or undefined) for a diff line kind. */
 export function diffLineBg(
   kind: DisplayLineKind,
   colors: { diffAddedBg: string; diffRemovedBg: string },
@@ -196,6 +209,11 @@ export function expandWithContinuations<T extends { kind: DisplayLineKind; conte
   return result;
 }
 
+/**
+ * Convert a raw hunk header like `@@ -5,6 +12,8 @@ function foo()` into
+ * a human-readable string like `Lines 5–10 → 12–19  function foo()`.
+ * Falls back to the raw header if parsing fails.
+ */
 export function formatHunkHeader(raw: string): string {
   const m = raw.match(/@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)/);
   if (!m) return raw;
@@ -220,6 +238,9 @@ export function formatHunkHeader(raw: string): string {
 
 import type { DiffHunk } from "../../../core/git/types";
 
+/**
+ * Count total additions and deletions across all hunks of a parsed diff.
+ */
 export function computeDiffStats(hunks: DiffHunk[]): {
   additions: number;
   deletions: number;

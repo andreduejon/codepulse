@@ -15,6 +15,7 @@ export function absolutePath(path: string): string {
   return resolve(path);
 }
 
+/** Does not return: the process exits with the new one's status. Call it once the terminal is restored. */
 export async function relaunch(repoPath: string): Promise<void> {
   const standalone = Bun.isStandaloneExecutable || Bun.main.startsWith("/$bunfs/");
   const executable = standalone ? process.execPath : process.argv[0];

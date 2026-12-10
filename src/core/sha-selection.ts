@@ -1,5 +1,6 @@
 import type { GraphBadge } from "./provider-model";
 
+/** A commit's whole hash (SHA-1 or SHA-256): what a provider may key the cache by. */
 export const EXACT_SHA = /^[0-9a-f]{40,64}$/i;
 
 export function collectTopSHAs(rows: readonly { commit: { hash: string } }[], limit: number): string[] {

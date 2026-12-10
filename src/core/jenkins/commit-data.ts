@@ -1,3 +1,4 @@
+/** Jenkins' builds per commit: the details' data and the graph's badges. */
 import type { GraphBadge } from "../provider-model";
 import { categorize, underway } from "../status";
 import type { JenkinsCommitData, JenkinsRun } from "./types";

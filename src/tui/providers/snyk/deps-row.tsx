@@ -6,8 +6,10 @@ import { severityColor } from "../../utils/severity";
 import type { DependencyTreeRow } from "./deps-model";
 import type { SnykRows } from "./tab-shared";
 
+/** Headers without anything to open (no matches, failed/skipped) are not cursor stops, like empty severities. */
 export const isEmptyHeader = (row: DependencyTreeRow) => row.kind !== "dependency" && !row.expandable;
 
+/** Right-aligned muted markers; nesting and these words replace arrow markers that read like errors. */
 const markers = (row: DependencyTreeRow) =>
   [
     row.direct ? "direct" : "",
@@ -20,10 +22,13 @@ const markers = (row: DependencyTreeRow) =>
     .map(word => ` ${word}`)
     .join("");
 const matchesText = (row: DependencyTreeRow) => (row.matches === undefined ? "" : ` ${row.matches}`);
+/** Leaves have no arrow: one space after the connector, like Vulnerabilities' detail rows. */
 const markerWidth = (row: DependencyTreeRow) => (row.kind === "dependency" && !row.expandable ? 0 : 2);
 
+/** Sibling groups (same parent) with any triangle reserve its column on every row, so `dev`/`repeated` line up. */
 export const parentKey = (row: DependencyTreeRow) => row.key.slice(0, row.key.lastIndexOf("/"));
 
+/** Layout of one row: `gap` reserves the triangle column for a row without one. */
 export interface DependencyRowLayout {
   width: number;
   gap: boolean;
@@ -35,12 +40,14 @@ const suffixWidth = (row: DependencyTreeRow, layout: DependencyRowLayout) =>
   matchesText(row).length +
   (row.vulnerability || layout.gap ? 2 : 0);
 
+/** Connector, cut from the left so deep rows keep room for their label. */
 export function dependencyRowPrefix(row: DependencyTreeRow, layout: DependencyRowLayout): string {
   const budget = Math.max(0, layout.width - 1 - suffixWidth(row, layout));
   const connector = row.prefix.slice(Math.max(0, row.prefix.length - Math.max(0, budget - 11)));
   return connector.slice(0, Math.max(0, budget - 2));
 }
 
+/** Columns left for the label; the cursor row banner-scrolls its full name within them. */
 export function dependencyLabelWidth(row: DependencyTreeRow, layout: DependencyRowLayout): number {
   return Math.max(
     1,
@@ -50,9 +57,11 @@ export function dependencyLabelWidth(row: DependencyTreeRow, layout: DependencyR
 
 export function DependencyRow(props: {
   row: DependencyTreeRow;
+  /** Cursor position; -1 for headers that are not cursor stops. */
   index: () => number;
   rows: SnykRows;
   layout: DependencyRowLayout;
+  /** The label as shown: bold header, highlighted name, or the scrolled full name on the cursor. */
   label: JSX.Element;
   copied: boolean;
   filtering: boolean;

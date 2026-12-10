@@ -1,3 +1,9 @@
+/**
+ * Snyk in the app: the Solid side of the Snyk service (core/snyk/service.ts), which runs the scan queue and holds the
+ * results. This hook gives it its ports, tells it what changed (the graph's commits, the branches, suspension, the
+ * settings), registers the provider, and makes the service's reads reactive.
+ */
+
 import type { Accessor } from "solid-js";
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
@@ -11,8 +17,10 @@ import { providerAppPort } from "../shared/app-port";
 
 export { collectSnykAutoScanTips, selectSnykCacheProbes } from "../../../core/snyk/service";
 
+/** Snyk's settings, merged with the defaults. */
 export type SnykProviderConfig = SnykSettings;
 
+/** Snyk's settings when the file has none: its definition's. */
 export const DEFAULT_SNYK_PROVIDER_CONFIG: SnykProviderConfig = snykProvider.settings.defaults;
 
 export interface UseSnykResult {
@@ -21,7 +29,12 @@ export interface UseSnykResult {
   scanCommit: (sha: string, force?: boolean) => Promise<SnykScanResult | null>;
   isAvailable: () => boolean;
   invalidate: () => void;
+  /**
+   * One commit's cached scan, read without scanning (and without counting as a use): for a commit the graph doesn't
+   * hold, which the dashboard shows a scan of.
+   */
   readCachedScan: (sha: string) => Promise<void>;
+  /** The error of a scan that failed while another view was open; cleared when the Snyk view opens. */
   backgroundError: () => string | null;
   dismissBackgroundError: () => void;
 }
@@ -31,6 +44,7 @@ export function useSnyk(opts: {
   actions: AppActions;
   config: Accessor<Partial<SnykProviderConfig>>;
   suspended?: Accessor<boolean>;
+  /** Scanning, its cache and the token check: the root's (src/ports.ts). */
   adapters: SnykAdapters;
 }): UseSnykResult {
   const { state, actions } = opts;

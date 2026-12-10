@@ -8,6 +8,7 @@ export interface SnykDependencyProjectInput {
   scanTargetFile: string;
   packageManager: SnykDependencyPackageManager;
   discoveryError?: string;
+  /** Maven only: a tracked Maven Wrapper beside the pom or in a parent directory, which Snyk uses instead of `mvn`. */
   mavenWrapper?: boolean;
 }
 

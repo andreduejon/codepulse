@@ -7,6 +7,7 @@ export type SnykDependencyScope = "prod" | "dev" | "unknown";
 
 export type SnykDependencyPackageManager = "bun" | "maven" | "npm" | "pnpm" | "yarn";
 
+/** A version the project forces: `override` (overrides or resolutions) or Maven `managed` (dependencyManagement). */
 export type SnykDependencyPin = "override" | "managed";
 
 export interface SnykDependencyPackage {
@@ -14,6 +15,7 @@ export interface SnykDependencyPackage {
   name: string;
   version: string | null;
   pin?: SnykDependencyPin;
+  /** The override could go: every parent's own range already resolves to an allowed version. */
   removable?: boolean;
 }
 
@@ -50,7 +52,9 @@ export interface SnykFinding {
   dependency: string;
   installedVersion: string;
   fixedVersion: string | null;
+  /** All Snyk `fixedIn` versions. */
   fixedIn: string[];
+  /** Snyk exploit maturity, e.g. `Mature`, `Proof of Concept`; null when absent. */
   exploit: string | null;
   cvssScore: number | null;
   dependencyType?: "direct" | "transitive" | "unknown";
@@ -73,13 +77,17 @@ export interface SnykScanResult {
   findings: SnykFinding[];
   partial?: boolean;
   failedProjects?: number;
+  /** Manifests Snyk could not resolve, when it named them; only on partial scans. */
   failedTargets?: string[];
+  /** Snyk's reason per failed target, when it printed one; only for targets in `failedTargets`. */
   failureReasons?: Record<string, string>;
 }
 
+/** What the Dashboard shows of a scan: kept beside it in the cache, so the Dashboard reads a few bytes, not the scan. */
 export type SnykScanSummary = Pick<SnykScanResult, "sha" | "scannedAt" | "counts"> &
   Partial<Pick<SnykScanResult, "partial" | "failedProjects">>;
 
+/** A scan's summary. */
 export const summarizeSnykScan = (scan: SnykScanResult): SnykScanSummary => ({
   sha: scan.sha,
   scannedAt: scan.scannedAt,
@@ -88,6 +96,7 @@ export const summarizeSnykScan = (scan: SnykScanResult): SnykScanSummary => ({
   ...(scan.failedProjects === undefined ? {} : { failedProjects: scan.failedProjects }),
 });
 
+/** Whether a value is a scan's summary as `summarizeSnykScan` makes it. */
 export function isSnykScanSummary(value: unknown): value is SnykScanSummary {
   if (!value || typeof value !== "object") return false;
   const summary = value as Record<string, unknown>;
@@ -108,6 +117,10 @@ export type SnykCacheLimit = ProviderCacheLimit;
 export interface SnykScanOptions {
   repoPath: string;
   sha: string;
+  /**
+   * Its token, asked for only when Snyk runs (a cached scan needs none): it throws why there is none. Snyk's own
+   * SNYK_TOKEN without.
+   */
   token?: () => Promise<string>;
   signal?: AbortSignal;
   force?: boolean;

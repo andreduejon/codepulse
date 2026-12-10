@@ -6,6 +6,7 @@ import { itemOffsets, scrollDeltaFor, visibleRange } from "../../core/scroll-win
 const OVERSCAN = 20;
 
 export function useScrollWindow(opts: {
+  /** Variable per-item heights; return null (or omit) to use O(1) uniform 1-row math with `count`. */
   heights?: Accessor<readonly number[] | null>;
   count?: Accessor<number>;
   screenHeight: Accessor<number>;

@@ -8,18 +8,26 @@ import Badge from "./badge";
 import { BADGE_PADDING } from "./detail-types";
 import { useBadgeTip } from "./hover-tip";
 
+/**
+ * Branch and Tags sections of the Info tab: every ref badge in the commit's lane colour, with upstream tracking. As in
+ * the graph, a long name is cut, whole in a tooltip.
+ */
 export function DetailRefs(
   props: Readonly<{
     commit: Commit;
     row: GraphRow;
+    /** Usable panel width; badges clip to it. */
     panelWidth: number;
     getTagForHash: (hash: string) => string | null;
   }>,
 ) {
   const { state } = useAppState();
   const t = useT();
+  /** A cut badge's whole name, in a tooltip. */
   const hoverBadges = useBadgeTip();
+  /** A badge's longest name: the graph's, or less when the panel is narrower. */
   const nameMax = () => Math.min(BADGE_NAME_MAX, props.panelWidth - BADGE_PADDING);
+  /** A ref badge in the commit's lane color, cut at nameMax; a cut one shows its whole name under the mouse. */
   const RefBadge = (badgeProps: { name: string; dimmed?: boolean }) => (
     <Badge
       name={badgeProps.name}
@@ -33,6 +41,7 @@ export function DetailRefs(
       }
     />
   );
+  /** Locals first, remotes after. */
   const sortedBranchRefs = () => [
     ...branchRefs().filter(r => r.type !== "remote"),
     ...branchRefs().filter(r => r.type === "remote"),
@@ -54,6 +63,10 @@ export function DetailRefs(
     return remote?.name ?? null;
   };
 
+  /**
+   * Look up upstream tracking info for a local branch name.
+   * Returns null when the branch has no upstream configured.
+   */
   const branchTracking = (name: string) => {
     const b = state.branches().find(br => !br.isRemote && br.name === name);
     if (!b?.upstream) return null;

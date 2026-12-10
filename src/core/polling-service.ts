@@ -1,3 +1,7 @@
+/**
+ * Shared primitives for polling provider services (GitHub, Jenkins, OpenShift, Sonar):
+ * cache hydration, auth-freeze tracking, branch extraction, window refresh, and epoch-guarded token requests.
+ */
 import type { GraphRow } from "./git/types";
 import type { ProviderFailure } from "./provider-failure";
 import type { ProviderView } from "./provider-model";
@@ -22,6 +26,7 @@ export interface LogCachePort<Entry extends { sha: string }> extends ShaCachePor
   writeLog: (repoPath: string, sha: string, key: string, log: string) => Promise<void>;
 }
 
+/** Branch names in the loaded graph (local, and remote without the remote's name). */
 export function graphBranches(rows: readonly GraphRow[]): Set<string> {
   const names = new Set<string>();
   for (const row of rows) {
@@ -33,12 +38,14 @@ export function graphBranches(rows: readonly GraphRow[]): Set<string> {
   return names;
 }
 
+/** Tracks an auth freeze (401 stops automatic polls until an explicit Reload retries the token). */
 export function createAuthFreeze(token: TokenPort, config: () => TokenSettings) {
   let frozen = false;
   let error: string | null = null;
   return {
     isFrozen: () => frozen,
     error: () => error,
+    /** Returns false when frozen and not an explicit retry; lifts the freeze and retries token commands on retry. */
     beginFetch(retry?: boolean): boolean {
       if (frozen && !retry) return false;
       if (retry) {
@@ -64,6 +71,7 @@ export function createAuthFreeze(token: TokenPort, config: () => TokenSettings) 
   };
 }
 
+/** Read target SHAs (and optionally all cached SHAs via peekAll) from disk while the epoch stays current. */
 export async function readCachedEntries<Entry extends { sha: string }>(opts: {
   cache: Pick<ShaCachePort<Entry>, "read" | "peekAll">;
   repoPath: string;
@@ -79,6 +87,7 @@ export async function readCachedEntries<Entry extends { sha: string }>(opts: {
   return opts.isCurrent() ? { read, peeked } : null;
 }
 
+/** Reload the graph's fetch window and restart auto-refresh when the provider's own view is active. */
 export async function refreshProviderWindow(
   app: ProviderAppPort,
   lifecycle: ProviderLifecycle,
@@ -91,6 +100,7 @@ export async function refreshProviderWindow(
   if (app.view() === view) lifecycle.startAutoRefresh();
 }
 
+/** Epoch-guarded token acquisition + refusingToken(lifecycle.runRequest(...)) wrapper for on-demand reads. */
 export async function runTokenRequest<T>(opts: {
   app: ProviderAppPort;
   lifecycle: ProviderLifecycle;

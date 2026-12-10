@@ -26,6 +26,7 @@ interface PackageEntry {
   prod: boolean;
 }
 
+/** The package list ignores the filter, so typing reuses it; keyed by the (immutable) scanned project. */
 const packageCache = new WeakMap<
   SnykDependencyProjectResult,
   Map<DependencyScopeFilter, { packages: Map<string, PackageEntry> }>
@@ -75,6 +76,7 @@ function collectPackages(project: SnykDependencyProjectResult, scope: Dependency
 const byNameAndVersion = (a: PackageEntry, b: PackageEntry) =>
   a.pkg.name.localeCompare(b.pkg.name) || compareVersions(a.pkg.version ?? "", b.pkg.version ?? "");
 
+/** Flat package list per project for agent tools; respects the filter and scope like the views. */
 export function dependencyPackageList(
   projects: readonly SnykDependencyProjectResult[],
   query: string,
@@ -106,6 +108,7 @@ export function dependencyPackageList(
   });
 }
 
+/** The package's own findings for the JSON list: worst severity and IDs; details live in Copy scan as JSON. */
 function vulnerabilityFields(found: DependencyVulnerability | undefined) {
   return { severity: found?.severity ?? null, vulnerabilities: found?.ids ?? [] };
 }

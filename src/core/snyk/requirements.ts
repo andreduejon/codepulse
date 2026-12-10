@@ -1,7 +1,17 @@
+/**
+ * What Snyk needs on this machine for this repository, from its tracked paths, found the way scans find the projects
+ * (adapters/snyk/projects.ts): nothing under `node_modules` or `.git`, an npm project is a folder with `package.json`
+ * and one of the lockfiles below, and every `pom.xml` is a Maven project. Gradle and Go projects are what Snyk's
+ * `--all-projects` finds: every build file and `go.mod`.
+ * Snyk reads npm, pnpm and Yarn lockfiles itself. It runs Maven and Gradle (with Java) and Go to resolve theirs, and
+ * codepulse runs Bun to read `bun.lock`. The override hints ask the registry through pnpm or npm: either is enough.
+ */
 import type { Requirement, ToolCheck } from "../requirements";
 
+/** A tool Snyk (or codepulse for it) runs. */
 export type SnykTool = "snyk" | "java" | "maven" | "gradle" | "bun" | "go" | "pnpm" | "npm";
 
+/** The lockfiles that make a folder with `package.json` a project, npm's first: Snyk scans it over the others. */
 export const NPM_LOCKFILES = [
   ["package-lock.json", "npm"],
   ["npm-shrinkwrap.json", "npm"],
@@ -13,11 +23,15 @@ export const NPM_LOCKFILES = [
 const GRADLE_BUILDS = ["build.gradle", "build.gradle.kts"];
 
 const base = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+/** A path's folder, `.` at the top, as `posix.dirname` gives it. */
 const folder = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ".");
 const inFolder = (directory: string, name: string) => (directory === "." ? name : `${directory}/${name}`);
 
+/** The repository's projects as scans find them, by kind: each one's manifest or build file. */
 export interface SnykProjectFiles {
+  /** Every tracked path scans look at, with forward slashes. */
   tracked: ReadonlySet<string>;
+  /** Each npm project's lockfiles, in the order of `NPM_LOCKFILES`: the first is the one scans read. */
   npm: { directory: string; lockfiles: string[] }[];
   maven: string[];
   gradle: string[];
@@ -42,6 +56,10 @@ export function snykProjectFiles(paths: readonly string[]): SnykProjectFiles {
   return { tracked, npm, maven: named(["pom.xml"]), gradle: named(GRADLE_BUILDS), go: named(["go.mod"]) };
 }
 
+/**
+ * Whether `wrapper` (`mvnw`, `gradlew.bat`) is tracked beside each of `buildFiles` or in a folder above it, where Maven
+ * and Gradle look for it. With no build files, there is nothing it needs to cover.
+ */
 export function wrapperCovers(tracked: ReadonlySet<string>, buildFiles: readonly string[], wrapper: string): boolean {
   return buildFiles.every(file => {
     for (let current = folder(file); ; current = folder(current)) {
@@ -51,12 +69,17 @@ export function wrapperCovers(tracked: ReadonlySet<string>, buildFiles: readonly
   });
 }
 
+/**
+ * What Snyk needs for this repository, in one order: its CLI, then each tool its projects need, each checked by
+ * `check`, or looked up by `locate` without running it.
+ */
 export function snykRequirements(
   paths: readonly string[],
   check: (tool: SnykTool) => Promise<ToolCheck>,
   locate?: (tool: SnykTool) => Promise<ToolCheck>,
 ): Requirement[] {
   const projects = snykProjectFiles(paths);
+  /** Which of `order` these files are, in that order. */
   const names = (files: readonly string[], order: readonly string[]) =>
     order.filter(name => files.some(file => base(file) === name));
   const maven = names(projects.maven, ["pom.xml"]);
@@ -139,6 +162,7 @@ export function snykRequirements(
     }));
 }
 
+/** How each tool prints its version, and the name the row shows before it. */
 const VERSIONS: Record<SnykTool, { name: string; pattern: RegExp }> = {
   snyk: { name: "snyk", pattern: /(\d+\.\d+[\w.]*)/ },
   java: { name: "java", pattern: /version "([^"]+)"/ },
@@ -150,6 +174,7 @@ const VERSIONS: Record<SnykTool, { name: string; pattern: RegExp }> = {
   pnpm: { name: "pnpm", pattern: /(\d+\.\d+[\w.]*)/ },
 };
 
+/** A tool's version as the row shows it (`maven 3.9.9`), from what its version command printed; its name alone without. */
 export function snykToolVersion(tool: SnykTool, output: string): string {
   const { name, pattern } = VERSIONS[tool];
   const version = pattern.exec(output)?.[1];

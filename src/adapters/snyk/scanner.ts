@@ -47,6 +47,7 @@ export interface SnykScannerDependencies {
   runCommand?: SnykCommandRunner;
   which?: (command: string) => string | null;
   cacheRoot?: string;
+  /** The registry that holds the cache's database: the process's unless a host gives its own. */
   registry?: ProviderCacheRegistry;
   now?: () => Date;
   /** The local Maven repository; otherwise found the way Maven finds it (see `mavenLocalRepository`). */
@@ -140,6 +141,7 @@ function outputError(stdout: string, stderr: string | undefined): string {
   return "";
 }
 
+/** Whether Snyk's output says it refused the token: its 401, or its words for it (SNYK-0005 asks for `snyk auth`). */
 export const isSnykAuthFailure = (output: string): boolean =>
   /authentication failed|requires an authenticated account|\bSNYK-0005\b|"code"\s*:\s*401\b|\b401 unauthori[sz]ed/i.test(
     output,
@@ -451,15 +453,24 @@ function findingsWithoutUnavailableBun(
 
 export interface SnykProjectFailures {
   count: number;
+  /** Repository-relative manifests Snyk named; may be fewer than `count`. */
   targets: string[];
+  /** Snyk's reason per named manifest, when it printed one. */
   reasons: Record<string, string>;
 }
 
 const NO_PROJECT_FAILURES: SnykProjectFailures = { count: 0, targets: [], reasons: {} };
 
+/** Lines that end a failed project's reason block. */
 const REASON_END = /^(?:✗|✔|-{3,}|Testing |Tested )|potential projects? failed to get dependencies/;
+/** Reason lines kept per project; the rest is build output. */
 const MAX_REASON_LINES = 6;
 
+/**
+ * Projects Snyk found but could not resolve (`✗ 1/6 potential projects failed to get dependencies.`, each preceded by
+ * `<absolute manifest path>:` and followed by its reason). Snyk prints them only on stderr, and `--json` leaves them
+ * out entirely.
+ */
 export function parseSnykProjectFailures(stderr: string, roots: readonly string[]): SnykProjectFailures {
   const summary =
     /(\d+)\/\d+ potential projects? failed to get dependencies|Failed to get dependencies for all (\d+) potential projects?/.exec(
@@ -569,6 +580,10 @@ async function scanDependencyProjects(
   return { projects: results, failures };
 }
 
+/**
+ * Marks what each project's overrides force (asking the registry only when a project has overridden packages) and
+ * what Maven's `<dependencyManagement>` pins (reading the local Maven repository only when something is pinned).
+ */
 async function markOverrides(
   projects: readonly SnykDependencyProjectResult[],
   commandOptions: Parameters<SnykCommandRunner>[1],
@@ -616,6 +631,10 @@ async function markOverrides(
 
 const MANIFEST_PACKAGE_MANAGERS = new Set(["npm", "yarn", "pnpm", "bun"]);
 
+/**
+ * Snyk can flag runtime packages as dev when dev tools also use them (seen in pnpm graphs). Direct dependencies
+ * take their scope from the `package.json` beside the graph instead; without a readable manifest Snyk's flags stay.
+ */
 export async function applyManifestScopes(graph: SnykDependencyGraph, worktreePath: string): Promise<void> {
   if (!MANIFEST_PACKAGE_MANAGERS.has(graph.packageManager)) return;
   let manifest: Record<string, unknown>;
@@ -683,6 +702,7 @@ export async function scanSnykWorkingTree(
   return { ...result, sha: UNCOMMITTED_HASH };
 }
 
+/** A commit's files scanned, in a worktree of their own that goes again after: the result, not cached. */
 async function scanCommitFiles(
   options: Pick<SnykScanOptions, "repoPath" | "token" | "signal">,
   sha: string,

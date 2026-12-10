@@ -1,3 +1,8 @@
+/**
+ * The Issues tab's tree, its filter and its JSON: the open issues of each of the commit's analyses, grouped by severity
+ * (worst first), by software quality, or by file, each issue opening to where it is and what it is. Sonar keeps
+ * issues only for a branch's newest analysis: an older one says so.
+ */
 import { latestAnalyses } from "../../../core/sonar/commit-data";
 import {
   SONAR_SEVERITIES,
@@ -13,6 +18,7 @@ import type { TreeNode } from "./tree";
 export type IssuesGroupBy = "severity" | "quality" | "file";
 export const ISSUES_GROUP_BY: readonly IssuesGroupBy[] = ["severity", "quality", "file"];
 
+/** What the tab knows of an analysis's issues. */
 export type IssuesState =
   | { kind: "loading" }
   | { kind: "issues"; issues: SonarIssues }
@@ -22,6 +28,11 @@ export type IssuesState =
 
 export type IssueLine =
   | { kind: "project"; analysis: SonarAnalysis; shown: number; total: number | null }
+  /**
+   * A group without issues (`count` 0, and none Sonar has beyond those read) is muted, and no cursor stop. `of`:
+   * Sonar's count of a severity not read in full. `tail`: a file's folder, when names collide. `analysis` and `filter`:
+   * whose issues it groups, and which (`o` opens them on the server).
+   */
   | {
       kind: "group";
       label: string;
@@ -32,7 +43,9 @@ export type IssueLine =
       analysis: SonarAnalysis;
       filter: SonarIssueFilter;
     }
+  /** `mark`: its severity's triangle on the right, where the group doesn't say the severity. */
   | { kind: "issue"; issue: SonarIssue; mark: boolean }
+  /** One fact of an issue. `copy`: what Enter copies (a place's whole path and line). `wrap`: drawn whole, wrapped. */
   | { kind: "field"; text: string; copy: string; wrap?: boolean }
   | { kind: "note"; text: string; tone: "muted" | "error" };
 
@@ -43,6 +56,7 @@ const QUALITY_NAMES: Record<SonarIssue["quality"], string> = {
   maintainability: "Maintainability",
 };
 
+/** Where an issue is: `src/app.ts:12`. */
 export const issuePlace = (issue: SonarIssue) => (issue.line === null ? issue.file : `${issue.file}:${issue.line}`);
 
 /** A path as a row shows it: its file first (what a cut must keep), its folder after it. */
@@ -51,6 +65,7 @@ export function splitPath(path: string): { name: string; folder: string } {
   return at < 0 ? { name: path, folder: "" } : { name: path.slice(at + 1), folder: path.slice(0, at) };
 }
 
+/** The issues whose message, file, rule, severity or quality holds the query (any case). */
 export function filterIssues(issues: readonly SonarIssue[], query: string): SonarIssue[] {
   const term = query.trim().toLowerCase();
   if (!term) return [...issues];
@@ -61,6 +76,11 @@ export function filterIssues(issues: readonly SonarIssue[], query: string): Sona
   );
 }
 
+/**
+ * An issue and what it opens to, one fact a leaf: its whole message, where it is (its line, under a file's group), its
+ * folder, its rule, its quality (unless its group is one) and when it was created. What the row or its group says
+ * (the severity, the file) isn't repeated.
+ */
 function issueNode(
   prefix: string,
   issue: SonarIssue,
@@ -95,6 +115,7 @@ function issueNode(
   };
 }
 
+/** An analysis's issues in groups: each severity (an empty one too, as a leaf), each quality, or each file. */
 function groups(
   analysis: SonarAnalysis,
   issues: readonly SonarIssue[],
@@ -161,12 +182,17 @@ function groups(
     });
 }
 
+/**
+ * The tab's tree: one analysis's groups at the top; with several (projects, branches), each analysis's node holds its
+ * own. An analysis without its issues says why.
+ */
 export function issuesTree(
   data: SonarCommitData | null,
   states: ReadonlyMap<string, IssuesState>,
   groupBy: IssuesGroupBy,
   query: string,
   age: (date: string) => string,
+  /** What an analysis says while its issues are read, and when they aren't known yet and nothing reads them. */
   notes: { busy: string; unknown: string },
 ): TreeNode<IssueLine>[] {
   const latest = latestAnalyses(data?.analyses ?? []);
@@ -203,6 +229,7 @@ export function issuesTree(
   });
 }
 
+/** The commit's analyses and the issues the filter keeps, as JSON, for a reader or an LLM. */
 export function issuesJson(
   sha: string,
   data: SonarCommitData | null,

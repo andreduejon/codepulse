@@ -1,3 +1,5 @@
+/** Snyk as a provider module: it scans branch tips on its own, so it has nothing to fetch again on Reload. */
+
 import { snykProvider } from "../../../core/snyk/definition";
 import { snykRequirements } from "../../../core/snyk/requirements";
 import { isStaleSnykScan } from "../../../core/snyk/stale-scans";
@@ -15,6 +17,7 @@ import { useSnyk } from "./use-snyk";
 
 const DEPENDENCIES_TAB = "snyk-deps";
 
+/** What a scan left out, or which projects it couldn't read: under the tab that shows them. */
 export function snykTabNotice(scan: SnykScanResult | null, tab: string): TabNotice | null {
   if (!scan) return null;
   const notice =

@@ -1,3 +1,4 @@
+/** What codepulse asks Git for (log arguments and formats) and how it reads the answers: commits, refs, branches, tags, stashes, numstat, fast-forward results. */
 import { DEFAULT_MAX_COUNT } from "../settings/config";
 import type { Branch, Commit, FileChange, RefInfo, TagInfo } from "./types";
 
@@ -51,6 +52,7 @@ export function parseRefs(refString: string, remoteNames: ReadonlySet<string> = 
   });
 }
 
+/** @internal Exported for testing. Parse a single git log output line into a Commit. */
 export function parseCommitLine(line: string, remoteNames: ReadonlySet<string> = new Set()): Commit | null {
   const parts = line.split(RS);
   if (parts.length < 11) return null;
@@ -94,6 +96,10 @@ export function parseCommitLine(line: string, remoteNames: ReadonlySet<string> =
  */
 export const ALL_BRANCH_REVISIONS = ["--branches", "--remotes", "--tags", "--ignore-missing", "HEAD"];
 
+/**
+ * @internal Exported for testing. Build the git-log argument array from options.
+ * Pure function — no I/O.
+ */
 export function buildCommitLogArgs(options: {
   maxCount?: number;
   skip?: number;
@@ -124,12 +130,21 @@ export function buildCommitLogArgs(options: {
   return args;
 }
 
+/**
+ * The checked-out branch from the branch list, as `git rev-parse --abbrev-ref HEAD` names it: `HEAD` when detached or
+ * mid-rebase (Git lists "(HEAD detached at …)" or "(no branch, rebasing …)" as current), "" before the first commit.
+ * A branch name may start with "(" but holds no space, so only Git's own rows match.
+ */
 export function currentBranchOf(branches: readonly Branch[]): string {
   const current = branches.find(branch => branch.isCurrent && !branch.isRemote);
   if (!current) return "";
   return current.name.startsWith("(") && current.name.includes(" ") ? "HEAD" : current.name;
 }
 
+/**
+ * @internal Exported for testing. Parse git upstream track string into ahead/behind counts.
+ * Input examples: "ahead 3", "behind 2", "ahead 3, behind 2", "" (no tracking).
+ */
 export function parseTrackInfo(track: string): {
   ahead?: number;
   behind?: number;
@@ -143,6 +158,13 @@ export function parseTrackInfo(track: string): {
   return result;
 }
 
+/**
+ * Fetch details for all tags in the repository.
+ * Uses `git for-each-ref refs/tags/` to distinguish annotated from lightweight tags
+ * and to retrieve tagger/message info for annotated tags.
+ *
+ * @internal parseTagLine is exported for testing.
+ */
 export function parseTagLine(line: string): TagInfo | null {
   const parts = line.split(RS);
   if (parts.length < 5) return null;
@@ -165,8 +187,16 @@ export function parseTagLine(line: string): TagInfo | null {
   return { name, type: "lightweight" };
 }
 
+/** Format string for `git stash list`: hash, short hash, first parent, subject, author info, dates. */
 export const STASH_FORMAT = `%H${RS}%h${RS}%P${RS}%gd${RS}%s${RS}%an${RS}%ae${RS}%aI${RS}%cn${RS}%ce${RS}%cI`;
 
+/**
+ * @internal Exported for testing. Parse a single stash list line into a Commit
+ * with a synthetic "stash" ref. Returns null for malformed lines.
+ *
+ * Format fields: hash, shortHash, parents, stashRef (e.g. "stash@{0}"), subject,
+ * author, authorEmail, authorDate, committer, committerEmail, commitDate.
+ */
 export function parseStashEntry(line: string): Commit | null {
   const parts = line.split(RS);
   if (parts.length < 11) return null;
@@ -214,9 +244,13 @@ export function parseStashEntry(line: string): Commit | null {
   };
 }
 
+/** Why a branch behind its remote branch stayed where it was. */
 export type FastForwardSkip =
+  /** It's checked out, and the working tree has changes to tracked files. */
   | { branch: string; reason: "local-changes" }
+  /** It has commits its remote branch doesn't have. */
   | { branch: string; reason: "diverged" }
+  /** Another worktree has it checked out: moving it would leave that worktree's files behind. */
   | { branch: string; reason: "other-worktree" }
   /** It's checked out, and the commits bring files that are untracked here: Git won't overwrite them. */
   | { branch: string; reason: "untracked"; files: string[] }
@@ -228,6 +262,16 @@ export interface FastForwardResult {
   skipped: FastForwardSkip[];
 }
 
+/**
+ * Resolve git's compact rename format to the destination path.
+ * Handles patterns like:
+ *   `dir/{old.txt => new.txt}`        → `dir/new.txt`
+ *   `{src/old => dst/new}/file.txt`   → `dst/new/file.txt`
+ *   `{old.txt => new.txt}`            → `new.txt`
+ *   `plain/path.txt`                  → `plain/path.txt` (no-op)
+ *
+ * @internal Exported for testing.
+ */
 export function resolveRenamePath(rawPath: string): string {
   const braceOpen = rawPath.indexOf("{");
   if (braceOpen === -1) return rawPath;
@@ -245,6 +289,14 @@ export function resolveRenamePath(rawPath: string): string {
   return result.replace(/\/\//g, "/").replace(/^\/|\/$/g, "");
 }
 
+/**
+ * Parse `git diff --numstat` output (no raw lines — just numstat).
+ * Format per line: `<additions>\t<deletions>\t<path>`
+ *
+ * Renames appear in compact `{old => new}` format; resolved to the destination path.
+ *
+ * @internal Exported for testing.
+ */
 export function parseNumstatOutput(stdout: string): FileChange[] {
   const files: FileChange[] = [];
   for (const line of stdout.split("\n")) {

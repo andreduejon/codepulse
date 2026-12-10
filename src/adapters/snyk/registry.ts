@@ -14,6 +14,7 @@ const MAX_CACHED_ENTRIES = 20_000;
 const COMMAND_TIMEOUT_MS = 20_000;
 const MAX_PARALLEL_COMMANDS = 4;
 
+/** Registry answers shared by all repositories, in the provider cache database next to scan snapshots. */
 export class RegistryCache {
   private db: Database | null;
 
@@ -74,6 +75,7 @@ const ranges = (value: unknown): Record<string, string> =>
 export function createRegistryLookup(options: {
   runCommand: SnykCommandRunner;
   cwd: string;
+  /** Repositories can point at different registries, so cached answers stay per repository (its cache hash). */
   scope: string;
   signal?: AbortSignal;
   which: (command: string) => string | null;
@@ -89,6 +91,10 @@ export function createRegistryLookup(options: {
     return null;
   }
   let chosen: Promise<string | null> | undefined;
+  /**
+   * The first of pnpm and npm that runs (its `--version` ends well), as Menu → Providers counts them: a pnpm that is on
+   * PATH but broken leaves the lookups to npm. Asked once.
+   */
   const tool = () =>
     (chosen ??= (async () => {
       for (const name of candidates) {

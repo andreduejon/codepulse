@@ -14,6 +14,10 @@ import { cellWidth } from "../utils/terminal-text";
 import { BadgeTooltip, type TipBadge, type TitledBadge, TitledBadgeTooltip } from "./badge-tooltip";
 import { anchorOf, type MarkedPart, newTooltipClock, TextTooltip, type TooltipAnchor } from "./tooltip";
 
+/**
+ * What a hovered thing explains: a line of text (wrapped), badges in their colors, or badges and what they stand for;
+ * `hint`, muted below, what a click on it opens (`click to open the Info tab`).
+ */
 export type { MarkedPart } from "./tooltip";
 export type HoverTipContent = (
   | { text: string; marked?: MarkedPart }
@@ -21,20 +25,30 @@ export type HoverTipContent = (
   | { titled: readonly TitledBadge[] }
 ) & {
   hint?: string;
+  /** The column it ends by (a card's right edge, so it stays on the card): the screen's edge without. */
   end?: number;
 };
 
 interface HoverTip {
   anchor: TooltipAnchor;
   content: HoverTipContent;
+  /** What it explains: when that goes (its row scrolled away, a chip folded into `+N`), the tooltip goes too. */
   target: Renderable;
+  /** Undoes what came with it (the merge preview of a pull request's chip) as it closes, however it closes. */
   onClose?: () => void;
 }
 
 const HoverTipContext = createContext<(tip: HoverTip | null) => void>();
 
+/**
+ * One tooltip for everything below it that explains itself under the mouse (a date, a count, a cut name): a row
+ * carries no tooltip of its own, only a handler, so a graph of thousands of rows costs none. A dialog opening or
+ * closing (`layer` changing) closes it: what was under the mouse is covered, or back. So do a key, and what it explains going:
+ * OpenTUI tells nothing that is gone the mouse left it. A dialog's own rows use it too.
+ */
 export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; children: JSX.Element }>) {
   const [tip, setShown] = createSignal<HoverTip | null>(null);
+  /** One for its three tooltips: moving from one kind to another (a date, then badges) opens the next at once. */
   const clock = newTooltipClock();
   /** The open one, outside the signal: closing it must not wait for, or be undone by, a reactive flush. */
   let open: HoverTip | null = null;
@@ -51,6 +65,7 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
     setShown(next);
   };
   onCleanup(() => setTip(null));
+  /** A resize moves what the tooltip points at: it closes, as on a key. */
   const close = () => setTip(null);
   // A key moves what was under the mouse (the cursor, the rows), or opens something over it: the tooltip ends. The
   // next thing the mouse comes onto opens one again.
@@ -113,6 +128,13 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
   );
 }
 
+/**
+ * A hover handler for the nearest `HoverTipHost`: `hover(event.target, content)` in `onMouseOver` (content null:
+ * nothing to explain there now), `hover(null)` in `onMouseOut`. `onClose` undoes what came with the tooltip (a merge
+ * preview) when it closes, whatever closes it. Plain handlers, not a spread of them: a spread on an element is a
+ * computation of its own, and every graph row would carry it. What it explains going (a row scrolled away) takes the
+ * tooltip along. Without a host it does nothing.
+ */
 export function useHoverTip(): (
   target: Renderable | null,
   content?: HoverTipContent | null,
@@ -133,6 +155,10 @@ export function useHoverTip(): (
   };
 }
 
+/**
+ * A text's whole content in the tooltip while it is cut, wider than its renderable: `over` as the mouse comes onto it,
+ * with that content (nothing when it fits), `out` as the mouse leaves.
+ */
 export function useCutTip(): { over: (target: Renderable | null, text: string) => void; out: () => void } {
   const hoverTip = useHoverTip();
   return {
@@ -141,6 +167,10 @@ export function useCutTip(): { over: (target: Renderable | null, text: string) =
   };
 }
 
+/**
+ * The badges a hovered badge stands for (a `+N`'s hidden ones, or a cut badge itself, whole), in the app's tooltip:
+ * `hover(badges)` is a badge's `onHover`; `room` sets how wide a line of them may be (60 columns by default).
+ */
 export function useBadgeTip(): (
   badges: () => readonly TipBadge[],
   room?: () => number,
@@ -167,6 +197,7 @@ export function useBadgeTip(): (
   };
 }
 
+/** What a click on a badge does, alone in the app's tooltip (`click to switch to shop-web`); null says nothing. */
 export function useHintTip(): (
   hint: () => string | null,
   end?: () => number | undefined,

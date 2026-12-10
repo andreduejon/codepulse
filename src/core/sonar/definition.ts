@@ -1,3 +1,4 @@
+/** Sonar as core knows it: its names, its second detail tab and its settings. */
 import type { ProviderDefinition } from "../provider-set";
 import {
   DEFAULT_PROVIDER_CACHE_LIMIT,

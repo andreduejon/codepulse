@@ -1,3 +1,5 @@
+/** Sonar as a provider module. */
+
 import { sonarProvider } from "../../../core/sonar/definition";
 import { sonarEvents } from "../../../core/sonar/events";
 import { SONAR_ISSUES_TAB } from "../../../core/sonar/id";

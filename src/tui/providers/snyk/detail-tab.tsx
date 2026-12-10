@@ -48,6 +48,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
     new Set(SEVERITIES.map(severity => `severity:${severity}`)),
   );
   const [expandedFindings, setExpandedFindings] = createSignal<Set<string>>(new Set());
+  /** Dependency groups and packages start open (CVEs closed); track the ones closed. */
   const [collapsedGroups, setCollapsedGroups] = createSignal<Set<string>>(new Set());
   const isSectionExpanded = (section: Section) =>
     section.change
@@ -66,10 +67,15 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
   let resettingFilter = false;
   const rowsUi = useSnykRows(props, () => activateCurrentItem());
 
+  /**
+   * Against an earlier scan, when there is one: findings added (NEW, and marked `new`) and fixed (FIXED). Null when
+   * a partial scan does not say which projects failed, so nothing can be told apart.
+   */
   const diff = createMemo(() =>
     props.scan && props.baseline ? compareSnykScans(props.scan, props.baseline.scan) : null,
   );
   const addedKeys = createMemo(() => new Set([...(diff()?.added ?? [])].map(diffKey)));
+  /** `new` and `fixed` in the filter show only that tree, like `pinned` in Dependencies. */
   const diffWord = () => {
     const word = filter.query().trim().toLowerCase();
     return diff() && (word === "new" || word === "fixed") ? word : null;
@@ -80,10 +86,12 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
     if (word) return [];
     return filterSnykFindings(findings, filter.query());
   });
+  /** The findings of NEW or FIXED the filter keeps: all of them for their own word, none for the other's. */
   const shownChanges = (change: "new" | "fixed", findings: readonly SnykFinding[]): readonly SnykFinding[] => {
     const word = diffWord();
     return word === change ? findings : word ? [] : filterSnykFindings(findings, filter.query());
   };
+  /** NEW repeats the added findings (they stay under their severity too); FIXED lists the earlier scan's gone ones. */
   const changeSection = (change: "new" | "fixed", findings: readonly SnykFinding[]): Section | null => {
     const baseline = props.baseline;
     // Shown at 0 when nothing changed: the heading still says what was compared.
@@ -106,6 +114,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
     ),
   );
   const entries = createMemo(() => groupSnykVulnerabilities(filteredFindings()));
+  /** Shown of all: with `new` or `fixed`, that tree's findings, like its heading; else this scan's. */
   const filterCount = () => {
     const word = diffWord();
     const section = word ? changeSections().find(candidate => candidate.change === word) : undefined;
@@ -119,6 +128,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
   });
   const originalTotal = createMemo(() => SEVERITIES.reduce((sum, severity) => sum + originalCounts()[severity], 0));
   const uniqueTotal = createMemo(() => entries().length);
+  /** Copy, Group by and the filter, when there are findings to show: this scan's, or the ones it fixed. */
   const hasControls = () => originalTotal() > 0 || (diff()?.fixed.length ?? 0) > 0;
   // Unfiltered groups fix the list and its order, so filtering only changes counts (like severities).
   const originalGroups = createMemo(() => groupSnykFixes(groupSnykVulnerabilities(props.scan?.findings ?? [])));
@@ -194,11 +204,13 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
       props.contentWidth ??
         Math.max(Math.floor(dimensions().width * DETAIL_PANEL_WIDTH_FRACTION), MIN_PANEL_WIDTH) - PANEL_PADDING_X,
     );
+  /** Dependency view nests CVEs one level deeper (under package rows). */
   const nesting = () => (groupBy() === "dependency" ? 3 : 0);
   const findingLabelWidth = () => Math.max(1, panelUsableWidth() - FINDING_PREFIX_WIDTH - ROW_TAIL_WIDTH - nesting());
   const sectionLabelWidth = (section: Section) =>
     Math.max(1, panelUsableWidth() - 2 - String(section.entries.length).length - 1);
   const metadataWidth = () => Math.max(10, panelUsableWidth() - METADATA_PREFIX_WIDTH - nesting());
+  /** A package row: its branch and marker (5 columns), then the name, a gap and its count. */
   const packageLabelWidth = (pkg: PackageRow) =>
     Math.max(1, panelUsableWidth() - 5 - 1 - String(pkg.entries.length).length);
   const cursorItem = () => (props.detailFocused() ? flatItems()[props.detailCursorIndex()] : undefined);
@@ -224,6 +236,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
   // `tree` comes after Enter's handler below; rows only call this once they render.
   const rowRef = (item: FlatItem) => (element: Renderable) => tree.ref(itemKey(item))(element);
 
+  /** Parsed scan as both views see it (findings limited by the filter); graphs stay out — they are large. */
   const scanJson = () => {
     const scan = props.scan;
     if (!scan) return "";
@@ -269,6 +282,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
       change(next);
       return next;
     });
+  /** Closing a node closes everything below it, so reopening starts from closed children. */
   const closeEntries = (closed: SnykVulnerabilityEntry[]) =>
     update(setExpandedFindings, next => {
       for (const entry of closed) next.delete(entry.key);

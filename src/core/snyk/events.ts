@@ -1,9 +1,11 @@
+/** Snyk's Dashboard events: what it stored for an app, as the Dashboard shows it. */
 import { type DashboardEvent, fact, timeOf } from "../dashboard/events";
 import type { StatusCategory } from "../status";
 import { SNYK_ID } from "./id";
 import { snykStaleAt } from "./stale-scans";
 import type { SnykScanSummary } from "./types";
 
+/** Each stored scan as an event; with `staleAfterDays`, each says when it goes stale. */
 export function snykEvents(app: string, scans: readonly SnykScanSummary[], staleAfterDays?: number): DashboardEvent[] {
   return scans.flatMap(scan => {
     const time = timeOf(scan.scannedAt);

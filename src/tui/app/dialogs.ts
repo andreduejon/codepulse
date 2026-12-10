@@ -1,3 +1,8 @@
+/**
+ * The dialog host: which dialog is open and what it shows (a file's diff, a job's log, a provider's own), opening
+ * them, and where closing one goes back to. In the compact layout the details are a dialog too: a dialog opened from
+ * them returns to them, and resizing across the side panel's width moves the details between dialog and panel.
+ */
 import { type Accessor, createEffect, createSignal, type JSX, on, untrack } from "solid-js";
 import type { DiffTarget } from "../../core/git/types";
 import type { AppState } from "../context/state";
@@ -10,8 +15,11 @@ export type LayoutMode = "too-small" | "compact" | "normal";
 export function useDialogHost(opts: { state: AppState; layoutMode: Accessor<LayoutMode> }) {
   const { state, layoutMode } = opts;
   const [dialog, setDialog] = createSignal<DialogId>(null);
+  /** The diff dialog's file (set when a file is opened from the details). */
   const [diffTarget, setDiffTarget] = createSignal<DiffTarget | null>(null);
+  /** The log dialog's job, build or failed test, as its provider built it. */
   const [jobLogTarget, setJobLogTarget] = createSignal<JobLogTarget | null>(null);
+  /** A provider's own dialog (OpenShift's resource), drawn with the function that closes it. */
   const [providerDialog, setProviderDialog] = createSignal<((close: () => void) => JSX.Element) | null>(null);
   const dashboardShown = () => state.activeProviderView() === "dashboard";
 
@@ -68,27 +76,33 @@ export function useDialogHost(opts: { state: AppState; layoutMode: Accessor<Layo
     setDiffTarget,
     jobLogTarget,
     providerDialog,
+    /** The diff dialog for a file. */
     openDiff: (target: DiffTarget) => {
       setDiffTarget(target);
       setDialog("diff-blame");
     },
+    /** The log viewer with what a provider built for it (a job, a build at an entry, a failed test). */
     openJobLog: (target: JobLogTarget | null) => {
       if (!target) return;
       setJobLogTarget(target);
       setDialog("job-log");
     },
+    /** A provider's own dialog over the app (OpenShift's resource). */
     openProviderDialog: (render: (close: () => void) => JSX.Element) => {
       setProviderDialog(() => render);
       setDialog("provider");
     },
+    /** A dialog the Menu opens (the theme picker). */
     openFromMenu: (id: "theme") => {
       if (id === "theme") setDialog("theme");
     },
+    /** A dialog opened from the compact details is showing; they wait under it. */
     compactDetailUnderChild: () =>
       DETAIL_CHILD_DIALOGS.has(dialog() ?? "") &&
       layoutMode() === "compact" &&
       state.detailFocused() &&
       !dashboardShown(),
+    /** Dialogs opened from the details return to the compact detail dialog when they close. */
     closeToDetail: () => {
       if (layoutMode() === "compact" && state.detailFocused())
         setDialog(dashboardShown() ? "dashboard-event" : "detail");

@@ -18,6 +18,7 @@ export const BUSY = {
   readingFiles: "reading files…",
   readingDiff: "reading diff…",
   readingFile: "reading file…",
+  /** Shown next to the diff dialog's spinner, so no ellipsis. */
   readingBlame: "reading blame",
   scanning: "scanning…",
 } as const;

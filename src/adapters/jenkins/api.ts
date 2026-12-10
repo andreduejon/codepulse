@@ -140,6 +140,7 @@ export async function resolveJenkinsJobs(
   token: string,
   signal?: AbortSignal,
   jobTree?: string,
+  /** Branch names in the graph: over the limit, their jobs are kept first. */
   preferredBranches: ReadonlySet<string> = new Set(),
 ) {
   const resolved = new Map<string, JenkinsJobConfig>();
@@ -312,6 +313,7 @@ const matchingHeadShas = (raw: unknown, wanted: Set<string>) => [
   ...new Set(extractHeadShas(raw).filter(sha => wanted.has(sha.toLowerCase()))),
 ];
 
+/** Jenkins build results in the shared vocabulary, so builds and their stages (`mapWfapiStatus`) agree. */
 const BUILD_CONCLUSIONS: Record<string, string> = { aborted: "cancelled", not_built: "skipped" };
 export function mapStatus(
   build: Pick<JenkinsBuildApi, "building" | "result">,
@@ -540,10 +542,15 @@ export const fetchJenkinsGraphDataForSHAs = (
   });
 };
 
+/** At most this many failed tests are kept and listed; the counts still say how many failed. */
 const MAX_FAILED_TESTS = 50;
 const TEST_REPORT_TREE =
   "failCount,passCount,skipCount,suites[cases[className,name,status,errorDetails,errorStackTrace]]";
 
+/**
+ * A finished build's JUnit test report. Null when the build has none (404) or it could not be read: the build still
+ * shows, only without a Tests row.
+ */
 export async function fetchJenkinsTestReport(
   run: JenkinsRun,
   username: string | undefined,

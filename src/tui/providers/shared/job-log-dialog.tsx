@@ -1,3 +1,5 @@
+/** JobLogDialog: CI logs (GitHub jobs, Jenkins builds, stages and failed tests), styled like the diff dialog. */
+
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { StatusCategory } from "../../../core/status";
 import type { LogViewState } from "../../components/dialogs/log-view";
@@ -12,44 +14,61 @@ type LogViewMode = "all" | "issues" | "errors" | "raw";
 interface LogLine {
   kind: LogLineKind;
   text: string;
+  /** The line in the log as received; 0 for a summary line, which has no number. */
   lineNo: number;
+  /** A status mark before the text (a summary row). */
   mark?: StatusCategory;
 }
 
+/** A line above the log in the "all" view (a Jenkins build's summary): no line number, an optional status mark. */
 export interface JobLogSummaryLine {
   text: string;
   kind: "muted" | "normal";
   mark?: StatusCategory;
 }
 
+/** A log with lines to show above it. */
 export interface JobLogContent {
   log: string;
   summary?: JobLogSummaryLine[];
+  /** The entry's time as read with the log, for the title: a job that was running when it opened has one now. */
   detail?: string;
+  /**
+   * What the log is, when it is not what the title says (a stage's full log): a muted line above it in every view,
+   * so a filtered view still says so.
+   */
   note?: string;
 }
 
+/** One log the dialog moves between with ←/→: a GitHub job, a Jenkins build or stage, a failed test. */
 export interface JobLogEntry {
   id: string | number;
   name: string;
+  /** After the name in the title (a Jenkins stage's time). */
   detail?: string;
   /** How the footer names it as an arrow's target (`← full log`); otherwise `previous stage`, `next stage`. */
   navLabel?: string;
 }
 
+/** What the app opens the dialog with: a provider builds it (`githubJobLogTarget`, `jenkinsBuildLogTarget`, …). */
 export interface JobLogTarget {
+  /** The provider's view id. */
   provider: string;
   job: JobLogEntry;
   run: { name: string; runNumber: number; url?: string };
   jobs: JobLogEntry[];
+  /** Cancelled through `signal` when the log closes. */
   fetchLog: (job: JobLogEntry, signal: AbortSignal) => Promise<string | JobLogContent>;
+  /** Searched when the log opens (an annotation's message). */
   search?: string;
+  /** What ←/→ move between, for the footer: `job` by default. */
   noun?: string;
 }
 
 interface LoadedLog {
   raw: string | null;
   summary: JobLogSummaryLine[];
+  /** The time read with the log; the entry's own until then. */
   detail?: string;
   note?: string;
   loading: boolean;
@@ -57,13 +76,17 @@ interface LoadedLog {
 }
 
 interface JobLogDialogProps {
+  /** The provider's view id: its name leads the title. */
   provider: string;
   job: JobLogEntry;
   jobs: JobLogEntry[];
   run: { name: string; runNumber: number; url?: string };
+  /** Cancelled through `signal` when the log closes. */
   fetchLog: (job: JobLogEntry, signal: AbortSignal) => Promise<string | JobLogContent>;
+  /** What ←/→ move between, for the footer (`previous stage`): `job` by default. */
   entryNoun?: string;
   onClose: () => void;
+  /** Opened from an annotation: its message, searched from the start so the log shows where it happened. */
   initialSearch?: string;
 }
 
@@ -81,10 +104,18 @@ function stripTimestamp(line: string): string {
     .replace(/^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z\]\s?/, "");
 }
 
+/**
+ * A Jenkins Pipeline block's opening, `[Pipeline] { (Unit tests)`: a heading with the block's name. A parallel branch
+ * (`Branch: Unit tests`) opens its stage right after, so only the stage is a heading.
+ */
 const PIPELINE_BLOCK = /^\[Pipeline\]\s+\{\s+\((?!Branch: )(.+)\)\s*$/i;
+/** `failed`, `error:`, `FAILED` at the end of a line; not `0 failed`. */
 const FAILURE_WORD = /(?<!\b0 )\b(error|exception|failed|failure)\b(?:[: ]|$)/i;
+/** An error or exception class with its message: `AssertionFailedError: expected…`, `TimeoutException: …`. */
 const THROWABLE = /\b\w*(?:Error|Exception):/;
+/** A test runner's failed test or file: Bun's `(fail)`, Jest's `✕`, Vitest's `×`, and `FAIL src/…`. */
 const TEST_FAILURE = /^\s*(?:\(fail\)\s|[✕×]\s|FAIL\s)/;
+/** A test runner's passing test (Bun's `(pass)`, Jest's `✓`, Gradle's `PASSED`): fine, whatever its name says. */
 const TEST_PASS = /^\s*(?:\(pass\)\s|✓\s)|\sPASSED$/;
 
 function classifyLine(line: string): { kind: LogLineKind; text: string } | null {
@@ -118,7 +149,9 @@ export function parseLogLines(raw: string): LogLine[] {
 }
 
 export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
+  /** The browser and the environment, through the app's system port. */
   const system = useSystem();
+  /** The providers' names, for the title. */
   const providers = useProviderSet();
   const orderedJobs = createMemo(() => {
     const seen = new Set<string>();
@@ -140,6 +173,7 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
     );
   const [jobIndex, setJobIndex] = createSignal(initialIndex());
   const [logs, setLogs] = createSignal<Map<string, LoadedLog>>(new Map());
+  /** The jobs whose log on screen is being read again (`r`): it stays until the newer one comes. */
   const [refreshing, setRefreshing] = createSignal<ReadonlySet<string>>(new Set());
   const doneRefreshing = (key: string) =>
     setRefreshing(prev => {
@@ -162,6 +196,7 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
     });
   };
 
+  /** Downloads still running: closing the log cancels them (a long log of a job left behind keeps loading). */
   const downloads = new Set<AbortController>();
   onCleanup(() => {
     for (const download of downloads) download.abort();
@@ -178,6 +213,7 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
     setLoadedLog(job.id, { raw: null, summary: [], loading: true, error: null });
     fetchJob(job);
   };
+  /** Downloads `job`'s log and keeps it; until it comes, what is set for the job (loading, or the lines shown) stays. */
   const fetchJob = (job: JobLogEntry) => {
     const download = new AbortController();
     downloads.add(download);
@@ -210,6 +246,10 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
         });
       });
   };
+  /**
+   * `r`: fetch the current job's log again (newer output of a running job, or a retry after a failure). A log on screen
+   * stays, and the place in it, until the newer one replaces it; a failure or an empty log loads again from the start.
+   */
   const refreshLog = () => {
     const job = currentJob();
     const key = String(job.id);
@@ -244,6 +284,7 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
     return parseLogLines(raw);
   });
 
+  /** The current view's lines: as received (raw), with the summary (all), or only issues or errors. */
   const viewLines = (): LogLine[] => {
     const mode = viewMode();
     if (mode === "raw") {
@@ -285,6 +326,7 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
   };
 
   const noun = () => props.entryNoun ?? "job";
+  /** ←/→: where each goes (`previous stage`, `full log`, `first stage`); null at the ends, so the footer leaves it out. */
   const navigation = (): LogViewerNavigation => {
     const index = jobIndex();
     const previous = orderedJobs()[index - 1];

@@ -17,34 +17,76 @@ interface KeyboardNavigationOptions {
   actions: AppActions;
   dialog: Accessor<DialogId>;
   setDialog: (d: DialogId) => void;
+  /** Current adaptive layout mode — controls arrow key behavior and Enter in graph. */
   layoutMode: Accessor<LayoutMode>;
   searchFocused: Accessor<boolean>;
   setSearchFocused: (v: boolean) => void;
+  /** Current search input value (the raw text in the input, before debounce). */
   searchInputValue: Accessor<string>;
+  /** Set the local search input value (independent of the active filter). */
   setSearchInputValue: (v: string) => void;
+  /** Cancel the pending search debounce timer (for immediate clear on Esc). */
   clearSearchDebounce: () => void;
+  /** Returns the current scrollbox ref (may be undefined before mount). */
   getDetailScrollboxRef: () => ScrollBoxRenderable | undefined;
   detailNavRef: DetailNavRef;
+  /** Reload git data, optionally preserving scroll position via stickyHash. */
   loadData: (branch?: string, stickyHash?: string, silent?: boolean, preserveLoaded?: boolean) => void;
+  /** Load more commits (pagination) — triggered when highlight navigation reaches the end of loaded data. */
   loadMoreData: () => void;
+  /** Fetch from all remotes and reload data. */
   handleFetch: () => void;
+  /** Current command bar mode. */
   commandBarMode: Accessor<CommandBarMode>;
   setCommandBarMode: (m: CommandBarMode) => void;
+  /** Raw text typed into the command bar. */
   commandBarValue: Accessor<string>;
   setCommandBarValue: (v: string) => void;
+  /** Callback to execute a command (dispatched from the keyboard handler). */
   onCommandExecute: (cmd: string) => void;
+  /** Callback to apply a path filter (dispatched when Enter is pressed in path mode). */
   onPathExecute: (pathValue: string) => void;
   onSearchExecute: (query: string) => void;
+  /** Callback to clear ancestry highlighting (called when search opens or on Esc). */
   onClearAncestry: () => void;
+  /** CI data getter — forwarded to handleDetailKey for tab availability checks. */
   getCommitData?: (sha: string) => unknown;
+  /** A provider tab's label for a commit: null hides a tab only some commits have (GitHub's Pull requests). */
   tabLabel?: (tab: string, sha: string) => string | null | undefined;
+  /** Returns true while the initial CI fetch is in-flight. */
   getProviderLoading?: () => boolean;
   onSwitchGroupRepo?: (direction: 1 | -1) => void;
+  /** The dashboard's keys while it shows, instead of the graph's and the details'. */
   onDashboardKey?: (event: KeyEvent) => void;
+  /** The Dashboard's event filter (`/`): Esc clears it once nothing else is open. */
   dashboardFilter?: { value: Accessor<string>; clear: () => void };
+  /** The Dashboard's details: a filter typed in them has the keys while the Dashboard shows. */
   dashboardNavRef?: DetailNavRef;
 }
 
+/**
+ * Global keyboard handler for the main app.
+ *
+ * ## Command Bar
+ *
+ * `:` opens COMMAND mode. User types a command and presses Enter to execute.
+ * `/` opens SEARCH mode directly (bypasses command bar). `:search` also opens SEARCH.
+ * `:path` (or `:p`) opens PATH mode — type a path, Enter applies.
+ *
+ * ## Navigation (bare keys)
+ *
+ * `↑/↓`, `j/k` — navigate 1 row (Shift = 10 rows)
+ * `←/→`, `h/l` — switch focus / navigate tabs
+ * `g/G` — jump to top/bottom (when highlight is active: first/last highlighted)
+ * `Enter` — open/confirm/activate
+ * `Esc` — close/back/cancel cascade
+ *
+ * ## Unified Highlighting
+ *
+ * Search, ancestry, and path are mutually exclusive highlighting modes.
+ * When any is active, j/k skip dimmed rows (jump to next/prev highlighted).
+ * Esc clears the active highlight mode.
+ */
 export function useKeyboardNavigation(opts: KeyboardNavigationOptions) {
   const {
     state,

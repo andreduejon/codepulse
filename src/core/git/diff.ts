@@ -1,7 +1,10 @@
+/** Diffs, file contents and blame, read from Git's output, with the limits that keep a large file from filling memory. */
 import type { BlameLine, FileContent, FileDiff } from "./types";
 
+/** Maximum number of diff lines before truncation. */
 const MAX_DIFF_LINES = 5000;
 
+/** Byte cap for loading file content into memory; far more than MAX_DIFF_LINES of typical text. */
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
 export function bytesAreBinary(view: Uint8Array): boolean {
@@ -12,6 +15,7 @@ export function bytesAreBinary(view: Uint8Array): boolean {
   return false;
 }
 
+/** `cut` = content was stopped at MAX_FILE_BYTES, so its last line may be partial. */
 export function textToFileContent(filePath: string, content: string, cut = false): FileContent {
   const lines = content.split("\n");
   if (cut || (lines.length > 0 && lines[lines.length - 1] === "")) lines.pop();
@@ -24,6 +28,11 @@ export function textToFileContent(filePath: string, content: string, cut = false
   };
 }
 
+/**
+ * @internal Exported for testing.
+ * Parse unified diff output (`git diff -p`) for a single file into a structured FileDiff.
+ * `cut` = output was stopped at MAX_FILE_BYTES, so its last line may be partial.
+ */
 export function parseUnifiedDiff(stdout: string, filePath: string, cut = false): FileDiff {
   if (!stdout.trim()) {
     return { filePath, hunks: [], isBinary: false };
@@ -110,6 +119,10 @@ export function parseUnifiedDiff(stdout: string, filePath: string, cut = false):
   };
 }
 
+/**
+ * @internal Exported for testing.
+ * Parse `git blame --porcelain` output into structured BlameLine[].
+ */
 export function parseBlameOutput(stdout: string): BlameLine[] {
   if (!stdout.trim()) return [];
 

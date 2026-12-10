@@ -1,3 +1,4 @@
+/** Sonar's messages: what its status and banners say. */
 import { banners } from "../banner";
 import { missingTokenText, type TokenSettings } from "../token";
 

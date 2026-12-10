@@ -1,3 +1,4 @@
+/** The settings of a repository: their shape, defaults, how the settings file is read and checked, and what the app opens with. */
 import {
   DASHBOARD_MODES,
   DASHBOARD_WINDOW_DAYS,

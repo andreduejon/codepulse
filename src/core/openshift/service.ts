@@ -1,3 +1,12 @@
+/**
+ * OpenShift for one open repository, without any UI framework: the build list (which commits ran where), the live list
+ * of what runs in each namespace and its watches, logs (followed or read), objects and events, what the cache keeps,
+ * and the freeze after an expired token. When the build list is fetched is the fetch lifecycle's
+ * (core/fetch-lifecycle.ts); when the live session runs is the adapter's (while a view shows live resources).
+ *
+ * Everything outside comes through ports; the Solid hook (providers/openshift/use-openshift.ts) builds them.
+ */
+
 import { sleep } from "../abort";
 import { debugError } from "../banner";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
@@ -53,6 +62,7 @@ import {
 import type { OpenShiftWatchEvent } from "./watch";
 import { appendOpenShiftLogFollow } from "./watch";
 
+/** OpenShift's API: the requests the service makes. */
 export interface OpenShiftApiPort {
   fetchOpenShiftInventory: (
     config: OpenShiftClusterConfig,
@@ -68,6 +78,7 @@ export interface OpenShiftApiPort {
     mode?: OpenShiftInventoryMode,
     options?: OpenShiftFetchOptions,
   ) => Promise<OpenShiftListedInventory>;
+  /** Watches a list path from a version until it ends; each change goes to `onEvent`. */
   watchOpenShiftStream: (
     serverUrl: string,
     token: string,
@@ -91,6 +102,7 @@ export interface OpenShiftApiPort {
     container?: string,
     signal?: AbortSignal,
   ) => Promise<string>;
+  /** Streams a log from `url` until it ends or `signal` stops it. */
   followOpenShiftLog: (
     url: string,
     token: string,
@@ -109,6 +121,7 @@ export interface OpenShiftApiPort {
     resource: OpenShiftResource,
     signal?: AbortSignal,
   ) => Promise<OpenShiftEvent[]>;
+  /** Every configured namespace's warnings. */
   fetchOpenShiftWarnings: (
     config: OpenShiftClusterConfig,
     token: string,
@@ -116,6 +129,7 @@ export interface OpenShiftApiPort {
   ) => Promise<OpenShiftWarningList>;
 }
 
+/** The cache: finished builds per commit, and build logs. */
 export interface OpenShiftCachePort extends ShaCachePort<OpenShiftCacheEntry> {
   readLog: (repoPath: string, sha: string, namespace: string, name: string) => Promise<string | null>;
   writeLog: (repoPath: string, sha: string, namespace: string, name: string, log: string) => Promise<void>;
@@ -123,6 +137,10 @@ export interface OpenShiftCachePort extends ShaCachePort<OpenShiftCacheEntry> {
 
 export type OpenShiftLiveState = "idle" | "loading" | "live";
 
+/**
+ * What the app gives the provider from outside: its API, a cache with a limit, and the token in an environment
+ * variable. The terminal app's are in src/providers/openshift/adapters.ts.
+ */
 export interface OpenShiftAdapters {
   api: OpenShiftApiPort;
   cache: (maxEntries: ProviderCacheLimit) => OpenShiftCachePort;
@@ -137,20 +155,25 @@ export interface OpenShiftServicePorts {
   token: TokenPort;
   lifecycle: () => ProviderLifecycle;
   onDataChange: () => void;
+  /** The live list's state: `loading` while it is requested, `live` while watches stream. */
   onLiveState: (state: OpenShiftLiveState) => void;
+  /** The live session should start again (a retry, a reset): the adapter runs a new one. */
   restartLive: () => void;
   watchRetryDelayMs?: number;
 }
 
+/** Whether two lists hold the same failures, each saying the same: nothing to redraw. */
 const sameFailures = (a: readonly OpenShiftFailure[], b: readonly OpenShiftFailure[]) =>
   a.length === b.length && a.every((entry, i) => entry.id === b[i]?.id && entry.message === b[i]?.message);
 
+/** A commit's finished builds, as the cache keeps them. */
 const terminalBuildsOf = (commit: OpenShiftCommitData | undefined) =>
   (commit?.namespaces ?? [])
     .flatMap(ns => ns.builds)
     .map(toCachedBuild)
     .filter((build): build is NonNullable<typeof build> => build !== null && isTerminalBuildStatus(build.status));
 
+/** Merge each commit's incoming items into its cached snapshot, in one go, while `isCurrent`. */
 async function persistMerged<I>(
   cache: OpenShiftCachePort,
   repoPath: string,
@@ -176,25 +199,50 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
 
   const commits = new Map<string, OpenShiftCommitData>();
   const seeds = new Map<string, OpenShiftCommitData>();
+  /** Commits in the ports.cache() cache at the last hydration: a refresh keeps them, also below the fetch depth. */
   const cachedSHAs = new Set<string>();
+  /**
+   * Older commits only shown from the cache. A refresh does not save them again (that would mark every one as used
+   * for eviction); opening one makes it a commit the user works with, saved like before.
+   */
   const shownFromCache = new Set<string>();
   const queriedSHAs = new Set<string>();
   let watchGen = 0;
   const live = {
     listed: null as OpenShiftListedInventory | null,
   };
+  /**
+   * Each commit's warnings: the cached ones and every one read since. The cluster keeps an event for a few hours;
+   * a commit keeps its warnings until the cache limit evicts it.
+   */
   const warningsBySha = new Map<string, OpenShiftWarning[]>();
   /** The warnings the cluster listed last, linked again whenever the commits' resources change. */
   let listedWarnings: OpenShiftWarning[] = [];
   /** The Normal events the cluster listed last: shown with their commits while listed, never saved. */
   let listedNormal: OpenShiftWarning[] = [];
+  /**
+   * Each commit's Normal events. One keeps its commit while the cluster lists it, also once the pod it is about is
+   * gone (then cached), as a warning does; it goes when the list no longer has it.
+   */
   const normalBySha = new Map<string, OpenShiftWarning[]>();
+  /** Namespaces whose events the token may not list, for the Events tab's notice. */
   let warningsDenied: string[] = [];
+  /** Namespaces whose event list failed for another reason: their warnings are the ones listed before. */
   let warningsFailed: string[] = [];
+  /**
+   * The event uids each namespace's last list had. A saved warning missing from it is one OpenShift deleted: only the
+   * cache has it. A list that failed leaves its namespace's entry as it was.
+   */
   const listedIds = new Map<string, Set<string>>();
 
+  /**
+   * Whether the commit still has what the warning is about. Known only once the live list loaded: before it, every
+   * warning counts as present.
+   */
+  /** Whether only the cache has the event: its namespace's last list didn't (or none was read yet). */
   const warningIsCached = (warning: OpenShiftWarning) => !(listedIds.get(warning.namespace)?.has(warning.id) ?? false);
 
+  /** The live list's pods that ran a Build: no commit holds them, their Build's commit shows their events. */
   const buildPods = (): OpenShiftResource[] =>
     (live.listed?.resources ?? []).filter(
       resource =>
@@ -218,6 +266,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     );
   }
 
+  /** Links the listed warnings to the commits now held, attaches each commit's, and saves what is new. */
   function attachWarnings(): void {
     const controllers = live.listed?.controllers ?? [];
     const pods = buildPods();
@@ -262,6 +311,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     if (shown.length > 0) void persistHeld(shown, false);
   }
 
+  /** What codepulse holds of a commit for its snapshot: its finished builds and its kept warnings. */
   const heldOf = (sha: string) => ({
     builds: terminalBuildsOf(commits.get(sha)),
     warnings: warningsBySha.get(sha) ?? [],
@@ -338,6 +388,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     if (!ports.token.isSet(ports.config()) || ports.token.failure(ports.config())) return missingToken();
     return OPENSHIFT_BANNER.unavailable;
   }
+  /** Why there is no token: its variable missing, or what its command said. */
   const missingToken = () => OPENSHIFT_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
 
   /**
@@ -379,6 +430,11 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       run,
     });
 
+  /**
+   * Every cached commit shows its builds, also below the fetch depth (the cache limit decides how many commits keep
+   * builds, the fetch depth only which ones the inventory asks about). Commits in the fetch window are read, which
+   * counts as a use for eviction; older ones are only peeked.
+   */
   async function hydrateCachedCandidates(repoPath: string, epoch: number): Promise<void> {
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
     const peeked = await ports.cache().peekAll(repoPath);
@@ -401,6 +457,10 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     if (changed) ports.onDataChange();
   }
 
+  /**
+   * Each build list: the commits it lists and those codepulse holds, with their finished builds and kept warnings (one
+   * whose own save failed is saved now). An older commit only shown from the cache is left as it is.
+   */
   async function persistTerminalBuilds(data: Map<string, OpenShiftCommitData>, epoch: number): Promise<void> {
     const fresh = new Map([...data].map(([sha, commit]) => [sha.toLowerCase(), terminalBuildsOf(commit)]));
     const shas = new Set([...fresh.keys(), ...commits.keys()].filter(sha => !shownFromCache.has(sha)));
@@ -530,6 +590,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     }
   }
 
+  /** Reads the warnings again, or null when the request failed: the warnings keep what they had. */
   async function fetchWarnings(
     config: OpenShiftClusterConfig,
     token: string,
@@ -544,6 +605,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     }
   }
 
+  /** Keeps what the cluster listed; the warnings are linked to commits when the commits are published. */
   function applyWarningList(config: OpenShiftClusterConfig, list: OpenShiftWarningList): void {
     warningsDenied = list.denied;
     warningsFailed = list.failed;
@@ -590,6 +652,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     const gen = ++watchGen;
     const baseDelayMs = ports.watchRetryDelayMs ?? 1000;
     let delayMs = baseDelayMs;
+    /** Watches the cluster refused: not asked again this session, and their warning stays. */
     const denied = new Set<string>();
     ports.onLiveState("loading");
     try {
@@ -748,7 +811,12 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   };
 
   return {
+    /** A commit's builds and resources, or null. Not reactive: the adapter makes it so. */
     getCommitData: (sha: string) => commits.get(sha.toLowerCase()) ?? null,
+    /**
+     * Every build and saved warning held for the open repository, shaped like cache entries. Not reactive: the adapter
+     * makes it so.
+     */
     heldEntries: (): OpenShiftCacheEntry[] =>
       [...commits].map(([sha, commit]) => ({
         sha: commit.sha,
@@ -759,14 +827,19 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
         warnings: warningsBySha.get(sha) ?? [],
       })),
     queriedSHAs,
+    /** Whether the commit still has what the warning is about (the Events tab's sections, the graph's count). */
     warningIsPresent,
+    /** Whether only the cache has this warning: its namespace's last list didn't (or none was read yet). */
     warningIsCached,
+    /** Every warning kept about a resource, newest first: the resource dialog shows the ones OpenShift deleted. */
     warningsAboutResource: (resource: OpenShiftResource): OpenShiftWarning[] =>
       mergeWarnings(
         [],
         [...warningsBySha.values()].flatMap(list => warningsAbout(resource, list)),
       ),
+    /** The namespaces whose warnings the token may not read: the Events tab says so. */
     warningsDenied: (): readonly string[] => warningsDenied,
+    /** The namespaces whose event list failed: the Events tab says so. */
     warningsFailed: (): readonly string[] => warningsFailed,
     isFrozen: auth.isFrozen,
     isAvailable,

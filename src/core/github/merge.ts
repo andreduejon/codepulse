@@ -1,3 +1,4 @@
+/** GitHub runs and jobs as the cache keeps them, and how new ones merge in. */
 import { mergeById } from "../merge-by-id";
 import { arr, nullNum, nullStr, num, oneOf, opt, recordOf, shape, str } from "../schema";
 import type { GitHubAnnotation, GitHubJob, GitHubStep, GitHubWorkflowRun } from "./types";
@@ -5,6 +6,7 @@ import type { GitHubAnnotation, GitHubJob, GitHubStep, GitHubWorkflowRun } from 
 export interface GitHubCacheEntry {
   sha: string;
   runs: GitHubWorkflowRun[];
+  /** Completed jobs + steps keyed by run id. Log text is stored as a separate artifact. */
   jobs?: Record<string, GitHubJob[]>;
 }
 
@@ -74,6 +76,10 @@ export function jobsMapFromGitHubCache(jobsCache: ReadonlyMap<number, GitHubJob[
   return jobs;
 }
 
+/**
+ * A commit's finished runs merged into its snapshot. `freshJobs` holds the jobs read with these runs: a run without
+ * them loses the jobs cached before, since a re-run's earlier jobs are not its jobs and are asked for again.
+ */
 export function mergeGitHubEntry(
   sha: string,
   existing: GitHubCacheEntry | null,

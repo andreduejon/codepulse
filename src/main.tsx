@@ -15,6 +15,11 @@ import { parseCustomThemes } from "./tui/context/custom-themes";
 import { setDefaultPorts } from "./tui/context/ports";
 import { setDefaultProviderModules } from "./tui/context/provider-modules";
 
+/** Startup mode determines which screen the app shows first. */
+/**
+ * Everything before the first frame: arguments, config, themes and which screen to show. The demo's headless player
+ * (`bun run demo --play`) starts the app through this too, so it boots the way the real app does.
+ */
 export async function startupProps(
   argv: string[],
   ports: Partial<AppPorts> = {},

@@ -18,6 +18,7 @@ import { TotalLinesChangedRow } from "./total-lines-changed-row";
 
 // ── Layout constants ────────────────────────────────────────────────
 
+/** Interactive item types for the uncommitted detail panel (file trees only) */
 type UncommittedItem =
   | { type: "file-dir"; dirPath: string; index: number }
   | { type: "file"; filePath: string; index: number };
@@ -88,6 +89,7 @@ export default function UncommittedDetailView(props: Readonly<DetailViewProps>) 
     }
   });
 
+  /** Execute the action for the given item */
   const activateItem = (item: UncommittedItem) => {
     if (item.type === "file-dir") {
       toggleDir(item.dirPath);
@@ -97,6 +99,7 @@ export default function UncommittedDetailView(props: Readonly<DetailViewProps>) 
     }
   };
 
+  /** Activate the item at the current cursor index. No jump-to-commit in this view. */
   const activateCurrentItem = (): boolean => {
     const items = interactiveItems();
     const idx = state.detailCursorIndex();
@@ -148,6 +151,7 @@ export default function UncommittedDetailView(props: Readonly<DetailViewProps>) 
 
   // ── Banner scroll ──────────────────────────────────────────────────
 
+  /** Memo'd index map for O(1) lookup */
   const itemIndexMap = createMemo(() => {
     const map = new Map<string, number>();
     const items = interactiveItems();

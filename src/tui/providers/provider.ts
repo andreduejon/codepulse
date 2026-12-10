@@ -1,7 +1,13 @@
+/**
+ * The registry of the providers the open repository uses: each registers itself, the app reads what is available
+ * and what each is doing. The providers' model (views, badges) is in core/provider-model.ts.
+ */
+
 import { createSignal } from "solid-js";
 import type { ProviderRegistration, ProviderRegistry, ProviderView } from "../../core/provider-model";
 import type { ProviderSet } from "../../core/provider-set";
 
+/** Per-app registry over the app's provider set. Do not share across AppState instances. */
 export function createProviderRegistry(set: ProviderSet): ProviderRegistry {
   const entries: ProviderRegistration[] = [];
   const [version, setVersion] = createSignal(0);

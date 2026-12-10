@@ -9,6 +9,7 @@ import { DEFAULT_PROVIDER_CACHE_LIMIT } from "../../core/provider-settings";
 import { storageRoot } from "../system/storage-path";
 import { decodeBody, encodeBody, isForeignFrame } from "./frames";
 
+/** An entry read counts as used again at most this often: eviction order an hour coarse, and reads write nothing. */
 export const TOUCH_EVERY_MS = 60 * 60_000;
 
 export const DEFAULT_PROVIDER_CACHE_ROOT = storageRoot("cache");
@@ -22,6 +23,12 @@ function isCacheBusy(error: unknown): boolean {
   );
 }
 
+/**
+ * The open cache databases (one connection per folder) and what belongs to each: a folder that couldn't open, a busy
+ * one's pause, the cache screen's suspension, the write epochs that drop writes started before an eviction, and the
+ * listeners told about each write. The terminal app uses `providerCacheRegistry`, the process's; a host with several
+ * apps (a web host) can give each its own.
+ */
 export class ProviderCacheRegistry {
   private readonly databases = new Map<string, Database>();
   private readonly unavailableRoots = new Set<string>();
@@ -32,6 +39,10 @@ export class ProviderCacheRegistry {
   private readonly providerVersions = new Map<string, number>();
   private readonly writeListeners = new Set<(repoPath: string) => void>();
 
+  /**
+   * Calls `listener` with the repository after each snapshot a provider writes, so a view built from the caches (the
+   * dashboard) can read them again. Returns the function that stops it.
+   */
   onWrite(listener: (repoPath: string) => void): () => void {
     this.writeListeners.add(listener);
     return () => this.writeListeners.delete(listener);
@@ -41,11 +52,13 @@ export class ProviderCacheRegistry {
     for (const listener of this.writeListeners) listener(repoPath);
   }
 
+  /** Writes started before now are dropped (an eviction or reset ran meanwhile). */
   invalidateWrites(root = DEFAULT_PROVIDER_CACHE_ROOT): void {
     const directory = resolve(root);
     this.writeEpochs.set(directory, (this.writeEpochs.get(directory) ?? 0) + 1);
   }
 
+  /** While the cache screen shows, nothing writes. */
   setSuspended(suspended: boolean, root = DEFAULT_PROVIDER_CACHE_ROOT): void {
     const directory = resolve(root);
     if (suspended && !this.suspendedRoots.has(directory)) {
@@ -67,6 +80,7 @@ export class ProviderCacheRegistry {
     this.providerVersions.set(key, (this.providerVersions.get(key) ?? 0) + 1);
   }
 
+  /** A write that started at `epoch` may go ahead: not suspended, not invalidated since, not paused after a busy one. */
   canWrite(root: string, epoch: number): boolean {
     return (
       !this.suspendedRoots.has(root) &&
@@ -199,6 +213,7 @@ export class ProviderCacheRegistry {
     }
   }
 
+  /** Closes a folder's database (or every one) and forgets what belonged to it. */
   close(root?: string): void {
     const roots =
       root === undefined
@@ -226,13 +241,16 @@ export class ProviderCacheRegistry {
   }
 }
 
+/** The process's cache registry. */
 export const providerCacheRegistry = new ProviderCacheRegistry();
 
+/** Where a cache lives: its folder, and the registry that holds its database (the process's unless a host gives its own). */
 export interface CacheLocation {
   root?: string;
   registry?: ProviderCacheRegistry;
 }
 
+/** See ProviderCacheRegistry.onWrite. */
 export const onProviderCacheWrite = (listener: (repoPath: string) => void): (() => void) =>
   providerCacheRegistry.onWrite(listener);
 export const setProviderCacheSuspended = (suspended: boolean, root?: string): void =>
@@ -255,6 +273,10 @@ export function assertExactSha(sha: string): string {
 
 export { mergeById } from "../../core/merge-by-id";
 
+/**
+ * Merge each SHA's terminal results into its cached snapshot, then apply the count limit once.
+ * Stops writing as soon as `isCurrent` turns false (repository switch, provider reset).
+ */
 export async function persistMergedSnapshots<T extends { sha: string }, I>(
   disk: ShaSqliteCache<T>,
   repoPath: string,
@@ -269,6 +291,7 @@ export async function persistMergedSnapshots<T extends { sha: string }, I>(
   await disk.mergeMany(repoPath, items, merge, isCurrent);
 }
 
+/** A merge that made an entry the cache can't keep: a programming error, not a cache failure, so it is thrown. */
 class InvalidEntryError extends Error {}
 
 /** An `entries e` row whose commit the old layout doesn't hold (where it does, that row is the newer). */
@@ -336,9 +359,15 @@ function adoptLegacyKey(db: Database, provider: string, hash: string, sha: strin
   if (row) adoptLegacy(db, row);
 }
 
+/**
+ * What `tidyProviderCache` moves in one transaction: up to 8 old rows, fewer when they are large (a Snyk scan can be
+ * 4 MB), so the write lock is held a few milliseconds at a time.
+ */
 const TIDY_SLICE_ROWS = 8;
 const TIDY_SLICE_BYTES = 1024 * 1024;
+/** Free pages worth giving back: over 1 MB, and over a quarter of the file. */
 const TIDY_FREE_BYTES = 1024 * 1024;
+/** Free pages given back at a time, with a pause between. */
 const TIDY_VACUUM_PAGES = 256;
 
 /**
@@ -409,10 +438,16 @@ export async function tidyProviderCache(
 export interface ShaSqliteCacheOptions<T, S = never> {
   provider: string;
   root?: string;
+  /** How many commits it keeps per repository: a provider passes its setting, a test a small number. */
   maxEntries?: number;
   isEntry: (value: unknown) => value is T;
   invalidMessage: string;
+  /** The open databases and their state: the process's unless a host gives its own. */
   registry?: ProviderCacheRegistry;
+  /**
+   * What `peekSummaries` lists of each entry, kept beside it: a few fields where the whole entry is large (a Snyk
+   * result is up to 4 MB, its counts a few bytes).
+   */
   summary?: { of: (entry: T) => S; is: (value: unknown) => value is S };
 }
 
@@ -424,8 +459,10 @@ interface Located {
   stored: Uint8Array | string | null;
 }
 
+/** The JSON an entry holds (null when damaged). */
 const textOf = (located: Located) => (typeof located.stored === "string" ? located.stored : decodeBody(located.stored));
 
+/** Whether two entries as stored are the same bytes (both absent included). */
 function sameStored(a: Located | null, b: Located | null): boolean {
   if (a === null || b === null) return a === b;
   if (typeof a.stored === "string" || typeof b.stored === "string") return a.stored === b.stored;
@@ -433,11 +470,13 @@ function sameStored(a: Located | null, b: Located | null): boolean {
   return a.stored.length === b.stored.length && Buffer.compare(a.stored, b.stored) === 0;
 }
 
+/** An entry as found: in which layout, its id there, when it was last used, and its JSON (null when damaged). */
 interface Found {
   id: number;
   legacy: boolean;
   accessedAt: number;
   text: string | null;
+  /** The new layout's stored body, as read: a delete of a damaged one leaves one written meanwhile alone. */
   body?: Uint8Array;
 }
 
@@ -479,6 +518,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     }
   }
 
+  /** The entry a text holds, when it is one of this commit's. */
   private parse(text: string | null, sha: string): T | null {
     if (text === null) return null;
     let value: unknown;
@@ -509,6 +549,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     return row ? { id: row.id, legacy: false, accessedAt: row.accessed_at, stored: row.body } : null;
   }
 
+  /** One commit's entry, decoded (see `locate`). */
   private find(db: Database, hash: string, sha: string): Found | null {
     const located = this.locate(db, hash, sha);
     return (
@@ -595,6 +636,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
         )
         .all(this.provider, hash);
       const summaries: { sha: string; summary: S }[] = [];
+      /** Summaries made here, written back for next time: each as read (its commit, old summary and body). */
       const filled: { id: number; sha: string; was: string | null; body: Uint8Array; text: string }[] = [];
       const ofEntry = (sha: string, text: string | null) => {
         const entry = this.parse(text, sha);
@@ -643,6 +685,10 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     }
   }
 
+  /**
+   * One commit's snapshot. A read marks it as used for eviction; `touch: false` only shows it, for commits that are
+   * displayed but not worked with (cached history below a provider's fetch depth).
+   */
   async read(repoPath: string, revision: string, options?: { touch?: boolean }): Promise<T | null> {
     const epoch = this.registry.writeEpoch(this.root);
     const sha = assertExactSha(revision);
@@ -665,10 +711,15 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     }
   }
 
+  /** The summary kept beside an entry (null without `summary` in the options). */
   private summaryText(entry: T): string | null {
     return this.summary ? JSON.stringify(this.summary.of(entry)) : null;
   }
 
+  /**
+   * Writes one commit's entry in the new layout (its old row, logs with it, moved over first). `accessedAt` null keeps
+   * its place for eviction, and writes nothing when it isn't held. Inside the caller's transaction; whether it wrote.
+   */
   private store(
     db: Database,
     item: { hash: string; path: string; sha: string; body: Uint8Array; summary: string | null },
@@ -724,6 +775,13 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     this.registry.notifyWrite(repoPath);
   }
 
+  /**
+   * Merges each commit's new results into its entry, all in one transaction: an entry that comes out the same is not
+   * written again, the count limit applies once, and listeners hear of it once, only when something was written.
+   * Reading an entry to merge into doesn't count as using it; writing it does, unless `touch: false`: an entry only
+   * shown keeps its place for eviction, and one the cache no longer has stays gone (writing it back would evict
+   * another in its place). Returns how many entries it wrote.
+   */
   async mergeMany<I>(
     repoPath: string,
     items: readonly { sha: string; incoming: readonly I[] }[],
@@ -739,6 +797,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     try {
       const db = this.registry.database(this.root);
       const now = Date.now();
+      /** An item's entry merged with what the cache holds (`located`): null when there is nothing to write. */
       const mergedInto = (item: (typeof items)[number], located: Located | null) => {
         const sha = assertExactSha(item.sha);
         if (!located && options?.touch === false) return null;
@@ -807,6 +866,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     }
   }
 
+  /** The commits past the limit go, least recently used first, from both layouts. */
   private evict(db: Database, hash: string): void {
     const doomed = db
       .query<{ sha: string }, [string, string, number]>(`

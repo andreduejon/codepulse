@@ -1,3 +1,9 @@
+/**
+ * The Quality tab's tree and its JSON: each project's and branch's newest analysis of the commit, its gate's
+ * conditions and what it measured, and the earlier analyses of the same commit folded below it. A scan still waiting in
+ * Sonar's queue comes first.
+ */
+
 import { latestAnalyses } from "../../../core/sonar/commit-data";
 import { sonarConditionName, sonarConditionRule, sonarConditionValue } from "../../../core/sonar/conditions";
 import { sonarPercentText } from "../../../core/sonar/events";
@@ -16,8 +22,13 @@ import type { TreeNode } from "./tree";
 export type GateLine =
   | { kind: "queued"; scan: SonarQueuedScan }
   | { kind: "analysis"; analysis: SonarAnalysis; earlier: boolean }
+  /** What the pipeline that scanned it named its build, as it sent it. */
   | { kind: "build"; build: string }
   | { kind: "conditions" }
+  /**
+   * A condition: what was measured and the gate's threshold (`72.5% / 80%`), then its mark. `widths`: its group's
+   * columns, so the values stand in columns.
+   */
   | {
       kind: "condition";
       condition: SonarCondition;
@@ -29,9 +40,12 @@ export type GateLine =
   | {
       kind: "measure";
       label: string;
+      /** Open issues (hotspots to review); null for a percent. */
       count: number | null;
+      /** The rating's letter, or the percent (`76.4%`). */
       value: string;
       rating?: SonarRating;
+      /** Its group's column, so the numbers stand in a column: the count or the percent. */
       widths: { number: number };
     }
   | { kind: "earlier"; count: number };
@@ -43,9 +57,13 @@ const NAMES: Record<SonarRatingKind, string> = {
   hotspots: "Security hotspots",
 };
 
+/** A measure's number: its count, or (without one) its percent. A rating stands on the right, as a mark. */
 export const measureNumber = (line: { count: number | null; rating?: SonarRating; value: string }) =>
   line.count !== null ? String(line.count) : line.rating ? "" : line.value;
 
+/**
+ * What an analysis measured over the whole code: each rating with its open issues, the coverage and the duplication.
+ */
 export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind: "measure" }>[] {
   const { measures } = analysis;
   const lines: Omit<Extract<GateLine, { kind: "measure" }>, "widths">[] = [];
@@ -79,6 +97,10 @@ export function measureLines(analysis: SonarAnalysis): Extract<GateLine, { kind:
   return lines.map(line => ({ ...line, widths }));
 }
 
+/**
+ * An analysis's node: its build (when its pipeline named one), its conditions and its measures, and the earlier ones of
+ * its branch.
+ */
 function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]): TreeNode<GateLine> {
   const conditions = analysis.conditions.map(condition => ({
     condition,
@@ -121,6 +143,7 @@ function analysisNode(analysis: SonarAnalysis, earlier: readonly SonarAnalysis[]
   return { key: analysis.key, value: { kind: "analysis", analysis, earlier: false }, open: true, children };
 }
 
+/** The tab's tree for a commit: its queued scans, then each project's and branch's newest analysis. */
 export function qualityGateTree(data: SonarCommitData | null): TreeNode<GateLine>[] {
   if (!data) return [];
   const latest = latestAnalyses(data.analyses);
@@ -140,6 +163,7 @@ export function qualityGateTree(data: SonarCommitData | null): TreeNode<GateLine
   ];
 }
 
+/** An analysis as the copy gives it: what the tab shows, in words a reader (or an LLM) needs no legend for. */
 function analysisJson(analysis: SonarAnalysis) {
   return {
     project: analysis.project,
@@ -161,6 +185,7 @@ function analysisJson(analysis: SonarAnalysis) {
   };
 }
 
+/** The commit's analyses and queued scans as JSON, for a reader or an LLM. */
 export function qualityGateJson(sha: string, data: SonarCommitData | null): string {
   const latest = latestAnalyses(data?.analyses ?? []);
   return JSON.stringify(

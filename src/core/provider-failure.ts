@@ -7,6 +7,7 @@ export type ProviderFailure = "auth" | "partial";
 
 const KINDS: ReadonlySet<string> = new Set<ProviderFailure>(["auth", "partial"]);
 
+/** Thrown by an adapter with the kind of failure beside its message. */
 export class ProviderError extends Error {
   constructor(
     message: string,
@@ -23,6 +24,7 @@ export class ProviderAuthError extends ProviderError {
   }
 }
 
+/** The kind of a caught error, when an adapter gave one. */
 export function failureOf(error: unknown): ProviderFailure | undefined {
   const failure = typeof error === "object" && error !== null ? (error as { failure?: unknown }).failure : undefined;
   return typeof failure === "string" && KINDS.has(failure) ? (failure as ProviderFailure) : undefined;

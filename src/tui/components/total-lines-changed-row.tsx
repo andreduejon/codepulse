@@ -5,6 +5,10 @@ interface TotalLinesChangedRowProps {
   totalDel: number;
 }
 
+/**
+ * A single summary row showing total added/removed lines for a diff.
+ * Renders a muted label on the left and colored +/- counts on the right.
+ */
 export function TotalLinesChangedRow(props: Readonly<TotalLinesChangedRowProps>) {
   const t = useT();
   return (

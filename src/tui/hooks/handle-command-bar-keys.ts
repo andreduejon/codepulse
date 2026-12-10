@@ -1,3 +1,13 @@
+/**
+ * handleCommandBarKeys — processes key events while the command bar is active.
+ *
+ * Covers three modes:
+ *   - "command" : user types a command and presses Enter to execute it
+ *   - "path"    : user types a path and presses Enter to apply the filter
+ *   - "search"  : user types a search query; Enter applies, Esc cancels edits
+ *
+ * Returns true when the key was consumed and the caller should stop processing.
+ */
 import type { KeyEvent } from "@opentui/core";
 import type { CommandBarMode } from "../app/ui-state";
 import type { AppActions, AppState } from "../context/state";
@@ -20,16 +30,19 @@ export interface CommandBarKeyOptions {
   onClearAncestry: () => void;
 }
 
+/** Build the helper closures that operate on command-bar state. */
 export function createCommandBarHelpers(opts: CommandBarKeyOptions) {
   const { actions, setCommandBarMode, setCommandBarValue, setSearchFocused, setSearchInputValue, clearSearchDebounce } =
     opts;
 
+  /** Clear the search filter entirely. */
   const clearSearch = () => {
     clearSearchDebounce();
     setSearchInputValue("");
     actions.setSearchQuery("");
   };
 
+  /** Return to idle mode, clearing any command bar input. */
   const exitCommandBar = () => {
     setSearchFocused(false);
     setCommandBarMode("idle");
@@ -41,6 +54,10 @@ export function createCommandBarHelpers(opts: CommandBarKeyOptions) {
 
 export type CommandBarHelpers = ReturnType<typeof createCommandBarHelpers>;
 
+/**
+ * Handle key events while in "command" or "path" mode.
+ * Returns true if the key was consumed.
+ */
 export function handleCommandOrPathKey(
   e: KeyEvent,
   opts: Pick<CommandBarKeyOptions, "commandBarMode" | "commandBarValue" | "onCommandExecute" | "onPathExecute">,
@@ -73,6 +90,10 @@ export function handleCommandOrPathKey(
   return true;
 }
 
+/**
+ * Handle key events while in "search" mode.
+ * Returns true if the key was consumed.
+ */
 export function handleSearchKey(
   e: KeyEvent,
   opts: Pick<CommandBarKeyOptions, "commandBarMode" | "searchInputValue" | "onSearchExecute">,

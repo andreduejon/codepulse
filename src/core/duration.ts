@@ -1,3 +1,11 @@
+/** How long something took, as the app shows it. */
+
+/**
+ * Format the duration between two ISO timestamp strings as a compact string.
+ * Examples: "45s", "2m 30s", "1h 05m"
+ *
+ * Returns an empty string when either argument is null/empty.
+ */
 export function formatDuration(startedAt: string | null, completedAt: string | null): string {
   if (!startedAt || !completedAt) return "";
   const diffMs = new Date(completedAt).getTime() - new Date(startedAt).getTime();

@@ -17,16 +17,31 @@ export interface StashFileWidths {
 }
 
 export interface StashState {
+  /** Stash entries for the currently selected commit. */
   stashEntries: Accessor<Commit[]>;
+  /** Set of expanded stash hashes. */
   expandedStashes: Accessor<Set<string>>;
+  /** Cached stash files keyed by stash hash. */
   stashFileCache: Accessor<Map<string, FileChange[]>>;
+  /** Collapsed dirs per stash: stashHash → Set of collapsed dir paths. */
   stashCollapsedDirs: Accessor<Map<string, Set<string>>>;
+  /** Toggle expand/collapse and lazily load files. */
   toggleStash: (stashHash: string) => Promise<void>;
+  /** Toggle a directory within a stash's file tree. */
   toggleStashDir: (stashHash: string, dirPath: string) => void;
+  /** Build flat file tree rows for a stash. */
   getStashFileTreeRows: (stashHash: string) => FileTreeRow[];
+  /** Get column widths for a stash's file stats. */
   getStashFileWidths: (stashHash: string) => StashFileWidths;
 }
 
+/**
+ * Manages stash section state for the commit detail panel.
+ *
+ * Accepts the currently selected commit as a reactive accessor. Resets all
+ * state when the commit changes and handles lazy file loading on expand; the
+ * memory keeps it while the stashes are not shown (another tab, the other layout).
+ */
 export function useStashState(commit: Accessor<Commit | null | undefined>, memory?: DetailMemory): StashState {
   const { state, actions } = useAppState();
   const git = useGit();

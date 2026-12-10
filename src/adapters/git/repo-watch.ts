@@ -1,8 +1,14 @@
+/**
+ * What lets the auto refresh skip when nothing changed: a fingerprint of what Git keeps about the repository, read
+ * in-process (stats, no Git process), and a watch on the working tree. An idle repository then costs no Git process at
+ * all, where a refresh ran seven every interval.
+ */
 import { type Dirent, type FSWatcher, watch } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { runGit } from "./repo-git";
 
+/** Each repository's Git folders, read once: the worktree's own (HEAD, index) and the shared one (refs, packs). */
 const folders = new Map<string, Promise<{ gitDir: string; commonDir: string } | null>>();
 
 function gitFolders(repoPath: string) {
@@ -20,6 +26,11 @@ function gitFolders(repoPath: string) {
   return known;
 }
 
+/**
+ * A file's stamp, or `-` when it isn't there: its time and size, and its inode and change time. Git replaces a ref, HEAD
+ * and the index by writing a new file and renaming it over, so the inode changes even where the times are coarse (FAT,
+ * HFS+, some network drives: a second or two) and the size is the same (a ref is always 41 bytes).
+ */
 async function stamp(path: string): Promise<string> {
   try {
     const info = await stat(path);
@@ -29,6 +40,7 @@ async function stamp(path: string): Promise<string> {
   }
 }
 
+/** Every file under a folder (loose refs), with its stamp, in a fixed order. */
 async function stamps(dir: string): Promise<string[]> {
   let entries: Dirent[];
   try {
@@ -46,6 +58,12 @@ async function stamps(dir: string): Promise<string[]> {
   return parts.flat();
 }
 
+/**
+ * A fingerprint of the repository as Git keeps it: HEAD and its log, the index, every ref (loose, packed or a reftable),
+ * the last fetch, the stash, an operation in progress (merge, rebase), the settings and `info/exclude`. The same
+ * fingerprint means a refresh would read the same history, refs and staged files. Null when it can't be read; then
+ * nothing is skipped. Read off the main thread (asynchronous stats): thousands of loose refs took 100 ms read at once.
+ */
 export async function repoFingerprint(repoPath: string): Promise<string | null> {
   const dirs = await gitFolders(repoPath).catch(() => null);
   if (!dirs) return null;
@@ -83,8 +101,14 @@ export async function repoFingerprint(repoPath: string): Promise<string | null> 
   return Bun.hash([...parts, ...refs, ...own].join("\n")).toString(36);
 }
 
+/** A path the watch reports, relative to the working tree, that is Git's own (the fingerprint covers it). */
 export const isInsideGitFolder = (name: string) => /^\.git(?:[\\/]|$)/.test(name);
 
+/**
+ * Calls `onChange` when a file of the working tree changes; what changes inside `.git` is the fingerprint's. Null on
+ * Linux and when the system can't watch the folder, and `watching()` false once a watch failed: then every refresh reads
+ * the working tree, as without one.
+ */
 export function watchWorkTree(
   repoPath: string,
   onChange: () => void,

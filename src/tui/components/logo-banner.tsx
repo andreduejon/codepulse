@@ -31,6 +31,7 @@ const LOGO_ROWS: readonly (readonly Seg[])[] = ART.map(line => {
 export const LOGO_HEIGHT = LOGO_ROWS.length;
 export const LOGO_WIDTH = 63;
 
+/** Shared codepulse logo banner — renders the dual-tone block-art logo centered. */
 export default function LogoBanner() {
   const t = useT();
   const fgFor = (kind: ColorType) =>

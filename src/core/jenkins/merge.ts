@@ -1,3 +1,4 @@
+/** Jenkins builds and stages as the cache keeps them, and how new ones merge in. */
 import { mergeById } from "../merge-by-id";
 import { arr, nullable, nullStr, num, opt, recordOf, shape, str } from "../schema";
 import type { JenkinsJob, JenkinsJobFetchResult, JenkinsRun, JenkinsStage, JenkinsTestReport } from "./types";
@@ -5,6 +6,7 @@ import type { JenkinsJob, JenkinsJobFetchResult, JenkinsRun, JenkinsStage, Jenki
 export interface JenkinsCacheEntry {
   sha: string;
   runs: JenkinsRun[];
+  /** Pipeline jobs + stages keyed by run id. Log text is stored as a separate artifact. */
   jobs?: Record<string, JenkinsJob[]>;
 }
 

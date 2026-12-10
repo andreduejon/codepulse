@@ -20,17 +20,26 @@ export interface AppProps {
   autoRefreshInterval?: number;
   autoFetchInterval?: number;
   configInfo?: ConfigInfo;
+  /** Where the settings are kept: the user's settings file unless the caller gives another. */
   settings?: SettingsPort;
+  /** Git: the Git command line unless the caller gives another. */
   git?: GitPort;
   /** The providers' cache: the SQLite cache unless the caller gives another. */
   cacheStore?: CacheStorePort;
+  /** The providers: their definitions and the adapters each runs on. */
   providers?: ProviderSet;
+  /** Each provider's terminal module, one per provider in the set. */
   providerModules?: readonly AnyProviderModule[];
+  /** The browser and the environment. */
   system?: SystemPort;
+  /** The Dashboard's reads. */
   dashboard?: DashboardReader;
   startupMode: StartupMode;
+  /** Each provider's settings as startup read them, by its key. */
   initialProviderSettings?: CodepulseConfig["providers"];
+  /** The cache's cleanup of repositories unused for long, run after the first frame (`CACHE_CLEANUP_DELAY_MS`). */
   cleanupCache?: () => void;
+  /** When it runs, for tests: `CACHE_CLEANUP_DELAY_MS` after mounting unless given. */
   cleanupDelayMs?: number;
 }
 
@@ -56,6 +65,7 @@ export interface RepoSessionSnapshot {
   graphScrollTop: number;
 }
 
+/** Which screen the app opens on: the graph, the setup, the project selector (and why), or an error. */
 export type StartupMode =
   | { kind: "graph" }
   | { kind: "setup" }

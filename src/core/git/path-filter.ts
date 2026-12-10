@@ -1,10 +1,17 @@
+/**
+ * Path mode, without any UI framework: which commits touch a path, asked of Git in the graph's own scope (one branch,
+ * or all of them), worked out again as the graph changes, with the cursor moved to the nearest matching row. An answer
+ * for an older path, scope or repository is dropped.
+ */
 import type { GitPort } from "./port";
 import type { GraphRow } from "./types";
 
+/** The graph's scope: a branch shown on its own, else every branch or the checked-out one. */
 export function pathScope(viewingBranch: string | null, showAllBranches: boolean): { branch?: string; all: boolean } {
   return { branch: viewingBranch ?? undefined, all: viewingBranch ? false : showAllBranches };
 }
 
+/** The matching row nearest the cursor (the earlier one on a tie), or -1; the cursor itself when it matches. */
 export function nearestMatchingRow(rows: readonly GraphRow[], cursor: number, matches: ReadonlySet<string>): number {
   if (cursor < rows.length && matches.has(rows[cursor].commit.hash)) return cursor;
   let forward = -1;
@@ -48,6 +55,7 @@ export function createPathFilter(ports: PathFilterPorts) {
   let version = 0;
   const scope = () => pathScope(state.viewingBranch(), state.showAllBranches());
 
+  /** Asks Git; the answer, or null when a newer question, path, scope or repository came first. */
   async function ask(pathspec: string): Promise<Set<string> | null> {
     const asked = ++version;
     const path = repoPath();
@@ -63,6 +71,7 @@ export function createPathFilter(ports: PathFilterPorts) {
     return current ? hashes : null;
   }
 
+  /** The graph changed (pages, a refresh, another scope): the matches are worked out again, the cursor kept on one. */
   async function refresh(): Promise<void> {
     const path = state.pathFilter();
     if (!path) {
@@ -82,6 +91,10 @@ export function createPathFilter(ports: PathFilterPorts) {
   }
 
   return {
+    /**
+     * Applies a path from the command bar; empty clears path mode. `leaveOtherModes` runs once the path is set and
+     * before Git is asked: path mode replaces search and ancestry.
+     */
     async apply(pathValue: string, leaveOtherModes?: () => void): Promise<void> {
       const path = pathValue || null;
       actions.setPathFilter(path);

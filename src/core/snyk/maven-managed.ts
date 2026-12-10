@@ -1,5 +1,10 @@
+/**
+ * Maven's managed versions: a pom's parents, properties and dependencyManagement, read from the poms a `PomSource`
+ * gives, and the dependency graph's packages they pin. The adapter reads the poms (adapters/snyk/maven-managed.ts).
+ */
 import type { SnykDependencyGraph } from "./types";
 
+/** An XML element with its child elements and its own text; enough for a POM, which has no mixed content. */
 export interface XmlElement {
   name: string;
   children: XmlElement[];
@@ -17,6 +22,7 @@ const decode = (text: string) =>
         : (ENTITIES[code] ?? entity),
   );
 
+/** The document's root element; tolerant of anything a POM won't contain (attributes and namespaces are dropped). */
 export function parseXml(text: string): XmlElement | null {
   const document: XmlElement = { name: "", children: [], text: "" };
   const stack = [document];
@@ -51,6 +57,7 @@ interface DependencyEntry {
   version?: string;
   scope?: string;
   type?: string;
+  /** Another artifact of the same coordinates (`tests`, `sources`). */
   classifier?: string;
 }
 
@@ -61,10 +68,13 @@ export interface Pom {
   version?: string;
   parent?: { groupId?: string; artifactId?: string; version?: string; relativePath: string | null };
   properties: Record<string, string>;
+  /** `<dependencyManagement>`'s entries. */
   managed: DependencyEntry[];
+  /** `<dependencies>`' entries. */
   dependencies: DependencyEntry[];
 }
 
+/** Where POMs come from: the repository's own (`PomIndex`) or the local Maven repository's. */
 export interface PomSource {
   read(path: string): Promise<Pom | null>;
   parentOf(pom: Pom): Promise<Pom | null>;
@@ -116,6 +126,7 @@ export function parsePom(path: string, text: string): Pom | null {
 
 const MAX_DEPTH = 10;
 
+/** A POM and the ancestors its source has, the POM itself first. */
 export async function lineage(index: PomSource, pom: Pom): Promise<Pom[]> {
   const chain = [pom];
   for (let current = pom; chain.length < MAX_DEPTH; ) {
@@ -139,6 +150,7 @@ export function interpolate(value: string, properties: Readonly<Record<string, s
   return result;
 }
 
+/** Properties as Maven sees them in this POM: ancestors' first, then its own, then `project.*`. */
 export function effectiveProperties(chain: readonly Pom[]): Record<string, string> {
   const [pom] = chain;
   const properties: Record<string, string> = {};
@@ -159,11 +171,17 @@ export function effectiveProperties(chain: readonly Pom[]): Record<string, strin
   return properties;
 }
 
+/** `null` when the version is unknown: an unresolved property, a range, or none at all. */
 export type ManagedVersions = Map<string, string | null>;
 
 export const resolvedVersion = (version: string | undefined) =>
   version && !version.includes("${") && !/^[[(]/.test(version) ? version : null;
 
+/**
+ * What a POM's effective `<dependencyManagement>` pins, keyed `groupId:artifactId`: its own entries, then its
+ * in-repo parents', then in-repo BOMs it imports. Parents' entries are interpolated with this POM's properties, as
+ * Maven inherits before it interpolates; a BOM uses its own.
+ */
 export async function mavenManagedVersions(index: PomSource, path: string, depth = 0): Promise<ManagedVersions> {
   const managed: ManagedVersions = new Map();
   const pom = await index.read(path);

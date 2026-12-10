@@ -34,6 +34,7 @@ export interface VulnerabilityRowsView {
   sectionLabelWidth: (section: Section) => number;
   packageLabelWidth: (pkg: PackageRow) => number;
   findingExpanded: (key: string) => boolean;
+  /** A finding the compared scan did not have: marked with a muted `new`. */
   isNew: (entry: SnykVulnerabilityEntry) => boolean;
   sectionExpanded: (section: Section) => boolean;
   packageExpanded: (pkg: PackageRow) => boolean;
@@ -109,6 +110,7 @@ function Entry(entryProps: {
   entry: SnykVulnerabilityEntry;
   last: boolean;
   indent?: string;
+  /** The `new` mark; left out under NEW, where every finding is new. */
   markNew?: boolean;
 }) {
   const t = useT();

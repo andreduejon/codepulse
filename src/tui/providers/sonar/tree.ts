@@ -9,6 +9,7 @@ export interface TreeNode<T> {
   key: string;
   value: T;
   children?: readonly TreeNode<T>[];
+  /** Open when the tab first shows it; the tab keeps which the user opened or closed. */
   open?: boolean;
 }
 
@@ -20,10 +21,15 @@ export interface TreeRow<T> {
    * `branchedTop`.
    */
   prefix: string;
+  /** Its children's open state: `true`, `false`, or `null` for a leaf. */
   open: boolean | null;
   depth: number;
 }
 
+/**
+ * The rows of a tree, in order: every node whose ancestors are all open. `toggled` holds the keys the user opened or
+ * closed against their default.
+ */
 export function treeRows<T>(
   nodes: readonly TreeNode<T>[],
   toggled: ReadonlySet<string>,
@@ -50,5 +56,6 @@ export function treeRows<T>(
   return rows;
 }
 
+/** The marker before a row's label: open, closed, or a leaf's at the top (`·`). */
 export const treeMarker = (row: Pick<TreeRow<unknown>, "open" | "depth">) =>
   row.open === true ? "▾ " : row.open === false ? "▸ " : row.depth === 0 ? "· " : "";

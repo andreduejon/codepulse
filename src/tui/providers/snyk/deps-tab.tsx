@@ -22,6 +22,7 @@ import { SnykControlRow, type SnykDetailTabProps, scanLabel, snykScanIdentity, u
 import { useSnykTabMemory } from "./view-memory";
 
 export type SnykDependenciesTabProps = SnykDetailTabProps & {
+  /** `v` on a vulnerable package: open Vulnerabilities filtered to `name@version`. */
   onShowVulnerabilities: (query: string) => void;
   setDetailCursorShortcut: (shortcut: { key: string; desc: string } | null) => void;
 };
@@ -68,9 +69,11 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
   const groupByIndex = () => base() + 1;
   const scopeIndex = () => base() + 2;
   const filterIndex = () => base() + 3;
+  /** Cursor index of the first tree row (after the controls). */
   const rowBase = () => base() + 4;
   const filter = useSnykFilter(props, filterIndex);
   const [scope, setScope] = createSignal<DependencyScopeFilter>("all");
+  /** Each package's own findings (manifest + `name@version`): triangles and the JSON copy. */
   const vulnerabilities = createMemo(() => dependencyVulnerabilities(props.scan?.findings ?? []));
   const [groupBy, setGroupBy] = createSignal<DependencyGroupBy>("tree");
   const projects = createMemo(() => props.scan?.dependencyProjects ?? []);
@@ -104,6 +107,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
       }),
   );
   const { copiedId, copyToClipboard } = useClipboard();
+  /** Copy, Group by, Scope and filter only when there is something to browse (like Vulnerabilities without findings). */
   const controls = () => !!props.scan && projects().length > 0;
   const itemCount = () => (controls() ? rowBase() + navRows().length : base());
   let disposed = false;
@@ -111,6 +115,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
 
   const usableWidth = () =>
     Math.max(1, props.contentWidth ?? Math.max(Math.floor(dimensions().width * DETAIL_PANEL_WIDTH_FRACTION), 60) - 4);
+  /** Sibling groups (same parent) with any triangle reserve its column on every row, so `dev`/`repeated` line up. */
   const markerGroups = createMemo(
     () => new Set(rows().flatMap(row => (row.kind === "dependency" && row.vulnerability ? [parentKey(row)] : []))),
   );
@@ -125,6 +130,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
     const name = row.kind === "dependency" && !full ? row.label.slice(row.label.lastIndexOf(":") + 1) : row.label;
     return `${name}${incomplete ? " · incomplete" : ""}`;
   };
+  /** Filter hits within the package name (or the whole label for an exact `name@version` query), like matching. */
   const highlightedLabel = (row: DependencyTreeRow) => {
     const text = label(row);
     const query = filter.query().trim();
@@ -132,6 +138,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
     const name = at > 0 ? text.slice(0, at) : text;
     return [highlightMatch(name, query, t().snykBg), text.slice(name.length)];
   };
+  /** Nesting shows the path; the cursor row shows the full name, banner-scrolled when clipped. */
   const labelWidth = (row: DependencyTreeRow) => dependencyLabelWidth(row, layout(row));
   const bannerOverflow = createMemo(() => {
     if (!props.detailFocused()) return 0;
@@ -139,6 +146,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
     return row?.kind === "dependency" ? Math.max(0, label(row, true).length - labelWidth(row)) : 0;
   });
   const bannerOffset = useBannerScroll(bannerOverflow, { key: props.detailCursorIndex });
+  /** Flat packages per project as the view sees them (scope and filter applied); graphs stay out — they are large. */
   const dependenciesJson = () => {
     const scan = props.scan;
     if (!scan) return "";
@@ -155,6 +163,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
       2,
     );
   };
+  /** Every row in cursor order: Scan, then the controls and the tree when there is something to browse. */
   const rowKeys = () => [
     ...(props.unavailable ? [] : ["scan"]),
     ...(controls() ? ["copyJson", "groupBy", "scope", "filter", ...navRows().map(row => row.key)] : []),
@@ -268,6 +277,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
     });
   });
 
+  /** The cursored vulnerable package, if any: `v` and the footer hint act on it. */
   const cursorVulnerable = () => {
     if (!props.detailFocused()) return null;
     const row = navRows()[props.detailCursorIndex() - rowBase()];

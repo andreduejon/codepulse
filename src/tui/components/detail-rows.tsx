@@ -9,6 +9,7 @@ import Badge from "./badge";
 import { SHORT_HASH_LEN } from "./detail-types";
 import { useBadgeTip } from "./hover-tip";
 
+/** What the Info tab rows read from the detail view: cursor, highlight, mouse activation and banner scroll. */
 export interface DetailRowsView {
   mouseEnabled: () => boolean | undefined;
   findItemIndex: (type: InteractiveItem["type"], keyOrSection?: string, idx?: number) => number;
@@ -16,18 +17,25 @@ export interface DetailRowsView {
   highlightBg: (itemIndex: number) => string | undefined;
   activate: (event: MouseEvent, itemIndex: number) => void;
   copiedField: () => CopyableField | null;
+  /** Banner-scrolled text for a copyable field, or null when it isn't scrolling. */
   scrolledCopyableText: (field: CopyableField) => string | null;
+  /** Banner scroll of the cursored item when it shows `text`, or null. */
   bannerScroll: (text: string) => { visibleWidth: number; bannerOffset: number } | null;
   getTagForHash: (hash: string) => string | null;
 }
 
+/** One copyable row with cursor highlight, banner scroll, and "✓ copied" feedback. */
 export function CopyableRow(
   props: Readonly<{
     view: DetailRowsView;
     field: CopyableField;
+    /** Fallback content shown when not banner-scrolling. */
     children: JSXElement;
+    /** Text color when not cursored. Defaults to t().foreground. */
     fg?: string;
+    /** wrapMode for the text element. Defaults to "none". */
     wrapMode?: "none" | "char" | "word";
+    /** Optional ref callback forwarded to the outer box for scroll-into-view. */
     ref?: (el: Renderable) => void;
   }>,
 ) {
@@ -72,6 +80,7 @@ export function CopyableRow(
   );
 }
 
+/** A collapsible section header (Children, Parents) with interactive highlight. */
 export function InteractiveSectionHeader(
   props: Readonly<{
     view: DetailRowsView;
@@ -106,6 +115,7 @@ export function InteractiveSectionHeader(
   );
 }
 
+/** A child or parent commit row: short hash plus its branch (or tag) badge. */
 export function InteractiveCommitEntry(
   props: Readonly<{
     view: DetailRowsView;
@@ -124,6 +134,7 @@ export function InteractiveCommitEntry(
   let entry: Renderable | undefined;
   const tag = () => props.view.getTagForHash(props.hash);
 
+  /** Resolved badge name for this entry */
   const badgeName = () => {
     if (props.branchName !== "") return props.branchName;
     return tag() ?? "deleted";
@@ -135,6 +146,10 @@ export function InteractiveCommitEntry(
     for (const child of entry?.getChildren() ?? []) child.selectable = !props.view.mouseEnabled();
   });
 
+  /**
+   * The cursored entry's badge scrolls a long name like a banner; the others cut it at BADGE_NAME_MAX, as the graph
+   * does, and show it whole in a tooltip.
+   */
   const badgeScrollProps = () =>
     cursored() ? (props.view.bannerScroll(badgeName()) ?? {}) : { maxLength: BADGE_NAME_MAX };
   const hoverBadges = useBadgeTip();

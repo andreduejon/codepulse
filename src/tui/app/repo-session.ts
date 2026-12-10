@@ -1,3 +1,10 @@
+/**
+ * The open repository and moving between repositories: the group's arrows, the project selector and a Dashboard jump
+ * all switch through here. The apps left last keep their graph and scroll position, so coming back shows them at
+ * once; what belongs to the repository left (dialogs, filters, notices, provider data) goes. Also the cache screen,
+ * which pauses the providers while it is open.
+ */
+
 import { type Accessor, batch, createEffect, createSignal, onCleanup, type Setter } from "solid-js";
 import type { CacheRepositorySummary, CacheStorePort } from "../../core/cache-store";
 import { mergeOptions, startViewFor } from "../../core/settings/config";
@@ -19,14 +26,19 @@ export function useRepoSession(opts: {
   providers: Pick<ProviderHost, "invalidateAll">;
   cacheScreenVisible: Accessor<boolean>;
   setCacheScreenVisible: Setter<boolean>;
+  /** What belongs to the repository being left: dialogs, the command bar, highlights, notices, the details. */
   clearTransient: () => void;
+  /** The graph's scroll position, read when leaving it and set when coming back. */
   graphScroll: { top: () => number; scrollTo: (top: number) => void };
   closeDialog: () => void;
   isDisposed: () => boolean;
+  /** The providers' cache. */
   cacheStore: CacheStorePort;
 }) {
   const { state, actions, settings } = opts;
+  /** The project selector (Menu → Switch repository). */
   const [selectorVisible, setSelectorVisible] = createSignal(false);
+  /** The apps left last keep their graph, so coming back shows it at once; older ones read again. */
   let sessions: ReadonlyMap<string, RepoSessionSnapshot> = new Map();
 
   // The graph's scroll position to restore once it is laid out (a repository shown again, the cache screen closed).
@@ -110,17 +122,21 @@ export function useRepoSession(opts: {
     });
   };
 
+  /** Where the graph was when the cache screen opened: it comes back there. */
   let cacheGraphScrollTop = 0;
 
   return {
+    /** Every repository the config knows. */
     knownRepos: () => settings.port.knownRepos(),
     switchTo,
+    /** The previous or next app of the open one's group (`shift ←` / `shift →`). */
     switchInGroup: (direction: 1 | -1) => {
       const nextPath = nextGroupRepoPath(settings.port.knownRepos(), opts.repoPath(), direction, settings.display());
       if (nextPath) switchTo(nextPath);
     },
     selectorVisible,
     setSelectorVisible,
+    /** A scroll position the graph waits to take; it keeps the graph from scrolling to the cursor meanwhile. */
     pendingGraphScrollTop,
     openCacheScreen: () => {
       cacheGraphScrollTop = opts.graphScroll.top();
@@ -131,6 +147,7 @@ export function useRepoSession(opts: {
       opts.setCacheScreenVisible(false);
       setPendingGraphScrollTop(cacheGraphScrollTop);
     },
+    /** Removes a repository's cache; the open one's providers start over. */
     evictCache: async (repo: CacheRepositorySummary) => {
       const { hash } = await opts.cacheStore.identity(opts.repoPath());
       if (opts.isDisposed() || !opts.cacheScreenVisible()) throw new Error("Cache screen is closed.");

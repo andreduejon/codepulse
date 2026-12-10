@@ -2,11 +2,16 @@ import type { GitHubJob, GitHubJobFetchResult, GitHubWorkflowRun } from "../../.
 import type { JobLogTarget } from "../shared/job-log-dialog";
 import { githubJobLogEntries, githubJobSummary } from "./job-summary";
 
+/** What a job log reads from the GitHub provider. */
 export interface GitHubLogReader {
   fetchJobLogForJob: (jobId: number, run: GitHubWorkflowRun, signal?: AbortSignal) => Promise<string>;
   fetchJobsForRun: (run: GitHubWorkflowRun, signal?: AbortSignal) => Promise<GitHubJobFetchResult>;
 }
 
+/**
+ * A GitHub job in the log viewer, ←/→ to the run's other jobs. The title gives the job's time and the log starts
+ * with its steps (marks and times); they are read again with the log, so `r` updates a running job.
+ */
 export function githubJobLogTarget(
   ci: GitHubLogReader,
   job: GitHubJob,

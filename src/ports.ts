@@ -19,12 +19,15 @@ import { builtInProviders, type CacheOptions, type ProviderPlugin, providerSetOf
 
 export type { CacheOptions } from "./providers";
 
+/** The Dashboard's reads: Git through the app's Git port, and each provider's stored events (through the module, for
+ * tests' spies). */
 export function terminalDashboard(git: GitPort, providers: ProviderSet, settings?: SettingsPort): DashboardReader {
   return {
     readEvents: (app, options) => dashboardLoad.loadAppEvents(app, options, providers, git, settings),
   };
 }
 
+/** The terminal app's adapters, every cache on one folder and one registry; the built-in providers unless given. */
 export function terminalPorts(
   caches: CacheOptions = {},
   plugins: readonly ProviderPlugin[] = builtInProviders,
@@ -32,6 +35,7 @@ export function terminalPorts(
   return portsFrom({}, caches, plugins);
 }
 
+/** The ports given, the terminal app's for the others. */
 export function portsFrom(
   given: Partial<AppPorts>,
   caches: CacheOptions = {},

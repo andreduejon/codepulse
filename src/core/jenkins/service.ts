@@ -1,3 +1,11 @@
+/**
+ * Jenkins for one open repository, without any UI framework: which commits and jobs to ask about, builds and their
+ * stages and test reports, console logs, what the cache keeps, the multibranch limit's notice, and the freeze after
+ * an authentication failure. When it fetches is the fetch lifecycle's (core/fetch-lifecycle.ts).
+ *
+ * Everything outside comes through ports; the Solid hook (providers/jenkins/use-jenkins-ci.ts) builds them.
+ */
+
 import { bannerOrFallback } from "../banner";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
 import {
@@ -34,7 +42,9 @@ import type {
   JenkinsRun,
 } from "./types";
 
+/** Jenkins' API: the requests the service makes. */
 export interface JenkinsApiPort {
+  /** The newest builds of the jobs, for the graph's commits; `knownLastBuilds` skips jobs with no new build. */
   fetchJenkinsGraphDataForSHAs: (
     jobs: JenkinsJobConfig[],
     username: string | undefined,
@@ -47,6 +57,7 @@ export interface JenkinsApiPort {
       preferredBranches?: ReadonlySet<string>;
     },
   ) => Promise<JenkinsListedBuilds>;
+  /** The builds of the jobs for some commits, with their details. */
   fetchJenkinsDataForSHAs: (
     jobs: JenkinsJobConfig[],
     username: string | undefined,
@@ -76,6 +87,10 @@ export interface JenkinsApiPort {
 
 export type JenkinsCachePort = LogCachePort<JenkinsCacheEntry>;
 
+/**
+ * What the app gives the provider from outside: its API, a cache with a limit, and the token in an environment
+ * variable. The terminal app's are in src/providers/jenkins/adapters.ts.
+ */
 export interface JenkinsAdapters {
   api: JenkinsApiPort;
   cache: (maxEntries: ProviderCacheLimit) => JenkinsCachePort;
@@ -92,8 +107,10 @@ export interface JenkinsServicePorts {
   onDataChange: () => void;
 }
 
+/** A job's URL as Jenkins lists it and as it is configured, compared without the trailing slash. */
 const withoutSlash = (url: string) => url.trim().replace(/\/+$/, "");
 
+/** Whether every job knows its test report: one, or none (`null`). */
 const reportsKnown = (jobs: readonly JenkinsJob[]) => jobs.every(job => job.tests !== undefined);
 
 export function createJenkinsService(ports: JenkinsServicePorts) {
@@ -138,6 +155,12 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     ports.onDataChange();
   }
 
+  /**
+   * After a discovery that read every job: the builds of a job Jenkins no longer lists go when they can't be right any
+   * more. One still running can't finish, and a job no longer configured takes its builds along (the cache's too). A
+   * finished build of a branch job under a configured project stays: its branch was merged and deleted, so Jenkins
+   * stopped listing the job, but the build is still its commit's.
+   */
   function dropUnlistedRuns(listedJobUrls: readonly string[], configured: readonly JenkinsJobConfig[]): void {
     const listed = new Set(listedJobUrls.map(withoutSlash));
     const roots = configured.map(job => withoutSlash(job.url));
@@ -149,6 +172,12 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     }
   }
 
+  /**
+   * Asks Jenkins about `shas`. Every fetch starts from the configured jobs, so a branch pushed since is found (one
+   * request per multibranch project lists its branch jobs). Commits already asked about may skip the jobs whose last
+   * build is unchanged and finished; new commits and a `thorough` fetch (Reload) skip none: a build can be for a
+   * commit the graph didn't have when its job was last listed.
+   */
   async function fetchForSHAs(shas: string[], mode: "shallow" | "full", signal?: AbortSignal, thorough = false) {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
@@ -194,6 +223,11 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     return { firstError: result.error, failure: result.failure, stale: false };
   }
 
+  /**
+   * Read cached commits from disk (no network). With `everyCached`, also the commits below the fetch depth that are
+   * not in memory yet: the cache limit decides how many commits keep their builds, the fetch depth only how many
+   * Jenkins is asked about. Those are peeked, not read, so showing them does not count as a use for eviction.
+   */
   async function hydrateCachedCandidates(
     repoPath: string,
     shas: readonly string[],
@@ -225,6 +259,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     if (changed) rebuildCaches();
   }
 
+  /** The finished builds of these commits, with the stages read for them, into the cache (one write for all). */
   async function persistTerminalRuns(repoPath: string, shas: readonly string[], epoch: number): Promise<void> {
     const isCurrent = () => lifecycle().isCurrent(epoch, repoPath);
     if (!isCurrent()) return;
@@ -434,7 +469,9 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
   }
 
   return {
+    /** A commit's builds, or null before any were read. Not reactive: the adapter makes it so. */
     getCommitData: (sha: string) => commitDataCache.get(sha) ?? null,
+    /** Every build held for the open repository. Not reactive: the adapter makes it so. */
     heldEntries: () => [...commitDataCache.values()],
     queriedSHAs,
     isAvailable,
