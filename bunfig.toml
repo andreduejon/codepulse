@@ -1,4 +1,5 @@
-# Source runs (`bun run`, scripts, the installer checks without node_modules): lazy disk-cached Solid transform.
+# Source runs (`bun run`, scripts, the demo): OpenTUI's Solid transform, kept on disk (tests/solid-cache.ts). It loads
+# Babel only for a file to transform, so the installer checks run plain TypeScript without node_modules.
 preload = ["./tests/solid-cache.ts"]
 
 [test]
