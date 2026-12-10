@@ -149,6 +149,8 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
     kept.expanded = expandedNamespaces();
   };
 
+  // A new commit opens every namespace with the cursor on top. Live updates for the same commit keep the
+  // user's open/closed choices (new namespaces open) and keep the cursor on the same row.
   createEffect(() => {
     const sha = props.sha;
     if (props.unavailableReason || liveUnavailable() || commitLoading() || data()?.liveFetched) return;

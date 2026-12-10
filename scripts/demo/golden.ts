@@ -574,6 +574,7 @@ async function main(argv: string[]): Promise<number> {
   const templateDir = plays.length > 1 ? createWorldTemplate(FIXED_NOW) : undefined;
   const results = new Map<string, Awaited<ReturnType<typeof playOnce>>>();
   const queue = [...plays];
+  // A few at a time: each is a whole app with its own Git repositories.
   const workers = Math.min(plays.length, Math.max(4, Math.min(8, availableParallelism())));
   try {
     await Promise.all(

@@ -63,6 +63,7 @@ export interface GuidedSetupValues {
   preferences: RepositoryPreferences;
   /** Those that differ from what the setup opened with: the app's own show the theme under the cursor meanwhile. */
   changed: Partial<RepositoryPreferences>;
+  /** Each provider whose settings changed, by its id: its settings whole. */
   providers: Readonly<Record<string, SettingsSection>>;
   /** The Dashboard's settings whole when its step changed them; undefined when they stay as they were. */
   dashboard?: DashboardSettings;
@@ -70,6 +71,7 @@ export interface GuidedSetupValues {
 
 /** A provider as the setup offers it: a step of its own, Enabled first and its other rows while it is on. */
 export interface SetupProvider {
+  /** Its id, its view's. */
   id: string;
   name: string;
   /** What this repository has now. */
@@ -91,6 +93,7 @@ export interface CopySource {
   group?: string;
   preferences: RepositoryPreferences;
   dashboard: DashboardSettings;
+  /** Each provider's settings, by its id. */
   providers: Readonly<Record<string, SettingsSection>>;
 }
 
@@ -109,6 +112,7 @@ export interface GuidedSetupProps {
   views: readonly PreferenceChoice[];
   /** The providers, in the Menu's order. */
   providers: readonly SetupProvider[];
+  /** The Dashboard's settings now. */
   dashboard: DashboardSettings;
   /** The other repositories with settings, to copy from: all but their app name and their lists. */
   sources: readonly CopySource[];
@@ -143,6 +147,10 @@ type SetupRow =
   | { kind: "header"; label: string }
   /** Words to read, not a row to select: General's opening. */
   | { kind: "note"; text: string }
+  /**
+   * Nothing to change here: shown whole on its own row (Origin, Path, under their headers), or `labelled` as the
+   * Menu's (GitHub's Host), with its ✓ or ✗.
+   */
   | {
       kind: "info";
       label: string;
@@ -164,6 +172,7 @@ type SetupRow =
       maxLength?: number;
       /** What Enter takes: anything else keeps the field open. */
       accepts?: (value: string) => boolean;
+      /** ✓ or ✗ after the value; null, none yet. */
       mark?: () => boolean | null;
       /** Cut at its end (a command), not its start (an address). */
       keepStart?: boolean;
@@ -406,6 +415,7 @@ function copiedSettings(provider: SetupProvider, from: SettingsSection, into: Se
 function copyChoices(sources: readonly CopySource[], group: string): Suggestion[] {
   const own = group.trim();
   const groupOf = (s: CopySource) => s.group?.trim() || NO_GROUP;
+  // One group (or none): nothing to tell apart, no headers.
   if (new Set(sources.map(groupOf)).size < 2) return sources.map(s => ({ value: s.name }));
   const rank = (name: string) => (name === own ? 0 : name === NO_GROUP ? 2 : 1);
   return [...sources]
@@ -453,6 +463,7 @@ function settingItemToRow(
           suggestions: opts.suggestions ?? (() => []),
           explanation,
           accepts: item.isDraftValid,
+          // The row adding to a list the provider needs shows ✗ while that list is empty, as the badge does.
           mark: adds(item) && opts.emptyNeeded ? () => false : item.showValidity === false ? undefined : item.valid,
           adds: adds(item),
           keepStart: item.keepStart,
@@ -566,6 +577,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const covered = new Set(list.filter(n => n.oneOf && checks.get(n.id)?.found).map(n => n.oneOf));
     return list.filter(n => !(n.oneOf && covered.has(n.oneOf) && checks.get(n.id)?.found === false));
   };
+  // Each tool looked up once it is needed: a provider turned on, the repository's paths read.
   createEffect(() => {
     for (const provider of props.providers)
       for (const need of provider.requirements?.(draftOf(provider)) ?? []) locate(need);
@@ -952,11 +964,15 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     setStep(next);
     if (stepList) stepList.scrollTop = 0;
     setScrolled(0);
+    // The themes open on the one picked, any other step on its first row that changes something (General's Group,
+    // not its Origin, which only copies).
     const picked = selectable().findIndex(r => r.kind === "theme" && r.id === preferences().theme);
     const first = selectable().findIndex(r => r.kind !== "info");
     setCursor(Math.max(0, picked >= 0 ? picked : first));
   };
 
+  // The app in the theme under the cursor while the themes are open, else in the one picked. Closing, the setup puts
+  // back the theme it started with: Save's settings bring the picked one back, Esc leaves it as it was.
   createEffect(() => {
     const row = selected();
     props.previewTheme?.(row?.kind === "theme" ? row.id : preferences().theme);
@@ -1058,9 +1074,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       own();
       moveStep(event.shift ? -1 : 1);
     } else if (!editing() && (name === "left" || name === "h" || name === "right" || name === "l")) {
+      // As the Menu's tabs: a field being edited has its own.
       own();
       moveStep(name === "left" || name === "h" ? -1 : 1);
     } else if ((down || up) && step() === FIXED_STEPS.save.id) {
+      // The Summary's list scrolls when it is longer than the step.
       own();
       stepList?.scrollBy({ x: 0, y: down ? 1 : -1 });
     } else if ((down || up) && selectable().length > 0) {
@@ -1197,6 +1215,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           row.suggestions().filter(s => !row.accepts || row.accepts(s.value)),
           typed() === row.value() ? "" : typed(),
         ).length > 0;
+      // As the list is: open, ↑/↓ choose in it and Esc closes it; closed, ↓ opens it and Esc leaves the field.
       return {
         action: [],
         widest: [],
@@ -1209,6 +1228,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           : [
               { key: "enter", desc: " confirm", rank: 1 },
               ...(listed ? [{ key: "↓", desc: " open list", rank: 2 }] : []),
+              // A list's field after an entry, or holding one it takes: Esc keeps it, so it is done, not cancelling.
               {
                 key: "esc",
                 desc: row?.kind === "text" && row.adds && (added() || canAdd(row)) ? " done" : " cancel",
@@ -1282,6 +1302,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** The room a value has: less its mark's on a provider's step. */
   const valueRoom = () => VALUE_WIDTH - (marked() ? MARK_WIDTH : 0);
 
+  /** A header of the Summary's, as a step's: a blank line above it unless it is the first. */
   const sectionHeader = (label: string, spaced: boolean) => (
     <box flexDirection="column" paddingX={4}>
       <Show when={spaced}>
@@ -1378,6 +1399,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         }}
         onMouseDown={(event: MouseEvent) => {
           if (event.button !== MouseButton.LEFT || edited()) return;
+          // Kept here, as the Menu's rows keep theirs: a click changes the row, it selects no text.
           event.stopPropagation();
           event.preventDefault();
           // A click on the selected row changes it, as Enter does. Another's selects it.
@@ -1406,6 +1428,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
               columns(
                 info().label,
                 labelColor,
+                // As the Menu's: ✓ copied in its place a moment after Enter.
                 <Show
                   when={copiedLabel() === info().label}
                   fallback={valueText(info().value, () => t().foregroundMuted)}
@@ -1420,6 +1443,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           </Match>
           <Match when={row.kind === "entry" && row}>
             {entry => {
+              // As the Menu's: ✓ copied at its end a moment, the value cut to make room.
               const isCopied = () => copiedLabel() === entry().label;
               return (
                 <>
@@ -1466,18 +1490,23 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                     onSubmit={value => {
                       // Read `field()` before closing editing so the Match branch hasn't unmounted.
                       const r = field();
+                      // Nothing chosen in a list it takes only from (Copy from), or what it holds, or nothing more to
+                      // add to a list (New job, open again after an entry): closed, as Esc.
                       const nothing = !value.trim() || value.trim() === r.value();
                       if ((r.listFirst && nothing) || (r.adds && !value.trim())) {
                         setEditing(false);
                         setRefused(false);
                         return;
                       }
+                      // What it can't take (a job already listed) keeps the field open, as the Menu's, and the banner
+                      // says why.
                       if (r.accepts && !r.accepts(value)) {
                         setRefused(true);
                         return;
                       }
                       r.set(value.trim());
                       setEditing(false);
+                      // A field adding to a list opens again, empty, for the next one: letters typed next are its.
                       if (r.adds && value.trim()) {
                         setTyped("");
                         setAdded(true);
@@ -1622,6 +1651,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             </text>
           }
         >
+          {/* The value before right-aligned in its column, so the arrows line up. */}
           <text wrapMode="none" fg={t().foregroundMuted}>
             {`${before.padStart(cols.before)}${ARROW}`}
             <span style={{ fg: t().foreground }}>{after}</span>
@@ -1767,6 +1797,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     onMouseDown: (event: MouseEvent) => {
       if (event.button !== MouseButton.LEFT || (opts.enabled && !opts.enabled())) return;
       event.stopPropagation();
+      // Over the step it opened: closed until the mouse moves, then naming what it hides now.
       bandTips.quiet = true;
       opts.clearTip();
       opts.onClick();
@@ -1829,6 +1860,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       if (piece.cutEnd && last) shown[shown.length - 1] = { ...last, text: `${last.text.slice(0, -1)}…`, mark: false };
       return shown;
     };
+    /**
+     * A cut badge under the mouse, or one whose ✗ is past the edge: its whole name in the tooltip, as a cut value's.
+     */
     const tip = badgeTip(
       () => [{ name: `${info.label}${missing(info) ? " ✗" : ""}`, dimmed: true }],
       () => CARD_TIP_ROOM,
@@ -1899,6 +1933,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           borderStyle="single"
           borderColor={t().accent}
         >
+          {/* The steps in one line: when they need more room, an arrow at each end, the badges between them cut at the
+              edges. */}
           <box flexDirection="row" height={1} flexShrink={0} paddingX={4}>
             <Show when={overflows()}>
               {stepArrow(-1)}
@@ -1914,6 +1950,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           </box>
           <box height={1} />
 
+          {/* Every step as tall: the card and the banner above it never move. What is longer scrolls. */}
           <scrollbox
             ref={attachStepList}
             height={STEP_HEIGHT}

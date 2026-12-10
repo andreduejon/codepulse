@@ -30,6 +30,7 @@ export interface ProviderTreeRun<TRaw> {
   runNumber: number;
   /** When it last changed: its age. */
   updatedAt: string;
+  /** The run's web page, opened with `o`. */
   url?: string;
   raw: TRaw;
 }
@@ -42,6 +43,7 @@ export interface ProviderTreeJob<TJobRaw> {
   /** When it ended: an earlier attempt's age. */
   completedAt: string | null;
   steps: ProviderTreeStep[];
+  /** The job's web page, opened with `o`. */
   url?: string;
   /** Why it failed, one selectable row each after the steps (GitHub annotations, Jenkins failed tests). */
   notes?: ProviderTreeNote[];
@@ -94,6 +96,7 @@ export interface ProviderTreeNote {
   /** `✗` in the error colour for a failure, `!` in the warning colour for a warning. */
   mark: "fail" | "warning";
   text: string;
+  /** Its web page for `o`; the job's page otherwise. */
   url?: string;
   /** Text to find in the job's log when the note is opened (an annotation's message). */
   search?: string;
@@ -386,6 +389,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
         setFetchedJobs(prev => new Map(prev).set(run.id, initialJobs));
         if (wasFocusedRun) {
           queueMicrotask(() => {
+            // Tracked: a run that arrives later (its commit's data loads after the focus) still gets the cursor, once.
             const jobIdx = flatItems().findIndex(item => item.kind === "job" && item.run.id === run.id);
             if (jobIdx >= 0) props.setDetailCursorIndex(jobIdx);
           });
@@ -476,6 +480,9 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     setPendingFocusRunId(null);
   });
 
+  // The dashboard's event: its run opens once (closing it sticks), and the focus starts on it once. Opening loads its
+  // jobs, so it waits until the event stays selected: browsing past events loads nothing. Jobs already loaded, or the
+  // tab's focus, open it at once.
   createEffect(() => {
     const id = props.targetRunId;
     const run = id ? props.runs.find(candidate => candidate.id === id) : undefined;
@@ -594,6 +601,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   );
 
   const placeholderRow = (lead: () => string, content: JSX.Element) => (
+    // The reason the jobs did not load (Reload commit retries), like the other placeholders.
     <box flexDirection="row" width="100%">
       <text flexShrink={0} wrapMode="none" fg={t().border}>
         {lead()}└─
@@ -744,6 +752,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                     // Earlier attempts follow the jobs, so the last job is only last without them.
                     const jobIsLast = () => jobIndexFn() === jobs().length - 1 && attempts().length === 0;
                     const notes = () => job.notes ?? [];
+                    /** The lead of the job's children: steps, the notes row, and the notes without one. */
                     const childLead = () => runLead() + (jobIsLast() ? "   " : "│  ");
 
                     return (

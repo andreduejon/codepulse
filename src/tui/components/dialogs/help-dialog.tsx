@@ -62,6 +62,7 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
         <DialogTitleBar title="Help" onClose={props.onClose} />
         <DialogTabs tabs={HELP_TABS} active={activeTab()} dialogWidth={dialogWidth} onSelect={setActiveTab} />
 
+        {/* Keybind list */}
         <scrollbox
           ref={scrollboxRef}
           flexGrow={1}

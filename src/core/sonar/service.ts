@@ -692,6 +692,7 @@ export function createSonarService(ports: SonarServicePorts) {
       isCurrent: () => lifecycle().isCurrent(epoch, repoPath),
     });
     if (!loaded) return;
+    // Only this server's analyses of the projects configured: a project forgotten, or another server, stays out.
     const config = ports.config();
     const projects = new Set(config.projects.map(project => project.key));
 

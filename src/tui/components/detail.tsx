@@ -198,6 +198,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
   }) => (
     <>
       {opts.spaced !== false ? <box height={1} /> : null}
+      {/* ── Metadata block (subheaders with copyable values) ── */}
       <text fg={t().accent} wrapMode="none">
         <strong>{opts.label}</strong>
       </text>
@@ -404,6 +405,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
                   );
                 }}
               </For>
+              {/* Show "no stashes" message when stash tab is empty */}
               <Show when={stashState.stashEntries().length === 0}>
                 <box flexGrow={1} alignItems="center" justifyContent="center">
                   <text fg={t().foregroundMuted}>No stashes on this commit</text>

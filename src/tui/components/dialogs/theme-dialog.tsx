@@ -137,6 +137,7 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
 
   const [cursor, setCursor] = createSignal(
     Math.max(
+      // Initialize cursor to the currently selected theme
       themeOptions.findIndex(o => o.key === originalTheme),
       0,
     ),
@@ -145,6 +146,7 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
   let detailsRef: ScrollBoxRenderable | undefined;
   const itemRefs: Renderable[] = [];
 
+  // Preview theme when cursor changes
   createEffect(() => {
     const opt = themeOptions[cursor()];
     if (opt) setTheme(opt.key);

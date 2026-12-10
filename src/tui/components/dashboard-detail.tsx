@@ -194,6 +194,7 @@ export function DashboardDetail(
           {event => (
             <box flexDirection="column" width="100%">
               <Show when={props.onShowInGraph}>
+                {/* The first row, like a provider tab's Reload commit: here, the way to the event's commit. */}
                 <box
                   flexDirection="row"
                   width="100%"
@@ -213,10 +214,12 @@ export function DashboardDetail(
                     {`Show in ${providers.displayName(event().source)}`}
                   </text>
                 </box>
+                {/* Without a tab, what happened follows; a tab's own first row (Reload commit) comes right after. */}
                 <Show when={!props.renderTab}>
                   <box height={1} flexShrink={0} />
                 </Show>
               </Show>
+              {/* What happened, where no tab shows it: the tab opens and marks the event's own entry instead. */}
               <Show when={!props.renderTab}>
                 <DashboardEventText event={event()} wrap bold />
                 <box height={1} flexShrink={0} />

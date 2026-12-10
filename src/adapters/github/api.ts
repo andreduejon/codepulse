@@ -25,7 +25,8 @@ const createHeaders = (token: string): Record<string, string> => ({
 const apiBase = (repo: GitHubRepo) =>
   repo.hostname === "github.com"
     ? `https://api.github.com/repos/${repo.owner}/${repo.repo}`
-    : `https://${repo.hostname}/api/v3/repos/${repo.owner}/${repo.repo}`;
+    : // GitHub Enterprise Server uses /api/v3 prefix
+      `https://${repo.hostname}/api/v3/repos/${repo.owner}/${repo.repo}`;
 const graphqlEndpoint = (repo: GitHubRepo) =>
   repo.hostname === "github.com" ? "https://api.github.com/graphql" : `https://${repo.hostname}/api/graphql`;
 const isGitHubRateLimit = (res: Response) =>
@@ -258,6 +259,7 @@ export async function fetchCIDataForSHAs(
       pending = collectRunsFromRepoData(next.repoData, pending.length, runs);
     }
 
+    // Not an error: the batch's data stays usable, and failing it would refetch every page each refresh.
     if (pending.length > 0)
       debugError(
         "GitHub",
@@ -394,6 +396,7 @@ export async function fetchJobLog(
     if (!res.ok) {
       debugGitHubHttp(res, "logs", `Logs HTTP ${res.status} for job ${jobId}`);
       const banner = githubHttpBanner(res, "logs");
+      // A refused token says so, as on the runs: the service forgets a command's token.
       if (res.status === 401) throw new ProviderAuthError(banner);
       throw new Error(banner);
     }
@@ -482,6 +485,8 @@ async function fetchPullRequestPages(
         return { data: pulls, complete: false, error: GITHUB_BANNER.fetchFailed };
       }
       const list = json.flatMap(raw => mapApiPullRequest(raw) ?? []);
+      // A list that moved while it was read (one updated meanwhile) can give a pull request again on the next page:
+      // the first copy, the newer, is kept.
       for (const pull of list) {
         if (seen.has(pull.number)) continue;
         seen.add(pull.number);

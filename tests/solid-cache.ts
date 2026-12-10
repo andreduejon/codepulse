@@ -30,7 +30,9 @@ const state = globalThis as Record<symbol, { installed?: boolean } | undefined>;
 const root = join(import.meta.dir, "..");
 const dir = process.env.CODEPULSE_SOLID_CACHE ?? join(root, "node_modules", ".cache", "solid-transform");
 const DAY_MS = 24 * 60 * 60_000;
-/** Entries unused this long go: each edit of a file leaves its old entry behind. */
+/**
+ * Entries written this long ago go, used or not (one still used is transformed again): each edit leaves its old one.
+ */
 const MONTH_MS = 30 * DAY_MS;
 
 /** OpenTUI's filters (scripts/solid-plugin.js): solid-js's server builds read as the client ones, and every JSX file. */
@@ -50,6 +52,7 @@ function computeSalt(): string {
       return "none";
     }
   };
+  /** The lockfile: every installed package's version, those that shape the transform included. */
   const lockfile = (() => {
     try {
       return createHash("sha1")

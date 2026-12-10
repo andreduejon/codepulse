@@ -64,7 +64,10 @@ export function useDetailTree(
      */
     followKey?: boolean;
   }>,
-): { ref: (key: string) => (element: Renderable) => void } {
+): {
+  /** The `ref` of the row with this key. A row that goes stays out of `navRef`, which follows `keys`. */
+  ref: (key: string) => (element: Renderable) => void;
+} {
   const refsByKey = new Map<string, Renderable>();
   const indexByKey = new Map<string, number>();
   const itemRefs: Renderable[] = [];

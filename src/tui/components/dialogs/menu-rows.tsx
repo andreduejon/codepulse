@@ -38,6 +38,7 @@ export interface MenuRowsView {
   hoveredItem: () => SettingItem | null;
   rowMouse: (
     item: SettingItem,
+    /** The row's place, which moves as rows above it come or go. */
     idx: () => number,
   ) => { onMouseOver: () => void; onMouseOut: () => void; onMouseDown: (event: MouseEvent) => void };
   itemRef: (item: SettingItem) => (el: Renderable) => void;
@@ -99,6 +100,7 @@ const renderHeader = (v: MenuRowsView, item: Extract<SettingItem, { kind: "heade
 );
 
 const renderInfo = (v: MenuRowsView, item: Extract<SettingItem, { kind: "info" }>) => (
+  // A fact, not a row to select: under the mouse, what it is (GitHub's Host), as the guided setup says it.
   <box
     ref={v.itemRef(item)}
     flexDirection="row"

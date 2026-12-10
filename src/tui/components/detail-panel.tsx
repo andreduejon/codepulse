@@ -18,6 +18,7 @@ import UncommittedDetailView from "./uncommitted-detail";
 
 export interface DetailPanelProps {
   contentWidth?: number;
+  /** Opt-in for mouse actions; false also blocks native scrolling behind modals. */
   mouseEnabled?: boolean;
   /** Focus the sidebar before activating an item; omitted in compact dialogs. */
   onMouseFocus?: () => void;
@@ -264,6 +265,8 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
         scrollX={false}
         verticalScrollbarOptions={{ visible: false }}
       >
+        {/* A row's mouse event passes this box on its way to the scrollbox, which takes the wheel: while the mouse is
+            off (a dialog open) it stops here. */}
         <box
           flexDirection="column"
           flexGrow={1}
@@ -274,6 +277,7 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
             }
           }}
         >
+          {/* The working tree in the view of a provider that scans it (Snyk): its tabs, as a commit's are. */}
           <Show
             when={
               !isUncommittedHash(state.selectedCommit()?.hash ?? "") ||

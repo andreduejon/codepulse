@@ -63,6 +63,7 @@ export const openShiftProvider: ProviderDefinition<OpenShiftAdapters, OpenShiftS
           return [];
         }),
       }),
+    // The console's address is optional: a backfill doesn't add it.
     backfill: [
       "enabled",
       "serverUrl",

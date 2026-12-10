@@ -102,6 +102,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     }
   };
 
+  // Re-fetch blame when navigating files if blame is visible
   createEffect(() => {
     const { commitHash, filePath, source, base } = props.target;
     fileFetchedForKey = null;
@@ -139,6 +140,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     });
   };
 
+  // ── Lazy blame fetch ───────────────────────────────────────────────
   const fetchBlame = () => {
     if (blameFetched()) return;
     blameFetchedForKey = targetKey();
@@ -185,6 +187,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     return d ? computeDiffStats(d.hunks) : { additions: 0, deletions: 0 };
   });
 
+  // Compute max line numbers for gutter sizing
   const maxLineNos = createMemo(() => {
     let oldMax = 0;
     let newMax = 0;
@@ -407,6 +410,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
       >
         <DialogTitleBar title={titleElement()} onClose={props.onClose} />
 
+        {/* Stats line: status · +additions −deletions · N lines */}
         <Show when={!loading() && !diff()?.isBinary && displayLines().length > 0}>
           <box flexDirection="row" height={1} flexShrink={0} paddingX={4}>
             <Show when={props.target.status}>
@@ -438,6 +442,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
           <box height={1} flexShrink={0} />
         </Show>
 
+        {/* Empty diff */}
         <Show
           when={placeholder()}
           fallback={

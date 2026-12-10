@@ -294,6 +294,8 @@ export function AppContent(props: Readonly<AppContentProps>) {
     if (values.dashboard) settings.setDashboard(values.dashboard);
     if (guidedSetup()?.firstRun) settingsPort.backfill(repoPath);
     setGuidedSetup(null);
+    // Each changed one as the Menu changes it. The graph reads again for its own (Page size, Show all branches), and
+    // the group and app name come back with the settings.
     applyPreferences(livePreferences, values.changed);
     if (changesNeedReload(values.changed)) void handleReloadAll();
     else settings.reload();

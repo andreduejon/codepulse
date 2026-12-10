@@ -202,6 +202,9 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const batches: string[][] = [];
     for (let i = 0; i < shas.length; i += GQL_BATCH_SIZE) batches.push(shas.slice(i, i + GQL_BATCH_SIZE));
     const results = await Promise.all(
+      // Without the runs' jobs: github.com's schema has no WorkflowRun.jobs (nor GitHub Enterprise Server 3.16 to
+      // 3.22), so asking cost every session a rejected query and a second round trip. A run's jobs come from REST when
+      // it opens.
       batches.map(batch => ports.api.fetchCIDataForSHAs(repo, token, batch, { signal })),
     );
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { firstError: null, failedSHAs: [] };
@@ -419,6 +422,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
       auth.record(failure);
       lifecycle().noteFetchResult(!firstError);
       if (!firstError) app.noteSuccess();
+      // An error shows also from a background fetch (like Jenkins): the runs would otherwise look not loaded yet.
       if (firstError) app.setStatus(providerError(firstError));
       else if (showStatus || app.status().kind === "error") app.setStatus(providerIdle());
     } catch (err) {
@@ -448,6 +452,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
       auth.record(failure);
       lifecycle().noteFetchResult(!firstError);
       if (!firstError) app.noteSuccess();
+      // Like Jenkins: a failed refresh is visible (cached runs stay), not only in Debug.
       if (firstError) app.setStatus(providerError(firstError));
       else if (app.status().kind === "error") app.setStatus(providerIdle());
       if (firstError) debugError("GitHub", firstError);
@@ -538,6 +543,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
     // Finished GraphQL jobs still show when REST cannot be asked about attempts.
     const fallback = cached && jobsSettled(cached) ? { jobs: cached, error: null } : null;
+    // Frozen after a 401: no requests until Reload; say why instead of asking GitHub again.
     if (auth.isFrozen()) return fallback ?? { jobs: [], error: GITHUB_BANNER.tokenExpired };
 
     const repo = ports.repo();

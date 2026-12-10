@@ -364,6 +364,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
       runningError = error;
       runningFailure = failure;
     }
+    // Builds that started since: each job's last build is probed, and only the jobs with a new one are listed.
     const window = collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
     const { firstError, failure, stale } = await fetchForSHAs(window, "shallow", signal);
     if (stale || !lifecycle().isCurrent(epoch, repoPath)) return;
@@ -401,6 +402,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     const cached = jobsCache.get(run.id);
     if (cached && jobsSettled(cached.jobs) && reportsKnown(cached.jobs)) return cached;
     if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    // Frozen after an auth failure: no requests until Reload; say why instead of asking Jenkins again.
     if (auth.isFrozen()) return { jobs: [], error: auth.error() ?? JENKINS_BANNER.authFailed };
     const config = ports.config();
     const token = await ports.token.get(config);

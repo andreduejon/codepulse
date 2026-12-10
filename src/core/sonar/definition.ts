@@ -37,6 +37,7 @@ export const sonarProvider: ProviderDefinition<SonarAdapters, SonarSettings> = {
   },
   settings: {
     defaults: { ...DEFAULT_SONAR_CONFIG },
+    // In the section's order, so several wrong values warn in that order.
     read: (raw, reader) =>
       definedFields({
         ...readPollingSettings(raw, reader),

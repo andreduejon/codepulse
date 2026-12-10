@@ -206,6 +206,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       setChosen(event.name === "down" ? (at + 1) % count : at <= 0 ? count - 1 : at - 1);
       follow();
     } else if (event.name === "return" || event.name === "tab") {
+      // Tab leaves the field as Enter does: what is typed, or the value chosen in the list, is taken.
       own();
       const item = open() ? items()[index()] : undefined;
       pick(item ? item.value : value());
@@ -285,6 +286,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             // The screen resized: the field moved, and the list closes.
             onResize={() => setOpenList(false)}
           >
+            {/* The wheel scrolls it, a line at a time, what is chosen staying chosen. */}
             <box
               flexDirection="column"
               onMouseScroll={(event: MouseEvent) => {
@@ -321,6 +323,8 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                         pick(item.value);
                       }}
                     >
+                      {/* Its note muted at the end (the repositories using it), cut only when longer than its room: an
+                          address keeps its end. */}
                       <box flexDirection="row" width={inner()}>
                         <text wrapMode="none" fg={t().foreground}>
                           {cutValue(item.value, rooms().value)}

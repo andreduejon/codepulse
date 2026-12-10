@@ -105,6 +105,7 @@ export function useScrollWindow(opts: {
      * (they just changed). False for an item that isn't there.
      */
     scrollIntoView: (index: number, padding = 1): boolean => {
+      // Untracked: an effect that scrolls to a row must not run again for every change of the list.
       if (index < 0 || index >= untrack(totalCount)) return false;
       pending = null;
       if (apply(index, padding)) return true;

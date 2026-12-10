@@ -199,6 +199,7 @@ export function DashboardView(
                     d.select(index());
                     props.onRowClick?.();
                     if (isDoubleClick(row.kind === "event" ? row.event.id : row)) {
+                      // What it opens is on screen: the tooltip over it goes.
                       hoverTip(null);
                       props.onRowOpen?.();
                     }
@@ -229,7 +230,13 @@ export function DashboardView(
                         const oldTip = () => props.staleEventTip?.(eventRow().event, (props.now ?? clockNow)()) ?? null;
                         return (
                           <>
+                            {/* Its tab's badge: in its colour while selected, else a muted word (its text where the
+                                badge's is). As wide as its name (a row, not stretched): the rest of the column is the
+                                row's. No padding: the badge's own space is the column's, so its name stands under the
+                                header's. */}
                             <box flexShrink={0} width={providerWidth()} overflow="hidden" flexDirection="row">
+                              {/* Under the mouse it lightens as a clickable badge does (a muted word brightens) and
+                                  says what a click does: the event in its provider's view, as `s`. */}
                               <text
                                 wrapMode="none"
                                 fg={
@@ -264,6 +271,11 @@ export function DashboardView(
                               </text>
                             </box>
                             <box flexShrink={0} width={branchWidth() + 3} overflow="hidden" flexDirection="row">
+                              {/* Its badge in the graph while selected (its lane's color, the accent when the graph has
+                                  none; no padding, as the provider's), else a muted word where the badge's text is. One
+                                  text either way: 1000 rows stay light. A click opens the event's Info, as a branch
+                                  badge in the graph does: lighter under the mouse (a muted word brightens), whole there
+                                  when it is cut, and saying so. */}
                               <text
                                 wrapMode="none"
                                 fg={

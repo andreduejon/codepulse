@@ -162,5 +162,6 @@ export function makeRow(hash: string, isOnCurrentBranch = false): GraphRow {
   };
 }
 
+/** The built-in providers' set (their definitions and adapters) and their terminal modules, as the app starts with. */
 export const BUILT_IN_PROVIDERS = providerSetOf(builtInProviders);
 export const BUILT_IN_MODULES = modulesOf(builtInProviders);

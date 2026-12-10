@@ -113,6 +113,8 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
       });
   };
 
+  // An opened pull request reads its files once per version (a push or a new target reads them again). One Git hadn't
+  // (not fetched) is read again, quietly, with each change of the provider's data: a Reload commit, a refresh.
   createEffect(() => {
     for (const pr of pulls()) {
       const version = versionKey(pr);

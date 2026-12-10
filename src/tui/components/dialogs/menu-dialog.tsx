@@ -72,6 +72,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   // ── Clipboard feedback ────────────────────────────────────────────
   const { copiedId: copiedLabel, copyToClipboard } = useClipboard();
+  // ── Menu items hook ───────────────────────────────────────────────
   const {
     activeItems,
     selectedItemIndex,
@@ -386,6 +387,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
             });
           }}
         />
+        {/* Items list */}
         <scrollbox
           ref={scrollboxRef}
           flexGrow={1}

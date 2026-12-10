@@ -133,6 +133,7 @@ export function useRepoSettings(opts: {
   };
   // First mount already read startConfig above; only backfill missing keys unless switching repositories.
   let initialized = false;
+  // Another repository: its settings, with the missing keys written into its config so they can be edited there.
   createEffect(() => {
     const path = opts.repoPath();
     if (!initialized) {

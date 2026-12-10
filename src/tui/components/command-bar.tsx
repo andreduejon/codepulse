@@ -122,6 +122,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const fullFilterLabel = () => filterBadgeLabel("filter", props.dashboard?.filter() ?? "").trim();
   /** The filter badge as shown: only `filter` where its term would take the current project's room (its tooltip has it). */
   const dashboardFilterLabel = () => (filterShort() ? "filter" : fullFilterLabel());
+  // Each label, its padding and the gap after it.
   const badgesWidth = (labels: readonly string[]) => labels.reduce((w, l) => w + l.length + 3, -1);
 
   const wide = createMemo(() => {
@@ -298,6 +299,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           count() > 0
             ? () => {
                 showNext();
+                // What it hides changed: the tooltip names the rest, or closes when none is left.
                 tip(over);
               }
             : undefined
@@ -362,6 +364,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
         cellWidth(badgeProps.name) > branchMaxLength()
           ? hoverBadges(
               () => [{ name: badgeProps.name, ...branchColor(badgeProps.name), dimmed: !!badgeProps.dimmed }],
+              // A whole name, up to the screen less the box's frame and padding.
               () => dimensions().width - 4,
             )
           : undefined
@@ -425,6 +428,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           <box flexDirection="row" gap={1} flexShrink={0}>
             <For each={enabledProviders()}>
               {view => (
+                // The selected provider decides the whole view: filled in its color, like the selected project.
                 <Badge
                   name={providerDisplayName(view)}
                   dimmed={state.activeProviderView() !== view}
@@ -485,6 +489,8 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                 <HiddenProjectCount direction={1} />
               </Show>
             </Show>
+            {/* A count's hidden projects, as the row's badges in lines as wide as the project row (at least 30
+                columns, at most the screen less the box's frame and padding); or a cut branch's whole name. */}
           </box>
         </box>
         <box
@@ -518,6 +524,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                 const term = () =>
                   mode === "search" ? state.searchQuery() : mode === "path" ? state.pathFilter() : null;
                 return (
+                  // The selected mode is only its text in the accent: the provider above decides the view.
                   <Badge
                     name={label()}
                     dimmed
@@ -541,6 +548,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
               }}
             </For>
           </box>
+          {/* The dashboard's modes, where the graph's are: what it lists, the selected one's text in the accent. */}
           <Show when={dashboardShown() && props.dashboard}>
             {dashboard => (
               <box flexDirection="row" gap={1} flexShrink={0}>
@@ -572,6 +580,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
           overflow="hidden"
           maxWidth={dashboardShown() ? undefined : "45%"}
         >
+          {/* The dashboard's providers, where the branch badges are: a click hides or shows a provider's events. */}
           <Show when={dashboardShown() && props.dashboard}>
             {dashboard => (
               <For each={eventSources()}>

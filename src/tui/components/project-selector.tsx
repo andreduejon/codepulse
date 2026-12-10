@@ -156,6 +156,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
         e.preventDefault();
         openSelected();
       }
+      // Let the input widget handle all other keys (including j, k, etc.)
       return;
     }
     // List mode
@@ -200,6 +201,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
           <box height={1} />
         </Show>
 
+        {/* Main selector card */}
         <box
           width={LOGO_WIDTH}
           flexDirection="column"

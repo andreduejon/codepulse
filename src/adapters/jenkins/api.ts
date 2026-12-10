@@ -111,6 +111,7 @@ async function jenkinsFetch(
     debugError("Jenkins", url);
     throw new Error(JENKINS_BANNER.invalidJobUrl);
   }
+  // A login page (a redirect to it, or HTML in the answer's place) is an expired token, not the answer.
   const res = await fetchWithRetry(url, { headers: authHeaders(username, token), signal, redirect: "manual" });
   if (res.status >= 300 && res.status < 400 && /securityRealm\/commenceLogin/i.test(res.headers.get("location") ?? ""))
     throw jenkinsAuthError(`login redirect ${url}`);
@@ -145,6 +146,7 @@ export async function resolveJenkinsJobs(
 ) {
   const resolved = new Map<string, JenkinsJobConfig>();
   const rootData = new Map<string, JenkinsJobApi>();
+  /** Each branch job's last build, from its project's listing: what a probe compares. */
   const branchLastBuilds = new Map<string, JenkinsJobApi["lastBuild"]>();
   let firstError: string | null = null;
   let failure: ProviderFailure | undefined;

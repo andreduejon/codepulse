@@ -201,9 +201,12 @@ export default function Footer(
           setFooterWidth(this.width);
         }}
       >
+        {/* Loading indicator — always present to avoid layout shift, left-aligned */}
         <text flexShrink={0} wrapMode="none" fg={t().accent}>
           {spinnerChar()}
         </text>
+        {/* Takes the space left of the hints (pushing them right) and cuts its label at the end to fit, so several
+            providers at once never push the key hints off a narrow footer. */}
         <box
           flexGrow={1}
           flexShrink={1}

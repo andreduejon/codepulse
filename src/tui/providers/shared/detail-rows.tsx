@@ -148,6 +148,7 @@ export function ScrollingLabel(
   const tail = () => props.tail ?? "";
   const full = () => props.text + tail();
   const fullWidth = createMemo(() => cellWidth(full()));
+  // Measured in terminal columns, so wide (CJK) characters and emoji scroll and cut correctly.
   const overflow = () => (props.active && width() > 0 ? Math.max(0, fullWidth() - width()) : 0);
   const offset = useBannerScroll(overflow);
   /** The visible name and tail. A tail is dropped rather than shown as a stub of a few columns. */
@@ -172,6 +173,8 @@ export function ScrollingLabel(
   );
   // Position text absolutely so flex layout alone sizes the box without feedback loops.
   return (
+    // `grow={false}` keeps the label at its text's width so something can follow it: it grows (strongly, so a spacer
+    // after it only gets what the label leaves) up to that width. A plain flexShrink does not shrink it in opentui.
     <box
       flexGrow={props.grow === false ? 1000 : 1}
       flexShrink={1}

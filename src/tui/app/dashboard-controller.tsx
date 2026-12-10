@@ -91,10 +91,13 @@ export function useDashboardController(opts: {
     onCacheWrite: opts.onCacheWrite,
   });
 
+  // An event's provider reads what its tab will show, also for a commit the graph doesn't hold (Snyk: the cached scan).
   createEffect(() => {
     const event = dashboard.selected();
     if (dashboardShown() && event) providers.dashboardSelected(event);
   });
+  // The search bar is the graph's or the Dashboard's filter: one half typed closes as the view changes. The compact
+  // details dialog leaves with the Dashboard (its details keep their state).
   createEffect(() => {
     if (!dashboardShown() && untrack(dialog) === "dashboard-event") setDialog(null);
     untrack(opts.closeSearch);
@@ -439,6 +442,7 @@ export function useDashboardController(opts: {
       case "r":
         refreshDashboard();
         break;
+      // The next mode: most recent, problems first, problems only (`m` is the menu's everywhere).
       case "p":
         dashboard.nextMode();
         break;

@@ -1,4 +1,8 @@
-/** Sonar analyses as the cache keeps them, per commit, and how new ones merge in. */
+/**
+ * Sonar's analyses as the cache keeps them, per commit, and how new ones merge in: plain functions, no storage. An
+ * analysis never changes once Sonar has processed it, so the cache keeps every one it saw: Sonar itself keeps only a
+ * day's last after a day.
+ */
 import { arr, bool, isRecord, nullNum, nullStr, num, oneOf, opt, shape, str } from "../schema";
 import {
   SONAR_SEVERITIES,

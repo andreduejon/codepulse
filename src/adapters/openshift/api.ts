@@ -373,6 +373,8 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
   );
   if (acc.authFailed || !commitQuery) return;
   const known = new Set(acc.resources.filter(r => r.kind === "Build" && r.namespace === ctx.ns).map(r => r.id));
+  // A namespace may hold labelled builds beside builds with only the annotation (a failed one among them): it is
+  // listed in full while none came back by label, on its first read, and each time its full list held such a build.
   const listInFull = known.size === 0 || annotatedBuildNamespaces.get(buildNamespaceKey(ctx)) !== false;
   // Every Build in the namespace, keeping those the label query didn't bring.
   if (!listInFull || acc.failures.some(f => f.namespace === ctx.ns && f.kind === "Build")) return;

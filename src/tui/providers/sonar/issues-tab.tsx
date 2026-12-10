@@ -123,6 +123,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
   const base = () => (reloadEnabled() ? 1 : 0);
   const filter = useTabFilter(props, () => base() + 2, hasIssues);
   if (keptQuery.sha === untrack(sha) && keptQuery.query) filter.setQuery(keptQuery.query);
+  // Another commit starts from the defaults.
   createEffect(() => {
     if (keptQuery.sha === props.sha) return;
     keptQuery.sha = props.sha;
@@ -246,6 +247,8 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
           right: line.total === null ? undefined : text(` ${line.shown}`, muted()),
         };
       case "group":
+        // A group without issues is muted, as Snyk's empty severities; a severity's own in its color. Cut short at the
+        // limit, a severity says how many Sonar has (`120 of 734`).
         return {
           label: line.label,
           tail: line.tail,
@@ -253,6 +256,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
           right: text(line.of ? ` ${line.count} of ${line.of}` : ` ${line.count}`, muted()),
         };
       case "issue":
+        // Its severity's triangle last on the right, where its group doesn't say the severity.
         return {
           label: line.issue.message,
           right: line.mark ? text(" ▲", sonarSeverityColor(t(), line.issue.severity)) : undefined,
@@ -270,6 +274,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
 
   return (
     <box flexDirection="column" width="100%">
+      {/* Muted while Sonar can't be asked, as the other providers' rows: no cursor stop then. */}
       <TabControlRow
         rows={tabRows}
         id={RELOAD}

@@ -107,6 +107,7 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
         ];
         for (const field of fields) items.push({ type: "copyable", field });
       }
+      // Children section (only if children exist; excludes synthetic uncommitted node)
       const fc = opts.filteredChildren();
       if (fc.length > 0) {
         items.push({ type: "section-header", section: "children" });
@@ -122,6 +123,7 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
     } else if (tab === "stashes") {
       opts.stashEntries().forEach((stash, stashIndex) => {
         items.push({ type: "stash-entry", stashHash: stash.hash, stashIndex });
+        // If this stash is expanded, add its file tree items
         if (!opts.expandedStashes().has(stash.hash)) return;
         items.push(
           ...opts
@@ -138,6 +140,8 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
     return items;
   });
 
+  // Clamp cursor when interactive items change, and position cursor after jump.
+  // Files/provider tabs own their cursor; the parent's empty list must not clamp it.
   createEffect(() => {
     if (tabOwnsCursor()) return;
     const items = interactiveItems();
@@ -222,6 +226,8 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
     return item.type === "child" || item.type === "parent";
   };
 
+  // Keep navRef updated whenever interactive items change.
+  // Files and every provider tab own their navigation refs exclusively.
   createEffect(() => {
     if (!navRef || tabOwnsCursor()) return;
     navRef.itemCount = interactiveItems().length;
@@ -248,6 +254,8 @@ export function useDetailCursor(opts: UseDetailCursorOptions) {
     if (navRef && navRef.activateCurrentItem === activateCurrentItem) navRef.activateCurrentItem = () => false;
   });
 
+  // Keep the footer's contextual enter-key hint in sync with the cursor position.
+  // Files and every provider tab own their contextual action hint.
   createEffect(() => {
     if (tabOwnsCursor()) return;
     const item = interactiveItems()[state.detailCursorIndex()];

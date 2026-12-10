@@ -68,6 +68,7 @@ export interface DetailSlotActions extends CoreDetailSlotActions {
 /** The app's state (core/app-state.ts) with the terminal's own: the Menu's tab and the detail rows' extra keys. */
 export interface AppState extends Omit<CoreAppState, "detailFor"> {
   detailFor: (owner: DetailOwner) => DetailSlotState;
+  /** The shown view's cursored detail row's extra key. */
   detailCursorShortcut: Accessor<CursorShortcut>;
   /** The tab the Menu opens on: the one it was left on, or the one a command (`:providers`) asked for. */
   menuTab: Accessor<MenuTab>;

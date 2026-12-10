@@ -182,6 +182,7 @@ async function persistMerged<I>(
   isCurrent: () => boolean,
   incomingFor: (sha: string) => I[],
   merge: (sha: string, existing: OpenShiftCacheEntry | null, incoming: I[]) => OpenShiftCacheEntry,
+  /** `touch: false`: an entry only shown keeps its place for eviction. */
   options?: { touch?: boolean },
 ): Promise<void> {
   if (!isCurrent()) return;
@@ -439,6 +440,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
    * counts as a use for eviction; older ones are only peeked.
    */
   async function hydrateCachedCandidates(repoPath: string, epoch: number): Promise<void> {
+    // Suspended or another repository while the token came: this answer is no one's.
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
     const peeked = await ports.cache().peekAll(repoPath);
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
@@ -876,6 +878,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     loadBuildLog: async (resource: OpenShiftResource, force = false) => {
       const epoch = lifecycle().getEpoch();
       const repoPath = app.repoPath();
+      // Suspended or another repository while the token came: this answer is no one's.
       if (!lifecycle().isCurrent(epoch, repoPath)) return "";
       const sha = resource.commitSha;
       // A build only the cache has: its saved log or none, also on refresh. The cluster would only answer 404.
@@ -925,6 +928,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       const epoch = lifecycle().getEpoch();
       const repoPath = app.repoPath();
       if (!force && resource.object !== undefined) return resource.object;
+      // Suspended or another repository while the token came: this answer is no one's.
       if (!lifecycle().isCurrent(epoch, repoPath)) return null;
       if (!force && resource.kind === "Build" && resource.commitSha && isTerminalBuildStatus(resource.status)) {
         const entry = await ports.cache().read(repoPath, resource.commitSha);

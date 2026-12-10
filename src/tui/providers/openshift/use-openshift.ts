@@ -43,6 +43,7 @@ export function useOpenShift(opts: {
     skipShaBackground: true,
     // The build list once the repository loads, so the graph and the dashboard show builds before the tab is opened.
     fetchOnLoad: true,
+    // Build inventory (lifecycle) or the live list before watches start; streaming watches are not "fetching".
     activity: lc => (lc.isFetching() || liveState() === "loading" ? "fetching" : null),
     isBackgroundReady: () => false,
     identity: partial =>

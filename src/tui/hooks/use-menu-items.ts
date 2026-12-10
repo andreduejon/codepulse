@@ -261,6 +261,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       explanation: SETTING_EXPLANATIONS[key],
       placeholder,
       get: () => repoDisplayConfig()[key] ?? "",
+      // Empty clears it: saved as removed, not left as it was.
       set: v => persistFullConfig({ [key]: optionalRepoMetadataValue(v) ?? "" }),
       isDraftValid: isOptionalRepoMetadataValid,
       showValidity: false,
@@ -295,6 +296,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       { kind: "header", label: "Labels" },
       metadataRow("group", "Group", "Enter group…"),
       metadataRow("appName", "App name", "Enter name…"),
+      // ── Actions (always shown) ────────────────────────────────────
       { kind: "header", label: "Actions" },
       { kind: "action", label: "Fetch remote", hotkey: "f", get: lastFetchLabel, run: () => opts.onFetch() },
       ...optionalActions,
@@ -337,8 +339,10 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     const locals = localBranches();
     const remotes = remoteBranches();
     const currentBranch = state.currentBranch();
+    // Without an explicit view, the log follows Show all branches: off means the current branch only.
     const shown = state.viewingBranch() ?? (state.showAllBranches() ? null : currentBranch || null);
     const result: SettingItem[] = [
+      // ── Checked-out branch (always shown) ──────────────────────────
       { kind: "header", label: "Checked out" },
       {
         kind: "badge",
@@ -346,6 +350,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         colorIndex: currentBranch ? branchColorIndex(currentBranch) : 0,
         dimmed: !currentBranch,
       },
+      // ── Showing filter (always shown) ──────────────────────────────
       { kind: "header", label: "Showing" },
       shown
         ? { kind: "badge", name: shown, colorIndex: branchColorIndex(shown) }
@@ -377,6 +382,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     }
     // ── Remote section (collapsible) ──────────────────────────────
     if (remotes.length > 0) {
+      // ── Local section (collapsible) ───────────────────────────────
       result.push({
         kind: "section",
         label: "Remote",
@@ -412,6 +418,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       persistFullConfig({ dashboard: next });
     });
     if (!repoSettings) return dashboard;
+    // Each provider's own section, in the providers' order.
     return [
       ...dashboard,
       ...providerModules.flatMap(module => {
@@ -470,6 +477,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         ? m.requirements(files, providers.adapters(m.definition))
         : [],
     );
+    // The programs the providers that are on take their tokens from (`gh auth token`): one row each.
     const commands = providerModules.flatMap(m => {
       const s = repoSettings.of(m.definition)() as Partial<TokenSettings> & { enabled?: boolean };
       const command = s.enabled && s.tokenEnvVar !== undefined ? tokenCommandOf(s as TokenSettings) : null;
@@ -504,6 +512,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
         doneChecking(need.id);
       });
   };
+  // Each tool is checked once, when it is first needed.
   createEffect(
     on(needs, list => {
       for (const need of list) if (!checkRuns.has(need.id)) runCheck(need);
@@ -597,6 +606,11 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
   const selectedItemIndex = createMemo(() => selectableIndices()[currentCursor()]);
 
+  // Rows coming or going above the cursor (a provider turned on adds its settings) leave it on its row: each time the
+  // cursor is set it notes its tab's row (kind, label, and which of the rows alike it is: every provider has an
+  // `Enabled`), and once the rows change, or the tab shows again, it finds that row again. Its row gone (npm's, once
+  // pnpm is found, maybe while another tab showed), the cursor stays where it was, on the last row at most, and goes
+  // back to the row if it comes back.
   createEffect(
     on(activeItems, items => {
       const row = cursorRows[opts.activeTab()];

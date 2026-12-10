@@ -101,6 +101,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
     return resource && OPENSHIFT_EVENT_KINDS.has(resource.kind) ? resource : null;
   };
 
+  // Another commit opens every namespace.
   createEffect(() => {
     const sha = props.sha;
     if (props.unavailableReason || props.liveUnavailable || commitLoading() || data()?.liveFetched) return;
@@ -198,6 +199,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
       </text>
       {row.kind === "resource" ? (
         <>
+          {/* The reason says what kind it is (BackOff: a pod); the dialog's title names it. */}
           <ScrollingLabel
             selectable={!props.mouseEnabled}
             text={row.name}
@@ -239,6 +241,8 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
             selectable={!props.mouseEnabled}
             text={row.kind === "namespace" ? row.namespace : row.reason}
             active={cursored(row.key)}
+            // A failure in red (why the resource is ✗), a warning in the warning color, a Normal event green, as the
+            // graph's counts (the legend below names them); muted once only the cache has its events: it is over.
             fg={
               cursored(row.key)
                 ? t().accent

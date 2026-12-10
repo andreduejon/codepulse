@@ -123,6 +123,7 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
     () => state.maxGraphColumns() + (state.mergePreviewSpan()?.extra ? 1 : 0),
     state.graphLaneLimit,
   );
+  /** Provider columns grow to fit their widest chips (within budget); header, row and subject width share these. */
   const columnWidths = () =>
     budgetedColumnWidths(providerColumns(), state.graphBadges(), dimensions().width, graphWidth());
 
@@ -150,11 +151,13 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
             <strong>Commit</strong>
           </text>
         </box>
+        {/* Description (commit message + refs) — box wrapper matches data row structure */}
         <box flexDirection="row" flexGrow={1} flexShrink={1} paddingLeft={1} paddingRight={2}>
           <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={color()}>
             <strong>Description</strong>
           </text>
         </box>
+        {/* Author / Date columns — swapped for provider headers when in provider view */}
         <Show
           when={providerColumns()}
           keyed
@@ -242,6 +245,7 @@ function GraphLine(
   const t = useT();
   const { state } = useAppState();
   const [hovered, setHovered] = createSignal(false);
+  /** The shown provider's two columns, in place of Author and Date; none in Git. */
   const providerColumns = useGraphColumns();
   const columnWidths = () => props.columnWidths();
   const commit = () => props.row.commit;
@@ -282,6 +286,8 @@ function GraphLine(
       brightColumns: vBright,
       brightHorizontal: hBright,
       highlightActive: mode === "search" || mode === "path",
+      // For search/path highlighting: dim all graph chars uniformly (no per-column brightness).
+      // Only the commit node stays bright on matching rows (handled separately below).
       highlightDimmed: props.isDimmedByHighlight(),
       nodeColumn: props.row.nodeColumn,
       pathTurnColumn,
@@ -349,6 +355,8 @@ function GraphLine(
     });
   });
 
+  // Derive fan-out display: rows above the commit + the commit row's graph content.
+  // frameRow is passed as a callback to keep buildFanOutDisplay pure.
   const fanOutDisplay = createMemo(() =>
     buildFanOutDisplay(fullFanOutChars(), canMergeFanOut(), graphContent, (chars, isCommitRow) =>
       frameRow(withPreview(chars, isCommitRow ? "commit" : "above"), isCommitRow ? props.row.nodeColumn : null),
@@ -371,6 +379,9 @@ function GraphLine(
     ),
   );
   const effectiveTextColor = () => (isDimmed() ? t().foregroundMuted : props.active ? t().accent : t().foreground);
+  // Secondary column color (author, date, hash).
+  // Active → accent (bold applied separately). Otherwise, muted.
+  // Dimmed rows always use muted.
   const secondaryColumnColor = () =>
     isDimmed() ? t().foregroundMuted : props.active ? t().accent : t().foregroundMuted;
 
@@ -381,6 +392,7 @@ function GraphLine(
   });
 
   const subjectText = () => (isUncommitted() ? "Staged and unstaged changes in working tree" : commit().subject);
+  /** A cut subject, an author or a date under the mouse: the app's one tooltip shows it whole. */
   const hoverTip = useHoverTip();
   const hoverSubject = (target: Renderable | null) => hoverTip(target, { text: subjectText() });
 
@@ -430,6 +442,7 @@ function GraphLine(
         {foContent => <ConnectorRow content={() => foContent} width={graphWidth()} />}
       </For>
 
+      {/* Commit row */}
       <box flexDirection="row" width="100%">
         {/* Graph part: styled via ref + StyledText to bypass reconciler stringification */}
         <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" truncate />
@@ -439,6 +452,7 @@ function GraphLine(
             {activeText(commit().shortHash)}
           </text>
         </box>
+        {/* Description: refs + commit message share one flex area */}
         <box flexDirection="row" flexGrow={1} flexShrink={1} paddingLeft={1} paddingRight={2}>
           <Show when={visibleRefs().length > 0}>
             <GraphRowBadges
@@ -458,6 +472,7 @@ function GraphLine(
             onHover={hoverSubject}
           />
         </box>
+        {/* Author / Date — replaced by the provider's columns in its view */}
         <Show
           when={providerColumns()}
           keyed
@@ -569,6 +584,7 @@ function buildFanOutDisplay(
       commitRowGraphContent: toContent(allFanOutChars.at(-1) as GraphChar[], true),
     };
   }
+  // All fan-out rows render separately; commit row keeps its own graph
   return {
     fanOutAboveContents: allFanOutChars.map(c => toContent(c, false)),
     commitRowGraphContent: normalGraphContent(),
@@ -591,6 +607,7 @@ export default function GraphView(
 ) {
   const { state } = useAppState();
   const isDoubleClick = doubleClicks();
+  /** What a click opens is on screen: the tooltip that said so goes, and what came with it (a merge preview). */
   const hoverTip = useHoverTip();
   const openRow = (index: number, opens: RefOpens | undefined) => {
     hoverTip(null);
@@ -641,6 +658,7 @@ export default function GraphView(
   const scrollRowIntoView = (idx: number) =>
     scheduleScrollIntoView(scrollSchedule, () => rowWindow.scrollIntoView(idx));
 
+  // Scroll the target row into view (triggered by keyboard nav / selection).
   createEffect(() => {
     if (props.suppressAutoScroll?.()) return;
     const idx = state.scrollTargetIndex();
@@ -665,6 +683,7 @@ export default function GraphView(
 
   // createSelector reduces cursor move re-evaluations from O(N) rows to 2.
   const isActive = createSelector(() => state.cursorIndex());
+  /** What the shown provider holds for commits the graph doesn't show (OpenShift: namespaces running older ones). */
   const providerColumns = useGraphColumns();
   // A previewed merge's line takes one more column only when every column is taken (never to scroll sideways for).
   const { viewportActive, graphWidth } = useGraphDimensions(
@@ -693,6 +712,8 @@ export default function GraphView(
       scrollX={false}
       verticalScrollbarOptions={{ visible: false }}
       onSizeChange={() => {
+        // A smaller terminal can leave the selected row below the screen: bring it back into view, once this layout
+        // pass has given the rows and the viewport their new places.
         queueMicrotask(() => {
           const idx = state.scrollTargetIndex();
           if (!scrollboxRef?.isDestroyed && idx >= 0 && !props.suppressAutoScroll?.()) scrollRowIntoView(idx);
@@ -700,6 +721,7 @@ export default function GraphView(
       }}
       onMouseScroll={event => {
         if (event.scroll?.direction !== "down" || props.mouseEnabled?.() === false) return;
+        // OpenTUI applies wheel scrolling after this handler; inspect the updated viewport.
         queueMicrotask(() => {
           const sb = scrollboxRef;
           if (!sb || sb.isDestroyed || props.mouseEnabled?.() === false) return;
@@ -708,6 +730,8 @@ export default function GraphView(
         });
       }}
     >
+      {/* A row's mouse event passes this box on its way to the scrollbox, which takes the wheel: while the mouse is
+          off (a dialog open) it stops here. */}
       <box
         flexDirection="column"
         flexGrow={1}

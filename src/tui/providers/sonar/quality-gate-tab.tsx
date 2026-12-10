@@ -103,6 +103,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     },
     setDetailCursorShortcut: props.setDetailCursorShortcut,
   });
+  // Another commit starts from each node's default.
   createEffect(() => {
     const row = current();
     if (!props.detailFocused() || !row) props.setDetailCursorAction(null);
@@ -112,6 +113,8 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     else props.setDetailCursorAction(row.open === null ? null : row.open ? "collapse" : "expand");
   });
 
+  // The Dashboard's analysis or scan: the cursor starts on it, once (toggles and refreshes leave the cursor be). An
+  // earlier analysis of the commit opens its folded node first.
   createEffect(() => {
     const target = props.target;
     if (!target || !props.detailFocused()) return;
@@ -124,6 +127,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
       props.navRef?.scrollToCursor?.();
       return;
     }
+    // An earlier analysis of the commit: its newest analysis's node and its folded Earlier node open, once each.
     const earlier = data()?.analyses.find(a => a.key === target);
     const newest = earlier
       ? latestAnalyses(data()?.analyses ?? []).find(
@@ -151,6 +155,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         return {
           label: sonarRunName(line.scan, several()),
           labelColor: props.target === line.scan.id && props.targetColor ? props.targetColor : undefined,
+          // As a build's: when, then its mark on the right. Grey while it waits its turn, blue while Sonar analyses it.
           right:
             line.scan.startedAt === null ? (
               <>
@@ -174,6 +179,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
           label: line.earlier ? formatRelativeDate(analysis.date) : sonarRunName(analysis, several()),
           tail: line.earlier && analysis.build ? `  ${analysis.build}` : undefined,
           labelColor: props.target === analysis.key && props.targetColor ? props.targetColor : undefined,
+          // As a run's: when, then how its gate ended as its mark on the right (the legend names it).
           right: (
             <>
               {line.earlier ? null : text(` ${formatRelativeDate(analysis.date)}`, muted())}
@@ -183,6 +189,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         };
       }
       case "build":
+        // Muted, as an issue's facts; Enter copies it.
         return {
           label: `Build ${line.build}`,
           labelColor: muted(),
@@ -206,6 +213,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
       case "measures":
         return { label: "Measures" };
       case "measure":
+        // The count or the percent, muted; then the rating's letter in its color on the right, where the marks stand.
         return {
           label: line.label,
           right: (
@@ -223,6 +231,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
 
   return (
     <box flexDirection="column" width="100%">
+      {/* Muted while Sonar can't be asked, as the other providers' rows: no cursor stop then. */}
       <TabControlRow
         rows={tabRows}
         id={RELOAD}
