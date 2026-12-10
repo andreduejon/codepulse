@@ -1,5 +1,5 @@
 import { MouseButton, type ScrollBoxRenderable } from "@opentui/core";
-import { batch, createSignal, For, onCleanup, Show } from "solid-js";
+import { batch, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { DiffTarget } from "../../core/git/types";
 import { isUncommittedHash } from "../../core/git/types";
 import type { TabNotice } from "../app/app-tab-notice";
@@ -9,6 +9,7 @@ import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import type { ProviderDetails } from "../providers/detail-entries";
 import { DetailLegend, type LegendItem } from "../providers/shared/detail-legend";
+import { sameList } from "../utils/same-list";
 import { scheduleScrollIntoView, scrollElementIntoView } from "../utils/scroll";
 import { getAvailableTabs } from "../utils/tab-utils";
 import CommitDetailView from "./detail";
@@ -17,6 +18,9 @@ import type { DetailNavRef } from "./detail-types";
 import MessageBox from "./message-box";
 import MoreMarker from "./more-marker";
 import UncommittedDetailView from "./uncommitted-detail";
+
+/** One of the detail panel's tabs, as its tab bar shows it. */
+type DetailPanelTab = { id: DetailTab; label: string; disabled: boolean };
 
 export interface DetailPanelProps {
   contentWidth?: number;
@@ -124,74 +128,79 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
   /** The active provider's source, if it has one (not in the Git view). */
   const providerSource = () => props.providers?.source(state.activeProviderView());
 
-  const tabs = (): { id: DetailTab; label: string; disabled: boolean }[] => {
-    const commit = state.selectedCommit();
-    const commitHash = commit?.hash ?? "";
-    const ud = state.uncommittedDetail();
-    const cd = state.commitDetail();
-    const stashMap = state.stashByParent();
-    const providerView = state.activeProviderView();
-    const providerTab = state.providers.set.detailTab(providerView);
-    const available = new Set(
-      getAvailableTabs({
-        providers: state.providers.set,
-        commit,
-        uncommittedDetail: ud,
-        commitDetail: cd,
-        stashByParent: stashMap,
-        activeProviderView: providerView,
-        getCommitData: providerSource()?.getCommitData,
-        providerLoading: providerSource()?.status?.kind === "loading",
-        tabLabel: props.providers?.label,
-      }),
-    );
-    if (isUncommittedHash(commitHash)) {
-      // A provider that scans the working tree (Snyk) shows its tabs instead of the files, as on a commit; the
-      // others have nothing for it, so the files stay.
-      if (state.providers.set.hasWorkingTree(providerView))
-        return state.providers.set
+  const tabs = createMemo(
+    (): DetailPanelTab[] => {
+      const commit = state.selectedCommit();
+      const commitHash = commit?.hash ?? "";
+      const ud = state.uncommittedDetail();
+      const cd = state.commitDetail();
+      const stashMap = state.stashByParent();
+      const providerView = state.activeProviderView();
+      const providerTab = state.providers.set.detailTab(providerView);
+      const available = new Set(
+        getAvailableTabs({
+          providers: state.providers.set,
+          commit,
+          uncommittedDetail: ud,
+          commitDetail: cd,
+          stashByParent: stashMap,
+          activeProviderView: providerView,
+          getCommitData: providerSource()?.getCommitData,
+          providerLoading: providerSource()?.status?.kind === "loading",
+          tabLabel: props.providers?.label,
+        }),
+      );
+      if (isUncommittedHash(commitHash)) {
+        // A provider that scans the working tree (Snyk) shows its tabs instead of the files, as on a commit; the
+        // others have nothing for it, so the files stay.
+        if (state.providers.set.hasWorkingTree(providerView))
+          return state.providers.set
+            .tabsOf(providerView)
+            .filter(tab => available.has(tab.id))
+            .map(tab => ({ ...tab, label: props.providers?.label(tab.id, commitHash) ?? tab.label, disabled: false }));
+        return (
+          [
+            ["unstaged", "Unstaged", ud?.unstaged.length],
+            ["staged", "Staged", ud?.staged.length],
+            ["untracked", "Untracked", ud?.untracked.length],
+          ] as const
+        ).map(([id, name, count]) => ({
+          id,
+          label: `${name}${count !== undefined ? ` (${count})` : ""}`,
+          disabled: ud ? !available.has(id) : false,
+        }));
+      }
+      return [
+        ...(providerTab
+          ? [{ id: providerTab.id, label: providerTab.label, disabled: !available.has(providerTab.id) }]
+          : [
+              {
+                id: "files" as const,
+                label: `Files${cd?.files ? ` (${cd.files.length})` : ""}`,
+                disabled: cd ? !available.has("files") : false,
+              },
+            ]),
+        // The tabs its provider adds after its own (Snyk's Dependencies), when the commit has something for them, with
+        // their label for it.
+        ...state.providers.set
           .tabsOf(providerView)
-          .filter(tab => available.has(tab.id))
-          .map(tab => ({ ...tab, label: props.providers?.label(tab.id, commitHash) ?? tab.label, disabled: false }));
-      return (
-        [
-          ["unstaged", "Unstaged", ud?.unstaged.length],
-          ["staged", "Staged", ud?.staged.length],
-          ["untracked", "Untracked", ud?.untracked.length],
-        ] as const
-      ).map(([id, name, count]) => ({
-        id,
-        label: `${name}${count !== undefined ? ` (${count})` : ""}`,
-        disabled: ud ? !available.has(id) : false,
-      }));
-    }
-    return [
-      ...(providerTab
-        ? [{ id: providerTab.id, label: providerTab.label, disabled: !available.has(providerTab.id) }]
-        : [
-            {
-              id: "files" as const,
-              label: `Files${cd?.files ? ` (${cd.files.length})` : ""}`,
-              disabled: cd ? !available.has("files") : false,
-            },
-          ]),
-      // The tabs its provider adds after its own (Snyk's Dependencies), when the commit has something for them, with
-      // their label for it.
-      ...state.providers.set
-        .tabsOf(providerView)
-        .slice(1)
-        .filter(added => available.has(added.id))
-        .map(added => ({
-          ...added,
-          label: props.providers?.label(added.id, commitHash) ?? added.label,
-          disabled: false,
-        })),
-      ...(available.has("stashes")
-        ? [{ id: "stashes" as const, label: `Stashes (${stashMap.get(commitHash)?.length ?? 0})`, disabled: false }]
-        : []),
-      { id: "info", label: "Info", disabled: false },
-    ];
-  };
+          .slice(1)
+          .filter(added => available.has(added.id))
+          .map(added => ({
+            ...added,
+            label: props.providers?.label(added.id, commitHash) ?? added.label,
+            disabled: false,
+          })),
+        ...(available.has("stashes")
+          ? [{ id: "stashes" as const, label: `Stashes (${stashMap.get(commitHash)?.length ?? 0})`, disabled: false }]
+          : []),
+        { id: "info", label: "Info", disabled: false },
+      ];
+    },
+    undefined,
+    // Built again on every j/k: the same tabs keep the ones drawn.
+    { equals: sameList<DetailPanelTab>((a, b) => a.id === b.id && a.label === b.label && a.disabled === b.disabled) },
+  );
 
   /**
    * Snyk Vulnerabilities: fix and exploit markers; Dependencies: severity triangles; OpenShift, Jenkins and GitHub:

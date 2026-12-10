@@ -4,6 +4,7 @@ import type { CommandBarMode } from "../app/ui-state";
 import { useAppState } from "../context/state";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { useT } from "../hooks/use-t";
+import { sameList } from "../utils/same-list";
 import { endTruncate } from "../utils/truncate";
 import { fitHints, KeyHintList, type RankedHint, useSpinner } from "./key-hint";
 
@@ -189,7 +190,17 @@ export default function Footer(
     ];
   };
   /** Hints that fit beside the spinner. */
-  const shownHints = createMemo(() => fitHints(hints(), footerWidth() - 1));
+  const shownHints = createMemo(() => fitHints(hints(), footerWidth() - 1), undefined, {
+    // Built again on every j/k (the selected commit): the same hints keep the ones drawn.
+    equals: sameList<FooterHint>(
+      (a, b) =>
+        a.key === b.key &&
+        a.desc === b.desc &&
+        a.rank === b.rank &&
+        a.disabled === b.disabled &&
+        a.onClick === b.onClick,
+    ),
+  });
 
   return (
     <>

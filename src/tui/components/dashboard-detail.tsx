@@ -1,5 +1,5 @@
 import { MouseButton, type ScrollBoxRenderable } from "@opentui/core";
-import { type Accessor, createEffect, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { type Accessor, createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { CommitInfo } from "../../core/dashboard/load";
 import { DETAIL_DEBOUNCE_MS } from "../../core/git/commit-detail";
@@ -12,6 +12,7 @@ import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import type { LegendItem } from "../providers/shared/detail-legend";
 import { formatDateTime } from "../utils/date";
+import { sameList } from "../utils/same-list";
 import { DashboardEventText } from "./dashboard-event-text";
 import { DetailNoticeAndLegend } from "./detail-panel";
 
@@ -118,7 +119,10 @@ export function DashboardDetail(
     const event = props.event();
     return !event ? null : props.legend ? props.legend() : markLegend(event.source, modules);
   };
-  const tabs = () => (props.event() ? (props.tabs?.() ?? []) : []);
+  // Built again on every j/k (the selected event's): the same tabs keep the ones drawn.
+  const tabs = createMemo(() => (props.event() ? (props.tabs?.() ?? []) : []), undefined, {
+    equals: sameList<DashboardDetailTab>((a, b) => a.id === b.id && a.label === b.label),
+  });
   /**
    * The shown tab: only another tab builds its own content. Another event or commit (j/k, a warning's newest copy that
    * moved) reaches the tab through the event it reads, as a commit reaches the graph's tabs.
