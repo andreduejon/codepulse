@@ -55,7 +55,7 @@ refuses the same by folder name as the import is written, and refuses Solid, Ope
 ```
 src/
   core/        model, services, commands, ports
-    git/  github/  jenkins/  openshift/  snyk/  sonar/  dashboard/  settings/
+    git/  ci/  github/  jenkins/  openshift/  snyk/  sonar/  dashboard/  settings/
   adapters/    git/  github/  jenkins/  openshift/  snyk/  sonar/  cache/  settings/  system/  dashboard/  http.ts
   tui/         app/  components/  context/  dashboard/  debug/  graph/  hooks/  keyboard/  providers/  utils/
   cli/         arguments and help
@@ -97,10 +97,14 @@ Each service is a plain function or class in core with its ports as parameters, 
 | the selected commit's details | `core/git/commit-detail.ts` | `tui/hooks/use-detail-loader.ts` |
 | path mode | `core/git/path-filter.ts` | `tui/hooks/use-path-filter.ts` |
 | the Dashboard's events: read, merged with what the providers hold, fixed marked | `core/dashboard/load.ts`, `core/dashboard/events.ts` | `tui/dashboard/use-dashboard.ts` |
-| a CI run's jobs (GitHub, Jenkins): loading, rows, attempts, where the cursor lands | `core/ci/run-jobs.ts`, `core/ci/run-tree.ts` | `tui/providers/shared/provider-run-tree.tsx` |
+| a CI run's jobs (GitHub, Jenkins): loading, attempts, when a run is settled | `core/ci/run-jobs.ts`, `core/ci/run-tree.ts` | `tui/providers/shared/use-run-jobs.ts` |
 | a provider's fetch lifecycle (when, how often, backoff) | `core/fetch-lifecycle.ts` | `tui/providers/shared/use-provider-fetch-lifecycle.ts` |
 | GitHub, Jenkins, OpenShift, Snyk, Sonar | `core/<provider>/service.ts` | `tui/providers/<provider>/use-*.ts` |
 | which rows a long list mounts | `core/scroll-window.ts` | `tui/hooks/use-scroll-window.ts` |
+
+A tab's rows (which rows it shows, their keys, where the cursor lands) are a plain module beside the tab in `src/tui`,
+tested without a screen, as `tui/providers/shared/run-tree-model.ts` is for the run tree: they name what the screen
+draws, so they stay with the front end. What they show comes from core: a run's attempts and jobs, an event's state.
 
 ## Providers
 

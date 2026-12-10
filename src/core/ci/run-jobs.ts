@@ -66,7 +66,7 @@ export interface RunJobsLoaderOptions<TRaw, TJobRaw> {
   currentRun: (runId: string) => ProviderTreeRun<TRaw> | undefined;
   /** Whether a run's jobs are final beyond their statuses (Jenkins: the test report is known). */
   jobsFinal?: (jobs: readonly ProviderTreeJob<TJobRaw>[]) => boolean;
-  /** A request ended with an error or no jobs: nothing to put the cursor on. */
+  /** The run's request ended with an error or no jobs: nothing of it to put the cursor on. */
   onNothing?: (runId: string) => void;
   /** A run's request stopped (`abort`): what waited on it waits no more. */
   onAbort?: (runId: string) => void;
@@ -89,6 +89,12 @@ export function createRunJobsLoader<TRaw, TJobRaw>(options: RunJobsLoaderOptions
   /** Runs whose status changed while their jobs were loading: they load again when that request settles. */
   const reloadAfterLoad = new Set<string>();
 
+  const stop = (): void => {
+    for (const ctrl of controllers.values()) ctrl.abort();
+    controllers.clear();
+    reloadAfterLoad.clear();
+    store.loading.set(new Set());
+  };
   const clearLoading = (runId: string) => store.loading.set(withoutKey(store.loading.get(), runId));
 
   const load = async (run: ProviderTreeRun<TRaw>): Promise<void> => {
@@ -135,10 +141,11 @@ export function createRunJobsLoader<TRaw, TJobRaw>(options: RunJobsLoaderOptions
       store.jobs.set(new Map(store.jobs.get()).set(runId, jobs));
       return true;
     },
-    /** Stops a run's request (it closed). */
+    /** Stops a run's request (it closed): opened again, it loads once, not again for a move seen before. */
     abort(runId: string): void {
       controllers.get(runId)?.abort();
       controllers.delete(runId);
+      reloadAfterLoad.delete(runId);
       clearLoading(runId);
       options.onAbort?.(runId);
     },
@@ -177,14 +184,10 @@ export function createRunJobsLoader<TRaw, TJobRaw>(options: RunJobsLoaderOptions
           void load(run);
     },
     /** Stops every request: a tree mounted again (or for another commit) starts its own. */
-    stop(): void {
-      for (const ctrl of controllers.values()) ctrl.abort();
-      controllers.clear();
-      reloadAfterLoad.clear();
-      store.loading.set(new Set());
-    },
-    /** Another commit: nothing of the last one's is kept. */
+    stop,
+    /** Another commit: every request stopped, so none lands in its store, and nothing of the last one's kept. */
     reset(): void {
+      stop();
       store.jobs.set(new Map());
       store.errors.set(new Map());
       store.loaded.set(new Set());

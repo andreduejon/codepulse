@@ -1,7 +1,7 @@
 /**
- * A CI provider's runs as a tree (GitHub Actions' workflow runs, Jenkins builds): runs, their jobs (a Jenkins stage)
- * and steps, the notes that say why a job failed, and the earlier attempts of a re-run. What the terminal draws and
- * how it moves through it, without drawing: the rows in their order, each row's key, where the cursor lands.
+ * A CI provider's runs (GitHub Actions' workflow runs, Jenkins builds) with their jobs (a Jenkins stage) and steps, the
+ * notes that say why a job failed, and the earlier attempts of a re-run: what they are and what follows from them (an
+ * attempt's status, a settled run, a moved run). How the terminal lays them out is `tui/providers/shared/run-tree-model.ts`.
  */
 import { categorize } from "../status";
 
@@ -25,10 +25,10 @@ export interface ProviderTreeRun<TRaw> {
   raw: TRaw;
 }
 
-/** A selectable row under a job that says why it failed: `✗ src/auth.test.ts:42  Expected 200, received 401`. */
+/** Why a job failed, or what it warns of: an annotation, a failed test (`src/auth.test.ts:42  Expected 200, …`). */
 export interface ProviderTreeNote {
   id: string;
-  /** `✗` in the error colour for a failure, `!` in the warning colour for a warning. */
+  /** A failure or a warning. */
   mark: "fail" | "warning";
   text: string;
   /** Its web page for `o`; the job's page otherwise. */
@@ -47,13 +47,13 @@ export interface ProviderTreeJob<TJobRaw> {
   steps: ProviderTreeStep[];
   /** The job's web page, opened with `o`. */
   url?: string;
-  /** Why it failed, one selectable row each after the steps (GitHub annotations, Jenkins failed tests). */
+  /** Why it failed (GitHub annotations, Jenkins failed tests). */
   notes?: ProviderTreeNote[];
-  /** A row above the notes with their count (`Annotations`); without it the notes follow the steps directly. */
+  /** What the notes are, as a heading over them (`Annotations`); none, they follow the steps directly. */
   notesLabel?: string;
-  /** The run attempt it belongs to (GitHub re-runs). The latest attempt's jobs show; earlier ones fold away. */
+  /** The run attempt it belongs to (GitHub re-runs). */
   attempt?: number;
-  /** Muted text after the name (`  3 failed · 1,204 passed`), cut before the name when space is short. */
+  /** What the job adds after its name (`  3 failed · 1,204 passed`). */
   tail?: string;
   raw: TJobRaw;
 }
@@ -63,7 +63,7 @@ export interface ProviderTreeJobFetchResult<TJobRaw> {
   error: string | null;
 }
 
-/** The jobs of an earlier attempt of a re-run, folded into one `attempt N` row. */
+/** The jobs of an earlier attempt of a re-run. */
 export interface AttemptGroup<TJobRaw> {
   number: number;
   jobs: ProviderTreeJob<TJobRaw>[];
@@ -133,84 +133,7 @@ export function isRunSettled<TRaw, TJobRaw>(
 export const runSignature = <TRaw>(run: ProviderTreeRun<TRaw>): string =>
   `${run.status}:${run.conclusion}:${run.updatedAt}`;
 
-/** A row of the tree, in the order the cursor moves through them. */
-export type RunTreeItem<TRaw, TJobRaw> =
-  | { kind: "reload"; flatIndex: number }
-  | { kind: "run"; run: ProviderTreeRun<TRaw>; flatIndex: number }
-  | { kind: "job"; job: ProviderTreeJob<TJobRaw>; run: ProviderTreeRun<TRaw>; flatIndex: number }
-  | { kind: "attempt"; attempt: AttemptGroup<TJobRaw>; run: ProviderTreeRun<TRaw>; flatIndex: number }
-  | { kind: "copy"; run: ProviderTreeRun<TRaw>; flatIndex: number }
-  | {
-      kind: "note";
-      note: ProviderTreeNote;
-      job: ProviderTreeJob<TJobRaw>;
-      run: ProviderTreeRun<TRaw>;
-      flatIndex: number;
-    };
-
-/** A row's key: the same row keeps it as the tree changes around it, so the cursor stays on it. */
-export function runTreeItemKey<TRaw, TJobRaw>(item: RunTreeItem<TRaw, TJobRaw>): string {
-  switch (item.kind) {
-    case "reload":
-      return "reload";
-    case "run":
-      return `run:${item.run.id}`;
-    case "job":
-      return `job:${item.run.id}:${item.job.id}`;
-    case "attempt":
-      return `attempt:${item.run.id}:${item.attempt.number}`;
-    case "copy":
-      return `copy:${item.run.id}`;
-    case "note":
-      return `note:${item.run.id}:${item.job.id}:${item.note.id}`;
-  }
-}
-
-/** The key of an earlier attempt, as the open attempts are kept: `runId:number`. */
-export const attemptKey = (runId: string, number: number): string => `${runId}:${number}`;
-
-/**
- * The tree's rows: the reload row when it can be used, each run, and under an open run its latest attempt's jobs, each
- * job's notes, the copy row (`copy`, once its jobs are there), and its earlier attempts, an open one with its jobs.
- */
-export function runTreeItems<TRaw, TJobRaw>(options: {
-  runs: readonly ProviderTreeRun<TRaw>[];
-  reload: boolean;
-  expandedRuns: ReadonlySet<string>;
-  expandedAttempts: ReadonlySet<string>;
-  jobsOf: (runId: string) => RunAttempts<TJobRaw>;
-  copy: boolean;
-}): RunTreeItem<TRaw, TJobRaw>[] {
-  const items: RunTreeItem<TRaw, TJobRaw>[] = [];
-  let idx = 0;
-  if (options.reload) items.push({ kind: "reload", flatIndex: idx++ });
-  for (const run of options.runs) {
-    items.push({ kind: "run", run, flatIndex: idx++ });
-    if (!options.expandedRuns.has(run.id)) continue;
-    const { current, attempts } = options.jobsOf(run.id);
-    for (const job of current) {
-      items.push({ kind: "job", job, run, flatIndex: idx++ });
-      for (const note of job.notes ?? []) items.push({ kind: "note", note, job, run, flatIndex: idx++ });
-    }
-    if (options.copy && current.length > 0) items.push({ kind: "copy", run, flatIndex: idx++ });
-    for (const attempt of attempts) {
-      items.push({ kind: "attempt", attempt, run, flatIndex: idx++ });
-      if (!options.expandedAttempts.has(attemptKey(run.id, attempt.number))) continue;
-      for (const job of attempt.jobs) items.push({ kind: "job", job, run, flatIndex: idx++ });
-    }
-  }
-  return items;
-}
-
-/** Failure first: where an opened run puts the cursor, its first failed job, else its first job, else -1. */
-export function firstJobIndex<TRaw, TJobRaw>(items: readonly RunTreeItem<TRaw, TJobRaw>[], runId: string): number {
-  const failed = items.findIndex(
-    item => item.kind === "job" && item.run.id === runId && categorize(item.job.status, item.job.conclusion) === "fail",
-  );
-  return failed >= 0 ? failed : items.findIndex(item => item.kind === "job" && item.run.id === runId);
-}
-
-/** The jobs Enter on a job moves between in the log (←/→): its attempt's. */
+/** The jobs of the same attempt as `job`: those a log moves between. */
 export function siblingJobs<TJobRaw>(
   split: RunAttempts<TJobRaw>,
   job: ProviderTreeJob<TJobRaw>,

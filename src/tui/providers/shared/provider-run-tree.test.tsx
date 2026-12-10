@@ -6,7 +6,7 @@ import type { ProviderTreeJob, ProviderTreeNote, ProviderTreeRun } from "../../.
 import { makeNavRef } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
 import { rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
-import { eventually, pause, settle, waitForFrame } from "../../../testing/wait";
+import { eventually, pause, settle, waitFor, waitForFrame } from "../../../testing/wait";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
@@ -743,4 +743,31 @@ test("without a copy row, a run's last job closes its tree", async () => {
     expect(t.line("build")).toMatch(/└─ build/);
     expect(t.frame()).not.toContain("Copy run as JSON");
   });
+});
+
+test("a run opened earlier that brings no jobs leaves the cursor going to the run opened last", async () => {
+  const waiting = new Map<string, (jobs: ProviderTreeJob<null>[]) => void>();
+  await withSetup(
+    await renderTree({
+      runs: [
+        { ...run("completed", "failure", "2026-01-01T00:02:00Z"), id: "a", label: "Lint" },
+        { ...run("completed", "failure", "2026-01-01T00:01:00Z"), id: "b", label: "Tests" },
+      ],
+      onReloadCommit: null,
+      openFailedRun: false,
+      fetchJobs: r => new Promise(resolve => waiting.set(r.id, jobs => resolve({ jobs, error: null }))),
+    }),
+    async t => {
+      t.setCursor(0);
+      t.navRef.activateCurrentItem();
+      t.setCursor(1);
+      t.navRef.activateCurrentItem();
+      await waitFor(() => waiting.size === 2);
+      waiting.get("a")?.([]);
+      await settle();
+      waiting.get("b")?.([{ ...job("completed", "failure", "completed"), id: "e2e", name: "e2e" }]);
+      // Lint, Tests, then Tests' failed job.
+      await eventually(() => expect(t.cursor()).toBe(2));
+    },
+  );
 });

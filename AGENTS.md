@@ -68,7 +68,9 @@
 `src/layers.test.ts` checks every import against this table, and the linter refuses the same by folder name. What core
 needs from outside (Git, requests, the app's state, the time) comes in through its ports, so it runs in a plain test;
 a Solid hook in `src/tui` adapts a core service (`core/git/data-service.ts` and `tui/hooks/use-data-loader.ts`). New
-logic that doesn't draw goes in `src/core`; a new way to reach the outside is a port in core and an adapter in
+logic that doesn't draw goes in `src/core`. A tab's rows (which rows, their keys, where the cursor lands) are a plain
+module beside the tab in `src/tui`, tested without a screen (`tui/providers/shared/run-tree-model.ts`). A new way to
+reach the outside is a port in core and an adapter in
 `src/adapters`, built in `src/ports.ts`. A new provider is its own files in each layer (a definition in core, its
 adapters, its terminal module), listed once in `src/providers.ts`; no other file needs to name it.
 

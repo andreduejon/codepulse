@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { eventually } from "../../testing/wait";
+import { eventually, settle } from "../../testing/wait";
 import { clearDebugEvents, getDebugEvents } from "../debug-events";
 import { createRunJobsLoader, fetchProviderJobs } from "./run-jobs";
 import type { ProviderTreeJob, ProviderTreeJobFetchResult, ProviderTreeRun } from "./run-tree";
@@ -187,5 +187,50 @@ describe("createRunJobsLoader", () => {
     expect(t.store.jobs.get().get("r")?.[0]?.id).toBe("from-run");
     t.loader.reset();
     expect(t.store.jobs.get().size).toBe(0);
+  });
+
+  test("reset stops what is being read, so the last commit's jobs never land in the next one's store", async () => {
+    let release = () => {};
+    const t = setup(
+      () =>
+        new Promise(resolve => {
+          release = () => resolve({ jobs: [job("old")], error: null });
+        }),
+    );
+    const loading = t.loader.load(run("r"));
+    t.loader.reset();
+    release();
+    await loading;
+    expect(t.store.jobs.get().size).toBe(0);
+    expect(t.store.loaded.get().size).toBe(0);
+  });
+
+  test("a run closed after it moved, opened again, loads once", async () => {
+    const releases: (() => void)[] = [];
+    let calls = 0;
+    const t = setup(
+      (_run, signal) =>
+        new Promise((resolve, reject) => {
+          calls++;
+          releases.push(() => resolve({ jobs: [job("a")], error: null }));
+          signal.addEventListener("abort", () => reject(signal.reason));
+        }),
+    );
+    const signatures = new Map<string, string>();
+    const first = run("r", "in_progress", "10:00");
+    t.open.add("r");
+    t.runs.set("r", first);
+    t.loader.runsMoved([first], signatures);
+    const loading = t.loader.load(first);
+    t.loader.runsMoved([{ ...first, updatedAt: "10:05" }], signatures);
+    t.open.delete("r");
+    t.loader.abort("r");
+    await loading;
+    t.open.add("r");
+    const again = t.loader.load(first);
+    releases.at(-1)?.();
+    await again;
+    await settle();
+    expect(calls).toBe(2);
   });
 });

@@ -1,12 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   attemptStatus,
-  firstJobIndex,
   isRunSettled,
   type ProviderTreeJob,
   type ProviderTreeRun,
-  runTreeItemKey,
-  runTreeItems,
   siblingJobs,
   splitAttempts,
 } from "./run-tree";
@@ -45,36 +42,6 @@ describe("run tree", () => {
     expect(attemptStatus(split.attempts[1]?.jobs ?? [])).toEqual({ status: "completed", conclusion: "failure" });
     expect(siblingJobs(split, job("a2", { attempt: 2 })).map(j => j.id)).toEqual(["a2"]);
     expect(siblingJobs(split, job("a3", { attempt: 3 })).map(j => j.id)).toEqual(["a3"]);
-  });
-
-  test("rows: reload, runs, an open run's jobs and notes, its copy row, its attempts, and failure first", () => {
-    const jobs = splitAttempts([
-      job("lint"),
-      job("unit", { conclusion: "failure", notes: [{ id: "n", mark: "fail", text: "x" }] }),
-      job("old", { attempt: 0 }),
-    ]);
-    const items = runTreeItems({
-      runs: [run("r"), run("s")],
-      reload: true,
-      expandedRuns: new Set(["r"]),
-      expandedAttempts: new Set(["r:0"]),
-      jobsOf: id => (id === "r" ? jobs : { latest: 1, current: [], attempts: [] }),
-      copy: true,
-    });
-    expect(items.map(runTreeItemKey)).toEqual([
-      "reload",
-      "run:r",
-      "job:r:lint",
-      "job:r:unit",
-      "note:r:unit:n",
-      "copy:r",
-      "attempt:r:0",
-      "job:r:old",
-      "run:s",
-    ]);
-    expect(items.every((item, at) => item.flatIndex === at)).toBe(true);
-    expect(firstJobIndex(items, "r")).toBe(3);
-    expect(firstJobIndex(items, "s")).toBe(-1);
   });
 
   test("settled: completed with every job and step done, and its jobs final", () => {
