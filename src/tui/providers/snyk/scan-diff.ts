@@ -60,11 +60,11 @@ export interface SnykBaseline {
  * The first parent's scan, or else the nearest scanned commit further down the first-parent line, so a commit still
  * compares when its parent was never scanned. `null` when nothing below it has a scan.
  */
-export function findSnykBaseline(
+export function findSnykBaseline<S = SnykScanResult>(
   sha: string,
   firstParentOf: (sha: string) => string | undefined,
-  scanOf: (sha: string) => SnykScanResult | null | undefined,
-): SnykBaseline | null {
+  scanOf: (sha: string) => S | null | undefined,
+): { sha: string; scan: S; stepsBack: number } | null {
   let stepsBack = 0;
   for (let current = firstParentOf(sha); current; current = firstParentOf(current)) {
     stepsBack++;

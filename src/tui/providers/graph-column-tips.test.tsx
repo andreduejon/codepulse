@@ -111,7 +111,7 @@ test("each of Snyk's severity counts names its severity, and the last scan its d
     scannedAt: AT,
     counts: { critical: 1, high: 3, medium: 0, low: 0 },
   } as unknown as SnykScanResult;
-  const columns = snykGraphColumns({ getCommitData: () => scan, isScanning: () => false });
+  const columns = snykGraphColumns({ getSummary: () => scan, isScanning: () => false });
   const { setup, hover } = await cells(columns, undefined);
   try {
     const critical = await hover("C1");

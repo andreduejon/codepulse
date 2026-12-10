@@ -2,7 +2,7 @@ import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
 import { SNYK_ID } from "../../../core/snyk/id";
 import { isStaleSnykScan } from "../../../core/snyk/stale-scans";
-import type { SnykScanResult, SnykSeverity } from "../../../core/snyk/types";
+import type { SnykScanSummary, SnykSeverity } from "../../../core/snyk/types";
 import { type HoverTipContent, useHoverTip } from "../../components/hover-tip";
 import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
@@ -16,8 +16,8 @@ import type { ProviderGraphColumns } from "../module";
 import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
 
 export interface SnykGraphColumnProps {
-  /** Exact scan for the row's commit, or null when that commit has not been scanned. */
-  scan: SnykScanResult | null;
+  /** What the row's commit's scan found (its counts, when it ran), or null when that commit has not been scanned. */
+  scan: SnykScanSummary | null;
   active: boolean;
   dimmed: boolean;
   width: number;
@@ -72,7 +72,7 @@ export function severityColumnWidth(badges: Iterable<GraphBadge>): number {
   return width;
 }
 
-function severityChips(theme: Theme, scan: SnykScanResult): StatusChip[] {
+function severityChips(theme: Theme, scan: SnykScanSummary): StatusChip[] {
   return SEVERITIES.map(({ severity, label }) => {
     const count = scan.counts[severity];
     return {
@@ -100,7 +100,7 @@ export function SnykCountsColumn(props: Readonly<SnykGraphColumnProps>) {
   );
 }
 
-export function snykScanLabel(scan: SnykScanResult | null): string {
+export function snykScanLabel(scan: SnykScanSummary | null): string {
   if (!scan) return UNCOMMITTED_PLACEHOLDER;
   return formatRelativeDate(scan.scannedAt);
 }
@@ -155,7 +155,8 @@ export const SnykColumnHeaders = twoColumnHeaders("Severity", "Last scan");
 /** Snyk's columns: each scanned commit's findings by severity, and when it was scanned. */
 export function snykGraphColumns(
   scans: {
-    getCommitData: (sha: string) => SnykScanResult | null;
+    /** The scan's counts: the graph holds only those of a cached scan until a tab reads it. */
+    getSummary: (sha: string) => SnykScanSummary | null;
     isScanning: (sha: string) => boolean;
   },
   /** The setting: how many days a scan stays recent. */
@@ -166,18 +167,18 @@ export function snykGraphColumns(
     Headers: SnykColumnHeaders,
     // A click on a scanned commit's severities opens the Vulnerabilities tab; one not scanned, or its scan time, only
     // selects the row.
-    opens: sha => [scans.getCommitData(sha) ? SNYK_ID : undefined, undefined],
+    opens: sha => [scans.getSummary(sha) ? SNYK_ID : undefined, undefined],
     Cells: props => (
       <>
         <SnykCountsColumn
-          scan={scans.getCommitData(props.sha)}
+          scan={scans.getSummary(props.sha)}
           opens={() => props.opens()[0]}
           active={props.active}
           dimmed={props.dimmed}
           width={props.widths.first}
         />
         <SnykScanColumn
-          scan={scans.getCommitData(props.sha)}
+          scan={scans.getSummary(props.sha)}
           scanning={scans.isScanning(props.sha)}
           staleAfterDays={staleAfterDays?.()}
           active={props.active}

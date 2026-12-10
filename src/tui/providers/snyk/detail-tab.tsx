@@ -12,13 +12,19 @@ import { DETAIL_PANEL_WIDTH_FRACTION } from "../../constants";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
-import { BUSY } from "../../utils/busy-text";
 import { scrolledCells } from "../../utils/terminal-text";
 import { toggleInSet, useDetailTree } from "../shared/detail-tree";
 import { useOpenRowShortcut } from "../shared/open-row";
 import { filterSnykFindings, SnykFilterRow, useSnykFilter } from "./filter";
 import { compareSnykScans, diffKey, snykBaselineNote } from "./scan-diff";
-import { SnykControlRow, type SnykDetailTabProps, scanLabel, snykScanIdentity, useSnykRows } from "./tab-shared";
+import {
+  SnykControlRow,
+  type SnykDetailTabProps,
+  scanLabel,
+  scanStatus,
+  snykScanIdentity,
+  useSnykRows,
+} from "./tab-shared";
 import { useSnykTabMemory } from "./view-memory";
 import {
   detailLines,
@@ -444,7 +450,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
         id="scan"
         index={props.unavailable ? -1 : 0}
         label={scanLabel(props)}
-        status={props.loading ? BUSY.scanning : undefined}
+        status={scanStatus(props)}
         disabled={props.unavailable}
         mouseEnabled={props.mouseEnabled}
         rowRef={rowRef({ kind: "scan" })}

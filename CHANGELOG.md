@@ -55,7 +55,9 @@ All notable changes to this project will be documented in this file.
 - Less work and memory: OpenShift builds its commits once per burst of watch
   events (a rollout), not once per event. An app shown again lets go of the
   graph it was left with once its own is back, and the graph keeps 512 rows'
-  drawings instead of 1,024 (6 MB less on a wide graph).
+  drawings instead of 1,024 (6 MB less on a wide graph). Snyk's graph reads
+  only each cached scan's counts, not the scan (up to 4 MB each), and a
+  commit's whole scan when its tab opens.
 - Ages move on at their tier's tick: a minute age each minute, an hour age
   each hour, so an idle screen wakes less often.
 

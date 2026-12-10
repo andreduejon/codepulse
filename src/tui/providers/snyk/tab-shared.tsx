@@ -1,4 +1,5 @@
 import type { SnykScanResult } from "../../../core/snyk/types";
+import { BUSY } from "../../utils/busy-text";
 import type { DetailTabNavProps } from "../shared/detail-tree";
 import { TabControlRow, type TabRows, useTabRows } from "../shared/tab-controls";
 import type { SnykBaseline } from "./scan-diff";
@@ -9,6 +10,8 @@ export interface SnykDetailTabProps extends Omit<DetailTabNavProps, "memory"> {
   onScan: () => void | Promise<void>;
   contentWidth?: number;
   loading?: boolean;
+  /** The commit's cached scan is being read: the graph held only its counts. */
+  reading?: boolean;
   /** Snyk cannot scan (disabled token, setup missing): Scan is muted and left out of the cursor order. */
   unavailable?: boolean;
   /** The uncommitted node's: it scans the working tree as it is now, not a commit. */
@@ -24,8 +27,11 @@ export interface SnykDetailTabProps extends Omit<DetailTabNavProps, "memory"> {
 }
 
 /** The scan row's label: `Scan commit`, `Rescan working tree`. */
-export const scanLabel = (props: Pick<SnykDetailTabProps, "scan" | "workingTree">) =>
-  `${props.scan ? "Rescan" : "Scan"} ${props.workingTree ? "working tree" : "commit"}`;
+export const scanLabel = (props: Pick<SnykDetailTabProps, "scan" | "workingTree" | "reading">) =>
+  `${props.scan || props.reading ? "Rescan" : "Scan"} ${props.workingTree ? "working tree" : "commit"}`;
+/** Beside the scan row: `scanning…`, or `reading scan…` while the cached scan is read. */
+export const scanStatus = (props: Pick<SnykDetailTabProps, "loading" | "reading">) =>
+  props.loading ? BUSY.scanning : props.reading ? BUSY.readingScan : undefined;
 
 /** `sha:scannedAt`: a rescan of the same commit is another scan. */
 export const snykScanIdentity = (scan: SnykScanResult | null) => (scan ? `${scan.sha}:${scan.scannedAt}` : "");

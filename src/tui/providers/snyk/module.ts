@@ -35,7 +35,10 @@ export const snykModule = providerModule({
     const snyk = useSnyk({ state, actions, config: settings, suspended, adapters, withheld: tokenVariables });
     const detailSource: SnykDetailSource = {
       getCommitData: snyk.getCommitData,
+      getSummary: snyk.getSummary,
       isScanning: snyk.isScanning,
+      isReading: snyk.isReading,
+      readCachedScan: snyk.readCachedScan,
       scanCommit: snyk.scanCommit,
       get status() {
         return state.providerStatusFor(snykProvider.id);

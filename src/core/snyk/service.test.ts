@@ -9,7 +9,7 @@ import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
 import { SNYK_BANNER } from "./banner";
 import { createSnykService, type SnykServicePorts } from "./service";
-import type { SnykScanResult } from "./types";
+import { type SnykScanResult, type SnykScanSummary, summarizeSnykScan } from "./types";
 
 const SHA = "c".repeat(40);
 
@@ -38,6 +38,7 @@ function harness(view = "snyk", tokens = fixedTokens()) {
       }),
   );
   const readCache = mock(async () => null);
+  const readSummaries = mock(async (): Promise<SnykScanSummary[]> => []);
   /** The working tree's dependencies as the fake fingerprint reads them now. */
   const tree = { dependencies: "a" };
   const backgroundErrors: ({ sha: string; message: string } | null)[] = [];
@@ -70,6 +71,7 @@ function harness(view = "snyk", tokens = fixedTokens()) {
     scan: scan as unknown as SnykServicePorts["scan"],
     scanWorkingTree: scanWorkingTree as unknown as SnykServicePorts["scanWorkingTree"],
     workingTreeFingerprint: async () => tree.dependencies,
+    readSummaries,
     readCache: readCache as unknown as SnykServicePorts["readCache"],
     onResultsChange: () => {},
     onScanningChange: () => {},
@@ -81,6 +83,7 @@ function harness(view = "snyk", tokens = fixedTokens()) {
     scan,
     scanWorkingTree,
     readCache,
+    readSummaries,
     tree,
     service,
     backgroundErrors,
@@ -226,12 +229,42 @@ test("the shown working tree scan goes when its dependencies read otherwise, and
   expect(h.app.badges.has(UNCOMMITTED_HASH)).toBe(false);
 });
 
-test("the graph's cached scans show in one publish per batch of 20, not one per scan", async () => {
+test("the graph's cached scans show from their summaries, in one read and one publish", async () => {
   const h = harness();
   const shas = Array.from({ length: 40 }, (_, i) => (i + 1).toString(16).padStart(40, "a"));
-  h.readCache.mockImplementation((async (_repo: string, sha: string) => ({ ...result(), sha })) as never);
+  // The cache also holds a commit the graph doesn't show: it stays out.
+  const other = "f".repeat(40);
+  h.readSummaries.mockImplementation(async () => [...shas, other].map(sha => summarizeSnykScan({ ...result(), sha })));
   h.service.readGraphScans("/repo", shas);
   await eventually(() => expect(h.app.badges.size).toBe(40));
-  expect(h.readCache).toHaveBeenCalledTimes(40);
-  expect(h.app.publishes).toBe(2);
+  expect(h.readSummaries).toHaveBeenCalledTimes(1);
+  expect(h.readCache).not.toHaveBeenCalled();
+  expect(h.app.publishes).toBe(1);
+  expect(h.app.badges.has(other)).toBe(false);
+  // The badge is there, the scan isn't: a tab reads it.
+  expect(h.service.getSummary(shas[0] as string)?.counts).toEqual(result().counts);
+  expect(h.service.getCommitData(shas[0] as string)).toBeNull();
+  // The same commits again read nothing.
+  h.service.readGraphScans("/repo", shas);
+  expect(h.readSummaries).toHaveBeenCalledTimes(1);
+});
+
+test("a commit's whole cached scan is read once a tab asks, and one gone from the cache since shows as not scanned", async () => {
+  const h = harness();
+  const [kept, gone] = ["1".padStart(40, "a"), "2".padStart(40, "a")] as const;
+  h.readSummaries.mockImplementation(async () => [kept, gone].map(sha => summarizeSnykScan({ ...result(), sha })));
+  h.service.readGraphScans("/repo", [kept, gone]);
+  await eventually(() => expect(h.app.badges.size).toBe(2));
+  h.readCache.mockImplementation((async (_repo: string, sha: string) =>
+    sha === kept ? { ...result(), sha } : null) as never);
+  const reading = h.service.readCachedScan(kept);
+  expect(h.service.isReading(kept)).toBe(true);
+  await reading;
+  expect(h.service.isReading(kept)).toBe(false);
+  expect(h.service.getCommitData(kept)?.findings).toEqual(result().findings);
+  expect(h.readCache).toHaveBeenCalledWith("/repo", kept, { maxCachedScans: 50, touch: false });
+  await h.service.readCachedScan(gone);
+  expect(h.service.getSummary(gone)).toBeNull();
+  expect(h.app.badges.has(gone)).toBe(false);
+  expect(h.app.badges.has(kept)).toBe(true);
 });

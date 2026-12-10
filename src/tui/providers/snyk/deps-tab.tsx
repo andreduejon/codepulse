@@ -6,7 +6,6 @@ import { DETAIL_PANEL_WIDTH_FRACTION } from "../../constants";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
-import { BUSY } from "../../utils/busy-text";
 import { scrolledCells } from "../../utils/terminal-text";
 import { useDetailTree } from "../shared/detail-tree";
 import {
@@ -19,7 +18,14 @@ import { dependencyPackageList } from "./deps-packages";
 import { DependencyRow, dependencyLabelWidth, isEmptyHeader, parentKey } from "./deps-row";
 import { buildDependencyTree, defaultDependencyExpansion } from "./deps-tree";
 import { highlightMatch, SnykFilterRow, useSnykFilter } from "./filter";
-import { SnykControlRow, type SnykDetailTabProps, scanLabel, snykScanIdentity, useSnykRows } from "./tab-shared";
+import {
+  SnykControlRow,
+  type SnykDetailTabProps,
+  scanLabel,
+  scanStatus,
+  snykScanIdentity,
+  useSnykRows,
+} from "./tab-shared";
 import { useSnykTabMemory } from "./view-memory";
 
 export type SnykDependenciesTabProps = SnykDetailTabProps & {
@@ -353,7 +359,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
         id="scan"
         index={scanIndex()}
         label={scanLabel(props)}
-        status={props.loading ? BUSY.scanning : undefined}
+        status={scanStatus(props)}
         disabled={props.unavailable}
         mouseEnabled={props.mouseEnabled}
         rowRef={rowRef("scan")}

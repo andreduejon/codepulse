@@ -92,6 +92,11 @@ export interface SnykServicePorts {
   ) => Promise<SnykScanResult>;
   /** What a working tree scan is of: HEAD and the contents of the changed dependency files, as one string. */
   workingTreeFingerprint: (repoPath: string, signal?: AbortSignal) => Promise<string>;
+  /**
+   * What the cache keeps of each of the repository's scans: its counts, without the scan (up to 4 MB each). The graph
+   * shows these, and a commit's whole scan is read when a tab shows it.
+   */
+  readSummaries: (repoPath: string) => Promise<SnykScanSummary[]>;
   /** A commit's cached scan, or null; `touch: false` leaves the eviction order alone. */
   readCache: (
     repoPath: string,
@@ -133,6 +138,10 @@ export function createSnykService(ports: SnykServicePorts) {
   };
 
   let results = new Map<string, SnykScanResult>();
+  /** The graph's commits whose scan only the cache holds: what their badge shows. A commit in `results` has none. */
+  let summaries = new Map<string, SnykScanSummary>();
+  /** Commits whose whole cached scan is being read for a tab. */
+  const readingSHAs = new Set<string>();
   const scanningSHAs = new Set<string>();
   const autoScanAttempted = new Set<string>();
   const cacheProbeAttempted = new Set<string>();
@@ -159,7 +168,7 @@ export function createSnykService(ports: SnykServicePorts) {
 
   function publishResults(): void {
     ports.onResultsChange();
-    app.setBadges(buildSnykGraphBadges(results.values()));
+    app.setBadges(buildSnykGraphBadges([...summaries.values(), ...results.values()]));
   }
 
   function mergeResult(result: SnykScanResult, expectedEpoch: number, rescan = false): void {
@@ -173,6 +182,7 @@ export function createSnykService(ports: SnykServicePorts) {
     const existing = results.get(sha);
     if (!shouldReplaceSnykResult(existing, result, rescan)) return false;
     results.set(sha, result);
+    summaries.delete(sha);
     return true;
   }
 
@@ -190,6 +200,10 @@ export function createSnykService(ports: SnykServicePorts) {
     activeController = null;
     clearQueuedScans();
     cacheProbeAttempted.clear();
+    if (readingSHAs.size > 0) {
+      readingSHAs.clear();
+      ports.onScanningChange();
+    }
     for (const sha of autoScanAttempted) if (!results.has(sha)) autoScanAttempted.delete(sha);
   }
 
@@ -199,6 +213,7 @@ export function createSnykService(ports: SnykServicePorts) {
     autoScanAttempted.clear();
     clearBackgroundError();
     results = new Map();
+    summaries = new Map();
     publishResults();
     const settings = ports.config();
     app.setStatus(
@@ -331,33 +346,33 @@ export function createSnykService(ports: SnykServicePorts) {
     return entry.promise;
   }
 
-  /** The graph's commits: their cached scans show, read in batches without counting as a use. */
+  /**
+   * The graph's commits: their cached scans show. Only what the badges need is read, for all of them at once; a
+   * commit's whole scan is read when a tab shows it (`readCachedScan`). Neither counts as a use.
+   */
   function readGraphScans(repoPath: string, visibleSHAs: readonly string[]): void {
     const settings = ports.config();
     if (!settings.enabled || !repoPath || visibleSHAs.length === 0) return;
-    const toRead = selectSnykCacheProbes(visibleSHAs, new Set(results.keys()), cacheProbeAttempted);
+    const held = new Set([...results.keys(), ...summaries.keys()]);
+    const toRead = selectSnykCacheProbes(visibleSHAs, held, cacheProbeAttempted);
     if (toRead.length === 0) return;
     for (const sha of toRead) cacheProbeAttempted.add(sha);
     // The working tree is never cached.
-    const cachedSHAs = toRead.filter(sha => sha !== UNCOMMITTED_HASH);
+    const wanted = new Set(toRead.filter(sha => sha !== UNCOMMITTED_HASH));
+    if (wanted.size === 0) return;
     const expectedEpoch = epoch;
     void (async () => {
-      // SQLite reads are synchronous, so yield between batches on large graphs. Showing a cached scan in the graph
-      // is not a use: the reads leave the eviction order alone (auto-scan tips below are read as usual).
-      for (let offset = 0; offset < cachedSHAs.length; offset += 20) {
-        if (!current(expectedEpoch, repoPath)) return;
-        const cached = await Promise.all(
-          cachedSHAs
-            .slice(offset, offset + 20)
-            .map(sha => ports.readCache(repoPath, sha, { maxCachedScans: settings.maxCachedScans, touch: false })),
-        );
-        if (!current(expectedEpoch, repoPath)) return;
-        // One publish for the batch: each rebuilds every badge and wakes the rows showing them.
-        let kept = false;
-        for (const result of cached) if (result && keepResult(result, expectedEpoch)) kept = true;
-        if (kept) publishResults();
-        if (offset + 20 < cachedSHAs.length) await new Promise(resolve => setTimeout(resolve, 0));
+      const stored = await ports.readSummaries(repoPath).catch(() => []);
+      if (!current(expectedEpoch, repoPath)) return;
+      let kept = false;
+      for (const summary of stored) {
+        const sha = summary.sha.toLowerCase();
+        if (!wanted.has(sha) || results.has(sha)) continue;
+        summaries.set(sha, summary);
+        kept = true;
       }
+      // One publish: each rebuilds every badge and wakes the rows showing them.
+      if (kept) publishResults();
     })();
   }
 
@@ -398,20 +413,36 @@ export function createSnykService(ports: SnykServicePorts) {
       return enqueueScan(sha, force);
     },
     /**
-     * One commit's cached scan, read without scanning (and without counting as a use): for a commit the graph doesn't
-     * hold, which the dashboard shows a scan of.
+     * One commit's cached scan, read without scanning (and without counting as a use): for a tab that shows it, the
+     * graph's commits holding only what their badge needs, and for a commit the Dashboard shows a scan of.
      */
     readCachedScan: async (sha: string) => {
       const key = sha.toLowerCase();
       const repoPath = app.repoPath();
-      if (results.has(key) || key === UNCOMMITTED_HASH || !repoPath || app.suspended()) return;
+      if (results.has(key) || readingSHAs.has(key) || key === UNCOMMITTED_HASH || !repoPath || app.suspended()) return;
       const expectedEpoch = epoch;
-      const cached = await ports.readCache(repoPath, key, {
-        maxCachedScans: ports.config().maxCachedScans,
-        touch: false,
-      });
-      if (cached && expectedEpoch === epoch && repoPath === app.repoPath() && !disposed) mergeResult(cached, epoch);
+      readingSHAs.add(key);
+      ports.onScanningChange();
+      try {
+        const cached = await ports.readCache(repoPath, key, {
+          maxCachedScans: ports.config().maxCachedScans,
+          touch: false,
+        });
+        if (expectedEpoch !== epoch || repoPath !== app.repoPath() || disposed) return;
+        if (cached) mergeResult(cached, epoch);
+        // Gone from the cache since its summary was read (evicted, damaged): the commit shows as not scanned.
+        else if (summaries.delete(key)) publishResults();
+      } finally {
+        if (expectedEpoch === epoch && readingSHAs.delete(key)) ports.onScanningChange();
+      }
     },
+    /** What a commit's badge shows: its scan, or what the cache keeps of it. Not reactive: the adapter makes it so. */
+    getSummary: (sha: string): SnykScanSummary | null => {
+      const key = sha.toLowerCase();
+      return results.get(key) ?? summaries.get(key) ?? null;
+    },
+    /** Whether a commit's whole cached scan is being read for a tab. Not reactive: the adapter makes it so. */
+    isReading: (sha: string) => readingSHAs.has(sha.toLowerCase()),
     /**
      * The working tree was read again: its scan goes once its dependencies read otherwise than when it started (a
      * manifest's contents, a new one, another HEAD). Other files changing keep it.

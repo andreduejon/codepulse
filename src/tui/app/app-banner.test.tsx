@@ -38,7 +38,9 @@ test("Git view: a running Snyk scan shows in the footer, a failed one as an erro
           });
           return {
             getCommitData: () => null,
+            getSummary: () => null,
             isScanning: () => false,
+            isReading: () => false,
             scanCommit: async () => null,
             readCachedScan: async () => {},
             isAvailable: () => true,
