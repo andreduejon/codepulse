@@ -11,10 +11,12 @@ import {
   extractSha,
   fetchJenkinsConsoleLog,
   fetchJenkinsDataForSHAs,
+  fetchJenkinsFailedStep,
   fetchJenkinsGraphDataForSHAs,
   fetchJenkinsRunJobs,
   fetchJenkinsRunsForBuilds,
   jenkinsApiUrl,
+  jenkinsHtmlLogText,
   mapStatus,
   normalizeJenkinsJobUrl,
   resolveJenkinsJobs,
@@ -1341,4 +1343,113 @@ test("a job's last build as a probe compares it: finished by its number, never b
   // A listing without the field says nothing: the job is read.
   expect(settledNumber(undefined)).toBeNull();
   expect(settledNumber({})).toBeNull();
+});
+
+describe("fetchJenkinsFailedStep", () => {
+  const run: JenkinsRun = {
+    id: "1",
+    name: "develop",
+    status: "completed",
+    conclusion: "failure",
+    headSha: "a".repeat(40),
+    runNumber: 601,
+    startedAt: null,
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    url: "https://jenkins.example.com/job/app/job/develop/601/",
+    jobLabel: "app",
+    jobUrl: "https://jenkins.example.com/job/app/job/develop",
+  };
+  const STAGE = {
+    id: "42",
+    stageFlowNodes: [
+      // Listed out of order: the step that failed first is the one read.
+      { id: "57", name: "Error signal", status: "FAILED", startTimeMillis: 3000, error: { message: "later" } },
+      {
+        id: "50",
+        name: "Shell Script",
+        status: "FAILED",
+        parameterDescription: "npm run lint",
+        startTimeMillis: 2000,
+        error: { message: "script returned exit code 1", type: "hudson.AbortException" },
+        _links: { log: { href: "/job/app/job/develop/601/execution/node/50/wfapi/log" } },
+      },
+      { id: "45", name: "Shell Script", status: "SUCCESS", startTimeMillis: 1000, _links: { log: { href: "…" } } },
+    ],
+  };
+  const LOG = {
+    nodeId: "50",
+    nodeStatus: "FAILED",
+    length: 10240,
+    hasMore: true,
+    text: '<span class="timestamp">+ npm run lint</span>\r\n/src/a.ts\r\n  3:1  error  &#39;x&#39; is defined &amp; never used  no-unused-vars\r\n<a href="/x">1 problem</a>\r\n',
+  };
+
+  test("the stage's first failed step: what it ran, why it failed, and its log as plain text", async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      return Response.json(url.endsWith("/execution/node/42/wfapi/describe") ? STAGE : LOG);
+    }) as typeof fetch;
+    try {
+      expect(await fetchJenkinsFailedStep(run, "42", "user", "token")).toEqual({
+        name: "Shell Script",
+        command: "npm run lint",
+        error: "script returned exit code 1",
+        log: "+ npm run lint\n/src/a.ts\n  3:1  error  'x' is defined & never used  no-unused-vars\n1 problem\n",
+        cut: true,
+      });
+      expect(calls).toEqual([
+        "https://jenkins.example.com/job/app/job/develop/601/execution/node/42/wfapi/describe",
+        "https://jenkins.example.com/job/app/job/develop/601/execution/node/50/wfapi/log",
+      ]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("none without the Pipeline REST API or a failed step; a refused token still says so", async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () => new Response("Not found", { status: 404 })) as unknown as typeof fetch;
+      expect(await fetchJenkinsFailedStep(run, "42", "user", "token")).toBeNull();
+      globalThis.fetch = (async () =>
+        Response.json({ stageFlowNodes: [{ id: "45", status: "SUCCESS" }] })) as unknown as typeof fetch;
+      expect(await fetchJenkinsFailedStep(run, "42", "user", "token")).toBeNull();
+      globalThis.fetch = (async () => new Response("nope", { status: 401 })) as unknown as typeof fetch;
+      await expect(fetchJenkinsFailedStep(run, "42", "user", "token")).rejects.toThrow(JENKINS_BANNER.authFailed);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("a failed step without a log is named all the same, with an empty log", async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return Response.json({
+        stageFlowNodes: [{ id: "57", name: "Error signal", status: "FAILED", error: { message: "boom" } }],
+      });
+    }) as typeof fetch;
+    try {
+      expect(await fetchJenkinsFailedStep(run, "42", "user", "token")).toEqual({
+        name: "Error signal",
+        command: null,
+        error: "boom",
+        log: "",
+        cut: false,
+      });
+      expect(calls).toHaveLength(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test("the Pipeline REST API's HTML log reads as text: tags left out, entities read, unknown ones kept", () => {
+  expect(jenkinsHtmlLogText('<b>a</b> &lt;b&gt; &quot;c&quot; &#x41;&#66; &unknown; <a href="x">link</a>')).toBe(
+    'a <b> "c" AB &unknown; link',
+  );
 });

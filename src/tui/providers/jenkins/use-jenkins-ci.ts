@@ -52,6 +52,7 @@ export function useJenkinsCI(opts: {
     heldEntries: track(service.heldEntries),
     fetchJobsForRun: service.fetchJobsForRun,
     fetchRunLog: service.fetchRunLog,
+    fetchFailedStep: service.fetchFailedStep,
     fetchCommitDataForSHA: service.fetchCommitDataForSHA,
     refresh: service.refreshWindow,
     isAvailable: service.isAvailable,

@@ -8,6 +8,7 @@
  */
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
+import { sliceStageLog } from "../../src/tui/providers/jenkins/stage-log";
 import { buildLog, githubJobLogLines, servingLog } from "./logs";
 import type { ProviderName } from "./options";
 import { advancePhase, currentPhase, onPhase } from "./phase";
@@ -427,6 +428,43 @@ function jenkins(url: URL): Response {
       }),
     });
   }
+  // The Pipeline REST API's steps of a stage (one shell step each) and a step's own log, as HTML.
+  const node = tail.match(/^execution\/node\/(\d+)\/wfapi\/(describe|log)$/);
+  if (node) {
+    // A stage is its number, its step the number with 01 after it.
+    const stage = build.stages[Number(node[2] === "log" ? node[1].slice(0, -2) : node[1]) - 1];
+    const own = stage ? stageStepLog(build.console, stage.name) : null;
+    if (!stage || !own) return notFound();
+    // As Jenkins sends it: at most the last 10 KB, hasMore when it left the beginning out.
+    if (node[2] === "log") {
+      const text = own.log.slice(-JENKINS_LOG_LIMIT);
+      return json({
+        nodeId: node[1],
+        nodeStatus: stage.status,
+        length: text.length,
+        hasMore: own.log.length > JENKINS_LOG_LIMIT,
+        text: html(text),
+      });
+    }
+    const stageAt = build.stages.indexOf(stage) + 1;
+    return json({
+      id: String(stageAt),
+      name: stage.name,
+      status: stage.status,
+      stageFlowNodes: [
+        {
+          id: `${stageAt}01`,
+          name: "Shell Script",
+          status: stage.status,
+          parameterDescription: own.command,
+          ...(stage.status === "FAILED"
+            ? { error: { message: "script returned exit code 1", type: "hudson.AbortException" } }
+            : {}),
+          _links: { log: { href: `execution/node/${stageAt}01/wfapi/log` } },
+        },
+      ],
+    });
+  }
   if (tail === "testReport/api/json") {
     if (!build.tests) return text("Not found", 404);
     return json({
@@ -732,3 +770,24 @@ async function fakeFetch(input: string | URL | Request, init?: RequestInit): Pro
 }
 
 globalThis.fetch = Object.assign(fakeFetch, { preconnect: realFetch.preconnect }) as typeof fetch;
+
+/** A stage's shell step as Jenkins keeps it apart: its part of the console without the Pipeline's own lines. */
+function stageStepLog(console: string, stage: string): { command: string | null; log: string } | null {
+  const part = sliceStageLog(console, stage).log;
+  if (part === undefined) return null;
+  const lines = part.split("\n").filter(line => !line.startsWith("[Pipeline]"));
+  const command = lines.find(line => line.startsWith("+ "))?.slice(2) ?? null;
+  return { command, log: `${lines.join("\n")}\n` };
+}
+
+/** How much of a step's log the Pipeline REST API sends (FlowNodeLogExt.MAX_RETURN_CHARS). */
+const JENKINS_LOG_LIMIT = 10 * 1024;
+
+/** Text as the Pipeline REST API sends a log: HTML, with its characters escaped. */
+const html = (text: string) =>
+  text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");

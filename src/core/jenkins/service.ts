@@ -34,6 +34,7 @@ import {
 } from "./merge";
 import type {
   JenkinsCommitData,
+  JenkinsFailedStep,
   JenkinsJob,
   JenkinsJobConfig,
   JenkinsJobFetchResult,
@@ -83,6 +84,14 @@ export interface JenkinsApiPort {
     token: string,
     signal?: AbortSignal,
   ) => Promise<string>;
+  /** A stage's first failed step and its own log, or null without the Pipeline REST API or a failed step. */
+  fetchJenkinsFailedStep: (
+    run: JenkinsRun,
+    stageId: string,
+    username: string | undefined,
+    token: string,
+    signal?: AbortSignal,
+  ) => Promise<JenkinsFailedStep | null>;
 }
 
 /** The cache: finished builds and their stages per commit, and console logs. */
@@ -458,6 +467,21 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     return log;
   }
 
+  /** A stage's first failed step and its own log, asked of Jenkins each time (only a copy asks for it). */
+  function fetchFailedStep(run: JenkinsRun, stageId: string, signal?: AbortSignal): Promise<JenkinsFailedStep | null> {
+    return runTokenRequest({
+      app,
+      lifecycle: lifecycle(),
+      token: ports.token,
+      config: ports.config,
+      missingError: missingToken,
+      fallback: null,
+      signal,
+      run: (token, reqSignal) =>
+        ports.api.fetchJenkinsFailedStep(run, stageId, ports.config().username, token, reqSignal),
+    });
+  }
+
   /** One commit's builds: from the cache, and with `force` (Reload commit) asked of Jenkins in full. */
   async function fetchCommitDataForSHA(sha: string, force = false): Promise<void> {
     const epoch = lifecycle().getEpoch();
@@ -506,6 +530,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     refreshWindow,
     fetchJobsForRun,
     fetchRunLog,
+    fetchFailedStep,
     fetchCommitDataForSHA,
   };
 }

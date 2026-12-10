@@ -9,6 +9,7 @@ import { scopedMemory } from "../../components/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { JenkinsDetailTab } from "./detail-tab";
 import { JENKINS_LEGEND } from "./legend";
+import type { ReadFailedStep } from "./run-json";
 
 /** What Jenkins hands the detail view. */
 export interface JenkinsDetailSource extends ProviderDetailSource<JenkinsCommitData> {
@@ -20,6 +21,8 @@ export interface JenkinsDetailSource extends ProviderDetailSource<JenkinsCommitD
   onOpenBuild?: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) => void;
   /** A build's console, for `Copy build as JSON`. */
   readConsole?: (run: JenkinsRun, signal?: AbortSignal) => Promise<string>;
+  /** A failed stage's failed step and its own log, for `Copy build as JSON`. */
+  readFailedStep?: ReadFailedStep;
   /** A failed test's error and stack in the log viewer, ←/→ to the other failed tests. */
   onOpenTestFailure?: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) => void;
 }
@@ -40,6 +43,7 @@ export const jenkinsDetail = detailEntry<JenkinsDetailSource>({
       onOpenBuild={props.source.onOpenBuild}
       onOpenTestFailure={props.source.onOpenTestFailure}
       readConsole={props.source.readConsole}
+      readFailedStep={props.source.readFailedStep}
       targetRunId={props.context.target}
       targetColor={props.context.targetColor}
     />

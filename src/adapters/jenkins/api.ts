@@ -3,6 +3,7 @@ import { bannerOrFallback, debugError } from "../../core/banner";
 import { JENKINS_BANNER } from "../../core/jenkins/banner";
 import {
   JENKINS_MULTIBRANCH_JOB_LIMIT,
+  type JenkinsFailedStep,
   type JenkinsFailedTest,
   type JenkinsJob,
   type JenkinsJobConfig,
@@ -672,4 +673,72 @@ export async function fetchJenkinsConsoleLog(
   const url = `${normalizeJenkinsJobUrl(onOrigin(run.url, run.jobUrl))}/consoleText`;
   const res = await jenkinsFetch(url, username, token, signal, JENKINS_BANNER.logFailed);
   return res.text();
+}
+
+/** A flow node as the Pipeline REST API describes it (`execution/node/<id>/wfapi/describe`). */
+interface JenkinsWfapiNode {
+  id?: string;
+  name?: string;
+  status?: string;
+  parameterDescription?: string;
+  startTimeMillis?: number;
+  error?: { message?: string };
+  _links?: { log?: { href?: string } };
+}
+
+/** `execution/node/<id>/wfapi/log`: the end of the step's log, as HTML. */
+interface JenkinsWfapiLog {
+  text?: string;
+  hasMore?: boolean;
+}
+
+const HTML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+/** The Pipeline REST API's log is HTML (links, console notes): its text, tags left out and entities read. */
+export function jenkinsHtmlLogText(html: string): string {
+  return html.replace(/<[^>]*>/g, "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
+    if (name[0] !== "#") return HTML_ENTITIES[name.toLowerCase()] ?? entity;
+    const code = name[1] === "x" || name[1] === "X" ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1));
+    return Number.isFinite(code) ? String.fromCodePoint(code) : entity;
+  });
+}
+
+/**
+ * A stage's first failed step and its own log, from the Pipeline REST API: the stage's steps
+ * (`execution/node/<stage>/wfapi/describe`), then that step's log. Null without the API (a 404), or with no failed step.
+ */
+export async function fetchJenkinsFailedStep(
+  run: JenkinsRun,
+  stageId: string,
+  username: string | undefined,
+  token: string,
+  signal?: AbortSignal,
+): Promise<JenkinsFailedStep | null> {
+  const node = (id: string, endpoint: string) =>
+    jenkinsApiUrl(onOrigin(run.url, run.jobUrl), `execution/node/${encodeURIComponent(id)}/wfapi/${endpoint}`);
+  const stage = await fetchJson<{ stageFlowNodes?: JenkinsWfapiNode[] }>(
+    node(stageId, "describe"),
+    username,
+    token,
+    signal,
+  ).catch((err: unknown) => {
+    if ((err as { status?: number }).status === 404) return null;
+    throw err;
+  });
+  // In the order they ran: the first failed step is where the stage went wrong, the ones after only follow it.
+  const failed = (stage?.stageFlowNodes ?? [])
+    .filter(step => step.status === "FAILED" && step.id)
+    .sort((a, b) => (a.startTimeMillis ?? 0) - (b.startTimeMillis ?? 0) || Number(a.id) - Number(b.id));
+  const step = failed.find(candidate => candidate._links?.log) ?? failed[0];
+  if (!step?.id) return null;
+  const log = step._links?.log
+    ? await fetchJson<JenkinsWfapiLog>(node(step.id, "log"), username, token, signal)
+    : ({} as JenkinsWfapiLog);
+  return {
+    name: step.name ?? "step",
+    command: step.parameterDescription ?? null,
+    error: step.error?.message ?? null,
+    log: jenkinsHtmlLogText(log.text ?? "").replace(/\r\n/g, "\n"),
+    cut: log.hasMore === true,
+  };
 }

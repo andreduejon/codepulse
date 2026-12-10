@@ -16,8 +16,12 @@ All notable changes to this project will be documented in this file.
   steps, annotations and failed tests, and from each failed step's log where
   it first went wrong (the first error, 10 lines before it and 20 after, as the
   Logs dialog finds it) and its last 10 lines, ready for an issue or a coding
-  agent. GitHub's job log is cut to the step by its start and end times. A log
-  with no error gives its last 40 lines. The log is read first
+  agent. GitHub's job log is cut to the step by its start and end times.
+  Jenkins's comes from the failed stage's failed step, with what it ran and
+  why it failed, as Jenkins's Stage View shows it, so a stage in a parallel
+  branch has its own log too (Jenkins gives a step's last 10 KB). Without the
+  Pipeline REST API it is the stage's part of the console. A log with no error
+  gives its last 40 lines. The copy says where its lines come from. The log is read first
   (`fetching log…`). One that can't be read is said so in the copy.
 
 ### Changed

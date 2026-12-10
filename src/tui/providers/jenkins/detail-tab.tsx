@@ -10,7 +10,7 @@ import type {
 import { BUSY } from "../../utils/busy-text";
 import { type DetailTabNavProps, useCommitReload } from "../shared/detail-tree";
 import { ProviderRunTree, type ProviderTreeJob, type ProviderTreeRun } from "../shared/provider-run-tree";
-import { jenkinsBuildJson, type ReadConsole } from "./run-json";
+import { jenkinsBuildJson, type ReadConsole, type ReadFailedStep } from "./run-json";
 import { jenkinsTestsJob } from "./tests";
 
 export interface JenkinsDetailTabProps extends DetailTabNavProps {
@@ -27,6 +27,8 @@ export interface JenkinsDetailTabProps extends DetailTabNavProps {
   onOpenBuild?: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) => void;
   /** A build's console, read for `Copy build as JSON` (its failed stage's end). Without it a build has no copy row. */
   readConsole?: ReadConsole;
+  /** A failed stage's failed step and its own log, read first for the copy: a stage in a parallel branch has one too. */
+  readFailedStep?: ReadFailedStep;
   /** Enter on a failed test: its error and stack in the log viewer, ←/→ to the other failed tests. */
   onOpenTestFailure?: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) => void;
   /** The build the tab is shown for (the dashboard's event), and its mark's color. */
@@ -123,7 +125,12 @@ export function JenkinsDetailTab(props: Readonly<JenkinsDetailTabProps>) {
               json: (run, jobs, signal) => {
                 const row = jobs.find(job => job.raw.kind === "log")?.raw;
                 const pipeline = row?.kind === "log" ? row.pipeline : null;
-                return jenkinsBuildJson(run.raw, pipeline, props.readConsole as ReadConsole, signal);
+                return jenkinsBuildJson(
+                  run.raw,
+                  pipeline,
+                  { readConsole: props.readConsole as ReadConsole, readFailedStep: props.readFailedStep },
+                  signal,
+                );
               },
             }
           : undefined
