@@ -120,7 +120,8 @@ const STEP_HEADING = "##[group]Run ";
  * A failed step's excerpt: its first error with 10 lines before and 19 after, and its last 10 lines, at most 40 lines
  * (one stretch when they meet). Without an error line, its last 40 lines. With `step`, only the lines written in its
  * time are read (each line without a timestamp goes with the one before it), from its heading when one is in its first
- * second: GitHub gives its times to the second, so that second can hold the step before's last lines. Without `step`,
+ * second before its first `##[error]`: GitHub gives its times to the second, so that second can hold the step before's
+ * last lines, and a step that fails at once the next step's first. Without `step`,
  * or with no line in it, the whole log is read. A GitHub log ends at its last `##[error]` line, where the failed step
  * ended. A step's heading (the script it runs) is never its first error, whatever words the script holds.
  */
@@ -143,10 +144,14 @@ export function failureExcerpt(raw: string, options: ExcerptOptions = {}): LogEx
       at = first;
       until = inStep.lastIndexOf(true) + 1;
       if (actions) {
-        // The step's own heading, the last one in its first second: what comes before it is the step before's end.
+        // The step's own heading, the last one in its first second before its first `##[error]`: what comes before it
+        // is the step before's end, a heading after that error is a step that ran after it failed (`if: failure()`).
         let heading = -1;
-        for (let index = at; index < until && (times[index] ?? 0) < step.start + 1000; index++)
-          if (stripTimestamp(lines[index] ?? "").startsWith(STEP_HEADING)) heading = index;
+        for (let index = at; index < until && (times[index] ?? 0) < step.start + 1000; index++) {
+          const text = stripTimestamp(lines[index] ?? "");
+          if (text.startsWith("##[error]")) break;
+          if (text.startsWith(STEP_HEADING)) heading = index;
+        }
         if (heading >= 0) at = heading;
       }
     }

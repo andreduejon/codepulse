@@ -104,6 +104,25 @@ test("a step starts at its own heading: the step before's last lines, in the sam
   expect(excerpt.firstErrorInExcerpt?.lines[0]).toBe("##[group]Run bun test --bail");
 });
 
+test("a step that fails within its first second keeps its lines: the next step's heading in that second is not its", () => {
+  const log = stamped([
+    ["02:00", "##[group]Run test -f dist/index.js"],
+    ["02:00", "##[endgroup]"],
+    ["02:00", "##[error]Process completed with exit code 1."],
+    // `if: failure()`: it starts in the same second.
+    ["02:00", "##[group]Run actions/upload-artifact@v4"],
+    ["02:00", "##[endgroup]"],
+    ["02:01", "Uploaded 3 files"],
+  ]);
+  const step = { start: Date.parse("2026-12-10T10:02:00Z"), end: Date.parse("2026-12-10T10:02:00Z") + 999 };
+  const excerpt = failureExcerpt(log, { step, actions: true });
+  expect(excerpt.firstErrorInExcerpt?.lines).toEqual([
+    "##[group]Run test -f dist/index.js",
+    "##[error]Process completed with exit code 1.",
+  ]);
+  expect(JSON.stringify(excerpt)).not.toContain("upload-artifact");
+});
+
 test("only a GitHub log ends at its last `##[error]` line", () => {
   const log = "build\n##[error]not GitHub's\nmore\n";
   expect(failureExcerpt(log).firstErrorInExcerpt?.lines.at(-1)).toBe("more");
