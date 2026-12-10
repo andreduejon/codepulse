@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-10
+
 ### Added
 
 - Open problems on the Dashboard: a failure that a later run of the same thing
@@ -159,6 +161,13 @@ All notable changes to this project will be documented in this file.
   3.7% shorter and the tests 8.7%, and the suite runs in 29 s instead of 38.
   Running from source no longer loads Babel when its transform is cached
   (about 100 MB less memory). The binary is unchanged.
+- Its architecture, rated 9.4 by three reviewers: what a tab shows (its rows,
+  their keys, where the cursor lands) is a plain module beside every tree tab
+  and the Menu's, tested without a screen. What OpenShift, Sonar and GitHub's
+  pull requests hold is a store or module of its own. The front end's folders
+  keep an order, and no provider imports another's code, both checked by the
+  layers test. The guided setup and the graph are in smaller parts, and the
+  graph's widths have one owner. Nothing it does changed.
 
 ## [0.24.0] - 2026-12-09
 

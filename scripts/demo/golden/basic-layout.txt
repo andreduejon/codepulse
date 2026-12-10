@@ -145,7 +145,7 @@
         │     Terminal too small (79×20)
         │     Resize to at least 80 columns and 20 rows.
         │
-        │                                                  v0.24.0
+        │                                                  v0.25.0
         │
 
                                                                  q quit
