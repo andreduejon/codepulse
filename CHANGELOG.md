@@ -46,7 +46,10 @@ All notable changes to this project will be documented in this file.
 - A local branch named `origin/x` stays local.
 - OpenShift lists builds that name the commit only in an annotation beside the
   labelled ones.
-- The selected row's cut subject ends in … while it rests.
+- A selected text that scrolls (the graph's subject, a file, a branch, a
+  package, a Menu value) ends in … while it rests, as any cut text does.
+- j/k on the Dashboard keeps the provider tab beside it and shows the next
+  event in it, instead of building the tab again for every event.
 - Snyk's section in Help ends with a spacer as the others do, and a provider's
   Enabled explains itself in the Menu.
 - The guided setup's refusals name what the field asks for, and an address
