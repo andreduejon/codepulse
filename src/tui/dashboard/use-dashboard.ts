@@ -8,6 +8,7 @@ import {
   keepUnchangedRows,
   markFixed,
   matchesDashboardFilter,
+  mergeEvents,
 } from "../../core/dashboard/events";
 import type { ReadOptions } from "../../core/dashboard/load";
 import {
@@ -209,32 +210,7 @@ export function useDashboard(
     const read = readOn();
     const on = opts.shownSources?.();
     const held = (opts.live?.() ?? []).filter(event => !on || on.has(event.source));
-    if (held.length === 0) return read;
-    const start = since();
-    const byId = new Map(read.map(event => [event.id, event] as const));
-    const branches = new Map(read.flatMap(event => (event.branch ? [[event.sha, event.branch] as const] : [])));
-    const depths = new Map(
-      read.flatMap(event =>
-        event.branch && event.depth !== undefined ? [[`${event.branch}\n${event.sha}`, event.depth] as const] : [],
-      ),
-    );
-    let changed = false;
-    for (const event of held) {
-      if (event.time < start) continue;
-      // The newer wins: a run going again under its id (a GitHub re-run) over its cached end, a cached end over a
-      // provider's older copy. At the same time the provider's own, when it changed (a warning keeps its first time:
-      // its count, or the commit of its newest copy).
-      const known = byId.get(event.id);
-      const same = known?.time === event.time && known.text === event.text && known.sha === event.sha;
-      if (known && (known.time > event.time || same)) continue;
-      // The branch it had only on the same commit: one that moved takes its new commit's.
-      const branch = event.branch ?? (known?.sha === event.sha ? known.branch : undefined) ?? branches.get(event.sha);
-      // Its commit's place on that branch, as the read found it: a run going again keeps the order it came in.
-      const depth = branch ? depths.get(`${branch}\n${event.sha}`) : undefined;
-      byId.set(event.id, { ...event, ...(branch ? { branch } : {}), ...(depth === undefined ? {} : { depth }) });
-      changed = true;
-    }
-    return changed ? [...byId.values()].sort((a, b) => b.time - a.time) : read;
+    return mergeEvents(read, held, since());
   }, []);
   /** Each failure a later run of the same thing on its branch passed: marked with what passed, no problem any more. */
   const all = createMemo<readonly DashboardEvent[]>(previous => {

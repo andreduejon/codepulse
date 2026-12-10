@@ -15,6 +15,7 @@ import {
   keepUnchangedRows,
   markFixed,
   matchesDashboardFilter,
+  mergeEvents,
 } from "./events";
 
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
@@ -747,5 +748,58 @@ describe("the Dashboard's filter", () => {
   test("a word doesn't match across two fields", () => {
     // "GitHub" then "feature": not the word "hubfeature".
     expect(matches("hubfeature")).toBe(false);
+  });
+});
+
+describe("mergeEvents", () => {
+  const event = (id: string, time: number, more: Partial<DashboardEvent> = {}): DashboardEvent => ({
+    id,
+    app: "/repo/shop",
+    source: "github",
+    time,
+    status: "fail",
+    text: `run ${id}`,
+    sha: SHA,
+    ...more,
+  });
+
+  test("nothing held, or nothing newer: the read list itself, so nothing after it runs again", () => {
+    const read = [event("a", 2 * HOUR), event("b", HOUR)];
+    expect(mergeEvents(read, [], 0)).toBe(read);
+    expect(mergeEvents(read, [event("a", HOUR)], 0)).toBe(read);
+    expect(mergeEvents(read, [event("a", 2 * HOUR)], 0)).toBe(read);
+    expect(mergeEvents(read, [event("c", HOUR)], 2 * HOUR)).toBe(read);
+  });
+
+  test("the newer copy of an id wins, and the list stays newest first", () => {
+    const read = [event("a", 3 * HOUR), event("b", HOUR)];
+    const merged = mergeEvents(read, [event("b", 4 * HOUR, { status: "pass" }), event("c", 2 * HOUR)], 0);
+    expect(merged.map(e => [e.id, e.status])).toEqual([
+      ["b", "pass"],
+      ["a", "fail"],
+      ["c", "fail"],
+    ]);
+  });
+
+  test("at the same time the provider's copy wins when it changed: its text or its commit", () => {
+    const read = [event("w", HOUR, { text: "BackOff · 3 times" })];
+    expect(mergeEvents(read, [event("w", HOUR, { text: "BackOff · 61 times" })], 0)[0]?.text).toBe(
+      "BackOff · 61 times",
+    );
+  });
+
+  test("a held event without a branch takes its id's on the same commit, else its commit's, and the read depth", () => {
+    const other = "b".repeat(40);
+    const read = [
+      event("run", HOUR, { branch: "feature/pay", depth: 2 }),
+      event("scan", HOUR, { sha: other, branch: "main", depth: 0 }),
+    ];
+    const merged = mergeEvents(read, [event("run", 2 * HOUR), event("new", 3 * HOUR, { sha: other })], 0);
+    const byId = new Map(merged.map(e => [e.id, e]));
+    expect(byId.get("run")).toMatchObject({ branch: "feature/pay", depth: 2 });
+    expect(byId.get("new")).toMatchObject({ branch: "main", depth: 0 });
+    // Its id moved to another commit: the branch it had there is not its own any more.
+    const moved = mergeEvents(read, [event("run", 4 * HOUR, { sha: "c".repeat(40) })], 0);
+    expect(moved.find(e => e.id === "run")?.branch).toBeUndefined();
   });
 });

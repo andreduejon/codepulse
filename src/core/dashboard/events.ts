@@ -208,6 +208,38 @@ export function markFixed(events: readonly DashboardEvent[], now: number): reado
   });
 }
 
+/**
+ * The events read and those the providers hold now, one per id, newest first: `read` itself when the held ones change
+ * nothing. A held event older than `since` is left out. The newer copy of an id wins: a run going again under its id (a
+ * GitHub re-run) over its cached end, a cached end over a provider's older copy. At the same time the provider's own,
+ * when it changed (a warning keeps its first time: its count, or the commit of its newest copy). A held event without a
+ * branch takes the one its id had on the same commit, else any read event's on its commit, and its commit's place on
+ * that branch as the read found it, so a run going again keeps the order it came in.
+ */
+export function mergeEvents(read: DashboardEvent[], held: readonly DashboardEvent[], since: number): DashboardEvent[] {
+  if (held.length === 0) return read;
+  const byId = new Map(read.map(event => [event.id, event] as const));
+  const branches = new Map(read.flatMap(event => (event.branch ? [[event.sha, event.branch] as const] : [])));
+  const depths = new Map(
+    read.flatMap(event =>
+      event.branch && event.depth !== undefined ? [[`${event.branch}\n${event.sha}`, event.depth] as const] : [],
+    ),
+  );
+  let changed = false;
+  for (const event of held) {
+    if (event.time < since) continue;
+    const known = byId.get(event.id);
+    const same = known?.time === event.time && known.text === event.text && known.sha === event.sha;
+    if (known && (known.time > event.time || same)) continue;
+    // The branch it had only on the same commit: one that moved takes its new commit's.
+    const branch = event.branch ?? (known?.sha === event.sha ? known.branch : undefined) ?? branches.get(event.sha);
+    const depth = branch ? depths.get(`${branch}\n${event.sha}`) : undefined;
+    byId.set(event.id, { ...event, ...(branch ? { branch } : {}), ...(depth === undefined ? {} : { depth }) });
+    changed = true;
+  }
+  return changed ? [...byId.values()].sort((a, b) => b.time - a.time) : read;
+}
+
 /** A Dashboard filter's words (`/`): what it is typed as, split at spaces, in lower case. */
 export const dashboardFilterWords = (filter: string): string[] => filter.toLowerCase().split(/\s+/).filter(Boolean);
 
