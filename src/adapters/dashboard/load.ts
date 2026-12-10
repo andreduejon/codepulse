@@ -2,7 +2,7 @@
  * The terminal app's Dashboard reads: core/dashboard/load.ts with each provider's stored events (through its adapters,
  * on the provider caches) and the Git command line (or the app's Git port). Tests spy on these two functions.
  */
-import type { DashboardEvent, GitCommitEvent } from "../../core/dashboard/events";
+import type { DashboardEvent } from "../../core/dashboard/events";
 import {
   type BranchWalk,
   type CommitInfo,
@@ -18,18 +18,25 @@ import { gitCli } from "../git/git-cli";
 
 export type { CommitInfo } from "../../core/dashboard/load";
 
+/**
+ * What the Dashboard read of an app's Git while its `.git` fingerprint stays the same: its main branch, the branches'
+ * walk and the refs it resolved. The main branch's commits are read each time: the window's start moves with the clock.
+ */
 interface RepoGitCache {
   fingerprint: string;
   mainBranch?: MainBranch;
-  mainCommits?: { since: number; commits: GitCommitEvent[] };
-  branchWalk?: BranchWalk | null;
+  branchWalk?: BranchWalk;
   resolved: Map<string, string>;
 }
 
 const gitCacheByPort = new WeakMap<GitPort, Map<string, RepoGitCache>>();
 
-/** Caches Dashboard Git reads per GitPort instance while the repository's `.git` fingerprint is unchanged. */
-async function cachedDashboardGit(app: string, git: GitPort): Promise<DashboardGit> {
+/**
+ * The app's Git with its reads kept (`RepoGitCache`). Only what a whole read gave is kept: a cancelled one (a reload
+ * that took over) answers like a repository without it (no origin/HEAD, no walk), so it, an empty walk and an
+ * unresolved ref are read again next time.
+ */
+export async function cachedDashboardGit(app: string, git: GitPort): Promise<DashboardGit> {
   const fingerprint = await git.repoFingerprint?.(app).catch(() => null);
   if (!fingerprint) return git;
   let byRepo = gitCacheByPort.get(git);
@@ -43,29 +50,26 @@ async function cachedDashboardGit(app: string, git: GitPort): Promise<DashboardG
     byRepo.set(app, entry);
   }
   const active = entry;
+  const keeps = (repo: string, signal: AbortSignal | undefined) => repo === app && !signal?.aborted;
   return {
     getMainBranch: async (repo, signal) => {
       if (repo === app && active.mainBranch) return active.mainBranch;
       const result = await git.getMainBranch(repo, signal);
-      if (repo === app) active.mainBranch = result;
+      if (keeps(repo, signal)) active.mainBranch = result;
       return result;
     },
-    getMainBranchCommits: async (repo, branch, since, signal) => {
-      if (repo === app && active.mainCommits?.since === since) return active.mainCommits.commits;
-      const commits = await git.getMainBranchCommits(repo, branch, since, signal);
-      if (repo === app) active.mainCommits = { since, commits };
-      return commits;
-    },
+    getMainBranchCommits: (repo, branch, since, signal) => git.getMainBranchCommits(repo, branch, since, signal),
     getBranchWalk: async (repo, signal) => {
-      if (repo === app && active.branchWalk !== undefined) return active.branchWalk;
+      if (repo === app && active.branchWalk) return active.branchWalk;
       const walk = await git.getBranchWalk(repo, signal);
-      if (repo === app) active.branchWalk = walk;
+      if (walk && keeps(repo, signal)) active.branchWalk = walk;
       return walk;
     },
     resolveCommit: async (repo, ref, signal) => {
-      if (repo === app && active.resolved.has(ref)) return active.resolved.get(ref) ?? "";
+      const known = repo === app ? active.resolved.get(ref) : undefined;
+      if (known) return known;
       const sha = await git.resolveCommit(repo, ref, signal);
-      if (repo === app) active.resolved.set(ref, sha);
+      if (sha && keeps(repo, signal)) active.resolved.set(ref, sha);
       return sha;
     },
   };
