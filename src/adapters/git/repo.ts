@@ -153,10 +153,13 @@ export async function getTagDetails(repoPath: string, signal?: AbortSignal): Pro
  * which allows buildGraph to connect the stash to the correct point in history.
  */
 export async function getStashList(repoPath: string, signal?: AbortSignal): Promise<Commit[]> {
+  // No stash, no `git stash list`: a stash keeps its ref and its log as files. Not so in a reftable repository (its
+  // refs live in .git/reftable) or a linked worktree (.git is a file): Git is asked there.
   try {
     const gitDir = join(repoPath, ".git");
     if (
       statSync(gitDir).isDirectory() &&
+      !existsSync(join(gitDir, "reftable")) &&
       !existsSync(join(gitDir, "refs", "stash")) &&
       !existsSync(join(gitDir, "logs", "refs", "stash"))
     )
