@@ -8,7 +8,7 @@
  */
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildLog, githubJobLog, servingLog } from "./logs";
+import { buildLog, githubJobLogLines, servingLog } from "./logs";
 import type { ProviderName } from "./options";
 import { advancePhase, currentPhase, onPhase } from "./phase";
 import {
@@ -195,8 +195,8 @@ function restJob(job: FakeJob) {
 const runsOf = (repo: string) => (isEmpty("github") ? [] : runs.filter(run => run.repo === repo));
 
 /**
- * A job's log as GitHub serves it: a byte order mark, then every line stamped with the time it was written, spread
- * over the job's run. A skipped job has none.
+ * A job's log as GitHub serves it: a byte order mark, then every line stamped with the time it was written, within
+ * its step's time. A skipped job has none.
  */
 function jobLog(run: FakeRun, job: FakeJob): string | null {
   if (job.conclusion === "skipped" || job.status === "queued") return null;
@@ -210,7 +210,7 @@ function jobLog(run: FakeRun, job: FakeJob): string | null {
           : job.conclusion === "timed_out"
             ? "timed_out"
             : "failure";
-  const raw = githubJobLog({
+  const { lines, stepStarts, cleanupAt } = githubJobLogLines({
     repo: `demo/${run.repo}`,
     sha: run.sha,
     job: job.name,
@@ -223,10 +223,26 @@ function jobLog(run: FakeRun, job: FakeJob): string | null {
   const times = githubTimes(started, job);
   const start = Date.parse(times.started);
   const end = job.status === "completed" ? Date.parse(times.completed) : Date.now();
-  const lines = raw.replace(/\n$/, "").split("\n");
+  // Each step's lines within the step's time, as GitHub writes them, then the clean-up to the job's end. A log whose
+  // steps the job doesn't list one for one is spread over the job's time.
+  const ran = job.steps.map((step, index) => ({ step, index })).filter(({ step }) => step.conclusion !== "skipped");
+  const spans: { from: number; to: number; start: number; end: number }[] =
+    ran.length === stepStarts.length
+      ? [
+          ...ran.map(({ step, index }, k) => ({
+            from: stepStarts[k] ?? 0,
+            to: stepStarts[k + 1] ?? cleanupAt,
+            start: Date.parse(stepTime(job, index)),
+            end: Math.min(end, Date.parse(stepEnd(job, step, index) ?? new Date(end).toISOString())),
+          })),
+          { from: cleanupAt, to: lines.length, start: end, end },
+        ]
+      : [{ from: 0, to: lines.length, start, end }];
   const stamped = lines.map((line, index) => {
-    const at = new Date(start + Math.round(((end - start) * index) / lines.length)).toISOString();
-    return `${at.replace("Z", "0000Z")} ${line}`;
+    const span = spans.find(candidate => index >= candidate.from && index < candidate.to) ?? spans[0];
+    const at =
+      span.start + Math.round(((span.end - span.start) * (index - span.from)) / Math.max(1, span.to - span.from));
+    return `${new Date(at).toISOString().replace("Z", "0000Z")} ${line}`;
   });
   return `\ufeff${stamped.join("\n")}\n`;
 }

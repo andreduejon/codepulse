@@ -1,14 +1,24 @@
 /**
  * A GitHub Actions run as JSON to copy (`Copy run as JSON`): the run, every job loaded for it with its steps and
- * annotations, and the end of each failed job's log, up to where its failed step ended.
+ * annotations, and of each failed job's failed step where it first went wrong and how it ended (`failureExcerpt`).
  */
 
-import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
+import type { GitHubJob, GitHubStep, GitHubWorkflowRun } from "../../../core/github/types";
 import { categorize } from "../../../core/status";
-import { LOG_UNREADABLE, logExcerpt } from "../shared/log-excerpt";
+import { failureExcerpt, LOG_UNREADABLE } from "../shared/log-excerpt";
 
 /** A failed job's log, read for the copy. */
 export type ReadJobLog = (jobId: number, run: GitHubWorkflowRun, signal?: AbortSignal) => Promise<string>;
+
+/**
+ * When a step ran, to find its lines in the job's log by their timestamps. GitHub gives its times to the second, so
+ * its last second is all in.
+ */
+function stepTime(step: GitHubStep | undefined): { start: number; end: number } | undefined {
+  const start = step?.startedAt ? Date.parse(step.startedAt) : Number.NaN;
+  const end = step?.completedAt ? Date.parse(step.completedAt) : Number.NaN;
+  return Number.isNaN(start) || Number.isNaN(end) ? undefined : { start, end: end + 999 };
+}
 
 export async function githubRunJson(
   run: GitHubWorkflowRun,
@@ -25,7 +35,7 @@ export async function githubRunJson(
       const step = job.steps.find(candidate => categorize(candidate.status, candidate.conclusion) === "fail");
       const head = { job: job.name, step: step?.name ?? null };
       try {
-        return { ...head, lines: logExcerpt(await readLog(job.id, run, signal), { untilLastError: true }) };
+        return { ...head, ...failureExcerpt(await readLog(job.id, run, signal), stepTime(step)) };
       } catch {
         return { ...head, error: LOG_UNREADABLE };
       }
@@ -64,7 +74,7 @@ export async function githubRunJson(
         })),
         annotations: job.annotations ?? [],
       })),
-      // The end of each failed job's log: none when nothing failed.
+      // Each failed job's failed step, from its log: none when nothing failed.
       logs,
     },
     null,

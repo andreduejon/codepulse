@@ -7,9 +7,8 @@ import { LogViewer, type LogViewerNavigation } from "../../components/dialogs/lo
 import { useProviderSet, useSystem } from "../../context/ports";
 import { BUSY } from "../../utils/busy-text";
 import { stripTerminalControls } from "../../utils/terminal-text";
-import { stripTimestamp } from "./log-excerpt";
+import { classifyLogLine, type LogLineKind, stripTimestamp } from "./log-excerpt";
 
-type LogLineKind = "group" | "error" | "warning" | "normal" | "muted";
 type LogViewMode = "all" | "issues" | "errors" | "raw";
 
 interface LogLine {
@@ -99,44 +98,12 @@ const VIEW_MODE_TITLE_LABEL: Record<LogViewMode, string> = {
   raw: "raw",
 };
 
-/**
- * A Jenkins Pipeline block's opening, `[Pipeline] { (Unit tests)`: a heading with the block's name. A parallel branch
- * (`Branch: Unit tests`) opens its stage right after, so only the stage is a heading.
- */
-const PIPELINE_BLOCK = /^\[Pipeline\]\s+\{\s+\((?!Branch: )(.+)\)\s*$/i;
-/** `failed`, `error:`, `FAILED` at the end of a line; not `0 failed`. */
-const FAILURE_WORD = /(?<!\b0 )\b(error|exception|failed|failure)\b(?:[: ]|$)/i;
-/** An error or exception class with its message: `AssertionFailedError: expected…`, `TimeoutException: …`. */
-const THROWABLE = /\b\w*(?:Error|Exception):/;
-/** A test runner's failed test or file: Bun's `(fail)`, Jest's `✕`, Vitest's `×`, and `FAIL src/…`. */
-const TEST_FAILURE = /^\s*(?:\(fail\)\s|[✕×]\s|FAIL\s)/;
-/** A test runner's passing test (Bun's `(pass)`, Jest's `✓`, Gradle's `PASSED`): fine, whatever its name says. */
-const TEST_PASS = /^\s*(?:\(pass\)\s|✓\s)|\sPASSED$/;
-
-function classifyLine(line: string): { kind: LogLineKind; text: string } | null {
-  if (line.startsWith("##[endgroup]") || line.trim() === "") return null;
-  if (line.startsWith("##[group]")) return { kind: "group", text: line.slice("##[group]".length) };
-  const block = PIPELINE_BLOCK.exec(line);
-  if (block) return { kind: "group", text: block[1] };
-  // The rest of the Pipeline markup is Jenkins plumbing: shown, but quiet.
-  if (/^\[Pipeline\]/i.test(line)) return { kind: "muted", text: line };
-  if (line.startsWith("##[error]")) return { kind: "error", text: line.slice("##[error]".length) };
-  if (line.startsWith("##[warning]")) return { kind: "warning", text: line.slice("##[warning]".length) };
-  // A test runner's verdict comes first: whatever the test's name says, it passed or it failed.
-  if (TEST_PASS.test(line)) return { kind: "normal", text: line };
-  if (TEST_FAILURE.test(line)) return { kind: "error", text: line };
-  if (/\bwarning\b[: ]/i.test(line)) return { kind: "warning", text: line };
-  if (/^error:/i.test(line) || /^\s+at\s/.test(line) || FAILURE_WORD.test(line) || THROWABLE.test(line))
-    return { kind: "error", text: line };
-  return { kind: "normal", text: line };
-}
-
 export function parseLogLines(raw: string): LogLine[] {
   // GitHub's job logs start with a byte order mark, before the first line's timestamp.
   const lines = raw.replace(/^\ufeff/, "").split("\n");
   const result: LogLine[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const classified = classifyLine(stripTimestamp(lines[i]));
+    const classified = classifyLogLine(stripTimestamp(lines[i]));
     if (!classified) continue;
     result.push({ ...classified, lineNo: i + 1 });
   }

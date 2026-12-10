@@ -1,0 +1,89 @@
+import { expect, test } from "bun:test";
+import { failureExcerpt } from "./log-excerpt";
+
+/** A GitHub job log: each line stamped `2026-12-10T10:0M:SS.0000000Z`, at the minute and second given. */
+const stamped = (lines: [string, string][]) =>
+  `﻿${lines.map(([at, text]) => `2026-12-10T10:${at}.0000000Z ${text}`).join("\n")}\n`;
+
+const filler = (at: string, count: number, word = "line") =>
+  Array.from({ length: count }, (_, i): [string, string] => [at, `${word} ${i + 1}`]);
+
+const INSTALL: [string, string][] = [
+  ["01:00", "##[group]Run bun install"],
+  ["01:00", "bun install"],
+  ["01:00", "##[endgroup]"],
+  ["01:01", "warn: error-prone peer dependency"],
+  ["01:02", "installed 412 packages"],
+];
+
+test("the failed step's first error with its lines, and its end: an earlier step's error words stay out", () => {
+  const log = stamped([
+    ...INSTALL,
+    ["02:00", "##[group]Run bun test"],
+    ["02:00", "##[endgroup]"],
+    ...filler("02:01", 30, "pass"),
+    ["02:02", "error: request timed out after 30000ms"],
+    ...filler("02:03", 40, "coverage"),
+    ["02:04", "##[error]Process completed with exit code 1."],
+    // The clean-up, in the step's last second: GitHub gives its times to the second.
+    ["02:04", "Post job cleanup."],
+  ]);
+  const step = { start: Date.parse("2026-12-10T10:02:00Z"), end: Date.parse("2026-12-10T10:02:04Z") + 999 };
+  const excerpt = failureExcerpt(log, step);
+  // Its number in the log as the Logs dialog numbers it: the byte order mark's line is line 1.
+  expect(excerpt.firstError?.line).toBe(INSTALL.length + 2 + 30 + 1);
+  expect(excerpt.firstError?.lines).toHaveLength(31);
+  expect(excerpt.firstError?.lines[0]).toBe("pass 21");
+  expect(excerpt.firstError?.lines[10]).toBe("error: request timed out after 30000ms");
+  expect(excerpt.firstError?.lines.at(-1)).toBe("coverage 20");
+  expect(excerpt.end).toHaveLength(10);
+  expect(excerpt.end.at(-1)).toBe("##[error]Process completed with exit code 1.");
+  expect(JSON.stringify(excerpt)).not.toContain("error-prone");
+  expect(JSON.stringify(excerpt)).not.toContain("Post job cleanup");
+});
+
+test("an error near the step's end is one stretch to the end, of at most 40 lines", () => {
+  const log = stamped([...filler("02:01", 60, "pass"), ["02:02", "(fail) cart > rounds"], ...filler("02:03", 5, "ok")]);
+  const excerpt = failureExcerpt(log, {
+    start: Date.parse("2026-12-10T10:02:00Z"),
+    end: Date.parse("2026-12-10T10:03:00Z"),
+  });
+  expect(excerpt.end).toEqual([]);
+  expect(excerpt.firstError?.lines).toEqual([
+    ...filler("", 10, "pass").map(([, text], i) => text.replace(/\d+$/, String(51 + i))),
+    "(fail) cart > rounds",
+    ...filler("", 5, "ok").map(([, text]) => text),
+  ]);
+});
+
+test("a step without an error line gives its last 40 lines", () => {
+  const log = stamped(filler("02:01", 50, "building"));
+  expect(failureExcerpt(log)).toEqual({
+    firstError: null,
+    end: filler("", 40, "building").map((_, i) => `building ${i + 11}`),
+  });
+});
+
+test("without the step's time, or with no line in it, the log up to GitHub's last error is read", () => {
+  const log = stamped([
+    ...INSTALL,
+    ["02:00", "error: build failed"],
+    ["02:01", "##[error]Process completed with exit code 1."],
+    ["03:00", "Post job cleanup."],
+  ]);
+  for (const excerpt of [failureExcerpt(log), failureExcerpt(log, { start: 0, end: 1 })]) {
+    expect(excerpt.firstError?.lines.at(-1)).toBe("##[error]Process completed with exit code 1.");
+    expect(JSON.stringify(excerpt)).not.toContain("Post job cleanup");
+  }
+});
+
+test("a Jenkins stage's log is read whole, its first error found as the Logs dialog finds it", () => {
+  const excerpt = failureExcerpt(
+    "[Pipeline] { (Unit tests)\n[2026-12-10T10:02:00.000Z] Tests run: 3, Failures: 1\nFinished: FAILURE",
+  );
+  expect(excerpt.firstError).toEqual({
+    // `Failures: 1` is a count, `FAILURE` the verdict.
+    line: 3,
+    lines: ["[Pipeline] { (Unit tests)", "Tests run: 3, Failures: 1", "Finished: FAILURE"],
+  });
+});

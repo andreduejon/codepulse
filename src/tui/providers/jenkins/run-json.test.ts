@@ -53,15 +53,17 @@ const CONSOLE = [
   "Finished: FAILURE",
 ].join("\n");
 
-test("a failed build: its stages, the failed tests, and the end of its failed stage's log", async () => {
+test("a failed build: its stages, the failed tests, and its failed stage's log", async () => {
   const json = JSON.parse(await jenkinsBuildJson(RUN, PIPELINE, async () => CONSOLE));
   expect(json.build).toMatchObject({ job: "shop", number: 41, commit: "c".repeat(40), branch: "main" });
   expect(json.stages.map((entry: { name: string }) => entry.name)).toEqual(["Build", "Unit tests"]);
   expect(json.tests).toMatchObject({ passed: 212, failed: 1, skipped: 0 });
   expect(json.tests.failures[0]).toMatchObject({ className: "CartTest", name: "roundsDiscounts" });
+  // The stage's part of the console: no line in it reads as an error, so its last lines.
   expect(json.log).toEqual({
     stage: "Unit tests",
-    lines: ["[Pipeline] { (Unit tests)", "Tests run: 213, Failures: 1", "[Pipeline] }"],
+    firstError: null,
+    end: ["[Pipeline] { (Unit tests)", "Tests run: 213, Failures: 1", "[Pipeline] }"],
   });
 });
 

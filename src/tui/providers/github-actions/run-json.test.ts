@@ -53,7 +53,7 @@ const LOG = [
   "2026-12-10T10:01:05.0000000Z Cleaning up orphan processes",
 ].join("\n");
 
-test("a failed run: its jobs with their steps and annotations, and its failed job's last 40 lines up to the error", async () => {
+test("a failed run: its jobs with their steps and annotations, and where its failed step first went wrong", async () => {
   const readLog = mock(async (_jobId: number, _run: GitHubWorkflowRun, _signal?: AbortSignal) => LOG);
   const json = JSON.parse(
     await githubRunJson(
@@ -79,11 +79,15 @@ test("a failed run: its jobs with their steps and annotations, and its failed jo
   const [log] = json.logs;
   expect(log.job).toBe("test");
   expect(log.step).toBe("Run tests");
-  expect(log.lines).toHaveLength(40);
-  expect(log.lines.at(-1)).toBe("##[error]Process completed with exit code 1.");
-  expect(log.lines.at(-2)).toBe("(fail) cart > applies a discount code");
-  expect(log.lines[0]).toBe("line 13");
-  expect(log.lines.join("\n")).not.toContain("Post job cleanup");
+  // The steps have no times here: the log up to its last error, one stretch from 10 lines before the first error.
+  expect(log.firstError.line).toBe(54);
+  expect(log.firstError.lines).toEqual([
+    ...Array.from({ length: 10 }, (_, i) => `line ${41 + i}`),
+    "(fail) cart > applies a discount code",
+    "##[error]Process completed with exit code 1.",
+  ]);
+  expect(log.end).toEqual([]);
+  expect(JSON.stringify(log)).not.toContain("Post job cleanup");
 });
 
 test("a log that can't be read is said so, and the rest is copied all the same", async () => {
@@ -103,4 +107,21 @@ test("a run that passed reads no log", async () => {
   );
   expect(json.logs).toEqual([]);
   expect(readLog).not.toHaveBeenCalled();
+});
+
+test("the failed step's lines are found by its time: an earlier step's errors stay out", async () => {
+  const failing = job(3, "test", "failure");
+  failing.steps = [
+    {
+      ...step("Install dependencies", "success"),
+      startedAt: "2026-12-10T10:00:00Z",
+      completedAt: "2026-12-10T10:00:59Z",
+    },
+    { ...step("Run tests", "failure"), startedAt: "2026-12-10T10:01:00Z", completedAt: "2026-12-10T10:01:03Z" },
+  ];
+  const log = `2026-12-10T10:00:30.0000000Z error: optional dependency failed to build\n${LOG.replace(/^\ufeff/, "")}`;
+  const json = JSON.parse(await githubRunJson(RUN, [failing], async () => log));
+  expect(json.logs[0].firstError.lines).toContain("(fail) cart > applies a discount code");
+  expect(JSON.stringify(json.logs)).not.toContain("optional dependency");
+  expect(JSON.stringify(json.logs)).not.toContain("Post job cleanup");
 });
