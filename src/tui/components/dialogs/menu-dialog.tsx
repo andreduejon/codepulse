@@ -1,5 +1,5 @@
 import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { batch, createEffect, createSignal, For } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
@@ -12,6 +12,7 @@ import { COPYABLE_VISIBLE_WIDTH, type MenuTab, type SettingItem } from "../../ho
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useMenuItems } from "../../hooks/use-menu-items";
+import { useQuit } from "../../hooks/use-quit";
 import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";
@@ -60,7 +61,7 @@ const MENU_TABS: readonly { id: MenuTab; label: string }[] = [
 ];
 
 export default function MenuDialog(props: Readonly<MenuDialogProps>) {
-  const renderer = useRenderer();
+  const quit = useQuit();
   const { theme, themeName, setTheme, themes } = useTheme();
   const t = () => theme();
   const dimensions = useTerminalDimensions();
@@ -294,7 +295,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (e.name === "q" && editingIdx() == null) {
       e.preventDefault();
       e.stopPropagation();
-      renderer.destroy();
+      quit();
       return;
     }
     if (idx == null) return;

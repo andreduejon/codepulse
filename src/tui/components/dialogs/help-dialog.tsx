@@ -1,9 +1,10 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { createSignal, For, Show } from "solid-js";
 import packageJson from "../../../../package.json";
 import { SHIFT_JUMP } from "../../constants";
 import { useProviderModules } from "../../context/provider-modules";
+import { useQuit } from "../../hooks/use-quit";
 import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import { HELP_TABS, type HelpTab, helpRows } from "../../keybinds";
@@ -16,7 +17,7 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
   const t = useT();
   /** Each provider's module: its section of the Providers tab. */
   const providerModules = useProviderModules();
-  const renderer = useRenderer();
+  const quit = useQuit();
   const dimensions = useTerminalDimensions();
   const dialogWidth = 80;
   const dialogHeight = () => Math.min(Math.floor(dimensions().height * 0.7), dimensions().height - 8);
@@ -33,7 +34,7 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
     if (e.eventType === "release") return;
     if (e.name === "q") {
       e.preventDefault();
-      renderer.destroy();
+      quit();
     } else if (e.name === "escape") {
       e.preventDefault();
       props.onClose();

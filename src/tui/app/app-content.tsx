@@ -22,6 +22,7 @@ import { graphLaneLimit } from "../graph/viewport";
 import { useAncestry } from "../hooks/use-ancestry";
 import { clipboardCopy } from "../hooks/use-clipboard";
 import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
+import { useQuit } from "../hooks/use-quit";
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { providerAccent } from "../providers/colors";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
@@ -66,6 +67,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
   );
   const themeState = props.themeState;
   const renderer = useRenderer();
+  const quit = useQuit();
   // The terminal's focus (when it reports it): the providers poll less while another window has it.
   const onFocus = () => actions.setTerminalFocused(true);
   const onBlur = () => actions.setTerminalFocused(false);
@@ -445,7 +447,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     runAppCommand(cmd, {
       state,
       actions,
-      quit: () => renderer.destroy(),
+      quit,
       dialog: dialogs.dialog,
       setDialog: dialogs.setDialog,
       openCacheScreen: session.openCacheScreen,

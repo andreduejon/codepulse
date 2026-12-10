@@ -1,8 +1,9 @@
 import { MouseButton, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { SHIFT_JUMP } from "../../constants";
 import { themes as predefinedThemes, type Theme, themeNames, useTheme } from "../../context/theme";
+import { useQuit } from "../../hooks/use-quit";
 import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";
@@ -87,7 +88,7 @@ const SCROLL_PROPS = {
 } as const;
 
 export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSelect?: (name: string) => void }>) {
-  const renderer = useRenderer();
+  const quit = useQuit();
   const { theme, setTheme, themeName, themes, customThemes } = useTheme();
   const themeOptions = [
     ...themeNames.map(key => ({ key, name: themes[key].name })),
@@ -170,7 +171,7 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
     switch (e.name) {
       case "q":
         e.preventDefault();
-        renderer.destroy();
+        quit();
         break;
       case "escape":
         e.preventDefault();

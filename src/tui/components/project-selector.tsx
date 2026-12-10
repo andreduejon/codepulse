@@ -5,6 +5,7 @@ import packageJson from "../../../package.json";
 import type { KnownRepoInfo } from "../../core/settings/config";
 import { SHIFT_JUMP } from "../constants";
 import { useGit, useSettings, useSystem } from "../context/ports";
+import { useQuit } from "../hooks/use-quit";
 import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
@@ -61,6 +62,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
   const expandHome = (path: string) => (path.startsWith("~") ? path.replace("~", system.homeDirectory()) : path);
   const t = useT();
   const renderer = useRenderer();
+  const quit = useQuit();
 
   const [savedRepos, setSavedRepos] = createSignal(props.knownRepos);
   const rows = createMemo(() => buildProjectSelectorRows(savedRepos(), props.currentRepo, system.homeDirectory()));
@@ -117,7 +119,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
       setCursor(firstSelectableIndex());
       setPathInputValue("");
     } else if (props.onCancel) props.onCancel();
-    else renderer.destroy();
+    else quit();
   };
 
   const forgetSelectedRepo = () => {
@@ -145,7 +147,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
     // q quits from any context except when typing in path input
     if (e.name === "q" && !pathFocused()) {
       e.preventDefault();
-      renderer.destroy();
+      quit();
       return;
     }
     // Path input focused — only arrow keys navigate out, letters go to input
@@ -343,7 +345,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                 desc: pathFocused() && hasRepos() ? " list" : props.currentRepo ? " back" : " quit",
                 onClick: handleEscape,
               },
-              { key: "q", desc: " quit", onClick: () => renderer.destroy() },
+              { key: "q", desc: " quit", onClick: quit },
             ]}
           />
         </box>

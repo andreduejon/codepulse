@@ -1,5 +1,5 @@
 import { type BoxRenderable, MouseButton, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, Index, onCleanup, Show } from "solid-js";
 import packageJson from "../../../package.json";
 import {
@@ -12,6 +12,7 @@ import {
 import { isBasicLayout } from "../constants";
 import { useCacheStore, useSettings, useSystem } from "../context/ports";
 import { useClipboard } from "../hooks/use-clipboard";
+import { useQuit } from "../hooks/use-quit";
 import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
@@ -60,7 +61,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   const system = useSystem();
   const store = props.store ?? contextStore;
   const t = useT();
-  const renderer = useRenderer();
+  const quit = useQuit();
   const dimensions = useTerminalDimensions();
   const knownRepos = useSettings().knownRepos();
   const { copiedId, copyToClipboard } = useClipboard();
@@ -277,7 +278,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
     if (event.eventType === "release") return;
     if (event.name === "q") {
       event.preventDefault();
-      renderer.destroy();
+      quit();
       return;
     }
     if (blocked()) {
@@ -339,7 +340,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
             : []),
         ]),
     { key: "esc", desc: confirmation() ? " cancel" : " back", onClick: handleEscape, disabled: busy() },
-    { key: "q", desc: " quit", onClick: () => renderer.destroy() },
+    { key: "q", desc: " quit", onClick: quit },
   ];
 
   return (

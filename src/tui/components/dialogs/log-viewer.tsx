@@ -8,9 +8,10 @@
  */
 
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onMount, Show, untrack } from "solid-js";
 import type { StatusCategory } from "../../../core/status";
+import { useQuit } from "../../hooks/use-quit";
 import { useScrollWindow } from "../../hooks/use-scroll-window";
 import { useT } from "../../hooks/use-t";
 import { useModalKeys } from "../../keyboard/dispatcher";
@@ -105,7 +106,7 @@ interface LogViewerProps {
 
 export function LogViewer(props: Readonly<LogViewerProps>) {
   const t = useT();
-  const renderer = useRenderer();
+  const quit = useQuit();
   const dimensions = useTerminalDimensions();
   const frame = createMemo(() => getStandardDialogFrame(dimensions()));
   const [wrapEnabled, setWrapEnabled] = createSignal(false);
@@ -206,7 +207,7 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
     switch (e.name) {
       case "q":
         e.preventDefault();
-        renderer.destroy();
+        quit();
         break;
       case "escape":
         e.preventDefault();

@@ -1,5 +1,5 @@
 import type { BoxRenderable, Renderable, ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import packageJson from "../../../../package.json";
 import type { Requirement, ToolCheck } from "../../../core/requirements";
@@ -9,6 +9,7 @@ import { appNameSuggestions, groupSuggestions, type Suggestion } from "../../../
 import { BASIC_LAYOUT_HEIGHT, isBasicLayout } from "../../constants";
 import { buildDashboardItems } from "../../hooks/menu-dashboard-items";
 import { useClipboard } from "../../hooks/use-clipboard";
+import { useQuit } from "../../hooks/use-quit";
 import { moreLabel } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import { useModalKeys } from "../../keyboard/dispatcher";
@@ -72,7 +73,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** The steps' height: STEP_HEIGHT from 30 rows, less below, so the card fits the terminal. */
   const stepHeight = () =>
     Math.max(MIN_STEP_HEIGHT, STEP_HEIGHT - Math.max(0, BASIC_LAYOUT_HEIGHT - dimensions().height));
-  const renderer = useRenderer();
+  const quit = useQuit();
   const scrollSchedule = useScrollSchedule();
   const { copiedId: copiedLabel, copyToClipboard } = useClipboard();
 
@@ -552,7 +553,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** Esc or q, pressed or clicked: with changes made, the first asks for a second, so nothing typed in is lost by habit. */
   const leave = (key: "escape" | "q") => {
     if (changes().length > 0 && leaving() !== key) setLeaving(key);
-    else if (key === "q") renderer.destroy();
+    else if (key === "q") quit();
     else props.onClose();
   };
 

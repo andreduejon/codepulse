@@ -1,9 +1,10 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import type { BlameLine, DiffTarget, FileContent, FileDiff } from "../../../core/git/types";
 import { useGit } from "../../context/ports";
 import { useAppState } from "../../context/state";
+import { useQuit } from "../../hooks/use-quit";
 import { useScrollWindow } from "../../hooks/use-scroll-window";
 import { useT } from "../../hooks/use-t";
 import { useModalKeys } from "../../keyboard/dispatcher";
@@ -43,7 +44,7 @@ interface DiffBlameDialogProps {
 }
 
 export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
-  const renderer = useRenderer();
+  const quit = useQuit();
   const { state } = useAppState();
   const git = useGit();
   const t = useT();
@@ -279,7 +280,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     switch (e.name) {
       case "q":
         e.preventDefault();
-        renderer.destroy();
+        quit();
         break;
       case "escape":
         e.preventDefault();

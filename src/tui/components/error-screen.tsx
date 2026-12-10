@@ -1,6 +1,6 @@
-import { useRenderer } from "@opentui/solid";
 import { For } from "solid-js";
 import packageJson from "../../../package.json";
+import { useQuit } from "../hooks/use-quit";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { KeyHint } from "./key-hint";
@@ -21,12 +21,12 @@ interface ErrorScreenProps {
  */
 export default function ErrorScreen(props: Readonly<ErrorScreenProps>) {
   const t = useT();
-  const renderer = useRenderer();
+  const quit = useQuit();
 
   useModalKeys(e => {
     if (e.eventType === "release") return;
     if (e.name === "q") {
-      renderer.destroy();
+      quit();
     }
   });
 
@@ -84,7 +84,7 @@ export default function ErrorScreen(props: Readonly<ErrorScreenProps>) {
         {/* Footer hint */}
         <box flexDirection="row" width={LOGO_WIDTH} height={1}>
           <box flexGrow={1} />
-          <KeyHint key="q" desc=" quit" onClick={() => renderer.destroy()} />
+          <KeyHint key="q" desc=" quit" onClick={quit} />
         </box>
       </box>
     </box>

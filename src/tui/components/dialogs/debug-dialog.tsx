@@ -1,5 +1,5 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { For } from "solid-js";
 import { getDebugEvents } from "../../../core/debug-events";
 import { SHIFT_JUMP, tallDialogHeight } from "../../constants";
@@ -11,6 +11,7 @@ import {
   formatDebugTimestamp,
   isFailedDebugStatus,
 } from "../../debug/format";
+import { useQuit } from "../../hooks/use-quit";
 import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import { useModalKeys } from "../../keyboard/dispatcher";
@@ -21,7 +22,7 @@ import { DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 export default function DebugDialog(props: Readonly<{ onClose: () => void; gitColor: string }>) {
   const modules = useProviderModules();
   const t = useT();
-  const renderer = useRenderer();
+  const quit = useQuit();
   const dimensions = useTerminalDimensions();
   const events = () => getDebugEvents();
   // 90 wide where there is room, the terminal less its margins where there is not (80 columns).
@@ -43,7 +44,7 @@ export default function DebugDialog(props: Readonly<{ onClose: () => void; gitCo
     if (e.eventType === "release") return;
     if (e.name === "q") {
       e.preventDefault();
-      renderer.destroy();
+      quit();
     } else if (e.name === "escape") {
       e.preventDefault();
       props.onClose();
