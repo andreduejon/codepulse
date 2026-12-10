@@ -49,6 +49,13 @@ All notable changes to this project will be documented in this file.
   builds it saves in one pass, and an open Dashboard sorts its events again
   every five minutes instead of every minute. The graph draws each run of one
   colour as one piece of text.
+- Scrolling with j and k costs about a fifth of what it did: the graph and the
+  Dashboard mount their rows a block at a time, and the footer's hints and the
+  tab bars stay as they are while the cursor moves.
+- Less work and memory: OpenShift builds its commits once per burst of watch
+  events (a rollout), not once per event. An app shown again lets go of the
+  graph it was left with once its own is back, and the graph keeps 512 rows'
+  drawings instead of 1,024 (6 MB less on a wide graph).
 - Ages move on at their tier's tick: a minute age each minute, an hour age
   each hour, so an idle screen wakes less often.
 
