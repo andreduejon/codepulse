@@ -113,8 +113,9 @@ All notable changes to this project will be documented in this file.
 - The Details dialog shows its rows at 80×20, and its key hints fit beside
   `↓  more`, the least needed left out. It never gets shorter as the terminal
   gets taller. In a short terminal a tab's notice shows its title only, and
-  the cursor's row stays in view when the list gets lower. Debug fits at 80
-  columns.
+  the cursor's row stays in view when the list gets lower. A run opened on its
+  failed job or stage scrolls to it, so the footer's `enter view log` is for a
+  row you see. Debug fits at 80 columns.
 - An open Dashboard lets an out-of-date Snyk scan go once it is older than the
   window, unless its commit is a branch's tip. `out of date` keeps its warning
   colour on a muted row.

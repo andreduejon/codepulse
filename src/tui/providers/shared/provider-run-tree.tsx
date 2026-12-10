@@ -446,6 +446,15 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     }
   };
 
+  /**
+   * The cursor put on a row by the tree itself (a run's failed job, the Dashboard's run), not by a key: it is scrolled
+   * into view, as a key's move is, or a short dialog would say what Enter does for a row it doesn't show.
+   */
+  const focusRow = (index: number) => {
+    props.setDetailCursorIndex(index);
+    props.navRef?.scrollToCursor?.();
+  };
+
   /** Opens or closes a run; opening one moves the cursor to its first (failed) job, unless `stay`. */
   const toggleRun = (run: ProviderTreeRun<TRaw>, stay = false) => {
     const opening = !expandedRuns().has(run.id);
@@ -461,7 +470,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
           queueMicrotask(() => {
             // Tracked: a run that arrives later (its commit's data loads after the focus) still gets the cursor, once.
             const jobIdx = flatItems().findIndex(item => item.kind === "job" && item.run.id === run.id);
-            if (jobIdx >= 0) props.setDetailCursorIndex(jobIdx);
+            if (jobIdx >= 0) focusRow(jobIdx);
           });
         }
       }
@@ -549,7 +558,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     );
     const jobIdx = failedIdx >= 0 ? failedIdx : items.findIndex(item => item.kind === "job" && item.run.id === runId);
     if (jobIdx < 0) return;
-    props.setDetailCursorIndex(jobIdx);
+    focusRow(jobIdx);
     setPendingFocusRunId(null);
   });
 
@@ -583,7 +592,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     const index = flatIndexOf(`run:${id}`);
     if (index < 0) return;
     opened.targetFocusedKey = key;
-    props.setDetailCursorIndex(index);
+    focusRow(index);
   });
 
   createEffect(() => {

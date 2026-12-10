@@ -349,7 +349,7 @@ test("an expanded run still running reloads its jobs on every auto refresh, also
   });
 });
 
-test("failure first: focusing the tab opens the first failed run with the cursor on its failed job", async () => {
+test("failure first: focusing the tab opens the first failed run with the cursor on its failed job, scrolled to", async () => {
   await withSetup(
     await renderTree({
       runs: [
@@ -367,6 +367,9 @@ test("failure first: focusing the tab opens the first failed run with the cursor
     async t => {
       await t.flush();
       expect(t.fetchJobs).not.toHaveBeenCalled();
+      // The panel's: a short dialog shows the row the cursor lands on, so its footer says what Enter does for it.
+      const scrollToCursor = mock(() => {});
+      t.navRef.scrollToCursor = scrollToCursor;
       t.setFocused(true);
       for (let i = 0; i < 5; i++) {
         await settle();
@@ -375,6 +378,7 @@ test("failure first: focusing the tab opens the first failed run with the cursor
       expect(t.fetchJobs).toHaveBeenCalledTimes(1);
       expect(t.fetchJobs.mock.calls[0]?.[0]).toMatchObject({ id: "bad" });
       expect(t.cursor()).toBe(3);
+      expect(scrollToCursor).toHaveBeenCalled();
     },
   );
 });
