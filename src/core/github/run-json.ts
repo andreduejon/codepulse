@@ -53,8 +53,9 @@ async function runArtifacts(run: GitHubWorkflowRun, readers: RunReaders, signal?
   }
 }
 
-/** The run's page, whichever attempt it was read at: its jobs and artifacts are under it. */
-const runPage = (run: GitHubWorkflowRun) => run.url?.replace(/\/attempts\/\d+$/, "") ?? null;
+/** The run's page, whichever attempt it was read at: its jobs, attempts and artifacts are under it. */
+export const runPage = (run: Pick<GitHubWorkflowRun, "url">): string | null =>
+  run.url?.replace(/\/attempts\/\d+$/, "") ?? null;
 
 /**
  * When a step ran, to find its lines in the job's log by their timestamps. GitHub gives its times to the second, so
@@ -80,7 +81,8 @@ export async function githubRunJson(
   const [logs, artifacts] = await Promise.all([
     mapLimited(failed, LOGS_AT_ONCE, async job => {
       const step = job.steps.find(candidate => categorize(candidate.status, candidate.conclusion) === "fail");
-      const head = { job: job.name, step: step?.name ?? null };
+      // As Jenkins's: the step is an object, its name in it.
+      const head = { job: job.name, step: step ? { name: step.name } : null };
       try {
         const log = await readers.readLog(job.id, run, signal);
         // GitHub gives the whole job log: its lines are numbered from its start, as the Logs dialog numbers them.

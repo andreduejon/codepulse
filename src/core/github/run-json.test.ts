@@ -79,7 +79,7 @@ test("a failed run: its jobs with their steps and annotations, and where its fai
   expect(json.logs).toHaveLength(1);
   const [log] = json.logs;
   expect(log.job).toBe("test");
-  expect(log.step).toBe("Run tests");
+  expect(log.step).toEqual({ name: "Run tests" });
   // GitHub gives the whole job log: not truncated, numbered from its start.
   expect(log).toMatchObject({ source: "job log", truncated: false, lineRelativeTo: "start of the job log" });
   // The steps have no times here: the log up to its last error, one stretch from 10 lines before the first error.
@@ -101,7 +101,7 @@ test("a log that can't be read is said so, and the rest is copied all the same",
       },
     }),
   );
-  expect(json.logs).toEqual([{ job: "test", step: "Run tests", error: LOG_UNREADABLE }]);
+  expect(json.logs).toEqual([{ job: "test", step: { name: "Run tests" }, error: LOG_UNREADABLE }]);
   expect(json.jobs).toHaveLength(1);
 });
 

@@ -445,7 +445,8 @@ export async function fetchRunArtifacts(
           sizeBytes: typeof item.size_in_bytes === "number" ? item.size_in_bytes : 0,
           expired: item.expired === true,
         });
-    if (items.length < 100 || listed >= (total ?? 0)) break;
+    // A full page with more to come (or no count to tell): the next page.
+    if (items.length < 100 || (total !== undefined && listed >= total)) break;
   }
   return { total: total ?? artifacts.length, artifacts };
 }

@@ -8,7 +8,7 @@
  * rendered during setup before the AppStateContext.Provider mounts (AGENTS.md rule 5).
  */
 import { createMemo } from "solid-js";
-import { githubRunJson, type ReadJobLog, type ReadRunArtifacts } from "../../../core/github/run-json";
+import { githubRunJson, type ReadJobLog, type ReadRunArtifacts, runPage } from "../../../core/github/run-json";
 import type {
   GitHubCommitData,
   GitHubJob,
@@ -100,7 +100,8 @@ export function ActionsDetailTab(props: Readonly<ActionsDetailTabProps>) {
       conclusion: run.conclusion,
       runNumber: run.runNumber,
       updatedAt: run.updatedAt,
-      url: run.url,
+      // Its page, not an attempt's: its jobs' and attempts' pages hang off it.
+      url: runPage(run) ?? undefined,
       raw: run,
     })),
   );
