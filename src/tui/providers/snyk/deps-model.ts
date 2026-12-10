@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+import { invariant } from "../../../core/invariant";
 import { groupSnykVulnerabilities } from "../../../core/snyk/parser";
 import type {
   SnykDependencyGraph,
@@ -169,15 +169,15 @@ export function indexGraph(graph: SnykDependencyGraph, query: string, scope: Dep
   const nodes = new Map<string, IndexedNode>();
   for (const node of graph.nodes) {
     const pkg = packages.get(node.pkgId);
-    assert(pkg, "Dependency graph package missing.");
+    invariant(pkg, "Dependency graph package missing.");
     const source = node.referenceNodeId === null ? node : nodesById.get(node.referenceNodeId);
-    assert(source, "Dependency graph reference missing.");
-    assert(source.referenceNodeId === null, "Dependency graph reference must be canonical.");
-    for (const id of node.deps) assert(nodesById.has(id), "Dependency graph node missing.");
+    invariant(source, "Dependency graph reference missing.");
+    invariant(source.referenceNodeId === null, "Dependency graph reference must be canonical.");
+    for (const id of node.deps) invariant(nodesById.has(id), "Dependency graph node missing.");
     nodes.set(node.nodeId, { node, pkg, source });
   }
   const root = nodes.get(graph.rootNodeId);
-  assert(root, "Dependency graph root node missing.");
+  invariant(root, "Dependency graph root node missing.");
   let included: Set<string> | null = null;
   if (scope !== "all") {
     included = new Set();
@@ -218,11 +218,11 @@ export function indexGraph(graph: SnykDependencyGraph, query: string, scope: Dep
     }
     while (leaves.length > 0) {
       const id = leaves.pop();
-      assert(id !== undefined, "Dependency graph traversal state missing.");
+      invariant(id !== undefined, "Dependency graph traversal state missing.");
       remainingDependencies.delete(id);
       for (const parent of parents.get(id) ?? []) {
         const remaining = remainingDependencies.get(parent);
-        assert(remaining !== undefined, "Dependency graph traversal state missing.");
+        invariant(remaining !== undefined, "Dependency graph traversal state missing.");
         remainingDependencies.set(parent, remaining - 1);
         if (remaining === 1) leaves.push(parent);
       }
@@ -230,7 +230,7 @@ export function indexGraph(graph: SnykDependencyGraph, query: string, scope: Dep
     acyclic = remainingDependencies.size === 0;
     while (pending.length > 0) {
       const id = pending.pop();
-      assert(id !== undefined, "Dependency graph traversal state missing.");
+      invariant(id !== undefined, "Dependency graph traversal state missing.");
       if (relevant.has(id)) continue;
       relevant.add(id);
       for (const parent of parents.get(id) ?? []) pending.push(parent);

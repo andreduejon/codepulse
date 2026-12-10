@@ -139,7 +139,7 @@ export type OpenShiftLiveState = "idle" | "loading" | "live";
 
 /**
  * What the app gives the provider from outside: its API, a cache with a limit, and the token in an environment
- * variable. The terminal app's are in src/providers/openshift/adapters.ts.
+ * variable. The terminal app's are in src/adapters/openshift/adapters.ts.
  */
 export interface OpenShiftAdapters {
   api: OpenShiftApiPort;

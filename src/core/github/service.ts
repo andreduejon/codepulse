@@ -89,7 +89,7 @@ export type GitHubLifecycle = ProviderLifecycle;
 
 /**
  * What the app gives the provider from outside: its API, a cache with a limit, and the token in an environment
- * variable. The terminal app's are in src/providers/github-actions/adapters.ts.
+ * variable. The terminal app's are in src/adapters/github/adapters.ts.
  */
 export interface GitHubAdapters {
   api: GitHubApiPort;

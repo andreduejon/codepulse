@@ -46,7 +46,7 @@ flowchart LR
 |--------|------|------------|
 | `src/core` | the app's logic and its ports: no Solid, OpenTUI, `node:*` or `bun:*` | core |
 | `src/adapters` | what implements the ports | core, adapters |
-| `src/tui` | the terminal front end | core, tui |
+| `src/tui` | the terminal front end: no `node:*` or `bun:*` | core, tui |
 | root: `src/*.ts`, `src/cli` | builds the adapters, starts the front end | everything |
 
 `src/layers.test.ts` resolves every import and fails on one that crosses into a layer its folder may not use. Biome
@@ -152,7 +152,8 @@ The layers test checks imports. What the code reaches while it runs, without an 
 - **Process-wide objects.** The debug log (below), the cache registry's default, and small caches (dates, colors).
 - **The runtime.** Core uses the clock and timers every JavaScript runtime has: the fetch lifecycle and the commit
   details take timers as a port, Snyk's scan queue and `core/abort.ts` use the global ones. The terminal front end
-  uses Bun only for text width (`tui/utils/terminal-text.ts`).
+  imports no runtime module: it uses Bun only for text width (`tui/utils/terminal-text.ts`) and reads the platform
+  only to compare repository paths (`tui/utils/group-repos.ts`, over `core/paths.ts`).
 - **Strings that must agree.** A provider's id (`core/<provider>/id.ts`) names its view, its cache rows and its events'
   source; its settings key is its section in the settings file and its `:hide` name. Each comes from its definition.
 - **Known messages.** A message shows as it is, without a fallback, when it is one a `banners()` group made

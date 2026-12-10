@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+import { invariant } from "../../../core/invariant";
 import type { SnykDependencyProjectResult, SnykDependencyScope } from "../../../core/snyk/types";
 import {
   type DependencyGroupBy,
@@ -80,7 +80,7 @@ function reachesMatch(
     }
     budget.remaining--;
     const current = pending.pop();
-    assert(current, "Dependency graph traversal state missing.");
+    invariant(current, "Dependency graph traversal state missing.");
     if (graph.matching.has(current.node.pkgId)) return true;
     const id = current.source.nodeId;
     if (!graph.relevant.has(current.node.nodeId) || ancestors.has(id) || visited.has(id)) continue;
@@ -92,7 +92,7 @@ function reachesMatch(
       }
       budget.remaining--;
       const child = graph.nodes.get(dependency);
-      assert(child, "Dependency graph node missing.");
+      invariant(child, "Dependency graph node missing.");
       pending.push(child);
     }
   }
@@ -110,7 +110,7 @@ function childrenFor(
   const siblings = new Set(node.source.deps);
   node.source.deps.forEach((id, index) => {
     const child = graph.nodes.get(id);
-    assert(child, "Dependency graph node missing.");
+    invariant(child, "Dependency graph node missing.");
     if (child.node.referenceNodeId !== null && siblings.has(child.node.referenceNodeId)) return;
     if (
       !graph.filtered ||

@@ -1,4 +1,4 @@
-import { basename, posix, win32 } from "node:path";
+import { lastName, samePath } from "../../core/paths";
 import type { KnownRepoInfo } from "../../core/settings/config";
 
 /**
@@ -7,13 +7,12 @@ import type { KnownRepoInfo } from "../../core/settings/config";
  * would show twice in its group and the arrows would lose it.
  */
 export function isSameRepo(a: string, b: string, platform: NodeJS.Platform = process.platform): boolean {
-  if (a === b) return true;
-  if (platform !== "win32") return posix.resolve(a) === posix.resolve(b);
-  return win32.resolve(a).toLowerCase() === win32.resolve(b).toLowerCase();
+  return samePath(a, b, platform === "win32");
 }
 
-export function repoDisplayName(repo: KnownRepoInfo): string {
-  return repo.appName?.trim() || basename(repo.path);
+/** A repository's name in the app: its app name, else its folder's. */
+export function repoDisplayName(repo: Pick<KnownRepoInfo, "path" | "appName">): string {
+  return repo.appName?.trim() || lastName(repo.path);
 }
 
 export function groupMembersForRepo(

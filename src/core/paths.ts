@@ -45,3 +45,25 @@ export function posixDirname(path: string): string {
   if (slash === 1 && path.startsWith("/")) return "//";
   return path.slice(0, slash);
 }
+
+/** A path's last name (`shop` of `/code/shop/` or `C:\code\shop`): either slash ends a name, as Windows reads it. */
+export function lastName(path: string): string {
+  return path.split(/[\\/]+/).findLast(Boolean) ?? path;
+}
+
+/** An absolute path as one folder's key: `.`, `..`, repeated and trailing slashes aside, on Windows either slash and any case. */
+function folderKey(path: string, windows: boolean): string {
+  const trim = (normal: string) => (normal.length > 1 ? normal.replace(/\/$/, "") : normal);
+  if (!windows) return trim(posixNormalize(path));
+  const root = windowsRoot(path);
+  const rest = posixNormalize(`/${path.slice(root.length).replace(/\\/g, "/")}`);
+  return (root.replace(/\\/g, "/").replace(/\/$/, "") + trim(rest)).toLowerCase();
+}
+
+/**
+ * Whether two absolute paths name one folder, as the platform reads them: on Windows Git names the open repository
+ * `C:/code/shop` while the settings have `C:\code\shop`, and a letter's case doesn't matter.
+ */
+export function samePath(a: string, b: string, windows: boolean): boolean {
+  return a === b || folderKey(a, windows) === folderKey(b, windows);
+}

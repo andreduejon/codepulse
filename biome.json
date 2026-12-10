@@ -44,7 +44,7 @@
                 "paths": {
                   "@opentui/solid": {
                     "importNames": ["useKeyboard"],
-                    "message": "Keys go through src/keyboard/dispatcher.ts: useKeys, or useModalKeys for a dialog or screen."
+                    "message": "Keys go through src/tui/keyboard/dispatcher.ts: useKeys, or useModalKeys for a dialog or screen."
                   }
                 }
               }
@@ -64,7 +64,7 @@
                 "paths": {
                   "@opentui/solid": {
                     "importNames": ["useKeyboard"],
-                    "message": "Keys go through src/keyboard/dispatcher.ts: useKeys, or useModalKeys for a dialog or screen."
+                    "message": "Keys go through src/tui/keyboard/dispatcher.ts: useKeys, or useModalKeys for a dialog or screen."
                   }
                 },
                 "patterns": [
