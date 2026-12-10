@@ -802,6 +802,8 @@ async function scanCommitFiles(
         lookup = createRegistryLookup({
           runCommand,
           cwd: commandOptions.cwd,
+          // Not Snyk's token either: only snyk itself needs it.
+          env,
           scope: registryScope,
           signal: commandOptions.signal,
           which: dependencies.which ?? (command => Bun.which(command)),

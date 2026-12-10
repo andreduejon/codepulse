@@ -75,6 +75,11 @@ const ranges = (value: unknown): Record<string, string> =>
 export function createRegistryLookup(options: {
   runCommand: SnykCommandRunner;
   cwd: string;
+  /**
+   * The environment pnpm and npm run in: the scan's, without a provider's token. They run in the repository's own
+   * folder and read its `.npmrc`, which can put an environment variable into a request.
+   */
+  env: Record<string, string | undefined>;
   /** Repositories can point at different registries, so cached answers stay per repository (its cache hash). */
   scope: string;
   signal?: AbortSignal;
@@ -102,6 +107,7 @@ export function createRegistryLookup(options: {
           const signals = [AbortSignal.timeout(COMMAND_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
           const result = await options.runCommand([name, "--version"], {
             cwd: options.cwd,
+            env: options.env,
             signal: AbortSignal.any(signals),
           });
           if (result.exitCode === 0) return name;
@@ -123,6 +129,7 @@ export function createRegistryLookup(options: {
       const signals = [AbortSignal.timeout(COMMAND_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
       const result = await options.runCommand([name, "view", ...args, "--json"], {
         cwd: options.cwd,
+        env: options.env,
         signal: AbortSignal.any(signals),
       });
       return result.exitCode === 0 && result.stdout.trim() ? JSON.parse(result.stdout) : undefined;

@@ -514,15 +514,18 @@ process.exit(1);
     });
     f.output.graph.stdout = dependencyGraph("pnpm", "package.json");
     const views: string[] = [];
+    const environments: (Record<string, string | undefined> | undefined)[] = [];
     const runner: SnykCommandRunner = async (command, options) => {
       if (command[0] !== "pnpm") return f.runner(command, options);
+      environments.push(options.env);
       // It runs: the lookups use it.
       if (command[1] === "--version") return { stdout: "10.0.0\n", exitCode: 0 };
       views.push(command.join(" "));
       return { stdout: JSON.stringify(["0.9.0", "1.0.0"]), exitCode: 0 };
     };
     const result = await scanSnykCommit(
-      { repoPath: f.repoPath, sha: SHA },
+      // A provider's token (HOME stands for one here: it is set on every machine) stays from pnpm too.
+      { repoPath: f.repoPath, sha: SHA, withheld: ["HOME"] },
       { cacheRoot: f.cacheRoot, runCommand: runner, which: name => (name === "pnpm" ? "/bin/pnpm" : null) },
     );
     // dep is a direct dependency: the project's own ^1.0.0 already resolves to 1.0.0.
@@ -534,6 +537,13 @@ process.exit(1);
       removable: true,
     });
     expect(views).toEqual(["pnpm view dep versions --json"]);
+    // pnpm runs in the repository's folder, which can read an environment variable into a request: no token in it.
+    expect(environments.length).toBeGreaterThan(0);
+    for (const env of environments) {
+      expect(env).toBeDefined();
+      expect(env?.HOME).toBeUndefined();
+      expect(env?.SNYK_TOKEN).toBeUndefined();
+    }
   });
 
   test("reads npm overrides from package.json and asks the registry whether they could go", async () => {

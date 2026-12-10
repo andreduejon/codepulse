@@ -51,6 +51,8 @@ describe("registry lookup", () => {
       createRegistryLookup({
         runCommand: run,
         cwd: "/repo",
+      env: {},
+        env: {},
         scope: "repo",
         which: name => (name === "pnpm" ? "/usr/local/bin/pnpm" : null),
         cache: new RegistryCache(root),
@@ -82,6 +84,7 @@ describe("registry lookup", () => {
     const lookup = createRegistryLookup({
       runCommand: run,
       cwd: "/repo",
+      env: {},
       scope: "repo",
       which: () => "/usr/bin/npm",
       cache: new RegistryCache(root),
@@ -112,6 +115,7 @@ describe("registry lookup", () => {
     const lookup = createRegistryLookup({
       runCommand: run,
       cwd: "/repo",
+      env: {},
       scope: "repo",
       which: () => "/usr/bin/tool",
       cache: new RegistryCache(await cacheRoot()),
