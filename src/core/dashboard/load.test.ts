@@ -87,7 +87,10 @@ test("a scan older than the window stays while it is stale and on a branch's tip
     ],
   ];
   const events = await readAppEvents("/repo", { since: 900, now: 1_000 }, { git, sources });
-  expect(events.map(event => [event.sha, event.branch])).toEqual([["m3", "main"]]);
+  expect(events.map(event => [event.sha, event.branch, event.onBranchTip])).toEqual([["m3", "main", true]]);
   // Without a time to tell, nothing older than the window stays.
   expect(await readAppEvents("/repo", { since: 900 }, { git, sources })).toEqual([]);
+  // In the window: a tip's scan is marked so (an open Dashboard keeps it once stale), another commit's is not.
+  const recent = await readAppEvents("/repo", { since: 0, now: 1_000 }, { git, sources });
+  expect(recent.filter(event => event.onBranchTip).map(event => event.sha)).toEqual(["m3", "d2"]);
 });

@@ -66,12 +66,18 @@ function dashboard(
 }
 
 test("an open Dashboard drops what grows older than its window as time passes, without reading again", async () => {
-  const stale = { ...event("/shop", 6 * 24 * 60), id: "stale tip", staleAt: NOW - 24 * 60 * 60_000 };
-  const d = dashboard([event("/shop", 5), event("/shop", 3 * 24 * 60), stale]);
+  const scan = (id: string, onBranchTip: boolean) => ({
+    ...event("/shop", 6 * 24 * 60),
+    id,
+    staleAt: NOW - 24 * 60 * 60_000,
+    onBranchTip,
+  });
+  const d = dashboard([event("/shop", 5), event("/shop", 3 * 24 * 60), scan("stale tip", true), scan("older", false)]);
   d.setActive(true);
   await settle();
-  expect(d.state.allEvents().map(item => item.id)).toEqual(["/shop:5", "/shop:4320", "stale tip"]);
-  // Five days on: the three-day-old event is past the 7-day window, the stale tip scan stays (what the branch has).
+  expect(d.state.allEvents().map(item => item.id)).toEqual(["/shop:5", "/shop:4320", "stale tip", "older"]);
+  // Five days on: the three-day-old event is past the 7-day window, and the scan of a commit since built on. The
+  // stale tip scan stays (what the branch has).
   d.setNow(NOW + 5 * 24 * 60 * 60_000);
   expect(d.state.allEvents().map(item => item.id)).toEqual(["/shop:5", "stale tip"]);
   expect(d.loads).toHaveLength(1);

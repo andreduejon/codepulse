@@ -79,8 +79,11 @@ export function DashboardEventText(
     const own = found();
     return own && props.muted ? { ...own, color: () => t().foregroundMuted } : own;
   };
-  /** A piece's own color (a count's severity), or the muted one of a calm row. */
-  const pieceFg = (fg: string | undefined) => (fg && props.muted ? t().foregroundMuted : fg);
+  /**
+   * A piece's own color (a count's severity), or the muted one of a calm row. A warning keeps its colour: a calm scan
+   * out of date (or partial) is what the row still has to say.
+   */
+  const pieceFg = (fg: string | undefined) => (fg && props.muted && fg !== t().warning ? t().foregroundMuted : fg);
   const textColor = () => (props.muted ? t().foregroundMuted : (props.color ?? t().foreground));
   /** A row's text in pieces, each in its own color (a scan's counts in their severity's), to cut together. */
   const rowPieces = (): { text: string; fg?: string }[] => {

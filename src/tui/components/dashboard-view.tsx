@@ -4,7 +4,7 @@ import { createEffect, createMemo, createSelector, createSignal, For, Match, Sho
 import { type DashboardEvent, isDashboardProblem } from "../../core/dashboard/events";
 import { HASH_COL_WIDTH } from "../constants";
 import { useProviderModules } from "../context/provider-modules";
-import { branchColumnWidth, cutBranch } from "../dashboard/layout";
+import { branchColumnWidth, branchMax, cutBranch } from "../dashboard/layout";
 import { eventSourceName } from "../dashboard/legend";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { getColorForColumn } from "../graph/render";
@@ -82,11 +82,14 @@ export function DashboardView(
     const lane = props.branchLane?.(name) ?? null;
     return lane === null ? t().accent : getColorForColumn(lane, t().graphColors);
   };
+  const dimensions = useTerminalDimensions();
+  /** The longest branch shown whole: less in a narrow terminal, where the Event column needs the room. */
+  const longestBranch = createMemo(() => branchMax(dimensions().width));
   /**
    * Once per set of events, not once per row: every row's Branch column (its name as a badge) has this width. From every
    * event read, not only those shown, so a filter or a provider's badge never moves the columns.
    */
-  const branchWidth = createMemo(() => branchColumnWidth(d.allEvents()));
+  const branchWidth = createMemo(() => branchColumnWidth(d.allEvents(), longestBranch()));
   /**
    * The Provider column: its longest name as a badge (a column each side) or its header, with the padding before it and
    * one more column after, so two columns part it from the event as they part the other columns.
@@ -98,7 +101,6 @@ export function DashboardView(
   });
 
   // Only the rows near the screen are mounted, each one line: the others take their height as empty space.
-  const dimensions = useTerminalDimensions();
   const rowWindow = useScrollWindow({ count: () => d.rows().length, screenHeight: () => dimensions().height });
   const shownRows = createMemo(() => {
     const { start, end } = rowWindow.range();
@@ -299,7 +301,7 @@ export function DashboardView(
                                   if (!branch || props.mouseEnabled?.() === false) return;
                                   setBranchHovered(index());
                                   hoverTip(over.target, {
-                                    text: cutBranch(branch) !== branch ? branch : "",
+                                    text: cutBranch(branch, longestBranch()) !== branch ? branch : "",
                                     hint: `click to open the ${uiName("Info")} tab`,
                                   });
                                 }}
@@ -311,7 +313,9 @@ export function DashboardView(
                                   if (eventRow().event.branch) badgeClick(down, index(), props.onBranchClick);
                                 }}
                               >
-                                {eventRow().event.branch ? ` ${cutBranch(eventRow().event.branch ?? "")} ` : ""}
+                                {eventRow().event.branch
+                                  ? ` ${cutBranch(eventRow().event.branch ?? "", longestBranch())} `
+                                  : ""}
                               </text>
                             </box>
                             <box flexGrow={1} flexShrink={1} minWidth={0} paddingLeft={1} paddingRight={2}>

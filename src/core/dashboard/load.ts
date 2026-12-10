@@ -152,7 +152,8 @@ export async function readAppEvents(
     event => event.time < since && now !== undefined && event.staleAt !== undefined && event.staleAt <= now,
   );
   const unnamed = new Set(events.filter(event => !event.branch).map(event => event.sha));
-  if (unnamed.size === 0 && stale.length === 0) return events;
+  const scans = events.some(event => event.staleAt !== undefined);
+  if (unnamed.size === 0 && stale.length === 0 && !scans) return events;
   const [read] = await quietly(async () => {
     const [walk, branch] = await Promise.all([
       git.getBranchWalk(app, signal),
@@ -169,12 +170,14 @@ export async function readAppEvents(
   const kept = stale.flatMap(event => {
     const name = read.tips.get(event.sha);
     // A tip: nothing came after it on its branch.
-    return name === undefined ? [] : [{ ...event, ...(name ? { branch: name, depth: 0 } : {}) }];
+    return name === undefined ? [] : [{ ...event, onBranchTip: true, ...(name ? { branch: name, depth: 0 } : {}) }];
   });
   return [
     ...events.map(event => {
       const owner = event.branch ? undefined : read.owners.get(event.sha);
-      return owner ? { ...event, branch: owner.name, depth: owner.depth } : event;
+      const named = owner ? { ...event, branch: owner.name, depth: owner.depth } : event;
+      // A scan of a tip: kept once it is stale and older than the window, as the one read older is.
+      return event.staleAt !== undefined && read.tips.has(event.sha) ? { ...named, onBranchTip: true } : named;
     }),
     ...kept,
   ];

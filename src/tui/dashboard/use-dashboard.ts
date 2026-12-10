@@ -185,7 +185,6 @@ export function useDashboard(
     if (stop) onCleanup(stop);
   });
 
-  /** The events read, without those of providers turned off. */
   /**
    * The window's start, on the clock: an open Dashboard drops what grew older than its window as the minutes pass,
    * without reading again.
@@ -196,9 +195,12 @@ export function useDashboard(
     const read = events();
     const on = opts.shownSources?.();
     const start = since();
-    // A stale scan the read kept older than the window (a branch tip's) stays: what that branch has.
+    // A stale scan of a branch's tip stays older than the window: what that branch has. Any other scan leaves as it
+    // grows older than the window, as a run does.
+    const now = start + windowDays() * DAY;
     const keep = (event: DashboardEvent) =>
-      (!on || on.has(event.source)) && (event.time >= start || event.staleAt !== undefined);
+      (!on || on.has(event.source)) &&
+      (event.time >= start || (event.onBranchTip === true && event.staleAt !== undefined && event.staleAt <= now));
     return read.every(keep) ? read : read.filter(keep);
   }, []);
   /** The events read and those the providers hold now, one per id. */

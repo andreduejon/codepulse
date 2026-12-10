@@ -36,6 +36,11 @@ export interface DashboardEvent {
    * older than its window, as what that branch has: a scan read before it doesn't say what is known today.
    */
   staleAt?: number;
+  /**
+   * A scan (`staleAt`) of a branch's tip, when it was read: once stale it stays older than the window, also on a
+   * Dashboard kept open as the minutes pass.
+   */
+  onBranchTip?: boolean;
   /** What happened, without the commit (shown beside it). */
   text: string;
   /** The branch it happened on: the provider's own (GitHub), else the one Git finds holding the commit. */
