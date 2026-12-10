@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { eventually, pause, waitFor } from "../../testing/wait";
 import { OPENSHIFT_BANNER } from "./banner";
+import { applyOpenShiftWatchEvent } from "./resources";
 import type {
   OpenShiftClusterConfig,
   OpenShiftListedInventory,
@@ -72,6 +73,7 @@ function harness(lists: OpenShiftListedInventory[], token: string | null = "secr
     setListed: next => {
       held = next;
     },
+    applyEvent: event => (held ? applyOpenShiftWatchEvent(held, event, config.commitShaAnnotation) : "ignored"),
     apply: next => applied.push(next),
     setStatus: (kind, message) => statuses.push(`${kind}: ${message}`),
     clearStatus: () => statuses.push("clear"),

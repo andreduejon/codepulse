@@ -19,7 +19,14 @@ import GuidedSetup from "../components/guided-setup/guided-setup";
 import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup/model";
 import MessageBox from "../components/message-box";
 import ProjectSelector from "../components/project-selector";
-import { isBasicLayout, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
+import {
+  DETAIL_PANEL_MIN_WIDTH,
+  DETAIL_PANEL_WIDTH_FRACTION,
+  isBasicLayout,
+  MIN_TERMINAL_HEIGHT,
+  MIN_TERMINAL_WIDTH,
+  PANEL_PADDING_X,
+} from "../constants";
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import { openGraphDetails } from "../hooks/handle-graph-keys";
@@ -34,6 +41,9 @@ import type { useMessageCenter } from "./messages";
 import type { ProviderHost } from "./providers";
 import type { RepoSession } from "./repo-session";
 import type { RepoSettings } from "./repo-settings";
+
+/** The side panel's width as the layout takes it: the fraction the graph's width budget counts with. */
+const DETAIL_PANEL_WIDTH = `${DETAIL_PANEL_WIDTH_FRACTION * 100}%` as const;
 
 export interface AppLayoutProps {
   /** The theme without the provider view's accent, for the screen's backgrounds. */
@@ -184,7 +194,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                 flexGrow={1}
                 flexShrink={1}
                 backgroundColor={props.baseTheme().backgroundPanel}
-                paddingX={2}
+                paddingX={PANEL_PADDING_X}
               >
                 <Show when={props.dashboard.dashboardShown()}>
                   <box flexDirection="column" flexGrow={1} paddingBottom={1}>
@@ -284,7 +294,14 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
 
               {/* Dashboard details - right, like the commit details beside the graph */}
               <Show when={props.layoutMode() === "normal" && props.dashboard.dashboardShown()}>
-                <box flexDirection="column" width="25%" minWidth={60} flexShrink={0} paddingX={2} paddingBottom={1}>
+                <box
+                  flexDirection="column"
+                  width={DETAIL_PANEL_WIDTH}
+                  minWidth={DETAIL_PANEL_MIN_WIDTH}
+                  flexShrink={0}
+                  paddingX={PANEL_PADDING_X}
+                  paddingBottom={1}
+                >
                   <DashboardDetail
                     event={dashboard().selected}
                     appName={props.dashboard.dashboardAppName}
@@ -299,7 +316,14 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
               </Show>
               {/* Detail panel - right, hidden in compact/too-small mode */}
               <Show when={props.layoutMode() === "normal" && !props.dashboard.dashboardShown()}>
-                <box flexDirection="column" width="25%" minWidth={60} flexShrink={0} paddingX={2} paddingBottom={1}>
+                <box
+                  flexDirection="column"
+                  width={DETAIL_PANEL_WIDTH}
+                  minWidth={DETAIL_PANEL_MIN_WIDTH}
+                  flexShrink={0}
+                  paddingX={PANEL_PADDING_X}
+                  paddingBottom={1}
+                >
                   <DetailPanel
                     mouseEnabled={mouseEnabled()}
                     onMouseFocus={() => {

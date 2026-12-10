@@ -8,7 +8,7 @@ import { sleep } from "../abort";
 import { debugError } from "../banner";
 import { OPENSHIFT_BANNER } from "./banner";
 import { keepFailedLiveSlices } from "./commit-data";
-import { applyOpenShiftWatchEvent, openShiftKindPath } from "./resources";
+import { openShiftKindPath } from "./resources";
 import {
   OPENSHIFT_WATCH_KINDS,
   type OpenShiftClusterConfig,
@@ -51,8 +51,10 @@ export interface WatchSessionPorts {
   retryDelayMs?: number;
   onLiveState: (state: OpenShiftLiveState) => void;
   /** The live list as the service keeps it: a session's list keeps the slices a failed request left as they were. */
-  listed: () => OpenShiftListedInventory | null;
+  listed: () => Readonly<OpenShiftListedInventory> | null;
   setListed: (listed: OpenShiftListedInventory) => void;
+  /** Takes a watch's event into the live list the service keeps (ignored while there is none). */
+  applyEvent: (event: OpenShiftWatchEvent) => "gone" | "applied" | "ignored";
   /** Builds the commits from the live list. */
   apply: (listed: OpenShiftListedInventory) => void;
   /** The live list's own status: a failed or partial list, refused watches. */
@@ -118,11 +120,10 @@ export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
           const child = new AbortController();
           const onAbort = () => child.abort();
           signal.addEventListener("abort", onAbort, { once: true });
-          const onEvent = (event: Parameters<typeof applyOpenShiftWatchEvent>[1]) => {
-            const current = ports.listed();
+          const onEvent = (event: OpenShiftWatchEvent) => {
             // A watch of a session that ended (one of its watches failed) changes nothing any more.
-            if (child.signal.aborted || signal.aborted || !isCurrent() || !current) return;
-            const result = applyOpenShiftWatchEvent(current, event, ports.config().commitShaAnnotation);
+            if (child.signal.aborted || signal.aborted || !isCurrent()) return;
+            const result = ports.applyEvent(event);
             if (result === "gone") {
               child.abort();
               return;

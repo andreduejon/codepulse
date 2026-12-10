@@ -9,8 +9,11 @@ export const SHIFT_JUMP = 10;
 /** Minimum time between held j/k moves so the cursor cannot outrun scroll. */
 export const NAV_REPEAT_MIN_MS = 16;
 
-/** Detail panel width as a fraction of terminal width. */
+/** Detail panel width as a fraction of terminal width, and at least this many columns. */
 export const DETAIL_PANEL_WIDTH_FRACTION = 0.25;
+export const DETAIL_PANEL_MIN_WIDTH = 60;
+/** The columns each side panel (the graph's, the details') keeps clear inside on its left and right. */
+export const PANEL_PADDING_X = 2;
 
 /**
  * Terminal size breakpoints for adaptive layout: narrower than 80 columns (or lower than 20 rows) is too small. Below

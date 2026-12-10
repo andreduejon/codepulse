@@ -95,6 +95,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
       unavailable: !!error(),
     }),
   );
+  const stops = createMemo(() => selectableIndexes(rows()));
   const selected = () => rows()[cursor()];
   const blocked = () => busy() || confirmation() !== null;
 
@@ -119,7 +120,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
 
   const refresh = () => {
     const key = selected()?.id;
-    const position = selectableIndexes(rows()).indexOf(cursor());
+    const position = stops().indexOf(cursor());
     try {
       setSummary(store.summary());
       setError("");
@@ -148,7 +149,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   };
   const move = (delta: number) => {
     if (blocked()) return;
-    setCursor(movedCursor(rows(), cursor(), delta));
+    setCursor(movedCursor(stops(), cursor(), delta));
   };
   const copySelected = () => {
     const row = selected();
@@ -229,7 +230,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
         break;
       case "g":
         event.preventDefault();
-        setCursor(event.shift ? (selectableIndexes(rows()).at(-1) ?? 1) : 1);
+        setCursor(event.shift ? (stops().at(-1) ?? 1) : 1);
         break;
       case "return":
         event.preventDefault();

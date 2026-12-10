@@ -97,10 +97,9 @@ export function cacheRows(input: {
 export const selectableIndexes = (rows: readonly CacheRow[]): number[] =>
   rows.flatMap((row, index) => (selectable(row) ? [index] : []));
 
-/** The cursor `delta` stops on from `cursor`, kept within the list. */
-export function movedCursor(rows: readonly CacheRow[], cursor: number, delta: number): number {
-  const indexes = selectableIndexes(rows);
-  return indexes[Math.max(0, Math.min(indexes.length - 1, indexes.indexOf(cursor) + delta))];
+/** The stop `delta` stops on from `cursor`, kept within the list (`stops`: `selectableIndexes` of the rows). */
+export function movedCursor(stops: readonly number[], cursor: number, delta: number): number {
+  return stops[Math.max(0, Math.min(stops.length - 1, stops.indexOf(cursor) + delta))];
 }
 
 /**

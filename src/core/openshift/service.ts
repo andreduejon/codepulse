@@ -399,6 +399,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     onLiveState: ports.onLiveState,
     listed: store.listed,
     setListed: store.setListed,
+    applyEvent: event => store.applyWatchEvent(event, ports.config().commitShaAnnotation),
     apply: listed => applyLive(listed),
     setStatus: setLiveStatus,
     clearStatus: clearLiveStatus,

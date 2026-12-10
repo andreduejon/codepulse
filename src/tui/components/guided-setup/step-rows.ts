@@ -28,6 +28,26 @@ import {
 import { copyChoices, providerItems, settingItemToRow } from "./provider-rows";
 import type { SetupDraft } from "./use-setup-draft";
 
+/** What the steps' rows read and change of the setup's draft: `useSetupDraft` gives it, a test a literal. */
+export type StepDraft = Pick<
+  SetupDraft,
+  | "group"
+  | "setGroup"
+  | "appName"
+  | "setAppName"
+  | "choices"
+  | "preferenceDraft"
+  | "dashboard"
+  | "setDashboard"
+  | "draftOf"
+  | "setDraft"
+  | "located"
+  | "requirementsOf"
+  | "sources"
+  | "copied"
+  | "copyFrom"
+>;
+
 type Props = Readonly<GuidedSetupProps>;
 
 /** Every step, the same however many providers are on: the badges never move. */
@@ -42,7 +62,7 @@ export const setupSteps = (providers: readonly SetupProvider[]): readonly StepIn
 ];
 
 /** Welcome: a word on what codepulse does, Copy from under it when another repository has settings. */
-export const welcomeRows = (props: Props, draft: SetupDraft): SetupRow[] => [
+export const welcomeRows = (props: Props, draft: StepDraft): SetupRow[] => [
   { kind: "header", label: "Welcome" },
   ...introduction(props.providers.map(p => p.name)).map(text => ({ kind: "note" as const, text })),
   ...(props.sources.length > 0
@@ -63,7 +83,7 @@ export const welcomeRows = (props: Props, draft: SetupDraft): SetupRow[] => [
 ];
 
 /** General: the repository, its group and its app name. */
-export const generalRows = (props: Props, draft: SetupDraft): SetupRow[] => [
+export const generalRows = (props: Props, draft: StepDraft): SetupRow[] => [
   {
     kind: "info",
     label: "Origin",
@@ -120,7 +140,7 @@ export function themeRows(themes: readonly PreferenceChoice[]): SetupRow[] {
 }
 
 /** The Dashboard's step, its part of the Menu's Providers tab on a draft: Enabled, then its time window while on. */
-export const dashboardRows = (draft: SetupDraft): SetupRow[] =>
+export const dashboardRows = (draft: StepDraft): SetupRow[] =>
   buildDashboardItems(draft.dashboard(), draft.setDashboard).flatMap(item =>
     item.kind === "toggle" || item.kind === "cycle" ? settingItemToRow(item, { toggleTitle: "Dashboard" }) : [],
   );
@@ -129,7 +149,7 @@ export const dashboardRows = (draft: SetupDraft): SetupRow[] =>
  * What a provider needs on this machine, last, as on Menu → Providers: each tool ✓ where it was found, ✗ where not, the
  * banner saying what it is for, or what is missing without it and how to get it.
  */
-export function requirementRows(provider: SetupProvider, draft: SetupDraft): SetupRow[] {
+export function requirementRows(provider: SetupProvider, draft: StepDraft): SetupRow[] {
   const list = draft.requirementsOf(provider);
   if (list.length === 0) return [];
   return [
@@ -155,7 +175,7 @@ export function requirementRows(provider: SetupProvider, draft: SetupDraft): Set
  * A provider's step, as its part of the Menu's Providers tab: Enabled, then while it is on its Menu rows on its draft,
  * those its setup names, a section at a time, what it needs first.
  */
-export function providerRows(provider: SetupProvider, draft: SetupDraft): SetupRow[] {
+export function providerRows(provider: SetupProvider, draft: StepDraft): SetupRow[] {
   const settings = draft.draftOf(provider);
   return [
     {
@@ -189,7 +209,7 @@ export function providerRows(provider: SetupProvider, draft: SetupDraft): SetupR
 }
 
 /** Menu → Repository → Preferences, from the same definitions: the theme has its own step. The badge names them. */
-export const preferenceRows = (draft: SetupDraft): SetupRow[] =>
+export const preferenceRows = (draft: StepDraft): SetupRow[] =>
   REPOSITORY_PREFERENCES.flatMap((def): SetupRow[] => {
     if (def.kind === "theme") return [];
     const common = { label: def.label, explanation: def.explanation };

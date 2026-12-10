@@ -16,6 +16,7 @@ import {
 import { commitFailures, type OpenShiftFailure } from "./failures";
 import { type OpenShiftCacheEntry, toCachedBuild } from "./merge";
 import {
+  applyOpenShiftWatchEvent,
   buildOpenShiftCommitMap,
   buildOpenShiftGraphBadges,
   buildOpenShiftNamespaceMarkers,
@@ -318,15 +319,22 @@ export function createOpenShiftStore() {
     commit: (sha: string) => commits.get(sha.toLowerCase()) ?? null,
     /** Every commit held, by its lower-case hash. */
     commitShas: () => [...commits.keys()],
-    has: (sha: string) => commits.has(sha),
+    has: (sha: string) => commits.has(sha.toLowerCase()),
     isShownFromCache: (sha: string) => shownFromCache.has(sha.toLowerCase()),
     /** Opened: a commit the user works with, saved like one in the window. */
     useCommit: (sha: string) => shownFromCache.delete(sha.toLowerCase()),
     queriedSHAs: queriedSHAs as ReadonlySet<string>,
-    listed: () => listed,
+    /** The live list, to read: it changes only through `setListed` and `applyWatchEvent`. */
+    listed: (): Readonly<OpenShiftListedInventory> | null => listed,
     setListed: (next: OpenShiftListedInventory | null) => {
       listed = next;
     },
+    /** A watch's event, taken into the live list; ignored while there is none. */
+    applyWatchEvent: (
+      event: Parameters<typeof applyOpenShiftWatchEvent>[1],
+      annotationKey: string,
+    ): ReturnType<typeof applyOpenShiftWatchEvent> =>
+      listed ? applyOpenShiftWatchEvent(listed, event, annotationKey) : "ignored",
     warningIsCached,
     warningIsPresent,
     attachWarnings,

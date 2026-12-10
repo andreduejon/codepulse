@@ -153,7 +153,7 @@ test("no module imports itself again through others", () => {
 /**
  * The front end's own order, lowest first: a module imports what runs only from its own level or a lower one (a type
  * from anywhere). The plain helpers come first and the app last; each provider's terminal module sits above what the
- * providers share, which sits above the screens and parts every view uses.
+ * providers share, which sits above the screens and parts every view uses. A provider imports no other provider.
  */
 const TUI_ORDER: readonly { level: string; holds: (path: readonly string[]) => boolean }[] = [
   {
@@ -185,7 +185,11 @@ test("the front end imports what runs only from its own level or below", () => {
     for (const target of runtimeImports(file)) {
       if (relative(tui, target).startsWith("..")) continue;
       const to = tuiLevel(target);
-      if (to > from)
+      const provider = (path: string) => /^providers[\\/](?!shared[\\/])([^\\/]+)[\\/]/.exec(relative(tui, path))?.[1];
+      // Providers share a level, but one never runs another's code.
+      if (provider(file) && provider(target) && provider(file) !== provider(target))
+        upward.push(`${relative(src, file)} → ${relative(src, target)} (another provider's)`);
+      else if (to > from)
         upward.push(
           `${relative(src, file)} (${TUI_ORDER[from].level}) → ${relative(src, target)} (${TUI_ORDER[to].level})`,
         );

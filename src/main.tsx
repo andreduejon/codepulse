@@ -14,8 +14,6 @@ import { builtInProviders, modulesOf, type ProviderPlugin } from "./providers";
 import App from "./tui/app/app";
 import type { AppProps, StartupMode } from "./tui/app/app-types";
 import { parseCustomThemes } from "./tui/context/custom-themes";
-import { setDefaultPorts } from "./tui/context/ports";
-import { setDefaultProviderModules } from "./tui/context/provider-modules";
 
 /** Startup mode determines which screen the app shows first. */
 /**
@@ -27,10 +25,9 @@ export async function startupProps(
   ports: Partial<AppPorts> = {},
   plugins: readonly ProviderPlugin[] = builtInProviders,
 ): Promise<AppProps> {
+  // The app gets these as props: nothing is registered for the process (only a test's preload does that).
   const all = portsFrom(ports, {}, plugins);
-  setDefaultPorts(all);
   const providerModules = modulesOf(plugins);
-  setDefaultProviderModules(providerModules);
   const { settings, git, cacheStore, providers, system, dashboard } = all;
   const cli = parseArgs(argv);
   // The cache's repositories unused for a long time go, then what an older codepulse wrote moves into the compact

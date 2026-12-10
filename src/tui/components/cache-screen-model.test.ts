@@ -7,6 +7,7 @@ import {
   cursorAfter,
   INACTIVITY_DAYS,
   movedCursor,
+  selectableIndexes,
 } from "./cache-screen-model";
 
 type Group = ProviderCacheSummary["groups"][number];
@@ -67,10 +68,10 @@ test("rows: the cache file, then each group after a spacer, the ungrouped last",
 test("the cursor stops only on the file and repositories, and keeps its row or its place after a refresh", () => {
   const repositories = cacheRepositories([group("a", "/w/shop", 1), group("b", "/w/web", 2)], name);
   const rows = cacheRows({ path: "/c", repositories, groupOf: () => undefined, name, unavailable: false });
-  expect(movedCursor(rows, 1, 1)).toBe(4);
-  expect(movedCursor(rows, 4, 1)).toBe(5);
-  expect(movedCursor(rows, 5, 1)).toBe(5);
-  expect(movedCursor(rows, 1, -1)).toBe(1);
+  expect(movedCursor(selectableIndexes(rows), 1, 1)).toBe(4);
+  expect(movedCursor(selectableIndexes(rows), 4, 1)).toBe(5);
+  expect(movedCursor(selectableIndexes(rows), 5, 1)).toBe(5);
+  expect(movedCursor(selectableIndexes(rows), 1, -1)).toBe(1);
 
   const fewer = cacheRows({
     path: "/c",

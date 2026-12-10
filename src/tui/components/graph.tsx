@@ -44,12 +44,30 @@ import { useHoverTip } from "./hover-tip";
 import { ScrollingLabel } from "./scrolling-label";
 
 /** The graph's own width, as the header and the rows share it: its lanes, the cursor's merge preview's one more. */
-function useGraphDimensions(maxGraphColumns: () => number, laneLimit: () => number) {
-  const dimensions = () => graphDimensions(maxGraphColumns(), laneLimit());
-  return {
-    viewportActive: () => dimensions().viewportActive,
-    graphWidth: () => dimensions().graphWidth,
-  };
+/**
+ * The graph's geometry, one owner for the header and the rows: its own width (a previewed merge's line takes one more
+ * column only when every column is taken, never to scroll sideways for) and the two columns' widths from the budget.
+ */
+function useGraphGeometry() {
+  const { state } = useAppState();
+  const providerColumns = useGraphColumns();
+  const terminal = useTerminalDimensions();
+  const dimensions = () =>
+    graphDimensions(state.maxGraphColumns() + (state.mergePreviewSpan()?.extra ? 1 : 0), state.graphLaneLimit());
+  const graphWidth = () => dimensions().graphWidth;
+  const columnWidths = createMemo(
+    () =>
+      budgetedColumnWidths(
+        providerColumns(),
+        state.graphBadges(),
+        terminal().width,
+        graphWidth(),
+        !hasGraphColumns(terminal().width),
+      ),
+    undefined,
+    { equals: (a, b) => a.first === b.first && a.second === b.second },
+  );
+  return { viewportActive: () => dimensions().viewportActive, graphWidth, columnWidths, providerColumns };
 }
 
 const NO_COLUMN_OPENS: ColumnOpens = [undefined, undefined];
@@ -69,21 +87,9 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
       : hovered() && props.mouseEnabled?.() !== false
         ? t().foreground
         : t().foregroundMuted;
-  const providerColumns = useGraphColumns();
-  const dimensions = useTerminalDimensions();
-  const { graphWidth } = useGraphDimensions(
-    () => state.maxGraphColumns() + (state.mergePreviewSpan()?.extra ? 1 : 0),
-    state.graphLaneLimit,
-  );
   /** Provider columns grow to fit their widest chips (within budget); header, row and subject width share these. */
-  const columnWidths = () =>
-    budgetedColumnWidths(
-      providerColumns(),
-      state.graphBadges(),
-      dimensions().width,
-      graphWidth(),
-      !hasGraphColumns(dimensions().width),
-    );
+  const { graphWidth, columnWidths, providerColumns } = useGraphGeometry();
+  const dimensions = useTerminalDimensions();
 
   return (
     <box
@@ -647,24 +653,7 @@ export default function GraphView(
   // createSelector reduces cursor move re-evaluations from O(N) rows to 2.
   const isActive = createSelector(() => state.cursorIndex());
   /** What the shown provider holds for commits the graph doesn't show (OpenShift: namespaces running older ones). */
-  const providerColumns = useGraphColumns();
-  // A previewed merge's line takes one more column only when every column is taken (never to scroll sideways for).
-  const { viewportActive, graphWidth } = useGraphDimensions(
-    () => state.maxGraphColumns() + (state.mergePreviewSpan()?.extra ? 1 : 0),
-    state.graphLaneLimit,
-  );
-  const columnWidths = createMemo(
-    () =>
-      budgetedColumnWidths(
-        providerColumns(),
-        state.graphBadges(),
-        dimensions().width,
-        graphWidth(),
-        !hasGraphColumns(dimensions().width),
-      ),
-    undefined,
-    { equals: (a, b) => a.first === b.first && a.second === b.second },
-  );
+  const { viewportActive, graphWidth, columnWidths, providerColumns } = useGraphGeometry();
   /** The loaded commits' hashes, built again only when the commits change (not on each badge change). */
   let loaded: { commits: readonly Commit[]; hashes: Set<string> } | undefined;
   const loadedHashes = (commits: readonly Commit[]) => {
