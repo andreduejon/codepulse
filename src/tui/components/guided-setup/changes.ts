@@ -1,6 +1,7 @@
 /**
  * What Save writes and what it lacks, worked out from what the setup opened with and its drafts: the Summary's
- * changes, and each provider on that still needs something. Nothing here draws or holds state.
+ * changes and what Save hands the app, both from the same two snapshots, and each provider on that still needs
+ * something. Nothing here draws or holds state.
  */
 import { type DashboardSettings, windowDaysLabel } from "../../../core/dashboard-settings";
 import type { SettingsSection } from "../../../core/settings/provider-section";
@@ -10,7 +11,7 @@ import {
   type RepositoryPreferences,
   showPreference,
 } from "../../settings/repository-preferences";
-import { type Change, FIXED_STEPS, onOff, type SetupProvider } from "./model";
+import { type Change, FIXED_STEPS, type GuidedSetupValues, onOff, type SetupProvider, startViewIn } from "./model";
 import { providerNeeds, providerValues } from "./provider-rows";
 
 /** The setup's values as it opened (`before`) or as they are now (`after`). */
@@ -102,6 +103,37 @@ export function setupChanges(
     ...REPOSITORY_PREFERENCES.filter(d => !isTheme(d)).map(prefChange(FIXED_STEPS.preferences.label)),
   ];
   return all.filter(c => c.before !== c.after);
+}
+
+/**
+ * What Save hands the app, from the same snapshots as the Summary's changes: the preferences whole and those that
+ * changed, each provider whose settings changed, and the Dashboard's settings when they changed. Start in on a view
+ * turned off is Git, as the app opens it: Save writes what the Summary shows.
+ */
+export function saveValues(
+  providers: readonly SetupProvider[],
+  before: SetupSnapshot,
+  after: SetupSnapshot,
+): GuidedSetupValues {
+  const now = { ...after.preferences, startView: startViewIn(after.preferences, after.choices) };
+  const was = { ...before.preferences, startView: startViewIn(before.preferences, before.choices) };
+  const changed = Object.fromEntries(
+    Object.entries(now).filter(([key, value]) => was[key as keyof RepositoryPreferences] !== value),
+  ) as Partial<RepositoryPreferences>;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  return {
+    group: after.group.trim(),
+    appName: after.appName.trim(),
+    preferences: now,
+    changed,
+    providers: Object.fromEntries(
+      providers.flatMap(provider => {
+        const draft = after.providers[provider.id] ?? provider.settings;
+        return same(draft, before.providers[provider.id] ?? provider.settings) ? [] : [[provider.id, draft]];
+      }),
+    ),
+    dashboard: same(after.dashboard, before.dashboard) ? undefined : after.dashboard,
+  };
 }
 
 /** A provider turned on and what it still needs: its settings, then the tools it lacks by their names. */

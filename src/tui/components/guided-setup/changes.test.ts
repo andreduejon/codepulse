@@ -6,7 +6,7 @@ import type { SettingsSection } from "../../../core/settings/provider-section";
 import { buildJenkinsProviderItems, JENKINS_SETUP } from "../../providers/jenkins/menu-items";
 import type { ProviderSetup } from "../../providers/module";
 import type { RepositoryPreferences } from "../../settings/repository-preferences";
-import { type SetupSnapshot, setupChanges, setupNeeds } from "./changes";
+import { type SetupSnapshot, saveValues, setupChanges, setupNeeds } from "./changes";
 import type { CopySource, SetupProvider } from "./model";
 import { copiedSettings, copyChoices, neededPhrase, providerNeeds, providerValues } from "./provider-rows";
 
@@ -181,5 +181,43 @@ describe("a provider's values and copying them", () => {
     expect(many.map(s => s.value)).toEqual(["web", "pay", "loose"]);
     expect(many[0].about).toBe("In group shop. Jenkins is on.");
     expect(many[2].about).toBe("In no group. No provider is on.");
+  });
+});
+
+describe("what Save hands the app", () => {
+  test("nothing changed: no preference, provider or Dashboard", () => {
+    const values = saveValues([jenkins], snapshot(), snapshot());
+    expect(values.changed).toEqual({});
+    expect(values.providers).toEqual({});
+    expect(values.dashboard).toBeUndefined();
+  });
+
+  test("what the Summary lists, from the same snapshots: trimmed names, changed preferences and providers whole", () => {
+    const on = jenkinsSettings({ enabled: true, username: "ci-bot" });
+    const after = snapshot({
+      group: " shop ",
+      preferences: { ...PREFERENCES, pageSize: 500 },
+      dashboard: { ...DEFAULT_DASHBOARD_SETTINGS, windowDays: 30 },
+      providers: { [JENKINS_ID]: on },
+    });
+    const values = saveValues([jenkins], snapshot(), after);
+    expect(values.group).toBe("shop");
+    expect(values.changed).toEqual({ pageSize: 500 });
+    expect(values.providers).toEqual({ [JENKINS_ID]: on });
+    expect(values.dashboard?.windowDays).toBe(30);
+    expect(setupChanges([jenkins], snapshot(), after).map(c => c.label)).toEqual([
+      "Group",
+      "Time window",
+      "Enabled",
+      "Username",
+      "Page size",
+    ]);
+  });
+
+  test("a start view turned off is Git, before and after alike", () => {
+    const choices = { themes: [], startViews: [{ id: "git", name: "Git" }] };
+    const before = snapshot({ choices });
+    const after = snapshot({ choices, preferences: { ...PREFERENCES, startView: "jenkins" } });
+    expect(saveValues([jenkins], before, after).changed).toEqual({});
   });
 });

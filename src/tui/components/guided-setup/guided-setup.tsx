@@ -31,7 +31,7 @@ import LogoBanner from "../logo-banner";
 import MessageBox from "../message-box";
 import MoreMarker from "../more-marker";
 import { bannerLineCount, setupBanner } from "./banner";
-import { setupChanges, setupNeeds } from "./changes";
+import { type SetupSnapshot, saveValues, setupChanges, setupNeeds } from "./changes";
 import { footerLines, setupFooter } from "./footer";
 import {
   COPY_EXPLANATION,
@@ -49,7 +49,6 @@ import {
   type SetupRow,
   STEP_HEIGHT,
   type StepInfo,
-  startViewIn,
 } from "./model";
 import { copiedSettings, copyChoices, providerItems, settingItemToRow } from "./provider-rows";
 import { type SetupRowContext, SetupRowView } from "./setup-row";
@@ -392,28 +391,26 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     return accepts ? all.filter(s => accepts(s.value)) : all;
   });
 
+  /** What the setup opened with: the Summary and Save compare the draft with it. */
+  const before: SetupSnapshot = {
+    group: props.saved.group ?? "",
+    appName: props.saved.appName ?? "",
+    preferences: opened,
+    choices: openedChoices,
+    dashboard: openedDashboard,
+    providers: original,
+  };
+  /** The setup's values now. */
+  const now = (): SetupSnapshot => ({
+    group: group(),
+    appName: appName(),
+    preferences: preferences(),
+    choices: choices(),
+    dashboard: dashboard(),
+    providers: drafts(),
+  });
   /** What Save changes, under each step's name in the steps' order. */
-  const changes = createMemo(() =>
-    setupChanges(
-      props.providers,
-      {
-        group: props.saved.group ?? "",
-        appName: props.saved.appName ?? "",
-        preferences: opened,
-        choices: openedChoices,
-        dashboard: openedDashboard,
-        providers: original,
-      },
-      {
-        group: group(),
-        appName: appName(),
-        preferences: preferences(),
-        choices: choices(),
-        dashboard: dashboard(),
-        providers: drafts(),
-      },
-    ),
-  );
+  const changes = createMemo(() => setupChanges(props.providers, before, now()));
   /** The steps the changes are under, each counted once: a line of its own above its changes. */
   const changeSections = () => new Set(changes().map(c => c.section)).size;
   /** Each provider turned on and what it still needs: the Summary lists them before Save. */
@@ -502,30 +499,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const next = allSteps[allSteps.findIndex(info => info.id === step()) + by];
     if (next) goTo(next.id);
   };
-  const save = () => {
-    // Start in on a view turned off opens Git, as the app does: Save writes what the Summary shows.
-    const after = { ...preferences(), startView: startViewIn(preferences(), choices()) };
-    const was = { ...opened, startView: startViewIn(opened, openedChoices) };
-    const changed = Object.fromEntries(
-      Object.entries(after).filter(([key, value]) => was[key as keyof RepositoryPreferences] !== value),
-    ) as Partial<RepositoryPreferences>;
-    const providers = Object.fromEntries(
-      props.providers.flatMap(provider => {
-        const now = draftOf(provider);
-        return JSON.stringify(now) === JSON.stringify(original[provider.id]) ? [] : [[provider.id, now]];
-      }),
-    );
-    setSaveFailed(
-      !props.onSave({
-        group: group().trim(),
-        appName: appName().trim(),
-        preferences: after,
-        changed,
-        providers,
-        dashboard: dashboard() === openedDashboard ? undefined : dashboard(),
-      }),
-    );
-  };
+  const save = () => setSaveFailed(!props.onSave(saveValues(props.providers, before, now())));
 
   /**
    * Enter on a row: a value opens its field, a theme is picked, a value cycles, a switch flips, a list's entry is copied
