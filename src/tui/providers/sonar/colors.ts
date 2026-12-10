@@ -1,4 +1,3 @@
-/** Sonar's values in the theme's colors: a rating from A (success) to E (critical), an issue by its severity. */
 import type { SonarRating, SonarSeverity } from "../../../core/sonar/types";
 import type { Theme } from "../../context/theme";
 import { mixLab } from "../../utils/color-mix";
@@ -34,7 +33,6 @@ export function ratingColor(theme: Theme, rating: SonarRating): string {
   }
 }
 
-/** An issue's severity, as Snyk colors a finding's: a blocker is its critical. */
 export function sonarSeverityColor(theme: Theme, severity: SonarSeverity): string {
   switch (severity) {
     case "blocker":

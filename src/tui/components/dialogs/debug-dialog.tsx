@@ -29,7 +29,6 @@ export default function DebugDialog(props: Readonly<{ onClose: () => void; gitCo
   const sourceColor = (source: ReturnType<typeof events>[number]["source"]) =>
     debugSourceColor(t(), source, props.gitColor, modules);
 
-  /** Errors are red whatever their source (a GitHub request error as much as a Git one). */
   const messageColor = (event: ReturnType<typeof events>[number]) =>
     event.status === "error" || event.source === "error" ? t().error : t().foreground;
 

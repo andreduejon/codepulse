@@ -2,7 +2,6 @@ import { formatDuration } from "../../../core/duration";
 import { categorize } from "../../../core/status";
 import type { JobLogSummaryLine } from "./job-log-dialog";
 
-/** A Jenkins stage or a GitHub step: what a log's summary lists. */
 export interface TimedStep {
   name: string;
   status: string;
@@ -17,10 +16,6 @@ export function stepTime(step: Omit<TimedStep, "name">): string {
   return formatDuration(step.startedAt, step.completedAt);
 }
 
-/**
- * The top of a log in the viewer: a muted `STAGE  DURATION` (or `STEP`) header, then each step with its mark and
- * time. The marks go in the line number column, so the names start where the log text does. Empty without steps.
- */
 export function stepsSummary(heading: string, steps: readonly TimedStep[]): JobLogSummaryLine[] {
   if (steps.length === 0) return [];
   const rows = steps.map(step => ({

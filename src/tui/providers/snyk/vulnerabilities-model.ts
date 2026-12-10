@@ -12,23 +12,17 @@ import type { LegendItem } from "../shared/detail-legend";
 
 export type Section = {
   key: string;
-  /** Header text: `HIGH` or the short `artifact@version`. */
   label: string;
   severity?: SnykSeverity;
-  /** Dependency view only: package rows, listed from the unfiltered scan. */
   packages?: PackageRow[];
   entries: SnykVulnerabilityEntry[];
-  /** Unfiltered entry count, shown as `/M` while filtering. */
   original: number;
-  /** NEW or FIXED: what changed against an earlier scan. Its own tree with a muted heading. */
   change?: "new" | "fixed";
-  /** Muted text after the label: the scan NEW and FIXED compare with (`against parent 4c5d6e7`). */
   note?: string;
 };
 export type PackageRow = {
   key: string;
   name: string;
-  /** The group's own dependency; shown as muted `self`. */
   self: boolean;
   entries: SnykVulnerabilityEntry[];
   original: number;
@@ -36,9 +30,7 @@ export type PackageRow = {
 export type DetailField = "title" | "package" | "via" | "manifest" | "paths" | "exploit" | "fix";
 export type DetailLine = {
   text: string;
-  /** Shown instead of `text` while the cursor is on the row (e.g. full Maven coordinates). */
   full?: string;
-  /** Right-aligned muted text (e.g. `11.0.24 → 11.0.25`). */
   suffix?: string;
   tone: "plain" | "muted" | "exploit" | SnykFixKind;
   wrap?: boolean;
@@ -55,14 +47,12 @@ export type FlatItem =
   | { kind: "finding"; entry: SnykVulnerabilityEntry }
   | { kind: "field"; owner: string; line: DetailLine };
 
-/** Pinned below the tab when the scan has findings. */
 export const VULNERABILITY_LEGEND: LegendItem[] = [
   [[["●", theme => toneColor(theme, "upgrade")]], "upgrade"],
   [[["●", theme => toneColor(theme, "override")]], "override"],
   [[["●", theme => toneColor(theme, "no fix")]], "no fix"],
   [[["!", theme => toneColor(theme, "exploit")]], "mature exploit"],
 ];
-/** Row tail: " " + 4-char score + " " + exploit marker + " " + fix dot (colored like CI status). */
 export const ROW_TAIL_WIDTH = 9;
 
 export function toneColor(theme: Theme, tone: DetailLine["tone"]): string {
@@ -72,8 +62,6 @@ export function toneColor(theme: Theme, tone: DetailLine["tone"]): string {
   return tone === "exploit" ? theme.error : theme.foregroundMuted;
 }
 
-/** `group:artifact@version` → `artifact@version`; npm names have no group and stay as they are. */
-/** A Snyk vulnerability's public page; license and custom issues have none. */
 export function snykVulnerabilityUrl(id: string): string | null {
   return /^SNYK-[A-Z0-9][A-Z0-9-]*$/i.test(id) ? `https://security.snyk.io/vuln/${id}` : null;
 }

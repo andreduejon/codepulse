@@ -10,10 +10,8 @@ import { batchCommand, isBatch } from "./launch";
 import { collect, killTree, OUTPUT_GRACE_MS, runVersionCommand } from "./version-command";
 
 const TIMEOUT_MS = 10_000;
-/** The longest reason a failed command's message gives: its first line, cut. */
 const REASON_MAX = 120;
 
-/** What a command gave: its token, or why none. */
 export type CommandToken = { token: string } | { failure: string };
 
 /**
@@ -86,7 +84,6 @@ export async function runTokenCommand(
   }
   const stdout = collect(proc.stdout as ReadableStream<Uint8Array>);
   const stderr = collect(proc.stderr as ReadableStream<Uint8Array>);
-  /** It and all it started: done once they are, so nothing it ran outlives the answer (and holds the home folder). */
   const stop = async () => {
     stdout.cancel();
     stderr.cancel();
@@ -119,10 +116,6 @@ export async function runTokenCommand(
   return token ? { token } : { failure: "it printed nothing" };
 }
 
-/**
- * Whether a token command's program is on this machine: found on PATH, with the version its `--version` names when it
- * names one (`gh 2.63.0`). A program without `--version` (`oc`) is found all the same.
- */
 export async function checkTokenProgram(program: string): Promise<ToolCheck> {
   const path = Bun.which(program);
   if (!path) return { found: false, version: null };
@@ -131,23 +124,16 @@ export async function checkTokenProgram(program: string): Promise<ToolCheck> {
   return { found: true, version: version ? `${program} ${version}` : program };
 }
 
-/** Whether a token command's program is on PATH, without running it: the guided setup's. */
 export async function locateTokenProgram(program: string): Promise<ToolCheck> {
   return { found: Bun.which(program) !== null, version: null };
 }
 
-/**
- * The app's tokens: a variable read each time, a command's token kept until refused, and a command that gave none
- * giving none again until an explicit Reload (`retry`): a password manager asks once, not at every refresh.
- */
 export function tokenStore(
   run: (command: string) => Promise<CommandToken> = command => runTokenCommand(command),
   env: () => Record<string, string | undefined> = () => process.env,
   checkProgram: (program: string) => Promise<ToolCheck> = checkTokenProgram,
 ): TokenPort {
-  /** Each command's answer as it comes, so providers asking at once run it once, and later ones get it without a run. */
   const answers = new Map<string, Promise<string | null>>();
-  /** The commands that have answered, with why each gave no token (null: it gave one). */
   const answered = new Map<string, string | null>();
   const listeners = new Set<() => void>();
   const changed = () => {
@@ -207,5 +193,4 @@ export function tokenStore(
   };
 }
 
-/** The terminal app's one store: every provider's adapters read their tokens from it. */
 export const terminalTokens: TokenPort = tokenStore();

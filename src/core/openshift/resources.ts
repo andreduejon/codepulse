@@ -1,4 +1,3 @@
-/** OpenShift resources read from the cluster's objects: their status, commit and images, the commit map and the graph's badges. */
 import type { GraphBadge, GraphStatusCounts, NamespaceMarker } from "../provider-model";
 import {
   OPENSHIFT_WATCH_KINDS,
@@ -75,7 +74,6 @@ function annotationBag(value: unknown): AnyObj {
   return obj(parsed?.annotations) ?? obj(obj(parsed?.metadata)?.annotations) ?? {};
 }
 
-/** Label first, then metadata / tag / nested image annotations. */
 export function commitShaFromItem(item: unknown, key: string): string | undefined {
   return (
     labelValue(item, key) ??
@@ -118,7 +116,6 @@ export function imageTokens(ref: string | undefined): string[] {
   return [...out];
 }
 
-/** Replicas a Deployment or DeploymentConfig asks for: 1 when unset, 0 for a DeploymentConfig in test mode. */
 function desiredReplicas(spec: Record<string, unknown>): number {
   return spec.test === true ? 0 : typeof spec.replicas === "number" ? spec.replicas : 1;
 }
@@ -178,7 +175,6 @@ const FATAL_WAITING_REASONS = new Set([
   "RunContainerError",
 ]);
 
-/** A container that makes its Pod fail: waiting on a fatal reason, or ended with a non-zero exit code. */
 function isFatalContainer(container: unknown): boolean {
   const state = obj(obj(container)?.state) ?? {};
   const waitingReason = str(obj(state.waiting)?.reason);
@@ -211,10 +207,8 @@ function podStatus(pod: unknown): OpenShiftStatus {
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-/** One thing a resource's status says is wrong: `waiting  CrashLoopBackOff  back-off 5m0s restarting…`. */
 export type { OpenShiftStatusRow } from "./types";
 
-/** Workload conditions in the state that says something is wrong; the healthy ones are left out. */
 const PROBLEM_CONDITIONS: Record<string, string> = {
   Available: "False",
   Progressing: "False",
@@ -229,10 +223,6 @@ function endedText(terminated: AnyObj): string {
   return `${str(terminated.reason) ?? "Error"}${code}`;
 }
 
-/**
- * Why a resource is unhealthy, from its status, which outlives its events (3 hours): what a Pod's containers wait on
- * or how they ended, its conditions that are False, a workload's failing conditions, a Build's failure.
- */
 export function openShiftStatusRows(kind: OpenShiftResourceKind, object: unknown): OpenShiftStatusRow[] {
   const status = obj(obj(object)?.status);
   if (!status) return [];
@@ -286,7 +276,6 @@ export function openShiftStatusRows(kind: OpenShiftResourceKind, object: unknown
   return [];
 }
 
-/** A Build's status from its object's phase. */
 export function buildStatus(build: unknown): OpenShiftStatus {
   const phase = str(obj(build)?.status && obj(obj(build)?.status)?.phase);
   switch (phase) {
@@ -401,7 +390,6 @@ export function extractWorkload(
   };
 }
 
-/** A Pod: its own commit label or annotation (under `annotationKey`) first, else its image or workload matches it. */
 export function extractPod(namespace: string, item: unknown, annotationKey?: string): OpenShiftResource {
   const statuses = arr(obj(obj(item)?.status)?.containerStatuses);
   const imageRefs = statuses.flatMap(s => [...imageTokens(str(obj(s)?.image)), ...imageTokens(str(obj(s)?.imageID))]);
@@ -416,7 +404,6 @@ export function extractPod(namespace: string, item: unknown, annotationKey?: str
   };
 }
 
-/** A failing resource's status rows, kept without its object. */
 function failingRows(status: OpenShiftStatus, kind: OpenShiftResourceKind, item: unknown): Partial<OpenShiftResource> {
   if (status !== "fail") return {};
   const rows = openShiftStatusRows(kind, item);
@@ -614,11 +601,6 @@ function worstStatus(counts: GraphStatusCounts): GraphBadge["badge"] {
 
 const MARKER_RANK: Record<NamespaceMarker["state"], number> = { live: 0, rolling: 1, fail: 2 };
 
-/**
- * The namespaces each commit runs in now, from the listed Deployments and DeploymentConfigs (every one in the
- * namespace, not only the fetch window): ready is `live`, a rollout in progress `rolling`, a failing one `fail`.
- * One marker per namespace and commit, the most telling state winning; in the configured namespace order.
- */
 export function buildOpenShiftNamespaceMarkers(
   resources: readonly OpenShiftResource[],
   namespaces: readonly string[],
@@ -651,25 +633,14 @@ export function buildOpenShiftNamespaceMarkers(
   );
 }
 
-/**
- * A commit's badges: the status counts of what the cluster lists now, and how many resources only the cache has;
- * the warnings the cluster still reports, and how many only the cache has (`isCachedWarning`; by default none).
- */
-/** OpenShift's own counts on a graph badge (`GraphBadge.counts`), each only above zero. */
 export interface OpenShiftBadgeCounts {
-  /** Its resources only the cache has: the cluster no longer lists them (Resources, muted). */
   cached?: number;
-  /** What its failing resources' status says is wrong (Events, red). */
   failures?: number;
-  /** The warnings the cluster still reports (Events, the warning color). */
   warnings?: number;
-  /** The Normal events the cluster lists now (Events, green). */
   normal?: number;
-  /** Its events shown from the cache: a warning OpenShift deleted, or one about a resource that is gone (Events, muted). */
   cachedEvents?: number;
 }
 
-/** A badge's OpenShift counts. */
 export const openShiftBadgeCounts = (badge: GraphBadge | undefined): OpenShiftBadgeCounts => badge?.counts ?? {};
 
 function badgeCounts(counts: Required<OpenShiftBadgeCounts>): Pick<GraphBadge, "counts"> {
@@ -680,7 +651,6 @@ function badgeCounts(counts: Required<OpenShiftBadgeCounts>): Pick<GraphBadge, "
 export function buildOpenShiftGraphBadges(
   data: Map<string, OpenShiftCommitData>,
   isCachedWarning: (sha: string, warning: OpenShiftWarning) => boolean = () => false,
-  /** A Normal event or a failure: cached only when what it is about is gone. */
   isAboutGoneResource: (sha: string, event: OpenShiftWarning) => boolean = () => false,
 ): Map<string, GraphBadge> {
   const badges = new Map<string, GraphBadge>();
@@ -728,7 +698,6 @@ export function buildOpenShiftGraphBadges(
   return badges;
 }
 
-/** A namespace's list path for a kind of resource. */
 export function buildPath(encoded: string, kind: OpenShiftInventoryKind): string {
   switch (kind) {
     case "Build":

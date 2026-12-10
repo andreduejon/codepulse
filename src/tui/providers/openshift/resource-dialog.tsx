@@ -23,18 +23,10 @@ interface OpenShiftResourceDialogProps {
   loadLog?: (resource: OpenShiftResource, force?: boolean) => Promise<string>;
   followLog?: (resource: OpenShiftResource, signal: AbortSignal, onText: (text: string) => void) => Promise<void>;
   loadObject?: (resource: OpenShiftResource, force?: boolean) => Promise<unknown>;
-  /** Web console URL from the settings; `o` opens the resource there when it is set. */
   consoleUrl?: string;
-  /** The events about the resource, for the events view (`c`). */
   loadEvents?: (resource: OpenShiftResource) => Promise<OpenShiftEvent[]>;
-  /** The view it opens on (the Events tab opens the events); the log, or the object without one, by default. */
   initialView?: "events";
-  /**
-   * The resource is gone (its commit no longer has it): only its events, kept by the cluster for a while and by the
-   * cache; no log, object or console page.
-   */
   eventsOnly?: boolean;
-  /** The warnings codepulse kept about the resource: the events view adds the ones the cluster no longer has. */
   savedWarnings?: () => readonly OpenShiftWarning[];
 }
 
@@ -48,7 +40,6 @@ function resourceHasLog(resource: OpenShiftResource): boolean {
 }
 
 export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourceDialogProps>) {
-  /** The browser and the environment, through the app's system port. */
   const system = useSystem();
   const [viewMode, setViewMode] = createSignal<ViewMode>(
     untrack(() =>
@@ -67,7 +58,6 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
   const [followNonce, setFollowNonce] = createSignal(0);
   const [followEnded, setFollowEnded] = createSignal(false);
   const [objectText, setObjectText] = createSignal<string | null>(null);
-  /** The loaded object itself: the events view reads what its status says is wrong. */
   const [objectValue, setObjectValue] = createSignal<unknown>(null);
   const [objectError, setObjectError] = createSignal<string | null>(null);
   const [objectLoading, setObjectLoading] = createSignal(false);
@@ -75,17 +65,14 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
   const [eventsError, setEventsError] = createSignal<string | null>(null);
   const [eventsLoading, setEventsLoading] = createSignal(false);
   const canLog = () => !props.eventsOnly && resourceHasLog(props.resource) && !!props.loadLog;
-  /** Its object: what the events view's status comes from, and the JSON view. */
   const canObject = () => !props.eventsOnly && !!props.loadObject;
   const canEvents = () => !!props.loadEvents && OPENSHIFT_EVENT_KINDS.has(props.resource.kind);
-  /** The views `c` cycles through, in order: log, object, events. */
   const viewModes = createMemo((): ViewMode[] => [
     ...(canLog() ? (["log"] as const) : []),
     ...(canObject() || !canEvents() ? (["json"] as const) : []),
     ...(canEvents() ? (["events"] as const) : []),
   ]);
 
-  /** Set when the dialog closes: a read that answers after that shows nothing (its screen may be gone). */
   let closed = false;
   onCleanup(() => {
     closed = true;
@@ -191,18 +178,12 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
   });
 
   const statusLines = createMemo(() => formatOpenShiftStatus(props.resource.kind, objectValue()));
-  /**
-   * The kept warnings the cluster's events no longer have: once the events loaded, so none shows twice; or, when they
-   * failed, every kept one, without saying the cluster no longer has them.
-   */
   const cachedLines = createMemo(() =>
     events() === null && !eventsError()
       ? []
       : formatCachedWarnings(props.savedWarnings?.() ?? [], eventsError() ? null : (events() ?? [])),
   );
-  /** The view has more than the live events: with them failed or gone, a muted line says so instead of replacing it. */
   const hasMoreThanEvents = () => statusLines().length > 0 || cachedLines().length > 0;
-  /** What the status says is wrong, then the events, then the cached warnings. */
   const eventLines = createMemo((): OpenShiftEventLine[] => {
     const list = formatOpenShiftEvents(events() ?? []);
     const status = statusLines();
@@ -219,17 +200,12 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
       ...cachedLines(),
     ];
   });
-  /** The warnings the events view shows: the cluster's, and the kept ones it no longer lists. */
   const warningCount = () => {
     const live = events() ?? [];
     const listed = new Set(live.flatMap(event => (event.id ? [event.id] : [])));
     const kept = (props.savedWarnings?.() ?? []).filter(warning => !listed.has(warning.id)).length;
     return live.filter(event => event.type === "Warning").length + kept;
   };
-  /**
-   * Events: what the status says is wrong in red (why the resource is ✗), warning events in the warning color, the
-   * headers muted. Kubernetes has no error events: red comes only from the status. Log and object lines are plain.
-   */
   const lines = createMemo((): LogViewerLine[] => {
     const mode = viewMode();
     if (mode === "events")
@@ -241,7 +217,6 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
     const text = mode === "log" ? stripTerminalControls(logText() ?? "") : (objectText() ?? "");
     return text.split("\n").map((line, index) => ({ text: line, lineNo: index + 1 }));
   });
-  /** Loading, failed or empty: shown instead of numbered lines, the same way as the CI log dialog. */
   const viewState = (): LogViewState | null => {
     if (viewMode() === "log") {
       if (logLoading()) return { kind: "loading", text: BUSY.fetchingLog };
@@ -265,7 +240,6 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
     return null;
   };
 
-  /** `r` refreshes what is on screen: the object in JSON view, the log (restarting a follow) in log view. */
   const canRefresh = () => (viewMode() === "json" ? canObject() : viewMode() === "events" ? canEvents() : canLog());
   const refresh = () => {
     if (viewMode() === "events") {

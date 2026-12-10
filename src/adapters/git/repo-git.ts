@@ -10,7 +10,6 @@ function spawnGit(repoPath: string, args: string[]) {
   });
 }
 
-/** Read a stream as text, stopping (and calling `onLimit`) once it exceeds `maxBytes`. */
 async function readCapped(
   stream: ReadableStream<Uint8Array>,
   maxBytes: number | undefined,
@@ -32,13 +31,10 @@ async function readCapped(
 
 /** A Git command still running after this says so in the debug log. */
 const GIT_SLOW_MS = 10_000;
-/** A local Git command stops after this; one that can take long (`GIT_LONG_COMMANDS`) after `GIT_LONG_TIMEOUT_MS`. */
 const GIT_TIMEOUT_MS = 60_000;
 const GIT_LONG_TIMEOUT_MS = 300_000;
-/** Over the network (`fetch`, `ls-remote`), or through the whole history of a big repository (`log`, `rev-list`). */
 const GIT_LONG_COMMANDS = new Set(["fetch", "ls-remote", "log", "rev-list", "blame"]);
 
-/** The time limit for these arguments: Git's command is the first after its own `-c name=value` options. */
 export function gitTimeLimitMs(args: readonly string[]): number {
   let index = 0;
   while (args[index] === "-c" || args[index] === "-C") index += 2;
@@ -172,17 +168,12 @@ export async function runGit(
 /** How long a stopped Git's helper has after SIGTERM before it gets SIGKILL. */
 const HELPER_KILL_GRACE_MS = 2_000;
 
-/** A signal to a process that may be gone already. */
 function signalProcess(pid: number, signal: NodeJS.Signals): void {
   try {
     process.kill(pid, signal);
   } catch {}
 }
 
-/**
- * The processes `pid` started, and theirs, parents before their children. Asked only when a running Git is stopped,
- * without waiting on the app; without `pgrep` (a minimal container) none, and only Git itself stops.
- */
 async function descendantsOf(pid: number): Promise<number[]> {
   let children: number[] = [];
   try {

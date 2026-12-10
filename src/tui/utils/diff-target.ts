@@ -11,7 +11,6 @@ export function buildDiffTarget(
   filePath: string,
   source: DiffSource,
   files: FileChange[],
-  /** A `range`'s base. */
   base?: string,
 ): DiffTarget {
   const fileList = files.map(f => f.path);

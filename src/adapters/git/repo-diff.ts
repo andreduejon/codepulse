@@ -10,7 +10,6 @@ import type { BlameLine, DiffSource, FileContent, FileDiff } from "../../core/gi
 import { runGit } from "./repo-git";
 import { NO_REVISION } from "./repo-status";
 
-/** Read at most MAX_FILE_BYTES of a working-tree file; null when it does not exist. */
 async function readWorktreeFile(repoPath: string, filePath: string): Promise<FileContent | null> {
   const file = Bun.file(join(repoPath, filePath));
   if (!(await file.exists())) return null;
@@ -20,10 +19,8 @@ async function readWorktreeFile(repoPath: string, filePath: string): Promise<Fil
   return textToFileContent(filePath, new TextDecoder().decode(view), cut);
 }
 
-/** A file's exact path for a diff: Git reads `--` arguments as patterns (`:(top)x`, `*`) without this. */
 const literal = (path: string) => `:(literal)${path}`;
 
-/** Git's word for a path a commit hasn't, as `show` and `blame` say it. */
 const MISSING_PATH = /exists on disk, but not in|does not exist|no such path/i;
 
 /**
@@ -136,11 +133,6 @@ async function getUntrackedFileDiff(repoPath: string, filePath: string): Promise
   }
 }
 
-/**
- * Fetch full-file content for a diff target.
- * Uses the target/right side of the diff when possible; deleted commit files
- * fall back to the first parent so the removed file can still be inspected.
- */
 export async function getFileContent(
   repoPath: string,
   commitHash: string,

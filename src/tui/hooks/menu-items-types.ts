@@ -5,11 +5,6 @@ export type MenuTab = "repository" | "branch" | "providers";
 export type SettingItem =
   | { kind: "header"; label: string; tone?: "accent" | "muted"; get?: () => string }
   | { kind: "info"; label: string; get: () => string; valid?: () => boolean; explanation?: string }
-  /**
-   * A tool codepulse or a provider needs: its name, its version, `not on PATH` or `doesn't run`, ✓ or ✗; `checking…` until known. Its
-   * tooltip says who needs it for which files (`neededFor`), or when missing, what happens without it (`missing`);
-   * Enter checks it again (`recheck`).
-   */
   | {
       kind: "requirement";
       label: string;
@@ -29,7 +24,6 @@ export type SettingItem =
   | {
       kind: "toggle";
       label: string;
-      /** What it does, in a tooltip under the mouse: the guided setup's banner says the same. */
       explanation?: string;
       hotkey?: string;
       get: () => boolean;
@@ -67,21 +61,17 @@ export type SettingItem =
       placeholder?: string;
       get: () => string;
       set: (v: string) => void;
-      /** ✓ or ✗ after the value; null: no mark yet (a command that hasn't run). */
       valid?: () => boolean | null;
       showValidity?: boolean;
       isDraftValid?: (v: string) => boolean;
       keepEditingOnSave?: boolean;
       staySelectedOnSave?: boolean;
       fullWidth?: boolean;
-      /** Cut at the end, keeping the start (a command's program), instead of keeping the end (an address's path). */
       keepStart?: boolean;
     };
 
-/** Usable width for copyable text: dialog=70 - 2(paddingX=1) - 8(paddingX=4) = 60 */
 export const COPYABLE_VISIBLE_WIDTH = 60;
 
-/** Whether the cursor stops on a row: what it can change, open, copy, run or check again (not a header or a fact). */
 export const isSelectable = (item: SettingItem): boolean =>
   (item.kind === "toggle" && !item.disabled?.()) ||
   item.kind === "cycle" ||

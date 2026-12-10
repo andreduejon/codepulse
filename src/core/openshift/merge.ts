@@ -1,4 +1,3 @@
-/** OpenShift builds as the cache keeps them, and converting between them and resources. */
 import { arr, nullStr, num, oneOf, opt, shape, str } from "../schema";
 import { buildStatus } from "./resources";
 import type { OpenShiftResource, OpenShiftStatus } from "./types";
@@ -21,7 +20,6 @@ export interface OpenShiftCachedBuild {
 export interface OpenShiftCacheEntry {
   sha: string;
   builds: OpenShiftCachedBuild[];
-  /** The Kubernetes warnings about the commit's resources: kept with its builds, evicted with them. */
   warnings?: OpenShiftWarning[];
 }
 

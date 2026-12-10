@@ -1,23 +1,12 @@
-/**
- * The app's state as a port: what it holds (the repository, the graph and its cursor, highlights, the details, the
- * providers' status and badges) and how it changes. The terminal app keeps it in Solid signals (context/state.ts);
- * another front end can keep it in any store with the same shape. The rules that don't depend on where the state is
- * kept (which highlight wins, which commits a search matches, how far the cursor may move) are functions here.
- */
-
 import type { Branch, Commit, CommitDetail, GraphRow, TagInfo, UncommittedDetail } from "./git/types";
 import type { GraphBadge, ProviderRegistry, ProviderView } from "./provider-model";
 import type { ProviderStatus } from "./provider-status";
 import { matchCommit, type ParsedSearch } from "./search";
 
-/** A value the app reads, reactive where the app is: a Solid signal in the terminal app. */
 export type Accessor<T> = () => T;
 
-/** A detail tab: Git's own, or a provider's (its id, or a tab it adds). */
 export type DetailTab = "files" | "info" | "stashes" | "staged" | "unstaged" | "untracked" | (string & {});
-/** Git's Info tab: a commit's subject, body, author, refs. */
 export const INFO_TAB = "info";
-/** Git's Stashes tab: the stashes made on a commit. */
 export const STASHES_TAB = "stashes";
 
 export type HighlightMode = "ancestry" | "path" | "search" | null;
@@ -51,10 +40,8 @@ export interface FilterState {
   highlightMode: Accessor<HighlightMode>;
 }
 
-/** The views with details of their own: the graph's (Git and the provider views) and the Dashboard's. */
 export type DetailOwner = "graph" | "dashboard";
 
-/** One view's details: what the shown view's `state.detail…` read, for a view named. */
 export interface DetailSlotState {
   detailFocused: Accessor<boolean>;
   detailCursorIndex: Accessor<number>;
@@ -71,7 +58,6 @@ export interface DetailSlotActions {
 }
 
 export interface DetailState {
-  /** One view's details by name; the others here are the shown view's. */
   detailFor: (owner: DetailOwner) => DetailSlotState;
   detailFocused: Accessor<boolean>;
   detailCursorIndex: Accessor<number>;
@@ -79,7 +65,6 @@ export interface DetailState {
   detailCursorAction: Accessor<string | null>;
   detailActiveTab: Accessor<DetailTab>;
   uncommittedDetail: Accessor<UncommittedDetail | null>;
-  /** Counts the refreshes that read a dirty working tree: the selected uncommitted row reloads its files on each. */
   workingTreeReads: Accessor<number>;
 }
 
@@ -98,7 +83,6 @@ export interface SettingsState {
   autoFetchInterval: Accessor<number>;
   lastFetchTime: Accessor<Date | null>;
   fetching: Accessor<boolean>;
-  /** `fetching` is loading more local history (scrolling), not a remote fetch. */
   fetchingHistory: Accessor<boolean>;
   hasMore: Accessor<boolean>;
   historyError: Accessor<boolean>;
@@ -106,9 +90,7 @@ export interface SettingsState {
 
 export interface ProviderAppState {
   activeProviderView: Accessor<ProviderView>;
-  /** The shown view's badges. */
   graphBadges: Accessor<Map<string, GraphBadge>>;
-  /** One provider's badges, whichever view is shown (the dashboard shows none of its own). */
   graphBadgesFor: (view: ProviderView) => ReadonlyMap<string, GraphBadge>;
   providerStatus: Accessor<ProviderStatus>;
   providerStatusFor: (view: ProviderView) => ProviderStatus;
@@ -145,7 +127,6 @@ export interface FilterActions {
 }
 
 export interface DetailActions {
-  /** One view's details by name, also while another view shows; the others here change the shown view's. */
   detailFor: (owner: DetailOwner) => DetailSlotActions;
   setDetailFocused: (focused: boolean) => void;
   setDetailCursorIndex: (index: number) => void;
@@ -167,7 +148,6 @@ export interface SettingsActions {
   setTerminalFocused: (focused: boolean) => void;
   setAutoFetchInterval: (ms: number) => void;
   setLastFetchTime: (time: Date | null) => void;
-  /** `history` marks loading more local history rather than a remote fetch; both block each other. */
   setFetching: (fetching: boolean, history?: boolean) => void;
   setHasMore: (hasMore: boolean) => void;
   setHistoryError: (failed: boolean) => void;
@@ -179,7 +159,6 @@ export interface ProviderActions {
   setProviderStatus: (view: ProviderView, status: ProviderStatus) => void;
   setProviderLastSuccessfulRefresh: (view: ProviderView, time: Date) => void;
   clearProviderState: () => void;
-  /** tab: the next view; shift+tab (`-1`): the one before. */
   cycleProviderView: (direction?: 1 | -1) => void;
 }
 
@@ -187,7 +166,6 @@ export type AppActions = RepoActions & NavActions & FilterActions & DetailAction
 
 // ── Rules ─────────────────────────────────────────────────────────────────────
 
-/** One highlight at a time: ancestry, then path, then search. */
 export function highlightModeOf(ancestry: unknown, pathMatches: unknown, searchQuery: string): HighlightMode {
   if (ancestry) return "ancestry";
   if (pathMatches) return "path";
@@ -195,21 +173,18 @@ export function highlightModeOf(ancestry: unknown, pathMatches: unknown, searchQ
   return null;
 }
 
-/** The rows' commits a search matches. */
 export function searchMatches(rows: readonly GraphRow[], search: ParsedSearch): Set<string> {
   const matches = new Set<string>();
   for (const row of rows) if (matchCommit(row.commit, search)) matches.add(row.commit.hash);
   return matches;
 }
 
-/** Whether two sets hold the same values. */
 export function sameSet<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
   if (a.size !== b.size) return false;
   for (const value of a) if (!b.has(value)) return false;
   return true;
 }
 
-/** A cursor moved by `delta` within `count` items: it stops at the first and the last. */
 export function clampCursor(cursor: number, delta: number, count: number): number {
   return Math.max(0, Math.min(count - 1, cursor + delta));
 }

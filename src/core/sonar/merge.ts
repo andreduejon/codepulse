@@ -1,4 +1,3 @@
-/** Sonar analyses as the cache keeps them, per commit, and how new ones merge in. */
 import { arr, bool, isRecord, nullNum, nullStr, num, oneOf, opt, shape, str } from "../schema";
 import {
   SONAR_SEVERITIES,
@@ -15,7 +14,6 @@ import { sonarTime } from "./values";
  */
 export const SONAR_CACHE_VERSION = 4;
 
-/** Versions read as they are: 3 lacks only each analysis's `build`, filled in when its branch is listed again. */
 const READABLE_VERSIONS = new Set([3, SONAR_CACHE_VERSION]);
 
 export interface SonarCacheEntry {
@@ -55,7 +53,6 @@ const isSonarIssue = shape({
   url: str,
 });
 
-/** An analysis's open issues as the cache keeps them, apart from its commit's entry. */
 export const isSonarIssues = shape<SonarIssues>({
   total: num,
   counts: opt(v => isRecord(v) && Object.entries(v).every(([k, count]) => isSeverity(k) && num(count))),
@@ -84,7 +81,6 @@ export const isSonarCacheEntry = shape<SonarCacheEntry>({
   analyses: arr(isSonarAnalysis),
 });
 
-/** The analyses of both, one of each key (the incoming one wins), newest first. */
 export function mergeSonarAnalyses(
   existing: readonly SonarAnalysis[],
   incoming: readonly SonarAnalysis[],

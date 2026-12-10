@@ -1,15 +1,9 @@
-/** The rendered graph's characters cut to the columns the viewport shows, and the marks at its edges. */
 import type { GraphRow } from "../../core/git/types";
 import { COMPACT_THRESHOLD_WIDTH, MEDIUM_THRESHOLD_WIDTH } from "../constants";
 import type { GraphChar, RenderOptions } from "./render";
 
-/** The most graph columns (lanes) the graph shows, in the wide layout; commits on lanes beyond are still laid out. */
 export const MAX_GRAPH_COLUMNS = 12;
 
-/**
- * How many lanes the graph shows in a terminal this wide: 6 in the narrow layout, 9 in the medium one, 12 in the wide
- * one. A graph with more scrolls sideways to the cursor's lane; one with fewer takes only its own width.
- */
 export function graphLaneLimit(terminalWidth: number): number {
   if (terminalWidth < MEDIUM_THRESHOLD_WIDTH) return 6;
   if (terminalWidth < COMPACT_THRESHOLD_WIDTH) return 9;
@@ -96,13 +90,11 @@ export function sliceGraphToViewport(
   return result;
 }
 
-/** The marks at the graph's two edges while it scrolls sideways (empty when it does not). */
 export interface EdgeMarks {
   left: GraphChar[];
   right: GraphChar[];
 }
 
-/** The character at a position of a full-width row (entries may hold one or two characters). */
 function charAt(chars: GraphChar[], position: number): GraphChar | null {
   let pos = 0;
   for (const gc of chars) {

@@ -1,9 +1,3 @@
-/**
- * Whether a tool Snyk needs is on this machine and runs, and its version: its CLI, and what the repository's projects
- * need (Java with Maven or Gradle, Bun, Go, pnpm or npm). A committed wrapper (`mvnw`, `gradlew`) counts when it covers
- * every project that needs it, as Snyk runs it then. Each check runs the tool's version command once, where no
- * project's settings apply (`runVersionCommand`).
- */
 import { existsSync } from "node:fs";
 import { posix, win32 } from "node:path";
 import type { ToolCheck } from "../../core/requirements";
@@ -16,14 +10,12 @@ export interface SnykToolDependencies {
   env: Record<string, string | undefined>;
   exists?: (path: string) => boolean;
   platform?: NodeJS.Platform;
-  /** False: found where it is looked for, its version command not run (the guided setup's lookup). */
   runs?: boolean;
 }
 
 const NOT_FOUND: ToolCheck = { found: false, version: null };
 const BROKEN: ToolCheck = { found: false, version: null, broken: true };
 
-/** Runs the version command: found when it ends well, with the version it prints (or the tool's name alone). */
 async function versionOf(tool: SnykTool, command: string[], deps: SnykToolDependencies): Promise<ToolCheck> {
   if (deps.runs === false) return { found: true, version: null };
   try {
@@ -36,7 +28,6 @@ async function versionOf(tool: SnykTool, command: string[], deps: SnykToolDepend
   }
 }
 
-/** Checks one tool for the repository whose tracked paths are `files`. */
 export async function checkSnykTool(
   tool: SnykTool,
   files: readonly string[],

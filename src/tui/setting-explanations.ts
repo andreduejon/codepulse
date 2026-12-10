@@ -1,7 +1,3 @@
-/**
- * What each repository setting does, at most two short lines: the guided setup's banner and the Menu's tooltip show the
- * same text, so the two can't say different things.
- */
 export const SETTING_EXPLANATIONS = {
   origin: "The remote this repository fetches from. It comes from Git and can't be changed here.",
   path: "The repository's folder. If you move the folder, its settings stay behind.",
@@ -20,6 +16,5 @@ export const SETTING_EXPLANATIONS = {
   dashboardWindow: "How far back the Dashboard goes.",
 } as const;
 
-/** A provider's Enabled, first on its step of the guided setup: what it brings (`shows`: its workflow runs, its builds). */
 export const providerExplanation = (name: string, shows: string): string =>
   `Shows ${name} ${shows} next to each commit, in the ${name} view and commit details.`;

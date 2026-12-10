@@ -1,4 +1,3 @@
-/** Rows every provider's Menu section can use. */
 import {
   cycleAutoRefreshSeconds,
   cycleProviderCacheLimit,
@@ -14,7 +13,6 @@ import {
 import { splitCommand, TOKEN_FROM, type TokenFrom, type TokenPort, type TokenSettings } from "../../../core/token";
 import type { SettingItem } from "../../hooks/menu-items-types";
 
-/** Header, Enabled toggle, and Last refresh/scan info row shared by every provider section. */
 export function providerHeaderItems(opts: {
   title: string;
   enabled: boolean;
@@ -29,7 +27,6 @@ export function providerHeaderItems(opts: {
   ];
 }
 
-/** Cache count, Fetch size, and Auto refresh rows shared by every polling provider. */
 export function pollingDataItems(
   cfg: { cacheLimit: ProviderCacheLimit; fetchDepth: ProviderLimit; autoRefreshSeconds: ProviderAutoRefreshSeconds },
   save: (
@@ -65,7 +62,6 @@ export function pollingDataItems(
   ];
 }
 
-/** Add-row editable + removable copyable list rows (jobs, namespaces, branches, projects). */
 export function listFieldItems(opts: {
   addLabel: string;
   placeholder: string;
@@ -100,13 +96,8 @@ export function listFieldItems(opts: {
   ];
 }
 
-/**
- * What the Menu asks of the app's tokens: whether one is set up, why a command gave none, whether it has run (no mark
- * until it has), and to run it once entered.
- */
 export type TokenChecks = Pick<TokenPort, "isSet" | "failure"> &
   Partial<Pick<TokenPort, "ran">> & { check?: (settings: TokenSettings) => void };
-/** No token anywhere: what a section built without the app's tokens (a test) shows. */
 export const NO_TOKENS: TokenChecks = { isSet: () => false, failure: () => null };
 
 const isValidEnvVarName = (value: string): boolean => /^[A-Za-z_][A-Za-z0-9_]*$/.test(value);
@@ -134,14 +125,8 @@ export function tokenVariableItem(opts: {
   };
 }
 
-/**
- * A provider's token rows: Token from (a variable, or a command where a company allows no personal tokens), then the
- * variable's name (Token variable) or the command (Command). Each keeps its value when the other is chosen. A command runs once
- * entered: its row has no mark until it has run, then ✓ or ✗ as it gave a token.
- */
 export function tokenItems(opts: {
   settings: TokenSettings;
-  /** The provider's variable when none is entered: `GITHUB_TOKEN`. */
   fallback: string;
   save: (changes: Partial<TokenSettings>) => void;
   tokens: TokenChecks;
@@ -189,10 +174,6 @@ export function tokenItems(opts: {
   ];
 }
 
-/**
- * Cache count, Fetch size and Auto refresh in a provider's guided setup step, last: what it keeps and fetches, and how
- * often. `what` is what it fetches for a commit (builds, analyses).
- */
 export const dataSetup = (name: string, what: string) =>
   ({
     header: "Data",
@@ -204,14 +185,11 @@ export const dataSetup = (name: string, what: string) =>
     },
   }) as const;
 
-/** The Command row's explanation, with a command that prints this provider's token (`gh auth token`), or a password
- * manager's without one. The example comes first, so the banner keeps it on one line. */
 export const commandExplanation = (example?: string) =>
   example
     ? `A command that prints the token, as ${example} does. The token is never saved.`
     : "A command that prints the token, a password manager's for example. The token is never saved.";
 
-/** The token rows in a provider's guided setup step: under this header, explained, offered what others use. */
 export const TOKEN_SETUP = {
   header: "Sign in",
   rows: ["Token from", "Token variable", "Command"],

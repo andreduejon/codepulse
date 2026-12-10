@@ -6,13 +6,8 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
-/** Finds a command on PATH, as `Bun.which` does. */
 export type Which = (name: string) => string | null;
 
-/**
- * Where npm and Yarn put a tool's package beside its shim: the package's own folder (a global npm install, Node's own
- * npm), corepack's (pnpm), and for the Snyk CLI Yarn's global folders.
- */
 function packageFiles(binDirectory: string, name: string): string[] {
   const own = join(binDirectory, "node_modules", name, "package.json");
   if (name === "snyk")
@@ -24,10 +19,6 @@ function packageFiles(binDirectory: string, name: string): string[] {
   return [own, join(binDirectory, "node_modules", "corepack", "package.json")];
 }
 
-/**
- * A Node tool's `.cmd` shim as its Node and the script the package's `bin` names, from the first package beside it
- * that has it; null when none does.
- */
 export async function nodeShimEntry(shim: string, name: string, which: Which): Promise<string[] | null> {
   for (const packagePath of packageFiles(dirname(shim), name)) {
     let metadata: { bin?: string | Record<string, string> };

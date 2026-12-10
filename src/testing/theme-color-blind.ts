@@ -19,14 +19,10 @@ import type { Theme } from "../tui/context/theme";
 import { COLOR_BLINDNESS, type ColorBlindness, deltaE2000, fromOklch, simulate, toOklch } from "./color-metrics";
 import { paletteProblems } from "./theme-palette";
 
-/** Apart in normal vision, as the themes' test asks. */
 const DISTINCT = 10;
-/** Apart with colour blindness, where the colour alone says what it means. */
 const MEANING = 10;
-/** Apart with colour blindness, where a name or a place says it too. */
 const NAMED = 5;
 
-/** Where a colour is in a theme: a key, or a lane. */
 type Slot = keyof Theme | number;
 
 /** Colours that must look different, and how far apart. */
@@ -34,7 +30,6 @@ interface Group {
   name: string;
   colors: { name: string; slot: Slot }[];
   min: number;
-  /** How far a fix may turn a colour's hue, in degrees: a warning stays yellow, a failure red. */
   hue: number;
   /** Only neighbours must differ (the graph's lanes: each and the next two), not every pair. */
   neighbours?: number;
@@ -107,7 +102,6 @@ const GROUPS = (theme: Theme): Group[] => [
 
 const read = (theme: Theme, slot: Slot): string =>
   typeof slot === "number" ? (theme.graphColors[slot] as string) : (theme[slot] as string);
-/** Where a colour only reuses one of its theme's: a provider's badge and the graph's lanes. */
 const ON_THEIR_OWN = new Set<string>([
   "dashboardBg",
   "githubActionsBg",
@@ -116,10 +110,6 @@ const ON_THEIR_OWN = new Set<string>([
   "snykBg",
   "sonarBg",
 ]);
-/**
- * The theme with one colour changed. A colour with several jobs (a critical severity is the failed status, the Git
- * badge the accent) changes in each, so they stay one. A badge or a lane only reusing it changes alone.
- */
 const withColor = (theme: Theme, slot: Slot, color: string): Theme => {
   if (typeof slot === "number")
     return { ...theme, graphColors: theme.graphColors.map((lane, i) => (i === slot ? color : lane)) };
@@ -149,16 +139,8 @@ function pairs(group: Group): [number, number][] {
   return all;
 }
 
-/**
- * How much of a limit each colour blindness needs: blue-weak sight (tritan) is rare, about one in ten thousand against
- * one man in twelve for red and green, so it needs half.
- */
 const SHARE: Record<ColorBlindness, number> = { protanopia: 1, deuteranopia: 1, tritanopia: 0.5 };
 
-/**
- * How far apart two colours are as each colour blindness sees them, against its share of the limit: `score` is the
- * worst of them as a whole limit's worth (10 for blue-weak sight's 5), `d` and `kind` say whose and by how much.
- */
 function blindGap(a: string, b: string): { score: number; d: number; kind: ColorBlindness } {
   let worst = { score: Number.POSITIVE_INFINITY, d: 0, kind: "protanopia" as ColorBlindness };
   for (const kind of COLOR_BLINDNESS) {
@@ -168,7 +150,6 @@ function blindGap(a: string, b: string): { score: number; d: number; kind: Color
   return worst;
 }
 
-/** A pair of a group too close with colour blindness. */
 interface Finding {
   group: Group;
   i: number;
@@ -194,7 +175,6 @@ function findings(theme: Theme): Finding[] {
   );
 }
 
-/** Colours near `color`, nearest first: its lightness moved, its chroma changed, its hue turned at most `hue`. */
 function near(color: string, hue: number): { color: string; cost: number }[] {
   const [L, C, h] = toOklch(color);
   const found: { color: string; cost: number }[] = [];
@@ -207,21 +187,15 @@ function near(color: string, hue: number): { color: string; cost: number }[] {
   return found.sort((a, b) => a.cost - b.cost);
 }
 
-/** Apart enough, in normal vision and with colour blindness, for `group`. */
 const apart = (group: Group, a: string, b: string) => deltaE2000(a, b) >= DISTINCT && blindGap(a, b).score >= group.min;
 
 const findingKey = (f: Finding) => `${f.group.name}:${f.i}:${f.j}`;
-/** The theme as changed still passes the themes' test and fails no pair that passed before. */
 function keeps(before: Theme, after: Theme): boolean {
   if (paletteProblems(after).length > 0) return false;
   const failing = new Set(findings(before).map(findingKey));
   return findings(after).every(f => failing.has(findingKey(f)));
 }
 
-/**
- * New colours for some of `group`'s colours at once (red, orange and yellow apart only when all three move a little):
- * the least change in all that keeps every pair of the group apart and the theme as `keeps` asks.
- */
 function jointFix(theme: Theme, group: Group, members: readonly number[]): { at: number; color: string }[] | null {
   const slotOf = (at: number) => (group.colors[at] as Group["colors"][0]).slot;
   const differ = new Set(pairs(group).map(([i, j]) => `${Math.min(i, j)}:${Math.max(i, j)}`));
@@ -259,10 +233,6 @@ function jointFix(theme: Theme, group: Group, members: readonly number[]): { at:
   return found && members.map((at, i) => ({ at, color: found.picks[i] as string }));
 }
 
-/**
- * A colour for `group`'s `at`: the nearest to what it is that keeps it apart from the rest of its group, in normal
- * vision and with colour blindness, and the theme as `keeps` asks.
- */
 function nearestFix(theme: Theme, group: Group, at: number): { color: string; cost: number } | null {
   const slot = (group.colors[at] as Group["colors"][0]).slot;
   const others = pairs(group)
@@ -277,7 +247,6 @@ function nearestFix(theme: Theme, group: Group, at: number): { color: string; co
   return null;
 }
 
-/** The colour of a failing pair to change: the one whose fix changes it least. */
 function fixFor(theme: Theme, finding: Finding): { at: number; color: string } | null {
   let best: { at: number; color: string; cost: number } | null = null;
   for (const at of [finding.i, finding.j]) {
@@ -287,10 +256,8 @@ function fixFor(theme: Theme, finding: Finding): { at: number; color: string } |
   return best && { at: best.at, color: best.color };
 }
 
-/** How many pairs are too close with colour blindness: what a search for a theme's colours checks, without fixes. */
 export const colorBlindFailures = (theme: Theme): number => findings(theme).length;
 
-/** A pair too close with colour blindness, in words: the group, the pair, how far apart, for whom, and a fix. */
 export function colorBlindProblems(theme: Theme): string[] {
   const all = findings(theme);
   return all.map(finding => {
@@ -306,10 +273,6 @@ export function colorBlindProblems(theme: Theme): string[] {
   });
 }
 
-/**
- * The theme with each failing pair fixed in turn, each fix checked against what the earlier ones changed: what
- * `scripts/theme-colors.ts` suggests for a theme. The pairs it could not fix stay as they are.
- */
 export function fixColorBlind(theme: Theme): { theme: Theme; changes: { slot: Slot; from: string; to: string }[] } {
   let fixed = theme;
   const changes: { slot: Slot; from: string; to: string }[] = [];

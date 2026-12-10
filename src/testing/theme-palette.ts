@@ -23,7 +23,6 @@ const DISTINCT = 10;
 /** The hovered row's background must show against the page's. */
 const ROW = 1.1;
 
-/** What a theme fails, each in words: what is drawn, the pair, and by how much. */
 export function paletteProblems(theme: Theme): string[] {
   const problems: string[] = [];
   const ratio = (what: string, fg: string, bg: string, min: number) => {

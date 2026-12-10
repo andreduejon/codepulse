@@ -10,7 +10,6 @@ const RETRYABLE = new Set(["EBUSY", "EPERM", "ENOTEMPTY", "EMFILE"]);
 const RETRY_DELAY_MS = 100;
 
 export interface RemoveFolderOptions {
-  /** Runs before every attempt: closes what may hold a file in the folder. */
   release?: () => void;
   /** How long Windows gets to let go of the folder. */
   timeoutMs?: number;

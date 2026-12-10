@@ -1,22 +1,3 @@
-/**
- * usePathFilter — manages path-filter state for the commit graph.
- *
- * Watches graphRows changes and re-queries matching hashes when a path filter
- * is active (handles lazy-loading / auto-refresh). Exposes `handlePathExecute`
- * for applying a new path filter from the command bar.
- *
- * Mutual exclusion with search and ancestry is handled here for path execution,
- * and the caller's `clearSearchDebounce` / `setSearchInputValue` callbacks are
- * called to keep those modes in sync.
- *
- * @param repoPath         Absolute path to the git repository.
- * @param state            App state (reactive reads).
- * @param actions          App actions.
- * @param clearAnchor      Callback to deactivate ancestry mode (from useAncestry).
- * @param setSearchInputValue Setter for the live search input value.
- * @param clearSearchDebounce Callback to cancel the pending search debounce timer.
- */
-
 import { type Accessor, createEffect, untrack } from "solid-js";
 import { createPathFilter } from "../../core/git/path-filter";
 import type { GitPort } from "../../core/git/port";
@@ -26,7 +7,6 @@ type AppState = ReturnType<typeof createAppState>["state"];
 type AppActions = ReturnType<typeof createAppState>["actions"];
 
 interface UsePathFilterOptions {
-  /** Git, through the app's port. */
   git: GitPort;
   repoPath: Accessor<string>;
   state: AppState;
@@ -62,10 +42,6 @@ export function usePathFilter({
     untrack(() => void pathFilter.refresh());
   });
 
-  /**
-   * Apply a path filter from the command bar PATH_INPUT mode. Empty clears it; a path sets it and dims the commits
-   * that don't touch it. Search and ancestry end (one highlight mode at a time).
-   */
   const handlePathExecute = (pathValue: string) =>
     pathFilter.apply(pathValue, () => {
       actions.setSearchQuery("");

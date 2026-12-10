@@ -11,7 +11,6 @@ import { batchCommand, isBatch, NODE_TOOLS, nodeToolCommand } from "./launch";
 import { removeFolder } from "./remove-folder";
 
 const TIMEOUT_MS = 10_000;
-/** How long its output may go on after it ended (a child still holding the pipes): then what was read is the answer. */
 export const OUTPUT_GRACE_MS = 1_000;
 
 export interface VersionResult {
@@ -21,14 +20,12 @@ export interface VersionResult {
 }
 
 export interface VersionCommandOptions {
-  /** Where its folder is made: codepulse's cache unless given. */
   root?: string;
   platform?: NodeJS.Platform;
   env?: Record<string, string | undefined>;
   which?: (name: string) => string | null;
 }
 
-/** A pipe read as it comes: what was read so far stays readable when the reading is given up. */
 export function collect(stream: ReadableStream<Uint8Array> | null | undefined) {
   let text = "";
   const reader = stream?.getReader();

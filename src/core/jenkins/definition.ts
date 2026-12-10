@@ -1,4 +1,3 @@
-/** Jenkins as core knows it: its names and its settings. */
 import type { ProviderDefinition } from "../provider-set";
 import {
   DEFAULT_PROVIDER_CACHE_LIMIT,
@@ -24,7 +23,6 @@ export interface JenkinsSettings extends SettingsSection {
   tokenEnvVar: string;
   tokenFrom?: TokenFrom;
   tokenCommand?: string;
-  /** @deprecated Prefer fetchDepth. Still read as its fallback. */
   graphBuildLimit?: ProviderLimit;
   fetchDepth: ProviderLimit;
   cacheLimit: ProviderCacheLimit;

@@ -1,4 +1,3 @@
-/** The custom themes file beside the settings file: read as text, for the app to parse (context/custom-themes.ts). */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { addDebugEvent } from "../../core/debug-events";

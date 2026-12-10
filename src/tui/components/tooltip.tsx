@@ -9,13 +9,8 @@ import { cellWidth, truncateCells } from "../utils/terminal-text";
 import { noteParts, plainNote } from "../utils/ui-name";
 import { wrapWords } from "../utils/wrap-words";
 
-/** With a delay: back on something within this long after a tooltip closed (the next badge in a row), it opens at once. */
 const REOPEN_MS = 300;
 
-/**
- * Tooltips that hand over to each other (the app's one host has one of each kind): whether one is open, and when the
- * last closed. Moving on from one, whatever its kind, opens the next at once.
- */
 export interface TooltipClock {
   open: number;
   closedAt: number;
@@ -23,7 +18,6 @@ export interface TooltipClock {
 
 export const newTooltipClock = (): TooltipClock => ({ open: 0, closedAt: Number.NEGATIVE_INFINITY });
 
-/** Where a tooltip points: the screen cell and width of what it explains. */
 export interface TooltipAnchor {
   x: number;
   y: number;
@@ -32,37 +26,20 @@ export interface TooltipAnchor {
   end?: number;
 }
 
-/** The anchor of the renderable under the mouse: its place on the screen. */
 export const anchorOf = (renderable: Renderable): TooltipAnchor => ({
   x: renderable.screenX,
   y: renderable.screenY,
   width: renderable.width,
 });
 
-/**
- * The lines a tooltip's content may take at this anchor: the room below it or above it, whichever is larger, inside the
- * frame, less its notes (`notes`: what a click opens). At least one: a tooltip always says something.
- */
 export const tooltipRows = (anchor: TooltipAnchor, screenHeight: number, notes = 0): number =>
   Math.max(1, Math.max(screenHeight - anchor.y - 1, anchor.y) - 2 - notes);
 
-/**
- * What a click opens, as a tooltip's last lines: set apart by an empty line from what else it says, alone without
- * (a badge shown whole has only that to say).
- */
 export const hintNotes = (hint: string | undefined, alone = false): string[] =>
   hint ? (alone ? [hint] : ["", hint]) : [];
 
-/** What a cut tooltip says it left out, muted under what it shows. */
 export const moreNote = (count: number, unit = ""): string => `and ${count} more${unit ? ` ${unit}` : ""}`;
 
-/**
- * A small framed box under what it explains, drawn on the root (a Portal), so no row or scroll box around the anchor
- * cuts it off. It starts in the anchor's column, moves left to stay on the screen, and opens above the anchor when
- * there is no room below. Its content is the caller's, `width` × `height` cells, with a column of padding on each side.
- * The tooltip settings decide whether it opens, and when: once the mouse has rested on the anchor their delay, so one
- * passing over opens nothing, and at once again when one closed just before. Turned off, an open one closes.
- */
 export function Tooltip(
   props: Readonly<{
     anchor: TooltipAnchor | null;
@@ -70,11 +47,8 @@ export function Tooltip(
     height: number;
     /** Shared with the tooltips it hands over to; its own otherwise. */
     clock?: TooltipClock;
-    /** Muted lines under the content, each its own: what it left out (`and 4 more`), what a click opens. */
     notes?: readonly string[];
-    /** The screen resized while it is open: what it pointed at has moved, so its owner closes it. */
     onResize?: () => void;
-    /** Opens above its anchor where that has room: what is below matters more (the setup's Summary under its band). */
     above?: boolean;
     children: JSX.Element;
   }>,
@@ -159,12 +133,6 @@ export function Tooltip(
   );
 }
 
-/**
- * A tooltip of plain text, whole: wrapped at spaces into lines at most `room` columns wide (60 by default), or what the
- * screen holds inside the frame and its padding. More lines than the screen holds at its anchor: those that fit, then
- * `and N more lines`. `hint` says, muted below, what a click opens.
- */
-/** A part of a tooltip's text in a colour of its own (a stale scan's age, in the warning colour, as on its row). */
 export interface MarkedPart {
   part: string;
   color: (theme: Theme) => string;
@@ -174,7 +142,6 @@ export function TextTooltip(
   props: Readonly<{
     anchor: TooltipAnchor | null;
     text: string;
-    /** Drawn in its colour on the line that holds it whole. */
     marked?: MarkedPart;
     room?: number;
     hint?: string;
@@ -229,16 +196,11 @@ export function TextTooltip(
   );
 }
 
-/**
- * The open tooltip's framed box on the root, placed by its anchor and the screen: below it, or above when there is no
- * room. A dropdown's list opens in one too.
- */
 export function TooltipBox(
   props: Readonly<{
     anchor: TooltipAnchor;
     width: number;
     height: number;
-    /** The first row it may not reach below its anchor (past a card's edge): longer, it opens above when that has room. */
     bottom?: number;
     onResize?: () => void;
     children: JSX.Element;

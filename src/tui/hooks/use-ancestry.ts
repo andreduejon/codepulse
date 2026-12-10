@@ -24,17 +24,6 @@ export function useAncestry(state: AppState, actions: AppActions) {
   // in the same reactive flush without being consumed (see AGENTS.md rule 3).
   let ancestryAnchorHash: string | null = null;
 
-  /**
-   * Compute the first-parent chain passing through anchorHash in both directions.
-   *
-   * - Backward: follow parentHashes[0] from anchorHash up through ancestors.
-   * - Forward: follow the reverse first-parent map (find rows whose first parent
-   *   is already in the set) down through descendants.
-   *
-   * Result: the mainline "backbone" that passes through the selected commit —
-   * its first-parent past and its first-parent future. Merge branches and
-   * off-mainline commits are excluded (and therefore dimmed).
-   */
   const buildFirstParentChain = (anchorHash: string): Set<string> => {
     const rows = state.graphRows();
 
@@ -113,19 +102,16 @@ export function useAncestry(state: AppState, actions: AppActions) {
     }
   });
 
-  /** Activate ancestry mode for the given commit hash. */
   const setAnchor = (hash: string) => {
     ancestryAnchorHash = hash;
     actions.setAncestrySet(buildFirstParentChain(hash));
   };
 
-  /** Mouse selection outside the active chain starts a new backbone. */
   const reanchorIfOutsideChain = (hash: string) => {
     const chain = state.ancestrySet();
     if (chain !== null && !chain.has(hash)) setAnchor(hash);
   };
 
-  /** Deactivate ancestry mode. */
   const clearAnchor = () => {
     ancestryAnchorHash = null;
     actions.setAncestrySet(null);

@@ -1,8 +1,3 @@
-/**
- * The fetch lifecycle (core/fetch-lifecycle.ts) in a Solid component: effects tell it what changed — suspension, the
- * provider's identity, the view, the graph, the refresh period — and it reads the app state through accessors. The
- * lifecycle itself has no Solid in it.
- */
 import { type Accessor, createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { FetchLifecycle, type LifecycleProvider } from "../../../core/fetch-lifecycle";
 import type { AppState } from "../../context/state";
@@ -18,7 +13,6 @@ export function useProviderFetchLifecycle(
 ) {
   const { state } = opts;
   const suspended = () => opts.suspended?.() ?? false;
-  /** Bumped when the provider's data starts over: the effects below run again for the new data. */
   const [identityVersion, setIdentityVersion] = createSignal(0);
   const [activeFetches, setActiveFetches] = createSignal(0);
 
@@ -86,7 +80,6 @@ export function useProviderFetchLifecycle(
     fetchRefresh: lifecycle.fetchRefresh,
     runRequest: lifecycle.runRequest,
     trackFetch: lifecycle.trackFetch,
-    /** True while a graph fetch, refresh or tracked reload runs. */
     isFetching: () => activeFetches() > 0,
   };
 }

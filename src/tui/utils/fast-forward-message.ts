@@ -18,10 +18,6 @@ function why(skip: FastForwardSkip): string {
   }
 }
 
-/**
- * What the banner says after a fast-forward. `explicit` (ctrl+f, `:pull`) always reports; after `f` or Auto fetch
- * with Auto fast-forward, the moved graph says enough, so only the branches that stayed behind are reported.
- */
 export function fastForwardMessage(result: FastForwardResult, explicit: boolean): UIMessage | null {
   const { moved, skipped } = result;
   if (skipped.length > 0) {

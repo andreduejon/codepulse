@@ -1,9 +1,3 @@
-/**
- * The working tree as a commit, for a Snyk scan of what is not committed yet. Nothing of the user's changes: Git adds
- * every file as it is now (changed, staged and new ones; not the ignored) to a copy of the index, writes that as a
- * tree, and makes a commit of it on top of HEAD. The user's index, files, branch and stash stay as they were. The
- * commit has no ref, so Git's garbage collection takes it, with its objects, once it is old.
- */
 import { existsSync } from "node:fs";
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,9 +5,7 @@ import { join, resolve } from "node:path";
 import { isDependencyFile } from "../../core/snyk/dependency-files";
 
 export interface WorkingTreeSnapshot {
-  /** The snapshot commit: the working tree's files, HEAD its parent. */
   commit: string;
-  /** HEAD when it was taken; null in a repository without a commit yet. */
   head: string | null;
 }
 
@@ -38,7 +30,6 @@ const spawnRun: Run = async (command, options) => {
   return { stdout, stderr, exitCode };
 };
 
-/** The name the snapshot commit is made under: the user's own may not be set, and it is no one's commit. */
 const IDENTITY = {
   GIT_AUTHOR_NAME: "codepulse",
   GIT_AUTHOR_EMAIL: "codepulse@localhost",
@@ -77,11 +68,6 @@ export async function snapshotWorkingTree(
   }
 }
 
-/**
- * What a working tree scan is of: HEAD and the contents of every dependency file that differs from it (changed,
- * staged, new or deleted). The same while only other files change; another when a manifest's contents change (also a
- * version for a version, with the same line counts), when one is added, or when HEAD moves.
- */
 /** Paths per `git hash-object`: well under Windows' 32,767-character command line. */
 const HASH_BATCH = 100;
 

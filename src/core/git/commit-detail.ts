@@ -1,24 +1,13 @@
-/**
- * The selected commit's details (its files, or the working tree's for the Uncommitted row), without any UI framework:
- * read once the cursor rests, a newer selection cancels an older read, and nothing from another repository is shown.
- * The Solid hook (hooks/use-detail-loader.ts) tells it the selection and keeps the detail tabs.
- */
 import { BANNER, bannerOrFallback } from "../banner";
 import type { GitPort } from "./port";
 import type { Commit, CommitDetail, UncommittedDetail } from "./types";
 import { isUncommittedHash } from "./types";
 
-/**
- * Selections closer together than this are the cursor moving (a held key): only the last one's details are read, once
- * it rests that long, so moving fast through the graph starts no Git. A selection after a rest reads at once: one key
- * press shows its details in a frame or two instead of 150 ms later.
- */
 export const DETAIL_DEBOUNCE_MS = 150;
 
 export interface CommitDetailPorts {
   git: GitPort;
   repoPath: () => string;
-  /** The selected commit now: a working-tree read for a commit no longer selected is dropped. */
   selectedHash: () => string | undefined;
   actions: {
     setCommitDetail: (detail: CommitDetail | null) => void;
@@ -26,7 +15,6 @@ export interface CommitDetailPorts {
     setDetailLoading: (loading: boolean) => void;
     setError: (error: string | null) => void;
   };
-  /** Timers and the time: the global ones unless a test brings its own. */
   setTimeout?: (fn: () => void, ms: number) => unknown;
   clearTimeout?: (timer: unknown) => void;
   now?: () => number;
@@ -39,7 +27,6 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
     ports.clearTimeout ?? ((timer: unknown) => globalThis.clearTimeout(timer as ReturnType<typeof setTimeout>));
   const now = ports.now ?? (() => performance.now());
   let timer: unknown = null;
-  /** When the last selection came: the next one within `DETAIL_DEBOUNCE_MS` is the cursor still moving. */
   let lastSelect = Number.NEGATIVE_INFINITY;
   let controller: AbortController | null = null;
   let workingTreeController: AbortController | null = null;
@@ -82,7 +69,6 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
   }
 
   return {
-    /** Another commit is selected (or none): the shown details go, and its own are read: at once, or once it rests. */
     select(commit: Commit | null): void {
       cancel();
       actions.setCommitDetail(null);
@@ -105,10 +91,6 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
       if (moving) timer = later(start, DETAIL_DEBOUNCE_MS);
       else start();
     },
-    /**
-     * A refresh read a dirty working tree: the selected Uncommitted row shows its files again, quietly. A failed read
-     * keeps the files shown; the next refresh tries again.
-     */
     reloadWorkingTree(commit: Commit): void {
       if (!isUncommittedHash(commit.hash)) return;
       const path = repoPath();
@@ -124,7 +106,6 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
         })
         .catch(() => {});
     },
-    /** The owner is gone: nothing is read or shown any more. */
     dispose(): void {
       cancel();
       workingTreeController?.abort();

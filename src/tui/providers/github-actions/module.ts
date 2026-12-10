@@ -1,5 +1,3 @@
-/** GitHub Actions as a provider module. */
-
 import { githubProvider } from "../../../core/github/definition";
 import { githubEvents, githubPullEventKind, githubPullEvents } from "../../../core/github/events";
 import { GITHUB_ID, GITHUB_PULLS_TAB } from "../../../core/github/id";

@@ -40,11 +40,6 @@ export async function runLimited<T>(
   await Promise.all(workers);
 }
 
-/**
- * A request with a timeout. The timeout and the caller's cancel cover the body too, not only the headers: a server can
- * send its headers and then stall. While the body arrives the timeout counts silence, so a large log that keeps coming
- * is read whole.
- */
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},

@@ -1,11 +1,3 @@
-/**
- * handleDetailKeys — processes key events when the detail panel is focused.
- *
- * Handles tab navigation (←/→), cursor movement (↑/↓/j/k/g/G),
- * enter activation, and page scrolling within the detail panel.
- *
- * Returns true when the key was consumed.
- */
 import type { KeyEvent, ScrollBoxRenderable } from "@opentui/core";
 import { batch } from "solid-js";
 import type { DialogId } from "../app/ui-state";
@@ -22,23 +14,12 @@ export interface DetailKeyOptions {
   dialog: () => DialogId;
   getDetailScrollboxRef: () => ScrollBoxRenderable | undefined;
   detailNavRef: DetailNavRef;
-  /** CI data getter — used to keep getAvailableTabs in sync with the detail panel. */
   getCommitData?: (sha: string) => unknown;
-  /** A provider tab's label for a commit: null hides a tab only some commits have (GitHub's Pull requests). */
   tabLabel?: (tab: string, sha: string) => string | null | undefined;
-  /** Returns true while the initial CI fetch is in-flight. */
   getProviderLoading?: () => boolean;
-  /**
-   * The tabs ←/→ move between, when they are not the selected commit's in the graph (the dashboard: the selected
-   * event's provider tabs).
-   */
   tabs?: () => DetailTab[];
 }
 
-/**
- * Handle a key event while the detail panel is focused (or the detail dialog is open).
- * Returns true if the event was consumed (caller should stop processing).
- */
 export function handleDetailKey(e: KeyEvent, opts: DetailKeyOptions): boolean {
   const { state, actions, dialog, getDetailScrollboxRef, detailNavRef, getCommitData, getProviderLoading } = opts;
 
@@ -74,10 +55,6 @@ export function handleDetailKey(e: KeyEvent, opts: DetailKeyOptions): boolean {
     });
   };
 
-  /**
-   * The cursored item is taller than the viewport (a long commit body) and part of it is still hidden in `direction`:
-   * scroll the viewport through it instead of moving the cursor past it. Returns true when it scrolled.
-   */
   const scrollWithinTallItem = (direction: -1 | 1, rows: number): boolean => {
     const box = getDetailScrollboxRef();
     const el = detailNavRef.itemRefs[state.detailCursorIndex()];

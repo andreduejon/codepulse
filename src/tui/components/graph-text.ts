@@ -1,4 +1,3 @@
-/** The graph's characters as the terminal draws them: colored, the commit's block bold. */
 import type { TextChunk } from "@opentui/core";
 import { RGBA, StyledText, TextAttributes } from "@opentui/core";
 import type { GraphChar } from "../graph/render";

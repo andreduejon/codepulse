@@ -1,8 +1,3 @@
-/**
- * Which files decide a repository's dependencies: the manifests and lockfiles of the ecosystems Snyk's
- * `--all-projects` scans. A working tree scan is of these as they were (adapters/snyk/working-tree.ts fingerprints
- * them); when one of them changes, it is old.
- */
 const NAMES = new Set([
   "package.json",
   "package-lock.json",
@@ -46,7 +41,6 @@ const NAMES = new Set([
   // Snyk's own policy: what it ignores changes what a scan reports.
   ".snyk",
 ]);
-/** Names that vary: `requirements-dev.txt`, `Service.csproj`, Gradle's version catalogs (`libs.versions.toml`). */
 const PATTERNS = [/^requirements[\w.-]*\.txt$/, /\.(cs|fs|vb)proj$/, /\.versions\.toml$/];
 
 export function isDependencyFile(path: string): boolean {

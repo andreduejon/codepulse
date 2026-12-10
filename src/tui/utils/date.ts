@@ -3,7 +3,6 @@ import { type ClockTier, clockNow } from "./clock";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/** Absolute graph date, including future dates: same-year time or different-year year. */
 export function formatGraphDate(dateStr: string): string {
   if (!dateStr) return "";
   const date = new Date(dateStr);
@@ -16,7 +15,6 @@ export function formatGraphDate(dateStr: string): string {
   return `${day}. ${month} ${hours}:${mins}`;
 }
 
-/** A date in full: in a tooltip and the details, as the graph's columns read it with its year, `11. Sep 2026 13:26` (24-hour clock). */
 export function formatDateTime(dateStr: string | number): string {
   if (!dateStr) return "";
   const date = new Date(dateStr);
@@ -39,7 +37,6 @@ const DATE_CACHE_MAX = 1000;
 // Recent dates (< 7 days) produce relative text ("5m ago") that needs periodic refresh
 const DATE_CACHE_RECENT_TTL = 60_000;
 
-/** Evict the oldest half of entries when the cache is full. */
 function evictDateCache(): void {
   const evictCount = Math.floor(dateFormatCache.size / 2);
   let removed = 0;
@@ -50,18 +47,6 @@ function evictDateCache(): void {
   }
 }
 
-/**
- * Format a date string as a human-friendly relative or absolute date.
- *
- * Recent dates: "just now", "5m ago", "3h ago", "Yesterday", "4d ago"
- * Older dates (same year): "15. Jun 10:30"
- * Older dates (different year): "15. Jun 2023"
- *
- * Future dates (clock skew, a future-dated commit) show as absolute dates instead of "just now".
- *
- * Results are cached; stable (absolute) dates are cached until the year changes, since the absolute format
- * depends on the current year; recent dates are refreshed every 60 seconds.
- */
 export function formatRelativeDate(dateStr: string): string {
   if (!dateStr) return "";
 
@@ -115,10 +100,6 @@ export function formatRelativeDate(dateStr: string): string {
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-/**
- * A day as the dashboard's divider names it, day first as every date on screen: `Today · Mon, 2 Mar`,
- * `Yesterday · Sun, 1 Mar`, else `Wed, 11 Feb`, with the year when it is another one.
- */
 export function formatDayLabel(time: number, now: number = clockNow("day")): string {
   const date = new Date(time);
   const today = new Date(now);
@@ -130,7 +111,6 @@ export function formatDayLabel(time: number, now: number = clockNow("day")): str
   return label;
 }
 
-/** The local clock time, `09:05`. */
 export function formatClock(time: number): string {
   const date = new Date(time);
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;

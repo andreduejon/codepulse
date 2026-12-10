@@ -1,4 +1,3 @@
-/** Sonar's marks, explained below its detail tabs and beside its events on the Dashboard. */
 import { SONAR_SEVERITIES, type SonarRating } from "../../../core/sonar/types";
 import { statusIcon } from "../../utils/status-icon";
 import type { LegendItem } from "../shared/detail-legend";
@@ -10,10 +9,6 @@ const mark = (category: "pass" | "fail" | "running" | "queued", word: string): L
   word,
 ];
 
-/**
- * The Quality tab's marks, every one whatever the commit shows, in the CI tabs' order: how a gate ended, a scan Sonar
- * analyses (running) or that waits in its queue (queued); then the ratings' letters in their colors.
- */
 export const SONAR_GATE_LEGEND: LegendItem[] = [
   mark("pass", "passed"),
   mark("running", "running"),
@@ -25,13 +20,11 @@ export const SONAR_GATE_LEGEND: LegendItem[] = [
   ],
 ];
 
-/** An issue's triangle in its severity's color, worst first: a blocker in Snyk's critical. */
 export const SONAR_ISSUES_LEGEND: LegendItem[] = SONAR_SEVERITIES.map(severity => [
   [["▲", theme => sonarSeverityColor(theme, severity)]],
   severity,
 ]);
 
-/** Its events on the Dashboard: how the gate ended, or a scan still to come, queued or running in Sonar. */
 export const SONAR_EVENTS_LEGEND: LegendItem[] = [
   mark("pass", "gate passed"),
   mark("running", "running"),

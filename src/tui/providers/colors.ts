@@ -9,7 +9,6 @@ export interface ProviderColors {
   fg: string;
 }
 
-/** A view's badge colors: the Dashboard's and Git's from the theme, a provider's from its module. */
 export function providerColors(
   theme: Theme,
   view: ProviderView,

@@ -1,5 +1,3 @@
-/** Help dialog and CLI keybind reference: the single source of truth. */
-
 export type HelpTab = "general" | "commands" | "providers";
 export type HelpCliSection = "keyboard" | "commands" | "providers";
 export type HelpRow =

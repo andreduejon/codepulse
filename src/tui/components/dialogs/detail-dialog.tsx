@@ -1,10 +1,3 @@
-/**
- * DetailDialog — wraps DetailPanel in a full-height overlay for compact mode.
- *
- * Shown when the terminal is too narrow for the normal two-column layout and
- * the user has focused the detail panel (e.g. via Enter or →).
- */
-
 import { useTerminalDimensions } from "@opentui/solid";
 import { Show } from "solid-js";
 import { useAppState } from "../../context/state";
@@ -18,9 +11,7 @@ export function DetailDialog(
   props: Readonly<
     DetailPanelProps & {
       onClose: () => void;
-      /** False while a dialog opened from it shows: it stays mounted underneath, hidden, and keeps its state. */
       visible?: boolean;
-      /** The banner over the graph is hidden behind this overlay, so its message (why a provider cannot work) shows here. */
       message?: UIMessage | null;
       onDismissMessage?: () => void;
     }

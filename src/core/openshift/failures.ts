@@ -1,29 +1,14 @@
-/**
- * A commit's failures: what the status of each of its failing resources says is wrong, as OpenShift reports it
- * (a container waiting on CrashLoopBackOff, one that ended with an error, a rollout past its deadline, a failed
- * Build). They are the red rows of the Events tab and the red count of the graph's Events column: `✗` comes from a
- * resource's own status, so its failures do too. A failed Build's pod (`<build>-build`, owned by the Build) says
- * which step failed. Not events: nothing keeps them once the resource is fine or gone.
- */
 import { openShiftStatusRows } from "./resources";
 import type { OpenShiftCommitData, OpenShiftResource, OpenShiftStatusRow } from "./types";
 import type { OpenShiftWarning } from "./warnings";
 
-/** One failure, in a warning's shape so the Events tab lists it the same way. */
 export interface OpenShiftFailure extends OpenShiftWarning {
-  /** Which part of the status says it: `waiting`, `last run`, `ended docker-build`, `Progressing False`. */
   status: string;
 }
 
-/**
- * A row that says something is wrong: a step that ended well (`Completed · exit 0`) is not one, nor a finished pod's
- * `Ready False` (`PodCompleted`).
- */
 export const isStatusProblem = (row: OpenShiftStatusRow) => !!row.reason && !/^(Pod)?Completed\b/.test(row.reason);
-/** A condition row (`Ready False`): for a Pod, only a symptom of what its containers say. */
 const isCondition = (row: OpenShiftStatusRow) => row.status.endsWith(" False");
 
-/** What a failing resource's status says is wrong. */
 function rowsOf(resource: OpenShiftResource): OpenShiftStatusRow[] {
   if (resource.status !== "fail") return [];
   const rows = (
@@ -52,7 +37,6 @@ function failuresOf(resource: OpenShiftResource): OpenShiftFailure[] {
   }));
 }
 
-/** The pod a Build ran in: owned by it, or labeled with its name. */
 export function buildPodOf(
   build: OpenShiftResource,
   pods: readonly OpenShiftResource[],
@@ -66,7 +50,6 @@ export function buildPodOf(
   );
 }
 
-/** Every failure of a commit's resources, and of its failed Builds' pods (from the live list: no commit holds them). */
 export function commitFailures(
   commit: OpenShiftCommitData,
   buildPods: readonly OpenShiftResource[] = [],

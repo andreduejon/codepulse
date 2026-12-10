@@ -1,6 +1,5 @@
 import type { SnykDependencyProjectResult, SnykScanResult } from "../../../core/snyk/types";
 
-/** Projects shown before the notice collapses the rest into `+N more`. */
 const NOTICE_MAX_ENTRIES = 5;
 
 export interface SnykNotice {
@@ -13,7 +12,6 @@ export interface SnykNotice {
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-/** Dependencies notice for projects without a graph: failed first, then skipped. */
 export function snykProjectNotice(projects: readonly SnykDependencyProjectResult[]): SnykNotice | null {
   const failed = projects.filter(project => project.status === "failed");
   const skipped = projects.filter(project => project.status === "skipped");
@@ -36,7 +34,6 @@ export function snykProjectNotice(projects: readonly SnykDependencyProjectResult
   };
 }
 
-/** Vulnerabilities notice for a partial scan: the projects Snyk could not test; findings cover the rest. */
 export function snykPartialScanNotice(
   scan: Pick<SnykScanResult, "partial" | "failedProjects" | "failedTargets" | "failureReasons">,
 ): SnykNotice | null {

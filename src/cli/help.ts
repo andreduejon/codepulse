@@ -1,7 +1,6 @@
 import { builtInProviders, modulesOf } from "../providers";
 import { HELP_TABS, helpRows } from "../tui/keybinds";
 
-/** Print the CLI usage text to stdout. */
 export function printHelp() {
   const KEY_COL = 38;
 

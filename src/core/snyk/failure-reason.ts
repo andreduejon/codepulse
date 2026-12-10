@@ -1,9 +1,7 @@
 import { redactDebugValue } from "../debug-events";
 
-/** Longest reason kept; Maven and Gradle failures can print whole build logs. */
 const MAX_REASON_LENGTH = 240;
 
-/** Snyk's own wording where a scan of a clean checkout needs a different fix than Snyk suggests. */
 const KNOWN_REASONS: readonly { pattern: RegExp; reason: string }[] = [
   {
     // Snyk suggests `npm install`, but scans run on a clean checkout: only a lockfile helps.
@@ -12,7 +10,6 @@ const KNOWN_REASONS: readonly { pattern: RegExp; reason: string }[] = [
   },
 ];
 
-/** Hints Snyk appends that don't apply to Codepulse's scans. */
 const NOISE = [/run with `?-d`? for debug output\.?/gi, /please run '[^']+' first\.?/gi];
 
 /**

@@ -12,7 +12,6 @@ export function windowsRoot(path: string): string {
   return /^[\\/]/.test(path) ? path[0] : "";
 }
 
-/** POSIX `normalize`: `.` segments and repeated slashes go, `..` takes its parent with it, a trailing slash stays. */
 export function posixNormalize(path: string): string {
   if (path === "") return ".";
   const absolute = path.startsWith("/");
@@ -33,7 +32,6 @@ export function posixNormalize(path: string): string {
   return trailing && !result.endsWith("/") ? `${result}/` : result;
 }
 
-/** POSIX `dirname`: the path without its last segment; `.` for a bare name, `/` for a file at the root. */
 export function posixDirname(path: string): string {
   if (path === "") return ".";
   let end = path.length;

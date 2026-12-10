@@ -1,7 +1,3 @@
-/**
- * The Git command line as the app's Git port. The calls go through the modules at call time, so a test's spy on one of
- * their functions sees them.
- */
 import type { GitPort } from "../../core/git/port";
 import * as repo from "./repo";
 import * as repoDashboard from "./repo-dashboard";

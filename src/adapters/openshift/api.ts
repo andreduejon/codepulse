@@ -44,9 +44,7 @@ export const MAX_LIST_ITEMS = 50_000;
 
 class OpenShiftListError extends Error {
   readonly items: unknown[];
-  /** The kind of the failure it wraps (an expired token), for failureOf. */
   readonly failure?: ProviderFailure;
-  /** The HTTP status that ended the list, when the server answered with one. */
   readonly status?: number;
 
   constructor(message: string, items: unknown[], failure?: ProviderFailure, status?: number) {
@@ -380,16 +378,10 @@ async function runRequests(ctx: NsCtx, requests: InventoryRequest[], acc: ListAc
   });
 }
 
-/**
- * Namespaces (by server, namespace and annotation key) whose full Build list held a build with the commit only in its
- * annotation: a label query misses those, so the list is read in full each time. Another namespace is read in full
- * once, then by label while labelled builds come back.
- */
 const annotatedBuildNamespaces = new Map<string, boolean>();
 
 const buildNamespaceKey = (ctx: NsCtx) => `${ctx.config.serverUrl}|${ctx.ns}|${ctx.key}`;
 
-/** Lists every Build in the namespace and keeps those the label query didn't bring. */
 async function fetchUnlabeledBuilds(ctx: NsCtx, acc: ListAcc): Promise<void> {
   const path = buildPath(ctx.encoded, "Build");
   const known = new Set(acc.resources.filter(r => r.kind === "Build" && r.namespace === ctx.ns).map(r => r.id));
@@ -558,7 +550,6 @@ function parseOpenShiftEvent(item: unknown): OpenShiftEvent {
   };
 }
 
-/** A warning event as kept: what it is about (the core API's involvedObject, events.k8s.io's regarding). */
 function parseOpenShiftWarning(item: unknown, namespace: string): OpenShiftWarning | null {
   const event = obj(item) ?? {};
   const about = obj(event.involvedObject) ?? obj(event.regarding);
@@ -582,11 +573,6 @@ function parseOpenShiftWarning(item: unknown, namespace: string): OpenShiftWarni
   };
 }
 
-/**
- * Every configured namespace's events: the warnings (type Warning: OpenShift says what went wrong, codepulse adds
- * nothing), kept with their commits, and the Normal ones, shown while listed. A namespace whose events the token may
- * not list is named, not a failure of the others.
- */
 export async function fetchOpenShiftWarnings(
   config: OpenShiftClusterConfig,
   token: string,
@@ -620,7 +606,6 @@ export async function fetchOpenShiftWarnings(
   return result;
 }
 
-/** The events about one resource (by kind and name in its namespace), newest first. */
 export async function fetchOpenShiftEvents(
   serverUrl: string,
   token: string,

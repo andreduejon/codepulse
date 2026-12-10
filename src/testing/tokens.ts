@@ -1,4 +1,3 @@
-/** A token port for tests: every provider's token is this one (or none), and a refusal or a Reload is only recorded. */
 import type { TokenPort, TokenSettings } from "../core/token";
 
 export function fixedTokens(

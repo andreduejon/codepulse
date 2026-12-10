@@ -2,13 +2,11 @@ import { readFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { type Pom, type PomSource, parsePom } from "../../core/snyk/maven-managed";
 
-/** Reads the repository's tracked POMs on demand, once each. */
 export class PomIndex implements PomSource {
   private readonly cache = new Map<string, Promise<Pom | null>>();
 
   constructor(
     private readonly worktreePath: string,
-    /** Tracked `pom.xml` paths, relative to the worktree; nothing else is read. */
     private readonly paths: readonly string[],
   ) {}
 
@@ -26,7 +24,6 @@ export class PomIndex implements PomSource {
     return pom;
   }
 
-  /** An in-repo POM by coordinates; the version only has to match when both sides name one. */
   async find(groupId: string, artifactId: string, version?: string): Promise<Pom | null> {
     for (const path of this.paths) {
       const pom = await this.read(path);

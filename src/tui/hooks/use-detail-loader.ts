@@ -7,34 +7,16 @@ import type { AppActions, AppState } from "../context/state";
 import { getAvailableTabs, getDefaultDetailTab } from "../utils/tab-utils";
 
 interface UseDetailLoaderOptions {
-  /** Git, through the app's port. */
   git: GitPort;
-  /** Absolute path to the git repository. */
   repoPath: Accessor<string>;
   /** Reactive app state — passed directly to avoid reading from context before the Provider renders. */
   state: AppState;
   /** App actions — passed directly to avoid reading from context before the Provider renders. */
   actions: AppActions;
-  /**
-   * Returns true when the current cursor change is a child/parent jump navigation.
-   * Read synchronously when the commit-change effect fires.
-   */
   getIsJumpNavigation: () => boolean;
-  /** Mutable navigation ref shared with the detail panel component. */
   detailNavRef: DetailNavRef;
-  /**
-   * CI data getter from the GitHub Actions provider.  When provided, used to
-   * determine whether the Actions tab has data for the current commit — mirroring
-   * how the Files tab is disabled when a commit has no changed files.
-   */
   getCommitData?: (sha: string) => unknown;
-  /** A provider tab's label for a commit: null hides a tab only some commits have (GitHub's Pull requests). */
   tabLabel?: (tab: string, sha: string) => string | null | undefined;
-  /**
-   * Returns true while the initial CI fetch is in-flight.  Passed to
-   * getAvailableTabs so the Actions tab is not switched away from prematurely
-   * before the first fetch completes.
-   */
   getProviderLoading?: () => boolean;
 }
 
@@ -69,7 +51,6 @@ export function useDetailLoader({
     selectedHash: () => state.selectedCommit()?.hash,
     actions,
   });
-  /** The graph's details: the Dashboard has its own, which the graph's commit leaves alone. */
   const graphDetail = state.detailFor("graph");
   const setGraphDetail = actions.detailFor("graph");
 

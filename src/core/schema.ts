@@ -1,4 +1,3 @@
-/** Minimal runtime guards for validating cached JSON snapshots in core/. */
 export type Guard = (value: unknown) => boolean;
 
 export const isRecord = (v: unknown): v is Record<string, unknown> =>

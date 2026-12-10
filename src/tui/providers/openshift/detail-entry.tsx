@@ -7,26 +7,17 @@ import { OpenShiftEventsTab } from "./events-tab";
 import { eventsTreeRows } from "./events-tree";
 import { eventsLegend, OPENSHIFT_LEGEND, OPENSHIFT_WARNING_LEGEND } from "./legend";
 
-/** What OpenShift hands the detail view. */
 export interface OpenShiftDetailSource extends ProviderDetailSource<OpenShiftCommitData> {
-  /** Read one commit again (`Reload commit`). */
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   isLoading?: (sha: string) => boolean;
-  /** How old the live list is (`live`, `2m ago`). */
   liveAge?: () => string;
-  /** Whether an expired token stopped the live list until a Reload. */
   isFrozen?: () => boolean;
-  /** Web console URL from the settings, for `o`. */
   consoleUrl?: () => string;
-  /** Whether only the cache has a warning: OpenShift deleted it. */
   warningIsCached?: (warning: OpenShiftWarning) => boolean;
-  /** Whether the commit still has what a warning is about. */
   warningIsPresent?: (sha: string, warning: OpenShiftWarning) => boolean;
-  /** Enter on a resource: its log, object and events; or, from the Events tab, its events. */
   onOpenResource?: (resource: OpenShiftResource, view?: "events", eventsOnly?: boolean) => void;
 }
 
-/** The live list is off: an expired token froze it. Reads the status, so a view redraws when it changes. */
 export const liveListFrozen = (source: OpenShiftDetailSource) =>
   source.status?.kind === "error" && (source.isFrozen?.() ?? false);
 
@@ -70,7 +61,6 @@ export const openshiftDetail = detailEntry<OpenShiftDetailSource>({
   },
 });
 
-/** The Events tab: the commit's warnings; Enter opens a warning's resource on its events. */
 export const openshiftEventsDetail = detailEntry<OpenShiftDetailSource>({
   Tab: props => (
     <OpenShiftEventsTab

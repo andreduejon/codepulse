@@ -1,4 +1,3 @@
-/** GitHub Actions's Dashboard events: what it stored for an app, as the Dashboard shows it. */
 import { type DashboardEvent, fact, runEvents, timeOf, VERBS } from "../dashboard/events";
 import { formatDuration } from "../duration";
 import { categorize } from "../status";
@@ -35,14 +34,8 @@ export function githubEvents(
   );
 }
 
-/** How a pull request event reads: `PR #123 opened`. */
 const PULL_VERBS = { opened: "opened", merged: "merged", closed: "closed" } as const;
 
-/**
- * The pull requests GitHub lists now, as Dashboard events: each opened at its creation, and merged or closed at its
- * end. Held, not saved: the Dashboard's window drops each when it is older. An event is on the pull request's head
- * commit and branch, and opens its row in the Pull requests tab.
- */
 export function githubPullEvents(app: string, pulls: readonly GitHubPullRequest[]): DashboardEvent[] {
   const byId = new Map<string, DashboardEvent>();
   for (const pr of pulls) {
@@ -79,7 +72,6 @@ export function githubPullEvents(app: string, pulls: readonly GitHubPullRequest[
   return [...byId.values()];
 }
 
-/** A pull request event's kind; null for a run's. */
 export const githubPullEventKind = (event: DashboardEvent): "opened" | "merged" | "closed" | null => {
   const match = event.id.startsWith(`${event.app}:${GITHUB_ID}:pull:`)
     ? /:(opened|merged|closed)$/.exec(event.id)

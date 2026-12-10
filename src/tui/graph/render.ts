@@ -20,15 +20,10 @@ export function getColorForColumn(column: number, colors: string[] = DEFAULT_COL
   return colors[column % colors.length];
 }
 
-/** Convenience wrapper: resolve a color index using a RenderOptions bag. */
 function getBaseColor(column: number, opts: RenderOptions): string {
   return getColorForColumn(column, opts.themeColors);
 }
 
-/**
- * Render a graph row to a string with Unicode characters.
- * Returns an array of { char, color } segments.
- */
 export interface GraphChar {
   char: string;
   color: string;
@@ -41,10 +36,6 @@ export interface RenderOptions {
   padColor?: string;
 }
 
-/**
- * Pad a GraphChar[] result to fill `padToColumns` columns (2 chars each).
- * Uses character-width tracking to handle multi-entry glyphs correctly.
- */
 function padResult(result: GraphChar[], padToColumns: number | undefined, opts: RenderOptions): void {
   if (padToColumns === undefined) return;
   const targetWidth = padToColumns * 2;
@@ -64,7 +55,6 @@ function padResult(result: GraphChar[], padToColumns: number | undefined, opts: 
 interface ConnectorGlyphConfig {
   teeLeftChar: string; // "├" for commit rows, "█" for fan-out rows
   teeRightGlyph: string; // "┤ " for commit rows, "█ " for fan-out rows
-  /** Extra types (besides "horizontal") to check at the next column for tee-left dash color. */
   teeLeftDashExtraTypes?: ConnectorType[];
 }
 

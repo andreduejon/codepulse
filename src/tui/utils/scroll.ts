@@ -2,7 +2,6 @@ import type { Renderable, ScrollBoxRenderable } from "@opentui/core";
 import { onCleanup } from "solid-js";
 import { scrollDeltaFor } from "../../core/scroll-window";
 
-/** How long a scroll waits for layout before it tries again. */
 export const SCROLL_RETRY_MS = 16;
 
 export interface ScrollSchedule {
@@ -13,12 +12,6 @@ export function hasScrollLayout(el: { screenY: number; height: number } | undefi
   return !!el && Number.isFinite(el.screenY) && Number.isFinite(el.height) && el.height > 0;
 }
 
-/**
- * Scrolls `el` into view inside `scrollbox`, keeping at least `padding` rows
- * of context visible above and below the target element.
- *
- * No-op if either reference is undefined or layout is not ready.
- */
 export function scrollElementIntoView(
   scrollbox: ScrollBoxRenderable,
   el: Renderable,
@@ -53,7 +46,6 @@ export function useScrollSchedule(): ScrollSchedule {
   return schedule;
 }
 
-/** Scroll now. Retry once if layout is not ready. Cancels a pending retry so key-repeat cannot stack. */
 export function scheduleScrollIntoView(holder: ScrollSchedule, apply: () => boolean): void {
   if (holder.scrollTimer) {
     clearTimeout(holder.scrollTimer);

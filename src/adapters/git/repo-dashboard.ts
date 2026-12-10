@@ -1,5 +1,3 @@
-/** The Git the Dashboard reads: the main branch and its commits, every branch's recent history, a commit's author. */
-
 import type { GitCommitEvent } from "../../core/dashboard/events";
 import type { BranchTip, BranchWalk, CommitInfo, MainBranch } from "../../core/dashboard/load";
 import { isCommitHash } from "../../core/dashboard/load";
@@ -10,7 +8,6 @@ const FIELD = "\u001f";
 /** How far back the branch walk reads: every branch's recent first-parent history, at most this many commits. */
 const BRANCH_WALK_COMMITS = 20000;
 
-/** The remote's default branch, else the checked-out one, with its name as the Dashboard shows it. */
 export async function getMainBranch(repo: string, signal?: AbortSignal): Promise<MainBranch> {
   const remote = await runGit(repo, ["rev-parse", "--abbrev-ref", "origin/HEAD"], signal);
   const remoteName = remote.stdout.trim();
@@ -22,7 +19,6 @@ export async function getMainBranch(repo: string, signal?: AbortSignal): Promise
   return head.exitCode === 0 && headName && headName !== "HEAD" ? { ref: "HEAD", name: headName } : { ref: "HEAD" };
 }
 
-/** What landed on the main branch since `since`: its first-parent commits, at the time they were committed. */
 export async function getMainBranchCommits(
   repo: string,
   branch: MainBranch,
@@ -50,7 +46,6 @@ export async function getMainBranchCommits(
   });
 }
 
-/** Every branch's (local and remote) recent first-parent history and tips. */
 export async function getBranchWalk(repo: string, signal?: AbortSignal): Promise<BranchWalk | null> {
   const [refs, remotes, log] = await Promise.all([
     runGit(repo, ["for-each-ref", `--format=%(objectname)${FIELD}%(refname)`, "refs/heads", "refs/remotes"], signal),
@@ -82,12 +77,10 @@ export async function getBranchWalk(repo: string, signal?: AbortSignal): Promise
   return { firstParent, tips };
 }
 
-/** A ref's commit, or "". */
 export async function resolveCommit(repo: string, ref: string, signal?: AbortSignal): Promise<string> {
   return (await runGit(repo, ["rev-parse", "--verify", `${ref}^{commit}`], signal)).stdout.trim();
 }
 
-/** An event's commit as the repository knows it; null when it does not (a commit only CI saw). */
 export async function getCommitInfo(repo: string, sha: string, signal?: AbortSignal): Promise<CommitInfo | null> {
   if (!isCommitHash(sha)) return null;
   try {

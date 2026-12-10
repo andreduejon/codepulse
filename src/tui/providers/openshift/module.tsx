@@ -1,5 +1,3 @@
-/** OpenShift as a provider module. */
-
 import { openShiftProvider } from "../../../core/openshift/definition";
 import { isOpenShiftWarningEvent, openShiftEvents } from "../../../core/openshift/events";
 import { OPENSHIFT_EVENTS_TAB } from "../../../core/openshift/id";
@@ -15,10 +13,6 @@ import { buildOpenShiftProviderItems, OPENSHIFT_SETUP } from "./menu-items";
 import OpenShiftResourceDialog from "./resource-dialog";
 import { useOpenShift } from "./use-openshift";
 
-/**
- * Under the Events tab: the namespaces whose warnings it lacks, the token's (and the permission that would let it) or
- * a list that failed (its warnings are the ones listed before).
- */
 export function eventsNotice(denied: readonly string[], failed: readonly string[]): TabNotice | null {
   if (denied.length === 0 && failed.length === 0) return null;
   const failedText = `Could not list events in ${failed.join(", ")}`;
@@ -43,7 +37,6 @@ export const openShiftModule = providerModule({
   definition: openShiftProvider,
   start: ({ state, actions, settings, suspended, onOpenDialog, adapters }) => {
     const openShift = useOpenShift({ state, actions, config: settings, suspended, adapters });
-    /** A resource's log, events and object, over the app; Esc goes back. */
     const openResource = (resource: OpenShiftResource, view?: "events", eventsOnly?: boolean) =>
       onOpenDialog(close => (
         <OpenShiftResourceDialog

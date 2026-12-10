@@ -16,23 +16,15 @@ import { FileTreeEntry } from "./file-tree-entry";
 import { TotalLinesChangedRow } from "./total-lines-changed-row";
 
 export interface FileListViewProps {
-  /** Reactive accessor returning the file list to display. */
   files: () => FileChange[];
-  /** When true, show `reading files…` instead of "No modified files". */
   loading?: () => boolean;
-  /** Commit hash (newer side) for building diff targets. */
   commitHash: () => string;
-  /** Diff source type: "commit" | "stash" etc. */
   diffSource: () => DiffSource;
-  /** What the files belong to (the commit): another one opens every folder again. */
   subject: () => string;
-  /** Keeps collapsed folders while the list is not shown (another tab, the other layout). */
   memory?: DetailMemory;
   /** Mutable ref populated by this view for keyboard navigation. */
   navRef: DetailNavRef;
-  /** Callback to open the diff+blame dialog for a file. */
   onOpenDiff?: (target: DiffTarget) => void;
-  /** Opt-in for Files-tab row mouse controls. */
   mouseEnabled?: boolean;
   /** Usable panel width (compact dialog); the sidebar width otherwise. */
   contentWidth?: number;
@@ -43,13 +35,6 @@ type InteractiveItem =
   | { type: "file-dir"; dirPath: string; index: number }
   | { type: "file"; filePath: string | undefined; index: number };
 
-/**
- * Shared file-list component used by the committed detail Files tab.
- * Renders the file tree with interactive cursor, stat columns, and
- * loading/empty fallback.
- *
- * Does NOT include a scrollbox or header — the parent provides those.
- */
 export default function FileListView(props: Readonly<FileListViewProps>) {
   const { state, actions } = useAppState();
   const t = useT();
@@ -121,7 +106,6 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
     }
   };
 
-  /** Activate the item at the current cursor index. Returns false (no jump-to-commit). */
   const activateCurrentItem = (): boolean => {
     const items = interactiveItems();
     const idx = state.detailCursorIndex();

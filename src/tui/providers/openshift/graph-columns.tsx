@@ -17,12 +17,10 @@ import {
   twoColumnHeaders,
 } from "../shared/status-chips";
 
-/** Status colors are semantic tokens, not provider accent (OpenShift brand is red). */
 export function openShiftStatusColor(t: Theme, status: OpenShiftStatus): string {
   return statusColor(t, status);
 }
 
-/** What a resource count counts, as the tree's legend names them. */
 const RESOURCE_WORDS = {
   fail: "failed",
   running: "running",
@@ -30,7 +28,6 @@ const RESOURCE_WORDS = {
   pass: "passed",
 } as const;
 
-/** What only the cache has: muted, after the chips of what the cluster has now. */
 const cachedChip = (theme: Theme, count: number | undefined): StatusChip[] =>
   count
     ? [
@@ -44,7 +41,6 @@ const cachedChip = (theme: Theme, count: number | undefined): StatusChip[] =>
       ]
     : [];
 
-/** Resources: the status counts of what the cluster lists now, then how many only the cache has. */
 function resourceChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[] {
   return [
     ...statusCountChips(theme, badge?.lanes?.live, RESOURCE_WORDS),
@@ -52,10 +48,6 @@ function resourceChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[
   ];
 }
 
-/**
- * Events: what the status of its failing resources says in the fail color, the warnings the cluster still reports in
- * the warning color, the Normal events it lists now in the pass color, then how many only the cache has.
- */
 function eventChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[] {
   const counts = eventCounts(badge);
   // As the Events tab names them: a failure is what a failing resource's status says, not an event OpenShift reports.
@@ -71,12 +63,10 @@ function eventChips(theme: Theme, badge: GraphBadge | undefined): StatusChip[] {
   ];
 }
 
-/** The chips' texts, for the columns' widths: the same as what is drawn, without a theme. */
 const resourceTexts = (badge: GraphBadge) => {
   const cached = openShiftBadgeCounts(badge).cached ?? 0;
   return [...statusCountTexts(badge.lanes?.live), ...(cached > 0 ? [String(cached)] : [])];
 };
-/** The Events column's counts, in the order drawn. */
 function eventCounts(badge: GraphBadge | undefined) {
   const { failures = 0, warnings = 0, normal = 0, cachedEvents = 0 } = openShiftBadgeCounts(badge);
   return { failures, warnings, normal, cachedEvents };
@@ -90,7 +80,6 @@ const eventTexts = (badge: GraphBadge) =>
 function OpenShiftChipsColumn(
   props: Readonly<{
     chips: StatusChip[];
-    /** The tab a click on them opens. */
     opens: () => string | undefined;
     dimmed: boolean;
     width: number;
@@ -110,13 +99,6 @@ function OpenShiftChipsColumn(
 
 export const OpenShiftColumnHeaders = twoColumnHeaders("Resources", "Events", FIRST_COLUMN_PADDING);
 
-/**
- * OpenShift's columns, named as its detail tabs: Resources (what the cluster has of the commit now, then muted what
- * only the cache has) and Events (its failures, the warnings the cluster still reports, the Normal events it lists now,
- * then muted
- * the cached ones); and its
- * namespaces' names.
- */
 export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
   widths: cachedWidths(badges => {
     let first = 0;

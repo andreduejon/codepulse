@@ -5,41 +5,24 @@ import type { FileTreeRow } from "../utils/file-tree";
 import { useCutTip } from "./hover-tip";
 
 interface FileTreeEntryProps {
-  /** The row data from flattenFileTree. */
   row: FileTreeRow;
-  /** Whether this row is the currently-cursored interactive item. */
   cursored: boolean;
-  /** Whether this directory is collapsed (false for file rows). */
   collapsed: boolean;
-  /** Background color for cursor highlight (undefined = no highlight). */
   highlightBg: string | undefined;
-  /** Banner-scrolled display name, or null when not scrolling. */
   scrolledName: string | null;
-  /** Character width for the additions stat column. */
   addColWidth: number;
-  /** Character width for the deletions stat column. */
   delColWidth: number;
   /**
    * When true, the additions/deletions stat columns are hidden.
    * Used by uncommitted-detail's "untracked" tab where stats are unavailable.
    */
   hideStats?: boolean;
-  /** Opt-in row mouse controls; stash and sidebar callers leave these disabled. */
   mouseEnabled?: boolean;
-  /** Current visible interactive index, recomputed when directories collapse. */
   itemIndex?: number;
-  /** Select this index and invoke the view's existing keyboard activation. */
   onActivate?: (itemIndex: number) => void;
-  /** Optional ref callback forwarded to the outermost box for scroll-into-view. */
   ref?: (el: Renderable) => void;
 }
 
-/**
- * Shared file-tree row renderer used by committed, uncommitted, and stash detail.
- *
- * Renders: tree connectors → optional collapse indicator → file/dir name →
- * status letter → optional +/- stat columns.
- */
 export function FileTreeEntry(props: FileTreeEntryProps) {
   const t = useT();
   const cutTip = useCutTip();

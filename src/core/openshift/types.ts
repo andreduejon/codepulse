@@ -20,18 +20,14 @@ export const OPENSHIFT_WATCH_KINDS = ["Deployment", "DeploymentConfig", "Pod"] a
 export interface OpenShiftProviderConfig {
   enabled: boolean;
   serverUrl: string;
-  /** Web console, for `o`. Not part of the fetch identity: it changes no data. */
   consoleUrl: string;
   tokenEnvVar: string;
-  /** Where the token comes from: the variable unless `command` (Menu → Providers' Token from). */
   tokenFrom?: TokenFrom;
-  /** What `command` runs for the token (`gh auth token`). */
   tokenCommand?: string;
   namespaces: string[];
   commitShaAnnotation: string;
   cacheLimit: OpenShiftCacheLimit;
   fetchDepth: ProviderLimit;
-  /** Builds + IST poll while OpenShift view is focused. 0 = off. */
   autoRefreshSeconds: OpenShiftAutoRefreshSeconds;
 }
 
@@ -47,10 +43,6 @@ export const DEFAULT_OPENSHIFT_CONFIG: OpenShiftProviderConfig = {
   autoRefreshSeconds: DEFAULT_OPENSHIFT_AUTO_REFRESH_SECONDS,
 };
 
-/**
- * What a resource can be. A commit holds the first five; a ReplicaSet or ReplicationController is only what a warning
- * is about, opened for its events.
- */
 export type OpenShiftResourceKind =
   | "Build"
   | "ImageStreamTag"
@@ -60,7 +52,6 @@ export type OpenShiftResourceKind =
   | "ReplicaSet"
   | "ReplicationController";
 export type OpenShiftInventoryKind = OpenShiftResourceKind | "ReplicaSet" | "ReplicationController";
-/** `cancelled`: a Build stopped before it ended, neutral like a cancelled CI run. */
 export type OpenShiftStatus = "pass" | "fail" | "running" | "cancelled" | "unknown";
 
 export interface OpenShiftOwnerReference {
@@ -72,12 +63,10 @@ export interface OpenShiftControllerReference {
   kind: "ReplicaSet" | "ReplicationController";
   namespace: string;
   uid: string;
-  /** When it was created (ISO): a Deployment's newest one marks when its current rollout began. */
   createdAt?: string;
   ownerReferences: OpenShiftOwnerReference[];
 }
 
-/** One thing a resource's status says: `waiting CrashLoopBackOff …`, `Progressing False ProgressDeadlineExceeded …`. */
 export interface OpenShiftStatusRow {
   status: string;
   reason: string;
@@ -98,29 +87,18 @@ export interface OpenShiftResource {
   updatedAt?: string | null;
   podSelector?: Record<string, string>;
   labels?: Record<string, string>;
-  /** Full API object. Kept for Build JSON dialog / disk cache. */
   object?: unknown;
-  /**
-   * What a failing Pod's or workload's status says, kept when it is listed (their objects are not): the Events tab's
-   * failures. A Build's come from its object.
-   */
   statusRows?: OpenShiftStatusRow[];
-  /** A finished Build shown from Codepulse's cache that the cluster has not listed since: `(cached)`. */
   cacheOnly?: boolean;
-  /** A Deployment or DeploymentConfig with 0 replicas: it runs nothing, so it marks no namespace. */
   scaledToZero?: boolean;
 }
 
-/** One Kubernetes event about a resource, as the events view lists it. */
 export interface OpenShiftEvent {
-  /** The event's uid, when the cluster sent one: the same as a kept warning's id. */
   id?: string;
-  /** `Normal` or `Warning`. */
   type: string;
   reason: string;
   message: string;
   count: number;
-  /** When it last happened (ISO), or null when the event has no time. */
   lastSeen: string | null;
 }
 
@@ -136,20 +114,17 @@ export interface OpenShiftNamespaceData {
 export interface OpenShiftCommitData {
   sha: string;
   namespaces: OpenShiftNamespaceData[];
-  /** The Kubernetes warnings about its resources (warnings.ts), newest first. */
   warnings?: OpenShiftWarning[];
   /** The Normal events the cluster lists now about its resources, newest first: shown, never saved. */
   normalEvents?: OpenShiftWarning[];
   /** What its failing resources' status says is wrong (failures.ts): the red rows and count, never saved. */
   failures?: OpenShiftFailure[];
-  /** Live inventory was applied or skipped (no digest seed). Not a cache/UI flag. */
   liveFetched: boolean;
 }
 
 export interface OpenShiftInventoryResult {
   data: Map<string, OpenShiftCommitData>;
   error: string | null;
-  /** What kind of failure `error` is (core/provider-failure.ts). */
   failure?: ProviderFailure;
   failures: OpenShiftInventoryFailure[];
   successfulRequests: number;
@@ -162,30 +137,24 @@ export interface OpenShiftInventoryFailure {
   error: string;
 }
 
-/** What one listing of a cluster's namespaces found. */
 export interface OpenShiftListedInventory {
   resources: OpenShiftResource[];
   controllers: OpenShiftControllerReference[];
   failures: OpenShiftInventoryFailure[];
   successfulRequests: number;
   error: string | null;
-  /** What kind of failure `error` is (core/provider-failure.ts). */
   failure?: ProviderFailure;
   resourceVersions: Map<string, string>;
 }
 
-/** Which resources a listing reads: everything, the builds, the seeds for the live list, or the live list. */
 export type OpenShiftInventoryMode = "full" | "builds" | "seeds" | "live";
 
-/** How a watch ended: the server forgot its version (list again), the stream ended, or access was refused. */
 export type OpenShiftWatchResult = "gone" | "end" | "forbidden" | "auth";
 
-/** Narrows a listing to some commits. */
 export interface OpenShiftFetchOptions {
   commitShas?: string[];
 }
 
-/** The cluster and namespaces a listing reads, and the annotation that names a resource's commit. */
 export interface OpenShiftClusterConfig {
   serverUrl: string;
   namespaces: string[];

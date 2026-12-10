@@ -1,13 +1,7 @@
 import { cellWidth, splitCells } from "./terminal-text";
 
-/** The columns a tab takes: a terminal measures it as none, and a tooltip would lose it. */
 const TAB = "    ";
 
-/**
- * Text cut into lines of at most `width` terminal columns (a wide character takes two) at spaces; a word longer than
- * a line is split between whole characters. The text's own line breaks stay, and an indented line keeps its indent on
- * each line it wraps into.
- */
 export function wrapWords(value: string, width: number): string[] {
   const room = Math.max(1, width);
   return value

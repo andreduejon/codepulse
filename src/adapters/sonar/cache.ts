@@ -4,13 +4,8 @@ import { isSonarCacheEntry, isSonarIssues, type SonarCacheEntry } from "../../co
 import type { SonarIssues } from "../../core/sonar/types";
 import { type CacheLocation, DEFAULT_PROVIDER_CACHE_ROOT, ShaSqliteCache } from "../cache/sha-sqlite-cache";
 
-/** An analysis's issues as an artifact of its commit's entry. */
 const issuesKey = (analysis: string) => `sonar-issues:${analysis}`;
 
-/**
- * Sonar's analyses per commit, in the providers' cache. Each analysis's open issues are kept apart, as an artifact of
- * the commit's entry: read only when asked, evicted with the entry.
- */
 export class SonarCache extends ShaSqliteCache<SonarCacheEntry> {
   constructor(options: CacheLocation & { maxEntries?: number } = {}) {
     super({

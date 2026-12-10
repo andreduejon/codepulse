@@ -1,31 +1,22 @@
-/**
- * npm, pnpm and Yarn overrides: the rules a lockfile or manifest gives, the packages they force, and which could go
- * (asked of a `RegistryLookup`). The adapter reads the files (adapters/snyk/overrides.ts).
- */
 import type { RegistryLookup } from "./registry-lookup";
 import type { SnykDependencyGraph, SnykDependencyPackage } from "./types";
 
-/** One override: the package it targets, the version spec it forces, and the parent it is limited to. */
 export interface OverrideRule {
   name: string;
   spec: string;
-  /** `express>path-to-regexp` only applies below `express`. */
   parent?: string;
 }
 
 const unquote = (value: string) => value.trim().replace(/^(['"])(.*)\1$/, "$2");
 
-/** A selector step's package name, without its version (`@scope/bar@<2` is `@scope/bar`). */
 const stepName = (step: string) => {
   const trimmed = step.trim();
   const at = trimmed.indexOf("@", trimmed.startsWith("@") ? 1 : 0);
   return at > 0 ? trimmed.slice(0, at) : trimmed;
 };
 
-/** pnpm's parent delimiter: a `>` not after `@` or a space, so `lodash@>=4` stays one step. */
 const PARENT_DELIMITER = /[^ |@]>/;
 
-/** Splits a selector at pnpm's first parent delimiter (`foo@1>bar` is `foo` and `bar`). */
 function splitSelector(selector: string): { parent?: string; target: string } {
   const index = selector.search(PARENT_DELIMITER);
   return index === -1
@@ -33,21 +24,15 @@ function splitSelector(selector: string): { parent?: string; target: string } {
     : { parent: selector.slice(0, index + 1), target: selector.slice(index + 2) };
 }
 
-/** The package an override selector targets, without its own version (`foo@1>@scope/bar@<2` is `@scope/bar`). */
 export function overrideTarget(selector: string): string {
   return stepName(splitSelector(selector).target);
 }
 
-/** The parent a selector is limited to (`foo@1>bar` is `foo`), if any. */
 function overrideParent(selector: string): string | undefined {
   const { parent } = splitSelector(selector);
   return parent === undefined ? undefined : stepName(parent);
 }
 
-/**
- * The `overrides:` section of `pnpm-lock.yaml`: what pnpm applied, whether set in `pnpm-workspace.yaml` or
- * `package.json`. Read line by line, so a lockfile of any size needs no YAML parse.
- */
 export function parsePnpmLockfileOverrides(lockfile: string): OverrideRule[] {
   const rules: OverrideRule[] = [];
   let inside = false;
@@ -73,9 +58,7 @@ const isRange = (spec: string) => /^[\s^~<>=\d*xX]/.test(spec);
 
 /** Semantic versions as pnpm and npm read them; the adapter gives the runtime's (adapters/snyk/semver.ts). */
 export interface Semver {
-  /** Whether the version is in the range; throws on a range it cannot read. */
   satisfies: (version: string, range: string) => boolean;
-  /** Below zero when `a` comes before `b`, zero when equal, above zero after. */
   order: (a: string, b: string) => number;
 }
 
@@ -87,13 +70,11 @@ const satisfies = (version: string, spec: string, semver: Semver) => {
   }
 };
 
-/** Whether a rule forced this package: same name, and a version within its range when it has one. */
 // shortcut: a selector's own range (`lodash@<4.17.21`) is dropped, so a package already at the forced version is marked too; match requested ranges if users report false markers.
 const forces = (rule: OverrideRule, pkg: SnykDependencyPackage, semver: Semver) =>
   rule.name === pkg.name &&
   (!isRange(rule.spec) || (pkg.version !== null && satisfies(pkg.version, rule.spec, semver)));
 
-/** Marks the graph's packages an override forced. */
 export function applyOverrideRules(graph: SnykDependencyGraph, rules: readonly OverrideRule[], semver: Semver): void {
   if (rules.length === 0) return;
   const root = graph.nodes.find(node => node.nodeId === graph.rootNodeId)?.pkgId;
@@ -102,7 +83,6 @@ export function applyOverrideRules(graph: SnykDependencyGraph, rules: readonly O
   }
 }
 
-/** The highest published version a range picks, as pnpm and npm resolve it; prereleases only when asked for. */
 export function highestSatisfying(versions: readonly string[], range: string, semver: Semver): string | null {
   const prerelease = range.includes("-");
   let best: string | null = null;
@@ -114,7 +94,6 @@ export function highestSatisfying(versions: readonly string[], range: string, se
   return best;
 }
 
-/** A package that asks for an overridden one; `manifest` is set when it is the graph's own root. */
 interface OverrideParent {
   name: string;
   version: string | null;
@@ -145,12 +124,6 @@ function overrideParents(graphs: readonly SnykDependencyGraph[], rule: OverrideR
   return [...parents.values()];
 }
 
-/**
- * An override is removable when every package that asks for its target would, without it, already resolve to a
- * version the override allows: the highest published version in the parent's own range satisfies the override.
- * Peer-only parents accept what the others resolve, so they decide only when every parent is a peer (then npm and
- * pnpm install the peer from its range). Unknown ranges (registry unreachable, aliases, `workspace:`) keep it.
- */
 async function isRemovable(
   graphs: readonly SnykDependencyGraph[],
   rule: OverrideRule,
@@ -182,12 +155,10 @@ async function isRemovable(
   });
 }
 
-/** Marks overridden packages `removable` when every rule that forced them could go. */
 export async function markRemovableOverrides(
   graphs: readonly SnykDependencyGraph[],
   rules: readonly OverrideRule[],
   lookup: RegistryLookup,
-  /** Ranges in a graph's own manifest (its `targetFile`), for overridden direct dependencies. */
   rootRanges: (manifest: string) => Promise<Readonly<Record<string, string>>>,
   semver: Semver,
 ): Promise<void> {
@@ -208,10 +179,6 @@ export async function markRemovableOverrides(
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 
-/**
- * npm `overrides` (Bun reads the flat form too). A nested object limits its rules to that parent, and its `.` key
- * overrides the parent itself. `$foo` takes the range the project's own manifest asks for `foo`.
- */
 export function parseNpmOverrides(overrides: unknown, ranges: Readonly<Record<string, string>> = {}): OverrideRule[] {
   const rules: OverrideRule[] = [];
   const add = (name: string, spec: string, parent: string | undefined) => {
@@ -233,7 +200,6 @@ export function parseNpmOverrides(overrides: unknown, ranges: Readonly<Record<st
   return rules;
 }
 
-/** Yarn `resolutions` (Bun reads them too): `foo`, `bar/foo`, `foo@npm:^1`, and `**` steps for any depth. */
 export function parseYarnResolutions(resolutions: unknown): OverrideRule[] {
   if (!isRecord(resolutions)) return [];
   const rules: OverrideRule[] = [];

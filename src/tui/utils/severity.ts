@@ -1,4 +1,3 @@
-/** A finding's severity in the theme's colors. */
 import type { Severity } from "../../core/severity";
 import type { Theme } from "../context/theme";
 

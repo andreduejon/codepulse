@@ -15,10 +15,6 @@ import {
 } from "../constants";
 import { SETTING_EXPLANATIONS } from "../setting-explanations";
 
-/**
- * Menu → Repository → Preferences: the settings file's names and units. The Menu and the guided setup both draw these
- * from `REPOSITORY_PREFERENCES`, so a preference added there shows in both, with the same label, options and text.
- */
 export interface RepositoryPreferences {
   theme: string;
   startView: string;
@@ -32,23 +28,18 @@ export interface RepositoryPreferences {
 }
 export type PreferenceKey = keyof RepositoryPreferences;
 
-/** A value to pick by its name: a colour theme, a view to start in. */
 export interface PreferenceChoice {
   id: string;
   name: string;
-  /** A theme's accent, its swatch in the setup's list. */
   accent?: string;
-  /** A theme from themes.json, listed apart under Custom. */
   custom?: boolean;
 }
 
-/** What a preference can be set to here: the themes there are, the views turned on. */
 export interface PreferenceChoices {
   themes: readonly PreferenceChoice[];
   startViews: readonly PreferenceChoice[];
 }
 
-/** Each preference read and changed where it lives: the app (the Menu, the setup's Save) or the setup's draft. */
 export type PreferenceStore = {
   [K in PreferenceKey]: { get: () => RepositoryPreferences[K]; set: (value: RepositoryPreferences[K]) => void };
 };
@@ -61,11 +52,9 @@ interface Common<K extends PreferenceKey> {
   key: K;
   label: string;
   explanation: string;
-  /** The graph reads again after it changes. */
   needsReload?: boolean;
 }
 
-/** A row of Menu → Repository → Preferences: a theme picked from its list, a switch, or a value cycled with Enter. */
 export type PreferenceDefinition =
   | (Common<"theme"> & { kind: "theme" })
   | { [K in SwitchKey]: Common<K> & { kind: "toggle" } }[SwitchKey]
@@ -79,10 +68,8 @@ export type PreferenceDefinition =
     }[CycleKey];
 
 const nameOf = (choices: readonly PreferenceChoice[], id: string) => choices.find(choice => choice.id === id)?.name;
-/** An interval's label: one of the options, else its seconds (a value set in the settings file). */
 const intervalLabel = (seconds: number) => MS_TO_LABEL[seconds * 1000] ?? `${seconds}s`;
 
-/** In the Menu's order. */
 export const REPOSITORY_PREFERENCES: readonly PreferenceDefinition[] = [
   { key: "theme", kind: "theme", label: "Colour theme", explanation: SETTING_EXPLANATIONS.colorTheme },
   {
@@ -148,7 +135,6 @@ export const REPOSITORY_PREFERENCES: readonly PreferenceDefinition[] = [
   },
 ];
 
-/** A preference's value as its row shows it: the theme's or the view's name, `on`/`off`, `200`, `30s`. */
 export function showValue(definition: PreferenceDefinition, value: unknown, choices: PreferenceChoices): string {
   if (definition.kind === "theme") return nameOf(choices.themes, String(value)) ?? String(value);
   if (definition.kind === "toggle") return value ? "on" : "off";
@@ -156,18 +142,15 @@ export function showValue(definition: PreferenceDefinition, value: unknown, choi
   return definition.show(value as never, choices);
 }
 
-/** The value of this preference in these, as its row shows it. */
 export const showPreference = (
   definition: PreferenceDefinition,
   preferences: RepositoryPreferences,
   choices: PreferenceChoices,
 ): string => showValue(definition, preferences[definition.key], choices);
 
-/** This preference's value in the store, as its row shows it: only its own is read. */
 export const showStored = (definition: PreferenceDefinition, store: PreferenceStore, choices: PreferenceChoices) =>
   showValue(definition, store[definition.key].get(), choices);
 
-/** Sets a cycled preference from the option picked, by its label. */
 export function setCycled(
   definition: Extract<PreferenceDefinition, { kind: "cycle" }>,
   store: PreferenceStore,
@@ -177,8 +160,6 @@ export function setCycled(
   (store[definition.key].set as (value: unknown) => void)(definition.parse(label, choices));
 }
 
-/** Every preference's value now. */
-/** A repository's preferences as its settings have them, a default where it has none. */
 export function preferencesIn(config: CodepulseConfig): RepositoryPreferences {
   const all = { ...defaultConfig(), ...config };
   return {
@@ -200,7 +181,6 @@ export function readPreferences(store: PreferenceStore): RepositoryPreferences {
   ) as unknown as RepositoryPreferences;
 }
 
-/** Sets each of these: what a Save changed. */
 export function applyPreferences(store: PreferenceStore, changed: Partial<RepositoryPreferences>): void {
   for (const definition of REPOSITORY_PREFERENCES) {
     if (!Object.hasOwn(changed, definition.key)) continue;
@@ -208,11 +188,9 @@ export function applyPreferences(store: PreferenceStore, changed: Partial<Reposi
   }
 }
 
-/** Whether these changes need the graph read again (Page size, Show all branches). */
 export const changesNeedReload = (changed: Partial<RepositoryPreferences>): boolean =>
   REPOSITORY_PREFERENCES.some(definition => definition.needsReload && Object.hasOwn(changed, definition.key));
 
-/** What the app holds each preference in: its state for the graph's, the repository's settings for the rest. */
 export interface LivePreferenceSources {
   themeName: () => string;
   setTheme: (id: string) => void;
@@ -222,7 +200,6 @@ export interface LivePreferenceSources {
   setMaxCount: (count: number) => void;
   showAllBranches: () => boolean;
   setShowAllBranches: (all: boolean) => void;
-  /** Milliseconds, as the app's state keeps them. */
   autoRefreshInterval: () => number;
   setAutoRefreshInterval: (ms: number) => void;
   autoFetchInterval: () => number;
@@ -235,7 +212,6 @@ export interface LivePreferenceSources {
   setTooltipDelay: (ms: number) => void;
 }
 
-/** The app's preferences in the settings file's units: what the Menu changes at once and the setup's Save applies. */
 export function livePreferenceStore(app: LivePreferenceSources): PreferenceStore {
   return {
     theme: { get: app.themeName, set: app.setTheme },
@@ -256,7 +232,6 @@ export function livePreferenceStore(app: LivePreferenceSources): PreferenceStore
   };
 }
 
-/** A draft of the preferences (the setup's, until Save): each read from it and changed in it. */
 export function draftPreferenceStore(
   read: () => RepositoryPreferences,
   change: <K extends PreferenceKey>(key: K, value: RepositoryPreferences[K]) => void,

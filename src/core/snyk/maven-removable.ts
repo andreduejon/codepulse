@@ -1,7 +1,3 @@
-/**
- * Which Maven pins could go: Maven's version order, and a managed pin every parent already asks for. The poms come
- * from a `PomSource`; the adapter reads the local repository (adapters/snyk/maven-removable.ts).
- */
 import {
   effectiveProperties,
   interpolate,
@@ -52,7 +48,6 @@ function compareItems(a: Item | undefined, b: Item | undefined): number {
   return qualifierRank(left) - qualifierRank(right) || (left < right ? -1 : left > right ? 1 : 0);
 }
 
-/** Maven's version order, close enough for pins: numbers by value, `-alpha` … `-SNAPSHOT` before the release. */
 export function compareMavenVersions(a: string, b: string): number {
   const left = versionItems(a);
   const right = versionItems(b);
@@ -71,7 +66,6 @@ export function compareMavenVersions(a: string, b: string): number {
  */
 export const mavenOrderIsClear = (version: string): boolean => /^\d{1,15}(\.\d{1,15})*$/.test(version.trim());
 
-/** The version a dependency's POM asks for `target` (`groupId:artifactId`) at, or null when it cannot be told. */
 async function askedVersion(poms: PomSource, parent: SnykDependencyPackage, target: string): Promise<string | null> {
   const [groupId, artifactId] = parent.name.split(":");
   if (!groupId || !artifactId || !parent.version) return null;
@@ -94,11 +88,6 @@ async function askedVersion(poms: PomSource, parent: SnykDependencyPackage, targ
   return (await mavenManagedVersions(poms, pom.path)).get(target) ?? null;
 }
 
-/**
- * Marks `managed` packages `removable` when every package that brings them asks for the pinned version or later.
- * Maven takes the nearest declaration without the pin, so any of them gives at least that version. A direct
- * dependency keeps its pin (the pin may give it its version), and so does a pin whose version is unknown.
- */
 export async function markRemovableManaged(
   graph: SnykDependencyGraph,
   managed: ManagedVersions,

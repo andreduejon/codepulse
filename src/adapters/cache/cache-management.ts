@@ -29,10 +29,6 @@ function assertTimestamp(now: number): void {
     throw new Error("Cache operation requires a valid timestamp.");
 }
 
-/**
- * Each entry's sizes, whichever layout holds it: the new one keeps them beside the entry (nothing large is read), the
- * old one's rows not yet moved over are measured. Where both hold a commit, the old row counts (it is the newer).
- */
 const ENTRY_SIZES = `
   SELECT e.provider, e.repo_hash, e.repo_path, e.accessed_at, e.cleanup_reset_at, e.body_bytes AS payload_bytes,
     (SELECT COUNT(*) FROM entry_logs l WHERE l.entry_id = e.id) AS artifact_count,
@@ -124,10 +120,6 @@ export function resetAllCacheTimers(
     .immediate();
 }
 
-/**
- * How many entries and logs match, in both layouts: `where` names an entry's columns (no log table has them), its `?`s
- * are `params`.
- */
 function countEntries(db: Database, where: string, params: string[]): CacheEvictionResult {
   const query = <R>(sql: string) => db.query<R, string[]>(sql).get(...params);
   const count = (sql: string) => query<{ count: number }>(sql)?.count ?? 0;

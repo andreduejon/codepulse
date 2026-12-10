@@ -2,7 +2,6 @@ import { batch } from "solid-js";
 import type { AppActions, AppState } from "../context/state";
 import type { RepoSessionSnapshot } from "./app-types";
 
-/** The graph state of the current repository, kept while another repository is shown. */
 export function captureRepoSession(state: AppState, graphScrollTop: number): RepoSessionSnapshot {
   return {
     commits: state.commits(),
@@ -23,7 +22,6 @@ export function captureRepoSession(state: AppState, graphScrollTop: number): Rep
   };
 }
 
-/** Shows a kept repository again without reloading it; the caller restores the graph scroll position. */
 export function applyRepoSession(actions: AppActions, snapshot: RepoSessionSnapshot): void {
   batch(() => {
     actions.setCommits(snapshot.commits);

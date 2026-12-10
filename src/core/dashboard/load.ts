@@ -1,18 +1,11 @@
-/**
- * One app's Dashboard events, without any UI framework or runtime: the commits on its main branch and the finished runs,
- * builds and scans its providers stored, each with the branch it was made on. Git and the stored events come in
- * through ports; adapters/dashboard/load.ts gives the terminal app's (the Git command line and the provider caches).
- */
 import { type DashboardEvent, type GitCommitEvent, gitEvents } from "./events";
 
-/** A branch's tip: its commit, its name as the Dashboard shows it (without the remote), its full ref name. */
 export interface BranchTip {
   sha: string;
   name: string;
   refname: string;
 }
 
-/** Every branch's recent first-parent history: each commit's first parent, and the branches' tips. */
 export interface BranchWalk {
   firstParent: ReadonlyMap<string, string | undefined>;
   tips: readonly BranchTip[];
@@ -21,53 +14,37 @@ export interface BranchWalk {
 /** The main branch: the remote's default branch (`origin/main`), else the checked-out one (`HEAD`). */
 export interface MainBranch {
   ref: string;
-  /** Its name as the Dashboard shows it (`main`); none for a detached HEAD. */
   name?: string;
 }
 
-/** What an event's side panel shows about its commit. */
 export interface CommitInfo {
   author: string;
   email: string;
-  /** ISO 8601, as Git wrote it. */
   date: string;
   subject: string;
   body: string;
 }
 
-/** The Git the Dashboard reads (the app's Git port has it). */
 export interface DashboardGit {
   getMainBranch: (repo: string, signal?: AbortSignal) => Promise<MainBranch>;
-  /** The main branch's first-parent commits since a time (ms), newest first. */
   getMainBranchCommits: (
     repo: string,
     branch: MainBranch,
     since: number,
     signal?: AbortSignal,
   ) => Promise<GitCommitEvent[]>;
-  /** Every branch's recent first-parent history; null when Git can't read it. */
   getBranchWalk: (repo: string, signal?: AbortSignal) => Promise<BranchWalk | null>;
-  /** A ref's commit, or "". */
   resolveCommit: (repo: string, ref: string, signal?: AbortSignal) => Promise<string>;
 }
 
-/**
- * What the providers stored for an app, as Dashboard events: finished runs, builds and scans, as fresh as when the app
- * was last open. One reader per provider (the provider set's `storedEvents`).
- */
 export type DashboardSources = readonly ((app: string) => Promise<DashboardEvent[]>)[];
 
-/**
- * What a read of an app's events covers: from `since` (ms), until `signal` stops it. At `now` (ms, the time since was
- * counted from), a stale scan of a branch's tip stays, however old.
- */
 export interface ReadOptions {
   since: number;
   now?: number;
   signal?: AbortSignal;
 }
 
-/** Reads an app's Dashboard events; the terminal app's reads Git and the provider caches. */
 export interface DashboardReader {
   readEvents: (app: string, options: ReadOptions) => Promise<DashboardEvent[]>;
 }
@@ -75,12 +52,6 @@ export interface DashboardReader {
 /** An event's commit hash as the side panel may ask Git about it: hex only, so it is never read as an option. */
 export const isCommitHash = (sha: string): boolean => /^[0-9a-f]{7,40}$/i.test(sha);
 
-/**
- * The branch each commit was made on, the way the graph tells: a branch owns the commits on its first-parent line.
- * The main branch owns its own line, whichever other branch points into it. Any other commit belongs to the branch
- * whose tip reaches it in the fewest first-parent steps: a commit made on develop and merged into main is develop's.
- * A commit no branch's recent history holds has none.
- */
 export function branchOwners(
   wanted: ReadonlySet<string>,
   walk: BranchWalk,
@@ -121,11 +92,6 @@ const quietly = async <T>(read: () => Promise<T[]>): Promise<T[]> => {
   }
 };
 
-/**
- * One app's events since the window starts (`since`, ms): the commits on its main branch, and the finished runs,
- * builds and scans its providers stored. An older one stale at `now` (a scan, `staleAt`) stays while its commit is a
- * branch's tip: what that branch has is no longer known to be safe. Nothing is fetched.
- */
 export async function readAppEvents(
   app: string,
   options: ReadOptions,
@@ -174,7 +140,6 @@ export async function readAppEvents(
   ];
 }
 
-/** Each branch tip's commit and its branch's name, the main branch's first ("" for a detached HEAD). */
 function tipNames(walk: BranchWalk, main: MainBranch, mainTip: string): Map<string, string> {
   const tips = new Map<string, string>();
   if (mainTip) tips.set(mainTip, main.name ?? "");

@@ -1,13 +1,3 @@
-/**
- * CI graph columns (GitHub Actions and Jenkins, and a provider without columns of its own).
- *
- * In a CI view these replace the Author and Date columns:
- *
- *   Column 1 (Status): run-count chips — fail, running, neutral (cancelled, skipped, unknown), pass. Zero counts are
- *     skipped. The column grows to fit the widest chips (see `graphColumnWidths`).
- *   Column 2 (Last run): relative time of the latest run, or `running` in the running colour.
- */
-
 import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
 import { useHoverTip } from "../../components/hover-tip";
@@ -26,10 +16,6 @@ import {
   twoColumnHeaders,
 } from "./status-chips";
 
-/**
- * What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's
- * aborted.
- */
 const runWords = (cancelled: "cancelled" | "aborted"): ChipWords => ({
   fail: "failed",
   running: "running",
@@ -39,16 +25,13 @@ const runWords = (cancelled: "cancelled" | "aborted"): ChipWords => ({
 
 interface ActionsColumnProps {
   badge: GraphBadge | undefined;
-  /** What each count means, in words, for the tooltip. */
   words?: ChipWords;
-  /** The runs tab a click on the counts opens: they show it under the mouse, and their tooltip names it. */
   opens?: () => string | undefined;
   active: boolean;
   dimmed: boolean;
   width: number;
 }
 
-/** Coloured run-count chips in the author column. */
 export function ActionsCountsColumn(props: Readonly<ActionsColumnProps>) {
   const t = useT();
   return (
@@ -62,7 +45,6 @@ export function ActionsCountsColumn(props: Readonly<ActionsColumnProps>) {
   );
 }
 
-/** The latest run's relative time (or `running`, `queued`) in the date column. */
 export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
   const t = useT();
   const hoverTip = useHoverTip();
@@ -92,13 +74,8 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
   );
 }
 
-/** Column headers for CI views (replace Author / Date). */
 export const ActionsColumnHeaders = twoColumnHeaders("Status", "Last run");
 
-/**
- * A CI provider's columns: its runs' counts and its last run, a stopped run named as its legend does. With its runs
- * tab, a click on a commit's counts opens it (on a commit with no runs it only selects the row).
- */
 export function ciGraphColumns(cancelled: "cancelled" | "aborted", runsTab?: string): ProviderGraphColumns {
   const words = runWords(cancelled);
   return {
@@ -131,5 +108,4 @@ export function ciGraphColumns(cancelled: "cancelled" | "aborted", runsTab?: str
   };
 }
 
-/** GitHub's columns, and a CI provider's without columns of its own. */
 export const CI_GRAPH_COLUMNS: ProviderGraphColumns = ciGraphColumns("cancelled");

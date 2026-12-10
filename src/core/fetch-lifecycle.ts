@@ -1,25 +1,9 @@
-/**
- * When a provider fetches, without any UI framework: the first fetch when its view or the Dashboard opens, quiet
- * catch-up for new commits, one fetch a repository's graph asks for once it loads, auto refresh while it is watched,
- * a Reload queued behind a running fetch, backoff after failures, cancelling on leaving, switching and suspending.
- *
- * The provider does the fetching (`runInitialFetch`, `runRefresh`); the app tells the lifecycle what changed (its
- * view, its graph, its identity, suspension) through the `on…` methods, and gives it what it reads and the time.
- * The Solid adapter (providers/shared/use-provider-fetch-lifecycle.ts) calls those methods from effects; a test can
- * call them directly.
- */
-
 import { isAbortError } from "./abort";
 import { monotonicNow, NEVER } from "./monotonic";
 import { collectTopSHAs } from "./sha-selection";
 
 export const DEFAULT_INITIAL_SHA_LIMIT = 100;
 
-/**
- * While another window has the user's focus, automatic fetches come this many times less often: a Dashboard glanced at
- * now and then stays fresh enough, and a provider isn't asked every two minutes for a screen nobody looks at. Focus back
- * fetches at once what is older than `FOCUS_STALE_MS`.
- */
 export const UNFOCUSED_SLOWDOWN = 4;
 export const FOCUS_STALE_MS = 30_000;
 
@@ -37,25 +21,18 @@ export interface ProviderFetchArgs {
 
 interface PendingFetch {
   kind: "initial" | "refresh";
-  /** Commits a caller named (a Reload of one commit, background catch-up). */
   shas: string[];
-  /** A caller asked for the whole graph window; the named commits are fetched alongside it. */
   window: boolean;
   showStatus: boolean;
   retry: boolean;
-  /** Callers awaiting the request: settled once it has run, or when a cancel drops it. */
   waiters: (() => void)[];
 }
 
-/** What the lifecycle reads from the app, and the time. */
 export interface LifecycleEnvironment {
-  /** The view shown: a provider's own id, `dashboard`, `git`. */
   view: () => string;
   repoPath: () => string;
   graphRows: () => readonly { commit: { hash: string } }[];
-  /** The app's auto refresh period (ms; 0 is off), unless the provider has its own. */
   autoRefreshInterval: () => number;
-  /** Whether another window has the user's focus: automatic fetches then come `UNFOCUSED_SLOWDOWN` times less often. */
   unfocused?: () => boolean;
   suspended: () => boolean;
   /**
@@ -67,49 +44,32 @@ export interface LifecycleEnvironment {
   now?: () => number;
   setInterval?: (run: () => void, ms: number) => unknown;
   clearInterval?: (timer: unknown) => void;
-  /** The repository's provider data started over: the app's views of it read again. */
   onReset: () => void;
-  /** How many fetches run now (the footer's `… fetching`). */
   onActiveFetches: (count: number) => void;
 }
 
-/** What the provider gives the lifecycle. */
 export interface LifecycleProvider {
   providerId: string;
   shaLimit?: number | (() => number);
   isAvailable: () => boolean;
   isBackgroundReady: () => boolean;
   queriedSHAs: Set<string>;
-  /** Skip graph-SHA background catch-up (inventory providers). */
   skipShaBackground?: boolean;
-  /**
-   * One quiet first fetch once the repository's graph is read, whatever the view (an inventory provider, which has no
-   * graph-SHA catch-up). Once per repository: a failure waits for the provider's view, the dashboard or a Reload.
-   */
   fetchOnLoad?: boolean;
   reportUnavailable: (showStatus: boolean) => void;
   runInitialFetch: (args: ProviderFetchArgs) => Promise<void>;
   runRefresh: (args: ProviderFetchArgs) => Promise<void>;
   onResetCaches: () => void;
-  /** Override auto-refresh period. 0 or omit uses the app's. */
   refreshInterval?: () => number;
-  /** A status-showing fetch was cancelled before it could settle the status: clear a leftover `loading`. */
   onCancelledStatus?: () => void;
 }
 
 export class FetchLifecycle {
   private fetchInFlight = false;
-  /**
-   * A request that arrived while another fetch ran. It keeps what the caller asked for (explicit retry, status,
-   * selected SHAs, refresh vs initial) and runs once the current fetch settles; requests merge while waiting.
-   */
   private pendingFetch: PendingFetch | null = null;
-  /** Counts status-showing fetches as they start: only the latest may settle a `loading` it was cancelled under. */
   private statusFetchSeq = 0;
   private hasFetchedOnce = false;
-  /** The `fetchOnLoad` fetch started for this repository. */
   private loadFetchStarted = false;
-  /** The `fetchOnLoad` fetch while it runs: a view that opens meanwhile keeps it instead of fetching the same again. */
   private loadFetch: Promise<void> | null = null;
   private lastFetchedAt = NEVER;
   private autoRefreshTimer: unknown = null;
@@ -136,10 +96,6 @@ export class FetchLifecycle {
     return value ?? DEFAULT_INITIAL_SHA_LIMIT;
   }
 
-  /**
-   * Count provider data work while it runs. Provider activity (the footer's `… fetching`) reads this instead of the
-   * provider status, which can stay `loading`; the count always drops in `finally`, so it cannot get stuck.
-   */
   readonly trackFetch = async <T>(work: () => Promise<T>): Promise<T> => {
     this.setActiveFetches(this.activeFetches + 1);
     try {
@@ -199,7 +155,6 @@ export class FetchLifecycle {
     return this.now() < this.backoffUntil;
   }
 
-  /** Queue a request behind the running fetch; the promise settles once the queued request has run (or is dropped). */
   private queueFetch(next: Omit<PendingFetch, "waiters">): Promise<void> {
     return new Promise(resolve => {
       const current = this.pendingFetch;
@@ -242,10 +197,6 @@ export class FetchLifecycle {
     void run.finally(() => this.settleWaiters(next));
   }
 
-  /**
-   * A fetch that showed `loading` was cancelled (view switch): let the provider settle that status, unless a newer
-   * status-showing fetch (e.g. after a repository switch) has started and owns it now.
-   */
   private settleIfCancelled(signal: AbortSignal | undefined, seq: number | null) {
     if (seq !== null && seq === this.statusFetchSeq && signal?.aborted) this.provider.onCancelledStatus?.();
   }
@@ -294,10 +245,6 @@ export class FetchLifecycle {
     }
   };
 
-  /**
-   * The views that keep this provider fresh: its own tab, and the dashboard, which shows its events. Only its own tab
-   * shows loading: on the dashboard it fetches quietly.
-   */
   private watched(): boolean {
     const view = this.env.view();
     return view === this.provider.providerId || view === "dashboard";
@@ -342,7 +289,6 @@ export class FetchLifecycle {
     }
   }
 
-  /** Everything running or waiting stops: suspension, a reset, disposal. */
   readonly cancelRequests = () => {
     this.cacheEpoch++;
     if (this.fetchInFlight) this.lastFetchedAt = NEVER;
@@ -360,7 +306,6 @@ export class FetchLifecycle {
     this.settleWaiters(dropped);
   };
 
-  /** The repository's provider data starts over (another repository, other settings, a cache removed). */
   readonly resetCaches = () => {
     this.cancelRequests();
     this.hasFetchedOnce = false;
@@ -374,7 +319,6 @@ export class FetchLifecycle {
 
   // ── What changed: the adapter calls these when what they read changes ─────────────────────────────
 
-  /** The view, the suspension or the provider's data changed: a watched view fetches, others stop refreshing. */
   readonly onViewChange = () => {
     if (this.env.suspended()) return;
     const view = this.env.view();
@@ -402,7 +346,6 @@ export class FetchLifecycle {
     this.startAutoRefresh();
   };
 
-  /** The graph or the suspension changed: an inventory provider's one fetch once the repository loads. */
   readonly onGraphLoad = () => {
     if (!this.provider.fetchOnLoad) return;
     // Suspension cancels it: the fetch starts again after.
@@ -429,7 +372,6 @@ export class FetchLifecycle {
     });
   };
 
-  /** The graph changed: commits not asked about yet are fetched quietly. */
   readonly onGraphCommits = () => {
     if (this.env.suspended()) return;
     if (this.provider.skipShaBackground) return;
@@ -450,11 +392,6 @@ export class FetchLifecycle {
     this.env.untracked(() => void this.fetchInitial(ctrl.signal, allSHAs, false));
   };
 
-  /**
-   * The terminal's focus changed: back in focus, a watched view older than its interval (`FOCUS_STALE_MS` at least)
-   * fetches at once, as auto refresh would have while it was away. Not with auto refresh off, and not during a backoff
-   * after failures: focus is no retry (a failing or rate-limited server isn't asked on every focus).
-   */
   readonly onFocusChange = () => {
     if (this.env.unfocused?.() || this.env.suspended() || !this.watched()) return;
     if (!this.hasFetchedOnce || this.fetchInFlight || this.inBackoff()) return;
@@ -466,7 +403,6 @@ export class FetchLifecycle {
     this.env.untracked(() => void this.fetchRefresh(controller.signal, this.env.view() === this.provider.providerId));
   };
 
-  /** The auto refresh period changed: a watched view restarts its timer with it. */
   readonly onIntervalChange = () => {
     if (this.env.suspended()) return;
     this.provider.refreshInterval?.();
@@ -477,6 +413,5 @@ export class FetchLifecycle {
     }
   };
 
-  /** The adapter's owner is gone: nothing runs on. */
   readonly dispose = () => this.cancelRequests();
 }

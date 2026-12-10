@@ -1,27 +1,6 @@
-/**
- * Pure helper functions extracted from use-data-loader.ts.
- *
- * These functions contain the core data-loading business logic and are
- * framework-agnostic, making them unit-testable without SolidJS, opentui,
- * or live git subprocess dependencies.
- */
-
 import type { Commit, GraphRow } from "./types";
 import { isUncommittedHash, UNCOMMITTED_HASH } from "./types";
 
-/**
- * Compute the effective max commit count for a silent (auto-refresh or
- * settings-preserve) reload.
- *
- * For normal (non-silent) loads the configured pageSize is used as-is.
- * For silent/preserveLoaded reloads we fetch at least as many commits as are
- * already loaded, so the user doesn't lose history they've paged through.
- *
- * @param pageSize        The configured page size (maxCount from settings).
- * @param currentCommits  The currently loaded commit list (may include uncommitted node).
- * @param silent          Whether this is a background/silent reload.
- * @param preserveLoaded  Whether to preserve the current scroll depth.
- */
 export function computeSilentMaxCount(
   pageSize: number,
   currentCommits: Commit[],
@@ -33,15 +12,6 @@ export function computeSilentMaxCount(
   return Math.max(pageSize, realCount);
 }
 
-/**
- * Determine whether a fresh load result is identical to what's already loaded,
- * so that a silent auto-refresh can skip unnecessary reactive updates.
- *
- * Compares both hash and refs (serialized) for every commit.
- *
- * @param oldCommits  Currently loaded commits (including possible uncommitted node).
- * @param newCommits  Freshly fetched commits (including possible uncommitted node).
- */
 export function isStaleResult(oldCommits: Commit[], newCommits: Commit[]): boolean {
   if (oldCommits.length !== newCommits.length) return false;
   return oldCommits.every(
@@ -49,21 +19,10 @@ export function isStaleResult(oldCommits: Commit[], newCommits: Commit[]): boole
   );
 }
 
-/** Find the loaded commit decorated as the checked-out branch or detached HEAD. */
 export function findCurrentHeadHash(commits: Commit[]): string | undefined {
   return commits.find(commit => commit.refs.some(ref => ref.isCurrent))?.hash;
 }
 
-/**
- * Inject a synthetic "uncommitted changes" node at the front of the commit list
- * when the working tree is dirty.
- *
- * The node's parent is the HEAD commit, so buildGraph draws it as a side branch
- * off the tip.
- *
- * @param commits   The commit list to prepend to (mutated in-place).
- * @param headHash  Hash of the current HEAD commit.
- */
 export function injectUncommittedNode(commits: Commit[], headHash: string): void {
   const uncommitted: Commit = {
     hash: UNCOMMITTED_HASH,
@@ -82,17 +41,6 @@ export function injectUncommittedNode(commits: Commit[], headHash: string): void
   commits.unshift(uncommitted);
 }
 
-/**
- * Build a stash-by-parent map from a list of stash commits, filtering to only
- * stashes whose parent hash exists in the loaded commit set.
- *
- * Also injects synthetic "stash (N)" ref badges onto the parent commits so the
- * graph can render them.
- *
- * @param stashes   Stash commit objects (from getStashList).
- * @param commits   The real commit list (excluding any uncommitted node).
- * @returns         Map of parent-hash → stash Commit[].
- */
 export function buildStashByParent(stashes: Commit[], commits: Commit[]): Map<string, Commit[]> {
   const stashByParent = new Map<string, Commit[]>();
   if (stashes.length === 0) return stashByParent;
@@ -121,17 +69,6 @@ export function buildStashByParent(stashes: Commit[], commits: Commit[]): Map<st
   return stashByParent;
 }
 
-/**
- * Compute the target cursor index after loading new data.
- *
- * Priority:
- *   1. stickyHash — restore the user's previous position by hash.
- *   2. Current-branch tip — land on the first current-branch row.
- *   3. Index 0 — fallback.
- *
- * @param rows        Newly built graph rows.
- * @param stickyHash  Hash to restore (undefined = use current-branch tip).
- */
 export function computeTargetIndex(rows: GraphRow[], stickyHash?: string): number {
   if (stickyHash) {
     const idx = rows.findIndex(r => r.commit.hash === stickyHash);

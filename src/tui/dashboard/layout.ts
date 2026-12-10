@@ -1,9 +1,5 @@
-/** The Dashboard's columns in the terminal: how many characters the Branch column takes. */
-
-/** The longest branch name the Branch column shows whole; a longer one ends in `…`. */
 export const BRANCH_MAX = 20;
 
-/** `feature/payments-retry-…` for a name longer than `max`. */
 export const cutBranch = (name: string, max = BRANCH_MAX) => (name.length <= max ? name : `${name.slice(0, max - 1)}…`);
 
 /**

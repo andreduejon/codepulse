@@ -1,4 +1,3 @@
-/** GitHub's runs per commit: the details' data and the graph's badges. */
 import type { GraphBadge } from "../provider-model";
 import { categorize, underway } from "../status";
 import type { GitHubCommitData, GitHubWorkflowRun } from "./types";
@@ -23,15 +22,6 @@ export function mapRunToBadge(status: string, conclusion: string | null): GraphB
   }
 }
 
-/**
- * Aggregate all runs for a single SHA into a GraphBadge.
- *
- * Worst-status wins for the top-level `badge` field:
- *   fail > running > pass > unknown
- *
- * Counts are the raw number of runs in each category.
- * `latestRunAt` / `latestStatus` refer to the most-recently-updated run.
- */
 export function aggregateRunsToGraphBadge(sha: string, runs: GitHubWorkflowRun[]): GraphBadge {
   let passCount = 0;
   let failCount = 0;
@@ -90,10 +80,6 @@ export function aggregateRunsToGraphBadge(sha: string, runs: GitHubWorkflowRun[]
   };
 }
 
-/**
- * Group an array of workflow runs by commit SHA and build GraphBadges.
- * Returns a Map<sha, GraphBadge> suitable for storing in state.graphBadges.
- */
 export function buildGraphBadges(runs: GitHubWorkflowRun[]): Map<string, GraphBadge> {
   // Group by SHA
   const bySha = new Map<string, GitHubWorkflowRun[]>();
@@ -114,10 +100,6 @@ export function buildGraphBadges(runs: GitHubWorkflowRun[]): Map<string, GraphBa
   return badges;
 }
 
-/**
- * Group an array of workflow runs by commit SHA.
- * Returns a Map<sha, GitHubCommitData> for the detail panel.
- */
 export function buildCommitDataMap(runs: GitHubWorkflowRun[]): Map<string, GitHubCommitData> {
   const map = new Map<string, GitHubCommitData>();
   for (const run of runs) {
@@ -135,8 +117,4 @@ export function buildCommitDataMap(runs: GitHubWorkflowRun[]): Map<string, GitHu
   return map;
 }
 
-/**
- * Maximum number of SHAs per GraphQL batch request.
- * Node budget: 100 SHAs × 100 check-suites (scalars only) = 10,000 nodes.
- */
 export const GQL_BATCH_SIZE = 100;

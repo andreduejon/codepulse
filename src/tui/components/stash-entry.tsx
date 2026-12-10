@@ -8,7 +8,6 @@ import { ENTRY_PADDING_LEFT } from "./detail-types";
 import { FileTreeEntry } from "./file-tree-entry";
 import { TotalLinesChangedRow } from "./total-lines-changed-row";
 
-/** Pre-computed display data for a single file row inside a stash. */
 export interface StashFileRowData {
   row: FileTreeRow;
   cursored: boolean;
@@ -16,7 +15,6 @@ export interface StashFileRowData {
   highlightBg: string | undefined;
   scrolledName: string | null;
   itemIndex?: number;
-  /** Optional ref callback forwarded to the FileTreeEntry for scroll-into-view. */
   ref?: (el: Renderable) => void;
 }
 
@@ -24,35 +22,20 @@ export interface StashEntryProps {
   mouseEnabled?: boolean;
   headerItemIndex?: number;
   onActivate?: (index: number) => void;
-  /** The stash commit object. */
   stash: Commit;
-  /** Whether to show a spacer above this entry (true for all but the first). */
   showSpacer: boolean;
-  /** Whether this stash is expanded. */
   expanded: boolean;
-  /** Highlight background color for the header row (undefined = not cursored). */
   headerHighlightBg: string | undefined;
-  /** Banner-scrolled header label text (null = use label as-is, with truncation). */
   scrolledHeaderText: string | null;
-  /** Pre-computed file rows with per-row display state. */
   fileRows: StashFileRowData[];
-  /** Total loaded file count for the file count suffix (undefined = files not yet loaded). */
   fileCount: number | undefined;
-  /** Column widths for the file stat display. */
   addColWidth: number;
   delColWidth: number;
   totalAdd: number;
   totalDel: number;
-  /** Optional ref callback for the header row box (scroll-into-view). */
   headerRef?: (el: Renderable) => void;
 }
 
-/**
- * Renders a single collapsible stash entry in the stashes tab of the detail panel.
- *
- * All cursor/scroll/highlight state is pre-computed by the parent and passed as
- * plain props, keeping this component purely presentational.
- */
 export function StashEntry(props: Readonly<StashEntryProps>) {
   const t = useT();
   const [hovered, setHovered] = createSignal(false);

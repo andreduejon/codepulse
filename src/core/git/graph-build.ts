@@ -18,13 +18,6 @@ function walkFirstParentChain(
   }
 }
 
-/**
- * Phase 1: Build lookup maps from the commit list.
- *
- * - commitMap: hash → Commit for O(1) lookups
- * - childrenMap: parent hash → child hashes (reverse of parents[])
- * - currentBranchHashes: set of hashes on the current branch's first-parent chain
- */
 function buildLookupMaps(commits: Commit[]): {
   commitMap: Map<string, Commit>;
   childrenMap: Map<string, string[]>;
@@ -65,16 +58,6 @@ function buildLookupMaps(commits: Commit[]): {
   return { commitMap, childrenMap, currentBranchHashes };
 }
 
-/**
- * Phase 2: Compute branch ownership and remote-only classification.
- *
- * Determines which branch each commit belongs to (branchNameMap),
- * which branch names are remote-only (remoteOnlyBranches), and
- * which individual commit hashes are on remote-only branches (remoteOnlyHashes).
- *
- * Uses priority-sorted tip collection with 5 priority levels: a commit belongs to the highest-priority branch whose
- * first-parent chain reaches it.
- */
 function computeBranchOwnership(
   commits: Commit[],
   commitMap: Map<string, Commit>,
@@ -188,13 +171,6 @@ function computeBranchOwnership(
   return { branchNameMap, remoteOnlyBranches, remoteOnlyHashes };
 }
 
-/**
- * Post-pass: fix parentColors using definitive nodeColor values.
- *
- * During the main loop, parentLaneColors captures lane colors from the
- * child's perspective. The parent's actual nodeColor may differ. This
- * overwrites with the definitive color when the parent was processed.
- */
 function fixParentColors(
   rows: Pick<GraphRow, "parentHashes" | "parentColors">[],
   nodeColorByHash: Map<string, number>,
@@ -209,13 +185,6 @@ function fixParentColors(
   }
 }
 
-/**
- * Post-pass: dim all rows above the first non-remote-only row.
- *
- * If the topmost rows are only remote-only branches (e.g. renovate/*),
- * everything above the first tracked branch should appear dimmed. Their columns become copies (a row's columns may be
- * the row below's); returns the first row not dimmed, for their drawings (0 when none is).
- */
 function dimLeadingRemoteOnlyRows(rows: Pick<GraphRow, "isRemoteOnly" | "columns">[]): number {
   let firstNonRemoteOnlyRow = 0;
   for (let i = 0; i < rows.length; i++) {
@@ -231,18 +200,6 @@ function dimLeadingRemoteOnlyRows(rows: Pick<GraphRow, "isRemoteOnly" | "columns
   return firstNonRemoteOnlyRow;
 }
 
-/**
- * Add connectors spanning from one column to another.
- *
- * @param connectors - The mutable connector array to push into
- * @param laneColors - Current lane color index array
- * @param from - Source column (typically the node column)
- * @param to - Target column
- * @param color - Color index for branch connectors (new lane's color)
- * @param kind - "merge" (lane continues, T-junction), "branch" (new lane, corner),
- *               or "close" (lane ending, bottom corner)
- * @param remoteOnly - Whether these connectors belong to a remote-only branch
- */
 function addSpanningConnectors(
   connectors: Connector[],
   laneColors: number[],
@@ -301,15 +258,6 @@ function addSpanningConnectors(
   }
 }
 
-/**
- * Fan-out + commit-row merge optimization.
- *
- * When a commit has fan-out rows AND merge/branch connectors on its
- * commit row, check if the last fan-out row's connector and the commit
- * row's connectors are on OPPOSITE sides of the node column. If so,
- * combine them into a single row so the commit renders as 1 block
- * instead of 2. Keep 2 rows when connectors conflict on the same side.
- */
 function optimizeFanOutMerge(fanOutRows: Connector[][], connectors: Connector[], nodeColumn: number): void {
   if (fanOutRows.length === 0) return;
 
@@ -397,16 +345,11 @@ function optimizeFanOutMerge(fanOutRows: Connector[][], connectors: Connector[],
   }
 }
 
-/** Mutable lane state threaded through the main build loop. */
 interface LaneState {
   lanes: (string | null)[];
   laneRemoteOnly: boolean[];
   laneColors: number[];
   nextColorIdx: number;
-  /**
-   * The column a root commit ended on the row before. A new branch tip on the next row does not take it: an
-   * unrelated branch right below a root reads as one branch (an orphan gh-pages root above a feature branch).
-   */
   rootGap: number | null;
 }
 
@@ -462,12 +405,6 @@ function assignNodeColumn(hash: string, isRemoteOnly: boolean, ls: LaneState): n
   return nodeColumn;
 }
 
-/**
- * Build the base connector list for a commit row.
- *
- * Emits a "node" connector at `nodeColumn`, "straight" for active passing-through
- * lanes, and "empty" for null lanes.
- */
 function buildBaseConnectors(nodeColumn: number, isCommitRemoteOnly: boolean, ls: LaneState): Connector[] {
   const { lanes, laneRemoteOnly, laneColors } = ls;
   const connectors: Connector[] = [];
@@ -483,14 +420,6 @@ function buildBaseConnectors(nodeColumn: number, isCommitRemoteOnly: boolean, ls
   return connectors;
 }
 
-/**
- * Build fan-out rows for extra lanes that all point to the same commit hash.
- *
- * Mutates `ls` (closes extra lanes) and patches `connectors` to remove stray
- * straights for lanes that were just closed.
- *
- * @returns The fan-out connector rows (one per extra lane, farthest-first).
- */
 function buildFanOutRows(
   extraLanes: number[],
   nodeColumn: number,
@@ -582,12 +511,6 @@ function buildFanOutRows(
   return fanOutRows;
 }
 
-/**
- * Resolve parent lanes for a commit, mutating `ls` and returning parentLaneColors.
- *
- * Handles three cases: root commit (no parents), single parent, and merge commit
- * (multiple parents). Emits spanning connectors as needed via `addSpan`.
- */
 function resolveParentLanes(
   commit: Commit,
   nodeColumn: number,
@@ -728,12 +651,6 @@ function resolveParentLanes(
   return parentLaneColors;
 }
 
-/**
- * Build sorted parent and child relation lists for a graph row.
- *
- * Each list is sorted so same-branch entries come first (stable sort).
- * Returns { parentHashes, parentBranches, parentColors, children, childBranches, childColors }.
- */
 function buildRelationEntries(
   commit: Commit,
   commitBranch: string,
@@ -777,20 +694,12 @@ function buildRelationEntries(
   };
 }
 
-/** The commits drawn before a row, and the column each was drawn in: what a row's lanes depend on of those above. */
 type ProcessedColumns = Pick<Map<string, number>, "has" | "get">;
 
-/**
- * Which commits are drawn above the row being built: those of a lower row. Built once for a graph, it answers for the
- * first pass and for any row drawn again later alike.
- */
 class DrawnAbove implements ProcessedColumns {
-  /** The row being built. */
   row = 0;
   constructor(
-    /** Each commit's first row. */
     private readonly rowOf: Map<string, number>,
-    /** The rows of a commit listed more than once (pages that overlapped), in order. */
     private readonly repeatedAt: Map<string, number[]>,
     private readonly nodeColumns: Int32Array,
   ) {}
@@ -798,7 +707,6 @@ class DrawnAbove implements ProcessedColumns {
     const at = this.rowOf.get(hash);
     return at !== undefined && at < this.row;
   }
-  /** The column it was drawn in last above the row, as the first pass's map of drawn commits had it. */
   get(hash: string): number | undefined {
     let at = this.rowOf.get(hash);
     if (at === undefined || at >= this.row) return undefined;
@@ -807,23 +715,17 @@ class DrawnAbove implements ProcessedColumns {
   }
 }
 
-/** One row's drawing: its line's connectors and the fan-out lines above it. */
 interface RowDrawing {
   connectors: Connector[];
   fanOutRows?: Connector[][];
 }
 
-/** One row built: where its node is, its drawing, and its parents' lane colors. */
 interface BuiltRow extends RowDrawing {
   nodeColumn: number;
   nodeColor: number;
   parentLaneColors: number[];
 }
 
-/**
- * Builds one row from the lanes as the rows above left them (`ls`, which it moves on to below the row). The same for
- * the first pass and for a row drawn again from a saved lane state.
- */
 function buildRow(
   commit: Commit,
   remoteOnlyHashes: Set<string>,
@@ -894,7 +796,6 @@ const copyLanes = (ls: LaneState): LaneState => ({
   rootGap: ls.rootGap,
 });
 
-/** Whether the lanes now are the ones `columns` shows: then a row shares the row above's columns. */
 function sameColumns(columns: GraphColumn[] | null, ls: LaneState): columns is GraphColumn[] {
   if (!columns || columns.length !== ls.lanes.length) return false;
   for (let idx = 0; idx < columns.length; idx++) {
@@ -909,7 +810,6 @@ function sameColumns(columns: GraphColumn[] | null, ls: LaneState): columns is G
   return true;
 }
 
-/** Whether a commit's line joins other lanes itself (horizontals, corners, tees): then no fan-out line stands in for it. */
 export function commitRowHasConnections(connectors: readonly Connector[]): boolean {
   return connectors.some(
     c =>
@@ -923,7 +823,6 @@ export function commitRowHasConnections(connectors: readonly Connector[]): boole
   );
 }
 
-/** How many columns a row's drawing takes: its lanes, and any connector or fan-out line reaching further. */
 function drawingWidth(columns: readonly GraphColumn[], drawing: RowDrawing): number {
   let width = columns.length;
   for (const c of drawing.connectors) if (c.column + 1 > width) width = c.column + 1;
@@ -931,22 +830,14 @@ function drawingWidth(columns: readonly GraphColumn[], drawing: RowDrawing): num
   return width;
 }
 
-/** A drawing as the dimmed rows above the first tracked branch show it: every part remote-only, in copies. */
 const dimmedDrawing = (drawing: RowDrawing): RowDrawing => ({
   connectors: drawing.connectors.map(c => ({ ...c, isRemoteOnly: true })),
   fanOutRows: drawing.fanOutRows?.map(line => line.map(c => ({ ...c, isRemoteOnly: true }))),
 });
 
-/** Rows between two saved lane states: a row is drawn again from the state before its block, at most 63 rows on. */
 export const GRAPH_CHECKPOINT_ROWS = 64;
-/** Rows whose drawing is kept once drawn: a few screens around where one looks (and the first ones, from the build). */
 export const GRAPH_KEPT_DRAWINGS = 1024;
 
-/**
- * A graph's rows' drawings, kept for the rows looked at only: the lanes every 64 rows are saved, and a row's drawing
- * is built again from the save before it. The drawings were most of a graph's memory, each row's as wide as all its
- * lanes: 2.3 GB for 100,000 commits over 200 branches.
- */
 class GraphDrawings {
   private readonly kept = new Map<number, RowDrawing>();
   constructor(
@@ -955,7 +846,6 @@ class GraphDrawings {
     private readonly drawnAbove: DrawnAbove,
     private readonly checkpoints: readonly LaneState[],
   ) {}
-  /** Rows above this one are drawn dimmed (see dimLeadingRemoteOnlyRows): known once every row is built. */
   dimUntil = 0;
 
   keep(row: number, drawing: RowDrawing): void {
@@ -967,10 +857,6 @@ class GraphDrawings {
     }
   }
 
-  /**
-   * A row's drawing: kept, or built again with the rest of its block (each of them kept too): rows read one after
-   * another, as a span is, cost one build each.
-   */
   at(row: number): RowDrawing {
     const kept = this.kept.get(row);
     if (kept) {
@@ -993,11 +879,6 @@ class GraphDrawings {
   }
 }
 
-/**
- * A row of the graph. Its lanes, node and relations are kept; its drawing (`connectors`, `fanOutRows`) is built when
- * read, from the lanes saved before it, and kept while it is looked at. What reads every row (the heights, the width)
- * reads `fanOutCount`, `hasConnections` and `width`, kept with the row.
- */
 class IndexedGraphRow implements GraphRow {
   readonly #drawings: GraphDrawings;
   readonly #at: number;
@@ -1036,20 +917,6 @@ class IndexedGraphRow implements GraphRow {
   }
 }
 
-/**
- * Build graph layout from a list of commits.
- *
- * Each commit is assigned a column (the "lane" it lives in).
- * Active lanes are tracked as we go top-to-bottom through the commit list.
- * When a commit has multiple parents, new lanes are opened for the merges.
- * When a lane's commit appears, that lane is consumed.
- *
- * This version also emits merge/branch connectors between the node column
- * and secondary parent lanes so that diagonal lines are drawn properly.
- *
- * Rows that show the same lanes share one `columns` array, and a row's drawing is built when read (see
- * IndexedGraphRow): 100,000 commits over 200 branches took 2.3 GB.
- */
 export function buildGraph(commits: Commit[]): GraphRow[] {
   // Phase 1: Build lookup maps
   const { commitMap, childrenMap, currentBranchHashes } = buildLookupMaps(commits);
@@ -1072,10 +939,8 @@ export function buildGraph(commits: Commit[]): GraphRow[] {
   const checkpoints: LaneState[] = [];
   const drawings = new GraphDrawings(commits, remoteOnlyHashes, drawnAbove, checkpoints);
   const rows: IndexedGraphRow[] = [];
-  /** The first rows' drawings, as built: the first screen needs no second build. */
   const first: RowDrawing[] = [];
   let columns: GraphColumn[] | null = null;
-  /** The cells the rows' columns share: nothing changes one (the dimmed rows on top get copies). */
   const cells = new Map<number, GraphColumn>();
 
   for (let i = 0; i < commits.length; i++) {

@@ -55,11 +55,6 @@ export interface Theme {
   dashboardBg: string;
 }
 
-/**
- * The built-in providers' badge colors: a theme made before one of them may lack its pair, which then comes from the
- * theme's accent (the badge) and background (its text). A new provider adds no keys: it picks its colors from the
- * theme's others.
- */
 export const PROVIDER_THEME_COLORS = {
   githubActionsBg: "accent",
   githubActionsFg: "background",
@@ -97,9 +92,7 @@ export const themes: Record<string, Theme> = {
 
 export const themeNames = Object.keys(themes);
 
-/** Ids a theme had before, as saved settings and custom themes' `base` may still name it. */
 const RENAMED_THEMES: Readonly<Record<string, string>> = { "open-code-original": "codepulse-original" };
-/** A theme id as it is now: a renamed one's new id, any other as it is. */
 export const currentThemeId = (id: string): string =>
   (Object.hasOwn(RENAMED_THEMES, id) ? RENAMED_THEMES[id] : id) ?? id;
 

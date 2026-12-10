@@ -8,45 +8,31 @@
 import type { Connector, GraphRow } from "../../core/git/types";
 import type { GraphChar } from "./render";
 
-/** What to join: the pull request's head and its target, by the commit GitHub names, else by the branch. */
 export interface MergePreview {
   head: string;
   base: string;
   baseRef: string;
 }
 
-/** Where the line runs: the rows of its two ends (top above bottom), their nodes' columns, and its own column. */
 export interface MergePreviewSpan {
   top: number;
   bottom: number;
   topNode: number;
   bottomNode: number;
   column: number;
-  /** Its column is one more than the graph has: the graph is that much wider while it shows. */
   extra: boolean;
-  /** Which end is the target (the arrow's): the top one when the target moved on since the branch left it. */
   target: "top" | "bottom";
-  /** The head's end when the line comes straight into its node along its column: that end draws nothing of its own. */
   direct: "top" | "bottom" | null;
 }
 
-/** Whether a connector draws in the column: the graph also keeps `empty` ones, which draw nothing. */
 const drawsAt = (connector: Connector, column: number) => connector.column === column && connector.type !== "empty";
 
-/**
- * Whether no line of the row (its own, its connector, its fan-out lines) uses the column. A column past the row's width
- * is free without reading its drawing (built again when read, see buildGraph).
- */
 const isFree = (row: GraphRow, column: number) =>
   (row.width !== undefined && column >= row.width) ||
   (!row.columns[column]?.active &&
     !row.connectors.some(connector => drawsAt(connector, column)) &&
     !(row.fanOutRows ?? []).some(line => line.some(connector => drawsAt(connector, column))));
 
-/**
- * Which columns from `from` on any of these rows uses, each row read once (`used[column]`). A row narrower than `from`
- * uses none of them, and its drawing isn't read.
- */
 function usedColumns(rows: readonly GraphRow[], from: number, columns: number): Uint8Array {
   const used = new Uint8Array(Math.max(columns, 0));
   const mark = (column: number) => {
@@ -80,10 +66,6 @@ export function targetRowIndex(rows: readonly GraphRow[], preview: Omit<MergePre
   return remote >= 0 ? remote : byRef(ref => ref.type === "branch" && ref.name === preview.baseRef);
 }
 
-/**
- * The line for these rows; null when the graph lacks either end, they are one commit, or no column is left (every one
- * taken and the graph already as wide as it shows without scrolling sideways).
- */
 export function mergePreviewSpan(
   rows: readonly GraphRow[],
   preview: MergePreview | null,
@@ -123,7 +105,6 @@ export function mergePreviewSpan(
   return { ...ends, column, extra, direct: null };
 }
 
-/** Which of a commit's graph lines: the fan-out lines above it, its own, the connector below it. */
 export type GraphLinePart = "above" | "commit" | "below";
 
 /**

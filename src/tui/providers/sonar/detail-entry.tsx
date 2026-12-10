@@ -7,9 +7,7 @@ import { SonarIssuesTab } from "./issues-tab";
 import { SONAR_GATE_LEGEND, SONAR_ISSUES_LEGEND } from "./legend";
 import { SonarQualityGateTab } from "./quality-gate-tab";
 
-/** What Sonar hands the detail view; its Quality and Issues tabs share it. */
 export interface SonarDetailSource extends ProviderDetailSource<SonarCommitData> {
-  /** Read every branch again (`Reload commit`). */
   fetchCommitData: (sha: string, force?: boolean) => Promise<void>;
   fetchIssues: SonarService["fetchIssues"];
   server: () => string;

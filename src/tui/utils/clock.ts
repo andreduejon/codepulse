@@ -22,7 +22,6 @@ const [dayTicks, setDayTicks] = createSignal(0);
 let lastCoarseBucket = Math.floor(Date.now() / COARSE_BUCKET_MS);
 let lastDayKey = dayKeyOf(Date.now());
 
-/** The time now (ms), read so that the caller draws again on the next tick for its tier. */
 export function clockNow(tier: ClockTier = "minute"): number {
   if (tier === "minute") minuteTicks();
   else if (tier === "coarse") coarseTicks();
@@ -30,7 +29,6 @@ export function clockNow(tier: ClockTier = "minute"): number {
   return Date.now();
 }
 
-/** Every age on screen reads the clock again: once a minute while the app runs, and when the demo moves its clock on. */
 export function tickClock(): void {
   const now = Date.now();
   const coarseBucket = Math.floor(now / COARSE_BUCKET_MS);
@@ -48,5 +46,4 @@ export function tickClock(): void {
   });
 }
 
-/** How often the app ticks: the shortest age on screen counts minutes. */
 export const CLOCK_TICK_MS = 60_000;

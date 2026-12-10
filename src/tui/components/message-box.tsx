@@ -8,7 +8,6 @@ export type UIMessageKind = "error" | "warning" | "info";
 
 export interface UIMessage {
   kind: UIMessageKind;
-  /** Where the message comes from (`Git`, `Snyk`, …); shown muted after the headline. */
   source?: string;
   title?: string;
   message: string;
@@ -16,19 +15,14 @@ export interface UIMessage {
 }
 
 interface MessageBoxProps {
-  /** Renderable id of the framed box. */
   id?: string;
   kind: UIMessageKind;
-  /** Shown muted after the headline. Without a title, the message's first sentence becomes the headline. */
   source?: string;
   title?: string;
   message: string;
   detail?: string;
-  /** Labelled detail lines: label in the foreground colour, its text muted on the next line. */
   entries?: readonly { label: string; text?: string }[];
-  /** `screen`: app background; `dialog`: panel background; `inset`: raised background, for notices inside a panel. */
   variant?: "screen" | "dialog" | "inset";
-  /** Shows a clickable `✕` at the end of the header line. */
   onDismiss?: () => void;
   mouseEnabled?: boolean;
 }

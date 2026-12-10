@@ -9,10 +9,6 @@ import { DashboardDetail } from "../dashboard-detail";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import { DialogFooter, DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 
-/**
- * The selected dashboard event's details as a dialog, where the terminal is too narrow for the side panel: the same
- * frame as the graph's compact details.
- */
 export function DashboardEventDialog(
   props: Readonly<{
     event: Accessor<DashboardEvent | null>;
@@ -20,10 +16,8 @@ export function DashboardEventDialog(
     onClose: () => void;
     onShowInGraph: () => void;
     onOpen: () => void;
-    /** Whether `o` opens something: the event's page, or the tab row's own. */
     canOpen?: () => boolean;
     scrollboxRef?: (element: ScrollBoxRenderable) => void;
-    /** The event's provider tab, as in the side panel: then Enter acts on its rows, `s` shows it in the graph. */
     tabProps?: Partial<ComponentProps<typeof DashboardDetail>>;
   }>,
 ) {

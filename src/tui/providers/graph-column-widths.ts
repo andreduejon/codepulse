@@ -2,23 +2,15 @@ import type { GraphBadge, GraphStatusCounts } from "../../core/provider-model";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH } from "../constants";
 import { statusCountChipsWidth } from "./shared/status-chips";
 
-/** Right padding inside the first (Author-position) column, before the second column. */
 export const FIRST_COLUMN_PADDING = 2;
 
 export interface GraphColumnWidths {
-  /** Author position: Git author, CI status chips, OpenShift Live, Snyk severity (includes its right padding). */
   first: number;
-  /** Date position: Git date, CI last run, OpenShift Cache, Snyk last scan. */
   second: number;
 }
 
-/** Git's Author and Date columns. */
 export const GIT_WIDTHS: GraphColumnWidths = { first: AUTHOR_COL_WIDTH, second: DATE_COL_WIDTH };
 
-/**
- * A provider's column widths, computed once per badge map (a refresh brings a new one): header, rows and the
- * subject-width budget all ask, so they always agree.
- */
 export function cachedWidths(
   compute: (badges: ReadonlyMap<string, GraphBadge>) => GraphColumnWidths,
 ): (badges: ReadonlyMap<string, GraphBadge>) => GraphColumnWidths {
@@ -51,7 +43,6 @@ export function chipColumnWidths(
   };
 }
 
-/** CI badge counts as chip counts, including the neutral (cancelled, skipped, unknown) count. */
 export function ciBadgeCounts(badge: GraphBadge | undefined): GraphStatusCounts | undefined {
   return badge
     ? {

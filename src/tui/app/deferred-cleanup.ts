@@ -10,12 +10,10 @@ export function deferredCleanup(run: () => void, held: () => boolean) {
     run();
   };
   return {
-    /** Its time has come: it runs now, or once nothing holds it. */
     due: () => {
       due = true;
       check();
     },
-    /** What held it may have let go. */
     check,
   };
 }

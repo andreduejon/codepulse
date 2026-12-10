@@ -37,7 +37,6 @@ const SONAR_HTTP_POLICY = {
   timeoutMessage: SONAR_BANNER.timeout,
 };
 
-/** How many open issues a branch's tab reads: Sonar's largest page. */
 export const SONAR_ISSUE_LIMIT = 500;
 
 /** How many redirects on the server itself are followed (a moved context path, a trailing slash). */
@@ -181,7 +180,6 @@ export async function fetchSonarGate(
   };
 }
 
-/** The measures a row shows, by the metric Sonar names them with. */
 const RATING_METRICS: Record<SonarRatingKind, string> = {
   security: "software_quality_security_rating",
   reliability: "software_quality_reliability_rating",
@@ -293,7 +291,6 @@ export async function fetchSonarQueue(
 const QUALITIES = new Set(["SECURITY", "RELIABILITY", "MAINTAINABILITY"]);
 const SEVERITY_ORDER = ["blocker", "high", "medium", "low", "info"];
 
-/** One page of `issues/search` as Sonar answers it. */
 interface SonarIssuesPage {
   total?: number;
   paging?: { total?: number };
@@ -309,19 +306,11 @@ interface SonarIssuesPage {
   }[];
 }
 
-/** Sonar's impact severities, worst first, as `impactSeverities` names them. */
 const IMPACT_SEVERITIES = ["BLOCKER", "HIGH", "MEDIUM", "LOW", "INFO"] as const;
 
-/** What one `issues/search` page may hold, and how far Sonar pages (10 000 results). */
 const ISSUE_PAGE = 500;
 const ISSUE_RESULTS_MAX = 10_000;
 
-/**
- * A branch's open issues, worst first, up to `SONAR_ISSUE_LIMIT`. Sonar answers in its own order (by date), so a
- * branch with more is read a severity at a time from the worst, page after page until the limit: the ones read are
- * the worst ones, not the newest. An issue of several severities counts once, at its worst. A severity not read in full
- * keeps Sonar's count of it.
- */
 export async function fetchSonarIssues(
   server: string,
   token: string,

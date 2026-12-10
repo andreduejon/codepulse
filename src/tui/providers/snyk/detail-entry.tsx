@@ -10,7 +10,6 @@ import { findSnykBaseline } from "./scan-diff";
 import type { SnykViewMemory } from "./view-memory";
 import { VULNERABILITY_LEGEND } from "./vulnerabilities-model";
 
-/** What Snyk hands the detail view; its Vulnerabilities and Dependencies tabs share it. */
 export interface SnykDetailSource extends ProviderDetailSource<SnykScanResult> {
   isScanning?: (sha: string) => boolean;
   scanCommit: (sha: string, force?: boolean) => Promise<SnykScanResult | null>;
@@ -21,7 +20,6 @@ interface SnykTabProps {
   context: DetailEntryContext;
 }
 
-/** What both Snyk tabs share: the scan, Scan, the view memory across tab switches, and the cursor. */
 function snykTabProps(props: SnykTabProps) {
   const memory = props.context.memory("snyk", (): SnykViewMemory => ({}));
   return {
@@ -47,7 +45,6 @@ function snykTabProps(props: SnykTabProps) {
     get workingTree() {
       return isUncommittedHash(props.context.sha);
     },
-    /** Like the CI and OpenShift Reload rows, Scan is muted and skipped while Snyk cannot work. */
     get unavailable() {
       return props.context.unavailable("snyk", props.source.status) !== null;
     },
@@ -62,7 +59,6 @@ function VulnerabilitiesTab(props: SnykTabProps) {
   const firstParents = createMemo(
     () => new Map(state.graphRows().map(row => [row.commit.hash, row.commit.parents[0]] as const)),
   );
-  /** The scan Vulnerabilities compares with: the first parent's, or the nearest scanned commit further back. */
   const baseline = () =>
     findSnykBaseline(
       props.context.sha,

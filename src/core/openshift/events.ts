@@ -1,17 +1,14 @@
-/** OpenShift's Dashboard events: what it stored for an app, as the Dashboard shows it. */
 import { type DashboardEvent, fact, timeOf, VERBS } from "../dashboard/events";
 import { formatDuration } from "../duration";
 import { OPENSHIFT_EVENTS_TAB, OPENSHIFT_ID } from "./id";
 import { cachedBuildStatus, type OpenShiftCacheEntry } from "./merge";
 import { type OpenShiftWarning, warningTarget } from "./warnings";
 
-/** A build's BuildConfig and number, from its name (`shop-api-44`); a name without a number is its own config. */
 const buildParts = (name: string): { config: string; number: string | null } => {
   const numbered = /^(.+)-(\d+)$/.exec(name);
   return numbered ? { config: numbered[1] ?? name, number: numbered[2] ?? null } : { config: name, number: null };
 };
 
-/** A build's name as its BuildConfig and number (`shop-api-44`: `shop-api #44`); a name without a number as it is. */
 export const buildLabel = (name: string): string => {
   const { config, number } = buildParts(name);
   return number === null ? name : `${config} #${number}`;
@@ -102,6 +99,5 @@ export function openShiftEvents(app: string, entries: readonly OpenShiftCacheEnt
   return [...events.values()];
 }
 
-/** Whether an event is a saved warning, not a build. */
 export const isOpenShiftWarningEvent = (event: DashboardEvent) =>
   event.id.startsWith(`${event.app}:${OPENSHIFT_ID}:warning:`);

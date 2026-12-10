@@ -1,17 +1,6 @@
-/**
- * The Events tab's tree, without drawing: namespace, then each reason (what a failing resource's status says first,
- * then the warnings', then the Normal events' the cluster lists now, each newest first), then the resources it
- * happened to, newest first. An event is always about one object, so ten pods crash-looping are ten BackOff events:
- * one reason row with ten resources. A resource the cluster no longer has, or whose events OpenShift deleted, is
- * shown from the cache: cached. Each row carries its prefix (the tree's lines), so the tab only draws it.
- */
 import type { OpenShiftFailure } from "../../../core/openshift/failures";
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 
-/**
- * What a reason is: `failure`, what a failing resource's status says (red, as `✗`); `warning`, a warning event (kept,
- * in the warning color); `normal`, a Normal event, shown while the cluster lists it.
- */
 export type EventsLevel = "failure" | "warning" | "normal";
 
 export type EventsRow =
@@ -24,31 +13,20 @@ export type EventsRow =
       count: number;
       open: boolean;
       level: EventsLevel;
-      /** Every resource below it is cached: it is over, muted. */
       cached: boolean;
     }
   | {
       kind: "resource";
       key: string;
       prefix: string;
-      /** Its kind and name, as the row says them: `Pod shop-api-7d9f8-x2k4q`. */
       resourceKind: string;
       name: string;
-      /** The cluster no longer has it (a replaced pod, a pruned build). */
       removed: boolean;
-      /**
-       * Shown from the cache: the cluster's latest lists lack the resource's uid, or every one of its events' uids
-       * (OpenShift deleted them). The row says `(cached)` and is muted.
-       */
       cached: boolean;
-      /** Its events of this reason (one, unless their messages differed). */
       count: number;
       lastSeen: string | null;
-      /** A failure's part of the status (`waiting`, `last run`), shown where an event shows its time. */
       status?: string;
-      /** Its newest event of this reason: what the resource is (namespace, kind, name, uid), to open it. */
       warning: OpenShiftWarning;
-      /** Its reason's: a failure, a warning or a Normal event. */
       level: EventsLevel;
     };
 
@@ -58,7 +36,6 @@ export interface EventsTreeOptions {
   collapsed: ReadonlySet<string>;
   /** The Normal events the cluster lists now: after the warnings, never cached themselves. */
   normal?: readonly OpenShiftWarning[];
-  /** What the commit's failing resources' status says: before the warnings, cached only once the resource is gone. */
   failures?: readonly OpenShiftFailure[];
 }
 
@@ -72,7 +49,6 @@ const newestFirst = (a: OpenShiftWarning, b: OpenShiftWarning) => (b.lastSeen ??
 const branch = (lead: string, last: boolean) => `${lead}${last ? "└─ " : "├─ "}`;
 const below = (lead: string, last: boolean) => `${lead}${last ? "   " : "│  "}`;
 
-/** Groups by a key, keeping the order the items come in (newest first). */
 function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): T[][] {
   const groups = new Map<string, T[]>();
   for (const item of items) {
@@ -86,7 +62,6 @@ function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): T[][] {
 
 const LEVELS: readonly EventsLevel[] = ["failure", "warning", "normal"];
 
-/** Every row of the tab's tree. */
 export function eventsTreeRows(warnings: readonly OpenShiftWarning[], options: EventsTreeOptions): EventsRow[] {
   const levelOf = new Map<OpenShiftWarning, EventsLevel>([
     ...(options.failures ?? []).map(entry => [entry, "failure"] as const),

@@ -4,15 +4,6 @@ import { createEffect, createMemo, createSignal, type JSX, on, onCleanup, Show, 
 import { useT } from "../../hooks/use-t";
 import { scheduleScrollIntoView, useScrollSchedule } from "../../utils/scroll";
 
-/**
- * Search inside a log or object viewer: `/` opens the search row, typing jumps to the first hit, Enter keeps the
- * query and returns to the keys, `n` / `N` move to the next / previous hit, Esc clears the search (a second Esc
- * then closes the dialog as usual). Hits are case-insensitive.
- */
-/**
- * How many lines a text lost at its start: `after` begins where `before` continued (checked on a few lines). 0 when it
- * did not simply drop lines (another log, a refresh).
- */
 export function linesDropped(before: readonly string[], after: readonly string[]): number {
   if (before.length === 0 || after.length === 0 || before[0] === after[0]) return 0;
   const probe = Math.min(3, after.length);
@@ -29,11 +20,7 @@ export function linesDropped(before: readonly string[], after: readonly string[]
   return 0;
 }
 
-export function useLogSearch(opts: {
-  texts: () => readonly string[];
-  /** Scrolls a line into view; false when it can't yet (no layout), to try again after the next one. */
-  scrollToLine: (index: number) => boolean;
-}) {
+export function useLogSearch(opts: { texts: () => readonly string[]; scrollToLine: (index: number) => boolean }) {
   const [query, setQuery] = createSignal("");
   const [editing, setEditing] = createSignal(false);
   const [current, setCurrent] = createSignal<number | null>(null);
@@ -134,7 +121,6 @@ export function useLogSearch(opts: {
     }
     return false;
   };
-  /** `3/12` while searching; `0/0` when nothing matches. */
   const position = () => {
     const hits = matches();
     if (!term()) return "";
@@ -145,7 +131,6 @@ export function useLogSearch(opts: {
 
 export type LogSearch = ReturnType<typeof useLogSearch>;
 
-/** Highlight every case-insensitive hit of `term` in `text`; the current hit's line uses the accent background. */
 export function highlightHits(text: string, term: string, colors: { fg: string; bg: string }): JSX.Element {
   if (!term) return text;
   const lower = text.toLowerCase();
@@ -172,7 +157,6 @@ export function highlightHits(text: string, term: string, colors: { fg: string; 
  */
 export function useVisibleNumberWidth(opts: {
   scrollbox: () => ScrollBoxRenderable | undefined;
-  /** The last line on the screen; null while the lines have no layout yet. */
   lastVisible: (scrollbox: ScrollBoxRenderable, count: number) => number | null;
   lines: () => readonly unknown[];
   numberAt: (index: number) => number;
@@ -227,10 +211,6 @@ export function useVisibleNumberWidth(opts: {
   return () => Math.min(measured() ?? total(), total());
 }
 
-/**
- * A log line's number column (the padded number plus two spaces). The current hit's number is inverted in the hit
- * color across the whole column width, so its line stands out from the other hits.
- */
 export function LineNumber(props: Readonly<{ text: string; current: boolean }>) {
   const t = useT();
   return (
@@ -242,11 +222,6 @@ export function LineNumber(props: Readonly<{ text: string; current: boolean }>) 
   );
 }
 
-/**
- * The `/` search bar above the dialog footer, while searching or while a query is kept. An empty row separates it
- * from the text like the one before the footer; the text gives up both rows, so the dialog keeps its height. While
- * typing, the slash, the input and the hit count share the input background, inside the text inset.
- */
 export function LogSearchRow(props: Readonly<{ search: LogSearch; placeholder: string }>) {
   const t = useT();
   const background = () => (props.search.editing() ? t().backgroundElement : t().background);
@@ -281,7 +256,6 @@ export function LogSearchRow(props: Readonly<{ search: LogSearch; placeholder: s
   );
 }
 
-/** Columns kept free after a hit moved into view from the right. */
 const REVEAL_MARGIN = 4;
 
 /**
@@ -292,7 +266,6 @@ export function useSidewaysReveal(opts: {
   search: Pick<ReturnType<typeof useLogSearch>, "current" | "term">;
   texts: () => readonly string[];
   wrap: () => boolean;
-  /** Columns for the line text (the dialog's inner width without the line numbers). */
   width: () => number;
 }): (text: string) => string {
   const offset = createMemo(() => {

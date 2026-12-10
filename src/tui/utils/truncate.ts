@@ -21,7 +21,6 @@ export function truncateName(name: string, maxLen: number): string {
   return truncateCells(name, maxLen);
 }
 
-/** Cut `text` to `width` columns, ending in `…` when anything was cut (the single-character truncation marker). */
 export function endTruncate(text: string, width: number): string {
   if (width <= 0) return "";
   if (cellWidth(text) <= width) return text;

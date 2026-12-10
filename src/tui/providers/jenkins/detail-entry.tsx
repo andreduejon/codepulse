@@ -10,15 +10,10 @@ import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { JenkinsDetailTab } from "./detail-tab";
 import { JENKINS_LEGEND } from "./legend";
 
-/** What Jenkins hands the detail view. */
 export interface JenkinsDetailSource extends ProviderDetailSource<JenkinsCommitData> {
-  /** A build's stages and test report, read when it is expanded. */
   fetchJobsForRun: (run: JenkinsRun) => Promise<JenkinsJobFetchResult>;
-  /** Read one commit again (`Reload commit`). */
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
-  /** A build in the log viewer at an entry: 0 is the full log, stage `i` is `i + 1`. */
   onOpenBuild?: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) => void;
-  /** A failed test's error and stack in the log viewer, ←/→ to the other failed tests. */
   onOpenTestFailure?: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) => void;
 }
 

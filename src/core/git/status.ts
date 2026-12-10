@@ -1,4 +1,3 @@
-/** The working tree's state and the files of a commit or stash, read from Git's output. */
 import type { FileChange } from "./types";
 
 export interface WorkingTreeStatus {
@@ -7,10 +6,6 @@ export interface WorkingTreeStatus {
   untracked: number;
 }
 
-/**
- * @internal Exported for testing. Parse `git status --porcelain=v1` output
- * into a WorkingTreeStatus. Returns null if the working tree is clean.
- */
 export function parseStatusPorcelain(output: string): WorkingTreeStatus | null {
   let staged = 0,
     unstaged = 0,

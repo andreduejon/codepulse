@@ -1,4 +1,3 @@
-/** Split a file path into directory prefix and basename. */
 export function splitPath(filePath: string): { dirPrefix: string; basename: string } {
   const lastSlash = filePath.lastIndexOf("/");
   if (lastSlash < 0) return { dirPrefix: "", basename: filePath };
@@ -24,44 +23,27 @@ export function middleTruncate(text: string, maxLen: number): string {
   return `${text.slice(0, leftLen)}\u2026${text.slice(text.length - rightLen)}`;
 }
 
-/** Separator string between title segments. */
 export const TITLE_SEP = " \u00b7 ";
-/** Width of the separator in characters. */
 const SEP_LEN = 3;
 
-/** Width reserved for "esc close" on the right side of the title bar. */
 const ESC_CLOSE_WIDTH = 10;
 
-/** Title bar has paddingX={4}, so 4 chars on each side. */
 const TITLE_PADDING = 8;
 
 export function getDialogTitleContentWidth(dialogWidth: number): number {
   return Math.max(0, dialogWidth - TITLE_PADDING - ESC_CLOSE_WIDTH);
 }
 
-/** Minimum width we'll shrink the basename to before giving up. */
 const MIN_BASENAME_LEN = 8;
 
-/** Parts of the diff dialog title, with visibility flags based on width budget. */
 export interface DiffTitleParts {
-  /** File counter like "[2/5]". Empty string if single file. */
   counter: string;
-  /** Source label like "abc1234", "stash:abc1234", "staged". Empty string if dropped. */
   source: string;
-  /** Directory prefix (possibly middle-truncated). Empty string if dropped or no directory. */
   dirPrefix: string;
-  /** File basename (possibly middle-truncated in extreme cases). */
   basename: string;
-  /** Mode label like "new only", "old only". Empty string if hidden or unified. */
   mode: string;
 }
 
-/**
- * Compute the total character width of a title layout.
- * Segments in order: counter, source, dir+basename, mode.
- * Dir prefix is visually joined to basename (no separator between them).
- * Separators (" · ") go between present segment groups.
- */
 function layoutWidth(cw: number, sw: number, dw: number, bw: number, mw: number): number {
   const segments: number[] = [];
   if (cw > 0) segments.push(cw);
@@ -77,15 +59,6 @@ function layoutWidth(cw: number, sw: number, dw: number, bw: number, mw: number)
   return total;
 }
 
-/**
- * Build title parts for the diff dialog, applying width-based truncation.
- *
- * Truncation priority (first to go → last):
- * 1. Path prefix shrinks (middle truncation)
- * 2. Mode label hides
- * 3. Source label hides
- * 4. Basename middle-truncates (last resort)
- */
 export function buildDiffTitleParts(
   filePath: string,
   sourceLabel: string,
@@ -187,20 +160,14 @@ export function buildDiffTitleParts(
   };
 }
 
-/** One segment of a provider dialog title. Lower `drop` values are dropped first when the title does not fit. */
 export interface TitleSegmentInput {
   text: string;
   emphasis?: boolean;
   /** Never dropped; middle-truncated as the last resort (the identity: job, resource, run). */
   primary?: boolean;
-  /** Drop order for context segments (1 goes first). */
   drop?: number;
 }
 
-/**
- * Fit a segmented title to the dialog like the diff title: drop context segments in their `drop` order until the
- * title fits, then middle-truncate the primary segment(s), longest first. Empty segments are ignored.
- */
 export function fitTitleSegments(segments: readonly TitleSegmentInput[], dialogWidth: number): TitleSegmentInput[] {
   const usable = getDialogTitleContentWidth(dialogWidth);
   const width = (list: readonly TitleSegmentInput[]) =>

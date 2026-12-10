@@ -196,18 +196,15 @@ export async function resolveJenkinsJobs(
   token: string,
   signal?: AbortSignal,
   jobTree?: string,
-  /** Branch names in the graph: over the limit, their jobs are kept first. */
   preferredBranches: ReadonlySet<string> = new Set(),
 ): Promise<{
   jobs: JenkinsJobConfig[];
   rootData: Map<string, JenkinsJobApi>;
-  /** Each branch job's last build, from its project's listing: what a probe compares. */
   branchLastBuilds: Map<string, JenkinsJobApi["lastBuild"]>;
   error: string | null;
   failure?: ProviderFailure;
   complete: boolean;
   truncated: boolean;
-  /** Branch jobs of multibranch projects: how many are read, out of how many enabled ones. */
   branchJobs: { shown: number; total: number };
 }> {
   const resolved = new Map<string, JenkinsJobConfig>();
@@ -447,7 +444,6 @@ function matchingHeadShas(raw: unknown, wanted: Set<string>): string[] {
   return [...new Set(matches)];
 }
 
-/** Jenkins build results in the shared vocabulary, so builds and their stages (`mapWfapiStatus`) agree. */
 const BUILD_CONCLUSIONS: Record<string, string> = { aborted: "cancelled", not_built: "skipped" };
 
 export function mapStatus(
@@ -699,15 +695,10 @@ export async function fetchJenkinsGraphDataForSHAs(
   };
 }
 
-/** At most this many failed tests are kept and listed; the counts still say how many failed. */
 const MAX_FAILED_TESTS = 50;
 const TEST_REPORT_TREE =
   "failCount,passCount,skipCount,suites[cases[className,name,status,errorDetails,errorStackTrace]]";
 
-/**
- * A finished build's JUnit test report. Null when the build has none (404) or it could not be read: the build still
- * shows, only without a Tests row.
- */
 export async function fetchJenkinsTestReport(
   run: JenkinsRun,
   username: string | undefined,

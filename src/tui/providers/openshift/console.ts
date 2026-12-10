@@ -1,7 +1,6 @@
 import type { OpenShiftResource, OpenShiftResourceKind } from "../../../core/openshift/types";
 import { isValidOpenShiftServerUrl } from "../../../core/openshift/validation";
 
-/** The web console's page of each kind. A tag has no page of its own, so it opens its image stream. */
 const CONSOLE_KIND_PATH: Record<OpenShiftResourceKind, string> = {
   Build: "builds",
   Deployment: "deployments",
@@ -12,10 +11,6 @@ const CONSOLE_KIND_PATH: Record<OpenShiftResourceKind, string> = {
   ReplicationController: "replicationcontrollers",
 };
 
-/**
- * A namespace or resource page in the OpenShift web console. The console URL is its own setting: it cannot be worked
- * out from the API server URL. Null without a valid console URL.
- */
 export function openShiftConsoleUrl(
   consoleUrl: string,
   target: Readonly<{ namespace: string; resource?: OpenShiftResource }>,

@@ -1,4 +1,3 @@
-/** Which of two scans of a commit to keep. */
 import type { SnykScanResult } from "./types";
 
 /**

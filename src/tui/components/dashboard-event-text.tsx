@@ -11,12 +11,6 @@ import { useHoverTip } from "./hover-tip";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 
-/**
- * What happened: its mark (a commit has none), then its text, in a dashboard row (one line, cut) or the details'
- * headline (`wrap`, bold). A scan's counts take their severity's color, muted without findings, and a partial scan
- * ends in Snyk's warning `?`. `color` is the text's own (the selected row's); marks and counts keep theirs, unless
- * the event is `muted` (a calm row: nothing in it needs anyone), which draws all of it muted.
- */
 export function DashboardEventText(
   props: Readonly<{
     event: DashboardEvent;
@@ -24,7 +18,6 @@ export function DashboardEventText(
     wrap?: boolean;
     bold?: boolean;
     muted?: boolean;
-    /** The clock (tests): a scan past Stale after says it is out of date. */
     now?: number;
   }>,
 ) {
@@ -36,10 +29,6 @@ export function DashboardEventText(
     const found = event().counts;
     return found ? SEVERITIES.map(severity => [severity, found[severity]] as const) : null;
   };
-  /**
-   * After the text: what fixed a failure (`fixed by #813`, muted), and that a scan is past Stale after (`out of date`,
-   * in the warning colour its time has).
-   */
   const tail = (): { text: string; fg: string }[] => [
     ...(event().fixedBy === undefined ? [] : [{ text: ` · fixed by ${event().fixedBy}`, fg: t().foregroundMuted }]),
     ...((event().staleAt ?? Number.POSITIVE_INFINITY) <= (props.now ?? clockNow())
@@ -71,15 +60,12 @@ export function DashboardEventText(
     </Show>
   );
   const found = () => eventMark(event(), modules);
-  /** The mark, muted with the rest of a calm row. */
   const mark = () => {
     const own = found();
     return own && props.muted ? { ...own, color: () => t().foregroundMuted } : own;
   };
-  /** A piece's own color (a count's severity), or the muted one of a calm row. */
   const pieceFg = (fg: string | undefined) => (fg && props.muted ? t().foregroundMuted : fg);
   const textColor = () => (props.muted ? t().foregroundMuted : (props.color ?? t().foreground));
-  /** A row's text in pieces, each in its own color (a scan's counts in their severity's), to cut together. */
   const rowPieces = (): { text: string; fg?: string }[] => {
     const found = counts();
     if (!found) return [{ text: event().text }, ...tail()];
@@ -146,11 +132,6 @@ export function DashboardEventText(
     );
   }
 
-  /**
-   * A Dashboard row's: its mark a text of its own, which says what it means under the mouse, then the text, measured
-   * and cut at its end with `…` as the graph's subject is (OpenTUI's own cut takes out the middle), whole under the
-   * mouse.
-   */
   function row() {
     const [width, setWidth] = createSignal(0);
     const full = () =>

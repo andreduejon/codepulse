@@ -4,36 +4,28 @@ import { BADGE_NAME_MAX, BADGES_SHOWN_MAX } from "../constants";
 import type { ProviderRef, RefOpens } from "../providers/module";
 import { cellWidth } from "../utils/terminal-text";
 
-/** A badge before a graph row's subject: a Git ref, or a name a provider adds (a namespace, a pull request). */
 export interface RowBadge {
   name: string;
   type?: RefInfo["type"];
   isCurrent: boolean;
-  /** A provider's, in its colour; a Git ref's is in its lane's. */
   provider?: boolean;
   muted?: boolean;
   /** Never shortened (a pull request's number, the stashes' count): it goes into `+N` instead. */
   whole?: boolean;
-  /** A provider's: what it stands for and the merge the graph previews under the mouse (a pull request's). */
   about?: ProviderRef["about"];
   preview?: ProviderRef["preview"];
-  /** Where a click on it goes. */
   open?: RefOpens;
 }
 
-/** Which `+N` a badge folds into: the Git refs', the stashes' own, or the provider's names'. In this order in a row. */
 export type BadgeGroup = "ref" | "stash" | "provider";
 export const BADGE_GROUPS: readonly BadgeGroup[] = ["ref", "stash", "provider"];
 
 export const badgeGroup = (badge: RowBadge): BadgeGroup =>
   badge.provider ? "provider" : badge.type === "stash" ? "stash" : "ref";
 
-/** A click on a branch's, a tag's or HEAD's badge: the Info tab, which names them with their upstreams. */
 export const INFO_OPEN: RefOpens = { tab: INFO_TAB };
-/** A click on the stashes' badge: the Stashes tab, its first stash. */
 export const STASHES_OPEN: RefOpens = { tab: STASHES_TAB };
 
-/** Tags first, then branches, remotes, the stashes, the working tree, HEAD last. */
 const REF_ORDER: Record<string, number> = { tag: 0, branch: 1, remote: 2, stash: 3, uncommitted: 4, head: 5 };
 
 /**
@@ -74,14 +66,12 @@ export function rowBadges(
 }
 
 const NO_BADGES: readonly RowBadge[] = [];
-/** A row without badges: shown none, no `+N`. */
 const NO_LAYOUT: BadgeLayout = {
   shown: NO_BADGES,
   hidden: { ref: NO_BADGES, stash: NO_BADGES, provider: NO_BADGES },
   maxLength: BADGE_NAME_MAX,
 };
 
-/** What of a row's badges shows (in display order), what each group's `+N` holds, and where names are cut. */
 export interface BadgeLayout {
   shown: readonly RowBadge[];
   hidden: Readonly<Record<BadgeGroup, readonly RowBadge[]>>;

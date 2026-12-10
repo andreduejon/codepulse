@@ -8,17 +8,11 @@ import { testFailureText, testLabel } from "./tests";
 const STAGE_IN_PARALLEL = "Runs in parallel: the full log, with the other branches' lines";
 const STAGE_NOT_IN_LOG = "Not in the log yet: the full log";
 
-/** What a build log reads from the Jenkins provider. */
 export interface JenkinsLogReader {
   fetchRunLog: (run: JenkinsRun, signal?: AbortSignal) => Promise<string>;
   fetchJobsForRun: (run: JenkinsRun, signal?: AbortSignal) => Promise<JenkinsJobFetchResult>;
 }
 
-/**
- * A Jenkins build in the log viewer at an entry: the full log (its summary, then the console) and each stage's part
- * of the console, ←/→ between them. The summary is read again with the log, so `r` updates a running build. A finished
- * build's console no longer changes: its stages share one read for as long as the viewer is open.
- */
 export function jenkinsBuildLogTarget(
   ci: JenkinsLogReader,
   run: JenkinsRun,
@@ -59,7 +53,6 @@ export function jenkinsBuildLogTarget(
   };
 }
 
-/** A failed test in the log viewer: its error and stack, ←/→ to the build's other failed tests. Null without one. */
 export function jenkinsTestFailureTarget(
   run: JenkinsRun,
   failed: readonly JenkinsFailedTest[],

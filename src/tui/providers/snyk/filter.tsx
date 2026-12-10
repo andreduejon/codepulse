@@ -3,7 +3,6 @@ import type { SnykFinding } from "../../../core/snyk/types";
 import { TabFilterRow, useTabFilter } from "../shared/tab-controls";
 import type { SnykDetailTabProps } from "./tab-shared";
 
-/** `name@version` queries match the finding's own package exactly (like Dependencies); anything else is a substring of any field. */
 export function filterSnykFindings(findings: readonly SnykFinding[], query: string): SnykFinding[] {
   const term = query.trim().toLowerCase();
   if (term.lastIndexOf("@") > 0)
@@ -27,11 +26,9 @@ export function filterSnykFindings(findings: readonly SnykFinding[], query: stri
 
 export { highlightMatch } from "../shared/tab-controls";
 
-/** Snyk's filter: it edits once there is a scan to filter. */
 export const useSnykFilter = (props: Readonly<SnykDetailTabProps>, position: number | (() => number) = 1) =>
   useTabFilter(props, position, () => !!props.scan);
 
-/** Snyk's filter row: its placeholder unless the tab gives another. */
 export function SnykFilterRow(
   props: Omit<Parameters<typeof TabFilterRow>[0], "placeholder"> & { placeholder?: string },
 ) {

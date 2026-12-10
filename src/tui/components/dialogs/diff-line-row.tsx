@@ -1,15 +1,3 @@
-/**
- * DiffLineRow — renders a single line in the diff viewer.
- *
- * Extracted from DiffBlameDialog to keep the parent component focused on
- * orchestration while keeping the per-line rendering logic in one place.
- *
- * Handles three visual variants:
- *   - spacer: horizontal rule separator between hunks
- *   - hunk-header: @@ section header with optional blame column
- *   - continuation: overflow text from a wrapped line (indent + ↵ prefix)
- *   - regular (add/delete/context): line numbers + prefix + content
- */
 import { Show } from "solid-js";
 import type { Theme } from "../../context/theme";
 import {

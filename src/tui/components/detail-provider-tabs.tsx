@@ -8,10 +8,6 @@ import type { DetailEntryContext } from "../providers/shared/detail-entry";
 import type { DetailMemory } from "./detail-memory";
 import type { DetailNavRef, DetailViewProps } from "./detail-types";
 
-/**
- * One provider tab for a commit, with the detail cursor: the graph's details render the active one, the dashboard's
- * the selected event's.
- */
 export function ProviderTab(
   props: Readonly<{
     tab: DetailTab;
@@ -21,14 +17,10 @@ export function ProviderTab(
     mouseEnabled?: boolean;
     onMouseFocus?: () => void;
     contentWidth?: number;
-    /** Tab state while a tab is not shown (owned by the app, which outlives both layouts). */
     memory: DetailMemory;
-    /** The entry to open and mark (the dashboard's event), and its color. */
     target?: string;
     targetColor?: string;
-    /** Opens the diff dialog on a file the tab lists (a pull request's). */
     onOpenDiff?: (target: DiffTarget) => void;
-    /** Previews a merge in the graph beside it (a pull request's). */
     onMergePreview?: (preview: MergePreview | null) => void;
   }>,
 ) {
@@ -80,12 +72,10 @@ export function ProviderTab(
   return <>{props.providers.render(props.tab, context)}</>;
 }
 
-/** The provider tabs of a committed commit's detail view: the active one, from its provider's entry. */
 export function ProviderDetailTabs(
   props: Readonly<{
     view: DetailViewProps;
     sha: string;
-    /** Tab state while a tab is not shown (owned by the app, which outlives both layouts). */
     memory: DetailMemory;
   }>,
 ) {
