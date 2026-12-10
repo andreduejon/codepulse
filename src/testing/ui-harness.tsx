@@ -38,6 +38,12 @@ export function screenHelpers(setup: TestSetup, defaultPasses?: number) {
   const rows = () => frame().split("\n");
   const lineIndex = (label: string) => rows().findIndex(row => row.includes(label));
   const line = (label: string) => rows().find(row => row.includes(label)) ?? "";
+  const normLines = () =>
+    rows()
+      .map(row => row.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+  const spanOf = (rowLabel: string, needle = rowLabel) =>
+    setup.captureSpans().lines[lineIndex(rowLabel)]?.spans.find(span => span.text.includes(needle));
   const point = (label: string, offset = 1): Point => {
     const lines = rows();
     const y = lines.findIndex(row => row.includes(label));
@@ -100,6 +106,8 @@ export function screenHelpers(setup: TestSetup, defaultPasses?: number) {
     rows,
     lineIndex,
     line,
+    normLines,
+    spanOf,
     point,
     cellAt,
     cellOf,
