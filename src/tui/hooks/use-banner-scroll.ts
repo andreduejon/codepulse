@@ -11,12 +11,6 @@ const BANNER_PAUSE_MS = 1500;
  */
 export const BANNER_PASSES = 2;
 
-let defaultTiming = { tickMs: BANNER_TICK_MS, pauseMs: BANNER_PAUSE_MS };
-
-export function setDefaultBannerTiming(timing?: { tickMs: number; pauseMs: number }): void {
-  defaultTiming = timing ?? { tickMs: BANNER_TICK_MS, pauseMs: BANNER_PAUSE_MS };
-}
-
 /**
  * Shared hook for cursor-aware banner scrolling.
  *
@@ -43,7 +37,7 @@ export function useBannerScroll(
     timing?: { tickMs: number; pauseMs: number };
   } = {},
 ): Accessor<number> {
-  const timing = options.timing ?? defaultTiming;
+  const timing = options.timing ?? { tickMs: BANNER_TICK_MS, pauseMs: BANNER_PAUSE_MS };
   const [bannerOffset, setBannerOffset] = createSignal(0);
   const [bannerDirection, setBannerDirection] = createSignal<1 | -1>(1);
   let bannerTimer: ReturnType<typeof setInterval> | undefined;

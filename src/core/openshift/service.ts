@@ -159,6 +159,7 @@ export interface OpenShiftServicePorts {
   onLiveState: (state: OpenShiftLiveState) => void;
   /** The live session should start again (a retry, a reset): the adapter runs a new one. */
   restartLive: () => void;
+  /** The first wait before a dropped watch starts again, doubled up to 10 s (1 s by default): a test's shorter one. */
   watchRetryDelayMs?: number;
 }
 

@@ -9,7 +9,6 @@ import { eventually, pause, settle, waitForFrame } from "../../../testing/wait";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
-import { setDefaultBannerTiming } from "../../hooks/use-banner-scroll";
 import {
   ProviderRunTree,
   type ProviderTreeJob,
@@ -378,39 +377,35 @@ test("failure first: focusing the tab opens the first failed run with the cursor
 
 test("a cursored run whose name does not fit banner-scrolls instead of truncating", async () => {
   const long = "Workflow-with-a-name-far-too-long-for-this-panel-END";
-  setDefaultBannerTiming({ tickMs: 1, pauseMs: 1 });
-  try {
-    await withSetup(
-      await renderTree({
-        runs: [{ ...run("completed", "success", "2026-01-01T00:01:00Z"), label: long }],
-        jobs: [],
-        focused: false,
-        onReloadCommit: null,
-        openFailedRun: false,
-        boxWidth: 40,
-        width: 50,
-        height: 8,
-        skipSettle: true,
-      }),
-      async t => {
+  await withSetup(
+    await renderTree({
+      runs: [{ ...run("completed", "success", "2026-01-01T00:01:00Z"), label: long }],
+      jobs: [],
+      focused: false,
+      onReloadCommit: null,
+      openFailedRun: false,
+      boxWidth: 40,
+      width: 50,
+      height: 8,
+      skipSettle: true,
+    }),
+    async t => {
+      await t.flush();
+      await settle();
+      await t.flush();
+      const row = () => t.line("▸");
+      expect(row()).toContain("…");
+      const width = row().length;
+      t.setFocused(true);
+      // The banner's own pause (1.5 s) before it moves: the app's timing, as the cursored row has it.
+      await eventually(async () => {
         await t.flush();
-        await settle();
-        await t.flush();
-        const row = () => t.line("▸");
-        expect(row()).toContain("…");
-        const width = row().length;
-        t.setFocused(true);
-        await eventually(async () => {
-          await t.flush();
-          expect(row()).not.toContain("…");
-        });
-        expect(row()).not.toContain("Workflow-with-a-name-far");
-        expect(row().trimEnd().length).toBeLessThanOrEqual(width);
-      },
-    );
-  } finally {
-    setDefaultBannerTiming();
-  }
+        expect(row()).not.toContain("…");
+      });
+      expect(row()).not.toContain("Workflow-with-a-name-far");
+      expect(row().trimEnd().length).toBeLessThanOrEqual(width);
+    },
+  );
 });
 
 test("jobs that fail to load show the reason under the run", async () => {

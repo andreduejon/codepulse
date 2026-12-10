@@ -187,6 +187,7 @@ export interface ProviderRunTreeProps<TRaw, TJobRaw> extends DetailTabNavProps {
    */
   targetRunId?: string;
   targetColor?: string;
+  /** How long the target stays selected before its run opens (TARGET_OPEN_DELAY_MS): a test's shorter wait. */
   targetOpenDelayMs?: number;
   /** How a stopped run's mark reads under the mouse, as the tab's legend says it (`cancelled` by default). */
   cancelled?: CancelledWord;

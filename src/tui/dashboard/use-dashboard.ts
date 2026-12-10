@@ -84,7 +84,6 @@ export function useDashboard(
   opts: Readonly<{
     app: Accessor<DashboardApp>;
     active: Accessor<boolean>;
-    reloadDelayMs?: number;
     settings?: Accessor<DashboardSettings>;
     /** Saves the settings for the repository: a new mode. */
     onSettingsChange?: (next: DashboardSettings) => void;
@@ -153,7 +152,7 @@ export function useDashboard(
     reloadTimer = setTimeout(() => {
       reloadTimer = undefined;
       if (untrack(opts.active)) void reload();
-    }, opts.reloadDelayMs ?? RELOAD_DELAY_MS);
+    }, RELOAD_DELAY_MS);
   };
 
   createEffect(() => {

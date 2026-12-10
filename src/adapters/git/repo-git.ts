@@ -57,6 +57,7 @@ export async function runGit(
   args: string[],
   signal?: AbortSignal,
   maxStdoutBytes?: number,
+  /** When a command counts as slow, is stopped, and is killed after it was asked to stop: tests pass shorter ones. */
   limits: { slowMs?: number; timeoutMs?: number; killGraceMs?: number } = {},
 ): Promise<{ stdout: string; stderr: string; exitCode: number; truncated?: boolean }> {
   const started = monotonicNow();

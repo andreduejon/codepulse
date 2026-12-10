@@ -14,6 +14,7 @@ export function useOpenShift(opts: {
   /** Its API, cache and token: the root's (src/ports.ts). */
   adapters: OpenShiftAdapters;
   suspended?: Accessor<boolean>;
+  /** See the service's `watchRetryDelayMs`: for tests. */
   watchRetryDelayMs?: number;
 }) {
   const { state, actions } = opts;
