@@ -333,7 +333,7 @@ test("/ searches the resource log and object like the CI log", async () => {
 });
 
 test("o opens the resource in the web console when its URL is set, and the footer says so", async () => {
-  const openUrl = spyOn(browser, "openUrl").mockImplementation(() => {});
+  const openUrl = spyOn(browser, "openUrl").mockImplementation(async () => true);
   try {
     await withSetup(await renderResource("Pod"), async without => {
       expect(without.frame()).not.toContain("o open");

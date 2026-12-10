@@ -1,6 +1,7 @@
 import { useRenderer } from "@opentui/solid";
 import type { Accessor } from "solid-js";
 import { createSignal, onCleanup } from "solid-js";
+import type { SystemPort } from "../../core/system";
 import { useSystem } from "../context/ports";
 
 /**
@@ -18,6 +19,20 @@ import { useSystem } from "../context/ports";
  * The generic parameter `T` lets callers use a narrow string-union type as the
  * identifier (e.g. `CopyableField`) rather than plain `string`.
  */
+/**
+ * Copies text: over SSH through the terminal (OSC 52), so it lands on the machine in front of you; locally with the
+ * platform's tool, the terminal when that fails. False when neither could.
+ */
+export function clipboardCopy(
+  renderer: Pick<ReturnType<typeof useRenderer>, "capabilities" | "copyToClipboardOSC52">,
+  system: Pick<SystemPort, "copyToClipboard">,
+): (text: string) => boolean {
+  return text =>
+    renderer.capabilities?.remote
+      ? renderer.copyToClipboardOSC52(text)
+      : system.copyToClipboard(text) || renderer.copyToClipboardOSC52(text);
+}
+
 export function useClipboard<T extends string = string>(): {
   copiedId: Accessor<T | null>;
   copyToClipboard: (text: string, id: T) => void;
@@ -25,12 +40,7 @@ export function useClipboard<T extends string = string>(): {
   const [copiedId, setCopiedId] = createSignal<T | null>(null);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const system = useSystem();
-  const renderer = useRenderer();
-  const copy = (text: string) =>
-    renderer.capabilities?.remote
-      ? renderer.copyToClipboardOSC52(text)
-      : system.copyToClipboard(text) || renderer.copyToClipboardOSC52(text);
+  const copy = clipboardCopy(useRenderer(), useSystem());
   const copyToClipboard = (text: string, id: T) => {
     if (!copy(text)) return;
     setCopiedId(() => id);

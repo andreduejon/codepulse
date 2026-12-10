@@ -125,7 +125,7 @@ export async function renderOpenShiftTab(
 }
 
 test("o opens the selected namespace or resource in the web console, only when its URL is set", async () => {
-  const openUrl = spyOn(browser, "openUrl").mockImplementation(() => {});
+  const openUrl = spyOn(browser, "openUrl").mockImplementation(async () => true);
   const t = await renderOpenShiftTab();
   try {
     expect(t.press("o")).toBe(false);

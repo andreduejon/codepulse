@@ -67,7 +67,7 @@ async function renderLog(
     if (job.id === 2) return "";
     throw new Error("fake failure");
   });
-  const openUrl = spyOn(browser, "openUrl").mockImplementation(() => {});
+  const openUrl = spyOn(browser, "openUrl").mockImplementation(async () => true);
   const [url, setUrl] = createSignal<string | undefined>("https://example.com/run/42");
   let d: Awaited<ReturnType<typeof mountJobLog>>;
   try {

@@ -1,5 +1,6 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { TextAttributes } from "@opentui/core";
+import * as clipboardModule from "../../adapters/system/clipboard";
 import * as openUrlModule from "../../adapters/system/open-url";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { CodepulseConfig } from "../../core/settings/config";
@@ -197,7 +198,7 @@ test("Info for a commit the graph doesn't hold shows what Git reads: hash, autho
 });
 
 test("in the compact dialog, o opens the row's own page when the row has one, the event's page otherwise", async () => {
-  const opened = spyOn(openUrlModule, "openUrl").mockImplementation(() => {});
+  const opened = spyOn(openUrlModule, "openUrl").mockImplementation(async () => true);
   const event: DashboardEvent = { ...outsideEvent, sha: "e".repeat(40), url: "https://example.invalid/runs/1" };
   await withSetup(
     await launchDashboard({ width: 120, shas: ["e".repeat(40)], events: [event], extraSpies: () => [opened] }),
@@ -210,6 +211,21 @@ test("in the compact dialog, o opens the row's own page when the row has one, th
       d.actions.setDetailCursorShortcut(null);
       await d.key("o");
       expect(opened).toHaveBeenCalledWith("https://example.invalid/runs/1");
+    },
+  );
+});
+
+test("o with no browser on this machine copies the event's page, and the message box says so with the address", async () => {
+  const opened = spyOn(openUrlModule, "openUrl").mockImplementation(async () => false);
+  const copied = spyOn(clipboardModule, "copyToClipboard").mockImplementation(() => true);
+  const event: DashboardEvent = { ...outsideEvent, sha: "e".repeat(40), url: "https://example.invalid/runs/1" };
+  await withSetup(
+    await launchDashboard({ width: 200, shas: ["e".repeat(40)], events: [event], extraSpies: () => [opened, copied] }),
+    async d => {
+      await d.key("o");
+      await waitForFrame(d.setup, "No browser opened");
+      expect(d.frame()).toContain("The address is copied. https://example.invalid/runs/1");
+      expect(copied).toHaveBeenCalledWith("https://example.invalid/runs/1");
     },
   );
 });
@@ -241,7 +257,7 @@ test("a click on the selected event gives the event list the keyboard back, as a
 });
 
 test("in the compact dialog, the o open hint shows for a row with its own page and a click on it opens the row", async () => {
-  const opened = spyOn(openUrlModule, "openUrl").mockImplementation(() => {});
+  const opened = spyOn(openUrlModule, "openUrl").mockImplementation(async () => true);
   const event: DashboardEvent = {
     ...outsideEvent,
     sha: "e".repeat(40),

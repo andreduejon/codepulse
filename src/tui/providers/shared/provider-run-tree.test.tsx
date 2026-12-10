@@ -208,7 +208,7 @@ test("rows give names and marks only; a passed job is one row, a failed or runni
 });
 
 test("o opens the selected run or job page, and the footer offers it only on rows that have one", async () => {
-  const openUrl = spyOn(browser, "openUrl").mockImplementation(() => {});
+  const openUrl = spyOn(browser, "openUrl").mockImplementation(async () => true);
   try {
     await withSetup(await renderTree(), async t => {
       expect(t.shortcut).toHaveBeenLastCalledWith(null);
@@ -237,7 +237,7 @@ test("o opens the selected run or job page, and the footer offers it only on row
 });
 
 test("a job's notes follow its steps under their label; Enter opens one and o opens its page", async () => {
-  const openUrl = spyOn(browser, "openUrl").mockImplementation(() => {});
+  const openUrl = spyOn(browser, "openUrl").mockImplementation(async () => true);
   const opened = mock((_note: ProviderTreeNote) => {});
   try {
     await withSetup(await renderTree({ onOpenNote: opened }), async t => {
@@ -278,7 +278,7 @@ test("a job's notes follow its steps under their label; Enter opens one and o op
 });
 
 test("a re-run shows its latest attempt's jobs; earlier attempts fold into rows at the end", async () => {
-  const openUrl = spyOn(browser, "openUrl").mockImplementation(() => {});
+  const openUrl = spyOn(browser, "openUrl").mockImplementation(async () => true);
   try {
     await withSetup(await renderTree(), async t => {
       t.setJobs([

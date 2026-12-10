@@ -18,7 +18,7 @@ export interface MessageCenter {
   screenMessage: () => UIMessage | null;
   /** The notice on the details' tab (a Snyk scan's or a provider's warning), or none. */
   tabNotice: () => TabNotice | null;
-  /** A Git notice: what a fast-forward did, a commit the Dashboard couldn't show. */
+  /** A notice: what a fast-forward did, a commit the Dashboard couldn't show, a link no browser opened. */
   setGitNotice: Setter<UIMessage | null>;
   /** After a fetch: what moved, or which branches stayed behind (`explicit` for ctrl+f and `:pull`). */
   showFastForward: (result: FastForwardResult, explicit: boolean) => void;

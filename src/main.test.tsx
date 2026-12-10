@@ -5,7 +5,9 @@ import { providerCacheStore } from "./adapters/cache/cache-store";
 import { gitCli } from "./adapters/git/git-cli";
 import * as config from "./adapters/settings/config";
 import * as themeFile from "./adapters/settings/theme-file";
-import { startupProps } from "./main";
+import * as errorLog from "./adapters/system/error-log";
+import { getDebugEvents } from "./core/debug-events";
+import { recordUnexpectedError, startupProps } from "./main";
 
 test("`codepulse xyz` without a folder xyz opens the project selector saying so, instead of a fatal error", async () => {
   const missing = join(import.meta.dir, "no-such-folder-for-codepulse");
@@ -86,5 +88,19 @@ test("with a Git older than 2.17, or none, codepulse doesn't start: the error sc
     expect(fine.startupMode.kind).not.toBe("error");
   } finally {
     for (const spy of spies) spy.mockRestore();
+  }
+});
+
+test("an error nothing caught goes to Debug, naming the error log, and its details to that log", () => {
+  const written = spyOn(errorLog, "appendErrorLog").mockImplementation(() => {});
+  try {
+    const error = new Error("the parser met a line it didn't expect");
+    recordUnexpectedError(error, "/logs/errors.log");
+    expect(getDebugEvents().map(event => event.message)).toContain(
+      "Unexpected error: the parser met a line it didn't expect. Its details are in /logs/errors.log.",
+    );
+    expect(written).toHaveBeenCalledWith(error, expect.objectContaining({ path: "/logs/errors.log" }));
+  } finally {
+    written.mockRestore();
   }
 });

@@ -1,7 +1,9 @@
 import { existsSync, statSync } from "node:fs";
 import { render } from "@opentui/solid";
+import packageJson from "../package.json";
 import { closeProviderCaches } from "./adapters/cache/sha-sqlite-cache";
 import { readCustomThemesFile } from "./adapters/settings/theme-file";
+import { appendErrorLog, errorLogPath } from "./adapters/system/error-log";
 import { parseArgs } from "./cli/parse-args";
 import type { AppPorts } from "./core/app-ports";
 import { addDebugEvent, redactDebugValue } from "./core/debug-events";
@@ -119,8 +121,24 @@ export async function startupProps(
   };
 }
 
+/**
+ * An error nothing caught (in a handler, a timer, a promise): OpenTUI keeps the app running and shows it in its
+ * console. It also goes to Debug, and its details to the error log, so it is still there after codepulse ends.
+ */
+export function recordUnexpectedError(error: unknown, path = errorLogPath()): void {
+  const message = redactDebugValue(error instanceof Error ? error.message : String(error));
+  addDebugEvent({
+    source: "error",
+    status: "error",
+    message: `Unexpected error: ${message}. Its details are in ${path}.`,
+  });
+  appendErrorLog(error, { version: packageJson.version, path });
+}
+
 export async function main() {
   process.once("exit", () => closeProviderCaches());
+  process.on("uncaughtException", error => recordUnexpectedError(error));
+  process.on("unhandledRejection", reason => recordUnexpectedError(reason));
   const props = await startupProps(process.argv);
   await render(() => <App {...props} />, {
     exitOnCtrlC: true,

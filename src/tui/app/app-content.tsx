@@ -6,6 +6,7 @@ import type { CodepulseConfig, ProviderSection } from "../../core/settings/confi
 import { DEFAULT_MAX_COUNT, providerSettings } from "../../core/settings/config";
 import { type SettingsSection, settingsChanges } from "../../core/settings/provider-section";
 import { copySources, sharedValueSuggestions } from "../../core/settings/suggestions";
+import type { SystemPort } from "../../core/system";
 import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
 import { createDetailMemory } from "../components/detail-memory";
 import { createDetailNavRef } from "../components/detail-types";
@@ -19,6 +20,7 @@ import { ThemeContext, themeNames } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
 import { graphLaneLimit } from "../graph/viewport";
 import { useAncestry } from "../hooks/use-ancestry";
+import { clipboardCopy } from "../hooks/use-clipboard";
 import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { providerAccent } from "../providers/colors";
@@ -124,6 +126,25 @@ export function AppContent(props: Readonly<AppContentProps>) {
     onOpenDialog: render => dialogs.openProviderDialog(render),
   });
   const messages = useMessageCenter({ state, actions, providers });
+  /**
+   * The system as the app's screens reach it: a link no browser opened (none on this machine, over SSH) is copied
+   * instead, and the message box says so with the address.
+   */
+  const copyText = clipboardCopy(renderer, ports.system);
+  const system: SystemPort = {
+    ...ports.system,
+    openUrl: async url => {
+      const opened = (await ports.system.openUrl(url)) !== false;
+      if (!opened && url)
+        messages.setGitNotice({
+          kind: "warning",
+          title: "No browser opened",
+          message: copyText(url) ? `The address is copied. ${url}` : url,
+        });
+      return opened;
+    },
+  };
+  const screenPorts = { ...ports, system };
 
   /** Menu → Repository → Preferences where the app keeps them: what the setup starts from and its Save applies. */
   const livePreferences = livePreferenceStore({
@@ -371,7 +392,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     actions,
     repoPath: activeRepoPath,
     loadEvents: ports.dashboard.readEvents,
-    openUrl: ports.system.openUrl,
+    openUrl: system.openUrl,
     onCacheWrite: cacheStore.onWrite,
     settings,
     providers,
@@ -514,7 +535,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
   });
 
   return (
-    <PortsContext.Provider value={ports}>
+    <PortsContext.Provider value={screenPorts}>
       <ProviderModulesContext.Provider value={providerModules}>
         <GraphColumnsContext.Provider value={providers.graphColumns}>
           <ThemeContext.Provider value={{ ...themeState, theme: providerTheme }}>
