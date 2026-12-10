@@ -424,7 +424,7 @@ test("the Dashboard's warning under a closed reason or namespace opens them to s
   }
 });
 
-test("the legend names the colors of the reasons the tab shows: failure, warning, normal, and over (only in the cache)", () => {
+test("the legend names every color while the tab shows an event: failure, warning, normal, and over (only in the cache)", () => {
   const crash: OpenShiftFailure = {
     ...warning({ id: "status:crash", reason: "CrashLoopBackOff", lastSeen: null }),
     status: "waiting",
@@ -449,8 +449,13 @@ test("the legend names the colors of the reasons the tab shows: failure, warning
       ["old"],
     ),
   ).toEqual(["■ failure", "■ warning", "■ normal", "■ only in the cache"]);
-  // Only what a row shows: a commit with warnings alone explains the warning color.
-  expect(legend({ warnings: [warning({ id: "event-1" })] })).toEqual(["■ warning"]);
+  // Every color, as the other tabs list every mark: a commit with warnings alone gives the same legend.
+  expect(legend({ warnings: [warning({ id: "event-1" })] })).toEqual([
+    "■ failure",
+    "■ warning",
+    "■ normal",
+    "■ only in the cache",
+  ]);
   expect(legend({ warnings: [] })).toBeNull();
   expect(legend(null)).toBeNull();
 });

@@ -30,12 +30,13 @@ const EVENTS_COLORS: readonly [level: "failure" | "warning" | "normal", color: (
   ["normal", theme => statusColor(theme, "pass")],
 ];
 
-/** The Events tab's colors, each only when a reason shows it; muted: every event of it is only in the cache. */
-export function eventsLegend(rows: readonly EventsRow[]): LegendItem[] | null {
-  const reasons = rows.filter(row => row.kind === "reason");
-  const items: LegendItem[] = EVENTS_COLORS.filter(([level]) =>
-    reasons.some(row => !row.cached && row.level === level),
-  ).map(([level, color]) => [[["■", color]], level]);
-  if (reasons.some(row => row.cached)) items.push([[["■", theme => theme.foregroundMuted]], "only in the cache"]);
-  return items.length > 0 ? items : null;
-}
+/** The Events tab's colours, all of them whenever it has an event, as the other tabs list every mark. Muted: every
+ * event of it is only in the cache. */
+export const EVENTS_LEGEND: LegendItem[] = [
+  ...EVENTS_COLORS.map(([level, color]): LegendItem => [[["■", color]], level]),
+  [[["■", theme => theme.foregroundMuted]], "only in the cache"],
+];
+
+/** The Events tab's legend: every colour while a reason shows. */
+export const eventsLegend = (rows: readonly EventsRow[]): LegendItem[] | null =>
+  rows.some(row => row.kind === "reason") ? EVENTS_LEGEND : null;

@@ -57,7 +57,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                                        tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                              ■ failure  ■ warning  ■ normal
+                                                                        tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate         ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
 === shot 2: failing-pod (200x60) ===
@@ -119,7 +119,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                                                                                                                                        ■ failure  ■ warning  ■ normal
+                                                                                                                                                   ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
 === shot 3: build-pod (200x60) ===
@@ -181,6 +181,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                                                                                                                                        ■ failure  ■ warning  ■ normal
+                                                                                                                                                   ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 

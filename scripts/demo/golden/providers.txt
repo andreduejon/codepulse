@@ -136,7 +136,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
 
-                                                                        tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate                  ✓ passed  ● running  ✗ failed  ○ cancelled
+                                                                        tab Snyk · enter reload · esc back · ←/→ switch tab · ↑/↓ navigate       ✓ passed  ● running  ✗ failed  ○ cancelled  ! warning
 
 
 === shot 4: openshift-events (200x45) ===
@@ -183,7 +183,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                             tab Snyk · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                              ■ failure  ■ warning  ■ normal
+                                                             tab Snyk · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate         ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 
 === shot 5: snyk (200x45) ===

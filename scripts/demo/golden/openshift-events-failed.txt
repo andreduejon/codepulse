@@ -42,6 +42,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits       │     The token needs list on events.
   │                                                                                                                                           │
 
-                                                                                                                                                                        ■ failure  ■ warning  ■ normal
+                                                                                                                                                   ■ failure  ■ warning  ■ normal  ■ only in the cache
 
 

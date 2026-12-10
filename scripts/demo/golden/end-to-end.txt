@@ -130,7 +130,7 @@
     │ │ │ │ │
     │ │ │ █ │             52defc5  feat(sear                                                                                   ·······         ·······
 
-  │                                                                  ✓ passed  ● running  ✗ failed  ○ cancelled
+  │                                                       ✓ passed  ● running  ✗ failed  ○ cancelled  ! warning
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
   │                                                                enter reload · ←/→ switch tab · ↑/↓ navigate
   │   customer-notification-service   shop                                                                                                main   86 commits

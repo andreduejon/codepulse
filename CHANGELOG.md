@@ -22,6 +22,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- OpenShift's legends list every mark, as the other tabs' do: the Events tab
+  always names failure, warning, normal and only in the cache, and the
+  resources tab always names `!` warning. Moving between commits no longer
+  changes them.
 - codepulse runs in terminals down to 80 columns and 20 rows, macOS Terminal's
   80×24 window among them (90 and 30 before). Below 90 columns or 30 rows the
   layout is basic: the command bar shows only its views until `b` or ▴ at the

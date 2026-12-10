@@ -12,6 +12,7 @@ import { createDetailMemory, type DetailMemory } from "../../components/detail-m
 import type { DetailNavRef } from "../../components/detail-types";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { type OpenShiftDetailSource, openshiftDetail } from "./detail-entry";
 import { OpenShiftDetailTab } from "./detail-tab";
 
 const SHA = "a".repeat(40);
@@ -452,4 +453,32 @@ test("a resource's mark and its ! say what they mean under the mouse, in the leg
   } finally {
     await t.dispose();
   }
+});
+
+test("the legend names every mark, ! too, while the tab shows a resource, warned or not", () => {
+  const legend = (data: Partial<OpenShiftCommitData> | null) =>
+    openshiftDetail
+      .legend(
+        {
+          getCommitData: () => (data ? { sha: SHA, namespaces: [], warnings: [], ...data } : null),
+        } as OpenShiftDetailSource,
+        SHA,
+      )
+      ?.map(([markers, label]) => `${markers.map(([marker]) => marker).join("")} ${label}`) ?? null;
+  const namespace = {
+    namespace: "payments-dev",
+    deployments: [],
+    deploymentConfigs: [],
+    builds: [],
+    imageStreamTags: [],
+  };
+  expect(legend({ namespaces: [{ ...namespace, pods: [resource("Pod", "api-1")] }] })).toEqual([
+    "✓ passed",
+    "● running",
+    "✗ failed",
+    "○ cancelled",
+    "! warning",
+  ]);
+  expect(legend({ namespaces: [{ ...namespace, pods: [] }] })).toBeNull();
+  expect(legend(null)).toBeNull();
 });
