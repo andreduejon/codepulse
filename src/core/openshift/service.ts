@@ -667,6 +667,8 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     const token = await ports.token.get(ports.config());
     if (!token || signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
     const gen = ++watchGen;
+    // A session before it that hasn't ended yet builds nothing more: this one builds from its own list.
+    cancelLiveFlush();
     const baseDelayMs = ports.watchRetryDelayMs ?? 1000;
     let delayMs = baseDelayMs;
     /** Watches the cluster refused: not asked again this session, and their warning stays. */
