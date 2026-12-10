@@ -690,8 +690,9 @@ test("an open run ends in its copy row: it reads what it needs, then copies the 
 
 test("a copy that fails says so beside its row, one that is stopped says nothing", async () => {
   const clipboardSpy = spyOn(clipboard, "useClipboard").mockImplementation((() => ({
-    copiedId: () => null,
-    copyToClipboard: () => {},
+    // An earlier copy's `✓ copied` still shows: the failed one says so all the same.
+    copiedId: () => "copy:run-1",
+    copyToClipboard: () => false,
   })) as unknown as typeof clipboard.useClipboard);
   let outcome: "clipboard" | "error" | "aborted" = "clipboard";
   const json = mock(async () => {
@@ -718,8 +719,10 @@ test("a copy that fails says so beside its row, one that is stopped says nothing
         t.navRef.activateCurrentItem();
         await eventually(async () => {
           await t.settle();
-          if (shown) expect(t.line("Copy run as JSON")).toContain("✗ not copied");
-          else expect(json).toHaveBeenCalledTimes(3);
+          if (shown) {
+            expect(t.line("Copy run as JSON")).toContain("✗ not copied");
+            expect(t.line("Copy run as JSON")).not.toContain("✓ copied");
+          } else expect(json).toHaveBeenCalledTimes(3);
         });
         await t.settle();
         if (!shown) expect(t.line("Copy run as JSON")).not.toContain("not copied");

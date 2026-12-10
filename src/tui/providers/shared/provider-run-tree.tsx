@@ -337,11 +337,8 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     setNotCopied(null);
     try {
       const text = await copy.json(run, fetchedJobs().get(run.id) ?? [], ctrl.signal);
-      if (!ctrl.signal.aborted) {
-        copyToClipboard(text, `copy:${run.id}`);
-        // A copy sets `copiedId` at once: without it, neither the clipboard nor the terminal took the text.
-        if (copiedId() !== `copy:${run.id}`) copyFailed(run.id);
-      }
+      // Neither the clipboard nor the terminal took the text: said so, whatever an earlier copy showed.
+      if (!ctrl.signal.aborted && copyToClipboard(text, `copy:${run.id}`) === false) copyFailed(run.id);
     } catch (error) {
       // Stopped (the commit or the repository changed): nothing to say.
       if (!ctrl.signal.aborted && !isAbortError(error)) {
@@ -944,7 +941,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                             {BUSY.fetching}
                           </text>
                         </Show>
-                        <Show when={copiedId() === key}>
+                        <Show when={copiedId() === key && notCopied() !== run.id}>
                           <CopiedBadge selectable={!props.mouseEnabled} />
                         </Show>
                         <Show when={notCopied() === run.id}>
