@@ -1,9 +1,9 @@
 import type { BoxRenderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import type { CommandBarMode } from "../app/ui-state";
 import { useAppState } from "../context/state";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { useT } from "../hooks/use-t";
+import type { CommandBarMode } from "../types/ui-state";
 import { fitHints, type RankedHint } from "../utils/fit-hints";
 import { sameList } from "../utils/same-list";
 import { endTruncate } from "../utils/truncate";

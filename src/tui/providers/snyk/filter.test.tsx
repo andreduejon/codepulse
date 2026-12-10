@@ -4,11 +4,11 @@ import { MouseButtons } from "@opentui/core/testing";
 import { createSignal } from "solid-js";
 import type { SnykFinding } from "../../../core/snyk/types";
 import { testRender } from "../../../testing/render";
-import type { CommandBarMode, DialogId } from "../../app/ui-state";
-import type { DetailNavRef } from "../../components/detail-types";
 import { createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { useKeyboardNavigation } from "../../hooks/use-keyboard-navigation";
+import type { DetailNavRef } from "../../types/detail-nav-ref";
+import type { CommandBarMode, DialogId } from "../../types/ui-state";
 import { filterSnykFindings, SnykFilterRow, useSnykFilter } from "./filter";
 
 test("finding filter matches package/version, title, CVE and ID without mutating input", () => {

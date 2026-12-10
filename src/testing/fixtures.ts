@@ -7,7 +7,7 @@ import type { OpenShiftCommitData, OpenShiftNamespaceData, OpenShiftResource } f
 import type { GraphBadge, ProviderDetailView } from "../core/provider-model";
 import type { ProviderStatus } from "../core/provider-status";
 import type { SnykFinding, SnykScanResult } from "../core/snyk/types";
-import type { DetailNavRef } from "../tui/components/detail-types";
+import type { DetailNavRef } from "../tui/types/detail-nav-ref";
 
 export const FIXTURE_SHA = "abc123456789";
 export const FIXTURE_DATE = "2026-10-01T12:00:00Z";

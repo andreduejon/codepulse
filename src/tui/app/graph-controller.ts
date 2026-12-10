@@ -8,10 +8,10 @@ import type { ScrollBoxRenderable } from "@opentui/core";
 import { type Accessor, batch, createEffect } from "solid-js";
 import type { FastForwardResult } from "../../core/git/log";
 import type { GitPort } from "../../core/git/port";
-import type { DetailNavRef } from "../components/detail-types";
 import type { AppActions, AppState } from "../context/state";
 import { useDataLoader } from "../hooks/use-data-loader";
 import { useDetailLoader } from "../hooks/use-detail-loader";
+import type { DetailNavRef } from "../types/detail-nav-ref";
 
 export function useGraphController(opts: {
   state: AppState;

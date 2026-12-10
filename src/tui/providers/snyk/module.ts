@@ -4,7 +4,7 @@ import { snykProvider } from "../../../core/snyk/definition";
 import { snykRequirements } from "../../../core/snyk/requirements";
 import { isStaleSnykScan } from "../../../core/snyk/stale-scans";
 import type { SnykScanResult } from "../../../core/snyk/types";
-import type { TabNotice } from "../../app/app-tab-notice";
+import type { TabNotice } from "../../types/tab-notice";
 import { severityColor } from "../../utils/severity";
 import { providerModule } from "../module";
 import { type SnykDetailSource, snykDependenciesDetail, snykVulnerabilitiesDetail } from "./detail-entry";

@@ -1,4 +1,5 @@
 /** Rows every provider's Menu section can use. */
+
 import {
   cycleAutoRefreshSeconds,
   cycleProviderCacheLimit,
@@ -13,6 +14,7 @@ import {
 } from "../../../core/provider-settings";
 import { splitCommand, TOKEN_FROM, type TokenFrom, type TokenPort, type TokenSettings } from "../../../core/token";
 import type { SettingItem } from "../../hooks/menu-items-types";
+import { listLabels } from "../../settings/list-labels";
 
 /** Header, Enabled toggle, and Last refresh/scan info row shared by every provider section. */
 export function providerHeaderItems(opts: {
@@ -65,20 +67,23 @@ export function pollingDataItems(
   ];
 }
 
-/** Add-row editable + removable copyable list rows (jobs, namespaces, branches, projects). */
+/**
+ * Add-row editable + removable copyable list rows (jobs, namespaces, branches, projects), labelled from what an entry
+ * is as the setup's `listSection` names it (`New job`, `Job #1`).
+ */
 export function listFieldItems(opts: {
-  addLabel: string;
+  noun: string;
   placeholder: string;
-  itemPrefix: string;
   values: readonly string[];
   isDraftValid: (value: string) => boolean;
   onAdd: (value: string) => void;
   onRemove: (index: number) => void;
 }): SettingItem[] {
+  const { adder, entry } = listLabels(opts.noun);
   return [
     {
       kind: "editable",
-      label: opts.addLabel,
+      label: adder,
       placeholder: opts.placeholder,
       get: () => "",
       set: v => {
@@ -92,7 +97,7 @@ export function listFieldItems(opts: {
     },
     ...opts.values.map((value, idx) => ({
       kind: "copyable" as const,
-      label: `${opts.itemPrefix} #${idx + 1}`,
+      label: `${entry}${idx + 1}`,
       get: () => value,
       visualPrefix: "· ",
       onForget: () => opts.onRemove(idx),

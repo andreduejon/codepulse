@@ -49,9 +49,8 @@ export function buildJenkinsProviderItems(
     ...tokenItems({ settings: jenkinsCfg, fallback: "JENKINS_TOKEN", tokens, save: update }),
     ...pollingDataItems(jenkinsCfg, update),
     ...listFieldItems({
-      addLabel: "New job",
+      noun: "job",
       placeholder: "Enter job address…",
-      itemPrefix: "Job",
       values: jenkinsCfg.jobs.map(job => job.url),
       // A job already in the list (same URL, ignoring a trailing slash) is an invalid draft, like a duplicate branch.
       isDraftValid: isNewJob,

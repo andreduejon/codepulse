@@ -4,7 +4,7 @@
  * can't use goes to Debug. The Menu changes them through the setters.
  */
 
-import { type Accessor, createEffect, createSignal, type Setter, untrack } from "solid-js";
+import { type Accessor, createEffect, createSignal, untrack } from "solid-js";
 import { dashboardSettings } from "../../core/dashboard-settings";
 import type { ProviderView } from "../../core/provider-model";
 import type { ProviderSet } from "../../core/provider-set";
@@ -20,40 +20,9 @@ import type { SettingsPort } from "../../core/settings/port";
 import type { SettingsOwner, SettingsSection } from "../../core/settings/provider-section";
 import type { AppActions, AppState } from "../context/state";
 import type { createThemeState } from "../context/theme";
+import type { RepoSettings } from "../types/repo-settings";
 
 type ThemeState = ReturnType<typeof createThemeState>;
-
-export interface RepoSettings {
-  /** A provider's settings, its defaults filled in. */
-  of: <Settings extends SettingsSection>(definition: SettingsOwner<Settings>) => Accessor<Settings>;
-  /** Changes a provider's settings (the Menu saves them itself). */
-  set: <Settings extends SettingsSection>(definition: SettingsOwner<Settings>, next: Settings) => void;
-  dashboard: Accessor<ReturnType<typeof dashboardSettings>>;
-  setDashboard: Setter<ReturnType<typeof dashboardSettings>>;
-  /** Changes the Dashboard's settings and saves them for the open repository: its mode, from the footer or `p`. */
-  saveDashboard: (next: ReturnType<typeof dashboardSettings>) => void;
-  /** The view this repository opens in, as Menu → Providers → Start in shows it. */
-  startView: Accessor<ProviderView>;
-  setStartView: Setter<ProviderView>;
-  /** Menu → Repository → Preferences → Auto fast-forward: `f` and Auto fetch fast-forward too. */
-  autoFastForward: Accessor<boolean>;
-  setAutoFastForward: Setter<boolean>;
-  /** Menu → Repository → Preferences → Tooltips: a badge whose text is cut or that counts hidden ones shows the rest. */
-  tooltips: Accessor<boolean>;
-  setTooltips: Setter<boolean>;
-  /** Menu → Repository → Preferences → Tooltip delay (ms): how long the mouse rests before a tooltip opens. */
-  tooltipDelay: Accessor<number>;
-  setTooltipDelay: Setter<number>;
-  /** The app's name and group, for the project row and switching within the group. */
-  display: Accessor<Pick<CodepulseConfig, "group" | "appName">>;
-  setDisplay: Setter<Pick<CodepulseConfig, "group" | "appName">>;
-  /** A repository's config; what it ignores goes to Debug. */
-  read: (path: string) => CodepulseConfig;
-  /** Reads the open repository's settings again (`:reload` and Menu → Reload). */
-  reload: () => void;
-  /** Where the settings are kept. */
-  port: SettingsPort;
-}
 
 /** A provider's section with its defaults filled in. */
 export function resolvedSettings<Settings extends SettingsSection>(

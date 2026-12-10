@@ -2,8 +2,8 @@ import { type Accessor, createEffect, createMemo, createSignal, on } from "solid
 import type { AppPorts } from "../../core/app-ports";
 import { type Requirement, shownRequirements } from "../../core/requirements";
 import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
-import type { RepoSettings } from "../app/repo-settings";
 import type { AnyProviderModule } from "../providers/module";
+import type { RepoSettings } from "../types/repo-settings";
 import type { SettingItem } from "./menu-items-types";
 import { createToolChecks } from "./tool-checks";
 

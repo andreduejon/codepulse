@@ -9,7 +9,7 @@ import type { GitPort } from "../../core/git/port";
 import { computeDisplacedIndex } from "../../core/navigation";
 import type { AppActions, AppState } from "../context/state";
 import { usePathFilter } from "../hooks/use-path-filter";
-import type { CommandBarMode } from "./ui-state";
+import type { CommandBarMode } from "../types/ui-state";
 
 export type GraphMode = "normal" | "search" | "path" | "ancestry";
 

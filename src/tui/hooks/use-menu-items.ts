@@ -6,7 +6,6 @@ import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/se
 import { DEFAULT_TOOLTIP_DELAY_MS } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
 import type { TokenSettings } from "../../core/token";
-import type { RepoSettings } from "../app/repo-settings";
 import { useGit, useProviderSet, useSettings, useSystem } from "../context/ports";
 import { useProviderModules } from "../context/provider-modules";
 import { useAppState } from "../context/state";
@@ -21,6 +20,7 @@ import {
   setCycled,
   showStored,
 } from "../settings/repository-preferences";
+import type { RepoSettings } from "../types/repo-settings";
 import { branchColors, branchItems, branchTrackWidths } from "./menu-branch-items";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";

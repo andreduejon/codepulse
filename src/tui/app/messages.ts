@@ -9,8 +9,9 @@ import type { FastForwardResult } from "../../core/git/log";
 import type { UIMessage } from "../components/message-box";
 import { type AppActions, type AppState, providerIdle, providerStatusMessage } from "../context/state";
 import { dashboardFetchMessage, type FetchError, fetchErrorKey } from "../dashboard/fetch-errors";
+import type { TabNotice } from "../types/tab-notice";
 import { fastForwardMessage } from "../utils/fast-forward-message";
-import { hasProviderNotice, isTabNoticeStatus, type TabNotice, tabNoticeFor } from "./app-tab-notice";
+import { hasProviderNotice, isTabNoticeStatus, tabNoticeFor } from "./app-tab-notice";
 import type { ProviderHost } from "./providers";
 
 export interface MessageCenter {

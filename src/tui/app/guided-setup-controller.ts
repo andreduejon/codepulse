@@ -24,8 +24,9 @@ import {
   preferencesIn,
   readPreferences,
 } from "../settings/repository-preferences";
+import type { RepoSettings } from "../types/repo-settings";
 import type { AppLayoutProps } from "./layout";
-import { type RepoSettings, resolvedSettings } from "./repo-settings";
+import { resolvedSettings } from "./repo-settings";
 
 /** Whether the guided setup is open, and whether it opened by itself, on a repository codepulse has no settings for. */
 export interface SetupOpen {

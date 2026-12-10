@@ -7,7 +7,6 @@ import type { ScrollBoxRenderable } from "@opentui/core";
 import type { Accessor } from "solid-js";
 import { batch, Show } from "solid-js";
 import type { DetailPanelProps } from "../components/detail-panel";
-import type { DetailNavRef } from "../components/detail-types";
 import { DashboardEventDialog } from "../components/dialogs/dashboard-event-dialog";
 import DebugDialog from "../components/dialogs/debug-dialog";
 import { DetailDialog } from "../components/dialogs/detail-dialog";
@@ -20,10 +19,11 @@ import { useSettings } from "../context/ports";
 import { useAppState } from "../context/state";
 import { useT } from "../hooks/use-t";
 import JobLogDialog from "../providers/shared/job-log-dialog";
+import type { DetailNavRef } from "../types/detail-nav-ref";
+import type { RepoSettings } from "../types/repo-settings";
 import type { AppContentProps } from "./app-types";
 import type { DashboardController } from "./dashboard-controller";
 import type { DialogHost } from "./dialogs";
-import type { RepoSettings } from "./repo-settings";
 
 export function DialogLayer(
   props: Readonly<{

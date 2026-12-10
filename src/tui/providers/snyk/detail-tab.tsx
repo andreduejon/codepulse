@@ -8,7 +8,7 @@ import {
   type SnykVulnerabilityEntry,
 } from "../../../core/snyk/parser";
 import type { SnykFinding } from "../../../core/snyk/types";
-import { DETAIL_PANEL_WIDTH_FRACTION } from "../../constants";
+import { detailUsableWidth } from "../../components/detail-types";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
@@ -43,8 +43,6 @@ import {
 } from "./vulnerabilities-model";
 import { SectionView, type VulnerabilityRowsView } from "./vulnerabilities-rows";
 
-const MIN_PANEL_WIDTH = 60;
-const PANEL_PADDING_X = 4;
 const FINDING_PREFIX_WIDTH = 5;
 const METADATA_PREFIX_WIDTH = 6;
 type GroupBy = "severity" | "dependency";
@@ -145,12 +143,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
   const itemIndexes = createMemo(() => new Map(flatItems().map((item, index) => [itemKey(item), index])));
   const indexOf = (item: FlatItem) => itemIndexes().get(itemKey(item)) ?? -1;
 
-  const panelUsableWidth = () =>
-    Math.max(
-      1,
-      props.contentWidth ??
-        Math.max(Math.floor(dimensions().width * DETAIL_PANEL_WIDTH_FRACTION), MIN_PANEL_WIDTH) - PANEL_PADDING_X,
-    );
+  const panelUsableWidth = () => Math.max(1, detailUsableWidth(props.contentWidth, dimensions().width));
   /** Dependency view nests CVEs one level deeper (under package rows). */
   const nesting = () => (groupBy() === "dependency" ? 3 : 0);
   const findingLabelWidth = () => Math.max(1, panelUsableWidth() - FINDING_PREFIX_WIDTH - ROW_TAIL_WIDTH - nesting());

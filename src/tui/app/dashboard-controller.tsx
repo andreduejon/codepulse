@@ -11,7 +11,6 @@ import type { EventSource, ProviderView } from "../../core/provider-model";
 import { DashboardCommitFields, type DashboardDetailTab } from "../components/dashboard-detail";
 import CommitDetailView from "../components/detail";
 import { ProviderTab } from "../components/detail-provider-tabs";
-import { createDetailNavRef, type DetailNavRef } from "../components/detail-types";
 import type { UIMessage } from "../components/message-box";
 import type { AppActions, AppState, DetailTab } from "../context/state";
 import type { Theme } from "../context/theme";
@@ -22,11 +21,12 @@ import { handleDetailKey } from "../hooks/handle-detail-keys";
 import { openGraphDetails } from "../hooks/handle-graph-keys";
 import { providerColors } from "../providers/colors";
 import type { AnyProviderModule } from "../providers/module";
+import { createDetailNavRef, type DetailNavRef } from "../types/detail-nav-ref";
+import type { RepoSettings } from "../types/repo-settings";
 import { repoDisplayName } from "../utils/group-repos";
 import { scheduleScrollIntoView, scrollElementIntoView } from "../utils/scroll";
 import type { DialogHost, LayoutMode } from "./dialogs";
 import type { ProviderHost } from "./providers";
-import type { RepoSettings } from "./repo-settings";
 
 export function useDashboardController(opts: {
   state: AppState;

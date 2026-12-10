@@ -2,7 +2,7 @@ import { clearDebugEvents } from "../../core/debug-events";
 import { toggleAncestry } from "../../core/highlights";
 import type { EventSource } from "../../core/provider-model";
 import type { AppActions, AppState } from "../context/state";
-import type { CommandBarMode, DialogId } from "./ui-state";
+import type { CommandBarMode, DialogId } from "../types/ui-state";
 
 /** What `:` commands can reach in the app. */
 export interface AppCommandContext {

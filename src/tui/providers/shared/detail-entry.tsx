@@ -8,10 +8,10 @@ import type { Component, JSX } from "solid-js";
 import type { DiffTarget } from "../../../core/git/types";
 import type { ProviderDetailView } from "../../../core/provider-model";
 import type { LegendItem } from "../../components/detail-legend";
-import type { DetailNavRef } from "../../components/detail-types";
 import type { ProviderStatus } from "../../context/state";
 import type { MergePreview } from "../../graph/merge-preview";
 import type { DetailMemory } from "../../hooks/detail-memory";
+import type { DetailNavRef } from "../../types/detail-nav-ref";
 import type { RowShortcut } from "./open-row";
 
 /** What every provider's source has: its data for a commit, and its status (a getter, so it stays reactive). */

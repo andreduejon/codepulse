@@ -1,39 +1,9 @@
-import type { KeyEvent, Renderable } from "@opentui/core";
 import type { Commit, CommitDetail, DiffTarget, GraphRow } from "../../core/git/types";
-import { DETAIL_PANEL_WIDTH_FRACTION } from "../constants";
+import { detailPanelWidth, PANEL_PADDING_X } from "../constants";
 import type { DetailMemory } from "../hooks/detail-memory";
 import type { ProviderDetails } from "../providers/detail-entries";
+import type { DetailNavRef } from "../types/detail-nav-ref";
 import type { FileTreeRow } from "../utils/file-tree";
-
-/** Mutable ref populated by a detail view for app.tsx to call */
-export interface DetailNavRef {
-  /** Number of interactive items currently visible */
-  itemCount: number;
-  /** Activate the item at the current cursor index. Returns true if it was a jump-to-commit action. */
-  activateCurrentItem: () => boolean;
-  /** Direction of the last jump: "child" means we selected a child entry, "parent" means we selected a parent entry */
-  lastJumpFrom: "child" | "parent" | null;
-  /** Pending jump direction — persists across interactiveItems recomputations.
-   *  Set by handleJumpToCommit, cleared by app.tsx commit-change effect on non-jump navigation. */
-  pendingJumpDirection: "child" | "parent" | null;
-  /**
-   * The tab the next commit's details open on instead of their provider's first: the Dashboard's "Show in" jumps to
-   * the event's own (a pull request's: Pull requests; an OpenShift warning's: Events). Read once.
-   */
-  pendingTab?: string;
-  /** Move the detail cursor to the file with the given path (if visible in the current tab). */
-  scrollToFile: (filePath: string) => void;
-  /** Element refs for all interactive items, indexed by item position in the flat list. */
-  itemRefs: Renderable[];
-  /** Coalesced scroll-into-view timer for fast cursor movement. */
-  scrollTimer?: ReturnType<typeof setTimeout>;
-  /** Row shortcuts of the active tab (e.g. `v` on a vulnerable dependency); true when handled. */
-  handleKey?: (event: KeyEvent) => boolean;
-  /** Native detail-filter input owns typing before app shortcuts run. */
-  handleFilterKey?: (event: KeyEvent) => boolean;
-  /** Reveal the current row after a filter or scan resets its cursor. */
-  scrollToCursor?: () => void;
-}
 
 export interface DetailViewProps {
   contentWidth?: number;
@@ -59,8 +29,6 @@ export interface DetailViewProps {
 }
 
 /** Layout constants shared between committed and uncommitted detail views */
-/** Horizontal padding (paddingX=2 each side) subtracted from panel width. */
-export const PANEL_PADDING_X = 4;
 /** Width of the abbreviated commit hash (7 hex chars). */
 export const SHORT_HASH_LEN = 7;
 /** Space between hash and badge in child/parent entry rows. */
@@ -78,17 +46,12 @@ export const STATUS_COL_WIDTH = 2;
 /** Padding between the stat columns (status→+, +→-). */
 export const STAT_GAP = 1;
 
-const MIN_DETAIL_PANEL_WIDTH = 60;
-
 /**
  * Usable columns inside the detail panel: the compact dialog passes its exact content width; the sidebar is a share
  * of the terminal. Every detail tab uses this, so selected text scrolls within the same width in both layouts.
  */
 export function detailUsableWidth(contentWidth: number | undefined, terminalWidth: number): number {
-  return (
-    contentWidth ??
-    Math.max(Math.floor(terminalWidth * DETAIL_PANEL_WIDTH_FRACTION), MIN_DETAIL_PANEL_WIDTH) - PANEL_PADDING_X
-  );
+  return contentWidth ?? detailPanelWidth(terminalWidth) - 2 * PANEL_PADDING_X;
 }
 
 /**
@@ -108,15 +71,4 @@ export function fileRowOverflow(
       : STAT_PADDING_LEFT + STATUS_COL_WIDTH + STAT_GAP + widths.addColWidth + STAT_GAP + widths.delColWidth;
   const available = panelWidth - row.prefix.length - row.connector.length - statWidth;
   return row.name.length <= available ? null : { text: row.name, visibleWidth: available };
-}
-
-export function createDetailNavRef(): DetailNavRef {
-  return {
-    itemCount: 0,
-    activateCurrentItem: () => false,
-    lastJumpFrom: null,
-    pendingJumpDirection: null,
-    scrollToFile: () => {},
-    itemRefs: [],
-  };
 }

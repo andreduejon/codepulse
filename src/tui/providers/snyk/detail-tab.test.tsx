@@ -4,9 +4,9 @@ import { createSignal } from "solid-js";
 import type { SnykFinding, SnykScanResult } from "../../../core/snyk/types";
 import { testRender } from "../../../testing/render";
 import { settle } from "../../../testing/wait";
-import type { DetailNavRef } from "../../components/detail-types";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import * as clipboard from "../../hooks/use-clipboard";
+import type { DetailNavRef } from "../../types/detail-nav-ref";
 import { SnykDetailTab } from "./detail-tab";
 import { finding } from "./test-findings";
 

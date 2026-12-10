@@ -3,13 +3,13 @@ import { type Accessor, createEffect, createMemo, createSignal, For, type JSX, o
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { CommitInfo } from "../../core/dashboard/load";
 import { DETAIL_DEBOUNCE_MS } from "../../core/git/commit-detail";
-import type { TabNotice } from "../app/app-tab-notice";
 import { useGit, useProviderSet } from "../context/ports";
 import { useProviderModules } from "../context/provider-modules";
 import type { DetailTab } from "../context/state";
 import { markLegend } from "../dashboard/legend";
 import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
+import type { TabNotice } from "../types/tab-notice";
 import { formatDateTime } from "../utils/date";
 import { sameList } from "../utils/same-list";
 import { DashboardEventText } from "./dashboard-event-text";

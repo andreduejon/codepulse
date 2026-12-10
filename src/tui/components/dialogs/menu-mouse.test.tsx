@@ -13,10 +13,10 @@ import type { SonarSettings } from "../../../core/sonar/definition";
 import { DEFAULT_SONAR_CONFIG } from "../../../core/sonar/types";
 import { testRender } from "../../../testing/render";
 import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
-import type { RepoSettings } from "../../app/repo-settings";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import * as clipboard from "../../hooks/use-clipboard";
+import type { RepoSettings } from "../../types/repo-settings";
 import MenuDialog from "./menu-dialog";
 
 async function renderMenu(height = 60, configInfo?: ConfigInfo) {

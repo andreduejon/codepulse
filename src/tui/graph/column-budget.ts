@@ -8,8 +8,7 @@ import {
   AUTHOR_COL_WIDTH,
   COMPACT_THRESHOLD_WIDTH,
   DATE_COL_WIDTH,
-  DETAIL_PANEL_MIN_WIDTH,
-  DETAIL_PANEL_WIDTH_FRACTION,
+  detailPanelWidth,
   HASH_COL_WIDTH,
   PANEL_PADDING_X,
 } from "../constants";
@@ -50,11 +49,8 @@ export function graphDimensions(maxGraphColumns: number, laneLimit: number) {
 /** Columns the graph panel gets: the terminal minus the sidebar (wide layout) and the panel's own padding. */
 export function graphPanelWidth(terminalWidth: number): number {
   // The detail panel's own padding is inside its width, so only the graph panel's padding (both sides) comes off.
-  const detailPanelWidth =
-    terminalWidth >= COMPACT_THRESHOLD_WIDTH
-      ? Math.max(Math.floor(terminalWidth * DETAIL_PANEL_WIDTH_FRACTION), DETAIL_PANEL_MIN_WIDTH)
-      : 0;
-  return terminalWidth - detailPanelWidth - 2 * PANEL_PADDING_X;
+  const besideGraph = terminalWidth >= COMPACT_THRESHOLD_WIDTH ? detailPanelWidth(terminalWidth) : 0;
+  return terminalWidth - besideGraph - 2 * PANEL_PADDING_X;
 }
 
 /** Room for a row's refs, subject and the two right columns: after the graph, hash and description padding. */

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createRoot, createSignal } from "solid-js";
-import type { DetailNavRef } from "../../components/detail-types";
+import type { DetailNavRef } from "../../types/detail-nav-ref";
 import { OPEN_ROW_SHORTCUT, type RowShortcut, useOpenRowShortcut } from "./open-row";
 
 const navRef = (): DetailNavRef => ({

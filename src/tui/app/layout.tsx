@@ -11,7 +11,6 @@ import CommandBar from "../components/command-bar";
 import { DashboardDetail } from "../components/dashboard-detail";
 import { DashboardView } from "../components/dashboard-view";
 import DetailPanel, { type DetailPanelProps } from "../components/detail-panel";
-import type { DetailNavRef } from "../components/detail-types";
 import ErrorScreen from "../components/error-screen";
 import Footer from "../components/footer";
 import GraphView, { ColumnHeader } from "../components/graph";
@@ -32,6 +31,8 @@ import type { Theme } from "../context/theme";
 import { openGraphDetails } from "../hooks/handle-graph-keys";
 import type { RefOpens } from "../providers/module";
 import type { PreferenceChoices, RepositoryPreferences } from "../settings/repository-preferences";
+import type { DetailNavRef } from "../types/detail-nav-ref";
+import type { RepoSettings } from "../types/repo-settings";
 import type { useCommandBar } from "./command-bar";
 import type { useDashboardController } from "./dashboard-controller";
 import { DialogLayer } from "./dialog-layer";
@@ -40,7 +41,6 @@ import type { useGraphController } from "./graph-controller";
 import type { useMessageCenter } from "./messages";
 import type { ProviderHost } from "./providers";
 import type { RepoSession } from "./repo-session";
-import type { RepoSettings } from "./repo-settings";
 
 /** The side panel's width as the layout takes it: the fraction the graph's width budget counts with. */
 const DETAIL_PANEL_WIDTH = `${DETAIL_PANEL_WIDTH_FRACTION * 100}%` as const;

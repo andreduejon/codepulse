@@ -1,10 +1,10 @@
 import { KeyEvent, parseKeypress, type ScrollBoxRenderable } from "@opentui/core";
 import type { Accessor } from "solid-js";
-import type { CommandBarMode, DialogId } from "../app/ui-state";
-import type { DetailNavRef } from "../components/detail-types";
 import type { AppActions, AppState } from "../context/state";
 import { useKeys } from "../keyboard/dispatcher";
 import { appKeysDrive } from "../keyboard/scope";
+import type { DetailNavRef } from "../types/detail-nav-ref";
+import type { CommandBarMode, DialogId } from "../types/ui-state";
 import { createCloseOneCascadeStep } from "./handle-cascade-close";
 import { createCommandBarHelpers, handleCommandOrPathKey, handleSearchKey } from "./handle-command-bar-keys";
 import { handleDetailKey } from "./handle-detail-keys";

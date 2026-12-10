@@ -10,12 +10,12 @@ import type { CacheRepositorySummary, CacheStorePort } from "../../core/cache-st
 import { mergeOptions, startViewFor } from "../../core/settings/config";
 import { RECENT_APPS } from "../constants";
 import type { AppActions, AppState } from "../context/state";
+import type { RepoSettings } from "../types/repo-settings";
 import { nextGroupRepoPath } from "../utils/group-repos";
 import { rememberRecent } from "../utils/recent";
 import { applyRepoSession, captureRepoSession } from "./app-repo-session";
 import type { RepoSessionSnapshot } from "./app-types";
 import type { ProviderHost } from "./providers";
-import type { RepoSettings } from "./repo-settings";
 
 export function useRepoSession(opts: {
   state: AppState;

@@ -72,9 +72,8 @@ export function buildOpenShiftProviderItems(
       isDraftValid: v => isValidOpenShiftText(v.trim() || "dev/commit-sha"),
     },
     ...listFieldItems({
-      addLabel: "New namespace",
+      noun: "namespace",
       placeholder: "Enter namespace…",
-      itemPrefix: "Namespace",
       values: cfg.namespaces,
       // Like Snyk branches: a duplicate is an invalid draft, not a silent no-op.
       isDraftValid: isNewNamespace,

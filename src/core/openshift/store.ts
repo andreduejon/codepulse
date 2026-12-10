@@ -188,8 +188,8 @@ export function createOpenShiftStore() {
 
   /** What codepulse holds of a commit for its snapshot: its finished builds and its kept warnings. */
   const heldOf = (sha: string) => ({
-    builds: terminalBuildsOf(commits.get(sha)),
-    warnings: warningsBySha.get(sha) ?? [],
+    builds: terminalBuildsOf(commits.get(sha.toLowerCase())),
+    warnings: warningsBySha.get(sha.toLowerCase()) ?? [],
   });
 
   /** Keeps what the cluster listed; the warnings are linked to commits when the commits are published. */

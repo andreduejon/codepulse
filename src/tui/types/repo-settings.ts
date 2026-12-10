@@ -1,0 +1,39 @@
+/** What the app keeps of the open repository's settings, as the Menu, the providers and the Dashboard use them. */
+import type { Accessor, Setter } from "solid-js";
+import type { dashboardSettings } from "../../core/dashboard-settings";
+import type { ProviderView } from "../../core/provider-model";
+import type { CodepulseConfig } from "../../core/settings/config";
+import type { SettingsPort } from "../../core/settings/port";
+import type { SettingsOwner, SettingsSection } from "../../core/settings/provider-section";
+
+export interface RepoSettings {
+  /** A provider's settings, its defaults filled in. */
+  of: <Settings extends SettingsSection>(definition: SettingsOwner<Settings>) => Accessor<Settings>;
+  /** Changes a provider's settings (the Menu saves them itself). */
+  set: <Settings extends SettingsSection>(definition: SettingsOwner<Settings>, next: Settings) => void;
+  dashboard: Accessor<ReturnType<typeof dashboardSettings>>;
+  setDashboard: Setter<ReturnType<typeof dashboardSettings>>;
+  /** Changes the Dashboard's settings and saves them for the open repository: its mode, from the footer or `p`. */
+  saveDashboard: (next: ReturnType<typeof dashboardSettings>) => void;
+  /** The view this repository opens in, as Menu → Providers → Start in shows it. */
+  startView: Accessor<ProviderView>;
+  setStartView: Setter<ProviderView>;
+  /** Menu → Repository → Preferences → Auto fast-forward: `f` and Auto fetch fast-forward too. */
+  autoFastForward: Accessor<boolean>;
+  setAutoFastForward: Setter<boolean>;
+  /** Menu → Repository → Preferences → Tooltips: a badge whose text is cut or that counts hidden ones shows the rest. */
+  tooltips: Accessor<boolean>;
+  setTooltips: Setter<boolean>;
+  /** Menu → Repository → Preferences → Tooltip delay (ms): how long the mouse rests before a tooltip opens. */
+  tooltipDelay: Accessor<number>;
+  setTooltipDelay: Setter<number>;
+  /** The app's name and group, for the project row and switching within the group. */
+  display: Accessor<Pick<CodepulseConfig, "group" | "appName">>;
+  setDisplay: Setter<Pick<CodepulseConfig, "group" | "appName">>;
+  /** A repository's config; what it ignores goes to Debug. */
+  read: (path: string) => CodepulseConfig;
+  /** Reads the open repository's settings again (`:reload` and Menu → Reload). */
+  reload: () => void;
+  /** Where the settings are kept. */
+  port: SettingsPort;
+}

@@ -9,12 +9,12 @@ import type { SnykTool } from "../../../core/snyk/requirements";
 import type { SnykAdapters, SnykSettings } from "../../../core/snyk/service";
 import { testRender } from "../../../testing/render";
 import { settle, waitForFrame } from "../../../testing/wait";
-import type { RepoSettings } from "../../app/repo-settings";
 import { defaultPorts, PortsContext, resolvePorts } from "../../context/ports";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { TOKEN_SETUP } from "../../providers/shared/menu-rows";
 import { SNYK_SETUP } from "../../providers/snyk/menu-items";
+import type { RepoSettings } from "../../types/repo-settings";
 import { HoverTipHost } from "../hover-tip";
 import MenuDialog from "./menu-dialog";
 

@@ -7,12 +7,12 @@ import { makeCommit, makeNavRef } from "../../testing/fixtures";
 import { testRender } from "../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
 import { eventually, pause } from "../../testing/wait";
-import type { CommandBarMode, DialogId } from "../app/ui-state";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { type GraphKeyOptions, openGraphDetails } from "../hooks/handle-graph-keys";
 import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
+import type { CommandBarMode, DialogId } from "../types/ui-state";
 import Footer from "./footer";
 
 const commit = makeCommit({ subject: "Footer mouse fixture" });

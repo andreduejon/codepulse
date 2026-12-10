@@ -3,11 +3,11 @@ import * as config from "../../../adapters/settings/config";
 import * as configWrite from "../../../adapters/settings/config-write";
 import { testRender } from "../../../testing/render";
 import { waitForFrame } from "../../../testing/wait";
-import type { RepoSettings } from "../../app/repo-settings";
 import { defaultPorts, PortsContext } from "../../context/ports";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { SETTING_EXPLANATIONS } from "../../setting-explanations";
+import type { RepoSettings } from "../../types/repo-settings";
 import { HoverTipHost } from "../hover-tip";
 import MenuDialog from "./menu-dialog";
 

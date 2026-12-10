@@ -62,9 +62,8 @@ export function buildSnykProviderItems(
       set: value => update({ staleAfterDays: snykStaleDaysOf(value) }),
     },
     ...listFieldItems({
-      addLabel: "New branch",
+      noun: "branch",
       placeholder: "Enter branch…",
-      itemPrefix: "Branch",
       values: cfg.autoScanBranches,
       isDraftValid: isValidBranch,
       onAdd: branch => update({ autoScanBranches: [...cfg.autoScanBranches, branch] }),

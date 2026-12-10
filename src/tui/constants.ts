@@ -14,6 +14,9 @@ export const DETAIL_PANEL_WIDTH_FRACTION = 0.25;
 export const DETAIL_PANEL_MIN_WIDTH = 60;
 /** The columns each side panel (the graph's, the details') keeps clear inside on its left and right. */
 export const PANEL_PADDING_X = 2;
+/** The detail panel's width beside the graph on a terminal this wide, its padding included. */
+export const detailPanelWidth = (terminalWidth: number): number =>
+  Math.max(Math.floor(terminalWidth * DETAIL_PANEL_WIDTH_FRACTION), DETAIL_PANEL_MIN_WIDTH);
 
 /**
  * Terminal size breakpoints for adaptive layout: narrower than 80 columns (or lower than 20 rows) is too small. Below

@@ -157,8 +157,8 @@ test("no module imports itself again through others", () => {
  */
 const TUI_ORDER: readonly { level: string; holds: (path: readonly string[]) => boolean }[] = [
   {
-    level: "helpers (utils, keyboard, settings, debug, the folder's own files)",
-    holds: path => path.length === 1 || ["utils", "keyboard", "settings", "debug"].includes(path[0]),
+    level: "helpers (types, utils, keyboard, settings, debug, the folder's own files)",
+    holds: path => path.length === 1 || ["types", "utils", "keyboard", "settings", "debug"].includes(path[0]),
   },
   { level: "graph", holds: path => path[0] === "graph" },
   { level: "context", holds: path => path[0] === "context" },
@@ -196,4 +196,25 @@ test("the front end imports what runs only from its own level or below", () => {
     }
   }
   expect(upward).toEqual([]);
+});
+
+/** The providers' own folders in core and adapters: those with an id (`core/<provider>/id.ts`). */
+const PROVIDER_FOLDERS = readdirSync(join(src, "core")).filter(name => existsSync(join(src, "core", name, "id.ts")));
+
+test("a provider's core and adapters run no other provider's code", () => {
+  const providerOf = (file: string) => {
+    const [layer, folder] = relative(src, file).split(/[\\/]/);
+    return (layer === "core" || layer === "adapters") && PROVIDER_FOLDERS.includes(folder) ? folder : undefined;
+  };
+  const crossings: string[] = [];
+  for (const file of [...modules(join(src, "core")), ...modules(join(src, "adapters"))]) {
+    const own = providerOf(file);
+    if (!own) continue;
+    for (const target of runtimeImports(file)) {
+      const other = providerOf(target);
+      if (other && other !== own) crossings.push(`${relative(src, file)} → ${relative(src, target)}`);
+    }
+  }
+  expect(PROVIDER_FOLDERS.length).toBeGreaterThan(0);
+  expect(crossings).toEqual([]);
 });

@@ -2,7 +2,7 @@ import type { KeyEvent, Renderable } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
-import { DETAIL_PANEL_WIDTH_FRACTION } from "../../constants";
+import { detailUsableWidth } from "../../components/detail-types";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
@@ -120,8 +120,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
   let disposed = false;
   let previousView = "";
 
-  const usableWidth = () =>
-    Math.max(1, props.contentWidth ?? Math.max(Math.floor(dimensions().width * DETAIL_PANEL_WIDTH_FRACTION), 60) - 4);
+  const usableWidth = () => Math.max(1, detailUsableWidth(props.contentWidth, dimensions().width));
   /** Sibling groups (same parent) with any triangle reserve its column on every row, so `dev`/`repeated` line up. */
   const markerGroups = createMemo(
     () => new Set(rows().flatMap(row => (row.kind === "dependency" && row.vulnerability ? [parentKey(row)] : []))),

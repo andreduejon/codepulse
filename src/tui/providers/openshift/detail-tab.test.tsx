@@ -8,10 +8,10 @@ import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/opens
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import { testRender } from "../../../testing/render";
 import { settle } from "../../../testing/wait";
-import type { DetailNavRef } from "../../components/detail-types";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { createDetailMemory, type DetailMemory } from "../../hooks/detail-memory";
+import type { DetailNavRef } from "../../types/detail-nav-ref";
 import { type OpenShiftDetailSource, openshiftDetail } from "./detail-entry";
 import { OpenShiftDetailTab } from "./detail-tab";
 

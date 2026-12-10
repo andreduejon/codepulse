@@ -57,7 +57,7 @@ src/
   core/        model, services, commands, ports
     git/  ci/  github/  jenkins/  openshift/  snyk/  sonar/  dashboard/  settings/
   adapters/    git/  github/  jenkins/  openshift/  snyk/  sonar/  cache/  settings/  system/  dashboard/  http.ts
-  tui/         app/  components/  context/  dashboard/  debug/  graph/  hooks/  keyboard/  providers/  settings/  utils/
+  tui/         app/  components/  context/  dashboard/  debug/  graph/  hooks/  keyboard/  providers/  settings/  types/  utils/
   cli/         arguments and help
   index.tsx    the entry for source runs: the Solid preload, then main.tsx
   binary.tsx   the released binary's entry: main.tsx (the build transforms the JSX and compiles to bytecode)
@@ -68,9 +68,11 @@ tests/         tests across the layers, and their helpers (the fetch lifecycle c
 ```
 
 Inside the front end the folders keep an order, lowest first. A module imports what runs from its own level or a
-lower one. A type it may take from anywhere. The layers test checks it.
+lower one. A type it may take from anywhere, but one several levels share sits low, in `types/` (the dialogs, a tab
+notice, the detail cursor's ref, the repository's settings). The layers test checks it, and that a provider's code
+imports no other provider's, in core, adapters or the front end.
 
-1. Helpers: `utils/`, `keyboard/`, `settings/`, `debug/` and the files at the top of `tui/`
+1. Helpers: `types/`, `utils/`, `keyboard/`, `settings/`, `debug/` and the files at the top of `tui/`
 2. `graph/`: the graph's rows, lines and viewport
 3. `context/`: the app's state, theme, ports and provider registry
 4. `hooks/`

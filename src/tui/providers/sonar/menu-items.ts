@@ -51,9 +51,8 @@ export function buildSonarProviderItems(
     ...tokenItems({ settings, fallback: "SONAR_TOKEN", tokens, save: update }),
     ...pollingDataItems(settings, update),
     ...listFieldItems({
-      addLabel: "New project",
+      noun: "project",
       placeholder: "Enter project key…",
-      itemPrefix: "Project",
       values: settings.projects.map(project => project.key),
       // A key already in the list is an invalid draft, like a Jenkins job's URL.
       isDraftValid: isNewProject,
