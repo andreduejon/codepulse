@@ -16,11 +16,16 @@ All notable changes to this project will be documented in this file.
 
 - codepulse runs in terminals down to 80 columns and 20 rows, macOS Terminal's
   80×24 window among them (90 and 30 before). Below 90 columns or 30 rows the
-  layout is basic: the command bar shows only its views until ▴ at the end of
-  their row opens it whole (▾ closes it again), no screen shows the logo, there
-  is no footer, and the guided setup's steps are lower. Below 90 columns the
-  graph also leaves out Author and Date, or a provider's two columns, for the
-  commit's subject.
+  layout is basic: the command bar shows only its views until `b` or ▴ at the
+  end of their row opens it whole (`b` or ▾ closes it again), no screen shows
+  the logo, there is no footer, and the guided setup's steps are lower. Below
+  90 columns the graph also leaves out Author and Date, or a provider's two
+  columns, for the commit's subject.
+- The guided setup's lists show their values only, under headers that say
+  what they group (`In your group demo`, `Other repositories`), so nothing in
+  them is cut. The help above the step says what the chosen value is, whole:
+  who uses it, or for Copy from, the repository's group and the providers it
+  has on.
 - One vocabulary across providers: OpenShift's builds and deployments passed,
   running or failed (`shop-api #44 passed in shop-dev`), every provider says a
   server `refused the token`, and one without a server reads
@@ -37,6 +42,16 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- A Snyk scan's tools (the Snyk CLI and the build it runs, Bun) no longer get
+  the other providers' tokens: every provider's token variable, as the
+  repository's settings name it, is left out of their environment. A build
+  from the repository had no business with GitHub's or Jenkins' token.
+- A link with no browser to open it (over SSH, a machine without a desktop) is
+  copied instead, and the message box says so with the address. It used to do
+  nothing.
+- An error nothing caught goes to Debug, and its details to `errors.log` in
+  the cache folder (its newest 100 KB, tokens hidden), so it is still there
+  after codepulse ends. Before, only OpenTUI's console showed it.
 - An open Dashboard drops what grows older than its window, and its day labels
   follow the clock past midnight.
 - A queued GitHub run reads queued, not running, and is no problem until it
