@@ -9,6 +9,7 @@ import { eventually, pause, settle, waitForFrame } from "../../../testing/wait";
 import { createDetailMemory, type DetailMemory } from "../../components/detail-memory";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { setDefaultBannerTiming } from "../../hooks/use-banner-scroll";
 import {
   ProviderRunTree,
   type ProviderTreeJob,
@@ -68,6 +69,7 @@ async function renderTree(
     openFailedRun?: boolean;
     targetRunId?: string;
     targetColor?: string;
+    targetOpenDelayMs?: number;
     skipSettle?: boolean;
   } = {},
 ) {
@@ -107,6 +109,7 @@ async function renderTree(
                 openFailedRun={options.openFailedRun}
                 targetRunId={options.targetRunId}
                 targetColor={options.targetColor}
+                targetOpenDelayMs={options.targetOpenDelayMs}
               />
             </Show>
           </box>
@@ -375,34 +378,39 @@ test("failure first: focusing the tab opens the first failed run with the cursor
 
 test("a cursored run whose name does not fit banner-scrolls instead of truncating", async () => {
   const long = "Workflow-with-a-name-far-too-long-for-this-panel-END";
-  await withSetup(
-    await renderTree({
-      runs: [{ ...run("completed", "success", "2026-01-01T00:01:00Z"), label: long }],
-      jobs: [],
-      focused: false,
-      onReloadCommit: null,
-      openFailedRun: false,
-      boxWidth: 40,
-      width: 50,
-      height: 8,
-      skipSettle: true,
-    }),
-    async t => {
-      await t.flush();
-      await settle();
-      await t.flush();
-      const row = () => t.line("▸");
-      expect(row()).toContain("…");
-      const width = row().length;
-      t.setFocused(true);
-      await eventually(async () => {
+  setDefaultBannerTiming({ tickMs: 1, pauseMs: 1 });
+  try {
+    await withSetup(
+      await renderTree({
+        runs: [{ ...run("completed", "success", "2026-01-01T00:01:00Z"), label: long }],
+        jobs: [],
+        focused: false,
+        onReloadCommit: null,
+        openFailedRun: false,
+        boxWidth: 40,
+        width: 50,
+        height: 8,
+        skipSettle: true,
+      }),
+      async t => {
         await t.flush();
-        expect(row()).not.toContain("…");
-      });
-      expect(row()).not.toContain("Workflow-with-a-name-far");
-      expect(row().trimEnd().length).toBeLessThanOrEqual(width);
-    },
-  );
+        await settle();
+        await t.flush();
+        const row = () => t.line("▸");
+        expect(row()).toContain("…");
+        const width = row().length;
+        t.setFocused(true);
+        await eventually(async () => {
+          await t.flush();
+          expect(row()).not.toContain("…");
+        });
+        expect(row()).not.toContain("Workflow-with-a-name-far");
+        expect(row().trimEnd().length).toBeLessThanOrEqual(width);
+      },
+    );
+  } finally {
+    setDefaultBannerTiming();
+  }
 });
 
 test("jobs that fail to load show the reason under the run", async () => {
@@ -584,14 +592,15 @@ test("browsing past an event loads nothing: its run opens once the selection sta
       focused: false,
       onReloadCommit: null,
       targetRunId: "event",
+      targetOpenDelayMs: 60,
       width: 70,
       height: 12,
       skipSettle: true,
     }),
     async t => {
-      await pause(100);
+      await pause(15);
       t.setMounted(false);
-      await pause(500);
+      await pause(80);
       expect(t.fetchJobs).not.toHaveBeenCalled();
       t.setMounted(true);
       await waitForFrame(t, "▾ Deploy");

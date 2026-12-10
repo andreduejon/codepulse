@@ -159,6 +159,7 @@ export interface ProviderRunTreeProps<TRaw, TJobRaw> extends DetailTabNavProps {
   openFailedRun?: boolean;
   targetRunId?: string;
   targetColor?: string;
+  targetOpenDelayMs?: number;
   cancelled?: CancelledWord;
 }
 
@@ -435,7 +436,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
       open();
       return;
     }
-    const timer = setTimeout(open, TARGET_OPEN_DELAY_MS);
+    const timer = setTimeout(open, props.targetOpenDelayMs ?? TARGET_OPEN_DELAY_MS);
     onCleanup(() => clearTimeout(timer));
   });
 

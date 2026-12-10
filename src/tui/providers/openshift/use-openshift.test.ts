@@ -173,6 +173,7 @@ function mountOpenShift(
       actions,
       adapters: openShiftAdapters(),
       suspended,
+      watchRetryDelayMs: 10,
       config: {
         enabled: true,
         tokenEnvVar,
