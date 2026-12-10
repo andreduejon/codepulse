@@ -4,16 +4,16 @@ import { JENKINS_BANNER } from "../src/core/jenkins/banner";
 import { OPENSHIFT_BANNER } from "../src/core/openshift/banner";
 import type { ProviderView } from "../src/core/provider-model";
 import { SNYK_BANNER } from "../src/core/snyk/banner";
-import type { SnykScanResult } from "../src/core/snyk/types";
+import { makeSnykScan } from "../src/testing/fixtures";
 import { hasProviderNotice, isTabNoticeStatus, tabNoticeFor } from "../src/tui/app/app-tab-notice";
 import type { ProviderStatus } from "../src/tui/context/state";
 import { snykTabNotice } from "../src/tui/providers/snyk/module";
 import { BUILT_IN_PROVIDERS } from "./test-helpers";
 
-const scan: SnykScanResult = {
+const scan = makeSnykScan({
   sha: "a".repeat(40),
   scannedAt: "2026-10-26T10:00:00.000Z",
-  includesDev: true,
+  findings: [],
   dependencyProjects: [
     { targetFile: "package.json", packageManager: "npm", status: "scanned", graphs: [], reason: null },
     {
@@ -24,36 +24,25 @@ const scan: SnykScanResult = {
       reason: "Missing node_modules folder.",
     },
   ],
-  counts: { critical: 0, high: 0, medium: 0, low: 0 },
-  findings: [],
   partial: true,
   failedProjects: 1,
   failedTargets: ["web/package.json"],
-};
-
+});
 const idle: ProviderStatus = { kind: "idle" };
 const notice = (
-  view: string,
+  view: ProviderView,
   source: string,
   status: ProviderStatus,
   tab: string,
-  snykScan = null as typeof scan | null,
-) =>
-  tabNoticeFor({
-    view: view as ProviderView,
-    source,
-    status,
-    providerNotice: view === "snyk" ? snykTabNotice(snykScan, tab) : null,
-  });
+  snykScan: typeof scan | null = null,
+) => tabNoticeFor({ view, source, status, providerNotice: view === "snyk" ? snykTabNotice(snykScan, tab) : null });
 
 describe("tab notices", () => {
-  test("only warnings leave the banner for the tab", () => {
+  test("classifies warning status, strips provider prefix, surfaces Snyk gaps per tab, and scopes commits", () => {
     expect(isTabNoticeStatus({ kind: "warning", message: JENKINS_BANNER.branchLimit(25, 30) })).toBe(true);
     expect(isTabNoticeStatus({ kind: "error", message: JENKINS_BANNER.authFailed })).toBe(false);
     expect(isTabNoticeStatus({ kind: "unavailable", message: JENKINS_BANNER.noJobs })).toBe(false);
-  });
 
-  test("provider warnings become a headline without the provider name", () => {
     expect(
       notice("openshift", "OpenShift", { kind: "warning", message: OPENSHIFT_BANNER.watchDenied }, "info"),
     ).toEqual({
@@ -70,17 +59,12 @@ describe("tab notices", () => {
       title: "Branch jobs · 25 of 30 read",
       detail: ["Branches in the graph come first. Builds on the other 5 do not show."],
     });
-  });
-
-  test("a partial Snyk rescan warns on every Snyk tab", () => {
-    const status: ProviderStatus = { kind: "warning", message: SNYK_BANNER.partialRescan };
-    expect(notice("snyk", "Snyk", status, "snyk-deps", scan)).toMatchObject({
+    expect(
+      notice("snyk", "Snyk", { kind: "warning", message: SNYK_BANNER.partialRescan }, "snyk-deps", scan),
+    ).toMatchObject({
       title: "Partial scan",
       detail: ["Kept last complete snapshot."],
     });
-  });
-
-  test("Snyk scans show their coverage gaps per tab, keyed by scan", () => {
     expect(notice("snyk", "Snyk", idle, "snyk-deps", scan)).toMatchObject({
       key: `snyk-deps:${scan.sha}:${scan.scannedAt}`,
       fromStatus: false,
@@ -93,17 +77,9 @@ describe("tab notices", () => {
     });
     expect(notice("snyk", "Snyk", idle, "info", scan)).toBeNull();
     expect(notice("snyk", "Snyk", idle, "snyk", null)).toBeNull();
-  });
-
-  test("the Git view has no tab notices", () => {
     expect(notice("git", "Git", { kind: "warning", message: "x" }, "files")).toBeNull();
-  });
-});
 
-describe("which commits have a provider's tab notice", () => {
-  test("a commit's, and the uncommitted node's where its provider scans the working tree (Snyk's partial scan)", () => {
-    const commit = "a".repeat(40);
-    expect(hasProviderNotice(commit, "github-actions", BUILT_IN_PROVIDERS)).toBe(true);
+    expect(hasProviderNotice("a".repeat(40), "github-actions", BUILT_IN_PROVIDERS)).toBe(true);
     expect(hasProviderNotice(UNCOMMITTED_HASH, "snyk", BUILT_IN_PROVIDERS)).toBe(true);
     expect(hasProviderNotice(UNCOMMITTED_HASH, "github-actions", BUILT_IN_PROVIDERS)).toBe(false);
     expect(hasProviderNotice("", "snyk", BUILT_IN_PROVIDERS)).toBe(false);
