@@ -1,25 +1,22 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
-import { type JenkinsSettings, jenkinsProvider } from "../../core/jenkins/definition";
-import { JENKINS_ID } from "../../core/jenkins/id";
-import type { Requirement, ToolCheck } from "../../core/requirements";
-import type { SettingsSection } from "../../core/settings/provider-section";
-import { testRender } from "../../testing/render";
-import { rgba, withSetup } from "../../testing/ui-harness";
-import { eventually, settle, waitFor, waitForFrame } from "../../testing/wait";
-import { defaultPorts, PortsContext, resolvePorts } from "../context/ports";
-import { createThemeState, ThemeContext } from "../context/theme";
-import { buildJenkinsProviderItems, JENKINS_SETUP } from "../providers/jenkins/menu-items";
-import type { ProviderSetup } from "../providers/module";
-import type { RepositoryPreferences } from "../settings/repository-preferences";
-import { cutValue } from "./dropdown-field";
-import GuidedSetup, {
-  type GuidedSetupProps,
-  type GuidedSetupValues,
-  neededPhrase,
-  type SetupProvider,
-} from "./guided-setup";
-import { HoverTipHost } from "./hover-tip";
+import { DEFAULT_DASHBOARD_SETTINGS } from "../../../core/dashboard-settings";
+import { type JenkinsSettings, jenkinsProvider } from "../../../core/jenkins/definition";
+import { JENKINS_ID } from "../../../core/jenkins/id";
+import type { Requirement, ToolCheck } from "../../../core/requirements";
+import type { SettingsSection } from "../../../core/settings/provider-section";
+import { testRender } from "../../../testing/render";
+import { rgba, withSetup } from "../../../testing/ui-harness";
+import { eventually, settle, waitFor, waitForFrame } from "../../../testing/wait";
+import { defaultPorts, PortsContext, resolvePorts } from "../../context/ports";
+import { createThemeState, ThemeContext } from "../../context/theme";
+import { buildJenkinsProviderItems, JENKINS_SETUP } from "../../providers/jenkins/menu-items";
+import type { ProviderSetup } from "../../providers/module";
+import type { RepositoryPreferences } from "../../settings/repository-preferences";
+import { cutValue } from "../dropdown-field";
+import { HoverTipHost } from "../hover-tip";
+import GuidedSetup from "./guided-setup";
+import type { GuidedSetupProps, GuidedSetupValues, SetupProvider } from "./model";
+import { neededPhrase } from "./provider-rows";
 
 const KNOWN = [
   { path: "/code/shop-web", group: "shop" },

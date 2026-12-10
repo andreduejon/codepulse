@@ -1,0 +1,127 @@
+/**
+ * What Save writes and what it lacks, worked out from what the setup opened with and its drafts: the Summary's
+ * changes, and each provider on that still needs something. Nothing here draws or holds state.
+ */
+import { type DashboardSettings, windowDaysLabel } from "../../../core/dashboard-settings";
+import type { SettingsSection } from "../../../core/settings/provider-section";
+import {
+  type PreferenceChoices,
+  REPOSITORY_PREFERENCES,
+  type RepositoryPreferences,
+  showPreference,
+} from "../../settings/repository-preferences";
+import { type Change, FIXED_STEPS, onOff, type SetupProvider } from "./model";
+import { providerNeeds, providerValues } from "./provider-rows";
+
+/** The setup's values as it opened (`before`) or as they are now (`after`). */
+export interface SetupSnapshot {
+  group: string;
+  appName: string;
+  preferences: RepositoryPreferences;
+  choices: PreferenceChoices;
+  dashboard: DashboardSettings;
+  /** Each provider's settings, by its id. */
+  providers: Readonly<Record<string, SettingsSection>>;
+}
+
+/**
+ * What Save changes: each value that differs from what this repository has, as before → after, under its step's name
+ * in the steps' order (Repository, Theme, Dashboard, each provider, Preferences).
+ */
+export function setupChanges(
+  providers: readonly SetupProvider[],
+  before: SetupSnapshot,
+  after: SetupSnapshot,
+): Change[] {
+  const prefChange =
+    (section: string) =>
+    (def: (typeof REPOSITORY_PREFERENCES)[number]): Change => ({
+      section,
+      label: def.label,
+      before: showPreference(def, before.preferences, before.choices),
+      after: showPreference(def, after.preferences, after.choices),
+    });
+  const isTheme = (def: (typeof REPOSITORY_PREFERENCES)[number]) => def.kind === "theme";
+  const all: Change[] = [
+    {
+      section: FIXED_STEPS.general.label,
+      label: "Group",
+      before: before.group.trim() || "none",
+      after: after.group.trim() || "none",
+    },
+    {
+      section: FIXED_STEPS.general.label,
+      label: "App name",
+      before: before.appName.trim() || "none",
+      after: after.appName.trim() || "none",
+    },
+    ...REPOSITORY_PREFERENCES.filter(isTheme).map(prefChange(FIXED_STEPS.theme.label)),
+    {
+      section: FIXED_STEPS.dashboard.label,
+      label: "Enabled",
+      before: onOff(before.dashboard.enabled),
+      after: onOff(after.dashboard.enabled),
+    },
+    {
+      section: FIXED_STEPS.dashboard.label,
+      label: "Time window",
+      before: windowDaysLabel(before.dashboard.windowDays),
+      after: windowDaysLabel(after.dashboard.windowDays),
+    },
+    ...providers.flatMap(provider => {
+      const was = before.providers[provider.id] ?? provider.settings;
+      const now = after.providers[provider.id] ?? provider.settings;
+      // Off too: Save writes its settings whole, as the Menu keeps them. Its name says it stays off (copied from
+      // another repository), so none reads as if it is used.
+      const section = provider.name;
+      const note = was.enabled !== true && now.enabled !== true ? "stays off" : undefined;
+      const own: Change[] = [
+        {
+          section,
+          note,
+          label: "Enabled",
+          before: onOff(was.enabled === true),
+          after: onOff(now.enabled === true),
+        },
+      ];
+      const earlierValues = providerValues(provider, was);
+      const values = providerValues(provider, now);
+      for (const [label, value] of values.values)
+        own.push({ section, note, label, before: earlierValues.values.get(label) ?? "none", after: value });
+      for (const [noun, entries] of values.lists) {
+        const earlier = earlierValues.lists.get(noun) ?? [];
+        for (const entry of earlier)
+          if (!entries.includes(entry))
+            own.push({ section, note, label: `${noun} removed`, before: "", after: entry, entry: true });
+        for (const entry of entries)
+          if (!earlier.includes(entry))
+            own.push({ section, note, label: `${noun} added`, before: "", after: entry, entry: true });
+      }
+      return own;
+    }),
+    ...REPOSITORY_PREFERENCES.filter(d => !isTheme(d)).map(prefChange(FIXED_STEPS.preferences.label)),
+  ];
+  return all.filter(c => c.before !== c.after);
+}
+
+/** A provider turned on and what it still needs: its settings, then the tools it lacks by their names. */
+export interface ProviderNeed {
+  name: string;
+  missing: string[];
+  tools: string[];
+}
+
+/** Each provider turned on that still needs something: the Summary lists them before Save. */
+export function setupNeeds(
+  providers: readonly SetupProvider[],
+  settingsOf: (provider: SetupProvider) => SettingsSection,
+  missingTools: (provider: SetupProvider) => string[],
+): ProviderNeed[] {
+  return providers.flatMap(provider => {
+    const settings = settingsOf(provider);
+    if (settings.enabled !== true) return [];
+    const missing = providerNeeds(provider, settings);
+    const tools = missingTools(provider);
+    return missing.length + tools.length > 0 ? [{ name: provider.name, missing, tools }] : [];
+  });
+}

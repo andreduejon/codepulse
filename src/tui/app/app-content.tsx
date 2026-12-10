@@ -10,7 +10,7 @@ import type { SystemPort } from "../../core/system";
 import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
 import { createDetailMemory } from "../components/detail-memory";
 import { createDetailNavRef } from "../components/detail-types";
-import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup";
+import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup/model";
 import { HoverTipHost } from "../components/hover-tip";
 import { COMPACT_THRESHOLD_WIDTH, isBasicLayout, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { PortsContext, resolvePorts } from "../context/ports";
