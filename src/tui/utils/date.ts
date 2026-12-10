@@ -1,4 +1,4 @@
-import { type ClockTier, clockNow } from "./clock";
+import { type ClockTier, COARSE_BUCKET_MS, clockNow, clockTick } from "./clock";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -33,11 +33,15 @@ export function formatDateTime(dateStr: string | number): string {
 // cliff-eviction where the entire cache is lost at once.
 const dateFormatCache = new Map<
   string,
-  { result: string; cachedAt: number; isStable: boolean; year: number; tier: ClockTier }
+  { result: string; cachedAt: number; year: number; tier: ClockTier; tick: number }
 >();
 const DATE_CACHE_MAX = 1000;
-// Recent dates (< 7 days) produce relative text ("5m ago") that needs periodic refresh
-const DATE_CACHE_RECENT_TTL = 60_000;
+/** How long an entry holds without a tick of its tier (a test, the demo before its clock moves). */
+const TIER_TTL: Readonly<Record<ClockTier, number>> = {
+  minute: 60_000,
+  coarse: COARSE_BUCKET_MS,
+  day: 24 * 60 * 60_000,
+};
 
 /** Evict the oldest half of entries when the cache is full. */
 function evictDateCache(): void {
@@ -59,56 +63,52 @@ function evictDateCache(): void {
  *
  * Future dates (clock skew, a future-dated commit) show as absolute dates instead of "just now".
  *
- * Results are cached; stable (absolute) dates are cached until the year changes, since the absolute format
- * depends on the current year; recent dates are refreshed every 60 seconds.
+ * Each result follows the clock's tier that can change it (clock.ts): an age in minutes each minute, one in hours or
+ * days every few minutes, an absolute date each day (its year may go). It is kept until that tier ticks, or for the
+ * tier's length when the clock doesn't tick.
  */
 export function formatRelativeDate(dateStr: string): string {
   if (!dateStr) return "";
 
+  const now = Date.now();
+  const year = new Date(now).getFullYear();
   const cached = dateFormatCache.get(dateStr);
-  if (cached) {
-    const now = clockNow(cached.tier);
-    const year = new Date(now).getFullYear();
-    // Absolute dates only change with the current year (`15. Jun 10:30` → `15. Jun 2026`)
-    if (cached.isStable && cached.year === year) return cached.result;
-    // Recent (and future) dates need periodic refresh for relative text accuracy, within the same year
-    if (!cached.isStable && cached.year === year && now - cached.cachedAt < DATE_CACHE_RECENT_TTL) return cached.result;
-  }
+  // Another year changes an absolute date's form (`15. Jun 10:30` → `15. Jun 2026`), and ends any entry made in the old.
+  if (
+    cached &&
+    clockTick(cached.tier) === cached.tick &&
+    cached.year === year &&
+    now - cached.cachedAt < TIER_TTL[cached.tier]
+  )
+    return cached.result;
 
-  const probeNow = Date.now();
   const date = new Date(dateStr);
-  const diffMs = probeNow - date.getTime();
+  const diffMs = now - date.getTime();
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);
 
+  // The tier that can change this text: read, so it draws again when that tier ticks.
   const tier: ClockTier = diffMs < -60_000 || diffHours < 1 ? "minute" : diffDays < 7 ? "coarse" : "day";
-  // Subscribe only to the clock tier that can actually change this date's formatted string.
-  const now = cached?.tier === tier ? probeNow : clockNow(tier);
-  const year = new Date(now).getFullYear();
+  const tick = clockTick(tier);
 
   let result: string;
-  let isStable = false;
-
   if (diffMs < -60_000) {
-    // In the future by more than a minute: say when, not "just now". Not stable: once it has passed it becomes
-    // "5m ago" like any recent date.
+    // In the future by more than a minute: say when, not "just now". Once it has passed it becomes "5m ago" like any
+    // recent date.
     result = formatGraphDate(dateStr);
   } else if (diffMins < 1) result = "just now";
   else if (diffHours < 1) result = `${diffMins}m ago`;
   else if (diffDays < 1) result = `${diffHours}h ago`;
   else if (diffDays === 1) result = "Yesterday";
   else if (diffDays < 7) result = `${diffDays}d ago`;
-  else {
-    isStable = true; // Absolute format — won't change on subsequent calls
-    result = formatGraphDate(dateStr);
-  }
+  else result = formatGraphDate(dateStr);
 
   // Evict the oldest entries if cache is full
   if (dateFormatCache.size >= DATE_CACHE_MAX) {
     evictDateCache();
   }
-  dateFormatCache.set(dateStr, { result, cachedAt: now, isStable, year, tier });
+  dateFormatCache.set(dateStr, { result, cachedAt: now, year, tier, tick });
   return result;
 }
 

@@ -183,6 +183,26 @@ describe("formatRelativeDate cache lifecycle", () => {
     }
   });
 
+  test("an age moves on at its tier's tick, though the tick comes right after the age was read", () => {
+    const at = (h: number, m: number, sec: number) => new Date(2026, 5, 10, h, m, sec).getTime();
+    const clock = spyOn(Date, "now").mockReturnValue(at(12, 4, 30));
+    const minutes = new Date(at(11, 59, 0)).toISOString();
+    const hours = new Date(at(10, 5, 0)).toISOString();
+    try {
+      tickClock();
+      expect(formatRelativeDate(minutes)).toBe("5m ago");
+      expect(formatRelativeDate(hours)).toBe("1h ago");
+      // 40 s later the minute ends, and with it the five minutes the coarse tier counts: both move on, though what
+      // they were read as is 40 s old.
+      clock.mockReturnValue(at(12, 5, 10));
+      tickClock();
+      expect(formatRelativeDate(minutes)).toBe("6m ago");
+      expect(formatRelativeDate(hours)).toBe("2h ago");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   test("a recent entry from last year is not reused right after New Year", () => {
     const clock = spyOn(Date, "now").mockReturnValue(new Date(2026, 11, 31, 23, 59, 40).getTime());
     const date = new Date(2026, 11, 31, 23, 50).toISOString();

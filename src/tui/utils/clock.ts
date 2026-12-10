@@ -9,7 +9,8 @@ import { batch, createSignal } from "solid-js";
 
 export type ClockTier = "minute" | "coarse" | "day";
 
-const COARSE_BUCKET_MS = 10 * 60_000;
+/** How often an age in hours or days can change on screen: at most this late. */
+export const COARSE_BUCKET_MS = 5 * 60_000;
 const dayKeyOf = (now: number) => {
   const d = new Date(now);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -22,11 +23,14 @@ const [dayTicks, setDayTicks] = createSignal(0);
 let lastCoarseBucket = Math.floor(Date.now() / COARSE_BUCKET_MS);
 let lastDayKey = dayKeyOf(Date.now());
 
+/** How many times a tier has ticked, read so that the caller draws again on its next tick. */
+export function clockTick(tier: ClockTier): number {
+  return tier === "minute" ? minuteTicks() : tier === "coarse" ? coarseTicks() : dayTicks();
+}
+
 /** The time now (ms), read so that the caller draws again on the next tick for its tier. */
 export function clockNow(tier: ClockTier = "minute"): number {
-  if (tier === "minute") minuteTicks();
-  else if (tier === "coarse") coarseTicks();
-  else dayTicks();
+  clockTick(tier);
   return Date.now();
 }
 
