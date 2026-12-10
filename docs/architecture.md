@@ -120,7 +120,8 @@ Each service is a plain function or class in core with its ports as parameters, 
 
 A service that holds much keeps it in a store beside it: OpenShift's `core/openshift/store.ts` and Sonar's
 `core/sonar/store.ts` hold what was read and work out the badges from it, the service reads and decides when. OpenShift's
-live session (the list, then a watch of each kind) is `core/openshift/watch-session.ts`.
+live session (the list, then a watch of each kind) is `core/openshift/watch-session.ts`. GitHub's pull requests (read
+whole now and then, in between only those updated since) are `core/github/pulls.ts`, read beside its runs.
 
 A tab's rows (which rows it shows, their keys, where the cursor lands) are a plain module beside the tab in `src/tui`,
 tested without a screen, as `tui/providers/shared/run-tree-model.ts` is for the run tree: they name what the screen

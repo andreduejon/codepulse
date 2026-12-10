@@ -15,7 +15,8 @@ import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext, themes } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
 import { OPENSHIFT_GRAPH_COLUMNS } from "../providers/openshift/graph-columns";
-import GraphView, { ColumnHeader } from "./graph";
+import GraphView from "./graph";
+import { ColumnHeader } from "./graph-header";
 import { HoverTipHost } from "./hover-tip";
 
 const chain = (count: number, start = 0): Commit[] =>
