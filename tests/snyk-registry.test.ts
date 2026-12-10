@@ -51,7 +51,6 @@ describe("registry lookup", () => {
       createRegistryLookup({
         runCommand: run,
         cwd: "/repo",
-      env: {},
         env: {},
         scope: "repo",
         which: name => (name === "pnpm" ? "/usr/local/bin/pnpm" : null),
