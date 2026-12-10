@@ -1,5 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import type { JenkinsFailedStep, JenkinsJob, JenkinsRun } from "../../../core/jenkins/types";
+import { ARTIFACTS_UNREADABLE } from "../shared/artifacts";
 import { LOG_UNREADABLE } from "../shared/log-excerpt";
 import { jenkinsBuildJson } from "./run-json";
 
@@ -63,7 +64,9 @@ test("a failed build: its stages, the failed tests, and its failed stage's log",
   expect(json.log).toEqual({
     stage: "Unit tests",
     source: "stage's part of the console",
-    firstError: null,
+    truncated: false,
+    lineRelativeTo: "start of the stage's part of the console",
+    firstErrorInExcerpt: null,
     end: ["[Pipeline] { (Unit tests)", "Tests run: 213, Failures: 1", "[Pipeline] }"],
   });
 });
@@ -101,8 +104,10 @@ test("the failed stage's failed step's own log comes first: what it ran, why, an
   expect(json.log).toEqual({
     stage: "Unit tests",
     source: "step log",
+    truncated: false,
+    lineRelativeTo: "start of the step log",
     step: { name: "Shell Script", command: "npm run lint", error: "script returned exit code 1" },
-    firstError: { line: 3, lines: STEP.log.split("\n") },
+    firstErrorInExcerpt: { line: 3, lines: STEP.log.split("\n") },
     end: [],
   });
   expect(readConsole).not.toHaveBeenCalled();
@@ -110,7 +115,12 @@ test("the failed stage's failed step's own log comes first: what it ran, why, an
   const cut = JSON.parse(
     await jenkinsBuildJson(RUN, PIPELINE, { readConsole, readFailedStep: async () => ({ ...STEP, cut: true }) }),
   );
-  expect(cut.log.source).toBe("step log, its last 10 KB");
+  expect(cut.log).toMatchObject({
+    source: "step log",
+    truncated: true,
+    selection: "last 10 KB",
+    lineRelativeTo: "start of the last 10 KB",
+  });
 });
 
 test("without a step's log, the console: the step named when Jenkins named it, nothing when it couldn't be asked", async () => {
@@ -143,4 +153,40 @@ test("without a step's log, the console: the step named when Jenkins named it, n
     ),
   );
   expect(whole.log).toMatchObject({ stage: "Lint", source: "whole console" });
+});
+
+test("a finished build lists the files it archived, Playwright's evidence first, behind Jenkins's login", async () => {
+  const base = "https://jenkins.example/job/shop/job/main/41/artifact";
+  const files = [
+    "playwright-report/index.html",
+    "test-results/cart-checkout/error-context.md",
+    "test-results/cart-checkout/cart-diff.png",
+  ].map(path => ({ path, url: `${base}/${path}` }));
+  const json = JSON.parse(
+    await jenkinsBuildJson(RUN, PIPELINE, { readConsole: async () => CONSOLE, readArtifacts: async () => files }),
+  );
+  expect(json.artifacts).toEqual({
+    total: 3,
+    access: "the URLs need a Jenkins login",
+    files: [files[1], files[2], files[0]],
+  });
+  const failed = JSON.parse(
+    await jenkinsBuildJson(RUN, PIPELINE, {
+      readConsole: async () => CONSOLE,
+      readArtifacts: async () => {
+        throw new Error("403");
+      },
+    }),
+  );
+  expect(failed.artifacts).toEqual({ error: ARTIFACTS_UNREADABLE });
+  // A build still running archives its files at its end: none yet, not asked.
+  const readArtifacts = mock(async (_run: JenkinsRun) => files);
+  const running = JSON.parse(
+    await jenkinsBuildJson({ ...RUN, status: "running", conclusion: null }, PIPELINE, {
+      readConsole: async () => CONSOLE,
+      readArtifacts,
+    }),
+  );
+  expect(running.artifacts).toBeNull();
+  expect(readArtifacts).not.toHaveBeenCalled();
 });

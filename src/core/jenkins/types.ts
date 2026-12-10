@@ -84,6 +84,12 @@ export interface JenkinsFailedStep {
   cut: boolean;
 }
 
+/** A file a build archived (`archiveArtifacts`): its path in the build's artifacts and its URL (behind Jenkins's login). */
+export interface JenkinsArtifact {
+  path: string;
+  url: string;
+}
+
 /** A failed JUnit test: where it is, and why it failed. */
 export interface JenkinsFailedTest {
   className: string;

@@ -19,6 +19,7 @@ import { buildCommitDataMap, buildGraphBadges, GQL_BATCH_SIZE } from "./commit-d
 import { type GitHubCacheEntry, isTerminalGitHubRun, mergeGitHubEntry, mergeGitHubRuns } from "./merge";
 import type {
   GitHubAnnotation,
+  GitHubArtifact,
   GitHubCommitData,
   GitHubJob,
   GitHubJobFetchResult,
@@ -49,6 +50,13 @@ export interface GitHubApiPort {
     signal?: AbortSignal,
   ) => Promise<GitHubAnnotation[] | null>;
   fetchJobLog: (repo: GitHubRepo, token: string, jobId: number, signal?: AbortSignal) => Promise<string>;
+  /** The artifacts a run uploaded, and how many it has. */
+  fetchRunArtifacts: (
+    repo: GitHubRepo,
+    token: string,
+    runId: number,
+    signal?: AbortSignal,
+  ) => Promise<{ total: number; artifacts: GitHubArtifact[] }>;
   /** The repository's open pull requests. */
   fetchOpenPullRequests: (
     repo: GitHubRepo,
@@ -573,6 +581,27 @@ export function createGitHubService(ports: GitHubServicePorts) {
     return { jobs, error: null };
   }
 
+  /** The artifacts a run uploaded, asked of GitHub each time (only a copy asks for them). */
+  function fetchRunArtifacts(
+    runId: number,
+    signal?: AbortSignal,
+  ): Promise<{ total: number; artifacts: GitHubArtifact[] }> {
+    const repo = ports.repo();
+    return runTokenRequest({
+      app,
+      lifecycle: lifecycle(),
+      token: ports.token,
+      config: ports.config,
+      missingError: missingToken,
+      fallback: { total: 0, artifacts: [] },
+      signal,
+      run: async (token, reqSignal) => {
+        if (!repo) throw new Error(GITHUB_BANNER.noRemote);
+        return ports.api.fetchRunArtifacts(repo, token, runId, reqSignal);
+      },
+    });
+  }
+
   /** A job's log: a finished run's from the cache, else from GitHub (and kept once the run finished). */
   async function fetchJobLogForJob(
     jobId: number,
@@ -633,5 +662,6 @@ export function createGitHubService(ports: GitHubServicePorts) {
     fetchCommitDataForSHA,
     fetchJobsForRun,
     fetchJobLogForJob,
+    fetchRunArtifacts,
   };
 }

@@ -293,6 +293,22 @@ function github(url: URL, method: string, body: string): Response {
     const run = repoRuns.find(item => item.id === Number(runJobs[1]));
     return run ? json({ total_count: run.jobs.length, jobs: run.jobs.map(restJob) }) : notFound();
   }
+  // What a run uploads: its coverage, and a failed one its test results.
+  const runArtifacts = path.match(/^\/actions\/runs\/(\d+)\/artifacts$/);
+  if (runArtifacts) {
+    const run = repoRuns.find(item => item.id === Number(runArtifacts[1]));
+    if (!run) return notFound();
+    const artifacts =
+      run.status !== "completed"
+        ? []
+        : [
+            ...(run.conclusion === "failure"
+              ? [{ id: run.id * 10 + 2, name: "test-results", size_in_bytes: 2_481_920, expired: false }]
+              : []),
+            { id: run.id * 10 + 1, name: "coverage", size_in_bytes: 182_344, expired: false },
+          ];
+    return json({ total_count: artifacts.length, artifacts });
+  }
   if (path === "/pulls") {
     // As GitHub lists them: by state (open by default), newest created first unless sorted by update, a page at a time
     // with a link to the next.
@@ -359,6 +375,17 @@ function jenkinsBuild(build: FakeBuild) {
     duration: build.result === null ? 0 : buildDuration(build),
     actions: [{ _class: "hudson.plugins.git.util.BuildData", lastBuiltRevision: { SHA1: build.sha } }],
     changeSets: [],
+    // What a finished build archived: its test reports, when its tests ran.
+    artifacts:
+      build.result !== null && build.tests
+        ? [
+            { fileName: "index.html", relativePath: "build/reports/tests/test/index.html" },
+            {
+              fileName: "TEST-com.demo.shop.payments.PaymentServiceTest.xml",
+              relativePath: "build/test-results/test/TEST-com.demo.shop.payments.PaymentServiceTest.xml",
+            },
+          ]
+        : [],
   };
 }
 

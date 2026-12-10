@@ -67,12 +67,34 @@ function lineTime(line: string): number | undefined {
 }
 
 /** The part of a failed step's log a copied run carries: where it first went wrong, and how it ended. */
+/**
+ * Where an excerpt's lines come from: what was read, whether the provider gave only part of it, and what the line
+ * numbers count from. A reader (a person, a coding agent) needs it to know how far the excerpt goes.
+ */
+export interface LogOrigin {
+  /** What was read: `job log`, `step log`, `stage's part of the console`, `whole console`. */
+  source: string;
+  /** Whether the provider gave only part of it: an earlier error may be in the part left out. */
+  truncated: boolean;
+  /** Which part was given, when truncated (`last 10 KB`). */
+  selection?: string;
+  /** What `firstErrorInExcerpt.line` counts from. */
+  lineRelativeTo: string;
+}
+
+/** A log read whole (`job log`), or only its `selection` (`last 10 KB`). */
+export const logOrigin = (source: string, selection?: string): LogOrigin =>
+  selection
+    ? { source, truncated: true, selection, lineRelativeTo: `start of the ${selection}` }
+    : { source, truncated: false, lineRelativeTo: `start of the ${source}` };
+
 export interface LogExcerpt {
   /**
-   * The step's first error line (as the Logs dialog's errors view finds it), with the lines before and after it.
-   * `line` is its number in the log, as the Logs dialog numbers it. Null when no line reads as an error.
+   * The first line that reads as an error in what was read (as the Logs dialog's errors view finds it), with the lines
+   * before and after it: from a truncated log, not necessarily where the failure began. `line` is its number counted
+   * from the start of what was read (`lineRelativeTo`). Null when no line reads as an error.
    */
-  firstError: { line: number; lines: string[] } | null;
+  firstErrorInExcerpt: { line: number; lines: string[] } | null;
   /** The step's last lines: empty when the first error's lines already reach its end. */
   end: string[];
 }
@@ -111,13 +133,13 @@ export function failureExcerpt(raw: string, step?: { start: number; end: number 
   }
   const texts = (from: number, to?: number) => kept.slice(from, to).map(line => line.text);
   const firstError = kept.findIndex(line => line.error);
-  if (firstError < 0) return { firstError: null, end: texts(-LOG_EXCERPT_LINES) };
+  if (firstError < 0) return { firstErrorInExcerpt: null, end: texts(-LOG_EXCERPT_LINES) };
   const from = Math.max(0, firstError - BEFORE_ERROR);
   const to = firstError + AFTER_ERROR + 1;
   const endFrom = Math.max(0, kept.length - END_LINES);
   const line = kept[firstError]?.number ?? 0;
   // They meet: one stretch to the step's end, of at most 40 lines, the error in it.
   if (to >= endFrom)
-    return { firstError: { line, lines: texts(Math.max(from, kept.length - LOG_EXCERPT_LINES)) }, end: [] };
-  return { firstError: { line, lines: texts(from, to) }, end: texts(endFrom) };
+    return { firstErrorInExcerpt: { line, lines: texts(Math.max(from, kept.length - LOG_EXCERPT_LINES)) }, end: [] };
+  return { firstErrorInExcerpt: { line, lines: texts(from, to) }, end: texts(endFrom) };
 }

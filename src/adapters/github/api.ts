@@ -4,6 +4,7 @@ import { GITHUB_BANNER } from "../../core/github/banner";
 import type {
   GitHubAnnotation,
   GitHubApiJob,
+  GitHubArtifact,
   GitHubJob,
   GitHubJobFetchResult,
   GitHubPullRequest,
@@ -405,6 +406,39 @@ export async function fetchJobLog(
     if (signal?.aborted || failureOf(err) === "auth") throw err;
     throw new Error(bannerOrFallback(err, GITHUB_BANNER.logFailed, "GitHub"));
   }
+}
+
+/** The artifacts a run uploaded: the first 100, which is more than a run uploads. A failed request throws its banner. */
+export async function fetchRunArtifacts(
+  repo: GitHubRepo,
+  token: string,
+  runId: number,
+  signal?: AbortSignal,
+): Promise<{ total: number; artifacts: GitHubArtifact[] }> {
+  const res = await fetchWithRetry(`${apiBase(repo)}/actions/runs/${runId}/artifacts?per_page=100`, {
+    headers: createHeaders(token),
+    signal,
+  });
+  if (!res.ok) {
+    debugGitHubHttp(res, "fetch", `Artifacts HTTP ${res.status} for run ${runId}`);
+    const banner = githubHttpBanner(res, "fetch");
+    if (res.status === 401) throw new ProviderAuthError(banner);
+    throw new Error(banner);
+  }
+  const json = (await res.json()) as { total_count?: number; artifacts?: Record<string, unknown>[] };
+  const artifacts = (json.artifacts ?? []).flatMap((item): GitHubArtifact[] =>
+    typeof item.id === "number" && typeof item.name === "string"
+      ? [
+          {
+            id: item.id,
+            name: item.name,
+            sizeBytes: typeof item.size_in_bytes === "number" ? item.size_in_bytes : 0,
+            expired: item.expired === true,
+          },
+        ]
+      : [],
+  );
+  return { total: json.total_count ?? artifacts.length, artifacts };
 }
 
 /** The most pages of open pull requests read (100 each). */

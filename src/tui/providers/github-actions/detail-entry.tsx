@@ -14,6 +14,7 @@ import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { ActionsDetailTab } from "./detail-tab";
 import { GITHUB_LEGEND, PULLS_LEGEND } from "./legend";
 import { PullRequestsTab } from "./pulls-tab";
+import type { ReadRunArtifacts } from "./run-json";
 
 /** What GitHub Actions hands the detail view. */
 export interface GitHubDetailSource extends ProviderDetailSource<GitHubCommitData> {
@@ -23,6 +24,8 @@ export interface GitHubDetailSource extends ProviderDetailSource<GitHubCommitDat
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   /** A job's log, for `Copy run as JSON`. */
   readJobLog?: (jobId: number, run: GitHubWorkflowRun, signal?: AbortSignal) => Promise<string>;
+  /** The artifacts a run uploaded, for `Copy run as JSON`. */
+  readRunArtifacts?: ReadRunArtifacts;
   /** Enter on a job, or on an annotation with its message to search: the job log. */
   onOpenJobLog?: (job: GitHubJob, run: GitHubWorkflowRun, jobs?: GitHubJob[], search?: string) => void;
   /** The open pull requests whose branch points at a commit, by number; none without it. */
@@ -46,6 +49,7 @@ export const githubDetail = detailEntry<GitHubDetailSource>({
       memory={scopedMemory(props.context.memory, "github-actions")}
       onOpenJobLog={props.source.onOpenJobLog}
       readJobLog={props.source.readJobLog}
+      readRunArtifacts={props.source.readRunArtifacts}
       targetRunId={props.context.target}
       targetColor={props.context.targetColor}
     />

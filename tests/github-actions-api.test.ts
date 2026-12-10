@@ -5,6 +5,7 @@ import {
   fetchJobAnnotations,
   fetchJobLog,
   fetchOpenPullRequests,
+  fetchRunArtifacts,
   fetchRunJobs,
   fetchUpdatedPullRequests,
   MAX_CHECK_SUITE_PAGES,
@@ -901,6 +902,39 @@ describe("fetchJobLog", () => {
 });
 
 // ── fetchJobAnnotations (mocked fetch) ────────────────────────────────────
+
+describe("fetchRunArtifacts", () => {
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it("lists a run's artifacts with their size and whether GitHub still keeps them; a refused token says so", async () => {
+    const calls: string[] = [];
+    mockFetch(
+      mock(async (input: RequestInfo | URL) => {
+        calls.push(String(input));
+        return Response.json({
+          total_count: 3,
+          artifacts: [
+            { id: 9, name: "playwright-report", size_in_bytes: 4096, expired: false },
+            { id: 10, name: "old-trace", expired: true },
+            { name: "no id" },
+          ],
+        });
+      }),
+    );
+    expect(await fetchRunArtifacts(TEST_REPO, TEST_TOKEN, 814)).toEqual({
+      total: 3,
+      artifacts: [
+        { id: 9, name: "playwright-report", sizeBytes: 4096, expired: false },
+        { id: 10, name: "old-trace", sizeBytes: 0, expired: true },
+      ],
+    });
+    expect(calls).toEqual(["https://api.github.com/repos/owner/repo/actions/runs/814/artifacts?per_page=100"]);
+    mockFetch(mock(async () => new Response(null, { status: 401 })));
+    expect(failureOf(await fetchRunArtifacts(TEST_REPO, TEST_TOKEN, 814).catch(error => error))).toBe("auth");
+  });
+});
 
 describe("fetchJobAnnotations", () => {
   afterEach(() => {

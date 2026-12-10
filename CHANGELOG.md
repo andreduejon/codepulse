@@ -21,7 +21,13 @@ All notable changes to this project will be documented in this file.
   why it failed, as Jenkins's Stage View shows it, so a stage in a parallel
   branch has its own log too (Jenkins gives a step's last 10 KB). Without the
   Pipeline REST API it is the stage's part of the console. A log with no error
-  gives its last 40 lines. The copy says where its lines come from. The log is read first
+  gives its last 40 lines. Each log says where its lines come from, whether it
+  was truncated and what its line numbers count from (`source`, `truncated`,
+  `lineRelativeTo`), and its error is the first found in what was read
+  (`firstErrorInExcerpt`). A finished run or build lists its artifacts, a
+  failed test's evidence first (Playwright's screenshots and error context),
+  at most 50, with links behind the provider's login: a Jenkins build's
+  archived files, a GitHub run's uploaded artifacts. The log is read first
   (`fetching log…`). One that can't be read is said so in the copy.
 
 ### Changed

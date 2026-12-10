@@ -9,6 +9,7 @@ import {
   extractCandidateShas,
   extractHeadShas,
   extractSha,
+  fetchJenkinsArtifacts,
   fetchJenkinsConsoleLog,
   fetchJenkinsDataForSHAs,
   fetchJenkinsFailedStep,
@@ -1381,7 +1382,8 @@ describe("fetchJenkinsFailedStep", () => {
     nodeStatus: "FAILED",
     length: 10240,
     hasMore: true,
-    text: '<span class="timestamp">+ npm run lint</span>\r\n/src/a.ts\r\n  3:1  error  &#39;x&#39; is defined &amp; never used  no-unused-vars\r\n<a href="/x">1 problem</a>\r\n',
+    // Cut at 10 KB: it starts within a line, which is left out.
+    text: 'ning on agent-linux-02\r\n<span class="timestamp">+ npm run lint</span>\r\n/src/a.ts\r\n  3:1  error  &#39;x&#39; is defined &amp; never used  no-unused-vars\r\n<a href="/x">1 problem</a>\r\n',
   };
 
   test("the stage's first failed step: what it ran, why it failed, and its log as plain text", async () => {
@@ -1452,4 +1454,39 @@ test("the Pipeline REST API's HTML log reads as text: tags left out, entities re
   expect(jenkinsHtmlLogText('<b>a</b> &lt;b&gt; &quot;c&quot; &#x41;&#66; &unknown; <a href="x">link</a>')).toBe(
     'a <b> "c" AB &unknown; link',
   );
+});
+
+test("a build's archived files, each with its URL on the build, its path's parts encoded", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    calls.push(decodeURIComponent(String(input)));
+    return Response.json({
+      artifacts: [{ relativePath: "test-results/cart #2/error-context.md" }, { relativePath: "" }, {}],
+    });
+  }) as typeof fetch;
+  const run: JenkinsRun = {
+    id: "1",
+    name: "main",
+    status: "completed",
+    conclusion: "failure",
+    headSha: "a".repeat(40),
+    runNumber: 41,
+    startedAt: null,
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    url: "https://jenkins.example.com/job/shop/job/main/41/",
+    jobLabel: "shop",
+    jobUrl: "https://jenkins.example.com/job/shop/job/main",
+  };
+  try {
+    expect(await fetchJenkinsArtifacts(run, "user", "token")).toEqual([
+      {
+        path: "test-results/cart #2/error-context.md",
+        url: "https://jenkins.example.com/job/shop/job/main/41/artifact/test-results/cart%20%232/error-context.md",
+      },
+    ]);
+    expect(calls).toEqual(["https://jenkins.example.com/job/shop/job/main/41/api/json?tree=artifacts[relativePath]"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

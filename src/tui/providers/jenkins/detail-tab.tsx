@@ -10,7 +10,7 @@ import type {
 import { BUSY } from "../../utils/busy-text";
 import { type DetailTabNavProps, useCommitReload } from "../shared/detail-tree";
 import { ProviderRunTree, type ProviderTreeJob, type ProviderTreeRun } from "../shared/provider-run-tree";
-import { jenkinsBuildJson, type ReadConsole, type ReadFailedStep } from "./run-json";
+import { jenkinsBuildJson, type ReadArtifacts, type ReadConsole, type ReadFailedStep } from "./run-json";
 import { jenkinsTestsJob } from "./tests";
 
 export interface JenkinsDetailTabProps extends DetailTabNavProps {
@@ -29,6 +29,8 @@ export interface JenkinsDetailTabProps extends DetailTabNavProps {
   readConsole?: ReadConsole;
   /** A failed stage's failed step and its own log, read first for the copy: a stage in a parallel branch has one too. */
   readFailedStep?: ReadFailedStep;
+  /** The files a build archived, listed in the copy. */
+  readArtifacts?: ReadArtifacts;
   /** Enter on a failed test: its error and stack in the log viewer, ←/→ to the other failed tests. */
   onOpenTestFailure?: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) => void;
   /** The build the tab is shown for (the dashboard's event), and its mark's color. */
@@ -128,7 +130,11 @@ export function JenkinsDetailTab(props: Readonly<JenkinsDetailTabProps>) {
                 return jenkinsBuildJson(
                   run.raw,
                   pipeline,
-                  { readConsole: props.readConsole as ReadConsole, readFailedStep: props.readFailedStep },
+                  {
+                    readConsole: props.readConsole as ReadConsole,
+                    readFailedStep: props.readFailedStep,
+                    readArtifacts: props.readArtifacts,
+                  },
                   signal,
                 );
               },

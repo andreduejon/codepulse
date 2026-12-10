@@ -3,6 +3,7 @@ import { bannerOrFallback, debugError } from "../../core/banner";
 import { JENKINS_BANNER } from "../../core/jenkins/banner";
 import {
   JENKINS_MULTIBRANCH_JOB_LIMIT,
+  type JenkinsArtifact,
   type JenkinsFailedStep,
   type JenkinsFailedTest,
   type JenkinsJob,
@@ -734,11 +735,33 @@ export async function fetchJenkinsFailedStep(
   const log = step._links?.log
     ? await fetchJson<JenkinsWfapiLog>(node(step.id, "log"), username, token, signal)
     : ({} as JenkinsWfapiLog);
+  const text = jenkinsHtmlLogText(log.text ?? "").replace(/\r\n/g, "\n");
+  // Cut to its last 10 KB, it starts within a line: that line is left out.
+  const cut = log.hasMore === true;
   return {
     name: step.name ?? "step",
     command: step.parameterDescription ?? null,
     error: step.error?.message ?? null,
-    log: jenkinsHtmlLogText(log.text ?? "").replace(/\r\n/g, "\n"),
-    cut: log.hasMore === true,
+    log: cut ? text.slice(text.indexOf("\n") + 1) : text,
+    cut,
   };
+}
+
+/** The files a build archived, in Jenkins's order, each with its URL. */
+export async function fetchJenkinsArtifacts(
+  run: JenkinsRun,
+  username: string | undefined,
+  token: string,
+  signal?: AbortSignal,
+): Promise<JenkinsArtifact[]> {
+  const build = normalizeJenkinsJobUrl(onOrigin(run.url, run.jobUrl));
+  const json = await fetchJson<{ artifacts?: { relativePath?: string }[] }>(
+    jenkinsApiUrl(build, treeApiSuffix("artifacts[relativePath]")),
+    username,
+    token,
+    signal,
+  );
+  return (json.artifacts ?? []).flatMap(({ relativePath: path }) =>
+    path ? [{ path, url: `${build}/artifact/${path.split("/").map(encodeURIComponent).join("/")}` }] : [],
+  );
 }

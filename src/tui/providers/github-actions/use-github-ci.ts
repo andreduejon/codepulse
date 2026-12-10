@@ -100,6 +100,8 @@ export function useGitHubCI(opts: {
      * Resolves to an empty string if token or repo is unavailable.
      */
     fetchJobLogForJob: service.fetchJobLogForJob,
+    /** The artifacts a run uploaded, for the copy. */
+    fetchRunArtifacts: service.fetchRunArtifacts,
     /** Fetch CI data for one selected SHA on demand. `force` re-queries even if already loaded. */
     fetchCommitDataForSHA: service.fetchCommitDataForSHA,
     /** Trigger an immediate (non-conditional) refresh of CI data. */

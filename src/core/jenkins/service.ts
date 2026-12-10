@@ -33,6 +33,7 @@ import {
   mergeJenkinsRuns,
 } from "./merge";
 import type {
+  JenkinsArtifact,
   JenkinsCommitData,
   JenkinsFailedStep,
   JenkinsJob,
@@ -92,6 +93,13 @@ export interface JenkinsApiPort {
     token: string,
     signal?: AbortSignal,
   ) => Promise<JenkinsFailedStep | null>;
+  /** The files a build archived. */
+  fetchJenkinsArtifacts: (
+    run: JenkinsRun,
+    username: string | undefined,
+    token: string,
+    signal?: AbortSignal,
+  ) => Promise<JenkinsArtifact[]>;
 }
 
 /** The cache: finished builds and their stages per commit, and console logs. */
@@ -482,6 +490,20 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     });
   }
 
+  /** The files a build archived, asked of Jenkins each time (only a copy asks for them). */
+  function fetchArtifacts(run: JenkinsRun, signal?: AbortSignal): Promise<JenkinsArtifact[]> {
+    return runTokenRequest({
+      app,
+      lifecycle: lifecycle(),
+      token: ports.token,
+      config: ports.config,
+      missingError: missingToken,
+      fallback: [],
+      signal,
+      run: (token, reqSignal) => ports.api.fetchJenkinsArtifacts(run, ports.config().username, token, reqSignal),
+    });
+  }
+
   /** One commit's builds: from the cache, and with `force` (Reload commit) asked of Jenkins in full. */
   async function fetchCommitDataForSHA(sha: string, force = false): Promise<void> {
     const epoch = lifecycle().getEpoch();
@@ -531,6 +553,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     fetchJobsForRun,
     fetchRunLog,
     fetchFailedStep,
+    fetchArtifacts,
     fetchCommitDataForSHA,
   };
 }

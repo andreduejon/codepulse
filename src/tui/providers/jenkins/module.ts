@@ -30,6 +30,7 @@ export const jenkinsModule = providerModule({
       },
       readConsole: jenkins.fetchRunLog,
       readFailedStep: jenkins.fetchFailedStep,
+      readArtifacts: jenkins.fetchArtifacts,
       onOpenBuild: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) =>
         onOpenJobLog(jenkinsBuildLogTarget(jenkins, run, pipeline, entry)),
       onOpenTestFailure: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) =>

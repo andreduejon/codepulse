@@ -62,6 +62,15 @@ export interface GitHubWorkflowRun {
   updatedAt: string;
 }
 
+/** An artifact a run uploaded (`actions/upload-artifact`): a zip GitHub keeps for a while, downloaded behind its login. */
+export interface GitHubArtifact {
+  id: number;
+  name: string;
+  sizeBytes: number;
+  /** Past its retention: GitHub has deleted it. */
+  expired: boolean;
+}
+
 /** A check run annotation: what failed (or warns) and where. */
 export interface GitHubAnnotation {
   level: "failure" | "warning" | "notice";

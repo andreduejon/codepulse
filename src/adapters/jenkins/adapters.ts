@@ -18,6 +18,7 @@ export function jenkinsAdapters(cacheRoot?: string, registry?: ProviderCacheRegi
       fetchJenkinsRunJobs: (...args) => api.fetchJenkinsRunJobs(...args),
       fetchJenkinsConsoleLog: (...args) => api.fetchJenkinsConsoleLog(...args),
       fetchJenkinsFailedStep: (...args) => api.fetchJenkinsFailedStep(...args),
+      fetchJenkinsArtifacts: (...args) => api.fetchJenkinsArtifacts(...args),
     },
     cache: maxEntries => new JenkinsCache({ root: cacheRoot, maxEntries, registry }),
     token: terminalTokens,
