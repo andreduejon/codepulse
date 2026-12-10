@@ -1,8 +1,8 @@
 import { expect, mock, test } from "bun:test";
-import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
-import { ARTIFACTS_LISTED, ARTIFACTS_UNREADABLE } from "../shared/artifacts";
-import { LOG_UNREADABLE } from "../shared/log-excerpt";
+import { ARTIFACTS_LISTED, ARTIFACTS_UNREADABLE } from "../ci/artifacts";
+import { LOG_UNREADABLE } from "../ci/log-excerpt";
 import { githubRunJson } from "./run-json";
+import type { GitHubJob, GitHubWorkflowRun } from "./types";
 
 const RUN: GitHubWorkflowRun = {
   id: 814,
@@ -71,6 +71,8 @@ test("a failed run: its jobs with their steps and annotations, and where its fai
   expect(json.jobs[2].annotations).toEqual([
     { level: "failure", path: "src/cart.test.ts", line: 41, message: "Expected 90" },
   ]);
+  // Not read for a job that passed: null, not none.
+  expect(json.jobs[1].annotations).toBeNull();
   // Only the latest attempt's failed job is read.
   expect(readLog).toHaveBeenCalledTimes(1);
   expect(readLog.mock.calls[0]?.[0]).toBe(3);
@@ -144,6 +146,8 @@ test("a finished run lists its artifacts, failure evidence first, each with its 
     }),
   );
   expect(readArtifacts.mock.calls[0]?.[0]).toBe(814);
+  // A job's page is under the run's, not its attempt's.
+  expect(json.jobs[0].url).toBe(`${RUN.url}/job/3`);
   expect(json.artifacts).toEqual({
     total: 3,
     access: "the URLs need a GitHub login",

@@ -672,7 +672,7 @@ test("an open run ends in its copy row: it reads what it needs, then copies the 
       await t.settle();
       t.navRef.activateCurrentItem();
       await t.settle();
-      expect(t.line("Copy run as JSON")).toContain("fetching log…");
+      expect(t.line("Copy run as JSON")).toContain("fetching…");
       expect(json.mock.calls[0]?.[1].map(entry => entry.name)).toEqual(["test-first", "test-again"]);
       // A second Enter while it reads starts nothing.
       t.navRef.activateCurrentItem();
@@ -681,7 +681,49 @@ test("an open run ends in its copy row: it reads what it needs, then copies the 
       await eventually(() => expect(copy).toHaveBeenCalledWith('{"run":7}', "copy:run-1"));
       await t.settle();
       expect(t.line("Copy run as JSON")).toContain("✓ copied");
-      expect(t.line("Copy run as JSON")).not.toContain("fetching log…");
+      expect(t.line("Copy run as JSON")).not.toContain("fetching…");
+    });
+  } finally {
+    clipboardSpy.mockRestore();
+  }
+});
+
+test("a copy that fails says so beside its row, one that is stopped says nothing", async () => {
+  const clipboardSpy = spyOn(clipboard, "useClipboard").mockImplementation((() => ({
+    copiedId: () => null,
+    copyToClipboard: () => {},
+  })) as unknown as typeof clipboard.useClipboard);
+  let outcome: "clipboard" | "error" | "aborted" = "clipboard";
+  const json = mock(async () => {
+    if (outcome === "error") throw new Error("boom");
+    if (outcome === "aborted") throw new DOMException("The operation was aborted.", "AbortError");
+    return "{}";
+  });
+  try {
+    await withSetup(await renderTree({ copyRun: { label: "Copy run as JSON", json } }), async t => {
+      t.setJobs([job("completed", "failure", "completed")]);
+      t.setRuns([run("completed", "failure", "2026-01-01T00:05:00Z")]);
+      t.setCursor(1);
+      await t.settle();
+      t.navRef.activateCurrentItem();
+      await t.settle();
+      t.setCursor(3);
+      await t.settle();
+      for (const [kind, shown] of [
+        ["clipboard", true],
+        ["error", true],
+        ["aborted", false],
+      ] as const) {
+        outcome = kind;
+        t.navRef.activateCurrentItem();
+        await eventually(async () => {
+          await t.settle();
+          if (shown) expect(t.line("Copy run as JSON")).toContain("✗ not copied");
+          else expect(json).toHaveBeenCalledTimes(3);
+        });
+        await t.settle();
+        if (!shown) expect(t.line("Copy run as JSON")).not.toContain("not copied");
+      }
     });
   } finally {
     clipboardSpy.mockRestore();

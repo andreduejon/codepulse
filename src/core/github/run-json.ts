@@ -4,11 +4,12 @@
  * the artifacts the run uploaded.
  */
 
-import { isAbortError } from "../../../core/abort";
-import type { GitHubArtifact, GitHubJob, GitHubStep, GitHubWorkflowRun } from "../../../core/github/types";
-import { categorize } from "../../../core/status";
-import { ARTIFACTS_UNREADABLE, listedArtifacts } from "../shared/artifacts";
-import { failureExcerpt, LOG_UNREADABLE, logOrigin } from "../shared/log-excerpt";
+import { isAbortError } from "../abort";
+import { ARTIFACTS_UNREADABLE, listedArtifacts } from "../ci/artifacts";
+import { failureExcerpt, LOG_UNREADABLE, logOrigin } from "../ci/log-excerpt";
+import { mapLimited } from "../limited";
+import { categorize } from "../status";
+import type { GitHubArtifact, GitHubJob, GitHubStep, GitHubWorkflowRun } from "./types";
 
 /** A failed job's log, read for the copy. */
 export type ReadJobLog = (jobId: number, run: GitHubWorkflowRun, signal?: AbortSignal) => Promise<string>;
@@ -17,6 +18,9 @@ export type ReadRunArtifacts = (
   runId: number,
   signal?: AbortSignal,
 ) => Promise<{ total: number; artifacts: GitHubArtifact[] }>;
+
+/** How many failed jobs' logs are read at a time: a matrix can fail in twenty. */
+const LOGS_AT_ONCE = 3;
 
 /** What the copy reads a run's logs and artifacts from. */
 export interface RunReaders {
@@ -32,7 +36,7 @@ async function runArtifacts(run: GitHubWorkflowRun, readers: RunReaders, signal?
   if (!readers.readArtifacts || run.status !== "completed") return null;
   try {
     const { total, artifacts } = await readers.readArtifacts(run.id, signal);
-    const runUrl = run.url?.replace(/\/attempts\/\d+$/, "");
+    const runUrl = runPage(run);
     return {
       total,
       access: "the URLs need a GitHub login",
@@ -48,6 +52,9 @@ async function runArtifacts(run: GitHubWorkflowRun, readers: RunReaders, signal?
     return { error: ARTIFACTS_UNREADABLE };
   }
 }
+
+/** The run's page, whichever attempt it was read at: its jobs and artifacts are under it. */
+const runPage = (run: GitHubWorkflowRun) => run.url?.replace(/\/attempts\/\d+$/, "") ?? null;
 
 /**
  * When a step ran, to find its lines in the job's log by their timestamps. GitHub gives its times to the second, so
@@ -69,21 +76,20 @@ export async function githubRunJson(
   const failed = jobs.filter(
     job => (job.runAttempt ?? 1) === latest && categorize(job.status, job.conclusion) === "fail",
   );
+  const runUrl = runPage(run);
   const [logs, artifacts] = await Promise.all([
-    Promise.all(
-      failed.map(async job => {
-        const step = job.steps.find(candidate => categorize(candidate.status, candidate.conclusion) === "fail");
-        const head = { job: job.name, step: step?.name ?? null };
-        try {
-          const log = await readers.readLog(job.id, run, signal);
-          // GitHub gives the whole job log: its lines are numbered from its start, as the Logs dialog numbers them.
-          return { ...head, ...logOrigin("job log"), ...failureExcerpt(log, stepTime(step)) };
-        } catch (err) {
-          if (isAbortError(err, signal)) throw err;
-          return { ...head, error: LOG_UNREADABLE };
-        }
-      }),
-    ),
+    mapLimited(failed, LOGS_AT_ONCE, async job => {
+      const step = job.steps.find(candidate => categorize(candidate.status, candidate.conclusion) === "fail");
+      const head = { job: job.name, step: step?.name ?? null };
+      try {
+        const log = await readers.readLog(job.id, run, signal);
+        // GitHub gives the whole job log: its lines are numbered from its start, as the Logs dialog numbers them.
+        return { ...head, ...logOrigin("job log"), ...failureExcerpt(log, { step: stepTime(step), actions: true }) };
+      } catch (err) {
+        if (isAbortError(err, signal)) throw err;
+        return { ...head, error: LOG_UNREADABLE };
+      }
+    }),
     runArtifacts(run, readers, signal),
   ]);
   return JSON.stringify(
@@ -109,7 +115,7 @@ export async function githubRunJson(
         conclusion: job.conclusion,
         startedAt: job.startedAt,
         completedAt: job.completedAt,
-        url: run.url ? `${run.url}/job/${job.id}` : null,
+        url: runUrl ? `${runUrl}/job/${job.id}` : null,
         steps: job.steps.map(step => ({
           name: step.name,
           status: step.status,
@@ -117,7 +123,8 @@ export async function githubRunJson(
           startedAt: step.startedAt,
           completedAt: step.completedAt,
         })),
-        annotations: job.annotations ?? [],
+        // Null when they weren't read (GitHub is asked only for a failed job's).
+        annotations: job.annotations ?? null,
       })),
       // Each failed job's failed step, from its log: none when nothing failed.
       logs,

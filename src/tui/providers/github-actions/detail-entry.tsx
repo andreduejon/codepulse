@@ -1,4 +1,5 @@
 import { onCleanup } from "solid-js";
+import type { ReadRunArtifacts } from "../../../core/github/run-json";
 import type {
   GitHubCommitData,
   GitHubJob,
@@ -12,9 +13,8 @@ import { useAppState } from "../../context/state";
 import { targetRowIndex } from "../../graph/merge-preview";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { ActionsDetailTab } from "./detail-tab";
-import { GITHUB_LEGEND, PULLS_LEGEND } from "./legend";
+import { ACTIONS_TAB_LEGEND, PULLS_LEGEND } from "./legend";
 import { PullRequestsTab } from "./pulls-tab";
-import type { ReadRunArtifacts } from "./run-json";
 
 /** What GitHub Actions hands the detail view. */
 export interface GitHubDetailSource extends ProviderDetailSource<GitHubCommitData> {
@@ -54,7 +54,7 @@ export const githubDetail = detailEntry<GitHubDetailSource>({
       targetColor={props.context.targetColor}
     />
   ),
-  legend: (source, sha) => ((source.getCommitData(sha)?.runs.length ?? 0) > 0 ? GITHUB_LEGEND : null),
+  legend: (source, sha) => ((source.getCommitData(sha)?.runs.length ?? 0) > 0 ? ACTIONS_TAB_LEGEND : null),
 });
 
 const hasPulls = (source: GitHubDetailSource, sha: string) =>

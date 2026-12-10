@@ -1,3 +1,4 @@
+import type { ReadArtifacts, ReadFailedStep } from "../../../core/jenkins/run-json";
 import type {
   JenkinsCommitData,
   JenkinsFailedTest,
@@ -9,7 +10,6 @@ import { scopedMemory } from "../../components/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { JenkinsDetailTab } from "./detail-tab";
 import { JENKINS_LEGEND } from "./legend";
-import type { ReadArtifacts, ReadFailedStep } from "./run-json";
 
 /** What Jenkins hands the detail view. */
 export interface JenkinsDetailSource extends ProviderDetailSource<JenkinsCommitData> {

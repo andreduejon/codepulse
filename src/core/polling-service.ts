@@ -2,6 +2,8 @@
  * Shared primitives for polling provider services (GitHub, Jenkins, OpenShift, Sonar):
  * cache hydration, auth-freeze tracking, branch extraction, window refresh, and epoch-guarded token requests.
  */
+
+import { abortError } from "./abort";
 import type { GraphRow } from "./git/types";
 import type { ProviderFailure } from "./provider-failure";
 import type { ProviderView } from "./provider-model";
@@ -100,7 +102,11 @@ export async function refreshProviderWindow(
   if (app.view() === view) lifecycle.startAutoRefresh();
 }
 
-/** Epoch-guarded token acquisition + refusingToken(lifecycle.runRequest(...)) wrapper for on-demand reads. */
+/**
+ * Epoch-guarded token acquisition + refusingToken(lifecycle.runRequest(...)) wrapper for on-demand reads. A read for
+ * another repository or settings (the epoch moved on) gives `fallback`, or with `rejectStale` rejects as aborted: a
+ * copy built of its reads is not copied with an empty part.
+ */
 export async function runTokenRequest<T>(opts: {
   app: ProviderAppPort;
   lifecycle: ProviderLifecycle;
@@ -108,21 +114,26 @@ export async function runTokenRequest<T>(opts: {
   config: () => TokenSettings;
   missingError: () => string;
   fallback: T;
+  rejectStale?: boolean;
   signal?: AbortSignal;
   run: (token: string, signal: AbortSignal | undefined, isCurrent: () => boolean) => Promise<T>;
 }): Promise<T> {
   const epoch = opts.lifecycle.getEpoch();
   const repoPath = opts.app.repoPath();
   const isCurrent = () => opts.lifecycle.isCurrent(epoch, repoPath);
-  if (!isCurrent()) return opts.fallback;
+  const stale = (): T => {
+    if (opts.rejectStale) throw abortError();
+    return opts.fallback;
+  };
+  if (!isCurrent()) return stale();
   const cfg = opts.config();
   const token = await opts.token.get(cfg);
-  if (!isCurrent()) return opts.fallback;
+  if (!isCurrent()) return stale();
   if (!token) throw new Error(opts.missingError());
   const result = await refusingToken(
     opts.token,
     cfg,
     opts.lifecycle.runRequest(signal => opts.run(token, signal, isCurrent), opts.signal),
   );
-  return isCurrent() ? result : opts.fallback;
+  return isCurrent() ? result : stale();
 }

@@ -409,37 +409,45 @@ export async function fetchJobLog(
   }
 }
 
-/** The artifacts a run uploaded: the first 100, which is more than a run uploads. A failed request throws its banner. */
+/** The most pages of a run's artifacts read (100 each): a run that uploads one per test can have hundreds. */
+export const MAX_ARTIFACT_PAGES = 5;
+
+/** The artifacts a run uploaded, up to 500, and how many it has. A failed request throws its banner. */
 export async function fetchRunArtifacts(
   repo: GitHubRepo,
   token: string,
   runId: number,
   signal?: AbortSignal,
 ): Promise<{ total: number; artifacts: GitHubArtifact[] }> {
-  const res = await fetchWithRetry(`${apiBase(repo)}/actions/runs/${runId}/artifacts?per_page=100`, {
-    headers: createHeaders(token),
-    signal,
-  });
-  if (!res.ok) {
-    debugGitHubHttp(res, "fetch", `Artifacts HTTP ${res.status} for run ${runId}`);
-    const banner = githubHttpBanner(res, "fetch");
-    if (res.status === 401) throw new ProviderAuthError(banner);
-    throw new Error(banner);
+  const artifacts: GitHubArtifact[] = [];
+  let total: number | undefined;
+  let listed = 0;
+  for (let page = 1; page <= MAX_ARTIFACT_PAGES; page++) {
+    const res = await fetchWithRetry(
+      `${apiBase(repo)}/actions/runs/${runId}/artifacts?per_page=100${page > 1 ? `&page=${page}` : ""}`,
+      { headers: createHeaders(token), signal },
+    );
+    if (!res.ok) {
+      debugGitHubHttp(res, "fetch", `Artifacts HTTP ${res.status} for run ${runId}`);
+      const banner = githubHttpBanner(res, "fetch");
+      if (res.status === 401) throw new ProviderAuthError(banner);
+      throw new Error(banner);
+    }
+    const json = (await res.json()) as { total_count?: number; artifacts?: Record<string, unknown>[] };
+    const items = json.artifacts ?? [];
+    total ??= json.total_count;
+    listed += items.length;
+    for (const item of items)
+      if (typeof item.id === "number" && typeof item.name === "string")
+        artifacts.push({
+          id: item.id,
+          name: item.name,
+          sizeBytes: typeof item.size_in_bytes === "number" ? item.size_in_bytes : 0,
+          expired: item.expired === true,
+        });
+    if (items.length < 100 || listed >= (total ?? 0)) break;
   }
-  const json = (await res.json()) as { total_count?: number; artifacts?: Record<string, unknown>[] };
-  const artifacts = (json.artifacts ?? []).flatMap((item): GitHubArtifact[] =>
-    typeof item.id === "number" && typeof item.name === "string"
-      ? [
-          {
-            id: item.id,
-            name: item.name,
-            sizeBytes: typeof item.size_in_bytes === "number" ? item.size_in_bytes : 0,
-            expired: item.expired === true,
-          },
-        ]
-      : [],
-  );
-  return { total: json.total_count ?? artifacts.length, artifacts };
+  return { total: total ?? artifacts.length, artifacts };
 }
 
 /** The most pages of open pull requests read (100 each). */

@@ -1,13 +1,13 @@
 /** JobLogDialog: CI logs (GitHub jobs, Jenkins builds, stages and failed tests), styled like the diff dialog. */
 
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { classifyLogLine, type LogLineKind, stripTimestamp } from "../../../core/ci/log-excerpt";
 import type { StatusCategory } from "../../../core/status";
 import type { LogViewState } from "../../components/dialogs/log-view";
 import { LogViewer, type LogViewerNavigation } from "../../components/dialogs/log-viewer";
 import { useProviderSet, useSystem } from "../../context/ports";
 import { BUSY } from "../../utils/busy-text";
 import { stripTerminalControls } from "../../utils/terminal-text";
-import { classifyLogLine, type LogLineKind, stripTimestamp } from "./log-excerpt";
 
 type LogViewMode = "all" | "issues" | "errors" | "raw";
 

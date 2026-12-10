@@ -8,7 +8,7 @@
  */
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { sliceStageLog } from "../../src/tui/providers/jenkins/stage-log";
+import { sliceStageLog } from "../../src/core/jenkins/stage-log";
 import { buildLog, githubJobLogLines, servingLog } from "./logs";
 import type { ProviderName } from "./options";
 import { advancePhase, currentPhase, onPhase } from "./phase";

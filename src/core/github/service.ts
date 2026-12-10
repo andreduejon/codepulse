@@ -1,3 +1,4 @@
+import { abortError } from "../abort";
 import { bannerOrFallback, debugError } from "../banner";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
 import {
@@ -594,6 +595,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
       config: ports.config,
       missingError: missingToken,
       fallback: { total: 0, artifacts: [] },
+      rejectStale: true,
       signal,
       run: async (token, reqSignal) => {
         if (!repo) throw new Error(GITHUB_BANNER.noRemote);
@@ -602,20 +604,28 @@ export function createGitHubService(ports: GitHubServicePorts) {
     });
   }
 
-  /** A job's log: a finished run's from the cache, else from GitHub (and kept once the run finished). */
+  /**
+   * A job's log: a finished run's from the cache, else from GitHub (and kept once the run finished). Empty when the
+   * repository or settings change meanwhile, or with `rejectStale` (a copy) rejected as aborted.
+   */
   async function fetchJobLogForJob(
     jobId: number,
     run: { headSha: string; status: string },
     signal?: AbortSignal,
+    rejectStale = false,
   ): Promise<string> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
-    if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+    const stale = () => {
+      if (rejectStale) throw abortError();
+      return "";
+    };
+    if (!lifecycle().isCurrent(epoch, repoPath)) return stale();
     const key = String(jobId);
     const disk = ports.cache();
     if (isTerminalGitHubRun(run)) {
       const diskLog = await disk.readLog(repoPath, run.headSha, key).catch(() => null);
-      if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+      if (!lifecycle().isCurrent(epoch, repoPath)) return stale();
       if (diskLog) return diskLog;
     }
     const repo = ports.repo();
@@ -626,6 +636,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
       config: ports.config,
       missingError: missingToken,
       fallback: "",
+      rejectStale,
       signal,
       run: async (token, reqSignal) => {
         if (!repo) throw new Error(GITHUB_BANNER.noRemote);

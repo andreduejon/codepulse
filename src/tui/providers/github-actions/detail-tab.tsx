@@ -8,6 +8,7 @@
  * rendered during setup before the AppStateContext.Provider mounts (AGENTS.md rule 5).
  */
 import { createMemo } from "solid-js";
+import { githubRunJson, type ReadJobLog, type ReadRunArtifacts } from "../../../core/github/run-json";
 import type {
   GitHubCommitData,
   GitHubJob,
@@ -24,7 +25,6 @@ import {
   type ProviderTreeStep,
 } from "../shared/provider-run-tree";
 import { annotationNotes } from "./annotations";
-import { githubRunJson, type ReadJobLog, type ReadRunArtifacts } from "./run-json";
 
 export interface ActionsDetailTabProps extends DetailTabNavProps {
   /** SHA of the selected commit. */

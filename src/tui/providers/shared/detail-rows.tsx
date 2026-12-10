@@ -54,6 +54,16 @@ export function CopiedBadge(props: Readonly<{ selectable?: boolean }>) {
   );
 }
 
+/** After a copy that failed (a log or the clipboard): it says so, for as long as `✓ copied` would show. */
+export function NotCopiedBadge(props: Readonly<{ selectable?: boolean }>) {
+  const t = useT();
+  return (
+    <text selectable={props.selectable} flexShrink={0} bg={t().error} fg={t().background} wrapMode="none">
+      {" ✗ not copied "}
+    </text>
+  );
+}
+
 /**
  * The first row of a provider tab: `Load commit` / `Reload commit`, with muted status on the right while it works
  * (`fetching runs…`) or what it last saw (`live`). A disabled row is muted and left out of the cursor order.

@@ -8,6 +8,7 @@ import {
   fetchRunArtifacts,
   fetchRunJobs,
   fetchUpdatedPullRequests,
+  MAX_ARTIFACT_PAGES,
   MAX_CHECK_SUITE_PAGES,
   MAX_JOB_PAGES,
   mapApiPullRequest,
@@ -208,6 +209,16 @@ describe("aggregateRunsToGraphBadge", () => {
     expect(badge.badge).toBe("running");
     expect(badge.runningCount).toBe(1);
     expect(badge.latestStatus).toBe("queued");
+  });
+
+  it("a run underway outweighs the latest: running while one runs, though one queued since is newer", () => {
+    const badge = aggregateRunsToGraphBadge("abc123", [
+      makeRun({ id: 1, status: "in_progress", conclusion: null, updatedAt: "2024-01-01T01:00:00Z" }),
+      makeRun({ id: 2, status: "queued", conclusion: null, updatedAt: "2024-01-01T02:00:00Z" }),
+      makeRun({ id: 3, updatedAt: "2024-01-01T03:00:00Z" }),
+    ]);
+    expect(badge.latestStatus).toBe("running");
+    expect(badge.latestRunAt).toBe("2024-01-01T03:00:00Z");
   });
 
   it("all passing → badge=pass, correct counts", () => {
@@ -933,6 +944,25 @@ describe("fetchRunArtifacts", () => {
     expect(calls).toEqual(["https://api.github.com/repos/owner/repo/actions/runs/814/artifacts?per_page=100"]);
     mockFetch(mock(async () => new Response(null, { status: 401 })));
     expect(failureOf(await fetchRunArtifacts(TEST_REPO, TEST_TOKEN, 814).catch(error => error))).toBe("auth");
+  });
+
+  it("reads page after page while GitHub has more, up to five", async () => {
+    const calls: string[] = [];
+    const page = (from: number) =>
+      Array.from({ length: 100 }, (_, i) => ({ id: from + i, name: `shot-${from + i}.png`, size_in_bytes: 1 }));
+    mockFetch(
+      mock(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calls.push(url);
+        const number = Number(/&page=(\d+)/.exec(url)?.[1] ?? 1);
+        return Response.json({ total_count: 750, artifacts: page((number - 1) * 100) });
+      }),
+    );
+    const { total, artifacts } = await fetchRunArtifacts(TEST_REPO, TEST_TOKEN, 814);
+    expect(total).toBe(750);
+    expect(artifacts).toHaveLength(500);
+    expect(calls).toHaveLength(MAX_ARTIFACT_PAGES);
+    expect(calls[1]).toEndWith("/actions/runs/814/artifacts?per_page=100&page=2");
   });
 });
 

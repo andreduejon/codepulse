@@ -6,6 +6,7 @@
  * Everything outside comes through ports; the Solid hook (providers/jenkins/use-jenkins-ci.ts) builds them.
  */
 
+import { abortError } from "../abort";
 import { bannerOrFallback } from "../banner";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
 import {
@@ -448,16 +449,21 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
 
   /**
    * A build's console log: a finished build's from the cache, else from Jenkins (and kept in the cache once finished).
-   * Nothing stays in memory: a long log is read again from the cache when it opens again.
+   * Nothing stays in memory: a long log is read again from the cache when it opens again. Empty when the repository or
+   * settings change meanwhile, or with `rejectStale` (a copy) rejected as aborted.
    */
-  async function fetchRunLog(run: JenkinsRun, signal?: AbortSignal): Promise<string> {
+  async function fetchRunLog(run: JenkinsRun, signal?: AbortSignal, rejectStale = false): Promise<string> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
-    if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+    const stale = () => {
+      if (rejectStale) throw abortError();
+      return "";
+    };
+    if (!lifecycle().isCurrent(epoch, repoPath)) return stale();
     const disk = ports.cache();
     if (isTerminalJenkinsRun(run)) {
       const diskLog = await disk.readLog(repoPath, run.headSha, run.id).catch(() => null);
-      if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+      if (!lifecycle().isCurrent(epoch, repoPath)) return stale();
       if (diskLog) return diskLog;
     }
     const log = await runTokenRequest({
@@ -467,6 +473,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
       config: ports.config,
       missingError: missingToken,
       fallback: "",
+      rejectStale,
       signal,
       run: (token, reqSignal) => ports.api.fetchJenkinsConsoleLog(run, ports.config().username, token, reqSignal),
     });
@@ -484,6 +491,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
       config: ports.config,
       missingError: missingToken,
       fallback: null,
+      rejectStale: true,
       signal,
       run: (token, reqSignal) =>
         ports.api.fetchJenkinsFailedStep(run, stageId, ports.config().username, token, reqSignal),
@@ -499,6 +507,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
       config: ports.config,
       missingError: missingToken,
       fallback: [],
+      rejectStale: true,
       signal,
       run: (token, reqSignal) => ports.api.fetchJenkinsArtifacts(run, ports.config().username, token, reqSignal),
     });

@@ -28,7 +28,8 @@ export const jenkinsModule = providerModule({
       get status() {
         return state.providerStatusFor(jenkinsProvider.id);
       },
-      readConsole: jenkins.fetchRunLog,
+      // For a copy: one that outlives its repository or settings is not copied with an empty log.
+      readConsole: (run, signal) => jenkins.fetchRunLog(run, signal, true),
       readFailedStep: jenkins.fetchFailedStep,
       readArtifacts: jenkins.fetchArtifacts,
       onOpenBuild: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) =>

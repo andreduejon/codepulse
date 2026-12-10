@@ -1,4 +1,10 @@
 import { createMemo } from "solid-js";
+import {
+  jenkinsBuildJson,
+  type ReadArtifacts,
+  type ReadConsole,
+  type ReadFailedStep,
+} from "../../../core/jenkins/run-json";
 import type {
   JenkinsCommitData,
   JenkinsFailedTest,
@@ -10,7 +16,6 @@ import type {
 import { BUSY } from "../../utils/busy-text";
 import { type DetailTabNavProps, useCommitReload } from "../shared/detail-tree";
 import { ProviderRunTree, type ProviderTreeJob, type ProviderTreeRun } from "../shared/provider-run-tree";
-import { jenkinsBuildJson, type ReadArtifacts, type ReadConsole, type ReadFailedStep } from "./run-json";
 import { jenkinsTestsJob } from "./tests";
 
 export interface JenkinsDetailTabProps extends DetailTabNavProps {

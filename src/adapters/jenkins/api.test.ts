@@ -220,6 +220,17 @@ describe("buildJenkinsGraphBadges", () => {
     const map = buildJenkinsGraphBadges(runs);
     expect(map.get("sha1")?.badge).toBe("fail");
   });
+  test("a build underway outweighs the latest: running while one runs, though one queued since is newer", () => {
+    const map = buildJenkinsGraphBadges([
+      { ...makeRun("sha1", "1", "2026-01-01T01:00:00Z"), status: "running", conclusion: null },
+      { ...makeRun("sha1", "2", "2026-01-01T02:00:00Z"), status: "queued", conclusion: null },
+      makeRun("sha1", "3", "2026-01-01T03:00:00Z"),
+      { ...makeRun("sha2", "4", "2026-01-01T01:00:00Z"), status: "queued", conclusion: null },
+      makeRun("sha2", "5", "2026-01-01T02:00:00Z"),
+    ]);
+    expect(map.get("sha1")?.latestStatus).toBe("running");
+    expect(map.get("sha2")?.latestStatus).toBe("queued");
+  });
   test("running badge when in progress, no failures", () => {
     const run = { ...makeRun("sha1", "1"), status: "running", conclusion: null };
     const map = buildJenkinsGraphBadges([run]);
@@ -1448,12 +1459,32 @@ describe("fetchJenkinsFailedStep", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  test("with no failed step, the first unstable one: a test report with failures marks its step so", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) =>
+      String(input).endsWith("/wfapi/describe")
+        ? Response.json({
+            stageFlowNodes: [
+              { id: "61", name: "Archive JUnit", status: "UNSTABLE", startTimeMillis: 2000 },
+              { id: "60", name: "Shell Script", status: "SUCCESS", startTimeMillis: 1000 },
+            ],
+          })
+        : Response.json({ text: "" })) as typeof fetch;
+    try {
+      expect((await fetchJenkinsFailedStep(run, "42", "user", "token"))?.name).toBe("Archive JUnit");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 test("the Pipeline REST API's HTML log reads as text: tags left out, entities read, unknown ones kept", () => {
   expect(jenkinsHtmlLogText('<b>a</b> &lt;b&gt; &quot;c&quot; &#x41;&#66; &unknown; <a href="x">link</a>')).toBe(
     'a <b> "c" AB &unknown; link',
   );
+  // Past the last character (U+10FFFF): left as written, not a thrown RangeError.
+  expect(jenkinsHtmlLogText("&#1114112; &#x110000; &#128512;")).toBe("&#1114112; &#x110000; 😀");
 });
 
 test("a build's archived files, each with its URL on the build, its path's parts encoded", async () => {

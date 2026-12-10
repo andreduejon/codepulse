@@ -700,13 +700,15 @@ export function jenkinsHtmlLogText(html: string): string {
   return html.replace(/<[^>]*>/g, "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
     if (name[0] !== "#") return HTML_ENTITIES[name.toLowerCase()] ?? entity;
     const code = name[1] === "x" || name[1] === "X" ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1));
-    return Number.isFinite(code) ? String.fromCodePoint(code) : entity;
+    // Not a character (past U+10FFFF): left as it was written.
+    return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
   });
 }
 
 /**
  * A stage's first failed step and its own log, from the Pipeline REST API: the stage's steps
- * (`execution/node/<stage>/wfapi/describe`), then that step's log. Null without the API (a 404), or with no failed step.
+ * (`execution/node/<stage>/wfapi/describe`), then that step's log. Its first unstable step when none failed. Null
+ * without the API (a 404), or with no failed or unstable step.
  */
 export async function fetchJenkinsFailedStep(
   run: JenkinsRun,
@@ -726,10 +728,13 @@ export async function fetchJenkinsFailedStep(
     if ((err as { status?: number }).status === 404) return null;
     throw err;
   });
-  // In the order they ran: the first failed step is where the stage went wrong, the ones after only follow it.
-  const failed = (stage?.stageFlowNodes ?? [])
-    .filter(step => step.status === "FAILED" && step.id)
+  // In the order they ran: the first failed step is where the stage went wrong, the ones after only follow it. A
+  // stage with no failed step went wrong in an unstable one (a test report with failures, `unstable(…)`).
+  const ran = (stage?.stageFlowNodes ?? [])
+    .filter(step => step.id)
     .sort((a, b) => (a.startTimeMillis ?? 0) - (b.startTimeMillis ?? 0) || Number(a.id) - Number(b.id));
+  const failedSteps = ran.filter(step => step.status === "FAILED");
+  const failed = failedSteps.length > 0 ? failedSteps : ran.filter(step => step.status === "UNSTABLE");
   const step = failed.find(candidate => candidate._links?.log) ?? failed[0];
   if (!step?.id) return null;
   const log = step._links?.log

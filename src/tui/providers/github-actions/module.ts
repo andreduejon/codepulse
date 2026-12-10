@@ -26,7 +26,8 @@ export const githubModule = providerModule({
       get status() {
         return state.providerStatusFor(githubProvider.id);
       },
-      readJobLog: github.fetchJobLogForJob,
+      // For a copy: one that outlives its repository or settings is not copied with empty logs.
+      readJobLog: (jobId, run, signal) => github.fetchJobLogForJob(jobId, run, signal, true),
       readRunArtifacts: github.fetchRunArtifacts,
       onOpenJobLog: (job: GitHubJob, run: GitHubWorkflowRun, jobs?: GitHubJob[], search?: string) =>
         onOpenJobLog(githubJobLogTarget(github, job, run, jobs ?? [job], search)),

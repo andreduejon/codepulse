@@ -1,5 +1,6 @@
 import type { MouseEvent, Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, onMount, Show, untrack } from "solid-js";
+import { isAbortError } from "../../../core/abort";
 import { debugError } from "../../../core/banner";
 import type { DebugEventSource } from "../../../core/debug-events";
 import { categorize } from "../../../core/status";
@@ -11,7 +12,14 @@ import { BUSY } from "../../utils/busy-text";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { statusIcon } from "../../utils/status-icon";
 import { type CancelledWord, runStatusWord } from "./detail-legend";
-import { CopiedBadge, ProviderActionRow, ProviderSummaryRow, ScrollingLabel, useDetailRowMouse } from "./detail-rows";
+import {
+  CopiedBadge,
+  NotCopiedBadge,
+  ProviderActionRow,
+  ProviderSummaryRow,
+  ScrollingLabel,
+  useDetailRowMouse,
+} from "./detail-rows";
 import { type DetailTabNavProps, toggleInSet, useDetailTree } from "./detail-tree";
 import { useOpenRowShortcut } from "./open-row";
 import { fetchProviderJobs } from "./provider-job-fetch";
@@ -237,6 +245,17 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   const [copyingRuns, setCopyingRuns] = createSignal<ReadonlySet<string>>(new Set());
   const copyControllers = new Map<string, AbortController>();
   const { copiedId, copyToClipboard } = useClipboard();
+  /** The run whose copy just failed: `✗ not copied` beside its row, for as long as `✓ copied` would show. */
+  const [notCopied, setNotCopied] = createSignal<string | null>(null);
+  let notCopiedTimer: ReturnType<typeof setTimeout> | undefined;
+  const copyFailed = (runId: string) => {
+    setNotCopied(runId);
+    if (notCopiedTimer) clearTimeout(notCopiedTimer);
+    notCopiedTimer = setTimeout(() => setNotCopied(null), 1500);
+  };
+  onCleanup(() => {
+    if (notCopiedTimer) clearTimeout(notCopiedTimer);
+  });
   const [pendingFocusRunId, setPendingFocusRunId] = createSignal<string | null>(null);
   const fetchControllers = new Map<string, AbortController>();
   /** Runs whose status changed while their jobs were loading; they load again when that request settles. */
@@ -308,18 +327,27 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   /** An open run's copy row: once its jobs are there. */
   const copyShown = (runId: string) => !!props.copyRun && jobsOf(runId).current.length > 0;
 
-  /** Copies a run as JSON: what it needs is read first (`fetching log…` beside the row), then `✓ copied`. */
+  /** Copies a run as JSON: what it needs is read first (`fetching…` beside the row), then `✓ copied` or `✗ not copied`. */
   const copyRun = async (run: ProviderTreeRun<TRaw>) => {
     const copy = props.copyRun;
     if (!copy || copyingRuns().has(run.id)) return;
     const ctrl = new AbortController();
     copyControllers.set(run.id, ctrl);
     setCopyingRuns(prev => new Set([...prev, run.id]));
+    setNotCopied(null);
     try {
       const text = await copy.json(run, fetchedJobs().get(run.id) ?? [], ctrl.signal);
-      if (!ctrl.signal.aborted) copyToClipboard(text, `copy:${run.id}`);
+      if (!ctrl.signal.aborted) {
+        copyToClipboard(text, `copy:${run.id}`);
+        // A copy sets `copiedId` at once: without it, neither the clipboard nor the terminal took the text.
+        if (copiedId() !== `copy:${run.id}`) copyFailed(run.id);
+      }
     } catch (error) {
-      if (!ctrl.signal.aborted) debugError(props.debugSource, error);
+      // Stopped (the commit or the repository changed): nothing to say.
+      if (!ctrl.signal.aborted && !isAbortError(error)) {
+        debugError(props.debugSource, error);
+        copyFailed(run.id);
+      }
     } finally {
       if (copyControllers.get(run.id) === ctrl) {
         copyControllers.delete(run.id);
@@ -913,11 +941,14 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                             fg={t().foregroundMuted}
                             wrapMode="none"
                           >
-                            {BUSY.fetchingLog}
+                            {BUSY.fetching}
                           </text>
                         </Show>
                         <Show when={copiedId() === key}>
                           <CopiedBadge selectable={!props.mouseEnabled} />
+                        </Show>
+                        <Show when={notCopied() === run.id}>
+                          <NotCopiedBadge selectable={!props.mouseEnabled} />
                         </Show>
                       </box>
                     );
