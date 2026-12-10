@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { RGBA, TextAttributes } from "@opentui/core";
-import { createSignal } from "solid-js";
+import { TextAttributes } from "@opentui/core";
+import { createSignal, type JSX } from "solid-js";
 import { testRender } from "../../testing/render";
+import { rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
 import { pause, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
@@ -9,12 +10,11 @@ import { cellWidth } from "../utils/terminal-text";
 import { uiName } from "../utils/ui-name";
 import { TextTooltip, Tooltip, type TooltipAnchor } from "./tooltip";
 
-/** A tooltip under the given settings (none: the app's are not there, as in a component's own test). */
 const render = async (settings?: { enabled?: boolean; delay?: number }) => {
   const [anchor, setAnchor] = createSignal<TooltipAnchor | null>(null);
   const [enabled, setEnabled] = createSignal(settings?.enabled ?? true);
   const [delay, setDelay] = createSignal(settings?.delay ?? 0);
-  const tooltip = () => (
+  const Body = () => (
     <box width={40} height={8}>
       <Tooltip anchor={anchor()} width={4} height={1}>
         <text>tip!</text>
@@ -25,186 +25,144 @@ const render = async (settings?: { enabled?: boolean; delay?: number }) => {
     () => (
       <ThemeContext.Provider value={createThemeState()}>
         {settings ? (
-          <TooltipSettingsContext.Provider value={{ enabled, delay }}>{tooltip()}</TooltipSettingsContext.Provider>
+          <TooltipSettingsContext.Provider value={{ enabled, delay }}>
+            <Body />
+          </TooltipSettingsContext.Provider>
         ) : (
-          tooltip()
+          <Body />
         )}
       </ThemeContext.Provider>
     ),
     { width: 40, height: 8 },
   );
-  return { setup, setAnchor, setEnabled, setDelay };
+  return { ...setup, ...screenHelpers(setup), setAnchor, setEnabled, setDelay };
 };
 
-test("without the settings (or a delay) a tooltip opens at once, under its anchor", async () => {
-  const { setup, setAnchor } = await render();
-  try {
-    setAnchor({ x: 3, y: 1, width: 4 });
-    await setup.flush();
-    const lines = setup.captureCharFrame().split("\n");
-    expect(lines[3]?.indexOf("│ tip! │")).toBe(3);
-    setAnchor(null);
-    await setup.flush();
-    expect(setup.captureCharFrame()).not.toContain("tip!");
-  } finally {
-    await setup.dispose();
-  }
+const renderNode = async (
+  node: (theme: ReturnType<typeof createThemeState>) => JSX.Element,
+  width = 40,
+  height = 8,
+) => {
+  const theme = createThemeState();
+  const setup = await testRender(() => <ThemeContext.Provider value={theme}>{node(theme)}</ThemeContext.Provider>, {
+    width,
+    height,
+  });
+  return { ...setup, ...screenHelpers(setup), theme: theme.theme() };
+};
+
+test("without settings or delay a tooltip opens at once under its anchor and closes on null", async () => {
+  await withSetup(await render(), async t => {
+    t.setAnchor({ x: 3, y: 1, width: 4 });
+    await t.flush();
+    expect(t.rows()[3]?.indexOf("│ tip! │")).toBe(3);
+    t.setAnchor(null);
+    await t.flush();
+    expect(t.frame()).not.toContain("tip!");
+  });
 });
 
-test("with a delay it opens once the mouse has rested that long, and not when it left before", async () => {
-  const { setup, setAnchor } = await render({ delay: 60 });
-  try {
-    setAnchor({ x: 3, y: 1, width: 4 });
-    await setup.flush();
-    expect(setup.captureCharFrame()).not.toContain("tip!");
-    setAnchor(null); // Passing over: left before the delay.
+test("delay waits for hover, cancels if mouse leaves early, and reopens immediately on adjacent badge", async () => {
+  await withSetup(await render({ delay: 60 }), async t => {
+    t.setAnchor({ x: 3, y: 1, width: 4 });
+    await t.flush();
+    expect(t.frame()).not.toContain("tip!");
+    t.setAnchor(null);
     await pause(80);
-    await setup.flush();
-    expect(setup.captureCharFrame()).not.toContain("tip!");
-    setAnchor({ x: 3, y: 1, width: 4 });
-    await waitForFrame(setup, "tip!");
-  } finally {
-    await setup.dispose();
-  }
-});
-
-test("back on an anchor just after one closed (the next badge in a row), it opens at once", async () => {
-  const { setup, setAnchor } = await render({ delay: 60 });
-  try {
-    setAnchor({ x: 3, y: 1, width: 4 });
-    await waitForFrame(setup, "tip!");
-    setAnchor(null);
-    await setup.flush();
-    setAnchor({ x: 10, y: 1, width: 4 });
-    await setup.flush();
-    expect(setup.captureCharFrame()).toContain("tip!");
-  } finally {
-    await setup.dispose();
-  }
+    await t.flush();
+    expect(t.frame()).not.toContain("tip!");
+    t.setAnchor({ x: 3, y: 1, width: 4 });
+    await waitForFrame(t, "tip!");
+    // Reopening just after closing opens at once.
+    t.setAnchor(null);
+    await t.flush();
+    t.setAnchor({ x: 10, y: 1, width: 4 });
+    await t.flush();
+    expect(t.frame()).toContain("tip!");
+  });
 });
 
 test("turned off, none opens and an open one closes; turned on again, it opens; a new delay applies at once", async () => {
-  const { setup, setAnchor, setEnabled, setDelay } = await render({ enabled: false });
-  try {
-    setAnchor({ x: 3, y: 1, width: 4 });
-    await setup.flush();
-    expect(setup.captureCharFrame()).not.toContain("tip!");
-    setEnabled(true);
-    await setup.flush();
-    expect(setup.captureCharFrame()).toContain("tip!");
-    setEnabled(false);
-    await setup.flush();
-    expect(setup.captureCharFrame()).not.toContain("tip!");
-    setAnchor(null);
-    await pause(400); // Past the moment in which one reopens at once.
-    setEnabled(true);
-    setDelay(60);
-    setAnchor({ x: 3, y: 1, width: 4 });
-    await setup.flush();
-    expect(setup.captureCharFrame()).not.toContain("tip!");
-    await waitForFrame(setup, "tip!");
-  } finally {
-    await setup.dispose();
-  }
+  await withSetup(await render({ enabled: false }), async t => {
+    t.setAnchor({ x: 3, y: 1, width: 4 });
+    await t.flush();
+    expect(t.frame()).not.toContain("tip!");
+    t.setEnabled(true);
+    await t.flush();
+    expect(t.frame()).toContain("tip!");
+    t.setEnabled(false);
+    await t.flush();
+    expect(t.frame()).not.toContain("tip!");
+    t.setAnchor(null);
+    await pause(400);
+    t.setEnabled(true);
+    t.setDelay(60);
+    t.setAnchor({ x: 3, y: 1, width: 4 });
+    await t.flush();
+    expect(t.frame()).not.toContain("tip!");
+    await waitForFrame(t, "tip!");
+  });
 });
 
-test("a closed tooltip does not listen to the screen: one per graph row stays under the renderer's listener limit", async () => {
-  const count = 20;
-  const setup = await testRender(
+test.each([
+  [
+    "Tooltip",
     () => (
-      <ThemeContext.Provider value={createThemeState()}>
-        <box width={40} height={8} flexDirection="column">
-          {Array.from({ length: count }, () => (
-            <Tooltip anchor={null} width={4} height={1}>
-              <text>tip!</text>
-            </Tooltip>
-          ))}
-        </box>
-      </ThemeContext.Provider>
+      <Tooltip anchor={null} width={4} height={1}>
+        <text>tip!</text>
+      </Tooltip>
     ),
-    { width: 40, height: 8 },
+  ],
+  ["TextTooltip", () => <TextTooltip anchor={null} text="tip!" />],
+])("closed %s instances do not register resize listeners", async (_name, Item) => {
+  const count = 20;
+  await withSetup(
+    await renderNode(() => (
+      <box width={40} height={8} flexDirection="column">
+        {Array.from({ length: count }, () => (
+          <Item />
+        ))}
+      </box>
+    )),
+    async t => {
+      await t.flush();
+      expect(t.renderer.listenerCount("resize")).toBeLessThan(count);
+    },
   );
-  try {
-    await setup.flush();
-    expect(setup.renderer.listenerCount("resize")).toBeLessThan(count);
-  } finally {
-    await setup.dispose();
-  }
 });
 
-test("a text tooltip wraps to the screen when the screen is narrower than its line, frame included", async () => {
+test("TextTooltip wraps CJK/text to narrow screens and styles UI names in hints", async () => {
   const text = "修复支付重试的退避策略并在网关超时时记录每次尝试的详细原因以便排查问题 and some words after it";
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={createThemeState()}>
-        <TextTooltip anchor={{ x: 2, y: 0, width: 4 }} text={text} />
-      </ThemeContext.Provider>
-    ),
-    { width: 30, height: 16 },
+  await withSetup(
+    await renderNode(() => <TextTooltip anchor={{ x: 2, y: 0, width: 4 }} text={text} />, 30, 16),
+    async t => {
+      await t.renderOnce();
+      const lines = t.rows().filter(l => l.includes("│"));
+      expect(lines.length).toBeGreaterThan(2);
+      for (const line of lines) expect(cellWidth(line.trimEnd())).toBeLessThanOrEqual(30);
+      expect(lines.every(l => l.trimEnd().endsWith("│"))).toBe(true);
+    },
   );
-  try {
-    await setup.renderOnce();
-    const lines = setup
-      .captureCharFrame()
-      .split("\n")
-      .filter(line => line.includes("│"));
-    expect(lines.length).toBeGreaterThan(2);
-    for (const line of lines) expect(cellWidth(line.trimEnd())).toBeLessThanOrEqual(30);
-    expect(lines.every(line => line.trimEnd().endsWith("│"))).toBe(true);
-  } finally {
-    await setup.dispose();
-  }
-});
 
-test("a closed text tooltip does not listen to the screen either: the app's one stays mounted", async () => {
-  const count = 20;
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={createThemeState()}>
-        <box width={40} height={8} flexDirection="column">
-          {Array.from({ length: count }, () => (
-            <TextTooltip anchor={null} text="tip!" />
-          ))}
-        </box>
-      </ThemeContext.Provider>
-    ),
-    { width: 40, height: 8 },
-  );
-  try {
-    await setup.flush();
-    expect(setup.renderer.listenerCount("resize")).toBeLessThan(count);
-  } finally {
-    await setup.dispose();
-  }
-});
-
-test("what a click opens names the screen it goes to as UI: the name in the accent, underlined, the rest muted", async () => {
-  const themeState = createThemeState();
-  const setup = await testRender(
-    () => (
-      <ThemeContext.Provider value={themeState}>
+  await withSetup(
+    await renderNode(
+      () => (
         <box width={50} height={8}>
           <TextTooltip anchor={{ x: 1, y: 1, width: 4 }} text="" hint={`click to open the ${uiName("Info")} tab`} />
         </box>
-      </ThemeContext.Provider>
+      ),
+      50,
+      8,
     ),
-    { width: 50, height: 8 },
+    async t => {
+      await t.flush();
+      const y = t.lineIndex("click to open the Info tab");
+      expect(t.rows()[y]).toContain("│ click to open the Info tab │");
+      const spans = t.captureSpans().lines[y]?.spans ?? [];
+      const info = spans.find(s => s.text === "Info");
+      expect(info?.fg).toEqual(rgba(t.theme.accent));
+      expect((info?.attributes ?? 0) & TextAttributes.UNDERLINE).toBe(TextAttributes.UNDERLINE);
+      expect(spans.find(s => s.text.includes("click to open the"))?.fg).toEqual(rgba(t.theme.foregroundMuted));
+    },
   );
-  try {
-    await setup.flush();
-    const lines = setup.captureCharFrame().split("\n");
-    const y = lines.findIndex(line => line.includes("click to open the Info tab"));
-    // Its width is the words', not the markers'.
-    expect(lines[y]).toContain("│ click to open the Info tab │");
-    const theme = themeState.theme();
-    const spans = setup.captureSpans().lines[y]?.spans ?? [];
-    const info = spans.find(span => span.text === "Info");
-    expect(info?.fg).toEqual(RGBA.fromHex(theme.accent));
-    expect((info?.attributes ?? 0) & TextAttributes.UNDERLINE).toBe(TextAttributes.UNDERLINE);
-    expect(spans.find(span => span.text.includes("click to open the"))?.fg).toEqual(
-      RGBA.fromHex(theme.foregroundMuted),
-    );
-  } finally {
-    await setup.dispose();
-  }
 });
