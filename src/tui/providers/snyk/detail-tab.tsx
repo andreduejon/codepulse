@@ -13,6 +13,7 @@ import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
+import { scrolledCells } from "../../utils/terminal-text";
 import { toggleInSet, useDetailTree } from "../shared/detail-tree";
 import { useOpenRowShortcut } from "../shared/open-row";
 import { filterSnykFindings, SnykFilterRow, useSnykFilter } from "./filter";
@@ -230,7 +231,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
   const bannerOffset = useBannerScroll(bannerOverflow, { key: props.detailCursorIndex });
   const scrolled = (text: string, active: boolean, width: number) => {
     if (!active || bannerOverflow() === 0) return text;
-    return text.substring(bannerOffset(), bannerOffset() + width);
+    return scrolledCells(text, bannerOffset(), width);
   };
 
   // `tree` comes after Enter's handler below; rows only call this once they render.

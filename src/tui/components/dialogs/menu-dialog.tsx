@@ -14,6 +14,7 @@ import { useClipboard } from "../../hooks/use-clipboard";
 import { useMenuItems } from "../../hooks/use-menu-items";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";
+import { scrolledCells } from "../../utils/terminal-text";
 import { useHoverTip } from "../hover-tip";
 import { type KeyHintItem, KeyHintList } from "../key-hint";
 import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar } from "./dialog-chrome";
@@ -120,7 +121,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (text.length <= width) return text;
     // Cut in the middle with the app's one `…` (OpenTUI's own cut writes `...`): a path keeps its start and its end.
     if (!isSelected) return middleTruncate(text, width);
-    return text.substring(bannerOffset(), bannerOffset() + width);
+    return scrolledCells(text, bannerOffset(), width);
   };
 
   const forgetSelected = (): boolean => {

@@ -9,6 +9,7 @@ import { useT } from "../hooks/use-t";
 import { BUSY } from "../utils/busy-text";
 import { isCursored as _isCursored, itemHighlightBg as _itemHighlightBg } from "../utils/detail-cursor";
 import { buildDiffTarget } from "../utils/diff-target";
+import { scrolledCells } from "../utils/terminal-text";
 import type { DetailMemory } from "./detail-memory";
 import type { DetailNavRef } from "./detail-types";
 import { computeFileWidths, detailUsableWidth, fileRowOverflow } from "./detail-types";
@@ -211,7 +212,7 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
               scrolledName={(() => {
                 const info = cursoredOverflow();
                 if (!cursored() || !info || info.text !== treeRow.name) return null;
-                return treeRow.name.substring(bannerOffset(), bannerOffset() + info.visibleWidth);
+                return scrolledCells(treeRow.name, bannerOffset(), info.visibleWidth);
               })()}
               addColWidth={fileWidths().addColWidth}
               delColWidth={fileWidths().delColWidth}

@@ -12,6 +12,7 @@ import { useStashState } from "../hooks/use-stash-state";
 import { useT } from "../hooks/use-t";
 import { formatDateTime } from "../utils/date";
 import { isCursored as _isCursored, itemHighlightBg as _itemHighlightBg } from "../utils/detail-cursor";
+import { scrolledCells } from "../utils/terminal-text";
 import { createDetailMemory, createRememberedSignal } from "./detail-memory";
 import { ProviderDetailTabs } from "./detail-provider-tabs";
 import { DetailRefs } from "./detail-refs";
@@ -157,7 +158,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
     const info = cursoredTextInfo();
     if (!info || info.text !== text) return null;
     const off = bannerOffset();
-    return text.substring(off, off + info.visibleWidth);
+    return scrolledCells(text, off, info.visibleWidth);
   };
 
   // Highlight helpers — thin wrappers binding local state/theme

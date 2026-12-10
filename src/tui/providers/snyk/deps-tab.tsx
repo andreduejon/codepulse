@@ -7,6 +7,7 @@ import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
+import { scrolledCells } from "../../utils/terminal-text";
 import { useDetailTree } from "../shared/detail-tree";
 import {
   type DependencyGroupBy,
@@ -423,7 +424,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
                   row.kind !== "dependency" && !isEmptyHeader(row) ? (
                     <strong>{label(row)}</strong>
                   ) : cursored(index()) && row.kind === "dependency" ? (
-                    label(row, true).substring(bannerOffset(), bannerOffset() + labelWidth(row))
+                    scrolledCells(label(row, true), bannerOffset(), labelWidth(row))
                   ) : row.kind === "dependency" ? (
                     highlightedLabel(row)
                   ) : (

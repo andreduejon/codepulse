@@ -46,6 +46,14 @@ export function truncateCells(text: string, width: number): string {
 }
 
 /**
+ * A scrolling text's `width` columns from `offset` (`useBannerScroll`). At rest at its start it ends in … where it is
+ * cut, like any cut text.
+ */
+export function scrolledCells(text: string, offset: number, width: number): string {
+  return offset > 0 ? sliceCells(text, offset, width) : truncateCells(text, width);
+}
+
+/**
  * Pieces of one line, each in its own color, cut together to `width` columns at the end, as `truncateCells` cuts one
  * text: the last piece kept ends in `…`, in its own color.
  */

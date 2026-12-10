@@ -10,6 +10,7 @@ import { BUSY } from "../utils/busy-text";
 import { isCursored as _isCursored, itemHighlightBg as _itemHighlightBg } from "../utils/detail-cursor";
 import { buildDiffTarget } from "../utils/diff-target";
 import { getUncommittedProviderNotice } from "../utils/tab-utils";
+import { scrolledCells } from "../utils/terminal-text";
 import { scopedMemory } from "./detail-memory";
 import type { DetailViewProps } from "./detail-types";
 import { computeFileWidths, detailUsableWidth, fileRowOverflow } from "./detail-types";
@@ -228,7 +229,7 @@ export default function UncommittedDetailView(props: Readonly<DetailViewProps>) 
               const info = cursoredTextInfo();
               if (!info || info.text !== treeRow.name) return null;
               const off = bannerOffset();
-              return treeRow.name.substring(off, off + info.visibleWidth);
+              return scrolledCells(treeRow.name, off, info.visibleWidth);
             };
 
             return (

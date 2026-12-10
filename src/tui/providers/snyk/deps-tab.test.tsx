@@ -454,7 +454,9 @@ test("references expand canonical children with their own dev flag, cycles stop,
     await narrow.flush();
     expect(narrow.frame()).not.toContain("Path:");
     const visible = narrow.text("@fixture/a").plainText;
-    expect(`${longName}@5.0.0`.startsWith(visible)).toBe(true);
+    // At rest at its start, the selected name ends in … where it is cut, as any cut text.
+    expect(visible.endsWith("…")).toBe(true);
+    expect(`${longName}@5.0.0`.startsWith(visible.slice(0, -1))).toBe(true);
     expect(visible.length).toBeLessThan(`${longName}@5.0.0`.length);
     expect(narrow.frame()).not.toContain("\uFFFD");
     expect(narrow.state.detailCursorAction()).toBe("copy");
