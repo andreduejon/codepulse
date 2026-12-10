@@ -2,11 +2,10 @@ import type { Accessor } from "solid-js";
 import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
-import type { Requirement, ToolCheck } from "../../core/requirements";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
 import { DEFAULT_TOOLTIP_DELAY_MS } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
-import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
+import type { TokenSettings } from "../../core/token";
 import type { RepoSettings } from "../app/repo-settings";
 import { useGit, useProviderSet, useSettings, useSystem } from "../context/ports";
 import { useProviderModules } from "../context/provider-modules";
@@ -25,6 +24,7 @@ import {
 } from "../settings/repository-preferences";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
+import { useMenuRequirements } from "./use-menu-requirements";
 
 /**
  * `just now`, `5m ago`, `3h ago`, `4d ago`: as the graph says a commit's age, whole minutes, hours and days. A time the
@@ -453,114 +453,12 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   });
 
   // ── What this machine has of what the providers need ──────────────
-  // Read once the Providers tab is first shown: the repository's tracked paths (what its projects need), then each tool
-  // the providers that are on need, through each provider's own check.
-  const [trackedFiles, setTrackedFiles] = createSignal<readonly string[] | null>(null);
-  const readTrackedFiles = () => git.trackedFiles(state.repoPath()).then(files => files ?? []);
-  let filesRequested = false;
-  createEffect(() => {
-    if (filesRequested || opts.activeTab() !== "providers") return;
-    filesRequested = true;
-    void readTrackedFiles().then(setTrackedFiles);
-  });
-
-  /**
-   * What the providers that are on need for the paths read, one of each tool. A provider that is off needs none. The
-   * checks' results don't change it: they only decide which rows show.
-   */
-  const needs = createMemo<Requirement[]>(() => {
-    const repoSettings = opts.providerSettings?.();
-    const files = trackedFiles();
-    if (!repoSettings || files === null) return [];
-    const all = providerModules.flatMap(m =>
-      m.requirements && repoSettings.of(m.definition)().enabled
-        ? m.requirements(files, providers.adapters(m.definition))
-        : [],
-    );
-    // The programs the providers that are on take their tokens from (`gh auth token`): one row each.
-    const commands = providerModules.flatMap(m => {
-      const s = repoSettings.of(m.definition)() as Partial<TokenSettings> & { enabled?: boolean };
-      const command = s.enabled && s.tokenEnvVar !== undefined ? tokenCommandOf(s as TokenSettings) : null;
-      return command ? [{ provider: m.definition.displayName, command }] : [];
-    });
-    all.push(...tokenCommandRequirements(commands, program => system.tokens.checkProgram(program)));
-    return all.filter((need, idx) => all.findIndex(other => other.id === need.id) === idx);
-  });
-
-  /** Each tool's last check, kept while it is checked again (its row says `checking…`, and pnpm's stands for npm). */
-  const [toolChecks, setToolChecks] = createSignal<ReadonlyMap<string, ToolCheck>>(new Map());
-  const [checking, setChecking] = createSignal<ReadonlySet<string>>(new Set());
-  const doneChecking = (id: string) =>
-    setChecking(prev => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
-  /** Each tool's latest check: an older one that ends after it is dropped. */
-  const checkRuns = new Map<string, number>();
-  const runCheck = (need: Requirement) => {
-    const run = (checkRuns.get(need.id) ?? 0) + 1;
-    checkRuns.set(need.id, run);
-    setChecking(prev => new Set(prev).add(need.id));
-    void need
-      .check()
-      // A check that fails says so on its row rather than checking forever.
-      .catch((): ToolCheck => ({ found: false, version: null, broken: true }))
-      .then(result => {
-        if (checkRuns.get(need.id) !== run) return;
-        setToolChecks(prev => new Map(prev).set(need.id, result));
-        doneChecking(need.id);
-      });
-  };
-  // Each tool is checked once, when it is first needed.
-  createEffect(
-    on(needs, list => {
-      for (const need of list) if (!checkRuns.has(need.id)) runCheck(need);
-    }),
-  );
-  /**
-   * Enter on a requirement: the tool checked anew (just installed), with the tracked paths read anew (a wrapper just
-   * committed). Tools the new paths need come with their own checks.
-   */
-  const checkAgain = (id: string) => {
-    setChecking(prev => new Set(prev).add(id));
-    void readTrackedFiles().then(files => {
-      setTrackedFiles(files);
-      const need = needs().find(other => other.id === id);
-      if (need) runCheck(need);
-      else doneChecking(id);
-    });
-  };
-
-  /** A requirement as a menu row, the same row as its checks come in; its text as the tool is needed now. */
-  const requirementRows = new Map<string, Extract<SettingItem, { kind: "requirement" }>>();
-  const requirementRow = (need: Requirement): SettingItem => {
-    const row = requirementRows.get(need.id) ?? {
-      kind: "requirement",
-      label: need.label,
-      check: () => (checking().has(need.id) ? null : (toolChecks().get(need.id) ?? null)),
-      neededFor: need.neededFor,
-      missing: need.missing,
-      recheck: () => checkAgain(need.id),
-    };
-    // A build file just committed names itself in Java's text.
-    row.neededFor = need.neededFor;
-    row.missing = need.missing;
-    requirementRows.set(need.id, row);
-    return row;
-  };
-
-  /**
-   * What the providers need on this machine, last on the Providers tab. Of tools that do the same job (pnpm and npm),
-   * one found is enough: the others missing aren't listed. With none needed there is no section. Git isn't here:
-   * codepulse doesn't start without it.
-   */
-  const requirementItems = createMemo<SettingItem[]>(() => {
-    const list = needs();
-    const checks = toolChecks();
-    const covered = new Set(list.filter(n => n.oneOf && checks.get(n.id)?.found).map(n => n.oneOf));
-    const own = list.filter(n => !(n.oneOf && covered.has(n.oneOf) && checks.get(n.id)?.found === false));
-    return own.length === 0 ? [] : [{ kind: "header", label: "Requirements" }, ...own.map(requirementRow)];
+  const requirementItems = useMenuRequirements({
+    shown: () => opts.activeTab() === "providers",
+    providerSettings: opts.providerSettings,
+    modules: providerModules,
+    ports: { git, system, providers },
+    repoPath: state.repoPath,
   });
 
   // ── Active items depend on tab ────────────────────────────────────

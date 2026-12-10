@@ -2,12 +2,13 @@ import type { BoxRenderable, Renderable, ScrollBoxRenderable } from "@opentui/co
 import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import packageJson from "../../../../package.json";
-import type { Requirement, ToolCheck } from "../../../core/requirements";
+import { type Requirement, shownRequirements } from "../../../core/requirements";
 import { REPO_METADATA_MAX_LENGTH } from "../../../core/settings/config";
 import type { SettingsSection } from "../../../core/settings/provider-section";
 import { appNameSuggestions, groupSuggestions, type Suggestion } from "../../../core/settings/suggestions";
 import { BASIC_LAYOUT_HEIGHT, isBasicLayout } from "../../constants";
 import { buildDashboardItems } from "../../hooks/menu-dashboard-items";
+import { createToolChecks } from "../../hooks/tool-checks";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useQuit } from "../../hooks/use-quit";
 import { moreLabel } from "../../hooks/use-scroll-more";
@@ -115,30 +116,16 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
    * Each tool a provider on needs, by its id, as looked up (on PATH, a wrapper committed): one two providers need looked
    * up once. Nothing runs: a broken install shows here as found, and in Menu → Providers as it is.
    */
-  const [located, setLocated] = createSignal<ReadonlyMap<string, ToolCheck>>(new Map());
-  const locating = new Set<string>();
+  const tools = createToolChecks(need => need.locate?.(), { found: false, version: null });
+  const located = tools.checks;
   /** Looks a tool up, unless it was (`again`: once more, as its provider's step opens, after an install). */
-  const locate = (need: Requirement, again = false) => {
-    if (!need.locate || locating.has(need.id) || (!again && untrack(located).has(need.id))) return;
-    locating.add(need.id);
-    void need
-      .locate()
-      .catch((): ToolCheck => ({ found: false, version: null }))
-      .then(result => {
-        locating.delete(need.id);
-        setLocated(prev => new Map(prev).set(need.id, result));
-      });
-  };
+  const locate = (need: Requirement, again = false) => (again ? tools.run(need) : tools.once(need));
   /**
    * What a provider on its draft needs on this machine, as Menu → Providers lists it: of tools doing the same job (pnpm
    * and npm), one found is enough, the others missing left out.
    */
-  const requirementsOf = (provider: SetupProvider): Requirement[] => {
-    const list = provider.requirements?.(draftOf(provider)) ?? [];
-    const checks = located();
-    const covered = new Set(list.filter(n => n.oneOf && checks.get(n.id)?.found).map(n => n.oneOf));
-    return list.filter(n => !(n.oneOf && covered.has(n.oneOf) && checks.get(n.id)?.found === false));
-  };
+  const requirementsOf = (provider: SetupProvider): Requirement[] =>
+    shownRequirements(provider.requirements?.(draftOf(provider)) ?? [], located());
   // Each tool looked up once it is needed: a provider turned on, the repository's paths read.
   createEffect(() => {
     for (const provider of props.providers)
