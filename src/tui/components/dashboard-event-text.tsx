@@ -40,13 +40,13 @@ export function DashboardEventText(
    * After the text: what fixed a failure (`fixed by #813`, muted), and that a scan is past Stale after (`out of date`,
    * in the warning colour its time has).
    */
-  const tail = (): { text: string; fg: string }[] => {
+  const tail = (): { text: string; fg: string; keep?: boolean }[] => {
     const staleAt = event().staleAt;
     // Only an event that goes out of date reads the clock (the 5-minute one: it goes after days).
     const outOfDate = staleAt !== undefined && staleAt <= (props.now ?? clockNow("coarse"));
     return [
       ...(event().fixedBy === undefined ? [] : [{ text: ` · fixed by ${event().fixedBy}`, fg: t().foregroundMuted }]),
-      ...(outOfDate ? [{ text: " · out of date", fg: t().warning }] : []),
+      ...(outOfDate ? [{ text: " · out of date", fg: t().warning, keep: true }] : []),
     ];
   };
   const tailSpans = () => <For each={tail()}>{piece => <span style={{ fg: piece.fg }}>{piece.text}</span>}</For>;
@@ -80,13 +80,14 @@ export function DashboardEventText(
     return own && props.muted ? { ...own, color: () => t().foregroundMuted } : own;
   };
   /**
-   * A piece's own color (a count's severity), or the muted one of a calm row. A warning keeps its colour: a calm scan
-   * out of date (or partial) is what the row still has to say.
+   * A piece's own color (a count's severity), or the muted one of a calm row. A warning about the scan itself keeps
+   * its colour (`keep`): a calm scan out of date (or partial) is what the row still has to say.
    */
-  const pieceFg = (fg: string | undefined) => (fg && props.muted && fg !== t().warning ? t().foregroundMuted : fg);
+  const pieceFg = (piece: { fg?: string; keep?: boolean }) =>
+    piece.fg && props.muted && !piece.keep ? t().foregroundMuted : piece.fg;
   const textColor = () => (props.muted ? t().foregroundMuted : (props.color ?? t().foreground));
   /** A row's text in pieces, each in its own color (a scan's counts in their severity's), to cut together. */
-  const rowPieces = (): { text: string; fg?: string }[] => {
+  const rowPieces = (): { text: string; fg?: string; keep?: boolean }[] => {
     const found = counts();
     if (!found) return [{ text: event().text }, ...tail()];
     return [
@@ -95,7 +96,7 @@ export function DashboardEventText(
         { text: " · " },
         { text: `${count} ${severity}`, fg: count > 0 ? severityColor(t(), severity) : t().foregroundMuted },
       ]),
-      ...(event().partial ? [{ text: " ?", fg: t().warning }] : []),
+      ...(event().partial ? [{ text: " ?", fg: t().warning, keep: true }] : []),
       ...tail(),
     ];
   };
@@ -206,9 +207,7 @@ export function DashboardEventText(
             {/* Bold around the pieces, not in each: a piece is drawn once, and the cursor moves on. */}
             {strong(
               <For each={shown()}>
-                {piece =>
-                  pieceFg(piece.fg) ? <span style={{ fg: pieceFg(piece.fg) }}>{piece.text}</span> : piece.text
-                }
+                {piece => (pieceFg(piece) ? <span style={{ fg: pieceFg(piece) }}>{piece.text}</span> : piece.text)}
               </For>,
             )}
           </text>

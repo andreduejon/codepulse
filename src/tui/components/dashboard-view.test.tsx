@@ -414,6 +414,37 @@ test("an event's mark says what it means, its time the date and year", async () 
   );
 });
 
+test("a fixed scan is calm, its counts muted, but out of date keeps the warning colour", async () => {
+  const at = (m: number) => NOW - m * 60_000;
+  const scan = (id: string, minute: number, medium: number, sha: string) =>
+    ev({
+      id,
+      source: "snyk",
+      time: at(minute),
+      status: medium > 0 ? "fail" : "pass",
+      subject: "scan",
+      branch: "main",
+      sha,
+      counts: { critical: 0, high: 0, medium, low: 0 },
+      text: `scan · ${medium} vulnerabilities · 0 critical · 0 high · ${medium} medium · 0 low`,
+      // The one with findings out of date a day ago: the clean one, fresh, fixed it.
+      staleAt: medium > 0 ? at(24 * 60) : NOW + 24 * 60 * 60_000,
+    });
+  await withSetup(
+    await mountDashboard([scan("clean", 1, 0, "b".repeat(40)), scan("found", 5, 2, "a".repeat(40))], {
+      width: 160,
+      height: 10,
+    }),
+    async d => {
+      await d.flush();
+      const row = d.lineIndex("2 vulnerabilities");
+      // A medium count takes the warning colour in most themes: muted all the same on a fixed scan.
+      expect(d.spanAt(row, "2 medium")?.fg).toEqual(rgba(d.theme.foregroundMuted));
+      expect(d.spanAt(row, "out of date")?.fg).toEqual(rgba(d.theme.warning));
+    },
+  );
+});
+
 test("what needs no one is calm: a passed, opened or cancelled event and a commit are muted, mark and text, until selected", async () => {
   const at = (m: number) => NOW - m * 60_000;
   await withSetup(
