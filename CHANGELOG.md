@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Open problems on the Dashboard: a failure that a later run of the same thing
+  on its branch passed reads muted, with what fixed it (`fixed by #813`), and
+  leaves "problems only". The same thing is a GitHub workflow, a Jenkins job,
+  an OpenShift BuildConfig, a Sonar project or a Snyk scan of the branch. A
+  Snyk scan past **Stale after** reads `out of date`.
+
 ### Changed
 
 - codepulse runs in terminals down to 80 columns and 20 rows, macOS Terminal's
@@ -13,12 +21,48 @@ All notable changes to this project will be documented in this file.
   is no footer, and the guided setup's steps are lower. Below 90 columns the
   graph also leaves out Author and Date, or a provider's two columns, for the
   commit's subject.
+- One vocabulary across providers: OpenShift's builds and deployments passed,
+  running or failed (`shop-api #44 passed in shop-dev`), every provider says a
+  server `refused the token`, and one without a server reads
+  `No server configured`. Count chips carry their marks (`✗2 ●1`), Sonar's
+  ratings read Sec, Rel, Mnt and Hot and its legend lists every mark, Help's
+  colours are the Menu's, and the Menu says `just now`, `Graph colour` and
+  `against parent`.
+- A refresh after a file changed reads only the working tree's status, not the
+  history again. The Dashboard keeps its Git reads until the repository
+  changes, a repository without stashes starts no `git stash` process, and
+  startup runs its Git checks side by side.
+- Ages move on at their tier's tick: a minute age each minute, an hour age
+  each hour, so an idle screen wakes less often.
 
 ### Fixed
+
+- An open Dashboard drops what grows older than its window, and its day labels
+  follow the clock past midnight.
+- A queued GitHub run reads queued, not running, and is no problem until it
+  runs. Sonar's queued scans too.
+- A repository switched back to keeps its graph on screen and refreshes
+  quietly, instead of going blank while it reads again.
+- A local branch named `origin/x` stays local.
+- OpenShift lists builds that name the commit only in an annotation beside the
+  labelled ones.
+- The selected row's cut subject ends in … while it rests.
+- Snyk's section in Help ends with a spacer as the others do, and a provider's
+  Enabled explains itself in the Menu.
+- The guided setup's refusals name what the field asks for, and an address
+  with a trailing slash is found as already listed.
 
 - The cache screen showed while the terminal was too small. The screen saying
   so now covers it, and the cache screen is back as it was once the terminal is
   larger.
+
+### Refactored
+
+- Slimmer: the providers' shared code written once (the OpenShift and Jenkins
+  clients among them), table-driven tests and one UI test harness. The app is
+  3.7% shorter and the tests 8.7%, and the suite runs in 29 s instead of 38.
+  Running from source no longer loads Babel when its transform is cached
+  (about 100 MB less memory). The binary is unchanged.
 
 ## [0.24.0] - 2026-12-09
 
