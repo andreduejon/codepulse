@@ -36,7 +36,7 @@
     │ │ │ │ │
     │ │ │ █ │             52defc5  feat(sear                                                                                    ·······        ·······
                                                              ✓ passed  ● running  ● queued  ✗ failed  – skipped
-  │                                                                                      ○ cancelled  ! warning
+  │                                                                           ○ cancelled  ? unknown  ! warning
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
   │                                                                    enter view log · o open · ←/→ switch tab
   │   customer-notification-service   shop                                                                                                main   86 commits

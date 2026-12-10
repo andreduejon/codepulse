@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                                                                                                                                                ○ cancelled  ! warning
+                                                                                                                                                                     ○ cancelled  ? unknown  ! warning
 
 
 === shot 2: issues (200x45) ===
@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                                                                                                                                                ○ cancelled  ! warning
+                                                                                                                                                                     ○ cancelled  ? unknown  ! warning
 
 
 === shot 3: search (200x45) ===
@@ -136,7 +136,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                                                                                                                                                ○ cancelled  ! warning
+                                                                                                                                                                     ○ cancelled  ? unknown  ! warning
 
 
 === shot 4: back (200x45) ===
@@ -183,6 +183,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                       tab Jenkins · enter view in log · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                      ○ cancelled  ! warning
+                                                       tab Jenkins · enter view in log · o open · esc back · ←/→ switch tab · ↑/↓ navigate                           ○ cancelled  ? unknown  ! warning
 
 

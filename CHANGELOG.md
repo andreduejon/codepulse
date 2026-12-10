@@ -29,9 +29,10 @@ All notable changes to this project will be documented in this file.
   is the first found in what was read (`firstErrorInExcerpt`, with its place
   in the lines). Annotations not read are `null`, not none. A finished run or
   build lists its artifacts, a failed test's evidence first (Playwright's
-  screenshots and error context), at most 50 of up to 500 read, with links
-  behind the provider's login: a Jenkins build's archived files, a GitHub
-  run's uploaded artifacts. The row says `fetching…` while it reads, and
+  screenshots and error context), at most 50, with links behind the
+  provider's login: a Jenkins build's archived files, a GitHub run's uploaded
+  artifacts (up to 500 read). A failed step is an object in both copies
+  (`step.name`). The row says `fetching…` while it reads, and
   `✗ not copied` when the copy failed. One log that can't be read is said so
   in the copy, and a copy that outlives its repository or settings is not
   copied at all.
@@ -41,9 +42,9 @@ All notable changes to this project will be documented in this file.
 - OpenShift's legends list every mark, as the other tabs' do: the Events tab
   always names failure, warning, normal and only in the cache, and the
   resources tab always names `?` unknown and `!` warning. Moving between
-  commits no longer changes them. GitHub's Actions tab names `!` warning (a
-  job's warning annotation) and Sonar's Quality tab `·` no quality gate, its
-  ratings simply `A B C D E rating`.
+  commits no longer changes them. GitHub's Actions tab names `?` unknown and
+  `!` warning (a job's warning annotation), and Sonar's Quality tab `·` no
+  quality gate, its ratings simply `A B C D E rating`.
 - A commit with a run underway says `running` in the Last run column while
   any of its runs or builds runs, though one queued since is newer.
 - The Dashboard's Branch column gives up room below 100 columns (a sixth of
@@ -100,19 +101,27 @@ All notable changes to this project will be documented in this file.
 - A Snyk scan's tools (the Snyk CLI and the build it runs, Bun, and npm or
   pnpm asked for the registry's overrides) no longer get the other providers'
   tokens: every provider's token variable, as the repository's settings name
-  it, is left out of their environment. A build from the repository had no
-  business with GitHub's or Jenkins' token.
+  it, is left out of their environment, and `SNYK_TOKEN` always (only snyk
+  gets Snyk's token). A build from the repository had no business with
+  GitHub's or Jenkins' token.
 - On the Dashboard, a pass fixes only a failure of the same workflow (by its
-  id, not its name: two workflows can share one) that came before it on the
-  branch, even when the failure was read later.
+  id, not its name: two workflows can share one) whose commit came before its
+  own on the branch, so an older commit's run that ends later (a slow run, a
+  run again) leaves the tip's failure open.
 - The Details dialog shows its rows at 80×20, and its key hints fit beside
-  `↓  more`, the least needed left out. Debug fits at 80 columns.
+  `↓  more`, the least needed left out. It never gets shorter as the terminal
+  gets taller. In a short terminal a tab's notice shows its title only, and
+  the cursor's row stays in view when the list gets lower. Debug fits at 80
+  columns.
 - An open Dashboard lets an out-of-date Snyk scan go once it is older than the
   window, unless its commit is a branch's tip. `out of date` keeps its warning
   colour on a muted row.
 - OpenShift builds nothing after its live session stops, and the cache finds
   a repository opened through a link by where the link points now.
-- The cache screen cuts a long path in its middle with `…`, not `...`.
+- The cache screen cuts a long path in its middle with `…`, not `...`, wide
+  characters counted as the terminal draws them.
+- A GitHub run read at a later attempt opens its jobs and attempts under the
+  run's page, not under the attempt's (`/attempts/2/job/…`).
 - A link with no browser to open it (over SSH, a machine without a desktop) is
   copied instead, and the message box says so with the address. It used to do
   nothing.

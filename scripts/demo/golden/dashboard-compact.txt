@@ -36,7 +36,7 @@
    OpenShift    main                    ! Bu                                                                                                   64ddc8a  06:15
    OpenShift    main                    ! Fa                                                                                                   64ddc8a  06:12
                                                              ✓ passed  ● running  ● queued  ✗ failed  – skipped
-  │                                                                                      ○ cancelled  ! warning
+  │                                                                           ○ cancelled  ? unknown  ! warning
   │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
   │                                                                    s show in GitHub · o open · ↑/↓ navigate
   │   customer-notification-service   shop                                                                          ift   Snyk   Sonar   filter   58 events
@@ -130,7 +130,7 @@
     │ │ │ │ │
     │ │ │ █ │             52defc5  feat(sear                                                                                    ·······        ·······
                                                              ✓ passed  ● running  ● queued  ✗ failed  – skipped
-  │                                                                                      ○ cancelled  ! warning
+  │                                                                           ○ cancelled  ? unknown  ! warning
   │   Dashboard   Git   GitHub   Jenkins   O                                                                              normal   search   path   ancestry
   │                                                                    enter collapse · o open · ←/→ switch tab
   │   customer-notification-service   shop                                                                                                main   86 commits

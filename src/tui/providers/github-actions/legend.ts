@@ -7,8 +7,15 @@ import { statusColor } from "../shared/status";
 
 export const GITHUB_LEGEND: LegendItem[] = runLegend("cancelled");
 
-/** The Actions tab's: a run's marks, and `!` before a job's warning (an annotation GitHub gave as a warning). */
-export const ACTIONS_TAB_LEGEND: LegendItem[] = [...GITHUB_LEGEND, [[["!", theme => theme.warning]], "warning"]];
+/**
+ * The Actions tab's: a run's marks, `?` for a run GitHub ended in a way codepulse doesn't know (`action_required`,
+ * `stale`), and `!` before a job's warning (an annotation GitHub gave as a warning).
+ */
+export const ACTIONS_TAB_LEGEND: LegendItem[] = [
+  ...GITHUB_LEGEND,
+  [[[statusIcon("unknown"), theme => statusColor(theme, "unknown")]], "unknown"],
+  [[["!", theme => theme.warning]], "warning"],
+];
 
 type Mark = { icon: string; color: (theme: Theme) => string };
 

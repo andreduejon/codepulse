@@ -88,7 +88,7 @@
   «githubActionsBg:│»  «foregroundMuted/backgroundElementActive|border: customer-notification-service » «background|sonarFg/githubActionsBg: shop » «foregroundMuted/backgroundElementActive|border: shop-web »                                                               «background|sonarFg/snykBg: main » «foregroundMuted/backgroundElementActive|border: 86 commits »
   «githubActionsBg:│»
                                                                                                                                                     «success:✓ »«foregroundMuted:passed»  «info:● »«foregroundMuted:running»  «foregroundMuted:● queued»  «error|severityCritical|diffRemoved:✗ »«foregroundMuted:failed»  «foregroundMuted:– skipped»
-                                                           tab«foregroundMuted: Jenkins · »enter/→«foregroundMuted: show details · »shift ←/→«foregroundMuted: switch repository · »↑/↓«foregroundMuted: navigate»                                      «foregroundMuted:○ cancelled»  «warning:! »«foregroundMuted:warning»
+                                                           tab«foregroundMuted: Jenkins · »enter/→«foregroundMuted: show details · »shift ←/→«foregroundMuted: switch repository · »↑/↓«foregroundMuted: navigate»                           «foregroundMuted:○ cancelled»  «foregroundMuted:? unknown»  «warning:! »«foregroundMuted:warning»
 
 === shot 3: openshift-events (200x45) ===
   «foregroundMuted:────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────»    «backgroundElementActive|border:─────────────────────»«openShiftBg:───────────────────»«backgroundElementActive|border:────────────────»

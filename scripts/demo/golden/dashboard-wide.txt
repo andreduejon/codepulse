@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                            tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate                                      ○ cancelled  ! warning
+                                                            tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate                           ○ cancelled  ? unknown  ! warning
 
 
 === shot 3: panel-focused (200x45) ===
@@ -136,7 +136,7 @@
   │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                              tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                      ○ cancelled  ! warning
+                                                              tab Git · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                           ○ cancelled  ? unknown  ! warning
 
 
 === shot 4: panel-down (200x45) ===
@@ -183,7 +183,7 @@
   │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                              tab Git · enter view log · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                      ○ cancelled  ! warning
+                                                              tab Git · enter view log · o open · esc back · ←/→ switch tab · ↑/↓ navigate                           ○ cancelled  ? unknown  ! warning
 
 
 === shot 5: back (200x45) ===
@@ -230,7 +230,7 @@
   │   customer-notification-service   shop   shop-web            Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                            tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate                                      ○ cancelled  ! warning
+                                                            tab Git · enter show in GitHub · → details · o open · r refresh · ↑/↓ navigate                           ○ cancelled  ? unknown  ! warning
 
 
 === shot 6: shown-in-provider (200x45) ===
@@ -277,6 +277,6 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                          tab Jenkins · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                                      ○ cancelled  ! warning
+                                                          tab Jenkins · enter collapse · o open · esc back · ←/→ switch tab · ↑/↓ navigate                           ○ cancelled  ? unknown  ! warning
 
 

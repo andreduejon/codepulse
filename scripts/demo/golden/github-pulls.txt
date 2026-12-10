@@ -42,7 +42,7 @@
   │   customer-notification-service   shop   shop-web                                                                 main   86 commits
   │
                                                                                                                                                     ✓ passed  ● running  ● queued  ✗ failed  – skipped
-                                                           tab Jenkins · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate                                      ○ cancelled  ! warning
+                                                           tab Jenkins · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate                           ○ cancelled  ? unknown  ! warning
 
 
 === shot 2: pulls (200x45) ===
