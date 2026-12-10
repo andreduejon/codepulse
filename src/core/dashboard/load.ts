@@ -117,6 +117,30 @@ export function branchOwners(
   return owners;
 }
 
+/**
+ * How many first-parent steps a commit is behind the tip of the branch an event names (its provider's own branch, a
+ * GitHub run's `main`): what came first on that branch, whichever run ended later. Undefined for a commit the branch's
+ * recent line doesn't hold. Each branch's line is walked once, when first asked.
+ */
+export function branchDepths(
+  walk: BranchWalk,
+  main: { name?: string; tip: string },
+): (branch: string, sha: string) => number | undefined {
+  const tipOf = new Map(walk.tips.map(tip => [tip.name, tip.sha] as const));
+  if (main.name && main.tip) tipOf.set(main.name, main.tip);
+  const lines = new Map<string, Map<string, number>>();
+  return (branch, sha) => {
+    let line = lines.get(branch);
+    if (!line) {
+      line = new Map();
+      for (let at = tipOf.get(branch); at && walk.firstParent.has(at) && !line.has(at); at = walk.firstParent.get(at))
+        line.set(at, line.size);
+      lines.set(branch, line);
+    }
+    return line.get(sha);
+  };
+}
+
 /** Never fails the Dashboard: a missing folder or an unreadable cache gives nothing for that part. */
 const quietly = async <T>(read: () => Promise<T[]>): Promise<T[]> => {
   try {
@@ -153,7 +177,9 @@ export async function readAppEvents(
   );
   const unnamed = new Set(events.filter(event => !event.branch).map(event => event.sha));
   const scans = events.some(event => event.staleAt !== undefined);
-  if (unnamed.size === 0 && stale.length === 0 && !scans) return events;
+  // Runs of the same thing on their own branch: put in their commits' order, for a pass to fix only what came before.
+  const ordered = events.some(event => event.branch && event.subject);
+  if (unnamed.size === 0 && stale.length === 0 && !scans && !ordered) return events;
   const [read] = await quietly(async () => {
     const [walk, branch] = await Promise.all([
       git.getBranchWalk(app, signal),
@@ -164,7 +190,13 @@ export async function readAppEvents(
     const tip =
       walk.tips.find(candidate => candidate.refname === mainRefname)?.sha ??
       (await git.resolveCommit(app, branch.ref, signal));
-    return [{ owners: branchOwners(unnamed, walk, { name: branch.name, tip }), tips: tipNames(walk, branch, tip) }];
+    return [
+      {
+        owners: branchOwners(unnamed, walk, { name: branch.name, tip }),
+        tips: tipNames(walk, branch, tip),
+        depthOn: branchDepths(walk, { name: branch.name, tip }),
+      },
+    ];
   });
   if (!read) return events;
   const kept = stale.flatMap(event => {
@@ -175,7 +207,12 @@ export async function readAppEvents(
   return [
     ...events.map(event => {
       const owner = event.branch ? undefined : read.owners.get(event.sha);
-      const named = owner ? { ...event, branch: owner.name, depth: owner.depth } : event;
+      const depth = event.branch && event.subject ? read.depthOn(event.branch, event.sha) : undefined;
+      const named = owner
+        ? { ...event, branch: owner.name, depth: owner.depth }
+        : depth === undefined
+          ? event
+          : { ...event, depth };
       // A scan of a tip: kept once it is stale and older than the window, as the one read older is.
       return event.staleAt !== undefined && read.tips.has(event.sha) ? { ...named, onBranchTip: true } : named;
     }),

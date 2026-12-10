@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { githubEvents } from "../github/events";
 import type { GitHubCacheEntry } from "../github/merge";
-import type { DashboardEvent } from "./events";
+import { type DashboardEvent, markFixed } from "./events";
 import { branchOwners, type DashboardGit, type DashboardSources, readAppEvents } from "./load";
 
 // main: m3 → m2 → m1; develop branched at m1: d2 → d1 → m1, merged into main at m3 (m3's second parent is d2).
@@ -59,6 +59,43 @@ test("an app's events: main's commits with its name, and a run's commit named by
     ["git", "m3", "main"],
     ["github-actions", "d1", "develop"],
   ]);
+});
+
+test("a run on its own branch gets its commit's place there: an older commit's pass, ending later, fixes nothing", async () => {
+  const git: DashboardGit = {
+    getMainBranch: async () => ({ ref: "origin/main", name: "main" }),
+    getMainBranchCommits: async () => [],
+    getBranchWalk: async () => walk,
+    resolveCommit: async () => "",
+  };
+  const ci = (id: number, sha: string, conclusion: string, updatedAt: string) => ({
+    id,
+    name: "CI",
+    workflowId: 7,
+    status: "completed",
+    conclusion,
+    headSha: sha,
+    headBranch: "main",
+    startedAt: "1970-01-01T00:00:01Z",
+    updatedAt,
+    runNumber: id,
+    url: "",
+  });
+  // m3 (the tip) failed at 10 s; m1, two commits behind, passed later (a slow run, or run again).
+  const entries = [
+    { sha: "m3", runs: [ci(25, "m3", "failure", "1970-01-01T00:00:10Z")] },
+    { sha: "m1", runs: [ci(24, "m1", "success", "1970-01-01T00:00:20Z")] },
+  ] as unknown as GitHubCacheEntry[];
+  const events = await readAppEvents(
+    "/repo",
+    { since: 0 },
+    { git, sources: [async app => githubEvents(app, entries)] },
+  );
+  expect(events.map(event => [event.sha, event.depth])).toEqual([
+    ["m3", 0],
+    ["m1", 2],
+  ]);
+  expect(markFixed(events, 30_000).map(event => event.fixedBy)).toEqual([undefined, undefined]);
 });
 
 test("a scan older than the window stays while it is stale and on a branch's tip, named by that branch", async () => {

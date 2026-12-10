@@ -9,7 +9,8 @@ import type { GitHubPullRequest, GitHubWorkflowRun } from "./types";
 /**
  * What a run is a run of, for a later run to fix its failure: its workflow's id. Two workflow files can share a name, so
  * a name is only enough for a run cached without its id when one workflow of the runs has that name; with two, such a
- * run has no subject, and nothing fixes its failure.
+ * run has no subject, and nothing fixes its failure. A name alone is a subject of its own kind: a workflow named `100`
+ * is not the one with id 100.
  */
 function workflowSubjects(runs: readonly GitHubWorkflowRun[]): (run: GitHubWorkflowRun) => string | undefined {
   const ids = new Map<string, Set<number>>();
@@ -18,7 +19,7 @@ function workflowSubjects(runs: readonly GitHubWorkflowRun[]): (run: GitHubWorkf
   return run => {
     if (run.workflowId !== undefined) return `workflow:${run.workflowId}`;
     const named = ids.get(run.name);
-    if (!named) return `workflow:${run.name}`;
+    if (!named) return `workflow-name:${run.name}`;
     return named.size === 1 ? `workflow:${[...named][0]}` : undefined;
   };
 }

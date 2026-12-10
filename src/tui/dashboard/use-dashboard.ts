@@ -213,6 +213,11 @@ export function useDashboard(
     const start = since();
     const byId = new Map(read.map(event => [event.id, event] as const));
     const branches = new Map(read.flatMap(event => (event.branch ? [[event.sha, event.branch] as const] : [])));
+    const depths = new Map(
+      read.flatMap(event =>
+        event.branch && event.depth !== undefined ? [[`${event.branch}\n${event.sha}`, event.depth] as const] : [],
+      ),
+    );
     let changed = false;
     for (const event of held) {
       if (event.time < start) continue;
@@ -224,7 +229,9 @@ export function useDashboard(
       if (known && (known.time > event.time || same)) continue;
       // The branch it had only on the same commit: one that moved takes its new commit's.
       const branch = event.branch ?? (known?.sha === event.sha ? known.branch : undefined) ?? branches.get(event.sha);
-      byId.set(event.id, branch ? { ...event, branch } : event);
+      // Its commit's place on that branch, as the read found it: a run going again keeps the order it came in.
+      const depth = branch ? depths.get(`${branch}\n${event.sha}`) : undefined;
+      byId.set(event.id, { ...event, ...(branch ? { branch } : {}), ...(depth === undefined ? {} : { depth }) });
       changed = true;
     }
     return changed ? [...byId.values()].sort((a, b) => b.time - a.time) : read;

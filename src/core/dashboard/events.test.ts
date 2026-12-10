@@ -312,6 +312,15 @@ describe("open problems: a failure a later run of the same thing on its branch p
       "#7": undefined,
       "#25": undefined,
     });
+    // A workflow named `100`, cached without its id, is not the one whose id is 100.
+    const named100 = (id: number, runNumber: number, minute: number, conclusion: string, workflowId?: number) => ({
+      ...r(id, runNumber, minute, conclusion, workflowId),
+      name: workflowId === undefined ? "100" : "Tests",
+    });
+    expect(fixed([named100(1, 24, 10, "failure"), named100(2, 25, 20, "success", 100)])).toEqual({
+      "#24": undefined,
+      "#25": undefined,
+    });
   });
 
   test("a cancelled, queued or running run fixes nothing", () => {
@@ -374,6 +383,13 @@ describe("open problems: a failure a later run of the same thing on its branch p
         { ...clean, depth: 0 },
       ]),
     ).toEqual(["bbbbbbb", undefined]);
+    // A run Git didn't place (newer than the read) puts the group in time order: no cycle between the two orders.
+    const newer = { ...clean, id: "newer", time: clean.time + 2 * HOUR };
+    expect(fixedBy([{ ...found, depth: 0 }, { ...clean, depth: 3, time: clean.time + HOUR }, newer])).toEqual([
+      "bbbbbbb",
+      undefined,
+      undefined,
+    ]);
     // A clean scan past Stale after doesn't say what is known today.
     expect(markFixed([found, clean], at("2026-03-12T12:00:00Z")).map(event => event.fixedBy)).toEqual([
       undefined,

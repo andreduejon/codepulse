@@ -165,11 +165,14 @@ const settles = (event: DashboardEvent, now: number): boolean =>
   event.status === "pass" && event.partial !== true && (event.staleAt === undefined || event.staleAt > now);
 
 /**
- * The order its runs came in: by their commits' place on the branch where Git found it (an older commit scanned later
- * is still before the tip), then by time (a commit run again).
+ * The order a group's runs came in: by their commits' place on their branch (an older commit run again later is still
+ * before the tip), then by time (a commit run again). Only when Git placed every one of them: one it didn't (a run
+ * newer than the read, a commit past the branch's recent line) puts the whole group in time order, so the order holds.
  */
-const runOrder = (a: DashboardEvent, b: DashboardEvent): number =>
-  a.depth !== undefined && b.depth !== undefined && a.depth !== b.depth ? b.depth - a.depth : a.time - b.time;
+const byDepth = (a: DashboardEvent, b: DashboardEvent): number => (b.depth ?? 0) - (a.depth ?? 0) || a.time - b.time;
+const byTime = (a: DashboardEvent, b: DashboardEvent): number => a.time - b.time;
+const runOrder = (group: readonly DashboardEvent[]) =>
+  group.every(event => event.depth !== undefined) ? byDepth : byTime;
 
 /**
  * The events, each failure (or scan with findings) that a later run of the same thing on the same branch settled
@@ -189,7 +192,7 @@ export function markFixed(events: readonly DashboardEvent[], now: number): reado
   for (const group of groups.values()) {
     if (group.length < 2) continue;
     let open: DashboardEvent[] = [];
-    for (const event of [...group].sort(runOrder)) {
+    for (const event of [...group].sort(runOrder(group))) {
       if (event.status === "fail" || event.warning === true) open.push(event);
       else if (settles(event, now) && open.length > 0) {
         const by = event.label ?? event.sha.slice(0, 7);
