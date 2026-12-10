@@ -60,7 +60,9 @@ All notable changes to this project will be documented in this file.
   what they group (`In your group demo`, `Other repositories`), so nothing in
   them is cut. The help above the step says what the chosen value is, whole:
   who uses it, or for Copy from, the repository's group and the providers it
-  has on.
+  has on. A value picked in a list (Enter or a click) goes into the field to
+  be edited, and Enter takes it then. Copy from, which takes only what its
+  list has, still takes it at once.
 - A list longer than its place says which way there is more (`↓  more`,
   `↑↓ more`, `↑  more`), as the guided setup's lists did: at the left of the
   footer in the dialogs (Help before its version), of the version's row on

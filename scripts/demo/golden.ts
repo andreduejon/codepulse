@@ -288,8 +288,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'tab wait:"App name" shot:general',
         // A list opens with ↓.
         'enter down wait:"│ demo" shot:groups',
-        // Typed, with no suggestion chosen: Enter takes what was typed.
-        'down enter down enter type:Shop enter wait:"esc close"',
+        // Chosen in the list, Enter puts it in the field and Enter takes it. Typed, with no suggestion chosen: Enter
+        // takes what was typed.
+        'down enter enter down enter type:Shop enter wait:"esc close"',
         'tab wait:"Predefined" down down down down enter wait:"enter select" shot:themes',
         'tab wait:"in one view" shot:dashboard',
         'tab wait:"next to each commit" enter wait:"Token from" shot:github',

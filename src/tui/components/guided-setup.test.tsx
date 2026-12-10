@@ -213,7 +213,7 @@ test("Enter edits a label with its list open, Esc closes the list, typing what n
     expect(lineOf(frame, "│ storefront")).not.toContain("remote");
     expect(frame).toContain("The name in the remote's address.");
     expect(frame).not.toMatch(/│ shop\s/);
-    expect(frame).toContain("enter confirm · ↑/↓ navigate · esc close list");
+    expect(frame).toContain("enter choose · ↑/↓ navigate · esc close list");
     d.esc();
     await eventually(() => expect(lineOf(d.frame(), "App name")).toContain("▾"));
     await d.type("x");
@@ -308,7 +308,7 @@ test("a theme picked, a value cycled and a switch flipped: Save lists and writes
   });
 });
 
-test("a click selects a row, a second edits it, and a click on a suggestion takes it", async () => {
+test("a click selects a row, a second edits it, a click on a suggestion puts it in the field and Enter takes it", async () => {
   await withSetup(await open(), async d => {
     const rowY = () =>
       d
@@ -322,7 +322,12 @@ test("a click selects a row, a second edits it, and a click on a suggestion take
     await d.setup.mockMouse.click(d.frame().split("\n")[rowY()].indexOf("▾"), rowY());
     await d.wait("payments");
     await d.clickText("payments");
-    expect(lineOf(await d.wait("esc close"), "Group ")).toMatch(/payments\s*$/);
+    let frame = await d.wait("↓ open list");
+    expect(lineOf(frame, "Group ")).toContain("payments");
+    expect(frame).not.toContain("│ payments");
+    d.enter();
+    frame = await d.wait("esc close");
+    expect(lineOf(frame, "Group ")).toMatch(/payments\s*$/);
   });
 });
 
@@ -1144,8 +1149,14 @@ test("New job offers other repositories' jobs under muted group headers, this on
           .lines.flatMap(l => l.spans)
           .find(s => s.text.includes(text))?.fg;
       expect(String(findFg("Others"))).not.toBe(String(findFg("job/billing")));
+      // Enter puts the chosen job in the field, the list closed, to be edited: Enter then adds it.
       d.enter();
-      await d.wait("· https://ci.example.com/job/shop-web");
+      await eventually(() => expect(d.frame()).not.toContain("job/billing"));
+      expect(d.frame()).not.toContain("· https://ci.example.com/job/shop-web");
+      await d.type("-v2");
+      await d.wait("shop-web-v2");
+      d.enter();
+      await d.wait("· https://ci.example.com/job/shop-web-v2");
     },
   );
 });

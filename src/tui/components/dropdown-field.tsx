@@ -69,8 +69,9 @@ export interface DropdownFieldProps {
  * one). Both take the edited row's colour, as the Menu's input does: only the arrow stands out, in the accent while the
  * list is open. It opens with the list closed. ↓ or a click on ▾ opens it, all of it, values only, under each group's
  * muted header, and typing narrows it to what holds the typed text. What a value is (who uses it) is for the caller to
- * say, as `onChosen` hands it over. ↑/↓ choose in it, Enter takes the chosen one, or what was typed when none is
- * chosen, and Esc closes the list, then leaves the field as it was. Opening, the list chooses the value the field
+ * say, as `onChosen` hands it over. ↑/↓ choose in it, Enter or a click puts the chosen one in the field to be edited
+ * (a field taking only what its list has takes it at once), Enter on a closed list takes what the field holds, Tab
+ * takes the chosen one or what was typed, and Esc closes the list, then leaves the field as it was. Opening, the list chooses the value the field
  * holds, else its first: typing since chooses none. It has the keys while it is open: what isn't its own (a letter)
  * reaches the input.
  */
@@ -164,6 +165,16 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     props.onInput?.(picked);
     props.onSubmit(picked);
   };
+  /**
+   * A value picked in the list: a field that takes only what its list has (Copy from) takes it at once. Any other
+   * holds it, the list closed, to be edited, and Enter takes it then.
+   */
+  const choose = (picked: string) => {
+    if (props.listFirst) return pick(picked);
+    setValue(picked);
+    props.onInput?.(picked);
+    setOpenList(false);
+  };
 
   useModalKeys(event => {
     if (event.eventType === "release") return;
@@ -187,10 +198,12 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       setChosen(event.name === "down" ? (at + 1) % count : at <= 0 ? count - 1 : at - 1);
       follow();
     } else if (event.name === "return" || event.name === "tab") {
-      // Tab leaves the field as Enter does: what is typed, or the value chosen in the list, is taken.
+      // Enter on a value in the open list puts it in the field. Tab leaves the field: what is typed, or the value
+      // chosen in the list, is taken.
       own();
-      const item = open() ? items()[index()] : undefined;
-      pick(item ? item.value : value());
+      const item = shown() ? items()[index()] : undefined;
+      if (item && event.name === "return") choose(item.value);
+      else pick(item ? item.value : value());
     }
   });
 
@@ -300,7 +313,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                         if (event.button !== MouseButton.LEFT) return;
                         event.preventDefault();
                         event.stopPropagation();
-                        pick(item.value);
+                        choose(item.value);
                       }}
                     >
                       {/* Cut only when longer than its room: an address keeps its end. */}

@@ -162,7 +162,7 @@
                    │                                                  v0.24.0
                    │
 
-                                     enter confirm · ↑/↓ navigate · esc close list
+                                      enter choose · ↑/↓ navigate · esc close list
 
 
 

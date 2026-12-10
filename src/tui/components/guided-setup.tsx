@@ -1260,7 +1260,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
         widest: [],
         rest: listOpen()
           ? [
-              { key: "enter", desc: " confirm", rank: 1 },
+              // A value picked goes into the field to be edited, but a list it takes only from (Copy from) takes it.
+              { key: "enter", desc: row?.kind === "text" && row.listFirst ? " confirm" : " choose", rank: 1 },
               { key: "↑/↓", desc: " navigate", rank: 1 },
               { key: "esc", desc: " close list", rank: 1 },
             ]
