@@ -164,6 +164,9 @@ export interface OpenShiftServicePorts {
 }
 
 /** Whether two lists hold the same failures, each saying the same: nothing to redraw. */
+/** How long a burst of watch events (a rollout) is gathered before the commits are built again. */
+const WATCH_BURST_MS = 100;
+
 const sameFailures = (a: readonly OpenShiftFailure[], b: readonly OpenShiftFailure[]) =>
   a.length === b.length && a.every((entry, i) => entry.id === b[i]?.id && entry.message === b[i]?.message);
 
@@ -210,6 +213,12 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   const shownFromCache = new Set<string>();
   const queriedSHAs = new Set<string>();
   let watchGen = 0;
+  /** The watch events taken since the commits were last built from the list: they are built once, a moment later. */
+  let liveFlush: ReturnType<typeof setTimeout> | undefined;
+  const cancelLiveFlush = () => {
+    clearTimeout(liveFlush);
+    liveFlush = undefined;
+  };
   const live = {
     listed: null as OpenShiftListedInventory | null,
   };
@@ -253,13 +262,14 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
           (resource.ownerReferences ?? []).some(owner => owner.kind === "Build")),
     );
 
-  function warningIsPresent(sha: string, warning: OpenShiftWarning): boolean {
+  /** `pods`: the live list's build pods, when the caller asks about many warnings at once. */
+  function warningIsPresent(sha: string, warning: OpenShiftWarning, pods?: readonly OpenShiftResource[]): boolean {
     if (!live.listed) return true;
     if (isAboutPresentResource(warning, commits.get(sha.toLowerCase()), live.listed.controllers)) return true;
     // A build's pod is there while the live list has it.
     return (
       warning.kind === "Pod" &&
-      buildPods().some(
+      (pods ?? buildPods()).some(
         pod =>
           pod.namespace === warning.namespace &&
           pod.name === warning.name &&
@@ -366,10 +376,11 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     attachWarnings();
     ports.onDataChange();
     // The Events tab's `(cached)`: the event or the resource it is about is gone from the cluster.
+    const pods = buildPods();
     const badges = buildOpenShiftGraphBadges(
       commits,
-      (sha, warning) => !warningIsPresent(sha, warning) || warningIsCached(warning),
-      (sha, event) => !warningIsPresent(sha, event),
+      (sha, warning) => !warningIsPresent(sha, warning, pods) || warningIsCached(warning),
+      (sha, event) => !warningIsPresent(sha, event, pods),
     );
     // What each namespace runs comes from the whole live list, so a deployed commit below the window is marked too.
     const markers = live.listed
@@ -629,6 +640,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   }
 
   function applyLive(listed: OpenShiftListedInventory, targets?: Set<string>): void {
+    if (!targets) cancelLiveFlush();
     const seedResources = [...seeds.values()].flatMap(commit =>
       commit.namespaces.flatMap(ns => [...ns.builds, ...ns.imageStreamTags]),
     );
@@ -698,8 +710,12 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
               child.abort();
               return;
             }
-            if (result === "applied") {
-              applyLive(live.listed);
+            // A rollout sends many events at once: the list takes each now, the commits and badges follow once.
+            if (result === "applied" && !liveFlush) {
+              liveFlush = setTimeout(() => {
+                liveFlush = undefined;
+                if (lifecycle().isCurrent(epoch, repoPath) && live.listed) applyLive(live.listed);
+              }, WATCH_BURST_MS);
             }
           };
           const watches = ports.config().namespaces.flatMap(ns =>
@@ -795,6 +811,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     if (showStatus || retry) restartLive(signal, epoch);
   };
   const onResetCaches = () => {
+    cancelLiveFlush();
     auth.reset();
     commits.clear();
     seeds.clear();
