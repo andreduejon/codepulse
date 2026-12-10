@@ -100,6 +100,7 @@ describe("registry lookup", () => {
       createRegistryLookup({
         runCommand: runner({ "shared versions": JSON.stringify(versions) }).run,
         cwd: `/${scope}`,
+        env: {},
         scope,
         which: () => "/usr/bin/npm",
         cache: new RegistryCache(root),
@@ -126,7 +127,13 @@ describe("registry lookup", () => {
   test("falls back to npm, and takes a Windows shim (the runner starts it through its Node)", async () => {
     const { run } = runner({});
     const which = (paths: Record<string, string>) => (name: string) => paths[name] ?? null;
-    const options = { runCommand: run, cwd: "/repo", scope: "repo", cache: new RegistryCache(await cacheRoot()) };
+    const options = {
+      runCommand: run,
+      cwd: "/repo",
+      env: {},
+      scope: "repo",
+      cache: new RegistryCache(await cacheRoot()),
+    };
     expect(createRegistryLookup({ ...options, which: which({ npm: "/usr/bin/npm" }) })).not.toBeNull();
     expect(createRegistryLookup({ ...options, which: which({ npm: "C:\\nodejs\\npm.cmd" }) })).not.toBeNull();
     expect(createRegistryLookup({ ...options, which: which({}) })).toBeNull();
