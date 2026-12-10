@@ -59,11 +59,11 @@ when started or when an auto-scan branch moves.
 | `p` | Enter path mode |
 | `shift ←` / `shift →` | Switch repository within the current group |
 
-Below 90 columns or 30 rows the layout is basic: the command bar shows only its views until a click on ▴ at the end of
-their row opens it whole (the modes, the projects, the branch and the count), and ▾ there closes it again. No screen
-shows the logo, and there is no footer, neither key hints (`?` lists them) nor what is busy. Below 90 columns the graph
-also leaves out the columns after its Description: Author and Date, or a provider's two. Below 80 columns or 20 rows the
-terminal is too small, and a screen says so until it is larger.
+Below 90 columns or 30 rows the layout is basic: the command bar shows only its views until `b` or a click on ▴ at the
+end of their row opens it whole (the modes, the projects, the branch and the count), and `b` or ▾ closes it again. No
+screen shows the logo, and there is no footer, neither key hints (`?` lists them) nor what is busy. Below 90 columns the
+graph also leaves out the columns after its Description: Author and Date, or a provider's two. Below 80 columns or 20
+rows the terminal is too small, and a screen says so until it is larger.
 
 In the compact layout (narrower than 180 columns) details open as a dialog: use
 `enter` to open it and `esc` to close it; `→` / `l` do not open it and `←` / `h`

@@ -62,7 +62,7 @@ test("below 90 columns or 30 rows no screen shows the logo", async () => {
   });
 });
 
-test("in the basic layout the command bar shows its views until ▴ opens it whole, and ▾ closes it again", async () => {
+test("in the basic layout the command bar shows its views until ▴ or b opens it whole, and ▾ or b closes it again", async () => {
   await withSetup(await mountApp({ commits, width: 80, height: 24 }), async a => {
     const closed = await waitForFrame(a.setup, "▴");
     expect(closed).toContain("Git");
@@ -71,6 +71,11 @@ test("in the basic layout the command bar shows its views until ▴ opens it who
     await a.click(a.point("▴", 0));
     await waitForFrame(a.setup, frame => frame.includes("ancestry") && frame.includes("▾"));
     await a.click(a.point("▾", 0));
+    await waitForFrame(a.setup, frame => !frame.includes("ancestry") && frame.includes("▴"));
+    // b does what a click does, also from the keyboard.
+    await a.key("b");
+    await waitForFrame(a.setup, frame => frame.includes("ancestry") && frame.includes("▾"));
+    await a.key("b");
     await waitForFrame(a.setup, frame => !frame.includes("ancestry") && frame.includes("▴"));
     // From 90 columns and 30 rows the bar is whole, without either arrow.
     a.setup.resize(100, 30);

@@ -58,6 +58,8 @@ interface KeyboardNavigationOptions {
   onSwitchGroupRepo?: (direction: 1 | -1) => void;
   /** The dashboard's keys while it shows, instead of the graph's and the details'. */
   onDashboardKey?: (event: KeyEvent) => void;
+  /** `b`: the basic layout's command bar opened or closed. False outside it: `b` is no key there. */
+  onToggleBar?: () => boolean;
   /** The Dashboard's event filter (`/`): Esc clears it once nothing else is open. */
   dashboardFilter?: { value: Accessor<string>; clear: () => void };
   /** The Dashboard's details: a filter typed in them has the keys while the Dashboard shows. */
@@ -249,6 +251,11 @@ export function useKeyboardNavigation(opts: KeyboardNavigationOptions) {
     if (e.sequence === "?") {
       e.preventDefault();
       onCommandExecute("help");
+      return;
+    }
+    // The basic layout's command bar: its rows below the views, shown or not, as ▴ does.
+    if (e.name === "b" && !e.shift && !e.ctrl && !e.meta && opts.onToggleBar?.()) {
+      e.preventDefault();
       return;
     }
 

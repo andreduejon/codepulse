@@ -58,6 +58,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
         ["/", "Open search mode"],
         [":", "Open command mode"],
         ["?", "Open help dialog"],
+        ["b", "Toggle command bar (small terminals)"],
         ["esc", "Back / clear current mode"],
         ["f", "Fetch Git and the open provider"],
         ["ctrl+f", "Fetch and fast-forward"],

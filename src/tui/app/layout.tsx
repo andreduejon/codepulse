@@ -241,6 +241,8 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                   {/* Command bar section */}
                   <CommandBar
                     basic={() => isBasicLayout(dimensions())}
+                    opened={props.commandBar.barOpened}
+                    onToggleOpened={props.commandBar.toggleBar}
                     onSelectMode={props.commandBar.selectMode}
                     onSelectProject={props.session.switchTo}
                     mouseEnabled={mouseEnabled}

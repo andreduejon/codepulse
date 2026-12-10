@@ -28,6 +28,9 @@ interface CommandBarProps {
   mouseEnabled?: () => boolean;
   /** The basic layout (below 90 columns or 30 rows): the bar shows its views only, until ▴ after them opens it. */
   basic?: () => boolean;
+  /** In the basic layout, the bar opened whole (the app's, so `b` opens it too); its own without. */
+  opened?: () => boolean;
+  onToggleOpened?: () => void;
   onSelectMode?: (mode: "normal" | "search" | "path" | "ancestry") => void;
   onSelectProject?: (path: string) => void;
   /** Whether detail panel is focused — switches border to muted. */
@@ -84,7 +87,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
    * In the basic layout (below 90 columns or 30 rows) the bar shows only its views until ▴ after them opens it whole;
    * ▾ there closes it again. Kept while the app runs, not saved.
    */
-  const [opened, setOpened] = createSignal(false);
+  const [ownOpened, setOwnOpened] = createSignal(false);
+  const opened = () => (props.opened ? props.opened() : ownOpened());
+  const toggleOpened = () => (props.onToggleOpened ? props.onToggleOpened() : setOwnOpened(open => !open));
   const basic = () => props.basic?.() ?? false;
   const collapsed = () => basic() && !opened();
   const dashboardShown = () => state.activeProviderView() === "dashboard" && !!props.dashboard;
@@ -464,9 +469,11 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
               mark={opened() ? "▾" : "▴"}
               mouseEnabled={props.mouseEnabled}
               onHover={hoverHint(() =>
-                opened() ? "click to show only the views" : "click to show the modes, the projects and the branch",
+                opened()
+                  ? "b or a click shows only the views"
+                  : "b or a click shows the modes, the projects and the branch",
               )}
-              onClick={() => setOpened(open => !open)}
+              onClick={toggleOpened}
             />
           </box>
         </Show>

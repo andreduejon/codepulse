@@ -12,7 +12,7 @@ import { createDetailMemory } from "../components/detail-memory";
 import { createDetailNavRef } from "../components/detail-types";
 import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup";
 import { HoverTipHost } from "../components/hover-tip";
-import { COMPACT_THRESHOLD_WIDTH, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
+import { COMPACT_THRESHOLD_WIDTH, isBasicLayout, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { PortsContext, resolvePorts } from "../context/ports";
 import { defaultProviderModules, ProviderModulesContext } from "../context/provider-modules";
 import { AppStateContext, createAppState } from "../context/state";
@@ -495,6 +495,11 @@ export function AppContent(props: Readonly<AppContentProps>) {
     commandBarValue: commandBar.commandBarValue,
     setCommandBarValue: commandBar.setCommandBarValue,
     onCommandExecute: handleCommandExecute,
+    onToggleBar: () => {
+      if (!isBasicLayout(dimensions())) return false;
+      commandBar.toggleBar();
+      return true;
+    },
     onPathExecute: commandBar.handlePathExecute,
     // On the Dashboard, the search bar filters its events: the graph behind it keeps its search.
     onSearchExecute: value =>
