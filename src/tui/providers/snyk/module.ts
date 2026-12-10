@@ -31,8 +31,8 @@ export function snykTabNotice(scan: SnykScanResult | null, tab: string): TabNoti
 
 export const snykModule = providerModule({
   definition: snykProvider,
-  start: ({ state, actions, settings, suspended, adapters }) => {
-    const snyk = useSnyk({ state, actions, config: settings, suspended, adapters });
+  start: ({ state, actions, settings, suspended, adapters, tokenVariables }) => {
+    const snyk = useSnyk({ state, actions, config: settings, suspended, adapters, withheld: tokenVariables });
     const detailSource: SnykDetailSource = {
       getCommitData: snyk.getCommitData,
       isScanning: snyk.isScanning,

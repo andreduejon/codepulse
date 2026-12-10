@@ -62,6 +62,7 @@ function harness(view = "snyk", tokens = fixedTokens()) {
       staleAfterDays: 7,
     }),
     token: tokens,
+    withheld: () => ["GITHUB_TOKEN", "JENKINS_TOKEN"],
     scan: scan as unknown as SnykServicePorts["scan"],
     scanWorkingTree: scanWorkingTree as unknown as SnykServicePorts["scanWorkingTree"],
     workingTreeFingerprint: async () => tree.dependencies,
@@ -110,6 +111,8 @@ test("a second request for the same commit waits for the first scan, and its res
   h.finish(result());
   expect(await first).toEqual(await second);
   expect(h.scan).toHaveBeenCalledTimes(1);
+  // Its tools run without the providers' token variables.
+  expect((h.scan.mock.calls[0] as unknown[])[0]).toMatchObject({ withheld: ["GITHUB_TOKEN", "JENKINS_TOKEN"] });
   expect(h.service.getCommitData(SHA)?.sha).toBe(SHA);
   expect(h.app.badges.has(SHA)).toBe(true);
   expect(h.service.isScanning(SHA)).toBe(false);

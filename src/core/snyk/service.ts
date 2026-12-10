@@ -82,10 +82,14 @@ export interface SnykServicePorts {
   app: ProviderAppPort;
   config: () => SnykSettings;
   token: TokenPort;
+  /** The variables a scan's tools run without: every provider's token variable. None: all of them are handed on. */
+  withheld?: () => readonly string[];
   /** Scans a commit (or reads its cached scan unless `force`). */
   scan: (options: SnykScanOptions) => Promise<SnykScanResult>;
   /** Scans the working tree as it is now, for the uncommitted node: never cached. */
-  scanWorkingTree: (options: Pick<SnykScanOptions, "repoPath" | "token" | "signal">) => Promise<SnykScanResult>;
+  scanWorkingTree: (
+    options: Pick<SnykScanOptions, "repoPath" | "token" | "withheld" | "signal">,
+  ) => Promise<SnykScanResult>;
   /** What a working tree scan is of: HEAD and the contents of the changed dependency files, as one string. */
   workingTreeFingerprint: (repoPath: string, signal?: AbortSignal) => Promise<string>;
   /** A commit's cached scan, or null; `touch: false` leaves the eviction order alone. */
@@ -227,6 +231,7 @@ export function createSnykService(ports: SnykServicePorts) {
         scanResult = await ports.scanWorkingTree({
           repoPath: entry.repoPath,
           token: scanToken,
+          withheld: ports.withheld?.(),
           signal: controller.signal,
         });
         // Its dependencies changed while it scanned: what it found may be of files that are gone.
@@ -236,6 +241,7 @@ export function createSnykService(ports: SnykServicePorts) {
           repoPath: entry.repoPath,
           sha: entry.sha,
           token: scanToken,
+          withheld: ports.withheld?.(),
           signal: controller.signal,
           force: entry.force,
           maxCachedScans: settings.maxCachedScans,

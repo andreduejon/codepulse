@@ -10,7 +10,7 @@ import type { DashboardEvent } from "../../core/dashboard/events";
 import type { GraphBadge } from "../../core/provider-model";
 import type { ProviderDefinition, ProviderSet } from "../../core/provider-set";
 import type { Requirement } from "../../core/requirements";
-import type { SettingsSection } from "../../core/settings/provider-section";
+import { type SettingsSection, tokenVariableOf } from "../../core/settings/provider-section";
 import type { TabNotice } from "../app/app-tab-notice";
 import type { RepoSettings } from "../app/repo-settings";
 import type { HoverTipContent } from "../components/hover-tip";
@@ -66,6 +66,11 @@ export interface ProviderContext<Adapters, Settings extends SettingsSection> {
   onOpenDialog: (render: (close: () => void) => JSX.Element) => void;
   /** Its API, cache and token: the root's (src/ports.ts). */
   adapters: Adapters;
+  /**
+   * The variables every provider reads its token from, as this repository's settings name them: what a tool it runs
+   * (Snyk's build) must not be handed.
+   */
+  tokenVariables?: Accessor<readonly string[]>;
 }
 
 /** A provider's two columns in the graph, in place of Author and Date. */
@@ -250,5 +255,7 @@ export function startModule(
     ...rest,
     adapters: providers.adapters(module.definition),
     settings: context.repoSettings.of(module.definition),
+    tokenVariables: () =>
+      providers.definitions.flatMap(definition => tokenVariableOf(context.repoSettings.of(definition)()) ?? []),
   });
 }

@@ -46,6 +46,8 @@ export function useSnyk(opts: {
   suspended?: Accessor<boolean>;
   /** Scanning, its cache and the token check: the root's (src/ports.ts). */
   adapters: SnykAdapters;
+  /** Every provider's token variable: a scan's tools run without them. */
+  withheld?: Accessor<readonly string[]>;
 }): UseSnykResult {
   const { state, actions } = opts;
   const config = (): SnykProviderConfig => {
@@ -63,6 +65,7 @@ export function useSnyk(opts: {
     // Read untracked: what a scan reads must not become the dependency of the effect that started it.
     config: () => untrack(config),
     token: tokens,
+    withheld: () => untrack(() => opts.withheld?.() ?? []),
     scan: opts.adapters.scan,
     scanWorkingTree: opts.adapters.scanWorkingTree,
     workingTreeFingerprint: opts.adapters.workingTreeFingerprint,

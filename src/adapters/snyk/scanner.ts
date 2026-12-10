@@ -350,7 +350,7 @@ function projectForTarget(
 async function prepareDependencyProjects(
   projects: readonly SnykDependencyProjectInput[],
   worktreePath: string,
-  options: Pick<SnykScanOptions, "signal">,
+  options: Pick<SnykScanOptions, "signal"> & { env: Record<string, string | undefined> },
   dependencies: SnykScannerDependencies,
 ): Promise<Map<string, SnykDependencyProjectResult>> {
   const unavailable = new Map<string, SnykDependencyProjectResult>();
@@ -396,7 +396,7 @@ async function prepareDependencyProjects(
         const originalLockfile = await readFile(lockfilePath);
         const conversion = await (dependencies.runCommand ?? runSnykCommand)(
           ["bun", "install", "--yarn", "--frozen-lockfile", "--ignore-scripts"],
-          { cwd: join(worktreePath, posix.dirname(project.targetFile)), signal: options.signal },
+          { cwd: join(worktreePath, posix.dirname(project.targetFile)), signal: options.signal, env: options.env },
         );
         throwIfAborted(options.signal);
         if (conversion.exitCode !== 0)
@@ -692,7 +692,7 @@ export async function scanSnykCommit(
  * uncommitted node's, under its hash.
  */
 export async function scanSnykWorkingTree(
-  options: Pick<SnykScanOptions, "repoPath" | "token" | "signal">,
+  options: Pick<SnykScanOptions, "repoPath" | "token" | "withheld" | "signal">,
   dependencies: SnykScannerDependencies = {},
 ): Promise<SnykScanResult> {
   const runCommand = dependencies.runCommand ?? runSnykCommand;
@@ -702,9 +702,21 @@ export async function scanSnykWorkingTree(
   return { ...result, sha: UNCOMMITTED_HASH };
 }
 
+/**
+ * The environment a scan's tools run in: this process's without the variables withheld (each provider's token), in any
+ * letter case, as Windows reads them so.
+ */
+export function toolEnvironment(
+  env: Readonly<Record<string, string | undefined>>,
+  withheld: readonly string[],
+): Record<string, string | undefined> {
+  const names = new Set(withheld.map(name => name.toUpperCase()));
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !names.has(name.toUpperCase())));
+}
+
 /** A commit's files scanned, in a worktree of their own that goes again after: the result, not cached. */
 async function scanCommitFiles(
-  options: Pick<SnykScanOptions, "repoPath" | "token" | "signal">,
+  options: Pick<SnykScanOptions, "repoPath" | "token" | "withheld" | "signal">,
   sha: string,
   dependencies: SnykScannerDependencies,
 ): Promise<SnykScanResult> {
@@ -731,12 +743,19 @@ async function scanCommitFiles(
     if (tracked.exitCode !== 0) throw new Error("Unable to inspect dependency projects at the selected commit.");
     const trackedFiles = tracked.stdout.split("\0").filter(Boolean);
     const projects = await discoverSnykDependencyProjects(worktreePath, trackedFiles);
-    const unavailable = await prepareDependencyProjects(projects, worktreePath, options, dependencies);
+    // The tools run what the repository says (its build, its package manager): none of them gets a provider's token.
+    const env = toolEnvironment(process.env, options.withheld ?? []);
+    const unavailable = await prepareDependencyProjects(
+      projects,
+      worktreePath,
+      { signal: options.signal, env },
+      dependencies,
+    );
     const unavailableBunReason = [...unavailable.values()].find(project => project.packageManager === "bun")?.reason;
     const commandOptions = {
       cwd: worktreePath,
       signal: options.signal,
-      env: { ...process.env, SNYK_TOKEN: token },
+      env: { ...env, SNYK_TOKEN: token },
     };
     const scan = await runCommand(["snyk", "test", "--json", "--all-projects", "--dev"], commandOptions);
     throwIfAborted(options.signal);
