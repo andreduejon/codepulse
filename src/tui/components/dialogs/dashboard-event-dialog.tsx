@@ -2,7 +2,7 @@ import type { ScrollBoxRenderable } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
 import type { Accessor, ComponentProps } from "solid-js";
 import type { DashboardEvent } from "../../../core/dashboard/events";
-import { BASIC_LAYOUT_HEIGHT } from "../../constants";
+import { tallDialogHeight } from "../../constants";
 import { useProviderSet } from "../../context/ports";
 import { MORE_WIDTH, useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
@@ -34,7 +34,7 @@ export function DashboardEventDialog(
   const t = useT();
   const dialogWidth = () => Math.min(72, dimensions().width - 8);
   // A short terminal (the basic layout) gives the dialog all but a row above and below, as the Details dialog.
-  const dialogHeight = () => dimensions().height - (dimensions().height < BASIC_LAYOUT_HEIGHT ? 2 : 8);
+  const dialogHeight = () => tallDialogHeight(dimensions().height, dimensions().height - 8);
   const scrollMore = useScrollMore();
   const hasTab = () => (props.tabProps?.tabs?.().length ?? 0) > 0;
   const showIn = () => providers.displayName(props.event()?.source ?? "git");

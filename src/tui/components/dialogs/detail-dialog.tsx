@@ -7,7 +7,7 @@
 
 import { useTerminalDimensions } from "@opentui/solid";
 import { Show } from "solid-js";
-import { BASIC_LAYOUT_HEIGHT } from "../../constants";
+import { tallDialogHeight } from "../../constants";
 import { useAppState } from "../../context/state";
 import { MORE_WIDTH, useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
@@ -35,7 +35,7 @@ export function DetailDialog(
   const dialogWidth = () => Math.min(72, dimensions().width - 8);
   // A short terminal (the basic layout) gives the dialog all but a row above and below: its title, tabs, legend and
   // hints take 11 rows, and the rows between them are what it is for.
-  const dialogHeight = () => dimensions().height - (dimensions().height < BASIC_LAYOUT_HEIGHT ? 2 : 8);
+  const dialogHeight = () => tallDialogHeight(dimensions().height, dimensions().height - 8);
   const scrollMore = useScrollMore();
 
   // Dynamic enter verb based on what the cursored item does

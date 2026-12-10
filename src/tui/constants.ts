@@ -26,6 +26,12 @@ export const BASIC_LAYOUT_HEIGHT = 30;
 /** Below 90 columns or 30 rows: basic support, the screens without the logo and the footer without key hints. */
 export const isBasicLayout = (size: { width: number; height: number }) =>
   size.width < BASIC_LAYOUT_WIDTH || size.height < BASIC_LAYOUT_HEIGHT;
+/**
+ * A tall dialog's height (Details, Debug): in a short terminal all but a row above and below, else `roomy`, never less
+ * than at the basic layout's tallest (27 at 29 rows), so a taller terminal never makes it shorter.
+ */
+export const tallDialogHeight = (height: number, roomy: number): number =>
+  height < BASIC_LAYOUT_HEIGHT ? height - 2 : Math.max(roomy, BASIC_LAYOUT_HEIGHT - 3);
 /** Below 90 columns the graph has only its Graph, Commit and Description columns. */
 export const hasGraphColumns = (width: number) => width >= BASIC_LAYOUT_WIDTH;
 export const MEDIUM_THRESHOLD_WIDTH = 135;

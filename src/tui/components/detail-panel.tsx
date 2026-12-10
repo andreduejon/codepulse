@@ -1,8 +1,10 @@
 import { MouseButton, type ScrollBoxRenderable } from "@opentui/core";
+import { useTerminalDimensions } from "@opentui/solid";
 import { batch, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { DiffTarget } from "../../core/git/types";
 import { isUncommittedHash } from "../../core/git/types";
 import type { TabNotice } from "../app/app-tab-notice";
+import { BASIC_LAYOUT_HEIGHT } from "../constants";
 import type { DetailTab } from "../context/state";
 import { useAppState } from "../context/state";
 import { useScrollMore } from "../hooks/use-scroll-more";
@@ -57,6 +59,9 @@ export function DetailNoticeAndLegend(
     onDismissNotice?: () => void;
   }>,
 ) {
+  const dimensions = useTerminalDimensions();
+  /** A short terminal (the basic layout) shows a notice's title only: the rows are the tab's. */
+  const short = () => dimensions().height < BASIC_LAYOUT_HEIGHT;
   return (
     <>
       <Show when={props.more}>
@@ -78,9 +83,9 @@ export function DetailNoticeAndLegend(
                 kind={notice().kind}
                 variant="inset"
                 title={notice().title}
-                message={notice().detail.join("\n")}
-                entries={notice().entries}
-                detail={notice().footer}
+                message={short() ? "" : notice().detail.join("\n")}
+                entries={short() ? undefined : notice().entries}
+                detail={short() ? undefined : notice().footer}
                 mouseEnabled={props.mouseEnabled}
                 onDismiss={props.onDismissNotice}
               />
@@ -111,6 +116,8 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
   const t = useT();
   const [hoveredTab, setHoveredTab] = createSignal<string | null>(null);
   let scrollbox: ScrollBoxRenderable | undefined;
+  /** The scrollbox's height at its last size change. */
+  let lastHeight = 0;
   const scrollMore = useScrollMore();
   const scrollToCursor = () =>
     scheduleScrollIntoView(props.navRef, () => {
@@ -291,6 +298,16 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
         scrollY
         scrollX={false}
         verticalScrollbarOptions={{ visible: false }}
+        onSizeChange={() => {
+          // Shorter (a notice or `↓  more` came below it, the terminal shrank): a cursor row that was in view stays
+          // in view. A row scrolled away by the wheel stays away, and a taller box moves nothing.
+          const before = lastHeight;
+          lastHeight = scrollbox?.height ?? 0;
+          if (!scrollbox || lastHeight >= before) return;
+          const row = props.navRef.itemRefs[state.detailCursorIndex()];
+          const top = row ? row.screenY - scrollbox.viewport.screenY : -1;
+          if (top >= 0 && top < before) scrollToCursor();
+        }}
       >
         {/* A row's mouse event passes this box on its way to the scrollbox, which takes the wheel: while the mouse is
             off (a dialog open) it stops here. */}
