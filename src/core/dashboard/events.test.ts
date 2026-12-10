@@ -10,6 +10,7 @@ import {
   type DashboardEvent,
   dashboardFilterWords,
   dashboardRows,
+  eventsInWindow,
   gitEvents,
   isDashboardProblem,
   keepUnchangedRows,
@@ -801,5 +802,39 @@ describe("mergeEvents", () => {
     // Its id moved to another commit: the branch it had there is not its own any more.
     const moved = mergeEvents(read, [event("run", 4 * HOUR, { sha: "c".repeat(40) })], 0);
     expect(moved.find(e => e.id === "run")?.branch).toBeUndefined();
+  });
+});
+
+describe("eventsInWindow", () => {
+  const event = (id: string, time: number, more: Partial<DashboardEvent> = {}): DashboardEvent => ({
+    id,
+    app: "/repo/shop",
+    source: "github",
+    time,
+    status: "fail",
+    text: `run ${id}`,
+    sha: SHA,
+    ...more,
+  });
+
+  test("all in the window and shown: the read list itself", () => {
+    const read = [event("a", 3 * HOUR), event("b", 2 * HOUR)];
+    expect(eventsInWindow(read, HOUR, 4 * HOUR)).toBe(read);
+    expect(eventsInWindow(read, HOUR, 4 * HOUR, new Set(["github"]))).toBe(read);
+  });
+
+  test("an event older than the window leaves, as does one of a provider not shown", () => {
+    const read = [event("new", 3 * HOUR), event("old", HOUR), event("snyk", 3 * HOUR, { source: "snyk" })];
+    expect(eventsInWindow(read, 2 * HOUR, 4 * HOUR, new Set(["github"])).map(e => e.id)).toEqual(["new"]);
+  });
+
+  test("a stale scan of a branch's tip stays older than the window, one not yet stale or off a tip leaves", () => {
+    const scan = (id: string, more: Partial<DashboardEvent>) => event(id, HOUR, { source: "snyk", ...more });
+    const read = [
+      scan("tip", { onBranchTip: true, staleAt: 2 * HOUR }),
+      scan("fresh", { onBranchTip: true, staleAt: 5 * HOUR }),
+      scan("off", { staleAt: 2 * HOUR }),
+    ];
+    expect(eventsInWindow(read, 3 * HOUR, 4 * HOUR).map(e => e.id)).toEqual(["tip"]);
   });
 });

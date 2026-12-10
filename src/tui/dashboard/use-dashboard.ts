@@ -4,6 +4,7 @@ import {
   type DashboardRow,
   dashboardFilterWords,
   dashboardRows,
+  eventsInWindow,
   isDashboardProblem,
   keepUnchangedRows,
   markFixed,
@@ -196,13 +197,7 @@ export function useDashboard(
     const read = events();
     const on = opts.shownSources?.();
     const start = since();
-    // A stale scan of a branch's tip stays older than the window: what that branch has. Any other scan leaves as it
-    // grows older than the window, as a run does.
-    const now = start + windowDays() * DAY;
-    const keep = (event: DashboardEvent) =>
-      (!on || on.has(event.source)) &&
-      (event.time >= start || (event.onBranchTip === true && event.staleAt !== undefined && event.staleAt <= now));
-    return read.every(keep) ? read : read.filter(keep);
+    return eventsInWindow(read, start, start + windowDays() * DAY, on);
   }, []);
   /** The events read and those the providers hold now, one per id. */
   const merged = createMemo<DashboardEvent[]>(previous => {
@@ -210,6 +205,8 @@ export function useDashboard(
     const read = readOn();
     const on = opts.shownSources?.();
     const held = (opts.live?.() ?? []).filter(event => !on || on.has(event.source));
+    // Nothing held: the clock isn't read, so the minutes passing don't work the list out again.
+    if (held.length === 0) return read;
     return mergeEvents(read, held, since());
   }, []);
   /** Each failure a later run of the same thing on its branch passed: marked with what passed, no problem any more. */

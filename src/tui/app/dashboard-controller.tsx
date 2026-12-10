@@ -146,16 +146,15 @@ export function useDashboardController(opts: {
       });
       return;
     }
-    batch(() => {
-      setPendingGraphJump(null);
-      // The graph's details open on the event's tab when its commit shows next (use-detail-loader reads it once).
-      opts.graphNavRef.pendingTab = jump.tab;
-      // And the cursor on the event's own row in it (a run, a build, a warning, a pull request).
-      actions.setGraphDetailTarget(jump.entry ? { sha: jump.sha, entry: jump.entry } : null);
-      actions.setActiveProviderView(state.providers.getEnabledViews().includes(jump.view) ? jump.view : "git");
-      actions.setCursorIndex(index);
-      actions.setScrollTargetIndex(index);
-    });
+    // Written in an effect: what reads them runs after it, once (no batch needed, AGENTS.md rule 2).
+    setPendingGraphJump(null);
+    // The graph's details open on the event's tab when its commit shows next (use-detail-loader reads it once).
+    opts.graphNavRef.pendingTab = jump.tab;
+    // And the cursor on the event's own row in it (a run, a build, a warning, a pull request).
+    actions.setGraphDetailTarget(jump.entry ? { sha: jump.sha, entry: jump.entry } : null);
+    actions.setActiveProviderView(state.providers.getEnabledViews().includes(jump.view) ? jump.view : "git");
+    actions.setCursorIndex(index);
+    actions.setScrollTargetIndex(index);
     // Its details, as the dashboard showed them and as Enter in the graph opens them: focused beside the graph, the
     // details dialog with the keyboard in the compact layout.
     untrack(() => openGraphDetails({ state, actions, layoutMode, setDialog, detailNavRef: opts.graphNavRef }));
@@ -201,12 +200,10 @@ export function useDashboardController(opts: {
     if (!dashboardShown() || id === null || id === shownEvent.key) return;
     shownEvent.key = id;
     untrack(() => {
-      batch(() => {
-        setDetail.setDetailCursorAction(null);
-        setDetail.setDetailActiveTab(firstTabOf(dashboard.selected()) ?? "info");
-        setDetail.setDetailCursorIndex(0);
-        if (dialog() !== "dashboard-event") setDetail.setDetailFocused(false);
-      });
+      setDetail.setDetailCursorAction(null);
+      setDetail.setDetailActiveTab(firstTabOf(dashboard.selected()) ?? "info");
+      setDetail.setDetailCursorIndex(0);
+      if (dialog() !== "dashboard-event") setDetail.setDetailFocused(false);
     });
   });
 

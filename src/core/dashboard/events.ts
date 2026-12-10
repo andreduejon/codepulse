@@ -209,6 +209,23 @@ export function markFixed(events: readonly DashboardEvent[], now: number): reado
 }
 
 /**
+ * The events read the Dashboard shows: those of the providers `on` (all without it) in the window from `since` to `now`,
+ * `read` itself when it keeps them all. A stale scan of a branch's tip stays older than the window, as it is what that
+ * branch has. Any other scan leaves as it grows older than the window, as a run does.
+ */
+export function eventsInWindow(
+  read: DashboardEvent[],
+  since: number,
+  now: number,
+  on?: ReadonlySet<EventSource>,
+): DashboardEvent[] {
+  const keep = (event: DashboardEvent) =>
+    (!on || on.has(event.source)) &&
+    (event.time >= since || (event.onBranchTip === true && event.staleAt !== undefined && event.staleAt <= now));
+  return read.every(keep) ? read : read.filter(keep);
+}
+
+/**
  * The events read and those the providers hold now, one per id, newest first: `read` itself when the held ones change
  * nothing. A held event older than `since` is left out. The newer copy of an id wins: a run going again under its id (a
  * GitHub re-run) over its cached end, a cached end over a provider's older copy. At the same time the provider's own,
