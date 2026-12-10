@@ -1,22 +1,17 @@
 import type { BoxRenderable } from "@opentui/core";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { CommandBarMode } from "../app/ui-state";
 import { useAppState } from "../context/state";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { useT } from "../hooks/use-t";
 import { endTruncate } from "../utils/truncate";
-import { fitHints, KeyHint, KeyHintSeparator, type RankedHint } from "./key-hint";
+import { fitHints, KeyHintList, type RankedHint, useSpinner } from "./key-hint";
 
 interface FooterHint extends RankedHint {
   disabled?: boolean;
   onClick?: () => void;
 }
 
-/** Full braille rotation spinner — 8 frames, smooth circular motion. */
-const SPINNER_FRAMES = ["\u28FE", "\u28FD", "\u28FB", "\u28BF", "\u287F", "\u283F", "\u28EF", "\u28F7"];
-const SPINNER_FRAME_MS = 120;
-
-/** How long work runs before the footer shows it as busy. */
 const BUSY_SHOW_DELAY_MS = 500;
 
 export default function Footer(
@@ -28,13 +23,9 @@ export default function Footer(
     onConfirm?: () => void;
     onClose?: () => void;
     mouseEnabled?: boolean;
-    /** While the dashboard shows: its keys, and its reading as work in progress. */
     dashboard?: DashboardState;
-    /** The dashboard's `r`: fetch its providers again and read its events (only reading without it). */
     onDashboardRefresh?: () => void;
-    /** A dialog is open over the screen: it takes every key, so the screen's hints go (the spinner stays). */
     covered?: boolean;
-    /** How long work runs before the spinner and its label show (tests: 0). */
     busyDelayMs?: number;
   }>,
 ) {
@@ -42,7 +33,6 @@ export default function Footer(
   const { state } = useAppState();
   const providerDisplayName = (view: string) => state.providers.set.displayName(view);
 
-  /** Git's own work by name; reading a commit's details is too quick for words, so it only spins. */
   const gitActivity = () =>
     state.fetching() && !state.fetchingHistory()
       ? "Git fetching"
@@ -51,7 +41,6 @@ export default function Footer(
         : null;
 
   const providerStatus = () => state.providerStatus();
-  /** Providers naming their own work (`Snyk scanning`), in every view. */
   const activities = () => {
     state.providers.getVersion();
     return state.providers.getEnabledViews().flatMap(view => {
@@ -60,25 +49,20 @@ export default function Footer(
       return provider && activity ? [`${provider.displayName} ${activity}`] : [];
     });
   };
-  /** Generic `loading` only for a provider that cannot name its work; the others say `fetching` or `scanning`. */
   const genericLoading = () =>
     providerStatus().kind === "loading" && !state.providers.get(state.activeProviderView())?.activity;
   const dashboardShown = () => state.activeProviderView() === "dashboard" && !!props.dashboard;
   const dashboardReading = () => dashboardShown() && !!props.dashboard?.loading();
-  const busy = () =>
-    dashboardReading() ||
-    state.loading() ||
-    state.fetching() ||
-    state.detailLoading() ||
-    providerStatus().kind === "loading" ||
-    activities().length > 0;
-
-  /**
-   * Shown once something has been busy for a moment: background work that ends sooner (an automatic refresh, a quick
-   * read) never makes the footer blink. Gone as soon as nothing is busy. A memo, so the wait restarts only when busy
-   * flips, not each time its label changes.
-   */
-  const isBusy = createMemo(busy);
+  // Memo so the delay timer restarts only when busy flips, not when its label changes.
+  const isBusy = createMemo(
+    () =>
+      dashboardReading() ||
+      state.loading() ||
+      state.fetching() ||
+      state.detailLoading() ||
+      providerStatus().kind === "loading" ||
+      activities().length > 0,
+  );
   const [shownBusy, setShownBusy] = createSignal(false);
   createEffect(() => {
     if (!isBusy()) {
@@ -106,54 +90,18 @@ export default function Footer(
     return parts.length > 0 ? ` ${parts.join(" · ")}` : "";
   };
 
-  // Animation frame counter, cycles while loading
-  const [frame, setFrame] = createSignal(0);
-  let spinnerTimer: ReturnType<typeof setInterval> | null = null;
-
-  createEffect(() => {
-    if (shownBusy()) {
-      setFrame(0);
-      if (!spinnerTimer) {
-        spinnerTimer = setInterval(() => {
-          setFrame(f => (f + 1) % SPINNER_FRAMES.length);
-        }, SPINNER_FRAME_MS);
-      }
-    } else {
-      if (spinnerTimer) {
-        clearInterval(spinnerTimer);
-        spinnerTimer = null;
-      }
-    }
-  });
-
-  onCleanup(() => {
-    if (spinnerTimer) clearInterval(spinnerTimer);
-  });
-
-  // Always render the spinner element to avoid layout shift;
-  // show the braille char when loading, empty space when idle.
-  const spinnerChar = () => (shownBusy() ? SPINNER_FRAMES[frame()] : " ");
-  const spinnerColor = () => t().accent;
-
-  const enterAction = () => {
-    return state.detailFocused() ? state.detailCursorAction() : null;
-  };
+  const spinnerChar = useSpinner(shownBusy);
+  const enterAction = () => (state.detailFocused() ? state.detailCursorAction() : null);
   const nextProviderLabel = () => {
     state.providers.getVersion();
     const views = state.providers.getEnabledViews();
     if (views.length <= 1) return null;
     const next = state.providers.nextView(state.activeProviderView());
-    if (next === state.activeProviderView()) return null;
-    return providerDisplayName(next);
+    return next === state.activeProviderView() ? null : providerDisplayName(next);
   };
-
-  const mode = () => props.commandBarMode();
-
-  const ancestryMode = () => state.ancestrySet() !== null;
 
   const [footerWidth, setFooterWidth] = createSignal(Number.POSITIVE_INFINITY);
   const click = (handler?: () => void) => (props.mouseEnabled === false ? undefined : handler);
-  /** The hints of the current mode, in display order. `rank`: 1 is needed most, 6 least. */
   const hints = (): FooterHint[] => {
     if (props.covered) return [];
     const next = nextProviderLabel();
@@ -181,7 +129,7 @@ export default function Footer(
       ];
     }
     const dashboard = props.dashboard;
-    if (dashboardShown() && dashboard && mode() === "idle") {
+    if (dashboardShown() && dashboard && props.commandBarMode() === "idle") {
       const selected = dashboard.rows()[dashboard.cursor()];
       return [
         ...viewHint,
@@ -193,7 +141,6 @@ export default function Footer(
                 rank: 1,
                 onClick: click(props.onConfirm),
               },
-              // Beside the events, the event's tabs (its provider's, Info) take the keyboard.
               ...(!props.compact ? [{ key: "→", desc: " details", rank: 2 }] : []),
             ]
           : []),
@@ -207,7 +154,7 @@ export default function Footer(
         { key: "↑/↓", desc: " navigate", rank: 3 },
       ];
     }
-    if (mode() !== "idle")
+    if (props.commandBarMode() !== "idle")
       return [
         { key: "enter", desc: " confirm", rank: 1, onClick: click(props.onConfirm) },
         { key: "esc", desc: " cancel", rank: 1, onClick: click(props.onClose) },
@@ -216,7 +163,7 @@ export default function Footer(
     const action = enterAction();
     return [
       ...(action ? [{ key: "enter", desc: ` ${action}`, rank: 2 }] : []),
-      ...(ancestryMode() || props.filterActive
+      ...(state.ancestrySet() !== null || props.filterActive
         ? [{ key: "esc", desc: " clear", rank: 2, onClick: click(props.onClose) }]
         : []),
       ...viewHint,
@@ -231,7 +178,6 @@ export default function Footer(
       { key: "↑/↓", desc: " navigate", rank: 3 },
     ];
   };
-  /** Hints that fit beside the spinner. */
   const shownHints = createMemo(() => fitHints(hints(), footerWidth() - 1));
 
   return (
@@ -244,12 +190,9 @@ export default function Footer(
           setFooterWidth(this.width);
         }}
       >
-        {/* Loading indicator — always present to avoid layout shift, left-aligned */}
-        <text flexShrink={0} wrapMode="none" fg={spinnerColor()}>
+        <text flexShrink={0} wrapMode="none" fg={t().accent}>
           {spinnerChar()}
         </text>
-        {/* Takes the space left of the hints (pushing them right) and cuts its label at the end to fit, so several
-            providers at once never push the key hints off a narrow footer. */}
         <box
           flexGrow={1}
           flexShrink={1}
@@ -262,18 +205,7 @@ export default function Footer(
             {shownBusy() ? endTruncate(loadingLabel(), Math.max(0, labelWidth() - 1)) : ""}
           </text>
         </box>
-
-        {/* Key hints: whole hints only, the least needed left out first when the footer is narrow. */}
-        <For each={shownHints()}>
-          {(hint, index) => (
-            <>
-              <Show when={index() > 0}>
-                <KeyHintSeparator />
-              </Show>
-              <KeyHint key={hint.key} desc={hint.desc} disabled={hint.disabled} onClick={hint.onClick} />
-            </>
-          )}
-        </For>
+        <KeyHintList hints={shownHints()} />
       </box>
       <box height={1} />
     </>

@@ -5,14 +5,12 @@ import {
   buildDisplayLines,
   buildFileDisplayLines,
   buildGutter,
-  buildRowOffsets,
   computeDiffStats,
   type DisplayLineKind,
   diffLineBg,
   diffLineColor,
   diffLinePrefix,
   expandWithContinuations,
-  findLineAtRow,
   formatHunkHeader,
   gutterWidth,
   padLineNo,
@@ -228,27 +226,6 @@ test.each([
   ["count of 0", "@@ -5,0 +5,2 @@", "Lines (none) → 5–6"],
   ["unparseable", "not a hunk header", "not a hunk header"],
 ])("formatHunkHeader(%s)", (_l, header, expected) => expect(formatHunkHeader(header)).toBe(expected));
-
-const dl = (kind: DisplayLineKind) => ({ kind });
-
-describe("buildRowOffsets & findLineAtRow", () => {
-  test.each([
-    ["empty", [], [0]],
-    ["regular lines", [dl("context"), dl("add"), dl("delete"), dl("hunk-header")], [0, 1, 2, 3, 4]],
-    ["with spacer", [dl("context"), dl("spacer"), dl("add")], [0, 1, 2, 3]],
-    ["multiple spacers", [dl("spacer"), dl("spacer")], [0, 1, 2]],
-    ["5 lines", [dl("context"), dl("spacer"), dl("context"), dl("spacer"), dl("context")], [0, 1, 2, 3, 4, 5]],
-  ])("buildRowOffsets(%s)", (_l, lines, expected) => expect(buildRowOffsets(lines)).toEqual(expected));
-
-  test("findLineAtRow handles boundaries, clamping, single line, and large arrays", () => {
-    const offsets = buildRowOffsets([dl("context"), dl("spacer"), dl("add")]);
-    expect([0, 1, 2, 10].map(r => findLineAtRow(offsets, r))).toEqual([0, 1, 2, 2]);
-    expect(findLineAtRow(buildRowOffsets([dl("add")]), 0)).toBe(0);
-    const large = buildRowOffsets(Array.from({ length: 1000 }, (_, i) => dl(i % 10 === 0 ? "spacer" : "context")));
-    expect(large.at(-1)).toBe(1000);
-    expect([0, 1, 999].map(r => findLineAtRow(large, r))).toEqual([0, 1, 999]);
-  });
-});
 
 test.each([
   [

@@ -98,7 +98,7 @@ export function DashboardView(
   // Only the rows near the screen are mounted, each one line: the others take their height as empty space.
   const dimensions = useTerminalDimensions();
   const rowWindow = useScrollWindow({
-    heights: createMemo(() => d.rows().map(() => 1)),
+    count: () => d.rows().length,
     screenHeight: () => dimensions().height,
   });
   const shownRows = createMemo(() => {

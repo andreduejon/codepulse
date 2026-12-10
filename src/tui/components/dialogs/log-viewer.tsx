@@ -17,7 +17,7 @@ import { useModalKeys } from "../../keyboard/dispatcher";
 import { statusColor } from "../../providers/shared/status";
 import { statusIcon } from "../../utils/status-icon";
 import { cellWidth } from "../../utils/terminal-text";
-import { fitHints, KeyHint, KeyHintSeparator, type RankedHint } from "../key-hint";
+import { fitHints, KeyHintList, type RankedHint } from "../key-hint";
 import { DialogFooter, DialogOverlay, DialogTitle, DialogTitleBar, getStandardDialogFrame } from "./dialog-chrome";
 import {
   highlightHits,
@@ -120,10 +120,11 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
    */
   const lineWindow = useScrollWindow({
     heights: () => {
-      if (!wrapEnabled()) return props.lines().map(() => 1);
+      if (!wrapEnabled()) return null;
       const width = Math.max(1, textWidth());
       return props.lines().map(line => wrappedRows(line.kind === "group" ? `▸ ${line.text}` : line.text, width));
     },
+    count: () => props.lines().length,
     screenHeight: () => dimensions().height,
   });
   const shownLines = createMemo(() => {
@@ -336,16 +337,7 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
         </scrollbox>
         <LogSearchRow search={search} placeholder={props.searchPlaceholder()} />
         <DialogFooter>
-          <For each={footerHints()}>
-            {(hint, index) => (
-              <>
-                <Show when={index() > 0}>
-                  <KeyHintSeparator />
-                </Show>
-                <KeyHint key={hint.key} desc={hint.desc} onClick={hint.onClick} />
-              </>
-            )}
-          </For>
+          <KeyHintList hints={footerHints()} />
         </DialogFooter>
       </box>
     </DialogOverlay>

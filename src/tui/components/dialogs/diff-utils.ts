@@ -255,38 +255,3 @@ export function computeDiffStats(hunks: DiffHunk[]): {
   }
   return { additions, deletions };
 }
-
-// ── Windowed rendering helpers ────────────────────────────────────────
-
-/**
- * Build a prefix-sum array mapping line index → cumulative row offset.
- * `rowOffsets[i]` is the row at which line `i` starts.
- * `rowOffsets[lines.length]` is the total row count.
- * Each display line kind occupies exactly 1 row.
- */
-export function buildRowOffsets(lines: readonly { kind: DisplayLineKind }[]): number[] {
-  const offsets = new Array<number>(lines.length + 1);
-  offsets[0] = 0;
-  for (let i = 0; i < lines.length; i++) {
-    offsets[i + 1] = offsets[i] + 1;
-  }
-  return offsets;
-}
-
-/**
- * Find the first line index whose row offset is >= `targetRow` using binary search.
- * Returns the index into `rowOffsets` (0-based line index).
- */
-export function findLineAtRow(rowOffsets: readonly number[], targetRow: number): number {
-  let lo = 0;
-  let hi = rowOffsets.length - 2; // last valid line index
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (rowOffsets[mid + 1] <= targetRow) {
-      lo = mid + 1;
-    } else {
-      hi = mid;
-    }
-  }
-  return lo;
-}
