@@ -222,3 +222,21 @@ export function providerTextColor(theme: Theme, active: boolean, dimmed: boolean
   if (dimmed) return theme.foregroundMuted;
   return active ? theme.accent : theme.foregroundMuted;
 }
+
+/** Shared two-column header component replacing Author / Date in provider graph views. */
+export function twoColumnHeaders(firstLabel: string, secondLabel: string, paddingRight = 2) {
+  return (props: Readonly<{ first: number; second: number; color: string }>) => (
+    <>
+      <box flexShrink={0} width={props.first} paddingRight={paddingRight}>
+        <text wrapMode="none" truncate fg={props.color}>
+          <strong>{firstLabel}</strong>
+        </text>
+      </box>
+      <box flexShrink={0} width={props.second}>
+        <text wrapMode="none" truncate fg={props.color}>
+          <strong>{secondLabel}</strong>
+        </text>
+      </box>
+    </>
+  );
+}

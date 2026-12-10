@@ -25,7 +25,7 @@ import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { cachedWidths } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
 import { statusColor } from "../shared/status";
-import { chipsWidth, providerTextColor, type StatusChip, StatusChips } from "../shared/status-chips";
+import { chipsWidth, providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
 import { ratingColor } from "./colors";
 
 /**
@@ -241,22 +241,7 @@ export function SonarAnalysedColumn(
   );
 }
 
-export function SonarColumnHeaders(props: Readonly<{ first: number; second: number; color: string }>) {
-  return (
-    <>
-      <box flexShrink={0} width={props.first} paddingRight={2}>
-        <text wrapMode="none" truncate fg={props.color}>
-          <strong>Quality</strong>
-        </text>
-      </box>
-      <box flexShrink={0} width={props.second}>
-        <text wrapMode="none" truncate fg={props.color}>
-          <strong>Last analysis</strong>
-        </text>
-      </box>
-    </>
-  );
-}
+export const SonarColumnHeaders = twoColumnHeaders("Quality", "Last analysis");
 
 export function sonarGraphColumns(sonar: {
   getCommitData: (sha: string) => SonarCommitData | null;

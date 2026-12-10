@@ -17,7 +17,14 @@ import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { cachedWidths, chipColumnWidths, ciBadgeCounts } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
 import { statusColor } from "./status";
-import { type ChipWords, hasStatusCounts, providerTextColor, StatusChips, statusCountChips } from "./status-chips";
+import {
+  type ChipWords,
+  hasStatusCounts,
+  providerTextColor,
+  StatusChips,
+  statusCountChips,
+  twoColumnHeaders,
+} from "./status-chips";
 
 /**
  * What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's
@@ -86,24 +93,7 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
 }
 
 /** Column headers for CI views (replace Author / Date). */
-export function ActionsColumnHeaders(props: Readonly<{ first: number; second: number; color: string }>) {
-  const color = () => props.color;
-
-  return (
-    <>
-      <box flexShrink={0} width={props.first} paddingRight={2}>
-        <text wrapMode="none" truncate fg={color()}>
-          <strong>Status</strong>
-        </text>
-      </box>
-      <box flexShrink={0} width={props.second}>
-        <text wrapMode="none" truncate fg={color()}>
-          <strong>Last run</strong>
-        </text>
-      </box>
-    </>
-  );
-}
+export const ActionsColumnHeaders = twoColumnHeaders("Status", "Last run");
 
 /**
  * A CI provider's columns: its runs' counts and its last run, a stopped run named as its legend does. With its runs

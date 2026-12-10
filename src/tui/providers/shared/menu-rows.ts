@@ -1,6 +1,104 @@
 /** Rows every provider's Menu section can use. */
+import {
+  cycleAutoRefreshSeconds,
+  cycleProviderCacheLimit,
+  cycleProviderLimit,
+  PROVIDER_AUTO_REFRESH_OPTIONS,
+  PROVIDER_CACHE_LIMIT_OPTIONS,
+  PROVIDER_LIMIT_OPTIONS,
+  PROVIDER_MS_TO_LABEL,
+  type ProviderAutoRefreshSeconds,
+  type ProviderCacheLimit,
+  type ProviderLimit,
+} from "../../../core/provider-settings";
 import { splitCommand, TOKEN_FROM, type TokenFrom, type TokenPort, type TokenSettings } from "../../../core/token";
 import type { SettingItem } from "../../hooks/menu-items-types";
+
+/** Header, Enabled toggle, and Last refresh/scan info row shared by every provider section. */
+export function providerHeaderItems(opts: {
+  title: string;
+  enabled: boolean;
+  setEnabled: (enabled: boolean) => void;
+  lastLabel?: string;
+  lastValue: () => string;
+}): SettingItem[] {
+  return [
+    { kind: "header", label: opts.title },
+    { kind: "toggle", label: "Enabled", get: () => opts.enabled, set: opts.setEnabled },
+    { kind: "info", label: opts.lastLabel ?? "Last refresh", get: opts.lastValue },
+  ];
+}
+
+/** Cache count, Fetch size, and Auto refresh rows shared by every polling provider. */
+export function pollingDataItems(
+  cfg: { cacheLimit: ProviderCacheLimit; fetchDepth: ProviderLimit; autoRefreshSeconds: ProviderAutoRefreshSeconds },
+  save: (
+    changes: Partial<{
+      cacheLimit: ProviderCacheLimit;
+      fetchDepth: ProviderLimit;
+      autoRefreshSeconds: ProviderAutoRefreshSeconds;
+    }>,
+  ) => void,
+): SettingItem[] {
+  return [
+    {
+      kind: "cycle",
+      label: "Cache count",
+      options: PROVIDER_CACHE_LIMIT_OPTIONS.map(String),
+      get: () => String(cfg.cacheLimit),
+      set: v => save({ cacheLimit: cycleProviderCacheLimit(v) }),
+    },
+    {
+      kind: "cycle",
+      label: "Fetch size",
+      options: PROVIDER_LIMIT_OPTIONS.map(String),
+      get: () => String(cfg.fetchDepth),
+      set: v => save({ fetchDepth: cycleProviderLimit(v) }),
+    },
+    {
+      kind: "cycle",
+      label: "Auto refresh",
+      options: [...PROVIDER_AUTO_REFRESH_OPTIONS],
+      get: () => PROVIDER_MS_TO_LABEL[cfg.autoRefreshSeconds * 1000] ?? "2m",
+      set: v => save({ autoRefreshSeconds: cycleAutoRefreshSeconds(v) }),
+    },
+  ];
+}
+
+/** Add-row editable + removable copyable list rows (jobs, namespaces, branches, projects). */
+export function listFieldItems(opts: {
+  addLabel: string;
+  placeholder: string;
+  itemPrefix: string;
+  values: readonly string[];
+  isDraftValid: (value: string) => boolean;
+  onAdd: (value: string) => void;
+  onRemove: (index: number) => void;
+}): SettingItem[] {
+  return [
+    {
+      kind: "editable",
+      label: opts.addLabel,
+      placeholder: opts.placeholder,
+      get: () => "",
+      set: v => {
+        const trimmed = v.trim();
+        if (opts.isDraftValid(trimmed)) opts.onAdd(trimmed);
+      },
+      valid: () => opts.values.length > 0,
+      showValidity: false,
+      isDraftValid: opts.isDraftValid,
+      staySelectedOnSave: true,
+    },
+    ...opts.values.map((value, idx) => ({
+      kind: "copyable" as const,
+      label: `${opts.itemPrefix} #${idx + 1}`,
+      get: () => value,
+      visualPrefix: "· ",
+      onForget: () => opts.onRemove(idx),
+    })),
+  ];
+}
 
 /**
  * What the Menu asks of the app's tokens: whether one is set up, why a command gave none, whether it has run (no mark

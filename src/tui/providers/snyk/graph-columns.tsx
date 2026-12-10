@@ -13,7 +13,7 @@ import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { severityColor } from "../../utils/severity";
 import { cachedWidths } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
-import { providerTextColor, type StatusChip, StatusChips } from "../shared/status-chips";
+import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
 
 export interface SnykGraphColumnProps {
   /** Exact scan for the row's commit, or null when that commit has not been scanned. */
@@ -149,24 +149,7 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
   );
 }
 
-export function SnykColumnHeaders(props: Readonly<{ first: number; second: number; color: string }>) {
-  const color = () => props.color;
-
-  return (
-    <>
-      <box flexShrink={0} width={props.first} paddingRight={2}>
-        <text wrapMode="none" truncate fg={color()}>
-          <strong>Severity</strong>
-        </text>
-      </box>
-      <box flexShrink={0} width={props.second}>
-        <text wrapMode="none" truncate fg={color()}>
-          <strong>Last scan</strong>
-        </text>
-      </box>
-    </>
-  );
-}
+export const SnykColumnHeaders = twoColumnHeaders("Severity", "Last scan");
 
 /** Snyk's columns: each scanned commit's findings by severity, and when it was scanned. */
 export function snykGraphColumns(

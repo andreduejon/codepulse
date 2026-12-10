@@ -8,7 +8,14 @@ import { useT } from "../../hooks/use-t";
 import { cachedWidths, FIRST_COLUMN_PADDING } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
 import { statusColor } from "../shared/status";
-import { chipsWidth, type StatusChip, StatusChips, statusCountChips, statusCountTexts } from "../shared/status-chips";
+import {
+  chipsWidth,
+  type StatusChip,
+  StatusChips,
+  statusCountChips,
+  statusCountTexts,
+  twoColumnHeaders,
+} from "../shared/status-chips";
 
 /** Status colors are semantic tokens, not provider accent (OpenShift brand is red). */
 export function openShiftStatusColor(t: Theme, status: OpenShiftStatus): string {
@@ -101,24 +108,7 @@ function OpenShiftChipsColumn(
   );
 }
 
-export function OpenShiftColumnHeaders(props: Readonly<{ first: number; second: number; color: string }>) {
-  const color = () => props.color;
-
-  return (
-    <>
-      <box flexShrink={0} width={props.first} paddingRight={FIRST_COLUMN_PADDING}>
-        <text wrapMode="none" truncate fg={color()}>
-          <strong>Resources</strong>
-        </text>
-      </box>
-      <box flexShrink={0} width={props.second}>
-        <text wrapMode="none" truncate fg={color()}>
-          <strong>Events</strong>
-        </text>
-      </box>
-    </>
-  );
-}
+export const OpenShiftColumnHeaders = twoColumnHeaders("Resources", "Events", FIRST_COLUMN_PADDING);
 
 /**
  * OpenShift's columns, named as its detail tabs: Resources (what the cluster has of the commit now, then muted what

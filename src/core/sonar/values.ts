@@ -1,19 +1,11 @@
 /** How Sonar's own values read in codepulse: its ratings, gate statuses, branch names, severities and pages. */
+import { HTTPS_URL_MAX_LENGTH, isValidHttpsUrl } from "../provider-settings";
 import type { SonarGate, SonarRating, SonarSeverity } from "./types";
 
-export const SONAR_URL_MAX_LENGTH = 2048;
+export const SONAR_URL_MAX_LENGTH = HTTPS_URL_MAX_LENGTH;
 
 /** A server URL as configured: HTTPS, no credentials, query or fragment. */
-export function isValidSonarUrl(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed || trimmed.length > SONAR_URL_MAX_LENGTH) return false;
-  try {
-    const url = new URL(trimmed);
-    return url.protocol === "https:" && !!url.hostname && !url.username && !url.password && !url.search && !url.hash;
-  } catch {
-    return false;
-  }
-}
+export const isValidSonarUrl = isValidHttpsUrl;
 
 /** A date Sonar gives (`2026-12-02T12:07:18+0000`) as a time to compare: its offset counts, not its text. */
 export function sonarTime(date: string): number {
