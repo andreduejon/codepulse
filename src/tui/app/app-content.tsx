@@ -1,22 +1,15 @@
 import { useRenderer, useTerminalDimensions } from "@opentui/solid";
-import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js";
-import { dashboardSettings } from "../../core/dashboard-settings";
-import type { ProviderView } from "../../core/provider-model";
-import type { CodepulseConfig, ProviderSection } from "../../core/settings/config";
-import { DEFAULT_MAX_COUNT, providerSettings } from "../../core/settings/config";
-import { type SettingsSection, settingsChanges } from "../../core/settings/provider-section";
-import { copySources, sharedValueSuggestions } from "../../core/settings/suggestions";
+import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import type { SystemPort } from "../../core/system";
-import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
 import { createDetailMemory } from "../components/detail-memory";
 import { createDetailNavRef } from "../components/detail-types";
-import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup/model";
 import { HoverTipHost } from "../components/hover-tip";
 import { COMPACT_THRESHOLD_WIDTH, isBasicLayout, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { PortsContext, resolvePorts } from "../context/ports";
 import { defaultProviderModules, ProviderModulesContext } from "../context/provider-modules";
 import { AppStateContext, createAppState } from "../context/state";
-import { ThemeContext, themeNames } from "../context/theme";
+import { ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
 import { graphLaneLimit } from "../graph/viewport";
 import { useAncestry } from "../hooks/use-ancestry";
@@ -26,16 +19,6 @@ import { useQuit } from "../hooks/use-quit";
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { providerAccent } from "../providers/colors";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
-import type { ProviderSetup } from "../providers/module";
-import type { TokenChecks } from "../providers/shared/menu-rows";
-import {
-  applyPreferences,
-  changesNeedReload,
-  livePreferenceStore,
-  type PreferenceChoices,
-  preferencesIn,
-  readPreferences,
-} from "../settings/repository-preferences";
 import { CLOCK_TICK_MS, tickClock } from "../utils/clock";
 import { runAppCommand } from "./app-commands";
 import type { AppContentProps } from "./app-types";
@@ -44,11 +27,12 @@ import { useDashboardController } from "./dashboard-controller";
 import { deferredCleanup } from "./deferred-cleanup";
 import { useDialogHost } from "./dialogs";
 import { useGraphController } from "./graph-controller";
+import { createSetupOpen, useGuidedSetupController } from "./guided-setup-controller";
 import { AppLayout } from "./layout";
 import { useMessageCenter } from "./messages";
 import { useProviderHost } from "./providers";
 import { useRepoSession } from "./repo-session";
-import { resolvedSettings, useRepoSettings } from "./repo-settings";
+import { useRepoSettings } from "./repo-settings";
 
 /** How long after mounting the cache cleanup runs: once the first frame is drawn. */
 export const CACHE_CLEANUP_DELAY_MS = 2_000;
@@ -102,13 +86,10 @@ export function AppContent(props: Readonly<AppContentProps>) {
 
   const { settings: settingsPort, git: gitPort } = ports;
   /** The guided setup: open by itself on a repository codepulse has no settings for, again from the Menu or `:setup`. */
-  const [guidedSetup, setGuidedSetup] = createSignal<{ firstRun: boolean } | null>(
-    props.startupMode.kind === "setup" ? { firstRun: true } : null,
-  );
+  const setupOpen = createSetupOpen(props.startupMode.kind === "setup");
   const settings = useRepoSettings({
     repoPath: activeRepoPath,
-    // The first run writes nothing before its Save: Esc leaves the repository without settings.
-    holdBackfill: () => untrack(guidedSetup)?.firstRun === true,
+    holdBackfill: setupOpen.holdsBackfill,
     initial: props.initialProviderSettings,
     providers: ports.providers,
     themeState,
@@ -148,182 +129,18 @@ export function AppContent(props: Readonly<AppContentProps>) {
   };
   const screenPorts = { ...ports, system };
 
-  /** Menu → Repository → Preferences where the app keeps them: what the setup starts from and its Save applies. */
-  const livePreferences = livePreferenceStore({
-    themeName: themeState.themeName,
-    setTheme: themeState.setTheme,
-    startView: settings.startView,
-    setStartView: view => settings.setStartView(view as ProviderView),
-    maxCount: state.maxCount,
-    setMaxCount: actions.setMaxCount,
-    showAllBranches: state.showAllBranches,
-    setShowAllBranches: actions.setShowAllBranches,
-    autoRefreshInterval: state.autoRefreshInterval,
-    setAutoRefreshInterval: actions.setAutoRefreshInterval,
-    autoFetchInterval: state.autoFetchInterval,
-    setAutoFetchInterval: actions.setAutoFetchInterval,
-    autoFastForward: settings.autoFastForward,
-    setAutoFastForward: settings.setAutoFastForward,
-    tooltips: settings.tooltips,
-    setTooltips: settings.setTooltips,
-    tooltipDelay: settings.tooltipDelay,
-    setTooltipDelay: settings.setTooltipDelay,
+  const guidedSetup = useGuidedSetupController({
+    open: setupOpen,
+    ports,
+    modules: providerModules,
+    settings,
+    state,
+    actions,
+    themeState,
+    repoPath: activeRepoPath,
+    closeDialog: () => dialogs.setDialog(null),
+    reloadAll: () => void handleReloadAll(),
   });
-  /** The themes, and every view by name: the setup offers those its draft turns on. */
-  const setupChoices = (): PreferenceChoices => ({
-    themes: Object.entries(themeState.themes).map(([id, theme]) => ({
-      id,
-      name: theme.name,
-      accent: theme.accent,
-      custom: !themeNames.includes(id),
-    })),
-    startViews: state.providers.set.views().map(view => ({ id: view, name: state.providers.set.displayName(view) })),
-  });
-  /**
-   * The tokens as the setup reads them: whether a variable is set, nothing about a command. It runs after Save, not
-   * before: nothing the setup shows asks a server or runs a program.
-   */
-  const setupTokens: TokenChecks = { isSet: ports.system.tokens.isSet, failure: () => null, ran: () => false };
-  /**
-   * The repository's tracked paths, read from Git as the setup opens: the tools its providers need for them (Snyk's for
-   * its projects). Null until read.
-   */
-  const [setupFiles, setSetupFiles] = createSignal<readonly string[] | null>(null);
-  createEffect(() => {
-    if (!guidedSetup()) return setSetupFiles(null);
-    const repoPath = untrack(activeRepoPath);
-    void gitPort.trackedFiles(repoPath).then(files => {
-      if (guidedSetup() && untrack(activeRepoPath) === repoPath) setSetupFiles(files ?? []);
-    });
-  });
-  /**
-   * What a provider on these settings needs on this machine, as Menu → Providers lists it: its token command's program,
-   * then its tools. The setup only looks each up (`locate`): nothing runs before Save.
-   */
-  const setupRequirements = (module: (typeof providerModules)[number], draft: SettingsSection) => {
-    const files = setupFiles();
-    if (files === null || draft.enabled !== true) return [];
-    const token = draft as Partial<TokenSettings>;
-    const command = token.tokenEnvVar !== undefined ? tokenCommandOf(token as TokenSettings) : null;
-    const { tokens } = ports.system;
-    return [
-      ...(command
-        ? tokenCommandRequirements(
-            [{ provider: module.definition.displayName, command }],
-            tokens.checkProgram,
-            tokens.locateProgram,
-          )
-        : []),
-      ...(module.requirements?.(files, ports.providers.adapters(module.definition)) ?? []),
-    ];
-  };
-  /** The other repositories and their settings as the setup opens, read from the file once: Copy from and suggestions. */
-  const setupOthers = createMemo(() => {
-    if (!guidedSetup()) return { others: [], configs: new Map<string, CodepulseConfig>() };
-    return untrack(() => {
-      const others = settingsPort.knownRepos().filter(repo => repo.path !== activeRepoPath());
-      return { others, configs: settingsPort.loadMany(others.map(repo => repo.path)) };
-    });
-  });
-  /** Each other repository as Copy from offers it: its group, preferences, Dashboard and providers. */
-  const setupSources = createMemo((): CopySource[] => {
-    const { others, configs } = setupOthers();
-    return untrack(() =>
-      copySources(others, activeRepoPath()).map(({ path, name }) => {
-        const config = configs.get(path) ?? {};
-        return {
-          name,
-          group: config.group,
-          preferences: preferencesIn(config),
-          dashboard: dashboardSettings(config.dashboard),
-          providers: Object.fromEntries(
-            providerModules.map(m => [m.definition.id, resolvedSettings(m.definition, config)]),
-          ),
-        };
-      }),
-    );
-  });
-  /**
-   * Each provider as the setup offers it, read as it opens: its settings, its Menu rows on a draft, and what the other
-   * repositories have for each row it suggests, a list's entries one at a time (Copy from never takes them).
-   */
-  const setupProviders = createMemo((): SetupProvider[] => {
-    const { others, configs } = setupOthers();
-    if (!guidedSetup()) return [];
-    return untrack(() => {
-      const repoPath = activeRepoPath();
-      return providerModules.map((module): SetupProvider => {
-        const { definition } = module;
-        // Without steps of its own, a provider still has its switch.
-        const setup: ProviderSetup<SettingsSection> = module.setup ?? {
-          shows: "results",
-          sections: [],
-          explanations: {},
-        };
-        return {
-          id: definition.id,
-          name: definition.displayName,
-          settings: settings.of(definition)(),
-          rows: (draft, update) =>
-            module.menuItems({ settings: draft, update, lastRefresh: () => "never", tokens: setupTokens, state }),
-          setup,
-          requirements: draft => setupRequirements(module, draft),
-          suggestions: (label, group) => {
-            const suggest = setup.suggest?.[label];
-            return suggest
-              ? sharedValueSuggestions(
-                  others,
-                  repoPath,
-                  repo => suggest(providerSettings(configs.get(repo.path) ?? {}, definition) ?? {}),
-                  group,
-                )
-              : [];
-          },
-        };
-      });
-    });
-  });
-
-  /**
-   * Writes what the setup changed and applies it, as Reload would. The first time, every default too, so the file shows
-   * each setting to edit. False when the settings couldn't be written: nothing is applied and the setup stays open.
-   */
-  const saveGuidedSetup = (values: GuidedSetupValues): boolean => {
-    const saved = settings.display();
-    const repoPath = activeRepoPath();
-    /** Each provider changed: what changed in its section, as the Menu writes it. */
-    const changedProviders = providerModules.flatMap(module => {
-      const next = values.providers[module.definition.id];
-      return next ? [{ module, next, changes: settingsChanges(settings.of(module.definition)(), next) }] : [];
-    });
-    const written = settingsPort.write(
-      {
-        ...(values.group === (saved.group ?? "") ? {} : { group: values.group }),
-        ...(values.appName === (saved.appName ?? "") ? {} : { appName: values.appName }),
-        ...values.changed,
-        ...(changedProviders.length > 0
-          ? {
-              providers: Object.fromEntries(
-                changedProviders.map(({ module, changes }) => [module.definition.key, changes as ProviderSection]),
-              ),
-            }
-          : {}),
-        ...(values.dashboard ? { dashboard: values.dashboard } : {}),
-      } as CodepulseConfig,
-      repoPath,
-    );
-    if (!written) return false;
-    for (const { module, next } of changedProviders) settings.set(module.definition, next);
-    if (values.dashboard) settings.setDashboard(values.dashboard);
-    if (guidedSetup()?.firstRun) settingsPort.backfill(repoPath);
-    setGuidedSetup(null);
-    // Each changed one as the Menu changes it. The graph reads again for its own (Page size, Show all branches), and
-    // the group and app name come back with the settings.
-    applyPreferences(livePreferences, values.changed);
-    if (changesNeedReload(values.changed)) void handleReloadAll();
-    else settings.reload();
-    return true;
-  };
 
   const { setAnchor, clearAnchor, reanchorIfOutsideChain } = useAncestry(state, actions);
   const commandBar = useCommandBar({
@@ -451,10 +268,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
       dialog: dialogs.dialog,
       setDialog: dialogs.setDialog,
       openCacheScreen: session.openCacheScreen,
-      openGuidedSetup: () => {
-        dialogs.setDialog(null);
-        setGuidedSetup({ firstRun: false });
-      },
+      openGuidedSetup: guidedSetup.openFromApp,
       openRepoSelector: () => session.setSelectorVisible(true),
       clearScreenMessage: () => {
         messages.dismissTabNotice();
@@ -554,24 +368,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
                     layoutMode={layoutMode}
                     repoPath={activeRepoPath}
                     configInfo={props.configInfo}
-                    setup={{
-                      open: guidedSetup,
-                      preferences: () => readPreferences(livePreferences),
-                      choices: setupChoices,
-                      providers: setupProviders,
-                      sources: setupSources,
-                      openFromApp: () => {
-                        dialogs.setDialog(null);
-                        setGuidedSetup({ firstRun: false });
-                      },
-                      previewTheme: themeState.setTheme,
-                      onSave: saveGuidedSetup,
-                      // The first run's Esc keeps the defaults, as a Save without changes does: it doesn't open again.
-                      onClose: () => {
-                        if (guidedSetup()?.firstRun) settingsPort.backfill(activeRepoPath());
-                        setGuidedSetup(null);
-                      },
-                    }}
+                    setup={guidedSetup}
                     session={session}
                     cacheScreenVisible={cacheScreenVisible}
                     settings={settings}
