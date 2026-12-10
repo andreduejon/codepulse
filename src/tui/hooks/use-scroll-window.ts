@@ -4,7 +4,7 @@ import { type Accessor, createMemo, createSignal, onCleanup, untrack } from "sol
 import { itemOffsets, scrollDeltaFor, visibleRange } from "../../core/scroll-window";
 
 /** Lines mounted beyond the screen on both sides: a page of keys or a wheel turn finds them there. */
-const OVERSCAN = 20;
+const OVERSCAN = 40;
 
 export function useScrollWindow(opts: {
   /** Variable per-item heights; return null (or omit) to use O(1) uniform 1-row math with `count`. */
