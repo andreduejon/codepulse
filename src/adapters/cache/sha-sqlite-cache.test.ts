@@ -610,6 +610,32 @@ describe("ShaSqliteCache", () => {
     }
   });
 
+  test("a current cache file opens and reads while another process holds its write lock; an older one gets its new tables", async () => {
+    const root = await cacheRoot();
+    const sha = "a".repeat(40);
+    await cache(root).write("/repo", { sha, value: "kept" });
+    closeProviderCaches(root);
+    const other = new Database(join(root, "cache.sqlite"));
+    try {
+      // Another codepulse writing: opening needs no schema change, so it reads at once instead of failing.
+      other.exec("BEGIN IMMEDIATE;");
+      const reported = spyOn(providerCacheRegistry, "reportError");
+      expect((await cache(root).read("/repo", sha))?.value).toBe("kept");
+      expect(reported).not.toHaveBeenCalled();
+      reported.mockRestore();
+      other.exec("ROLLBACK;");
+      closeProviderCaches(root);
+      // A version 2 file from before the logs had a table of their own: opening adds it, and keeps the entries.
+      other.exec("DROP TABLE entry_logs;");
+      const disk = cache(root);
+      expect((await disk.read("/repo", sha))?.value).toBe("kept");
+      await disk.writeLog("/repo", sha, "job", "a log");
+      expect(await disk.readLog("/repo", sha, "job")).toBe("a log");
+    } finally {
+      other.close();
+    }
+  });
+
   test("temporary startup contention recovers instead of disabling cache for session", async () => {
     const root = await cacheRoot();
     const writer = new Database(join(root, "cache.sqlite"));
