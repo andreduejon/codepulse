@@ -272,8 +272,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   {
     name: "guided-setup",
     covers:
-      "the guided setup on a repository codepulse doesn't know: the Welcome step (its introduction, Copy from's list), the Repository step " +
-      "(the remote and folder, the group's list of what other repositories use, each noting them), the Theme step (Nord shown under the cursor and picked), the " +
+      "the guided setup on a repository codepulse doesn't know: the Welcome step (its introduction, Copy from's list, the help " +
+      "saying what the chosen repository has), the Repository step (the remote and folder, the group's list, the help saying who uses the chosen one), the Theme step (Nord shown under the cursor and picked), the " +
       "Dashboard step (Enabled and its time window), GitHub's step (turned on: its sign-in, host and data below Enabled), the Preferences " +
       "step (a switch flipped), the Summary step's changes, and the Menu showing them saved",
     args: [

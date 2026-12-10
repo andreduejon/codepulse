@@ -209,7 +209,9 @@ test("Enter edits a label with its list open, Esc closes the list, typing what n
     expect(frame).not.toContain("│ storefront");
     await d.arrow("down");
     frame = await d.wait("│ storefront");
-    expect(lineOf(frame, "│ storefront")).toContain("name on the remote");
+    // The list shows the value alone. The help above says what it is.
+    expect(lineOf(frame, "│ storefront")).not.toContain("remote");
+    expect(frame).toContain("The name in the remote's address.");
     expect(frame).not.toMatch(/│ shop\s/);
     expect(frame).toContain("enter confirm · ↑/↓ navigate · esc close list");
     d.esc();
@@ -902,16 +904,23 @@ test("Welcome names the providers, each with a step of its own", async () => {
   );
 });
 
-test("a list's note never widens it over the label: it takes what the value leaves", async () => {
+test("a list shows values only, as wide as the field: the help above says who uses the chosen one, and follows ↓", async () => {
   await withSetup(await open(), async d => {
     await d.arrow("down", 2);
     d.enter();
     await d.wait("↓ open list");
     await d.arrow("down");
-    const frame = await d.wait("│ payments");
+    let frame = await d.wait("│ payments");
     const top = frame.split("\n").find(line => line.includes("┐")) ?? "";
     expect(top.indexOf("┌")).toBe(lineOf(frame, "Group ").indexOf("Enter group") - 1);
-    expect(lineOf(frame, "│ shop ")).toContain("shop-web");
+    expect(lineOf(frame, "│ shop ")).not.toContain("shop-web");
+    expect(frame).toContain("Used by");
+    const first = lineOf(frame, "Used by");
+    await d.arrow("down");
+    frame = await d.wait(shown => lineOf(shown, "Used by") !== first);
+    d.esc();
+    // Closed, the help is the field's again.
+    await d.wait(shown => !shown.includes("Used by"));
   });
 });
 
@@ -1205,9 +1214,15 @@ test("Copy from lists the repositories under their groups, this one's first, tho
     async d => {
       d.enter();
       const frame = await d.wait("│ notes");
-      const order = ["│ shop ", "│ shop-web", "│ payments", "│ billing", "│ No group", "│ notes"].map(t =>
-        frame.split("\n").findIndex(l => l.includes(t)),
-      );
+      expect(frame).toContain("In group shop.");
+      const order = [
+        "│ In your group shop",
+        "│ shop-web",
+        "│ In group payments",
+        "│ billing",
+        "│ Without a group",
+        "│ notes",
+      ].map(t => frame.split("\n").findIndex(l => l.includes(t)));
       expect(order.every(index => index > 0)).toBe(true);
       expect([...order].sort((a, b) => a - b)).toEqual(order);
     },

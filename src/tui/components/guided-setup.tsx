@@ -27,6 +27,8 @@ import {
   appNameSuggestions,
   groupSuggestions,
   matchingSuggestions,
+  namesInWords,
+  ownGroupHeader,
   type Suggestion,
 } from "../../core/settings/suggestions";
 import { BASIC_LAYOUT_HEIGHT, isBasicLayout } from "../constants";
@@ -247,7 +249,7 @@ const MORE_WIDTH = 7;
 /** The rows the logo needs above the banner: hidden below, as the cache screen's is. */
 const LOGO_MIN_HEIGHT = 38;
 /** The header of the repositories without a group, in Copy from's list. */
-const NO_GROUP = "No group";
+const NO_GROUP = "Without a group";
 const ARROW = "  →  ";
 /** A Summary row's indent under its step's name. */
 const SUMMARY_INDENT = 2;
@@ -415,18 +417,30 @@ function copiedSettings(provider: SetupProvider, from: SettingsSection, into: Se
 }
 
 /** The repositories under their groups' names, this one's first, those without one last. No group anywhere: no headers. */
-function copyChoices(sources: readonly CopySource[], group: string): Suggestion[] {
+function copyChoices(
+  sources: readonly CopySource[],
+  group: string,
+  providers: readonly Pick<SetupProvider, "id" | "name">[],
+): Suggestion[] {
   const own = group.trim();
   const groupOf = (s: CopySource) => s.group?.trim() || NO_GROUP;
+  /** What it would copy, for the help while it is chosen: its group and the providers it has on. */
+  const about = (s: CopySource) => {
+    const on = providers.filter(p => s.providers[p.id]?.enabled).map(p => p.name);
+    const where = s.group?.trim() ? `In group ${s.group.trim()}.` : "In no group.";
+    return `${where} ${on.length === 0 ? "No provider is on." : `${namesInWords(on, on.length)} ${on.length === 1 ? "is" : "are"} on.`}`;
+  };
   // One group (or none): nothing to tell apart, no headers.
-  if (new Set(sources.map(groupOf)).size < 2) return sources.map(s => ({ value: s.name }));
+  if (new Set(sources.map(groupOf)).size < 2) return sources.map(s => ({ value: s.name, about: about(s) }));
   const rank = (name: string) => (name === own ? 0 : name === NO_GROUP ? 2 : 1);
+  const header = (name: string) =>
+    name === own ? ownGroupHeader(own) : name === NO_GROUP ? NO_GROUP : `In group ${name}`;
   return [...sources]
     .sort(
       (a, b) =>
         rank(groupOf(a)) - rank(groupOf(b)) || groupOf(a).localeCompare(groupOf(b)) || a.name.localeCompare(b.name),
     )
-    .map(s => ({ value: s.name, group: groupOf(s) }));
+    .map(s => ({ value: s.name, group: header(groupOf(s)), about: about(s) }));
 }
 
 /**
@@ -526,6 +540,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [editing, setEditing] = createSignal(false);
   /** The edited field's list is open: ↑/↓ choose in it and Esc closes it, the footer says. */
   const [listOpen, setListOpen] = createSignal(false);
+  /** The value chosen in an open list: the banner says what it is instead of the field. */
+  const [chosen, setChosen] = createSignal<Suggestion | null>(null);
   /** What the field being edited holds now: taken when it is left for another row or step, as the Menu's. */
   const [typed, setTyped] = createSignal("");
   /** A list's field (New job) added an entry since it opened: Esc ends it, done, not cancelling. */
@@ -630,7 +646,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             placeholder: "Select repository…",
             value: copied,
             set: copyFrom,
-            suggestions: () => copyChoices(props.sources, group()),
+            suggestions: () => copyChoices(props.sources, group(), props.providers),
             explanation: COPY_EXPLANATION,
             accepts: (name: string) => sources.has(name.trim()),
             listFirst: true,
@@ -1177,30 +1193,37 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           away === "q" ? "Quit without saving?" : props.firstRun ? "Keep the defaults?" : "Close without saving?",
           leaveExplanation(away === "q" ? "q" : "Esc", step() === FIXED_STEPS.save.id),
         ]
-      : row && editing() && refused()
-        ? ["error", refusalTitle(row), refusal(row)]
-        : step() === FIXED_STEPS.welcome.id && !editing()
-          ? copied()
-            ? ["info", `Copied from ${copied()}`, copiedExplanation]
-            : ["info", props.firstRun ? "New repository" : "Guided setup", welcomeExplanation]
-          : step() !== FIXED_STEPS.save.id && row
-            ? [
-                "info",
-                row.kind === "theme" ? "Colour theme" : row.kind === "toggle" && row.title ? row.title : row.label,
-                row.explanation,
-              ]
-            : saveFailed()
-              ? ["error", FIXED_STEPS.save.label, failedExplanation]
-              : [
+      : row && editing() && chosen()?.about
+        ? ["info", cutValue(chosen()?.value ?? "", ROW_WIDTH), chosen()?.about ?? ""]
+        : row && editing() && refused()
+          ? ["error", refusalTitle(row), refusal(row)]
+          : step() === FIXED_STEPS.welcome.id && !editing()
+            ? copied()
+              ? ["info", `Copied from ${copied()}`, copiedExplanation]
+              : ["info", props.firstRun ? "New repository" : "Guided setup", welcomeExplanation]
+            : step() !== FIXED_STEPS.save.id && row
+              ? [
                   "info",
-                  FIXED_STEPS.save.label,
-                  changes().length === 0
-                    ? unchangedExplanation
-                    : needs().length > 0
-                      ? neededExplanation
-                      : saveExplanation,
-                ];
-    const lines = wrapWords(explanation, ROW_WIDTH);
+                  row.kind === "theme" ? "Colour theme" : row.kind === "toggle" && row.title ? row.title : row.label,
+                  row.explanation,
+                ]
+              : saveFailed()
+                ? ["error", FIXED_STEPS.save.label, failedExplanation]
+                : [
+                    "info",
+                    FIXED_STEPS.save.label,
+                    changes().length === 0
+                      ? unchangedExplanation
+                      : needs().length > 0
+                        ? neededExplanation
+                        : saveExplanation,
+                  ];
+    // A chosen value's words may run longer than every explanation: cut to the banner's lines, the last ending in ….
+    const wrapped = wrapWords(explanation, ROW_WIDTH);
+    const lines =
+      wrapped.length <= bannerLines
+        ? wrapped
+        : [...wrapped.slice(0, bannerLines - 1), truncateCells(`${wrapped[bannerLines - 1]}…`, ROW_WIDTH)];
     // Pad with space lines (empty lines collapse) so the card height below the banner never shifts.
     return {
       kind,
@@ -1493,6 +1516,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
                     // Inside the card, its version line covered whole: past the card, the list opens above.
                     listBottom={() => (stepList ? stepList.screenY + stepHeight() + 3 : undefined)}
                     onListChange={setListOpen}
+                    onChosen={setChosen}
                     onSubmit={value => {
                       // Read `field()` before closing editing so the Match branch hasn't unmounted.
                       const r = field();

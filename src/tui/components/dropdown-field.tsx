@@ -1,5 +1,5 @@
 import { type BoxRenderable, MouseButton, type MouseEvent } from "@opentui/core";
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { matchingSuggestions, type Suggestion } from "../../core/settings/suggestions";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
@@ -9,8 +9,6 @@ import { anchorOf, type TooltipAnchor, TooltipBox } from "./tooltip";
 
 /** An address's scheme (`https://`): the first it loses when cut. */
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
-/** A note shorter than this isn't drawn: a scrap of names says nothing. */
-const MIN_NOTE = 4;
 /** `↑↓ more`, the list's last line when it scrolls. */
 const MORE_WIDTH = 7;
 /** The ▾ badge after the input: a column of space on each side of the arrow. */
@@ -29,23 +27,6 @@ export function cutValue(value: string, width: number): string {
   if (!value.includes("://")) return truncateCells(value, width);
   const shown = value.length > width ? value.replace(SCHEME, "") : value;
   return shown.length > width ? `…${shown.slice(-(width - 1))}` : shown;
-}
-
-/**
- * A value and its note in the list's room: both whole where they fit, a column of two between them. Otherwise an
- * address whole without its scheme keeps that, the note what it leaves. Else the note takes what the value leaves, at
- * least half the room when the value is longer, the value the rest, each cut as it is cut.
- */
-function noteRooms(value: string, note: string | undefined, room: number): { value: number; note: number } {
-  if (!note) return { value: room, note: 0 };
-  if (value.length + 2 + note.length <= room) return { value: value.length, note: note.length };
-  const bare = value.replace(SCHEME, "");
-  if (bare !== value && bare.length + 2 + MIN_NOTE <= room) {
-    const noteRoom = Math.min(note.length, room - bare.length - 2);
-    return { value: room - noteRoom - 2, note: noteRoom };
-  }
-  const noteRoom = Math.min(note.length, Math.max(room - value.length - 2, Math.floor(room / 2)));
-  return noteRoom < MIN_NOTE ? { value: room, note: 0 } : { value: room - noteRoom - 2, note: noteRoom };
 }
 
 /** A line of the open list: a group's header, or a value at its place among the values. */
@@ -80,15 +61,19 @@ export interface DropdownFieldProps {
   listBottom?: () => number | undefined;
   /** The list opened or closed: the footer says what ↑/↓ and Esc do. */
   onListChange?: (open: boolean) => void;
+  /** The value chosen in the open list, or null: the setup's help says what it is. */
+  onChosen?: (chosen: Suggestion | null) => void;
 }
 
 /**
  * A row's value being edited: `[input][ ▾ ]`, the ▾ only when there are values to pick from (what was typed matching
- * one). Both take the edited row's
- * colour, as the Menu's input does: only the arrow stands out, in the accent while the list is open. It opens with the list closed. ↓ or a click on ▾
- * opens it, all of it, under each group's muted header, each value with its note muted after it, and typing narrows it to what holds the typed text. ↑/↓ choose in it, Enter
- * takes the chosen one, or what was typed when none is chosen, and Esc closes the list, then leaves the field as it
- * was. Opening, the list chooses the value the field holds, else its first: typing since chooses none. It has the keys while it is open: what isn't its own (a letter) reaches the input.
+ * one). Both take the edited row's colour, as the Menu's input does: only the arrow stands out, in the accent while the
+ * list is open. It opens with the list closed. ↓ or a click on ▾ opens it, all of it, values only, under each group's
+ * muted header, and typing narrows it to what holds the typed text. What a value is (who uses it) is for the caller to
+ * say, as `onChosen` hands it over. ↑/↓ choose in it, Enter takes the chosen one, or what was typed when none is
+ * chosen, and Esc closes the list, then leaves the field as it was. Opening, the list chooses the value the field
+ * holds, else its first: typing since chooses none. It has the keys while it is open: what isn't its own (a letter)
+ * reaches the input.
  */
 export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const t = useT();
@@ -116,7 +101,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
 
   /** The chosen one, kept inside the list as it narrows. -1: none (typed since it opened), Enter takes what was typed. */
   const index = () => Math.min(chosen(), items().length - 1);
-  /** The list's lines: each group's muted header (this repository's group, Others) before its first value. */
+  /** The list's lines: each group's muted header (`In your group demo`, `Other repositories`) before its first value. */
   const lines = createMemo(() =>
     items().flatMap((item, at): ListLine[] => [
       ...(item.group !== undefined && item.group !== items()[at - 1]?.group ? [{ header: item.group ?? "" }] : []),
@@ -161,8 +146,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const fieldInner = () => Math.max(1, props.width + (props.listOverhang ?? 0) - 4);
   /**
    * The list's content: as wide as the field, wider only as its longest value, header or `↑↓ more` needs, up to its
-   * room. A note never widens it (over the row's label): it takes what its value leaves. Measured on all it offers, so
-   * narrowing it by typing doesn't change it.
+   * room. Measured on all it offers, so narrowing it by typing doesn't change it.
    */
   const inner = createMemo(() => {
     const longest = Math.max(MORE_WIDTH, ...props.suggestions.map(s => Math.max(s.value.length, s.group?.length ?? 0)));
@@ -170,6 +154,8 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   });
 
   createEffect(() => props.onListChange?.(shown()));
+  createEffect(() => props.onChosen?.(shown() ? (items()[index()] ?? null) : null));
+  onCleanup(() => props.onChosen?.(null));
 
   const setOpenList = (next: boolean) => {
     const opening = next && listable();
@@ -307,7 +293,6 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                     );
                   const { item } = line;
                   const position = () => line.at;
-                  const rooms = () => noteRooms(item.value, item.note, inner());
                   return (
                     <box
                       height={1}
@@ -323,18 +308,11 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                         pick(item.value);
                       }}
                     >
-                      {/* Its note muted at the end (the repositories using it), cut only when longer than its room: an
-                          address keeps its end. */}
-                      <box flexDirection="row" width={inner()}>
+                      {/* Cut only when longer than its room: an address keeps its end. */}
+                      <box width={inner()}>
                         <text wrapMode="none" fg={t().foreground}>
-                          {cutValue(item.value, rooms().value)}
+                          {cutValue(item.value, inner())}
                         </text>
-                        <box flexGrow={1} />
-                        <Show when={rooms().note > 0}>
-                          <text wrapMode="none" fg={t().foregroundMuted}>
-                            {truncateCells(item.note ?? "", rooms().note)}
-                          </text>
-                        </Show>
                       </box>
                     </box>
                   );

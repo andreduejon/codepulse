@@ -3,14 +3,19 @@ import type { KnownRepoInfo } from "./config";
 /** A value a field can take, offered in its list: what other repositories use, or what this one is called. */
 export interface Suggestion {
   value: string;
-  /** The list's muted header it is under: this repository's group, `Others`. None: the list has no headers. */
+  /**
+   * The list's muted header it is under, saying what it groups: `In your group demo`, `Other repositories`. None: the
+   * list has no headers.
+   */
   group?: string;
-  /** Muted after it: where it comes from (`shop-web, shop-api`, `name on the remote`). */
-  note?: string;
+  /** Where it comes from, whole, for the help above the list while it is chosen: `Used by shop-api and shop-web.` */
+  about?: string;
 }
 
+/** The header of what this repository's group uses. */
+export const ownGroupHeader = (group: string) => `In your group ${group}`;
 /** The header of what repositories outside this one's group use. */
-export const OTHERS_GROUP = "Others";
+export const OTHERS_GROUP = "Other repositories";
 
 /** A path's last part, either separator: the core has no `path`. */
 const lastPart = (path: string): string =>
@@ -22,21 +27,26 @@ const lastPart = (path: string): string =>
 /** A known repository's name, as the project list shows it: its app name, or its folder's. */
 const repoName = (repo: KnownRepoInfo): string => repo.appName?.trim() || lastPart(repo.path);
 
-/** At most this many names in a value's note: the rest are counted. */
-const NAMES_IN_NOTE = 3;
+/** At most this many names in what a value says of itself: the rest are counted. */
+const NAMES_SHOWN = 5;
 
-/** The repositories using a value, as its note says them: `shop, shop-web and 2 more`. */
+/** Names as a sentence says them: `shop`, `shop and shop-web`, `a, b, c, d, e and 2 more`. */
+export function namesInWords(names: readonly string[], shown = NAMES_SHOWN): string {
+  const more = names.length - shown;
+  const listed = more > 0 ? [...names.slice(0, shown), `${more} more`] : [...names];
+  return listed.length < 2 ? (listed[0] ?? "") : `${listed.slice(0, -1).join(", ")} and ${listed.at(-1)}`;
+}
+
+/** The repositories using a value: `Used by shop and shop-web.` */
 function usedBy(repos: readonly KnownRepoInfo[]): string {
-  const names = [...new Set(repos.map(repoName))].sort((a, b) => a.localeCompare(b));
-  const shown = names.slice(0, NAMES_IN_NOTE).join(", ");
-  const more = names.length - NAMES_IN_NOTE;
-  return more > 0 ? `${shown} and ${more} more` : shown;
+  return `Used by ${namesInWords([...new Set(repos.map(repoName))].sort((a, b) => a.localeCompare(b)))}.`;
 }
 
 /**
  * The values the other repositories have for a setting (one each, or a list's entries), the most used first (then by
- * value), each noting the repositories using it. This one's own isn't counted: its value shows in the field.
- * `group`, this repository's: what its group's repositories use comes first under its name, the rest under `Others`.
+ * value), each saying the repositories using it. This one's own isn't counted: its value shows in the field.
+ * `group`, this repository's: what its group's repositories use comes first under `In your group …`, the rest under
+ * `Other repositories`.
  * All of them in it, none, or no group: no headers, as there is nothing to tell apart.
  */
 export function sharedValueSuggestions(
@@ -57,17 +67,17 @@ export function sharedValueSuggestions(
   const inGroup = (repos: readonly KnownRepoInfo[]) => !!own && repos.some(repo => repo.group?.trim() === own);
   const all = [...members.entries()]
     .sort(([a, left], [b, right]) => right.length - left.length || a.localeCompare(b))
-    .map(([value, repos]) => ({ value, note: usedBy(repos), mine: inGroup(repos) }));
+    .map(([value, repos]) => ({ value, about: usedBy(repos), mine: inGroup(repos) }));
   if (!own || all.every(one => one.mine) || !all.some(one => one.mine))
-    return all.map(({ value, note }) => ({ value, note }));
-  return [...all.filter(one => one.mine), ...all.filter(one => !one.mine)].map(({ value, note, mine }) => ({
+    return all.map(({ value, about }) => ({ value, about }));
+  return [...all.filter(one => one.mine), ...all.filter(one => !one.mine)].map(({ value, about, mine }) => ({
     value,
-    note,
-    group: mine ? own : OTHERS_GROUP,
+    about,
+    group: mine ? ownGroupHeader(own) : OTHERS_GROUP,
   }));
 }
 
-/** The groups the other repositories are in, the fullest first (then by name), each noting its repositories. */
+/** The groups the other repositories are in, the fullest first (then by name), each saying its repositories. */
 export const groupSuggestions = (known: readonly KnownRepoInfo[], repoPath: string): Suggestion[] =>
   sharedValueSuggestions(known, repoPath, repo => repo.group);
 
@@ -110,7 +120,7 @@ export function remoteRepoName(remoteUrl: string): string {
  */
 export function appNameSuggestions(repoPath: string, remoteUrl: string): Suggestion[] {
   const remote = remoteRepoName(remoteUrl);
-  return remote && remote !== lastPart(repoPath) ? [{ value: remote, note: "name on the remote" }] : [];
+  return remote && remote !== lastPart(repoPath) ? [{ value: remote, about: "The name in the remote's address." }] : [];
 }
 
 /**

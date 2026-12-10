@@ -52,9 +52,9 @@
 
 
                    │
-                   │     Copy from
-                   │     Copies another repository's settings, but not its
-                   │     app name, jobs, namespaces, projects or branches.
+                   │     customer-notification-service
+                   │     In group demo. No provider is on.
+                   │
                    │
 
                    │
@@ -136,9 +136,9 @@
 
 
                    │
-                   │     Group
-                   │     Repositories in one group show side by side below
-                   │     the graph. Click one or press shift ←/→ to switch.
+                   │     demo
+                   │     Used by customer-notification-service and shop-web.
+                   │
                    │
 
                    │
@@ -148,7 +148,7 @@
                    │     Path             <demo folder>/home/code/shop
                    │     Group             Enter group…                    ▴
                    │     App name         ┌─────────────────────────────────┐
-                   │                      │ demo  customer-notification-se… │
+                   │                      │ demo                            │
                    │                      └─────────────────────────────────┘
                    │
                    │
