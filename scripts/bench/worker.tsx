@@ -312,7 +312,8 @@ async function dashboard() {
   const column = lines[row]?.indexOf("Dashboard") ?? 0;
   const start = performance.now();
   await setup.mockMouse.click(column + 2, row);
-  await until(setup, screen => /\d+ events/.test(screen), "the Dashboard's events");
+  // While it reads, the count says `0 events`: the events are there once it counts some.
+  await until(setup, screen => /\b[1-9]\d* events/.test(screen), "the Dashboard's events");
   report("Dashboard open until its events show", performance.now() - start, "ms");
   report("Dashboard events", Number(/(\d+) events/.exec(setup.captureCharFrame())?.[1] ?? 0), "count");
   const after = reportMemory("Dashboard open");

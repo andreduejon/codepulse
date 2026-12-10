@@ -32,9 +32,10 @@ interface RepoGitCache {
 const gitCacheByPort = new WeakMap<GitPort, Map<string, RepoGitCache>>();
 
 /**
- * The app's Git with its reads kept (`RepoGitCache`). Only what a whole read gave is kept: a cancelled one (a reload
- * that took over) answers like a repository without it (no origin/HEAD, no walk), so it, an empty walk and an
- * unresolved ref are read again next time.
+ * The app's Git with its reads kept (`RepoGitCache`). Only what a whole read gave is kept. A read that was cancelled (a
+ * reload that took over) or failed (a time-out) answers like a repository without it: the checked-out branch for the
+ * main branch, a walk without branches, no walk or an unresolved ref. So none of those is kept, and the next read asks
+ * Git again: the cost is two Git reads for a repository without origin/HEAD, as before the cache.
  */
 export async function cachedDashboardGit(app: string, git: GitPort): Promise<DashboardGit> {
   const fingerprint = await git.repoFingerprint?.(app).catch(() => null);
@@ -55,14 +56,14 @@ export async function cachedDashboardGit(app: string, git: GitPort): Promise<Das
     getMainBranch: async (repo, signal) => {
       if (repo === app && active.mainBranch) return active.mainBranch;
       const result = await git.getMainBranch(repo, signal);
-      if (keeps(repo, signal)) active.mainBranch = result;
+      if (result.ref !== "HEAD" && keeps(repo, signal)) active.mainBranch = result;
       return result;
     },
     getMainBranchCommits: (repo, branch, since, signal) => git.getMainBranchCommits(repo, branch, since, signal),
     getBranchWalk: async (repo, signal) => {
       if (repo === app && active.branchWalk) return active.branchWalk;
       const walk = await git.getBranchWalk(repo, signal);
-      if (walk && keeps(repo, signal)) active.branchWalk = walk;
+      if (walk && walk.tips.length > 0 && keeps(repo, signal)) active.branchWalk = walk;
       return walk;
     },
     resolveCommit: async (repo, ref, signal) => {

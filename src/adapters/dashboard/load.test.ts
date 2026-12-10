@@ -282,7 +282,10 @@ function countingGit() {
   const now = {
     fingerprint: "one",
     mainBranch: { ref: "origin/main", name: "main" } as MainBranch,
-    walk: { firstParent: new Map(), tips: [] } as BranchWalk | null,
+    walk: {
+      firstParent: new Map(),
+      tips: [{ sha: "a".repeat(40), name: "main", refname: "refs/heads/main" }],
+    } as BranchWalk | null,
     sha: "a".repeat(40),
   };
   const git = {
@@ -338,11 +341,28 @@ test("a cancelled read, no walk and an unresolved ref are not kept: the next rea
   await read.getBranchWalk("/repo");
   await read.resolveCommit("/repo", "v1");
   now.mainBranch = { ref: "origin/main", name: "main" };
-  now.walk = { firstParent: new Map(), tips: [] };
+  now.walk = { firstParent: new Map(), tips: [{ sha: "a".repeat(40), name: "main", refname: "refs/heads/main" }] };
   now.sha = "b".repeat(40);
   read = await cachedDashboardGit("/repo", git);
   expect(await read.getMainBranch("/repo")).toEqual({ ref: "origin/main", name: "main" });
   expect(await read.getBranchWalk("/repo")).toEqual(now.walk);
   expect(await read.resolveCommit("/repo", "v1")).toBe("b".repeat(40));
   expect(calls).toMatchObject({ mainBranch: 2, walk: 2, resolve: 2 });
+});
+
+test("a failed read is not kept either: the checked-out branch as main branch, a walk without branches", async () => {
+  const { git, calls, now } = countingGit();
+  // A time-out of `rev-parse origin/HEAD` answers as a repository without it, and of `for-each-ref` as one without
+  // branches: not cancelled, so only their answer tells them.
+  now.mainBranch = { ref: "HEAD", name: "feature" };
+  now.walk = { firstParent: new Map(), tips: [] };
+  let read = await cachedDashboardGit("/repo", git);
+  await read.getMainBranch("/repo");
+  await read.getBranchWalk("/repo");
+  now.mainBranch = { ref: "origin/main", name: "main" };
+  now.walk = { firstParent: new Map(), tips: [{ sha: "a".repeat(40), name: "main", refname: "refs/heads/main" }] };
+  read = await cachedDashboardGit("/repo", git);
+  expect(await read.getMainBranch("/repo")).toEqual({ ref: "origin/main", name: "main" });
+  expect(await read.getBranchWalk("/repo")).toEqual(now.walk);
+  expect(calls).toMatchObject({ mainBranch: 2, walk: 2 });
 });

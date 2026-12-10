@@ -813,9 +813,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
       this.registry.reportError(this.root, error);
       return 0;
     }
-    if (written > 0) {
-      this.registry.notifyWrite(repoPath);
-    }
+    if (written > 0) this.registry.notifyWrite(repoPath);
     return written;
   }
 

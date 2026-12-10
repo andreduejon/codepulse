@@ -16,6 +16,12 @@ const ENV = {
   GIT_COMMITTER_EMAIL: "dev@example.invalid",
 };
 
+/** Reftable came with Git 2.45: before it, the reftable test is skipped, and says so, rather than passing unchecked. */
+const [major = 0, minor = 0] = (/(\d+)\.(\d+)/.exec(Bun.spawnSync(["git", "--version"]).stdout.toString()) ?? [])
+  .slice(1)
+  .map(Number);
+const HAS_REFTABLE = major > 2 || (major === 2 && minor >= 45);
+
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map(root => removeFolder(root)));
@@ -52,12 +58,11 @@ test(
   GIT_TIMEOUT,
 );
 
-test(
+test.skipIf(!HAS_REFTABLE)(
   "a reftable repository's stash is listed too: its refs are not files under .git",
   async () => {
     const repo = await repository("reftable");
-    // Git before 2.45 has no reftable: nothing to check.
-    if (!repo) return;
+    if (!repo) throw new Error("git init --ref-format=reftable failed");
     expect(await git(repo, "stash", "-q")).toBe(0);
     expect(await getStashList(repo)).toHaveLength(1);
   },
