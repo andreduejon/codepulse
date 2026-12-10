@@ -126,6 +126,8 @@ draws, so they stay with the front end. What they show comes from core: a run's 
 Each tree has one (under `tui/providers/`): the run tree's, `github-actions/pulls-model.ts`,
 `openshift/resources-model.ts` and `events-tree.ts`, `snyk/vulnerabilities-model.ts` and `deps-tree.ts`,
 `sonar/issues-model.ts` and `quality-gate-model.ts`, and the cache screen has `tui/components/cache-screen-model.ts`.
+The Menu builds its tabs' rows the same way (`tui/hooks/menu-repository-items.ts`, `menu-branch-items.ts`,
+`menu-provider-items.ts`), and how wide the graph and its columns may be is `tui/graph/column-budget.ts`.
 
 ## Providers
 

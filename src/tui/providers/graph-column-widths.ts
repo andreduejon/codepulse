@@ -1,19 +1,10 @@
 import type { GraphBadge, GraphStatusCounts } from "../../core/provider-model";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH } from "../constants";
+import type { GraphColumnWidths } from "../graph/column-budget";
 import { statusCountChipsWidth } from "./status-counts";
 
 /** Right padding inside the first (Author-position) column, before the second column. */
 export const FIRST_COLUMN_PADDING = 2;
-
-export interface GraphColumnWidths {
-  /** Author position: Git author, CI status chips, OpenShift Live, Snyk severity (includes its right padding). */
-  first: number;
-  /** Date position: Git date, CI last run, OpenShift Cache, Snyk last scan. */
-  second: number;
-}
-
-/** Git's Author and Date columns. */
-export const GIT_WIDTHS: GraphColumnWidths = { first: AUTHOR_COL_WIDTH, second: DATE_COL_WIDTH };
 
 /**
  * A provider's column widths, computed once per badge map (a refresh brings a new one): header, rows and the

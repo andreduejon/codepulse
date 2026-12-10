@@ -7,9 +7,9 @@ import { buildDashboardItems } from "../src/tui/hooks/menu-dashboard-items";
 import {
   isOptionalRepoMetadataValid,
   optionalRepoMetadataValue,
-  preferenceItem,
   relativeAgeLabel,
-} from "../src/tui/hooks/use-menu-items";
+} from "../src/tui/hooks/menu-repository-items";
+import { preferenceItem } from "../src/tui/hooks/use-menu-items";
 import { buildGitHubProviderItems } from "../src/tui/providers/github-actions/menu-items";
 import { buildJenkinsProviderItems } from "../src/tui/providers/jenkins/menu-items";
 import { buildOpenShiftProviderItems } from "../src/tui/providers/openshift/menu-items";

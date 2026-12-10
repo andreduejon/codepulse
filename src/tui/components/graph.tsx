@@ -11,18 +11,16 @@ import { useRenderer, useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Show, untrack } from "solid-js";
 import { commitRowHasConnections, computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
 import type { Commit, GraphRow } from "../../core/git/types";
-import type { GraphBadge } from "../../core/provider-model";
 import {
   AUTHOR_COL_WIDTH,
-  COMPACT_THRESHOLD_WIDTH,
   DATE_COL_WIDTH,
-  DETAIL_PANEL_WIDTH_FRACTION,
   HASH_COL_WIDTH,
   hasGraphColumns,
   UNCOMMITTED_PLACEHOLDER,
 } from "../constants";
 import { useAppState } from "../context/state";
 import { layoutBadges, rowBadges } from "../graph/badge-layout";
+import { budgetedColumnWidths, type GraphColumnWidths, graphDimensions, refsRoom } from "../graph/column-budget";
 import { dimGraphChars } from "../graph/dim";
 import { type GraphLinePart, withMergePreview } from "../graph/merge-preview";
 import {
@@ -35,9 +33,8 @@ import {
 import { edgeMarks, sliceGraphToViewport } from "../graph/viewport";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
-import { GIT_WIDTHS, type GraphColumnWidths } from "../providers/graph-column-widths";
 import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
-import type { ColumnOpens, ProviderGraphColumns, RefOpens } from "../providers/module";
+import type { ColumnOpens, RefOpens } from "../providers/module";
 import { formatDateTime, formatRelativeDate } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
@@ -46,66 +43,16 @@ import { graphCharsToContent } from "./graph-text";
 import { useHoverTip } from "./hover-tip";
 import { ScrollingLabel } from "./scrolling-label";
 
-/** Shared graph dimension computations used by ColumnHeader and GraphLine. */
+/** The graph's own width, as the header and the rows share it: its lanes, the cursor's merge preview's one more. */
 function useGraphDimensions(maxGraphColumns: () => number, laneLimit: () => number) {
-  const effectiveGraphColumns = () => Math.min(maxGraphColumns(), laneLimit());
-  const viewportActive = () => maxGraphColumns() > laneLimit();
-  // While scrolling sideways, a 2-character mark column on each side (see `edgeMarks`).
-  const graphWidth = () => Math.max(effectiveGraphColumns() * 2 + 1 + (viewportActive() ? 4 : 0), 6);
-  return { effectiveGraphColumns, viewportActive, graphWidth };
+  const dimensions = () => graphDimensions(maxGraphColumns(), laneLimit());
+  return {
+    viewportActive: () => dimensions().viewportActive,
+    graphWidth: () => dimensions().graphWidth,
+  };
 }
 
 const NO_COLUMN_OPENS: ColumnOpens = [undefined, undefined];
-/** Below 90 columns: no column after the Description. */
-const NO_COLUMNS: GraphColumnWidths = { first: 0, second: 0 };
-/** The subject keeps at least this many columns before provider columns or ref badges take more. */
-const MIN_SUBJECT_WIDTH = 20;
-/** Provider columns also leave room for one shortened ref badge and a `+N` badge (8 + 3 and `+N` + 3). */
-const MIN_REFS_WIDTH = 16;
-const NO_BADGES = new Map<string, GraphBadge>();
-/** What the subject keeps of a row's Description column from its ref badges: half of it, and at least 20 columns. */
-const subjectKeeps = (description: number) => Math.max(MIN_SUBJECT_WIDTH, Math.ceil(description / 2));
-
-/** Columns the graph panel gets: the terminal minus the sidebar (wide layout) and the panel's own padding. */
-function graphPanelWidth(terminalWidth: number): number {
-  // Detail panel box width = 25% of W (minWidth=60). Its paddingX=2 is internal, so it does NOT reduce the left
-  // panel's allocated width. 4 = left panel paddingX=2 each side.
-  const detailPanelWidth =
-    terminalWidth >= COMPACT_THRESHOLD_WIDTH
-      ? Math.max(Math.floor(terminalWidth * DETAIL_PANEL_WIDTH_FRACTION), 60)
-      : 0;
-  return terminalWidth - detailPanelWidth - 4;
-}
-
-/** Room for a row's refs, subject and the two right columns: after the graph, hash and description padding. */
-const rowTextRoom = (terminalWidth: number, graphWidth: number) =>
-  graphPanelWidth(terminalWidth) - graphWidth - HASH_COL_WIDTH - 3;
-
-/**
- * Provider columns grow to fit their chips (their `widths`), but only into room beyond the subject's minimum;
- * past that they keep their base widths (chips then clip) rather than squeezing the subject out.
- */
-function budgetedColumnWidths(
-  columns: ProviderGraphColumns | null,
-  badges: ReadonlyMap<string, GraphBadge>,
-  terminalWidth: number,
-  graphWidth: number,
-  noColumns: boolean,
-): GraphColumnWidths {
-  if (noColumns) return NO_COLUMNS;
-  if (!columns) return GIT_WIDTHS;
-  const wanted = columns.widths(badges);
-  const base = columns.widths(NO_BADGES);
-  const room = Math.max(
-    base.first + base.second,
-    rowTextRoom(terminalWidth, graphWidth) - MIN_SUBJECT_WIDTH - MIN_REFS_WIDTH,
-  );
-  let excess = wanted.first + wanted.second - room;
-  if (excess <= 0) return wanted;
-  const first = Math.max(base.first, wanted.first - excess);
-  excess -= wanted.first - first;
-  return { first, second: Math.max(base.second, wanted.second - excess) };
-}
 
 /**
  * The graph's column headers. A left click on them focuses the graph, as a click on a row does (and as a click on the
@@ -400,11 +347,10 @@ function GraphLine(
   const secondaryColumnColor = () =>
     isDimmed() ? t().foregroundMuted : props.active ? t().accent : t().foregroundMuted;
 
-  // The badges keep the subject at least half of the Description column (MIN_SUBJECT_WIDTH at least).
-  const refLayout = createMemo(() => {
-    const description = rowTextRoom(props.terminalWidth(), graphWidth()) - columnWidths().first - columnWidths().second;
-    return layoutBadges(visibleRefs(), description - subjectKeeps(description));
-  });
+  // The badges keep the subject at least half of the Description column (20 columns at least).
+  const refLayout = createMemo(() =>
+    layoutBadges(visibleRefs(), refsRoom(props.terminalWidth(), graphWidth(), columnWidths())),
+  );
 
   const subjectText = () => (isUncommitted() ? "Staged and unstaged changes in working tree" : commit().subject);
   /** A cut subject, an author or a date under the mouse: the app's one tooltip shows it whole. */

@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
-import { DEFAULT_TOOLTIP_DELAY_MS, REPO_METADATA_MAX_LENGTH } from "../../core/settings/config";
+import { DEFAULT_TOOLTIP_DELAY_MS } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
 import type { TokenSettings } from "../../core/token";
 import type { RepoSettings } from "../app/repo-settings";
@@ -12,8 +12,6 @@ import { useProviderModules } from "../context/provider-modules";
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import type { TokenChecks } from "../providers/shared/menu-rows";
-import { providerExplanation, SETTING_EXPLANATIONS } from "../setting-explanations";
-import { listLabels } from "../settings/list-labels";
 import {
   livePreferenceStore,
   type PreferenceChoices,
@@ -23,24 +21,12 @@ import {
   setCycled,
   showStored,
 } from "../settings/repository-preferences";
+import { branchColors, branchItems, branchTrackWidths } from "./menu-branch-items";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
+import { explainedItems } from "./menu-provider-items";
+import { relativeAgeLabel, repositoryItems } from "./menu-repository-items";
 import { useMenuRequirements } from "./use-menu-requirements";
-
-/**
- * `just now`, `5m ago`, `3h ago`, `4d ago`: as the graph says a commit's age, whole minutes, hours and days. A time the
- * clock puts ahead of now (a clock that is off) is `just now` too.
- */
-export const relativeAgeLabel = (time: Date): string => {
-  const mins = Math.floor((Date.now() - time.getTime()) / 60_000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
-};
-
-export const isOptionalRepoMetadataValid = (value: string): boolean => value.trim().length <= REPO_METADATA_MAX_LENGTH;
-export const optionalRepoMetadataValue = (value: string): string | undefined => value.trim() || undefined;
 
 export interface MenuItemsOptions {
   /** Currently active tab. */
@@ -255,160 +241,45 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const repoItems = createMemo<SettingItem[]>(() => {
     // Start in offers the views turned on: read again when a provider is turned on or off.
     state.providers.getVersion();
-    const metadataRow = (key: "group" | "appName", label: string, placeholder: string): SettingItem => ({
-      kind: "editable",
-      label,
-      explanation: SETTING_EXPLANATIONS[key],
-      placeholder,
-      get: () => repoDisplayConfig()[key] ?? "",
-      // Empty clears it: saved as removed, not left as it was.
-      set: v => persistFullConfig({ [key]: optionalRepoMetadataValue(v) ?? "" }),
-      isDraftValid: isOptionalRepoMetadataValid,
-      showValidity: false,
-      staySelectedOnSave: true,
-    });
-    const optionalActions: SettingItem[] = (
-      [
-        ["Fast-forward", "ctrl+f", opts.onPull],
-        ["Switch repository", undefined, opts.onSwitchRepo],
-        ["Inspect cache", undefined, opts.onOpenCache],
-        ["Guided setup", undefined, opts.onGuidedSetup],
-      ] as const
-    ).flatMap(([label, hotkey, fn]) =>
-      fn ? [{ kind: "action" as const, label, ...(hotkey ? { hotkey } : {}), run: () => fn() }] : [],
-    );
-
-    const items: SettingItem[] = [
-      { kind: "header", label: "Origin" },
-      {
-        kind: "copyable",
-        label: "URL",
-        get: () => state.remoteUrl() || "(none)",
-        explanation: SETTING_EXPLANATIONS.origin,
-      },
-      { kind: "header", label: "Path" },
-      {
-        kind: "copyable",
-        label: "Directory",
-        get: () => state.repoPath() || "(unknown)",
-        explanation: SETTING_EXPLANATIONS.path,
-      },
-      { kind: "header", label: "Labels" },
-      metadataRow("group", "Group", "Enter group…"),
-      metadataRow("appName", "App name", "Enter name…"),
-      // ── Actions (always shown) ────────────────────────────────────
-      { kind: "header", label: "Actions" },
-      { kind: "action", label: "Fetch remote", hotkey: "f", get: lastFetchLabel, run: () => opts.onFetch() },
-      ...optionalActions,
-      { kind: "header", label: "Preferences" },
-      ...REPOSITORY_PREFERENCES.map(def =>
+    return repositoryItems({
+      remoteUrl: state.remoteUrl,
+      repoPath: state.repoPath,
+      label: key => repoDisplayConfig()[key] ?? "",
+      setLabel: (key, value) => persistFullConfig({ [key]: value ?? "" }),
+      lastFetch: lastFetchLabel,
+      fetch: opts.onFetch,
+      fastForward: opts.onPull,
+      switchRepository: opts.onSwitchRepo,
+      inspectCache: opts.onOpenCache,
+      guidedSetup: opts.onGuidedSetup,
+      preferences: REPOSITORY_PREFERENCES.map(def =>
         preferenceItem(def, preferenceStore, preferenceChoices(), persistFullConfig),
       ),
-    ];
-    if (opts.configInfo) {
-      const path = opts.configInfo.globalPath;
-      items.push(
-        { kind: "header", label: "Configuration" },
-        { kind: "copyable", label: "Config file", get: () => path },
-      );
-    }
-    return items;
+      configPath: opts.configInfo?.globalPath,
+    });
   });
 
   // ── Branch tab items ──────────────────────────────────────────────
-  const localBranches = createMemo(() => state.branches().filter(b => !b.isRemote));
-  const remoteBranches = createMemo(() => state.branches().filter(b => b.isRemote));
-  const makeBranchItem = (b: { name: string; upstream?: string; ahead?: number; behind?: number }): SettingItem => ({
-    kind: "branch",
-    ...b,
-    run: () => {
-      opts.onViewBranch(b.name);
-      opts.onClose();
-    },
-  });
-  /** Pre-built map from branch name → graph color index (O(1) lookup). */
-  const branchColorMap = createMemo(() => {
-    const map = new Map<string, number>();
-    for (const r of state.graphRows()) if (r.branchName && !map.has(r.branchName)) map.set(r.branchName, r.nodeColor);
-    return map;
-  });
-  /** Look up the graph color index for a branch name (falls back to 0). */
-  const branchColorIndex = (name: string) => branchColorMap().get(name) ?? 0;
-
-  const branchItems = createMemo<SettingItem[]>(() => {
-    const locals = localBranches();
-    const remotes = remoteBranches();
+  const branchColorMap = createMemo(() => branchColors(state.graphRows()));
+  const branchItemList = createMemo<SettingItem[]>(() => {
     const currentBranch = state.currentBranch();
-    // Without an explicit view, the log follows Show all branches: off means the current branch only.
-    const shown = state.viewingBranch() ?? (state.showAllBranches() ? null : currentBranch || null);
-    const result: SettingItem[] = [
-      // ── Checked-out branch (always shown) ──────────────────────────
-      { kind: "header", label: "Checked out" },
-      {
-        kind: "badge",
-        name: currentBranch || "(unknown)",
-        colorIndex: currentBranch ? branchColorIndex(currentBranch) : 0,
-        dimmed: !currentBranch,
+    return branchItems({
+      branches: state.branches(),
+      currentBranch,
+      // Without an explicit view, the log follows Show all branches: off means the current branch only.
+      shown: state.viewingBranch() ?? (state.showAllBranches() ? null : currentBranch || null),
+      viewing: !!state.viewingBranch(),
+      colorIndex: name => branchColorMap().get(name) ?? 0,
+      collapsed: { local: localCollapsed, remote: remoteCollapsed },
+      toggle: { local: () => setLocalCollapsed(v => !v), remote: () => setRemoteCollapsed(v => !v) },
+      view: branch => {
+        opts.onViewBranch(branch);
+        opts.onClose();
       },
-      // ── Showing filter (always shown) ──────────────────────────────
-      { kind: "header", label: "Showing" },
-      shown
-        ? { kind: "badge", name: shown, colorIndex: branchColorIndex(shown) }
-        : { kind: "badge", name: "(all branches)", colorIndex: 0, dimmed: true },
-      { kind: "header", label: "Actions" },
-      {
-        kind: "action",
-        label: "Clear filter",
-        disabled: () => !state.viewingBranch(),
-        run: () => {
-          opts.onViewBranch(null);
-          opts.onClose();
-        },
-      },
-      {
-        kind: "section",
-        label: "Local",
-        count: locals.length,
-        collapsed: localCollapsed,
-        toggle: () => setLocalCollapsed(v => !v),
-      },
-    ];
-    if (!localCollapsed()) {
-      if (locals.length === 0) result.push({ kind: "info", label: "", get: () => "(no local branches)" });
-      else {
-        const sorted = [...locals].sort((a, b) => (a.isCurrent ? -1 : b.isCurrent ? 1 : a.name.localeCompare(b.name)));
-        for (const b of sorted) result.push(makeBranchItem(b));
-      }
-    }
-    // ── Remote section (collapsible) ──────────────────────────────
-    if (remotes.length > 0) {
-      // ── Local section (collapsible) ───────────────────────────────
-      result.push({
-        kind: "section",
-        label: "Remote",
-        count: remotes.length,
-        collapsed: remoteCollapsed,
-        toggle: () => setRemoteCollapsed(v => !v),
-      });
-      if (!remoteCollapsed()) {
-        for (const b of [...remotes].sort((a, b) => a.name.localeCompare(b.name)))
-          result.push(makeBranchItem({ name: b.name }));
-      }
-    }
-    return result;
+    });
   });
-
   /** Max column widths for ahead/behind counts across all visible branch items. */
-  const branchTrackWidths = createMemo(() => {
-    let addColWidth = 0;
-    let delColWidth = 0;
-    for (const item of branchItems()) {
-      if (item.kind !== "branch" || item.upstream == null) continue;
-      addColWidth = Math.max(addColWidth, `↑${item.ahead ?? 0}`.length);
-      delColWidth = Math.max(delColWidth, `↓${item.behind ?? 0}`.length);
-    }
-    return { addColWidth, delColWidth };
-  });
+  const trackWidths = createMemo(() => branchTrackWidths(branchItemList()));
 
   // ── Provider tab items ────────────────────────────────────────────
   const providerItems = createMemo<SettingItem[]>(() => {
@@ -435,21 +306,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
           state,
         });
         // Its rows explained as its guided setup step explains them: the same text under the mouse.
-        const setup = module.setup;
-        const explanations: Readonly<Record<string, string>> = setup
-          ? { Enabled: providerExplanation(def.displayName, setup.shows), ...setup.explanations }
-          : {};
-        /** The labels standing for each entry of a list (`Job #`): they explain `Job #1`, `Job #2`… */
-        const entries = new Set(setup?.sections.flatMap(s => (s.list ? [listLabels(s.list.noun).entry] : [])));
-        return own.map(item => {
-          if (!("label" in item) || item.kind === "header" || "explanation" in item) return item;
-          const key = Object.keys(explanations).find(l =>
-            entries.has(l) ? item.label.startsWith(l) : item.label === l,
-          );
-          return key && item.kind !== "section" && item.kind !== "requirement"
-            ? { ...item, explanation: explanations[key] }
-            : item;
-        });
+        return explainedItems(own, module.setup, def.displayName);
       }),
     ];
   });
@@ -467,7 +324,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const activeItems = createMemo<SettingItem[]>(() => {
     const tab = opts.activeTab();
     if (tab === "repository") return repoItems();
-    if (tab === "branch") return branchItems();
+    if (tab === "branch") return branchItemList();
     return [...providerItems(), ...requirementItems()];
   });
 
@@ -586,7 +443,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   return {
     activeItems,
     selectedItemIndex,
-    branchTrackWidths,
+    branchTrackWidths: trackWidths,
     bannerOverflow,
     moveCursor,
     selectItem,

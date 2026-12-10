@@ -3,7 +3,7 @@ import { aggregateRunsToGraphBadge } from "../../core/github/commit-data";
 import type { GitHubWorkflowRun } from "../../core/github/types";
 import type { GraphBadge } from "../../core/provider-model";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH } from "../constants";
-import { GIT_WIDTHS } from "./graph-column-widths";
+import { GIT_WIDTHS } from "../graph/column-budget";
 import { OPENSHIFT_GRAPH_COLUMNS } from "./openshift/graph-columns";
 import { CI_GRAPH_COLUMNS } from "./shared/ci-columns";
 import { chipsWidth, statusCountChipsWidth } from "./status-counts";
