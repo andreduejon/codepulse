@@ -138,6 +138,8 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const layout = createMemo(() => {
     const members = projectBadges();
     const manual = projectWindow();
+    // The Dashboard reads no commit: its count is its events', and it has no branch badges.
+    const count = dashboardShown() ? eventCountText() : countText();
     return commandBarLayout({
       width: contentWidth(),
       dashboard: dashboardShown(),
@@ -145,8 +147,8 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       sources: eventSources().map(providerDisplayName),
       searchQuery: state.searchQuery(),
       pathFilter: state.pathFilter(),
-      count: dashboardShown() ? eventCountText() : countText(),
-      commitCount: countText(),
+      count,
+      commitCount: dashboardShown() ? "" : count,
       filter: props.dashboard?.filter() ?? "",
       checkedOutBranch: checkedOutBranch(),
       viewingBranch: viewingBranch(),

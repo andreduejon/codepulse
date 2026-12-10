@@ -72,12 +72,13 @@ test("samePath compares folders as the runtime's resolve does", () => {
   for (const a of windowsPaths)
     for (const b of windowsPaths) expect(samePath(a, b, true), `${a} ${b}`).toBe(key(a) === key(b));
   expect(samePath("\\\\server\\share\\shop", "//server/share/shop", true)).toBe(true);
+  expect(samePath("//server//share/repo", "//server/share/repo", true)).toBe(true);
+  expect(samePath("//server/share/repo", "//server/other/repo", true)).toBe(false);
 });
 
-test("lastName is a path's last name, either slash ending one", () => {
-  expect(lastName("/code/shop")).toBe("shop");
-  expect(lastName("/code/shop/")).toBe("shop");
-  expect(lastName("C:\\code\\shop")).toBe("shop");
-  expect(lastName("shop")).toBe("shop");
-  expect(lastName("/")).toBe("/");
+test("lastName is a path's last name as the runtime's basename reads it", () => {
+  for (const path of ["/code/shop", "/code/shop/", "/work/team\\repo", "shop", "C:\\code\\shop", "C:/code/shop/"]) {
+    expect(lastName(path, false), path).toBe(posix.basename(path));
+    expect(lastName(path, true), path).toBe(win32.basename(path));
+  }
 });

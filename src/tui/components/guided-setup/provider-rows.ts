@@ -40,7 +40,10 @@ export const entryNoun = (section: SetupSection) => {
   return noun ? noun.charAt(0).toUpperCase() + noun.slice(1) : section.header;
 };
 
-/** A provider's values as Save compares them, by label, and each list's entries, by what an entry is (`Job`). */
+/**
+ * A provider's values as Save compares them, by label (empty when not set), and each list's entries, by what an entry is
+ * (`Job`).
+ */
 export function providerValues(provider: SetupProvider, settings: SettingsSection) {
   // Built on: a provider off has only its switch in the Menu.
   const items = provider.rows({ ...settings, enabled: true }, () => {});
@@ -58,7 +61,7 @@ export function providerValues(provider: SetupProvider, settings: SettingsSectio
         for (const item of matching) {
           if (adds(item)) continue;
           if (item.kind === "toggle") values.set(item.label, onOff(item.get()));
-          else if ("get" in item && item.get) values.set(item.label, item.get() || "none");
+          else if ("get" in item && item.get) values.set(item.label, item.get());
         }
     }
   return { values, lists };

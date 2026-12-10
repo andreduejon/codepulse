@@ -116,7 +116,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
    * Each tool a provider on needs, by its id, as looked up (on PATH, a wrapper committed): one two providers need looked
    * up once. Nothing runs: a broken install shows here as found, and in Menu → Providers as it is.
    */
-  const tools = createToolChecks(need => need.locate?.(), { found: false, version: null });
+  const tools = createToolChecks(need => need.locate?.(), { failed: { found: false, version: null }, join: true });
   const located = tools.checks;
   /** Looks a tool up, unless it was (`again`: once more, as its provider's step opens, after an install). */
   const locate = (need: Requirement, again = false) => (again ? tools.run(need) : tools.once(need));

@@ -46,9 +46,19 @@ export function posixDirname(path: string): string {
   return path.slice(0, slash);
 }
 
-/** A path's last name (`shop` of `/code/shop/` or `C:\code\shop`): either slash ends a name, as Windows reads it. */
-export function lastName(path: string): string {
-  return path.split(/[\\/]+/).findLast(Boolean) ?? path;
+/**
+ * A path's last name, trailing slashes aside, as the platform reads it: `shop` of `/code/shop/`, and on Windows of
+ * `C:\code\shop` too. On POSIX a backslash is part of a name (`team\repo` of `/work/team\repo`).
+ */
+export function lastName(path: string, windows: boolean): string {
+  return path.split(windows ? /[\\/]+/ : /\/+/).findLast(Boolean) ?? path;
+}
+
+/** A Windows root as one key: either slash, repeated ones as one (`\\server\\share\\` and `//server//share/` alike). */
+function windowsRootKey(root: string): string {
+  const unc = /^[\\/]{2}[^\\/]/.test(root);
+  const key = root.replace(/[\\/]+/g, "/").replace(/\/$/, "");
+  return unc ? `/${key}` : key;
 }
 
 /** An absolute path as one folder's key: `.`, `..`, repeated and trailing slashes aside, on Windows either slash and any case. */
@@ -57,7 +67,7 @@ function folderKey(path: string, windows: boolean): string {
   if (!windows) return trim(posixNormalize(path));
   const root = windowsRoot(path);
   const rest = posixNormalize(`/${path.slice(root.length).replace(/\\/g, "/")}`);
-  return (root.replace(/\\/g, "/").replace(/\/$/, "") + trim(rest)).toLowerCase();
+  return (windowsRootKey(root) + trim(rest)).toLowerCase();
 }
 
 /**

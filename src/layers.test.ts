@@ -68,7 +68,7 @@ function moduleFile(from: string, specifier: string): string | null {
   return candidates.find(path => /\.tsx?$/.test(path) && existsSync(path)) ?? null;
 }
 
-/** What a module imports that runs: `import type` and imports of types only left out. */
+/** What a module imports that runs, `import("…")` included: `import type` and imports of types only left out. */
 function runtimeImports(file: string): string[] {
   const text = readFileSync(file, "utf-8");
   const imports: string[] = [];
@@ -85,8 +85,8 @@ function runtimeImports(file: string): string[] {
     const target = typesOnly ? null : moduleFile(file, specifier);
     if (target) imports.push(target);
   }
-  for (const [, specifier] of text.matchAll(/^import\s+"(\.[^"]+)"/gm)) {
-    const target = moduleFile(file, specifier);
+  for (const [, bare, dynamic] of text.matchAll(/^import\s+"(\.[^"]+)"|\bimport\(\s*"(\.[^"]+)"\s*\)/gm)) {
+    const target = moduleFile(file, bare ?? dynamic ?? "");
     if (target) imports.push(target);
   }
   return imports;
@@ -122,7 +122,8 @@ test("no module imports itself again through others", () => {
         component.push(relative(src, top));
       }
     } while (top && top !== file);
-    if (component.length > 1) cycles.push(component.sort().join(", "));
+    // A module that imports itself is a cycle of one.
+    if (component.length > 1 || graph.get(file)?.includes(file)) cycles.push(component.sort().join(", "));
   };
   for (const file of files) if (!order.has(file)) visit(file);
   expect(graph.size).toBeGreaterThan(100);

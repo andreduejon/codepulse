@@ -218,6 +218,8 @@ export function createSonarService(ports: SonarServicePorts) {
    * a cancel drops it all.
    */
   interface ProjectRead {
+    /** Its name, when Sonar said it in this read. */
+    name?: string;
     branches: BranchRead[];
     /** Its queue as Sonar says it now; null when the queue couldn't be read (the one held stays). */
     queue: SonarQueuedScan[] | null;
@@ -304,15 +306,15 @@ export function createSonarService(ports: SonarServicePorts) {
     gateLimit: Limit,
     signal?: AbortSignal,
   ): Promise<ProjectRead> {
-    if (!store.projectNames.has(project.key)) {
-      // Refused credentials are the fetch's failure; any other leaves the key as its name, asked again next time.
-      const name = await ports.api.projectName(server, token, project.key, signal).catch(error => {
-        if (failureOf(error) === "auth" || signal?.aborted) throw error;
-        return null;
-      });
-      if (name) store.projectNames.set(project.key, name);
-    }
-    const name = store.projectNames.get(project.key) ?? project.key;
+    // Refused credentials are the fetch's failure; any other leaves the key as its name, asked again next time. Kept
+    // with the rest of what the project gave, once the fetch is still current.
+    const asked = store.projectNames.has(project.key)
+      ? null
+      : await ports.api.projectName(server, token, project.key, signal).catch(error => {
+          if (failureOf(error) === "auth" || signal?.aborted) throw error;
+          return null;
+        });
+    const name = asked ?? store.projectNames.get(project.key) ?? project.key;
     const [branches, tasks] = await Promise.all([
       ports.api.branches(server, token, project.key, signal),
       // The queue is extra: a project whose queue the token may not see still has its analyses.
@@ -323,6 +325,7 @@ export function createSonarService(ports: SonarServicePorts) {
     ]);
     const shown = graphBranches(app.graphRows());
     const read: ProjectRead = {
+      ...(asked ? { name: asked } : {}),
       branches: [],
       queue: null,
       listed: branches.map(branch => ({ id: `${project.key}\0${branch.name}`, date: branch.analysisDate })),

@@ -34,41 +34,43 @@ export function setupChanges(
   before: SetupSnapshot,
   after: SetupSnapshot,
 ): Change[] {
+  /** A value as it reads, compared as it is: one typed as `none` differs from none. */
+  const typed = (section: string, label: string, was: string, now: string, note?: string): Change & Differs => ({
+    section,
+    ...(note ? { note } : {}),
+    label,
+    before: was || "none",
+    after: now || "none",
+    differs: was !== now,
+  });
+  /** A value as it reads: what differs is what it shows. */
+  const shown = (change: Change): Change & Differs => ({ ...change, differs: change.before !== change.after });
   const prefChange =
     (section: string) =>
-    (def: (typeof REPOSITORY_PREFERENCES)[number]): Change => ({
-      section,
-      label: def.label,
-      before: showPreference(def, before.preferences, before.choices),
-      after: showPreference(def, after.preferences, after.choices),
-    });
+    (def: (typeof REPOSITORY_PREFERENCES)[number]): Change & Differs =>
+      shown({
+        section,
+        label: def.label,
+        before: showPreference(def, before.preferences, before.choices),
+        after: showPreference(def, after.preferences, after.choices),
+      });
   const isTheme = (def: (typeof REPOSITORY_PREFERENCES)[number]) => def.kind === "theme";
-  const all: Change[] = [
-    {
-      section: FIXED_STEPS.general.label,
-      label: "Group",
-      before: before.group.trim() || "none",
-      after: after.group.trim() || "none",
-    },
-    {
-      section: FIXED_STEPS.general.label,
-      label: "App name",
-      before: before.appName.trim() || "none",
-      after: after.appName.trim() || "none",
-    },
+  const all: (Change & Differs)[] = [
+    typed(FIXED_STEPS.general.label, "Group", before.group.trim(), after.group.trim()),
+    typed(FIXED_STEPS.general.label, "App name", before.appName.trim(), after.appName.trim()),
     ...REPOSITORY_PREFERENCES.filter(isTheme).map(prefChange(FIXED_STEPS.theme.label)),
-    {
+    shown({
       section: FIXED_STEPS.dashboard.label,
       label: "Enabled",
       before: onOff(before.dashboard.enabled),
       after: onOff(after.dashboard.enabled),
-    },
-    {
+    }),
+    shown({
       section: FIXED_STEPS.dashboard.label,
       label: "Time window",
       before: windowDaysLabel(before.dashboard.windowDays),
       after: windowDaysLabel(after.dashboard.windowDays),
-    },
+    }),
     ...providers.flatMap(provider => {
       const was = before.providers[provider.id] ?? provider.settings;
       const now = after.providers[provider.id] ?? provider.settings;
@@ -76,33 +78,32 @@ export function setupChanges(
       // another repository), so none reads as if it is used.
       const section = provider.name;
       const note = was.enabled !== true && now.enabled !== true ? "stays off" : undefined;
-      const own: Change[] = [
-        {
-          section,
-          note,
-          label: "Enabled",
-          before: onOff(was.enabled === true),
-          after: onOff(now.enabled === true),
-        },
+      const own: (Change & Differs)[] = [
+        typed(section, "Enabled", onOff(was.enabled === true), onOff(now.enabled === true), note),
       ];
       const earlierValues = providerValues(provider, was);
       const values = providerValues(provider, now);
       for (const [label, value] of values.values)
-        own.push({ section, note, label, before: earlierValues.values.get(label) ?? "none", after: value });
+        own.push(typed(section, label, earlierValues.values.get(label) ?? "", value, note));
       for (const [noun, entries] of values.lists) {
         const earlier = earlierValues.lists.get(noun) ?? [];
         for (const entry of earlier)
           if (!entries.includes(entry))
-            own.push({ section, note, label: `${noun} removed`, before: "", after: entry, entry: true });
+            own.push({ section, note, label: `${noun} removed`, before: "", after: entry, entry: true, differs: true });
         for (const entry of entries)
           if (!earlier.includes(entry))
-            own.push({ section, note, label: `${noun} added`, before: "", after: entry, entry: true });
+            own.push({ section, note, label: `${noun} added`, before: "", after: entry, entry: true, differs: true });
       }
       return own;
     }),
     ...REPOSITORY_PREFERENCES.filter(d => !isTheme(d)).map(prefChange(FIXED_STEPS.preferences.label)),
   ];
-  return all.filter(c => c.before !== c.after);
+  return all.filter(c => c.differs).map(({ differs: _, ...change }) => change);
+}
+
+/** Whether a change's values differ, as compared before they are put as text. */
+interface Differs {
+  differs: boolean;
 }
 
 /**

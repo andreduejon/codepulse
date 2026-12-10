@@ -21,6 +21,8 @@ export interface BranchRead {
 
 /** What a fetch read of one project: the branches read whole, its queue (null: not read) and every branch listed. */
 export interface ProjectTake {
+  /** Its name, when Sonar said it in this read. */
+  name?: string;
   branches: readonly BranchRead[];
   queue: SonarQueuedScan[] | null;
   listed: readonly { id: string; date: string | null }[];
@@ -126,12 +128,14 @@ export function createSonarStore() {
 
   /**
    * What each project that answered gave, all at once: its analyses, the branches they were read from, which branches
-   * Sonar has now, its queue. A project no longer configured takes its queue along. Returns the analyses new to it.
+   * Sonar has now, its queue, its name. A project no longer configured takes its queue along. Returns the analyses new
+   * to it.
    */
   function take(reads: readonly (readonly [string, ProjectTake])[], configured: ReadonlySet<string>): SonarAnalysis[] {
     const fresh = reads.flatMap(([, read]) => read.branches.flatMap(branch => branch.fresh));
     for (const analysis of fresh) analyses.set(analysis.key, analysis);
     for (const [project, read] of reads) {
+      if (read.name) projectNames.set(project, read.name);
       for (const branch of read.branches) branchRead.set(branch.id, branch.date);
       noteListed(project, read.listed);
       if (read.queue) queuedByProject.set(project, read.queue);

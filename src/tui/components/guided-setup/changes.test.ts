@@ -221,3 +221,18 @@ describe("what Save hands the app", () => {
     expect(saveValues([jenkins], before, after).changed).toEqual({});
   });
 });
+
+describe("values compared as they are, not as they read", () => {
+  test("an app name typed as `none` is a change the Summary lists, as Save writes it", () => {
+    const after = snapshot({ appName: "none" });
+    expect(setupChanges([jenkins], snapshot(), after).map(c => [c.label, c.before, c.after])).toEqual([
+      ["App name", "none", "none"],
+    ]);
+    expect(saveValues([jenkins], snapshot(), after).appName).toBe("none");
+  });
+
+  test("a provider's value typed as `none` is a change too", () => {
+    const after = snapshot({ providers: { [JENKINS_ID]: jenkinsSettings({ username: "none" }) } });
+    expect(setupChanges([jenkins], snapshot(), after).map(c => c.label)).toEqual(["Username"]);
+  });
+});

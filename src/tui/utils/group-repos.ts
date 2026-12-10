@@ -12,7 +12,7 @@ export function isSameRepo(a: string, b: string, platform: NodeJS.Platform = pro
 
 /** A repository's name in the app: its app name, else its folder's. */
 export function repoDisplayName(repo: Pick<KnownRepoInfo, "path" | "appName">): string {
-  return repo.appName?.trim() || lastName(repo.path);
+  return repo.appName?.trim() || lastName(repo.path, process.platform === "win32");
 }
 
 export function groupMembersForRepo(

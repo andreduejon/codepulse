@@ -21,7 +21,7 @@ export interface CommandBarLayoutInput {
   pathFilter: string | null;
   /** The count's text: the commits (`12 commits`) or the Dashboard's events (`20 / 23 events`). */
   count: string;
-  /** The commits' count's text: a branch badge leaves it room. */
+  /** The commits' count's text: a branch badge leaves it room. Empty on the Dashboard, which has no branch badges. */
   commitCount: string;
   /** The Dashboard's filter term, empty when it filters nothing. */
   filter: string;

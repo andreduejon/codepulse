@@ -105,7 +105,8 @@ export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
               flush = setTimeout(() => {
                 flush = undefined;
                 const now = ports.listed();
-                if (isCurrent() && now) ports.apply(now);
+                // Only the session that gathered it builds: not one cancelled or followed by another meanwhile.
+                if (!signal.aborted && gen === generation && isCurrent() && now) ports.apply(now);
               }, WATCH_BURST_MS);
             }
           };

@@ -697,3 +697,17 @@ test("a project without a gate has no gate read; at most four gates are read at 
   expect(busy.api.gate.mock.calls.length).toBe(12);
   expect(most).toBeLessThanOrEqual(4);
 });
+
+test("a project's name that comes after a reset is not kept: the next fetch asks again", async () => {
+  const h = harness();
+  const pending = deferred<string>();
+  h.api.projectName.mockImplementation(() => pending.promise);
+  const first = h.lifecycle.fetchInitial(undefined, undefined, true);
+  await waitFor(() => h.api.projectName.mock.calls.length > 0);
+  h.lifecycle.resetCaches();
+  pending.resolve("late");
+  await first;
+  h.api.projectName.mockImplementation(async () => "shop");
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(firstAnalysis(h, PARENT).projectName).toBe("shop");
+});
