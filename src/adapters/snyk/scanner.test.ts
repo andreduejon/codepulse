@@ -523,11 +523,14 @@ process.exit(1);
       views.push(command.join(" "));
       return { stdout: JSON.stringify(["0.9.0", "1.0.0"]), exitCode: 0 };
     };
+    // Snyk's default variable, inherited while Snyk reads its token from another: pnpm doesn't get it either.
+    const inherited = process.env.SNYK_TOKEN;
+    process.env.SNYK_TOKEN = "inherited-value";
     const result = await scanSnykCommit(
       // A provider's token (HOME stands for one here: it is set on every machine) stays from pnpm too.
       { repoPath: f.repoPath, sha: SHA, withheld: ["HOME"] },
       { cacheRoot: f.cacheRoot, runCommand: runner, which: name => (name === "pnpm" ? "/bin/pnpm" : null) },
-    );
+    ).finally(() => restoreEnv("SNYK_TOKEN", inherited));
     // dep is a direct dependency: the project's own ^1.0.0 already resolves to 1.0.0.
     expect(result.dependencyProjects[0].graphs[0].packages[1]).toEqual({
       id: "dep@1.0.0",

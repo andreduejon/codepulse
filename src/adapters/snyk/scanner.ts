@@ -744,7 +744,8 @@ async function scanCommitFiles(
     const trackedFiles = tracked.stdout.split("\0").filter(Boolean);
     const projects = await discoverSnykDependencyProjects(worktreePath, trackedFiles);
     // The tools run what the repository says (its build, its package manager): none of them gets a provider's token.
-    const env = toolEnvironment(process.env, options.withheld ?? []);
+    // SNYK_TOKEN too, when Snyk reads its token from another variable: only snyk itself gets one, below.
+    const env = toolEnvironment(process.env, [...(options.withheld ?? []), "SNYK_TOKEN"]);
     const unavailable = await prepareDependencyProjects(
       projects,
       worktreePath,
