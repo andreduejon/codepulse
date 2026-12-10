@@ -55,6 +55,11 @@ export interface DashboardEvent {
    * warning about a pod, a pull request).
    */
   subject?: string;
+  /**
+   * How many first-parent steps its commit is behind its branch's tip, where Git found its branch (a scan's). What came
+   * first on the branch, for a later run to fix: a scan of an older commit made later fixes nothing on the tip.
+   */
+  depth?: number;
   /** How it is named as the run that fixed one before it (`#813`); its commit's short hash without. */
   label?: string;
   /**
@@ -155,6 +160,13 @@ const settles = (event: DashboardEvent, now: number): boolean =>
   event.status === "pass" && event.partial !== true && (event.staleAt === undefined || event.staleAt > now);
 
 /**
+ * The order its runs came in: by their commits' place on the branch where Git found it (an older commit scanned later
+ * is still before the tip), then by time (a commit run again).
+ */
+const runOrder = (a: DashboardEvent, b: DashboardEvent): number =>
+  a.depth !== undefined && b.depth !== undefined && a.depth !== b.depth ? b.depth - a.depth : a.time - b.time;
+
+/**
  * The events, each failure (or scan with findings) that a later run of the same thing on the same branch settled
  * marked with what settled it (`fixedBy`): the first such run after it. Only events with a subject and a branch take
  * part, so nothing is settled by a run of something else, or on another branch.
@@ -172,7 +184,7 @@ export function markFixed(events: readonly DashboardEvent[], now: number): reado
   for (const group of groups.values()) {
     if (group.length < 2) continue;
     let open: DashboardEvent[] = [];
-    for (const event of [...group].sort((a, b) => a.time - b.time)) {
+    for (const event of [...group].sort(runOrder)) {
       if (event.status === "fail" || event.warning === true) open.push(event);
       else if (settles(event, now) && open.length > 0) {
         const by = event.label ?? event.sha.slice(0, 7);

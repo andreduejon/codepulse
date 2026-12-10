@@ -282,6 +282,38 @@ describe("open problems: a failure a later run of the same thing on its branch p
     expect(fixedBy([ci(1, 812, 20, "failure"), ci(2, 813, 10, "success")])).toEqual([undefined, undefined]);
   });
 
+  test("two workflows with one name are told apart by their id; a run cached before it, by its name while one has it", () => {
+    const fixed = (runs: GitHubWorkflowRun[]) =>
+      Object.fromEntries(markFixed(githubEvents(APP, [{ sha: SHA, runs }]), NOW).map(e => [e.label, e.fixedBy]));
+    const r = (id: number, runNumber: number, minute: number, conclusion: string, workflowId?: number) =>
+      run({
+        id,
+        runNumber,
+        conclusion,
+        status: "completed",
+        headBranch: "main",
+        updatedAt: `2026-03-02T10:${minute}:00Z`,
+        ...(workflowId === undefined ? {} : { workflowId }),
+      });
+    // A docs workflow named CI as well passes: the tests' failure stays.
+    expect(fixed([r(1, 24, 10, "failure", 100), r(2, 7, 20, "success", 200)])).toEqual({
+      "#24": undefined,
+      "#7": undefined,
+    });
+    expect(fixed([r(1, 24, 10, "failure", 100), r(2, 25, 20, "success", 100)])).toEqual({
+      "#24": "#25",
+      "#25": undefined,
+    });
+    // Cached before codepulse read the id: its name is enough while one workflow has it.
+    expect(fixed([r(1, 24, 10, "failure"), r(2, 25, 20, "success", 100)])).toEqual({ "#24": "#25", "#25": undefined });
+    // With two, which one it was isn't known: it stays open.
+    expect(fixed([r(1, 24, 10, "failure"), r(2, 7, 20, "success", 200), r(3, 25, 30, "success", 100)])).toEqual({
+      "#24": undefined,
+      "#7": undefined,
+      "#25": undefined,
+    });
+  });
+
   test("a cancelled, queued or running run fixes nothing", () => {
     expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, "cancelled")])).toEqual([undefined, undefined]);
     expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 813, 20, null)])).toEqual([undefined, undefined]);
@@ -331,6 +363,17 @@ describe("open problems: a failure a later run of the same thing on its branch p
     const clean = scan("b".repeat(40), 20, { critical: 0, high: 0 });
     expect(fixedBy([found, clean])).toEqual(["bbbbbbb", undefined]);
     expect(fixedBy([found, scan("b".repeat(40), 20, { critical: 0, high: 0 }, true)])).toEqual([undefined, undefined]);
+    // An older commit scanned later, clean: it came before the tip on the branch, so the tip's findings stay.
+    const tip = { ...found, depth: 0 };
+    const older = { ...clean, depth: 3 };
+    expect(fixedBy([tip, older])).toEqual([undefined, undefined]);
+    // A newer commit's clean scan fixes an older one's findings, whenever each was scanned.
+    expect(
+      fixedBy([
+        { ...found, depth: 2, time: clean.time + HOUR },
+        { ...clean, depth: 0 },
+      ]),
+    ).toEqual(["bbbbbbb", undefined]);
     // A clean scan past Stale after doesn't say what is known today.
     expect(markFixed([found, clean], at("2026-03-12T12:00:00Z")).map(event => event.fixedBy)).toEqual([
       undefined,

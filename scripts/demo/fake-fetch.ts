@@ -273,7 +273,11 @@ function graphql(body: string): Response {
             createdAt: startedAt,
             updatedAt: runUpdatedAt(run),
             url: `https://github.com/demo/${run.repo}/actions/runs/${run.id}`,
-            workflow: { name: run.name },
+            // Each workflow's id from its name: the demo's workflows have names of their own.
+            workflow: {
+              databaseId: [...run.name].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 7) % 1_000_000,
+              name: run.name,
+            },
           },
         };
       });

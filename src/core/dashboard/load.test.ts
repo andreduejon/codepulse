@@ -24,8 +24,8 @@ test("main owns its own line; a commit merged into it from develop stays develop
   const owners = branchOwners(new Set(["m2", "d1", "x"]), walk, { name: "main", tip: "m3" });
   expect(owners).toEqual(
     new Map([
-      ["m2", "main"],
-      ["d1", "develop"],
+      ["m2", { name: "main", depth: 1 }],
+      ["d1", { name: "develop", depth: 1 }],
     ]),
   );
 });

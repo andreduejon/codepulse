@@ -50,6 +50,10 @@ export interface GitHubWorkflowRun {
   id: number;
   /** Workflow name, defaulting to "(unnamed)" when the API returns null. */
   name: string;
+  /**
+   * Its workflow's id: two workflow files can have the same name. Missing in runs cached before codepulse read it.
+   */
+  workflowId?: number;
   url?: string;
   status: string;
   conclusion: string | null;

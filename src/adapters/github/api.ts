@@ -95,7 +95,7 @@ interface GqlCheckSuite {
     event: string;
     createdAt: string;
     updatedAt: string;
-    workflow: { name: string };
+    workflow: { name: string; databaseId?: number | null };
   } | null;
 }
 interface GqlCommitObject {
@@ -115,6 +115,7 @@ function mapGqlCheckSuiteToRun(suite: GqlCheckSuite, sha: string): GitHubWorkflo
   return {
     id: wr.databaseId,
     name: wr.workflow.name || "(unnamed)",
+    ...(typeof wr.workflow.databaseId === "number" ? { workflowId: wr.workflow.databaseId } : {}),
     url: wr.url,
     status: suite.status.toLowerCase(),
     conclusion: suite.conclusion ? suite.conclusion.toLowerCase() : null,
@@ -142,7 +143,7 @@ const CHECK_SUITE_NODE_FIELDS = `
         createdAt
         updatedAt
         url
-        workflow { name }
+        workflow { databaseId name }
       }`;
 
 const commitFragment = (afterVar?: string) =>
