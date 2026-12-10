@@ -244,14 +244,29 @@ export const onProviderCacheWrite = (listener: (repoPath: string) => void): (() 
 export const setProviderCacheSuspended = (suspended: boolean, root?: string): void =>
   providerCacheRegistry.setSuspended(suspended, root);
 export const providerCacheDatabase = (root?: string): Database => providerCacheRegistry.database(root);
-export const closeProviderCaches = (root?: string): void => providerCacheRegistry.close(root);
+/**
+ * Each repository's identity, found once: every cache read and write asks for it. Only a path that exists is kept,
+ * so a repository made later is still found by its real path.
+ */
+const identities = new Map<string, { hash: string; path: string }>();
+
+export const closeProviderCaches = (root?: string): void => {
+  identities.clear();
+  providerCacheRegistry.close(root);
+};
 
 export async function repositoryIdentity(repoPath: string): Promise<{ hash: string; path: string }> {
+  const known = identities.get(repoPath);
+  if (known) return known;
   let path = resolve(repoPath);
+  let real = false;
   try {
     path = await realpath(path);
+    real = true;
   } catch {}
-  return { path, hash: createHash("sha256").update(path).digest("hex") };
+  const identity = Object.freeze({ path, hash: createHash("sha256").update(path).digest("hex") });
+  if (real) identities.set(repoPath, identity);
+  return identity;
 }
 
 export function assertExactSha(sha: string): string {

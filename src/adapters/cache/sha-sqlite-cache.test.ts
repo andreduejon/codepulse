@@ -16,6 +16,7 @@ import {
   persistMergedSnapshots,
   providerCacheDatabase,
   providerCacheRegistry,
+  repositoryIdentity,
   ShaSqliteCache,
   TOUCH_EVERY_MS,
 } from "./sha-sqlite-cache";
@@ -853,4 +854,20 @@ test("a merge prepared before the write lock is merged again when another codepu
     return { sha: entrySha, value: [existing?.value, ...incoming].join("+") };
   });
   expect(merged).toEqual(["first+theirs+mine"]);
+});
+
+test("a repository's identity is found once, and a path made later is found by its real path", async () => {
+  const root = await mkdtemp(join(tmpdir(), "codepulse-identity-"));
+  roots.push(root);
+  const repo = join(root, "repo");
+  const link = join(root, "link");
+  // Not there yet: its resolved path, not kept.
+  const before = await repositoryIdentity(link);
+  expect(before.path).toBe(resolve(link));
+  await mkdir(repo);
+  await symlink(repo, link, process.platform === "win32" ? "junction" : "dir");
+  const first = await repositoryIdentity(link);
+  expect(first.path).not.toBe(before.path);
+  expect(first.hash).toBe((await repositoryIdentity(repo)).hash);
+  expect(await repositoryIdentity(link)).toBe(first);
 });
