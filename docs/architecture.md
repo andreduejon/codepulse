@@ -1,3 +1,7 @@
+
+A service that holds much keeps it in a store beside it: OpenShift's `core/openshift/store.ts` and Sonar's
+`core/sonar/store.ts` hold what was read and work out the badges from it, the service reads and decides when. OpenShift's
+live session (the list, then a watch of each kind) is `core/openshift/watch-session.ts`.
 # Architecture
 
 codepulse is a terminal app in Solid and OpenTUI on Bun, built as ports and adapters. Its logic lives in `src/core`,

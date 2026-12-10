@@ -20,7 +20,7 @@ export interface PollingConfigBase {
 
 export interface PollingServiceLifecycle {
   isAvailable: () => boolean;
-  queriedSHAs: Set<string>;
+  queriedSHAs: ReadonlySet<string>;
   reportUnavailable: (showStatus: boolean) => void;
   onCancelledStatus?: () => void;
   runInitialFetch: Parameters<typeof useProviderFetchLifecycle>[0]["runInitialFetch"];

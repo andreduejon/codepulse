@@ -1,0 +1,210 @@
+import { expect, test } from "bun:test";
+import { eventually, pause, waitFor } from "../../testing/wait";
+import { OPENSHIFT_BANNER } from "./banner";
+import type {
+  OpenShiftClusterConfig,
+  OpenShiftListedInventory,
+  OpenShiftLiveState,
+  OpenShiftWatchResult,
+} from "./types";
+import type { OpenShiftWatchEvent } from "./watch";
+import { createWatchSessions, type WatchApi } from "./watch-session";
+
+const SHA = "a".repeat(40);
+const config = {
+  serverUrl: "https://cluster.example",
+  namespaces: ["ns"],
+  commitShaAnnotation: "dev/commit-sha",
+} as OpenShiftClusterConfig;
+
+const list = (extra: Partial<OpenShiftListedInventory> = {}): OpenShiftListedInventory => ({
+  resources: [],
+  controllers: [],
+  failures: [],
+  successfulRequests: 1,
+  error: null,
+  resourceVersions: new Map([["ns:Pod", "7"]]),
+  ...extra,
+});
+
+const podAdded: OpenShiftWatchEvent = {
+  type: "ADDED",
+  object: {
+    kind: "Pod",
+    metadata: { name: "app-1-a", namespace: "ns", uid: "pod-a", annotations: { "dev/commit-sha": SHA } },
+    status: { phase: "Running" },
+  },
+};
+
+/** A watch held open until the test ends it, with the event sender of each one started. */
+function harness(lists: OpenShiftListedInventory[], token: string | null = "secret") {
+  const watches: {
+    path: string;
+    version: string;
+    send: (event: OpenShiftWatchEvent) => void;
+    end: (result: OpenShiftWatchResult) => void;
+  }[] = [];
+  const states: OpenShiftLiveState[] = [];
+  const statuses: string[] = [];
+  const applied: OpenShiftListedInventory[] = [];
+  let held: OpenShiftListedInventory | null = null;
+  let frozen = false;
+  let listCalls = 0;
+  const api: WatchApi = {
+    fetchOpenShiftResources: async () => {
+      const next = lists[Math.min(listCalls, lists.length - 1)];
+      listCalls++;
+      return { ...next, resources: [...next.resources] };
+    },
+    watchOpenShiftStream: (_server, _token, path, version, signal, onEvent) =>
+      new Promise(resolve => {
+        watches.push({ path, version, send: onEvent, end: resolve });
+        signal.addEventListener("abort", () => resolve("end"), { once: true });
+      }),
+  };
+  const sessions = createWatchSessions({
+    api,
+    config: () => config,
+    token: async () => token,
+    retryDelayMs: 5,
+    onLiveState: state => states.push(state),
+    listed: () => held,
+    setListed: next => {
+      held = next;
+    },
+    apply: next => applied.push(next),
+    setStatus: (kind, message) => statuses.push(`${kind}: ${message}`),
+    clearStatus: () => statuses.push("clear"),
+    freeze: () => {
+      frozen = true;
+    },
+  });
+  return {
+    sessions,
+    watches,
+    states,
+    statuses,
+    applied,
+    held: () => held,
+    frozen: () => frozen,
+    listCalls: () => listCalls,
+  };
+}
+
+test("no token: no session", async () => {
+  const h = harness([list()], null);
+  await h.sessions.run(new AbortController().signal, () => true);
+  expect(h.listCalls()).toBe(0);
+  expect(h.states).toEqual([]);
+});
+
+test("lists, builds the commits, watches from the list's version, and builds a burst of events once", async () => {
+  const h = harness([list()]);
+  const stop = new AbortController();
+  const session = h.sessions.run(stop.signal, () => true);
+  await waitFor(() => h.watches.length === 1);
+  expect(h.watches[0]).toMatchObject({ path: "/api/v1/namespaces/ns/pods", version: "7" });
+  expect(h.applied).toHaveLength(1);
+  expect(h.statuses).toEqual(["clear"]);
+  expect(h.states.at(-1)).toBe("live");
+
+  h.watches[0].send(podAdded);
+  h.watches[0].send({ ...podAdded, type: "MODIFIED" });
+  expect(h.held()?.resources.map(resource => resource.name)).toEqual(["app-1-a"]);
+  await eventually(() => expect(h.applied).toHaveLength(2));
+  await pause(150);
+  expect(h.applied).toHaveLength(2);
+
+  stop.abort();
+  await session;
+  expect(h.states.at(-1)).toBe("idle");
+});
+
+test("a session that ends builds nothing after it, and its burst goes with it", async () => {
+  const h = harness([list()]);
+  const stop = new AbortController();
+  const session = h.sessions.run(stop.signal, () => true);
+  await waitFor(() => h.watches.length === 1);
+  h.watches[0].send(podAdded);
+  stop.abort();
+  await session;
+  await pause(150);
+  expect(h.applied).toHaveLength(1);
+});
+
+test("a newer session stops the burst the one before it gathered", async () => {
+  const h = harness([list()]);
+  const first = new AbortController();
+  const older = h.sessions.run(first.signal, () => true);
+  await waitFor(() => h.watches.length === 1);
+  h.watches[0].send(podAdded);
+  const second = new AbortController();
+  const newer = h.sessions.run(second.signal, () => true);
+  await waitFor(() => h.watches.length === 2);
+  const appliedByNewer = h.applied.length;
+  await pause(150);
+  expect(h.applied).toHaveLength(appliedByNewer);
+  first.abort();
+  second.abort();
+  await Promise.all([older, newer]);
+});
+
+test("one watch that ends reads the list again, and every watch starts from it", async () => {
+  const h = harness([list(), list({ resourceVersions: new Map([["ns:Pod", "9"]]) })]);
+  const stop = new AbortController();
+  const session = h.sessions.run(stop.signal, () => true);
+  await waitFor(() => h.watches.length === 1);
+  h.watches[0].end("end");
+  await waitFor(() => h.watches.length === 2);
+  expect(h.watches[1].version).toBe("9");
+  expect(h.listCalls()).toBe(2);
+  stop.abort();
+  await session;
+});
+
+test("an expired token on the list or a watch freezes and says so", async () => {
+  const onList = harness([list({ failure: "auth", error: "401", successfulRequests: 0 })]);
+  await onList.sessions.run(new AbortController().signal, () => true);
+  expect(onList.frozen()).toBe(true);
+  expect(onList.statuses).toEqual([`error: ${OPENSHIFT_BANNER.tokenExpired}`]);
+
+  const onWatch = harness([list()]);
+  const session = onWatch.sessions.run(new AbortController().signal, () => true);
+  await waitFor(() => onWatch.watches.length === 1);
+  onWatch.watches[0].end("auth");
+  await session;
+  expect(onWatch.frozen()).toBe(true);
+  expect(onWatch.statuses.at(-1)).toBe(`error: ${OPENSHIFT_BANNER.tokenExpired}`);
+});
+
+test("refused watches warn, and a session whose every watch was refused ends", async () => {
+  const h = harness([list()]);
+  const session = h.sessions.run(new AbortController().signal, () => true);
+  await waitFor(() => h.watches.length === 1);
+  h.watches[0].end("forbidden");
+  await session;
+  expect(h.statuses.at(-1)).toBe(`warning: ${OPENSHIFT_BANNER.watchDenied}`);
+  expect(h.states.at(-1)).toBe("idle");
+});
+
+test("a list that failed whole keeps the last one, says why, and tries again", async () => {
+  const h = harness([list({ successfulRequests: 0, error: "cluster unreachable" }), list()]);
+  const stop = new AbortController();
+  const session = h.sessions.run(stop.signal, () => true);
+  await waitFor(() => h.watches.length === 1);
+  expect(h.statuses).toEqual(["error: cluster unreachable", "clear"]);
+  expect(h.listCalls()).toBe(2);
+  stop.abort();
+  await session;
+});
+
+test("a session no longer current stops", async () => {
+  const h = harness([list()]);
+  let current = true;
+  const session = h.sessions.run(new AbortController().signal, () => current);
+  await waitFor(() => h.watches.length === 1);
+  current = false;
+  h.watches[0].end("end");
+  await session;
+  expect(h.listCalls()).toBe(1);
+});

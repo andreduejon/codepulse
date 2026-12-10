@@ -17,23 +17,9 @@ import { providerError, providerIdle, providerLoading, providerUnavailable, prov
 import { collectTopSHAs } from "../sha-selection";
 import type { TokenPort } from "../token";
 import { OPENSHIFT_BANNER } from "./banner";
-import {
-  commitDataFromCacheEntry,
-  emptyGraphBadge,
-  markUnlistedBuilds,
-  mergeLiveIntoCommit,
-  selectOpenShiftCandidateSHAs,
-} from "./commit-data";
-import { commitFailures, type OpenShiftFailure } from "./failures";
-import { mergeById, type OpenShiftCachedBuild, type OpenShiftCacheEntry, toCachedBuild } from "./merge";
-import {
-  buildOpenShiftCommitMap,
-  buildOpenShiftGraphBadges,
-  buildOpenShiftNamespaceMarkers,
-  isTerminalBuildStatus,
-  openShiftBuildLogUrl,
-  openShiftPodLogUrl,
-} from "./resources";
+import { mergeById, type OpenShiftCachedBuild, type OpenShiftCacheEntry } from "./merge";
+import { isTerminalBuildStatus, openShiftBuildLogUrl, openShiftPodLogUrl } from "./resources";
+import { createOpenShiftStore, terminalBuildsOf } from "./store";
 import type {
   OpenShiftClusterConfig,
   OpenShiftCommitData,
@@ -46,15 +32,7 @@ import type {
   OpenShiftProviderConfig,
   OpenShiftResource,
 } from "./types";
-import {
-  isAboutPresentResource,
-  linkWarningsToCommits,
-  mergeWarnings,
-  type OpenShiftWarning,
-  type OpenShiftWarningList,
-  sameWarnings,
-  warningsAbout,
-} from "./warnings";
+import { mergeWarnings, type OpenShiftWarningList } from "./warnings";
 import { appendOpenShiftLogFollow } from "./watch";
 import { createWatchSessions, type WatchApi } from "./watch-session";
 
@@ -141,18 +119,6 @@ export interface OpenShiftServicePorts {
   watchRetryDelayMs?: number;
 }
 
-/** Whether two lists hold the same failures, each saying the same: nothing to redraw. */
-
-const sameFailures = (a: readonly OpenShiftFailure[], b: readonly OpenShiftFailure[]) =>
-  a.length === b.length && a.every((entry, i) => entry.id === b[i]?.id && entry.message === b[i]?.message);
-
-/** A commit's finished builds, as the cache keeps them. */
-const terminalBuildsOf = (commit: OpenShiftCommitData | undefined) =>
-  (commit?.namespaces ?? [])
-    .flatMap(ns => ns.builds)
-    .map(toCachedBuild)
-    .filter((build): build is NonNullable<typeof build> => build !== null && isTerminalBuildStatus(build.status));
-
 /** Merge each commit's incoming items into its cached snapshot, in one go, while `isCurrent`. */
 async function persistMerged<I>(
   cache: OpenShiftCachePort,
@@ -178,125 +144,14 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     return config.enabled && !!config.serverUrl.trim() && config.namespaces.length > 0 && ports.token.isSet(config);
   };
 
-  const commits = new Map<string, OpenShiftCommitData>();
-  const seeds = new Map<string, OpenShiftCommitData>();
-  /** Commits in the ports.cache() cache at the last hydration: a refresh keeps them, also below the fetch depth. */
-  const cachedSHAs = new Set<string>();
-  /**
-   * Older commits only shown from the cache. A refresh does not save them again (that would mark every one as used
-   * for eviction); opening one makes it a commit the user works with, saved like before.
-   */
-  const shownFromCache = new Set<string>();
-  const queriedSHAs = new Set<string>();
-  const live = {
-    listed: null as OpenShiftListedInventory | null,
-  };
-  /**
-   * Each commit's warnings: the cached ones and every one read since. The cluster keeps an event for a few hours;
-   * a commit keeps its warnings until the cache limit evicts it.
-   */
-  const warningsBySha = new Map<string, OpenShiftWarning[]>();
-  /** The warnings the cluster listed last, linked again whenever the commits' resources change. */
-  let listedWarnings: OpenShiftWarning[] = [];
-  /** The Normal events the cluster listed last: shown with their commits while listed, never saved. */
-  let listedNormal: OpenShiftWarning[] = [];
-  /**
-   * Each commit's Normal events. One keeps its commit while the cluster lists it, also once the pod it is about is
-   * gone (then cached), as a warning does; it goes when the list no longer has it.
-   */
-  const normalBySha = new Map<string, OpenShiftWarning[]>();
-  /** Namespaces whose events the token may not list, for the Events tab's notice. */
-  let warningsDenied: string[] = [];
-  /** Namespaces whose event list failed for another reason: their warnings are the ones listed before. */
-  let warningsFailed: string[] = [];
-  /**
-   * The event uids each namespace's last list had. A saved warning missing from it is one OpenShift deleted: only the
-   * cache has it. A list that failed leaves its namespace's entry as it was.
-   */
-  const listedIds = new Map<string, Set<string>>();
-
-  /**
-   * Whether the commit still has what the warning is about. Known only once the live list loaded: before it, every
-   * warning counts as present.
-   */
-  /** Whether only the cache has the event: its namespace's last list didn't (or none was read yet). */
-  const warningIsCached = (warning: OpenShiftWarning) => !(listedIds.get(warning.namespace)?.has(warning.id) ?? false);
-
-  /** The live list's pods that ran a Build: no commit holds them, their Build's commit shows their events. */
-  const buildPods = (): OpenShiftResource[] =>
-    (live.listed?.resources ?? []).filter(
-      resource =>
-        resource.kind === "Pod" &&
-        (!!resource.labels?.["openshift.io/build.name"] ||
-          (resource.ownerReferences ?? []).some(owner => owner.kind === "Build")),
-    );
-
-  /** `pods`: the live list's build pods, when the caller asks about many warnings at once. */
-  function warningIsPresent(sha: string, warning: OpenShiftWarning, pods?: readonly OpenShiftResource[]): boolean {
-    if (!live.listed) return true;
-    if (isAboutPresentResource(warning, commits.get(sha.toLowerCase()), live.listed.controllers)) return true;
-    // A build's pod is there while the live list has it.
-    return (
-      warning.kind === "Pod" &&
-      (pods ?? buildPods()).some(
-        pod =>
-          pod.namespace === warning.namespace &&
-          pod.name === warning.name &&
-          (!warning.uid || !pod.uid || pod.uid === warning.uid),
-      )
-    );
-  }
+  const store = createOpenShiftStore();
 
   /** Links the listed warnings to the commits now held, attaches each commit's, and saves what is new. */
   function attachWarnings(): void {
-    const controllers = live.listed?.controllers ?? [];
-    const pods = buildPods();
-    const linked = linkWarningsToCommits(listedWarnings, commits, controllers, pods);
-    const linkedNormal = linkWarningsToCommits(listedNormal, commits, controllers, pods);
-    const changed: string[] = [];
-    for (const [sha, incoming] of linked) {
-      const kept = warningsBySha.get(sha) ?? [];
-      const merged = mergeWarnings(kept, incoming);
-      if (sameWarnings(kept, merged)) continue;
-      warningsBySha.set(sha, merged);
-      changed.push(sha);
-    }
-    const listedById = new Map(listedNormal.map(entry => [entry.id, entry]));
-    for (const sha of commits.keys()) {
-      const now = linkedNormal.get(sha) ?? [];
-      const before = (normalBySha.get(sha) ?? []).flatMap(entry => listedById.get(entry.id) ?? []);
-      const events = mergeWarnings(before, now);
-      if (events.length > 0) normalBySha.set(sha, events);
-      else normalBySha.delete(sha);
-    }
-    for (const [sha, commit] of commits) {
-      const warnings = warningsBySha.get(sha);
-      const listed = normalBySha.get(sha);
-      // The same events read again keep their list, so nothing that shows them redraws.
-      const normalEvents =
-        listed && commit.normalEvents && sameWarnings(commit.normalEvents, listed) ? commit.normalEvents : listed;
-      const found = commitFailures(commit, pods);
-      const failures: OpenShiftFailure[] | undefined =
-        found.length === 0
-          ? undefined
-          : commit.failures && sameFailures(commit.failures, found)
-            ? commit.failures
-            : found;
-      if (commit.warnings !== warnings || commit.normalEvents !== normalEvents || commit.failures !== failures)
-        commits.set(sha, { ...commit, warnings, normalEvents, failures });
-    }
-    // An older commit only shown from the cache keeps its new warnings too, without counting as a use for eviction.
-    const used = changed.filter(sha => !shownFromCache.has(sha));
-    const shown = changed.filter(sha => shownFromCache.has(sha));
+    const { used, shown } = store.attachWarnings();
     if (used.length > 0) void persistHeld(used, true);
     if (shown.length > 0) void persistHeld(shown, false);
   }
-
-  /** What codepulse holds of a commit for its snapshot: its finished builds and its kept warnings. */
-  const heldOf = (sha: string) => ({
-    builds: terminalBuildsOf(commits.get(sha)),
-    warnings: warningsBySha.get(sha) ?? [],
-  });
 
   /**
    * Saves the commits' snapshots: what the cache has, with everything codepulse holds of each, read when the save starts
@@ -312,7 +167,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     epoch = lifecycle().getEpoch(),
   ): Promise<void> {
     const repoPath = app.repoPath();
-    const atStart = new Map(shas.map(sha => [sha, heldOf(sha)]));
+    const atStart = new Map(shas.map(sha => [sha, store.heldOf(sha)]));
     try {
       await persistMerged(
         ports.cache(),
@@ -325,7 +180,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
           return something && held ? [held] : [];
         },
         (sha, existing, [atStartHeld]) => {
-          const now = heldOf(sha);
+          const now = store.heldOf(sha);
           const builds = mergeById(mergeById(atStartHeld?.builds ?? [], now.builds), fresh.get(sha) ?? []);
           const warnings = mergeWarnings(existing?.warnings ?? [], [...(atStartHeld?.warnings ?? []), ...now.warnings]);
           return {
@@ -344,23 +199,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   function publish(): void {
     attachWarnings();
     ports.onDataChange();
-    // The Events tab's `(cached)`: the event or the resource it is about is gone from the cluster.
-    const pods = buildPods();
-    const badges = buildOpenShiftGraphBadges(
-      commits,
-      (sha, warning) => !warningIsPresent(sha, warning, pods) || warningIsCached(warning),
-      (sha, event) => !warningIsPresent(sha, event, pods),
-    );
-    // What each namespace runs comes from the whole live list, so a deployed commit below the window is marked too.
-    const markers = live.listed
-      ? buildOpenShiftNamespaceMarkers(live.listed.resources, ports.config().namespaces)
-      : new Map();
-    for (const [sha, namespaces] of markers) {
-      const badge = badges.get(sha);
-      if (badge) badges.set(sha, { ...badge, namespaces });
-      else badges.set(sha, { ...emptyGraphBadge(sha), namespaces });
-    }
-    app.setBadges(badges);
+    app.setBadges(store.badges(ports.config().namespaces));
   }
 
   function unavailableMessage(): string {
@@ -424,20 +263,15 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
     const peeked = await ports.cache().peekAll(repoPath);
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
-    cachedSHAs.clear();
-    for (const entry of peeked) cachedSHAs.add(entry.sha.toLowerCase());
+    store.noteCached(peeked.map(entry => entry.sha));
     const window = new Set(collectTopSHAs(app.graphRows(), ports.config().fetchDepth).map(sha => sha.toLowerCase()));
     let changed = false;
     for (const cached of peeked) {
       const sha = cached.sha.toLowerCase();
-      if (commits.has(sha)) continue;
+      if (store.has(sha)) continue;
       const entry = window.has(sha) ? await ports.cache().read(repoPath, sha) : cached;
       if (!lifecycle().isCurrent(epoch, repoPath)) return;
-      if (!entry) continue;
-      commits.set(sha, commitDataFromCacheEntry(entry));
-      if (entry.warnings?.length) warningsBySha.set(sha, mergeWarnings(warningsBySha.get(sha) ?? [], entry.warnings));
-      if (!window.has(sha)) shownFromCache.add(sha);
-      changed = true;
+      if (entry && store.adoptCached(entry, window.has(sha))) changed = true;
     }
     if (changed) ports.onDataChange();
   }
@@ -448,26 +282,13 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
    */
   async function persistTerminalBuilds(data: Map<string, OpenShiftCommitData>, epoch: number): Promise<void> {
     const fresh = new Map([...data].map(([sha, commit]) => [sha.toLowerCase(), terminalBuildsOf(commit)]));
-    const shas = new Set([...fresh.keys(), ...commits.keys()].filter(sha => !shownFromCache.has(sha)));
+    const shas = new Set([...fresh.keys(), ...store.commitShas()].filter(sha => !store.isShownFromCache(sha)));
     await persistHeld([...shas], true, fresh, epoch);
   }
 
   function eligibleSHAs(): Set<string> {
     const window = collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
     return new Set(window.map(sha => sha.toLowerCase()));
-  }
-
-  function filterToEligible(data: Map<string, OpenShiftCommitData>): Map<string, OpenShiftCommitData> {
-    const allowed = eligibleSHAs();
-    const next = new Map<string, OpenShiftCommitData>();
-    for (const [sha, commit] of data) {
-      const key = sha.toLowerCase();
-      if (allowed.has(key) || ((commits.has(sha) || commits.has(key)) && !shownFromCache.has(key)))
-        next.set(sha, commit);
-    }
-    if (next.size > 0) return next;
-    // No window yet (the graph is loading): what it lists, but never an older commit only shown from the cache.
-    return new Map([...data].filter(([sha]) => !shownFromCache.has(sha.toLowerCase())));
   }
 
   async function runBuildInventory(args: { signal?: AbortSignal; showStatus: boolean; epoch: number }) {
@@ -507,44 +328,18 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       if (args.signal?.aborted || !lifecycle().isCurrent(args.epoch, repoPath)) return;
       // An expired token on the warnings: the builds still show, then requests stop as after any 401.
       const warningsAuth = warningList?.failure === "auth";
-      if (warningList && !warningsAuth) applyWarningList(requestConfig, warningList);
-      seeds.clear();
-      for (const [sha, commit] of result.data) seeds.set(sha.toLowerCase(), commit);
-      // Window commits and cached older ones take the builds the cluster still lists for them.
-      const candidates = selectOpenShiftCandidateSHAs(
-        [...collectTopSHAs(app.graphRows(), ports.config().fetchDepth), ...cachedSHAs],
-        seeds.keys(),
-      );
-      const forDisk = filterToEligible(result.data);
+      if (warningList && !warningsAuth) store.applyWarningList(requestConfig.namespaces, warningList);
+      store.takeSeeds(result.data);
+      const candidates = store.candidates(collectTopSHAs(app.graphRows(), ports.config().fetchDepth));
+      const forDisk = store.eligible(result.data, eligibleSHAs());
       await persistTerminalBuilds(forDisk, args.epoch);
       if (!lifecycle().isCurrent(args.epoch, repoPath)) return;
-      const allowed = eligibleSHAs();
-      for (const sha of [...commits.keys()]) {
-        if (allowed.has(sha.toLowerCase()) || candidates.has(sha) || seeds.has(sha)) continue;
-        if (cachedSHAs.has(sha.toLowerCase())) continue;
-        commits.delete(sha);
-        warningsBySha.delete(sha);
-        normalBySha.delete(sha);
-      }
-      for (const sha of candidates) {
-        const commit = seeds.get(sha);
-        if (commit) commits.set(sha, mergeLiveIntoCommit(commit, commits.get(sha), sha));
-      }
       // The commits it asked about: a build it no longer lists was pruned while the app ran.
-      const failedNamespaces = new Set(
-        result.failures.filter(failure => failure.kind === "Build").map(failure => failure.namespace),
-      );
-      for (const sha of window.map(entry => entry.toLowerCase())) {
-        const commit = commits.get(sha);
-        if (!commit) continue;
-        const listed = new Set(
-          (seeds.get(sha)?.namespaces ?? []).flatMap(ns => ns.builds.filter(b => !b.cacheOnly).map(b => b.id)),
-        );
-        commits.set(sha, markUnlistedBuilds(commit, listed, failedNamespaces));
-      }
+      store.settleBuildList({ candidates, allowed: eligibleSHAs(), asked: window, failures: result.failures });
       // The live list may have landed first: commits this build list adds get their live resources now, not on the
       // next watch event or selection.
-      if (live.listed) applyLive(live.listed);
+      const listed = store.listed();
+      if (listed) applyLive(listed);
       else publish();
       lifecycle().noteFetchStarted();
       if (warningsAuth) {
@@ -590,45 +385,10 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     }
   }
 
-  /** Keeps what the cluster listed; the warnings are linked to commits when the commits are published. */
-  function applyWarningList(config: OpenShiftClusterConfig, list: OpenShiftWarningList): void {
-    warningsDenied = list.denied;
-    warningsFailed = list.failed;
-    const unanswered = new Set([...list.denied, ...list.failed]);
-    // A namespace that did not answer keeps what it listed last, to link once what it is about shows.
-    const keptOf = (listed: readonly OpenShiftWarning[]) => listed.filter(entry => unanswered.has(entry.namespace));
-    listedWarnings = [...keptOf(listedWarnings), ...list.warnings];
-    listedNormal = [...keptOf(listedNormal), ...(list.normal ?? [])];
-    for (const namespace of config.namespaces) {
-      if (unanswered.has(namespace)) continue;
-      listedIds.set(
-        namespace,
-        new Set(list.warnings.filter(entry => entry.namespace === namespace).map(entry => entry.id)),
-      );
-    }
-  }
-
   function applyLive(listed: OpenShiftListedInventory, targets?: Set<string>): void {
     if (!targets) watches.cancelFlush();
-    const seedResources = [...seeds.values()].flatMap(commit =>
-      commit.namespaces.flatMap(ns => [...ns.builds, ...ns.imageStreamTags]),
-    );
-    const mapped = buildOpenShiftCommitMap([...seedResources, ...listed.resources], listed.controllers);
-    const shas = targets ?? new Set(commits.keys());
-    for (const sha of shas) {
-      commits.set(sha, mergeLiveIntoCommit(commits.get(sha) ?? null, mapped.get(sha), sha, true));
-      queriedSHAs.add(sha);
-    }
+    store.applyLive(listed, targets);
     publish();
-  }
-
-  function adoptCommit(sha: string): boolean {
-    const key = sha.toLowerCase();
-    if (commits.has(key)) return true;
-    const commit = seeds.get(key);
-    if (!commit) return false;
-    commits.set(key, mergeLiveIntoCommit(commit, undefined, key));
-    return true;
   }
 
   const watches = createWatchSessions({
@@ -637,10 +397,8 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     token: () => ports.token.get(ports.config()),
     retryDelayMs: ports.watchRetryDelayMs,
     onLiveState: ports.onLiveState,
-    listed: () => live.listed,
-    setListed: listed => {
-      live.listed = listed;
-    },
+    listed: store.listed,
+    setListed: store.setListed,
     apply: listed => applyLive(listed),
     setStatus: setLiveStatus,
     clearStatus: clearLiveStatus,
@@ -674,21 +432,9 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   const onResetCaches = () => {
     watches.cancelFlush();
     auth.reset();
-    commits.clear();
-    seeds.clear();
-    cachedSHAs.clear();
-    shownFromCache.clear();
-    live.listed = null;
-    warningsBySha.clear();
-    listedWarnings = [];
-    listedNormal = [];
-    normalBySha.clear();
-    warningsDenied = [];
-    warningsFailed = [];
-    listedIds.clear();
+    store.clear();
     ports.onLiveState("idle");
     ports.restartLive();
-    queriedSHAs.clear();
     ports.onDataChange();
     app.setBadges(new Map());
     app.setStatus(providerIdle());
@@ -696,35 +442,23 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
 
   return {
     /** A commit's builds and resources, or null. Not reactive: the adapter makes it so. */
-    getCommitData: (sha: string) => commits.get(sha.toLowerCase()) ?? null,
+    getCommitData: store.commit,
     /**
      * Every build and saved warning held for the open repository, shaped like cache entries. Not reactive: the adapter
      * makes it so.
      */
-    heldEntries: (): OpenShiftCacheEntry[] =>
-      [...commits].map(([sha, commit]) => ({
-        sha: commit.sha,
-        builds: commit.namespaces
-          .flatMap(namespace => namespace.builds)
-          .map(toCachedBuild)
-          .filter(build => build !== null),
-        warnings: warningsBySha.get(sha) ?? [],
-      })),
-    queriedSHAs,
+    heldEntries: store.heldEntries,
+    queriedSHAs: store.queriedSHAs,
     /** Whether the commit still has what the warning is about (the Events tab's sections, the graph's count). */
-    warningIsPresent,
+    warningIsPresent: store.warningIsPresent,
     /** Whether only the cache has this warning: its namespace's last list didn't (or none was read yet). */
-    warningIsCached,
+    warningIsCached: store.warningIsCached,
     /** Every warning kept about a resource, newest first: the resource dialog shows the ones OpenShift deleted. */
-    warningsAboutResource: (resource: OpenShiftResource): OpenShiftWarning[] =>
-      mergeWarnings(
-        [],
-        [...warningsBySha.values()].flatMap(list => warningsAbout(resource, list)),
-      ),
+    warningsAboutResource: store.warningsAboutResource,
     /** The namespaces whose warnings the token may not read: the Events tab says so. */
-    warningsDenied: (): readonly string[] => warningsDenied,
+    warningsDenied: store.warningsDenied,
     /** The namespaces whose event list failed: the Events tab says so. */
-    warningsFailed: (): readonly string[] => warningsFailed,
+    warningsFailed: store.warningsFailed,
     /** Frozen after a 401: no live session starts until a Reload. */
     isFrozen: auth.isFrozen,
     isAvailable,
@@ -738,8 +472,8 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     fetchCommitDataForSHA: async (sha: string, force?: boolean) => {
       if (app.suspended()) return;
       try {
-        shownFromCache.delete(sha.toLowerCase());
-        if (!adoptCommit(sha) && !force) return;
+        store.useCommit(sha);
+        if (!store.adoptCommit(sha) && !force) return;
         if (force) {
           // Setup missing: nothing can load, so do not look busy (the row is disabled; guard the direct call too).
           if (!isAvailable()) return;
@@ -748,7 +482,8 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
           await lifecycle().fetchRefresh(undefined, true, true);
           return;
         }
-        if (live.listed) applyLive(live.listed, new Set([sha.toLowerCase()]));
+        const listed = store.listed();
+        if (listed) applyLive(listed, new Set([sha.toLowerCase()]));
       } catch (err) {
         debugError("OpenShift", err);
       }
