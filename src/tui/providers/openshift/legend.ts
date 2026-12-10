@@ -20,6 +20,12 @@ export const OPENSHIFT_LEGEND: LegendItem[] = (["pass", "running", "fail", "canc
   LABELS[category],
 ]);
 
+/** `?`: a status codepulse doesn't know, as OpenShift wrote it (the tooltip says `unknown`). */
+export const OPENSHIFT_UNKNOWN_LEGEND: LegendItem = [
+  [[statusIcon("unknown"), theme => statusColor(theme, "unknown")]],
+  openShiftStatusWord("unknown"),
+];
+
 /** `!`: OpenShift warned about the resource. Its warnings are in the Events tab. */
 export const OPENSHIFT_WARNING_LEGEND: LegendItem = [[["!", theme => theme.warning]], "warning"];
 

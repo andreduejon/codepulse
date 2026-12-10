@@ -477,6 +477,7 @@ test("the legend names every mark, ! too, while the tab shows a resource, warned
     "● running",
     "✗ failed",
     "○ cancelled",
+    "? unknown",
     "! warning",
   ]);
   expect(legend({ namespaces: [{ ...namespace, pods: [] }] })).toBeNull();

@@ -12,17 +12,16 @@ const mark = (category: "pass" | "fail" | "running" | "queued", word: string): L
 
 /**
  * The Quality tab's marks, every one whatever the commit shows, in the CI tabs' order: how a gate ended, a scan Sonar
- * analyses (running) or that waits in its queue (queued); then the ratings' letters in their colors.
+ * analyses (running) or that waits in its queue (queued), an analysis without a gate; then the ratings' letters in
+ * their colors (best first, as everyone reads them).
  */
 export const SONAR_GATE_LEGEND: LegendItem[] = [
   mark("pass", "passed"),
   mark("running", "running"),
   mark("queued", "queued"),
   mark("fail", "failed"),
-  [
-    (["A", "B", "C", "D", "E"] as SonarRating[]).map(rating => [rating, theme => ratingColor(theme, rating)]),
-    "rating, best to worst",
-  ],
+  [[["·", theme => theme.foregroundMuted]], "no quality gate"],
+  [(["A", "B", "C", "D", "E"] as SonarRating[]).map(rating => [rating, theme => ratingColor(theme, rating)]), "rating"],
 ];
 
 /** An issue's triangle in its severity's color, worst first: a blocker in Snyk's critical. */
