@@ -4,7 +4,8 @@ import packageJson from "../../../package.json";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { KeyHint } from "./key-hint";
-import { LOGO_WIDTH, ScreenLogo } from "./logo-banner";
+import { LOGO_WIDTH } from "./logo-art";
+import { ScreenLogo } from "./logo-banner";
 
 interface ErrorScreenProps {
   error: string;

@@ -12,7 +12,7 @@ import { createThemeState, ThemeContext } from "../../context/theme";
 import { buildJenkinsProviderItems, JENKINS_SETUP } from "../../providers/jenkins/menu-items";
 import type { ProviderSetup } from "../../providers/module";
 import type { RepositoryPreferences } from "../../settings/repository-preferences";
-import { cutValue } from "../dropdown-field";
+import { cutValue } from "../../utils/cut-value";
 import { HoverTipHost } from "../hover-tip";
 import GuidedSetup from "./guided-setup";
 import type { GuidedSetupProps, GuidedSetupValues, SetupProvider } from "./model";

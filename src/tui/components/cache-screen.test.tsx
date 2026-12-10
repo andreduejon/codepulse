@@ -27,7 +27,7 @@ import { formatGraphDate } from "../utils/date";
 import { scrollElementIntoView } from "../utils/scroll";
 import { middleTruncateCells } from "../utils/terminal-text";
 import CacheScreen from "./cache-screen";
-import { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-banner";
+import { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-art";
 
 /** The path as the row shows it: whole when it fits, else cut in its middle to its room. */
 const expectPath = (text: TextRenderable, full: string) =>

@@ -15,9 +15,10 @@ import { useScrollWindow } from "../../hooks/use-scroll-window";
 import { useT } from "../../hooks/use-t";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { statusColor } from "../../providers/shared/status";
+import { fitHints, type RankedHint } from "../../utils/fit-hints";
 import { statusIcon } from "../../utils/status-icon";
 import { cellWidth } from "../../utils/terminal-text";
-import { fitHints, KeyHintList, type RankedHint } from "../key-hint";
+import { KeyHintList } from "../key-hint";
 import { DialogFooter, DialogOverlay, DialogTitle, DialogTitleBar, getStandardDialogFrame } from "./dialog-chrome";
 import {
   highlightHits,

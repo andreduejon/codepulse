@@ -4,7 +4,7 @@ import type { SettingsSection } from "../core/settings/provider-section";
 import { snykRequirements } from "../core/snyk/requirements";
 import { tokenCommandRequirements } from "../core/token";
 import { builtInProviders } from "../providers";
-import { LOGO_WIDTH } from "./components/logo-banner";
+import { LOGO_WIDTH } from "./components/logo-art";
 import { createAppState } from "./context/state";
 import { providerExplanation, SETTING_EXPLANATIONS } from "./setting-explanations";
 import { wrapWords } from "./utils/wrap-words";

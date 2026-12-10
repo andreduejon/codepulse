@@ -10,7 +10,7 @@ import type { Suggestion } from "../../../core/settings/suggestions";
 import type { SettingItem } from "../../hooks/menu-items-types";
 import type { ProviderSetup } from "../../providers/module";
 import type { PreferenceChoice, PreferenceChoices, RepositoryPreferences } from "../../settings/repository-preferences";
-import { LOGO_WIDTH } from "../logo-banner";
+import { LOGO_WIDTH } from "../logo-art";
 
 /** What the setup writes: an empty group or app name removes it. */
 export interface GuidedSetupValues {

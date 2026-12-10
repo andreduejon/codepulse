@@ -5,9 +5,9 @@
  */
 import type { Suggestion } from "../../../core/settings/suggestions";
 import { providerExplanation, SETTING_EXPLANATIONS } from "../../setting-explanations";
+import { cutValue } from "../../utils/cut-value";
 import { truncateCells } from "../../utils/terminal-text";
 import { wrapWords } from "../../utils/wrap-words";
-import { cutValue } from "../dropdown-field";
 import {
   COPY_EXPLANATION,
   FIXED_STEPS,

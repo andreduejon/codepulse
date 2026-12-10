@@ -25,7 +25,8 @@ import {
 import { scheduleScrollIntoView, scrollElementIntoView, useScrollSchedule } from "../../utils/scroll";
 import { wrapWords } from "../../utils/wrap-words";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
-import LogoBanner, { LOGO_WIDTH } from "../logo-banner";
+import { LOGO_WIDTH } from "../logo-art";
+import LogoBanner from "../logo-banner";
 import MessageBox from "../message-box";
 import MoreMarker from "../more-marker";
 import { bannerLineCount, setupBanner } from "./banner";
@@ -602,7 +603,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     [...welcomeRows, ...generalRows, ...themeRows, ...untrack(preferenceRows)],
     props.providers,
   );
-  const banner = () =>
+  /** Worked out once for each change it reads, as the banner reads it three times in a draw. */
+  const banner = createMemo(() =>
     setupBanner({
       firstRun: props.firstRun,
       step: step(),
@@ -618,9 +620,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       changes: changes().length,
       needs: needs().length,
       lines: bannerLines,
-    });
+    }),
+  );
 
-  const footer = () => {
+  /** The footer's lines, worked out once for each change it reads, so a draw doesn't fit its hints again. */
+  const footer = createMemo(() => {
     const row = selected();
     return footerLines(
       setupFooter(
@@ -639,7 +643,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       ),
       editing(),
     );
-  };
+  });
 
   /** The edited field's Enter: what it takes is set, a list's field opens again for the next entry. */
   const submit = (r: TextRow, value: string) => {

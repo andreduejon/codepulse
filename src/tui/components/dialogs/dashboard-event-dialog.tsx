@@ -6,8 +6,9 @@ import { tallDialogHeight } from "../../constants";
 import { useProviderSet } from "../../context/ports";
 import { MORE_WIDTH, useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
+import { fitHints, type RankedHint } from "../../utils/fit-hints";
 import { DashboardDetail } from "../dashboard-detail";
-import { fitHints, KeyHintList, type RankedHint } from "../key-hint";
+import { KeyHintList } from "../key-hint";
 import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 

@@ -3,8 +3,8 @@
  * while it fits the card, else two. Nothing here draws or holds state.
  */
 import { matchingSuggestions, type Suggestion } from "../../../core/settings/suggestions";
-import { fitHints } from "../key-hint";
-import { LOGO_WIDTH } from "../logo-banner";
+import { fitHints } from "../../utils/fit-hints";
+import { LOGO_WIDTH } from "../logo-art";
 import { FIXED_STEPS, type FooterHint, hintsWidth, isFixed, type SelectableRow } from "./model";
 
 /** What the footer shows from: the setup as it is now. */

@@ -22,7 +22,8 @@ import { duplicateNameDetails } from "../utils/project-selector-rows";
 import { scrollIndexedItemIntoView } from "../utils/scroll";
 import { middleTruncateCells } from "../utils/terminal-text";
 import { type KeyHintItem, KeyHintList } from "./key-hint";
-import LogoBanner, { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-banner";
+import { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-art";
+import LogoBanner from "./logo-banner";
 import MessageBox, { type UIMessageKind } from "./message-box";
 import MoreMarker from "./more-marker";
 

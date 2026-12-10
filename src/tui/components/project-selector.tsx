@@ -17,7 +17,8 @@ import {
 import { scrollElementIntoView } from "../utils/scroll";
 import { clipLeft } from "../utils/terminal-text";
 import { KeyHintList } from "./key-hint";
-import { LOGO_WIDTH, ScreenLogo } from "./logo-banner";
+import { LOGO_WIDTH } from "./logo-art";
+import { ScreenLogo } from "./logo-banner";
 import MessageBox from "./message-box";
 import MoreMarker from "./more-marker";
 

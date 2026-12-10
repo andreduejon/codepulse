@@ -4,9 +4,10 @@ import type { CommandBarMode } from "../app/ui-state";
 import { useAppState } from "../context/state";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { useT } from "../hooks/use-t";
+import { fitHints, type RankedHint } from "../utils/fit-hints";
 import { sameList } from "../utils/same-list";
 import { endTruncate } from "../utils/truncate";
-import { fitHints, KeyHintList, type RankedHint, useSpinner } from "./key-hint";
+import { KeyHintList, useSpinner } from "./key-hint";
 
 interface FooterHint extends RankedHint {
   disabled?: boolean;

@@ -1,8 +1,8 @@
 import type { MouseEvent } from "@opentui/core";
 import { createMemo, For, Show } from "solid-js";
 import { useT } from "../../hooks/use-t";
+import { cutValue } from "../../utils/cut-value";
 import { truncateCells } from "../../utils/terminal-text";
-import { cutValue } from "../dropdown-field";
 import { useHoverTip } from "../hover-tip";
 import type { ProviderNeed } from "./changes";
 import { ARROW, type Change, changeColumns, ROW_WIDTH, SUMMARY_INDENT } from "./model";
