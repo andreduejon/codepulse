@@ -4,7 +4,9 @@ import {
   copySources,
   groupSuggestions,
   matchingSuggestions,
+  namesInWords,
   OTHERS_GROUP,
+  ownGroupHeader,
   remoteRepoName,
   sharedValueSuggestions,
 } from "./suggestions";
@@ -18,16 +20,24 @@ describe("groupSuggestions", () => {
     { path: "/code/new", group: "mine" },
   ];
 
-  test("lists the other repositories' groups, the fullest first, each noting its repositories", () => {
+  test("lists the other repositories' groups, the fullest first, each saying its repositories", () => {
     expect(groupSuggestions(known, "/code/new")).toEqual([
-      { value: "shop", note: "Shop API, shop-web" },
-      { value: "payments", note: "billing" },
+      { value: "shop", about: "Used by Shop API and shop-web." },
+      { value: "payments", about: "Used by billing." },
     ]);
   });
 
-  test("a group many share is offered once, its note naming three and counting the rest", () => {
-    const many = ["a", "b", "c", "d", "e"].map(name => ({ path: `/code/${name}`, group: "big" }));
-    expect(groupSuggestions(many, "/code/x")).toEqual([{ value: "big", note: "a, b, c and 2 more" }]);
+  test("a group many share is offered once, naming five of them and counting the rest", () => {
+    const many = ["a", "b", "c", "d", "e", "f", "g"].map(name => ({ path: `/code/${name}`, group: "big" }));
+    expect(groupSuggestions(many, "/code/x")).toEqual([{ value: "big", about: "Used by a, b, c, d, e and 2 more." }]);
+  });
+
+  test("names read as a sentence says them", () => {
+    expect(namesInWords([])).toBe("");
+    expect(namesInWords(["shop"])).toBe("shop");
+    expect(namesInWords(["shop", "web"])).toBe("shop and web");
+    expect(namesInWords(["a", "b", "c"])).toBe("a, b and c");
+    expect(namesInWords(["a", "b", "c"], 1)).toBe("a and 2 more");
   });
 
   test("none when no other repository has a group", () => {
@@ -48,12 +58,12 @@ describe("sharedValueSuggestions", () => {
     "/code/billing": ["https://ci/job/billing", "https://ci/job/common"],
   };
 
-  test("a list's entries each, what this repository's group uses first under its name, then the others", () => {
+  test("a list's entries each, what this repository's group uses first under its header, then the others", () => {
     expect(sharedValueSuggestions(known, "/code/new", repo => jobs[repo.path], "shop")).toEqual([
-      { value: "https://ci/job/common", note: "billing, shop-web", group: "shop" },
-      { value: "https://ci/job/api", note: "shop-api", group: "shop" },
-      { value: "https://ci/job/web", note: "shop-web", group: "shop" },
-      { value: "https://ci/job/billing", note: "billing", group: OTHERS_GROUP },
+      { value: "https://ci/job/common", about: "Used by billing and shop-web.", group: ownGroupHeader("shop") },
+      { value: "https://ci/job/api", about: "Used by shop-api.", group: ownGroupHeader("shop") },
+      { value: "https://ci/job/web", about: "Used by shop-web.", group: ownGroupHeader("shop") },
+      { value: "https://ci/job/billing", about: "Used by billing.", group: OTHERS_GROUP },
     ]);
   });
 
@@ -100,7 +110,7 @@ describe("copySources", () => {
 describe("appNameSuggestions", () => {
   test("the remote's name when it differs from the folder's", () => {
     expect(appNameSuggestions("/code/shop", "git@github.com:acme/shop-web.git")).toEqual([
-      { value: "shop-web", note: "name on the remote" },
+      { value: "shop-web", about: "The name in the remote's address." },
     ]);
   });
 

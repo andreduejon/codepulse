@@ -45,3 +45,35 @@ export function posixDirname(path: string): string {
   if (slash === 1 && path.startsWith("/")) return "//";
   return path.slice(0, slash);
 }
+
+/**
+ * A path's last name, trailing slashes aside, as the platform reads it: `shop` of `/code/shop/`, and on Windows of
+ * `C:\code\shop` too. On POSIX a backslash is part of a name (`team\repo` of `/work/team\repo`).
+ */
+export function lastName(path: string, windows: boolean): string {
+  return path.split(windows ? /[\\/]+/ : /\/+/).findLast(Boolean) ?? path;
+}
+
+/** A Windows root as one key: either slash, repeated ones as one (`\\server\\share\\` and `//server//share/` alike). */
+function windowsRootKey(root: string): string {
+  const unc = /^[\\/]{2}[^\\/]/.test(root);
+  const key = root.replace(/[\\/]+/g, "/").replace(/\/$/, "");
+  return unc ? `/${key}` : key;
+}
+
+/** An absolute path as one folder's key: `.`, `..`, repeated and trailing slashes aside, on Windows either slash and any case. */
+function folderKey(path: string, windows: boolean): string {
+  const trim = (normal: string) => (normal.length > 1 ? normal.replace(/\/$/, "") : normal);
+  if (!windows) return trim(posixNormalize(path));
+  const root = windowsRoot(path);
+  const rest = posixNormalize(`/${path.slice(root.length).replace(/\\/g, "/")}`);
+  return (windowsRootKey(root) + trim(rest)).toLowerCase();
+}
+
+/**
+ * Whether two absolute paths name one folder, as the platform reads them: on Windows Git names the open repository
+ * `C:/code/shop` while the settings have `C:\code\shop`, and a letter's case doesn't matter.
+ */
+export function samePath(a: string, b: string, windows: boolean): boolean {
+  return a === b || folderKey(a, windows) === folderKey(b, windows);
+}

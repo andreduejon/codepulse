@@ -6,7 +6,7 @@
  * or live git subprocess dependencies.
  */
 
-import type { Commit, GraphRow } from "./types";
+import type { Commit, GraphRow, RefInfo } from "./types";
 import { isUncommittedHash, UNCOMMITTED_HASH } from "./types";
 
 /**
@@ -37,16 +37,23 @@ export function computeSilentMaxCount(
  * Determine whether a fresh load result is identical to what's already loaded,
  * so that a silent auto-refresh can skip unnecessary reactive updates.
  *
- * Compares both hash and refs (serialized) for every commit.
+ * Compares both hash and refs (each ref's name, type and whether it is current) for every commit.
  *
  * @param oldCommits  Currently loaded commits (including possible uncommitted node).
  * @param newCommits  Freshly fetched commits (including possible uncommitted node).
  */
 export function isStaleResult(oldCommits: Commit[], newCommits: Commit[]): boolean {
   if (oldCommits.length !== newCommits.length) return false;
-  return oldCommits.every(
-    (c, i) => c.hash === newCommits[i].hash && JSON.stringify(c.refs) === JSON.stringify(newCommits[i].refs),
-  );
+  return oldCommits.every((c, i) => c.hash === newCommits[i].hash && sameRefs(c.refs, newCommits[i].refs));
+}
+
+/** The same refs in the same order: each of a ref's fields compared, without serializing them (twice per commit). */
+function sameRefs(a: readonly RefInfo[], b: readonly RefInfo[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++)
+    if (a[i].name !== b[i].name || a[i].type !== b[i].type || a[i].isCurrent !== b[i].isCurrent) return false;
+  return true;
 }
 
 /** Find the loaded commit decorated as the checked-out branch or detached HEAD. */

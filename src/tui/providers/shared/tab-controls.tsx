@@ -3,10 +3,12 @@
  * selects and activates, a one-line control (an action such as `Copy as JSON`, or a `[value]` switch such as Group by),
  * and a filter row that starts editing when the cursor lands on it.
  */
-import { type KeyEvent, MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
+import { type KeyEvent, MouseButton, type Renderable } from "@opentui/core";
 import { createEffect, createSignal, type JSX, onCleanup, Show } from "solid-js";
-import type { DetailNavRef } from "../../components/detail-types";
+import { CopiedBadge } from "../../components/copied-badge";
 import { useT } from "../../hooks/use-t";
+import type { DetailNavRef } from "../../types/detail-nav-ref";
+import { useDetailRowMouse } from "./detail-rows";
 
 /** What the controls read from their tab. */
 export interface TabControlsProps {
@@ -27,33 +29,24 @@ export interface TabControlsProps {
  * the cursor order (index < 0) are inert and never highlighted, and the action row (`actionKey`: Scan, Reload) ignores
  * clicks while it is busy or the provider can't work.
  */
-export function useTabRows(props: Readonly<TabControlsProps>, activate: () => unknown, actionKey = "scan") {
+export function useTabRows(
+  props: Readonly<TabControlsProps>,
+  activate: () => unknown,
+  actionKey = "scan",
+  actionDisabled: () => boolean = () => !!(props.loading || props.unavailable),
+) {
   const t = useT();
-  const [hoveredKey, setHoveredKey] = createSignal<string | null>(null);
-  const cursored = (index: number) => index >= 0 && props.detailFocused() && props.detailCursorIndex() === index;
-  const mouseRow = (key: string, index: () => number) => ({
-    onMouseOver: () => setHoveredKey(key),
-    onMouseOut: () => setHoveredKey(null),
-    onMouseDown: (event: MouseEvent) => {
-      if (!props.mouseEnabled || event.button !== MouseButton.LEFT || index() < 0) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (key === actionKey && (props.loading || props.unavailable)) return;
-      props.onMouseFocus?.();
-      props.setDetailCursorIndex(index());
-      activate();
-    },
+  const mouse = useDetailRowMouse({
+    mouseEnabled: () => props.mouseEnabled,
+    onMouseFocus: props.onMouseFocus,
+    setDetailCursorIndex: props.setDetailCursorIndex,
+    activate,
+    inert: key => key === actionKey && actionDisabled(),
   });
+  const cursored = (index: number) => index >= 0 && props.detailFocused() && props.detailCursorIndex() === index;
   const background = (key: string, index: number) =>
-    cursored(index)
-      ? t().backgroundElementActive
-      : index >= 0 &&
-          props.mouseEnabled &&
-          hoveredKey() === key &&
-          (key !== actionKey || !(props.loading || props.unavailable))
-        ? t().backgroundElement
-        : undefined;
-  return { cursored, mouseRow, background, clearHover: () => setHoveredKey(null) };
+    cursored(index) ? t().backgroundElementActive : index >= 0 ? mouse.hoverBg(key) : undefined;
+  return { cursored, mouseRow: mouse.mouseRow, background, clearHover: mouse.clearHover };
 }
 
 export type TabRows = ReturnType<typeof useTabRows>;
@@ -104,9 +97,7 @@ export function TabControlRow(props: {
         </text>
       </Show>
       <Show when={props.copied}>
-        <text selectable={!props.mouseEnabled} flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
-          {" ✓ copied "}
-        </text>
+        <CopiedBadge selectable={!props.mouseEnabled} />
       </Show>
     </box>
   );
@@ -204,8 +195,6 @@ export function TabFilterRow(props: {
       ? t().backgroundElement
       : t().background;
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: TUI filter row also supports keyboard Enter.
-    // biome-ignore lint/a11y/useKeyWithMouseEvents: Keyboard selection and Enter provide equivalent input access.
     <box
       ref={props.rowRef}
       height={1}

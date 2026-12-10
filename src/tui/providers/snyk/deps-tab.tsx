@@ -2,11 +2,11 @@ import type { KeyEvent, Renderable } from "@opentui/core";
 import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
-import { DETAIL_PANEL_WIDTH_FRACTION } from "../../constants";
+import { detailUsableWidth } from "../../components/detail-types";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
-import { BUSY } from "../../utils/busy-text";
+import { scrolledCells } from "../../utils/terminal-text";
 import { useDetailTree } from "../shared/detail-tree";
 import {
   type DependencyGroupBy,
@@ -18,7 +18,14 @@ import { dependencyPackageList } from "./deps-packages";
 import { DependencyRow, dependencyLabelWidth, isEmptyHeader, parentKey } from "./deps-row";
 import { buildDependencyTree, defaultDependencyExpansion } from "./deps-tree";
 import { highlightMatch, SnykFilterRow, useSnykFilter } from "./filter";
-import { SnykControlRow, type SnykDetailTabProps, scanLabel, snykScanIdentity, useSnykRows } from "./tab-shared";
+import {
+  SnykControlRow,
+  type SnykDetailTabProps,
+  scanLabel,
+  scanStatus,
+  snykScanIdentity,
+  useSnykRows,
+} from "./tab-shared";
 import { useSnykTabMemory } from "./view-memory";
 
 export type SnykDependenciesTabProps = SnykDetailTabProps & {
@@ -31,6 +38,33 @@ const VULNERABILITY_SHORTCUT = { key: "v", desc: "vulnerabilities" };
 
 const GROUP_BY_OPTIONS: DependencyGroupBy[] = ["tree", "package"];
 const SCOPE_OPTIONS: DependencyScopeFilter[] = ["all", "prod", "dev"];
+
+function sameDependencyRow(a: DependencyTreeRow, b: DependencyTreeRow): boolean {
+  if (
+    a.key !== b.key ||
+    a.kind !== b.kind ||
+    a.depth !== b.depth ||
+    a.prefix !== b.prefix ||
+    a.label !== b.label ||
+    a.projectIndex !== b.projectIndex ||
+    a.scope !== b.scope ||
+    a.expandable !== b.expandable ||
+    a.expanded !== b.expanded ||
+    a.reference !== b.reference ||
+    a.cycle !== b.cycle ||
+    a.count !== b.count ||
+    a.total !== b.total ||
+    a.direct !== b.direct ||
+    a.vulnerability !== b.vulnerability ||
+    a.pin !== b.pin ||
+    a.removable !== b.removable ||
+    a.matches !== b.matches ||
+    a.path.length !== b.path.length
+  )
+    return false;
+  for (let i = 0; i < a.path.length; i++) if (a.path[i] !== b.path[i]) return false;
+  return true;
+}
 
 export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
   const t = useT();
@@ -56,15 +90,14 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
     buildDependencyTree(projects(), expanded(), filter.query(), scope(), groupBy(), vulnerabilities()),
   );
   // <For> keys by identity; reuse unchanged rows so typing does not re-render thousands of them.
-  let rowCache = new Map<string, { json: string; row: DependencyTreeRow }>();
+  let rowCache = new Map<string, DependencyTreeRow>();
   const rows = createMemo(() => {
-    const next = new Map<string, { json: string; row: DependencyTreeRow }>();
+    const next = new Map<string, DependencyTreeRow>();
     const list = tree().rows.map(row => {
-      const json = JSON.stringify(row);
       const previous = rowCache.get(row.key);
-      const kept = previous?.json === json ? previous : { json, row };
+      const kept = previous && sameDependencyRow(previous, row) ? previous : row;
       next.set(row.key, kept);
-      return kept.row;
+      return kept;
     });
     rowCache = next;
     return list;
@@ -87,8 +120,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
   let disposed = false;
   let previousView = "";
 
-  const usableWidth = () =>
-    Math.max(1, props.contentWidth ?? Math.max(Math.floor(dimensions().width * DETAIL_PANEL_WIDTH_FRACTION), 60) - 4);
+  const usableWidth = () => Math.max(1, detailUsableWidth(props.contentWidth, dimensions().width));
   /** Sibling groups (same parent) with any triangle reserve its column on every row, so `dev`/`repeated` line up. */
   const markerGroups = createMemo(
     () => new Set(rows().flatMap(row => (row.kind === "dependency" && row.vulnerability ? [parentKey(row)] : []))),
@@ -326,7 +358,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
         id="scan"
         index={scanIndex()}
         label={scanLabel(props)}
-        status={props.loading ? BUSY.scanning : undefined}
+        status={scanStatus(props)}
         disabled={props.unavailable}
         mouseEnabled={props.mouseEnabled}
         rowRef={rowRef("scan")}
@@ -397,7 +429,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
                   row.kind !== "dependency" && !isEmptyHeader(row) ? (
                     <strong>{label(row)}</strong>
                   ) : cursored(index()) && row.kind === "dependency" ? (
-                    label(row, true).substring(bannerOffset(), bannerOffset() + labelWidth(row))
+                    scrolledCells(label(row, true), bannerOffset(), labelWidth(row))
                   ) : row.kind === "dependency" ? (
                     highlightedLabel(row)
                   ) : (

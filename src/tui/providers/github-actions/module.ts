@@ -4,9 +4,9 @@ import { githubProvider } from "../../../core/github/definition";
 import { githubEvents, githubPullEventKind, githubPullEvents } from "../../../core/github/events";
 import { GITHUB_ID, GITHUB_PULLS_TAB } from "../../../core/github/id";
 import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
+import { runMark } from "../../components/detail-legend";
 import { providerModule } from "../module";
 import { ciGraphColumns } from "../shared/ci-columns";
-import { runMark } from "../shared/detail-legend";
 import { type GitHubDetailSource, githubDetail, githubPullsDetail } from "./detail-entry";
 import { GITHUB_HELP } from "./help";
 import { GITHUB_LEGEND, PULLS_LEGEND, pullMark, pullWord } from "./legend";
@@ -26,6 +26,9 @@ export const githubModule = providerModule({
       get status() {
         return state.providerStatusFor(githubProvider.id);
       },
+      // For a copy: one that outlives its repository or settings is not copied with empty logs.
+      readJobLog: (jobId, run, signal) => github.fetchJobLogForJob(jobId, run, signal, true),
+      readRunArtifacts: github.fetchRunArtifacts,
       onOpenJobLog: (job: GitHubJob, run: GitHubWorkflowRun, jobs?: GitHubJob[], search?: string) =>
         onOpenJobLog(githubJobLogTarget(github, job, run, jobs ?? [job], search)),
       pullRequestsAt: github.pullRequestsAt,

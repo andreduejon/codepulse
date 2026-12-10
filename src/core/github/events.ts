@@ -4,32 +4,51 @@ import { formatDuration } from "../duration";
 import { categorize } from "../status";
 import { GITHUB_ID, GITHUB_PULLS_TAB } from "./id";
 import type { GitHubCacheEntry } from "./merge";
-import type { GitHubPullRequest } from "./types";
+import type { GitHubPullRequest, GitHubWorkflowRun } from "./types";
+
+/**
+ * What a run is a run of, for a later run to fix its failure: its workflow's id. Two workflow files can share a name, so
+ * a name is only enough for a run cached without its id when one workflow of the runs has that name; with two, such a
+ * run has no subject, and nothing fixes its failure. A name alone is a subject of its own kind: a workflow named `100`
+ * is not the one with id 100.
+ */
+function workflowSubjects(runs: readonly GitHubWorkflowRun[]): (run: GitHubWorkflowRun) => string | undefined {
+  const ids = new Map<string, Set<number>>();
+  for (const run of runs)
+    if (run.workflowId !== undefined) ids.set(run.name, (ids.get(run.name) ?? new Set()).add(run.workflowId));
+  return run => {
+    if (run.workflowId !== undefined) return `workflow:${run.workflowId}`;
+    const named = ids.get(run.name);
+    if (!named) return `workflow-name:${run.name}`;
+    return named.size === 1 ? `workflow:${[...named][0]}` : undefined;
+  };
+}
 
 export function githubEvents(
   app: string,
   entries: readonly Pick<GitHubCacheEntry, "sha" | "runs">[],
 ): DashboardEvent[] {
-  return runEvents(
-    app,
-    GITHUB_ID,
-    entries.flatMap(entry => entry.runs),
-    run => {
-      const status = categorize(run.status, run.conclusion);
-      return {
-        status,
-        text: `${run.name} #${run.runNumber} ${VERBS[status]}`,
-        ...(run.url ? { url: run.url } : {}),
-        ...(run.headBranch ? { branch: run.headBranch } : {}),
-        facts: [
-          ...fact("Workflow", run.name),
-          ...fact("Run", `#${run.runNumber}`),
-          ...fact("Trigger", run.event),
-          ...fact("Duration", formatDuration(run.startedAt ?? null, run.updatedAt)),
-        ],
-      };
-    },
-  );
+  const runs = entries.flatMap(entry => entry.runs);
+  const subjectOf = workflowSubjects(runs);
+  return runEvents(app, GITHUB_ID, runs, run => {
+    const subject = subjectOf(run);
+    const status = categorize(run.status, run.conclusion);
+    return {
+      status,
+      text: `${run.name} #${run.runNumber} ${VERBS[status]}`,
+      // A run of its workflow: a later one on the same branch passing fixes a failure before it.
+      ...(subject ? { subject } : {}),
+      label: `#${run.runNumber}`,
+      ...(run.url ? { url: run.url } : {}),
+      ...(run.headBranch ? { branch: run.headBranch } : {}),
+      facts: [
+        ...fact("Workflow", run.name),
+        ...fact("Run", `#${run.runNumber}`),
+        ...fact("Trigger", run.event),
+        ...fact("Duration", formatDuration(run.startedAt ?? null, run.updatedAt)),
+      ],
+    };
+  });
 }
 
 /** How a pull request event reads: `PR #123 opened`. */

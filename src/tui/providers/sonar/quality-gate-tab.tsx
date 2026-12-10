@@ -4,30 +4,27 @@
  * of the commit folded below. `Copy analysis as JSON` copies it all, for
  * a reader or an LLM. `o` on an analysis opens it on the server.
  */
-
-import type { Renderable } from "@opentui/core";
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, For, Show } from "solid-js";
 import { hasSeveralProjects, latestAnalyses, sonarRunName } from "../../../core/sonar/commit-data";
 import { sonarConditionName } from "../../../core/sonar/conditions";
 import type { SonarCommitData, SonarGate } from "../../../core/sonar/types";
-import type { DetailMemory } from "../../components/detail-memory";
-import type { DetailNavRef } from "../../components/detail-types";
+import { CopiedBadge } from "../../components/copied-badge";
+import { createRememberedSignal } from "../../hooks/detail-memory";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatRelativeDate } from "../../utils/date";
+import { statusColor } from "../../utils/status-color";
 import { ProviderSummaryRow } from "../shared/detail-rows";
-import { useDetailTree } from "../shared/detail-tree";
-import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
-import { statusColor } from "../shared/status";
+import { type DetailTabNavProps, toggleInSet, useCommitReload, useDetailTree } from "../shared/detail-tree";
+import { useOpenRowShortcut } from "../shared/open-row";
 import { TabControlRow, useTabRows } from "../shared/tab-controls";
 import { ratingColor } from "./colors";
 import { type GateLine, measureNumber, qualityGateJson, qualityGateTree } from "./quality-gate-model";
-import { controlsOf } from "./tab-props";
 import { treeRows } from "./tree";
 import { SonarTreeRow } from "./tree-row";
 
-export interface SonarQualityGateTabProps {
+export interface SonarQualityGateTabProps extends DetailTabNavProps {
   sha: string;
   getCommitData: (sha: string) => SonarCommitData | null;
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
@@ -35,16 +32,6 @@ export interface SonarQualityGateTabProps {
   projectCount?: () => number;
   unavailableReason?: string | null;
   loading?: boolean;
-  mouseEnabled?: boolean;
-  onMouseFocus?: () => void;
-  navRef?: DetailNavRef;
-  detailCursorIndex: () => number;
-  detailFocused: () => boolean;
-  setDetailCursorAction: (action: string | null) => void;
-  setDetailCursorIndex: (idx: number) => void;
-  setDetailCursorShortcut?: (shortcut: RowShortcut | null) => void;
-  /** Keeps what was opened and closed while the tab is not shown. */
-  memory?: DetailMemory;
   /** The analysis the tab is shown for (the Dashboard's event), and its mark's color. */
   target?: string;
   targetColor?: string;
@@ -53,56 +40,27 @@ export interface SonarQualityGateTabProps {
 const RELOAD = "reload";
 const COPY = "copyJson";
 
-/**
- * What the tab keeps per commit: the nodes opened or closed against their default, and the Dashboard target the cursor
- * was put on (once: the user moves on from there).
- */
-interface GateMemory {
-  sha: string | null;
-  toggled: Set<string>;
-  targeted?: string | null;
-}
-
 export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   const t = useT();
   const { copiedId, copyToClipboard } = useClipboard();
   const data = () => props.getCommitData(props.sha);
   const several = () => hasSeveralProjects(data(), props.projectCount?.() ?? 0);
   const reloadEnabled = () => !props.unavailableReason;
-  /** The commit Reload commit runs for: busy until its fetch, queued behind another or not, is done. */
-  const [reloadingSha, setReloadingSha] = createSignal<string | null>(null);
-  const reloadBusy = () => !!props.loading || reloadingSha() === props.sha;
-  const reload = async () => {
-    const sha = props.sha;
-    setReloadingSha(sha);
-    try {
-      await props.fetchCommitData?.(sha, true);
-    } finally {
-      if (untrack(reloadingSha) === sha) setReloadingSha(null);
-    }
-  };
-
-  const kept = props.memory?.("gate", (): GateMemory => ({ sha: null, toggled: new Set() })) ?? {
-    sha: null,
-    toggled: new Set<string>(),
-  };
-  const [toggled, setToggled] = createSignal<Set<string>>(
-    kept.sha === untrack(() => props.sha) ? kept.toggled : new Set(),
-  );
-  // Another commit starts from each node's default.
-  createEffect(() => {
-    if (kept.sha === props.sha) return;
-    kept.sha = props.sha;
-    kept.toggled = new Set();
-    setToggled(kept.toggled);
+  const { busy: reloadBusy, reload } = useCommitReload({
+    sha: () => props.sha,
+    fetchCommitData: props.fetchCommitData,
+    loading: () => props.loading,
+    unavailable: () => props.unavailableReason,
   });
-  const toggle = (key: string) => {
-    const next = new Set(toggled());
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    kept.toggled = next;
-    setToggled(next);
-  };
+
+  const [toggled, setToggled] = createRememberedSignal(
+    props.memory,
+    "gate.toggled",
+    () => props.sha,
+    () => new Set<string>(),
+  );
+  const targeted = props.memory?.("gate.targeted", () => ({ id: null as string | null })) ?? { id: null };
+  const toggle = (key: string) => setToggled(prev => toggleInSet(prev, key));
 
   const nodes = createMemo(() => qualityGateTree(data()));
   // Under the summary row, each on its branch, as a CI tab's builds.
@@ -128,11 +86,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     else if (row && row.open !== null) toggle(row.key);
     return false;
   };
-  const tabRows = useTabRows(
-    controlsOf(props, reloadBusy, () => !reloadEnabled()),
-    activate,
-    RELOAD,
-  );
+  const tabRows = useTabRows(props, activate, RELOAD, () => reloadBusy() || !reloadEnabled());
   const tree = useDetailTree({
     navRef: props.navRef,
     keys,
@@ -150,6 +104,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     },
     setDetailCursorShortcut: props.setDetailCursorShortcut,
   });
+  // Another commit starts from each node's default.
   createEffect(() => {
     const row = current();
     if (!props.detailFocused() || !row) props.setDetailCursorAction(null);
@@ -158,32 +113,30 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     else if (row === COPY || row.value.kind === "build") props.setDetailCursorAction("copy");
     else props.setDetailCursorAction(row.open === null ? null : row.open ? "collapse" : "expand");
   });
-  /** The row of the Dashboard's event: an analysis, a queued scan, or an earlier analysis of the commit (folded). */
-  const targetRow = (target: string) =>
-    keys().find(key => key === target || key === `queued:${target}` || key.endsWith(`:earlier:${target}`));
+
   // The Dashboard's analysis or scan: the cursor starts on it, once (toggles and refreshes leave the cursor be). An
   // earlier analysis of the commit opens its folded node first.
   createEffect(() => {
     const target = props.target;
     if (!target || !props.detailFocused()) return;
     const id = `${props.sha}\0${target}`;
-    if (kept.targeted === id) return;
-    const key = targetRow(target);
+    if (targeted.id === id) return;
+    const key = keys().find(k => k === target || k === `queued:${target}` || k.endsWith(`:earlier:${target}`));
     if (key) {
-      kept.targeted = id;
+      targeted.id = id;
       props.setDetailCursorIndex(indexOf(key));
       props.navRef?.scrollToCursor?.();
       return;
     }
     // An earlier analysis of the commit: its newest analysis's node and its folded Earlier node open, once each.
-    const earlier = data()?.analyses.find(analysis => analysis.key === target);
+    const earlier = data()?.analyses.find(a => a.key === target);
     const newest = earlier
       ? latestAnalyses(data()?.analyses ?? []).find(
-          analysis => analysis.project === earlier.project && analysis.sonarBranch === earlier.sonarBranch,
+          a => a.project === earlier.project && a.sonarBranch === earlier.sonarBranch,
         )
       : undefined;
     if (!newest || newest.key === target) return;
-    const closed = (node: string) => rows().some(row => row.key === node && row.open === false);
+    const closed = (node: string) => rows().some(r => r.key === node && r.open === false);
     if (closed(newest.key)) toggle(newest.key);
     else if (closed(`${newest.key}:earlier`)) toggle(`${newest.key}:earlier`);
   });
@@ -193,12 +146,6 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   const text = (value: string, fg: string) => (
     <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={fg}>
       {value}
-    </text>
-  );
-
-  const copiedMark = () => (
-    <text selectable={!props.mouseEnabled} flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
-      {" ✓ copied "}
     </text>
   );
 
@@ -247,26 +194,26 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         return {
           label: `Build ${line.build}`,
           labelColor: muted(),
-          right: copiedId() === key ? copiedMark() : undefined,
+          right: copiedId() === key ? <CopiedBadge selectable={!props.mouseEnabled} /> : undefined,
         };
       case "conditions":
         return { label: "Conditions" };
-      case "condition": {
-        // What was measured and the gate's threshold, muted, then its mark on the right, as a job's.
-        const { condition, widths } = line;
+      case "condition":
         return {
-          label: sonarConditionName(condition.metric),
+          label: sonarConditionName(line.condition.metric),
           right: (
             <>
-              {text(` ${line.value.padStart(widths.value)} / ${line.threshold.padEnd(widths.threshold)}`, muted())}
-              {text(` ${condition.passed ? "✓" : "✗"}`, condition.passed ? t().success : t().error)}
+              {text(
+                ` ${line.value.padStart(line.widths.value)} / ${line.threshold.padEnd(line.widths.threshold)}`,
+                muted(),
+              )}
+              {text(` ${line.condition.passed ? "✓" : "✗"}`, line.condition.passed ? t().success : t().error)}
             </>
           ),
         };
-      }
       case "measures":
         return { label: "Measures" };
-      case "measure": {
+      case "measure":
         // The count or the percent, muted; then the rating's letter in its color on the right, where the marks stand.
         return {
           label: line.label,
@@ -277,14 +224,11 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
             </>
           ),
         };
-      }
       case "earlier":
         return { label: "Earlier analyses of this commit", right: text(` ${line.count}`, muted()) };
     }
     return { label: key };
   };
-
-  const rowRef = (key: string) => (element: Renderable) => tree.ref(key)(element);
 
   return (
     <box flexDirection="column" width="100%">
@@ -297,7 +241,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         status={reloadBusy() ? BUSY.fetchingAnalyses : undefined}
         disabled={reloadBusy() || !reloadEnabled()}
         mouseEnabled={props.mouseEnabled}
-        rowRef={rowRef(RELOAD)}
+        rowRef={tree.ref(RELOAD)}
       />
       <Show when={data()}>
         <TabControlRow
@@ -307,7 +251,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
           label="Copy analysis as JSON"
           copied={copiedId() === COPY}
           mouseEnabled={props.mouseEnabled}
-          rowRef={rowRef(COPY)}
+          rowRef={tree.ref(COPY)}
         />
         {/* As a CI tab's `total builds`: every analysis of the commit, the earlier ones too, not a scan still to come. */}
         <ProviderSummaryRow label="total analyses" count={data()?.analyses.length ?? 0} />
@@ -322,7 +266,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
               rows={tabRows}
               row={row}
               index={indexOf(row.key)}
-              rowRef={rowRef(row.key)}
+              rowRef={tree.ref(row.key)}
               mouseEnabled={props.mouseEnabled}
               label={view().label}
               labelColor={view().labelColor}

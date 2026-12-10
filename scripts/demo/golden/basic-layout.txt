@@ -1,0 +1,158 @@
+=== shot 1: graph (80x20) ===
+  ────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description
+  ────────────────────────────────────────────────────────────────────────────
+    █               bf08113   dev   origin/dev  feat(api): export request m…
+    │
+    █               e6209dd  feat(api): add a health endpoint
+    │
+    █               3447db9   main   +3   +1  docs: rewrite the README for …
+    │
+    │ █             6adc455   feature…   origin/…  wip(payments): retry pol…
+    │ │
+    █─╯             64ddc8a  feat(payments): retry failed payments with exp…
+    │
+    █               917f7b3  perf(cart): cache price lookups
+    │
+    █─╮             1bb16fb  Merge pull request #23 from demo/feature/i18n
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar        ▴
+  │
+
+=== shot 2: opened (80x20) ===
+  ────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description
+  ────────────────────────────────────────────────────────────────────────────
+    █               bf08113   dev   origin/dev  feat(api): export request m…
+    │
+    █               e6209dd  feat(api): add a health endpoint
+    │
+    █               3447db9   main   +3   +1  docs: rewrite the README for …
+    │
+    │ █             6adc455   feature…   origin/…  wip(payments): retry pol…
+    │ │
+    █─╯             64ddc8a  feat(payments): retry failed payments with exp…
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar        ▾
+  │
+  │   normal   search   path   ancestry                          86 commits
+  │
+  │   customer-notification-service   shop   shop-web                  main
+  │
+
+=== shot 3: github (80x20) ===
+  ────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description
+  ────────────────────────────────────────────────────────────────────────────
+    █               bf08113   +2   PR #124   +1  feat(api): export request …
+    │
+    █               e6209dd  feat(api): add a health endpoint
+    │
+    █               3447db9   main   +3   PR #122  docs: rewrite the README…
+    │
+    │ █             6adc455   +2   PR #123  wip(payments): retry policy typ…
+    │ │
+    █─╯             64ddc8a  feat(payments): retry failed payments with exp…
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar        ▾
+  │
+  │   normal   search   path   ancestry                          86 commits
+  │
+  │   customer-notification-service   shop   shop-web                  main
+  │
+
+=== shot 4: dashboard (80x20) ===
+  ────────────────────────────────────────────────────────────────────────────
+   Provider     Branch           Event                         Commit   Time
+  ────────────────────────────────────────────────────────────────────────────
+  ────────────────────────────── Today · Mon, 2 Mar ──────────────────────────
+   Snyk         main             ▲ scan · 4 vulnerabilities…   3447db9  09:30
+   Snyk         dev              ▲ scan · 4 vulnerabilities…   bf08113  09:30
+   GitHub       dev              ● Deploy preview #78 queued   bf08113  09:30
+   GitHub       dev              ● CI #814 running             bf08113  09:30
+   Sonar        dev              ● shop queued                 bf08113  09:29
+   Sonar        main             ● shop running                917f7b3  09:29
+   Jenkins      dev              ● dev #7 running              bf08113  09:28
+   OpenShift    dev              ✓ shop-api #44 passed in s…   bf08113  09:27
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar        ▾
+  │
+  │   most recent   problems first   problems only       filter   58 events
+  │
+  │   ◂   shop   ▸        Git   GitHub   Jenkins   OpenShift   Snyk   Sonar
+  │
+
+=== shot 5: dashboard-closed (80x20) ===
+  ────────────────────────────────────────────────────────────────────────────
+   Provider     Branch           Event                         Commit   Time
+  ────────────────────────────────────────────────────────────────────────────
+  ────────────────────────────── Today · Mon, 2 Mar ──────────────────────────
+   Snyk         main             ▲ scan · 4 vulnerabilities…   3447db9  09:30
+   Snyk         dev              ▲ scan · 4 vulnerabilities…   bf08113  09:30
+   GitHub       dev              ● Deploy preview #78 queued   bf08113  09:30
+   GitHub       dev              ● CI #814 running             bf08113  09:30
+   Sonar        dev              ● shop queued                 bf08113  09:29
+   Sonar        main             ● shop running                917f7b3  09:29
+   Jenkins      dev              ● dev #7 running              bf08113  09:28
+   OpenShift    dev              ✓ shop-api #44 passed in s…   bf08113  09:27
+   GitHub       main             ✓ Deploy to shop-prod with…   3447db9  09:01
+   Jenkins      main             ✓ main #42 passed             3447db9  09:00
+   OpenShift    main             ! BackOff · pod shop-api-7…   64ddc8a  09:00
+   GitHub       docs/readme      ✓ PR #122 merged · docs: ┌────────────────────┐
+                                                          │ 02. Mar 2026 09:00 │
+  │                                                       └────────────────────┘
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar        ▴
+  │
+
+=== shot 6: low-wide (120x24) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description                                                Author         Date
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    █               bf08113   dev   origin/dev  feat(api): export request metrics       Demo Dev       5m ago
+    │
+    █               e6209dd  feat(api): add a health endpoint                           Demo Dev       50m ago
+    │
+    █               3447db9   v0.42.0   main   +2   +1  docs: rewrite the README for …  Noah Park      1h ago
+    │
+    │ █             6adc455   feature/pa…   origin/fea…  wip(payments): retry policy …  Mei Chen       6h ago
+    │ │
+    █─╯             64ddc8a  feat(payments): retry failed payments with exponential b…  Demo Dev       7h ago
+    │
+    █               917f7b3  perf(cart): cache price lookups                            Noah Park      20h ago
+    │
+    █─╮             1bb16fb  Merge pull request #23 from demo/feature/i18n              Sam O'Brien    2d ago
+    │ │
+    │ █             0166f71  feat(i18n): add French                                     Sam O'Brien    2d ago
+    │ │
+    │ █─╮           5245790  Merge branch 'main' into feature/i18n                      Sam O'Brien    2d ago
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                                ▴
+  │
+
+=== shot 7: too-small (79x20) ===
+
+
+
+
+
+
+        │
+        │     Terminal too small (79×20)
+        │     Resize to at least 80 columns and 20 rows.
+        │
+        │                                                  v0.25.0
+        │
+
+                                                                 q quit
+
+
+
+
+
+
+

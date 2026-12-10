@@ -1,5 +1,5 @@
-import { basename } from "node:path";
 import type { KnownRepoInfo } from "../../core/settings/config";
+import { repoDisplayName } from "./group-repos";
 
 export type ProjectSelectorRow =
   | { kind: "group"; label: string }
@@ -40,7 +40,7 @@ export function buildProjectSelectorRows(
   currentRepo?: string,
   home = "",
 ): ProjectSelectorRow[] {
-  const parentDetailsByPath = duplicateNameDetails(repos, displayName, home);
+  const parentDetailsByPath = duplicateNameDetails(repos, repoDisplayName, home);
 
   const buckets = new Map<string, KnownRepoInfo[]>();
   repos.forEach(repo => {
@@ -61,9 +61,9 @@ export function buildProjectSelectorRows(
       rows.push({ kind: "group", label: group });
       rows.push(
         ...entries
-          .sort((a, b) => displayName(a).localeCompare(displayName(b)))
+          .sort((a, b) => repoDisplayName(a).localeCompare(repoDisplayName(b)))
           .map(repo => {
-            const label = displayName(repo);
+            const label = repoDisplayName(repo);
             return {
               kind: "repo" as const,
               label,
@@ -91,10 +91,6 @@ export function isSelectableProjectSelectorRow(
   row: ProjectSelectorRow,
 ): row is Extract<ProjectSelectorRow, { kind: "repo" | "path-input" }> {
   return (row.kind === "repo" && !row.current) || row.kind === "path-input";
-}
-
-function displayName(repo: KnownRepoInfo): string {
-  return repo.appName?.trim() || basename(repo.path);
 }
 
 function shortPath(path: string, home: string): string {

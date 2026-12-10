@@ -8,11 +8,11 @@
  */
 import type { KeyEvent, ScrollBoxRenderable } from "@opentui/core";
 import { batch } from "solid-js";
-import type { DialogId } from "../app/ui-state";
-import type { DetailNavRef } from "../components/detail-types";
 import { SHIFT_JUMP } from "../constants";
 import type { AppActions, AppState, DetailTab } from "../context/state";
 import { allowRepeatNav } from "../keyboard/repeat";
+import type { DetailNavRef } from "../types/detail-nav-ref";
+import type { DialogId } from "../types/ui-state";
 import { scheduleScrollIntoView, scrollElementIntoView } from "../utils/scroll";
 import { getAvailableTabs } from "../utils/tab-utils";
 

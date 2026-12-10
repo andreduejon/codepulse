@@ -1,6 +1,6 @@
 /** Git's auto refresh, gated: what it reads when, with a fake Git and a short interval. */
 import { expect, test } from "bun:test";
-import { createRoot } from "solid-js";
+import { createRoot, createSignal } from "solid-js";
 import type { GitPort } from "../../core/git/port";
 import type { Commit } from "../../core/git/types";
 import { pause, waitFor } from "../../testing/wait";
@@ -150,6 +150,32 @@ test("a quiet reload that takes over a shown one ends its loading: the graph doe
     release();
     await waitFor(() => !app.state.loading());
     expect(app.state.commits()).toHaveLength(1);
+  } finally {
+    app.dispose();
+  }
+});
+
+test("a repository shown before comes back with its graph on screen while it is read again, not blank", async () => {
+  let release: () => void = () => {};
+  let reads = 0;
+  const { git } = fakeGit({
+    // The read after the switch takes long: the restored graph must show meanwhile.
+    slowLog: () => (++reads === 2 ? new Promise<void>(resolve => (release = resolve)) : Promise.resolve()),
+  });
+  const app = createRoot(dispose => {
+    const [path, setPath] = createSignal("/repo");
+    const { state, actions } = createAppState(100, 0, 0);
+    useDataLoader({ repoPath: path, git, state, actions });
+    return { state, setPath, dispose };
+  });
+  try {
+    await waitFor(() => app.state.graphRows().length > 0 && !app.state.loading());
+    // As repo-session.ts restores a snapshot: the rows are there, nothing loading, then the path moves.
+    app.setPath("/other");
+    await waitFor(() => reads === 2);
+    expect(app.state.loading()).toBe(false);
+    expect(app.state.graphRows().length).toBeGreaterThan(0);
+    release();
   } finally {
     app.dispose();
   }

@@ -104,7 +104,7 @@
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0
     │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
     │ │                                                                                                                                       └─ package.json                                M   +5 -1
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a  Demo Dev       7h ago
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …  Demo Dev       7h ago
     │
     █                           917f7b3  perf(cart): cache price lookups                                    Noah Park      20h ago
     │
@@ -151,7 +151,7 @@
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0
     │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
     │ │                                                                                                                                       └─ package.json                                M   +5 -1
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a  Demo Dev       7h ago
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …  Demo Dev       7h ago
     │
     █                           917f7b3  perf(cart): cache price lookups                                    Noah Park      20h ago
     │
@@ -198,7 +198,7 @@
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0
     │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago             ├─ package-lock.json                           M   +9 -2
     │ │                                                                                                                                       └─ package.json                                M   +5 -1
-    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, a  Demo Dev       7h ago
+    █─╯                         64ddc8a  feat(payments): retry failed payments with exponential backoff, …  Demo Dev       7h ago
     │
     █                           917f7b3  perf(cart): cache price lookups                                    Noah Park      20h ago
     │

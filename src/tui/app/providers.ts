@@ -20,8 +20,8 @@ import {
 } from "../providers/module";
 import { CI_GRAPH_COLUMNS } from "../providers/shared/ci-columns";
 import type { JobLogTarget } from "../providers/shared/job-log-dialog";
-import type { TabNotice } from "./app-tab-notice";
-import type { RepoSettings } from "./repo-settings";
+import type { RepoSettings } from "../types/repo-settings";
+import type { TabNotice } from "../types/tab-notice";
 
 /** A started provider with its module. */
 interface Hosted {

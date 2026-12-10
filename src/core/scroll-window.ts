@@ -44,6 +44,28 @@ export function visibleRange(
 }
 
 /**
+ * Whether the items mounted (`range`) still hold the screen from `top`, `height` lines, with at least half the overscan
+ * beyond it on both sides (or the list's own end): then they stay, and the window moves on by a block of items once the
+ * screen comes that near its edge, not by one item at each line scrolled. `offsets` null: each item is one line.
+ */
+export function keepsRange(
+  range: { start: number; end: number },
+  offsets: readonly number[] | null,
+  count: number,
+  top: number,
+  height: number,
+  overscan: number,
+): boolean {
+  if (range.end > count || range.start >= range.end) return false;
+  const margin = Math.floor(overscan / 2);
+  const mountedTop = offsets ? offsets[range.start] : range.start;
+  const mountedBottom = offsets ? offsets[range.end] : range.end;
+  const roomAbove = range.start === 0 || top - mountedTop >= margin;
+  const roomBelow = range.end === count || mountedBottom - (top + height) >= margin;
+  return roomAbove && roomBelow;
+}
+
+/**
  * How far to scroll so an item (from `itemTop`, `itemHeight` lines) shows with `padding` lines around it on a screen
  * from `viewTop`, `viewHeight` lines; 0 when it shows. An item taller than the screen shows from its top.
  */

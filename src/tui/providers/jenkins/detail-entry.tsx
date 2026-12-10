@@ -1,3 +1,4 @@
+import type { ReadArtifacts, ReadFailedStep } from "../../../core/jenkins/run-json";
 import type {
   JenkinsCommitData,
   JenkinsFailedTest,
@@ -5,7 +6,7 @@ import type {
   JenkinsJobFetchResult,
   JenkinsRun,
 } from "../../../core/jenkins/types";
-import { scopedMemory } from "../../components/detail-memory";
+import { scopedMemory } from "../../hooks/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { JenkinsDetailTab } from "./detail-tab";
 import { JENKINS_LEGEND } from "./legend";
@@ -18,6 +19,12 @@ export interface JenkinsDetailSource extends ProviderDetailSource<JenkinsCommitD
   fetchCommitData?: (sha: string, force?: boolean) => Promise<void>;
   /** A build in the log viewer at an entry: 0 is the full log, stage `i` is `i + 1`. */
   onOpenBuild?: (run: JenkinsRun, pipeline: JenkinsJob, entry: number) => void;
+  /** A build's console, for `Copy build as JSON`. */
+  readConsole?: (run: JenkinsRun, signal?: AbortSignal) => Promise<string>;
+  /** A failed stage's failed step and its own log, for `Copy build as JSON`. */
+  readFailedStep?: ReadFailedStep;
+  /** The files a build archived, for `Copy build as JSON`. */
+  readArtifacts?: ReadArtifacts;
   /** A failed test's error and stack in the log viewer, ←/→ to the other failed tests. */
   onOpenTestFailure?: (run: JenkinsRun, failed: JenkinsFailedTest[], index: number) => void;
 }
@@ -37,6 +44,9 @@ export const jenkinsDetail = detailEntry<JenkinsDetailSource>({
       memory={scopedMemory(props.context.memory, "jenkins")}
       onOpenBuild={props.source.onOpenBuild}
       onOpenTestFailure={props.source.onOpenTestFailure}
+      readConsole={props.source.readConsole}
+      readFailedStep={props.source.readFailedStep}
+      readArtifacts={props.source.readArtifacts}
       targetRunId={props.context.target}
       targetColor={props.context.targetColor}
     />

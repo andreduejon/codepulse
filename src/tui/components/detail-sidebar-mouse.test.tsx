@@ -1,17 +1,27 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { InputRenderable, type KeyEvent, type Renderable, RGBA, type ScrollBoxRenderable } from "@opentui/core";
+import { InputRenderable, type KeyEvent, type ScrollBoxRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import { createSignal } from "solid-js";
 import * as repo from "../../adapters/git/repo";
 import { buildGraph } from "../../core/git/graph";
-import type { CommitDetail, DiffTarget } from "../../core/git/types";
-import { UNCOMMITTED_HASH } from "../../core/git/types";
-import type { GitHubJob, GitHubWorkflowRun } from "../../core/github/types";
-import type { JenkinsJob, JenkinsRun } from "../../core/jenkins/types";
-import type { OpenShiftResource } from "../../core/openshift/types";
+import { type DiffTarget, UNCOMMITTED_HASH } from "../../core/git/types";
 import type { ProviderDetailView } from "../../core/provider-model";
 import type { SnykScanResult } from "../../core/snyk/types";
+import {
+  FIXTURE_DATE as date,
+  makeCommitDetail,
+  makeGitHubJob,
+  makeGitHubRun,
+  makeJenkinsJob,
+  makeJenkinsRun,
+  makeNavRef,
+  makeOpenShiftData,
+  makeOpenShiftResource,
+  makeSnykDepProject,
+  makeSnykScan,
+} from "../../testing/fixtures";
 import { testRender } from "../../testing/render";
+import { descendants, rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
 import { defaultProviderModules } from "../context/provider-modules";
 import { AppStateContext, createAppState, type ProviderStatus } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
@@ -19,99 +29,21 @@ import { handleDetailKey } from "../hooks/handle-detail-keys";
 import * as clipboard from "../hooks/use-clipboard";
 import { providerDetails } from "../providers/detail-entries";
 import DetailPanel from "./detail-panel";
-import type { DetailNavRef } from "./detail-types";
 import GraphView from "./graph";
 
-const date = "2026-10-01T12:00:00Z";
-const detail: CommitDetail = {
-  hash: "abc123456789",
-  shortHash: "abc1234",
-  parents: [],
-  subject: "Graph fixture",
-  body: "Sidebar body",
-  author: "Alice",
-  authorEmail: "alice@example.com",
-  authorDate: date,
-  committer: "Alice",
-  committerEmail: "alice@example.com",
-  commitDate: date,
-  refs: [],
-  files: Array.from({ length: 40 }, (_, i) => ({
-    path: `file-${String(i + 1).padStart(3, "0")}.ts`,
-    status: "M",
-    additions: 1,
-    deletions: 0,
-  })),
-};
-const run: GitHubWorkflowRun = {
-  id: 1,
-  name: "Workflow fixture",
-  status: "completed",
-  conclusion: "success",
-  headSha: detail.hash,
-  event: "push",
-  runNumber: 1,
-  startedAt: date,
-  updatedAt: date,
-};
-const job: GitHubJob = {
-  id: 1,
-  name: "Job fixture",
-  status: "completed",
-  conclusion: "success",
-  startedAt: date,
-  completedAt: date,
-  steps: [],
-};
-const jenkinsRun: JenkinsRun = {
-  ...run,
+const detail = makeCommitDetail({ subject: "Graph fixture", body: "Sidebar body", fileCount: 40 });
+const run = makeGitHubRun({ name: "Workflow fixture" });
+const job = makeGitHubJob({ name: "Job fixture" });
+const jenkinsRun = makeJenkinsRun({ name: "Build fixture" });
+const jenkinsJob = makeJenkinsJob({
   id: "1",
-  name: "Build fixture",
-  startedAt: date,
-  url: "https://jenkins.invalid/build",
-  jobLabel: "pipeline",
-  jobUrl: "https://jenkins.invalid/job",
-};
-// Its one stage is the row under the build, named like the GitHub job so both click the same label.
-const jenkinsJob: JenkinsJob = {
-  ...job,
-  id: "1",
-  name: "Pipeline",
   steps: [
     { id: "stage", name: job.name, status: "completed", conclusion: "success", startedAt: date, completedAt: date },
   ],
-};
-const resource: OpenShiftResource = {
-  id: "pod",
-  kind: "Pod",
-  namespace: "team-fixture",
-  name: "Pod fixture",
-  status: "running",
-  imageRefs: [],
-};
-const scan: SnykScanResult = {
-  sha: detail.hash,
-  scannedAt: date,
-  includesDev: true,
-  dependencyProjects: [],
-  counts: { critical: 0, high: 1, medium: 0, low: 0 },
-  findings: [
-    {
-      id: "finding",
-      title: "Finding metadata",
-      cves: ["CVE-2026-0100"],
-      severity: "high",
-      dependency: "fixture-package",
-      installedVersion: "1.0.0",
-      fixedVersion: "2.0.0",
-      project: "fixture",
-      fixedIn: [],
-      exploit: null,
-      cvssScore: null,
-      targetFile: "package.json",
-    },
-  ],
-};
+});
+const resource = makeOpenShiftResource({ namespace: "team-fixture", name: "Pod fixture" });
+const scan = makeSnykScan();
+
 async function renderSidebar(provider: ProviderDetailView | "git" = "git", snykScan: SnykScanResult = scan) {
   const theme = createThemeState();
   const [dialog, setDialog] = createSignal<string | null>(null);
@@ -119,14 +51,7 @@ async function renderSidebar(provider: ProviderDetailView | "git" = "git", snykS
   const [commandMode, setCommandMode] = createSignal("search");
   const [draft, setDraft] = createSignal("unfinished");
   const [busy, setBusy] = createSignal(false);
-  const navRef: DetailNavRef = {
-    itemCount: 0,
-    itemRefs: [],
-    activateCurrentItem: () => false,
-    lastJumpFrom: null,
-    pendingJumpDirection: null,
-    scrollToFile: () => {},
-  };
+  const navRef = makeNavRef();
   let app!: ReturnType<typeof createAppState>;
   let scrollbox!: ScrollBoxRenderable;
   let graphScrollbox!: ScrollBoxRenderable;
@@ -157,6 +82,7 @@ async function renderSidebar(provider: ProviderDetailView | "git" = "git", snykS
       app.actions.setDetailActiveTab(provider === "git" ? "files" : provider);
       app.actions.setSearchQuery("applied");
       app.actions.setViewingBranch("main");
+      const status = (): ProviderStatus => (busy() ? { kind: "loading" } : { kind: "idle" });
       return (
         <ThemeContext.Provider value={theme}>
           <AppStateContext.Provider value={app}>
@@ -185,8 +111,8 @@ async function renderSidebar(provider: ProviderDetailView | "git" = "git", snykS
                       getCommitData: () => ({ sha: detail.hash, runs: [run] }),
                       fetchJobsForRun: async () => ({ jobs: [job], error: null }),
                       fetchCommitData: reload,
-                      get status(): ProviderStatus {
-                        return busy() ? { kind: "loading" } : { kind: "idle" };
+                      get status() {
+                        return status();
                       },
                       onOpenJobLog: openJob,
                     },
@@ -194,26 +120,13 @@ async function renderSidebar(provider: ProviderDetailView | "git" = "git", snykS
                       getCommitData: () => ({ sha: detail.hash, runs: [jenkinsRun], resolved: true }),
                       fetchJobsForRun: async () => ({ jobs: [jenkinsJob], error: null }),
                       fetchCommitData: reload,
-                      get status(): ProviderStatus {
-                        return busy() ? { kind: "loading" } : { kind: "idle" };
+                      get status() {
+                        return status();
                       },
                       onOpenBuild: openJob,
                     },
                     openshift: {
-                      getCommitData: () => ({
-                        sha: detail.hash,
-                        liveFetched: true,
-                        namespaces: [
-                          {
-                            namespace: resource.namespace,
-                            pods: [resource],
-                            deployments: [],
-                            deploymentConfigs: [],
-                            builds: [],
-                            imageStreamTags: [],
-                          },
-                        ],
-                      }),
+                      getCommitData: () => makeOpenShiftData(detail.hash, [resource]),
                       fetchCommitData: reload,
                       isLoading: busy,
                       onOpenResource: openJob,
@@ -236,53 +149,29 @@ async function renderSidebar(provider: ProviderDetailView | "git" = "git", snykS
     },
     { width: 120, height: 24, useMouse: true, enableMouseMovement: true },
   );
-  const flush = () => setup.flush({ maxPasses: 20 });
-  const frame = () => setup.captureCharFrame();
-  const point = (label: string) => {
+  const screen = screenHelpers(setup, 20);
+  const point = (label: string, offset = 1) => {
     if (label === "filter") {
-      const all = (node: Renderable): Renderable[] => node.getChildren().flatMap(child => [child, ...all(child)]);
-      const row = all(setup.renderer.root).find(node => node instanceof InputRenderable)?.parent;
+      const row = descendants(setup.renderer.root).find(node => node instanceof InputRenderable)?.parent;
       if (!row) throw new Error("Filter row missing.");
       return { x: row.x + 1, y: row.screenY };
     }
-    const rows = frame().split("\n");
-    const y = rows.findIndex(row => row.includes(label));
-    if (y < 0) throw new Error(`Missing visible text: ${label}\n${frame()}`);
-    expect(y).toBeGreaterThanOrEqual(0);
-    return { x: rows[y].indexOf(label) + 1, y };
-  };
-  const clickAt = async (
-    x: number,
-    y: number,
-    button: typeof MouseButtons.LEFT | typeof MouseButtons.RIGHT = MouseButtons.LEFT,
-  ) => {
-    await setup.mockMouse.click(x, y, button);
-    await flush();
+    return screen.point(label, offset);
   };
   const click = async (
-    label: string,
+    target: string | { x: number; y: number },
     button: typeof MouseButtons.LEFT | typeof MouseButtons.RIGHT = MouseButtons.LEFT,
   ) => {
-    const { x, y } = point(label);
-    await clickAt(x, y, button);
-  };
-  const move = async (x = 0, y = 0) => {
-    await setup.mockMouse.moveTo(x, y);
-    await flush();
-  };
-  const cell = (x: number, y: number) => {
-    let column = 0;
-    return setup.captureSpans().lines[y]?.spans.find(span => {
-      column += span.text.length;
-      return column > x;
-    });
+    const { x, y } = typeof target === "string" ? point(target) : target;
+    await setup.mockMouse.click(x, y, button);
+    await screen.flush();
   };
   const dispose = async () => {
     if (navRef.scrollTimer) clearTimeout(navRef.scrollTimer);
     await setup.dispose();
   };
   try {
-    await flush();
+    await screen.flush();
   } catch (error) {
     await dispose();
     throw error;
@@ -290,6 +179,9 @@ async function renderSidebar(provider: ProviderDetailView | "git" = "git", snykS
   return {
     ...setup,
     ...app,
+    ...screen,
+    point,
+    click,
     scrollbox,
     graphScrollbox,
     navRef,
@@ -302,23 +194,15 @@ async function renderSidebar(provider: ProviderDetailView | "git" = "git", snykS
     searchFocused,
     commandMode,
     draft,
-    flush,
-    frame,
-    point,
-    clickAt,
-    click,
-    move,
-    cell,
     dispose,
     theme: theme.theme(),
   };
 }
 
 test("sidebar first click focuses before file activation; hover, leave and wheel preserve focus and applied filters", async () => {
-  const d = await renderSidebar();
-  try {
+  await withSetup(await renderSidebar(), async d => {
     const row = d.point("file-002.ts");
-    await d.move(row.x, row.y);
+    await d.move(row);
     expect(d.state.detailFocused()).toBe(false);
     expect(d.state.detailCursorIndex()).toBe(0);
     expect(d.focus).not.toHaveBeenCalled();
@@ -338,7 +222,7 @@ test("sidebar first click focuses before file activation; hover, leave and wheel
     expect(d.state.viewingBranch()).toBe("main");
     await d.move();
     expect(d.state.detailFocused()).toBe(true);
-    expect(d.cell(row.x, row.y)?.bg).toEqual(RGBA.fromHex(d.theme.backgroundElementActive));
+    expect(d.cellAt(row.x, row.y)?.bg).toEqual(rgba(d.theme.backgroundElementActive));
     await d.mockMouse.scroll(d.scrollbox.x + 4, d.scrollbox.y + 3, "down");
     await d.flush();
     expect(d.scrollbox.scrollTop).toBeGreaterThan(0);
@@ -349,18 +233,15 @@ test("sidebar first click focuses before file activation; hover, leave and wheel
     await d.flush();
     expect(d.state.detailFocused()).toBe(false);
     expect(d.focus).toHaveBeenCalledTimes(1);
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("sidebar tab edges, active tab and noninteractive area focus; disabled tabs do not", async () => {
-  const d = await renderSidebar();
-  try {
+  await withSetup(await renderSidebar(), async d => {
     for (const offset of [-1, 0, 1]) {
       d.actions.setDetailFocused(false);
       const info = d.point("Info");
-      await d.clickAt(info.x, info.y + offset);
+      await d.click({ x: info.x, y: info.y + offset });
       expect(d.state.detailFocused()).toBe(true);
       expect(d.state.detailActiveTab()).toBe("info");
     }
@@ -381,18 +262,14 @@ test("sidebar tab edges, active tab and noninteractive area focus; disabled tabs
     await d.flush();
     await d.click("No modified files");
     expect(d.state.detailFocused()).toBe(true);
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("tab bar hides stashes outside Git and keeps the full Vulnerabilities label clickable", async () => {
-  const d = await renderSidebar();
-  try {
+  await withSetup(await renderSidebar(), async d => {
     d.actions.setStashByParent(new Map([[detail.hash, [{ ...detail, hash: "stash", parents: [detail.hash] }]]]));
     await d.flush();
     expect(d.frame()).toContain("Stashes (1)");
-
     for (const provider of ["github-actions", "jenkins", "openshift", "snyk"] as const) {
       d.actions.setActiveProviderView(provider);
       d.actions.setDetailActiveTab("info");
@@ -406,69 +283,43 @@ test("tab bar hides stashes outside Git and keeps the full Vulnerabilities label
         expect(d.frame()).toContain("CVE-2026-0100");
       }
     }
-
     d.actions.setActiveProviderView("git");
     await d.flush();
     expect(d.frame()).toContain("Stashes (1)");
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("Dependencies tab routes cached graphs and owns keyboard cursor navigation alongside Vulnerabilities and Info", async () => {
   const withDependencies: SnykScanResult = {
     ...scan,
     dependencyProjects: [
-      {
-        targetFile: "bun.lock",
-        packageManager: "bun",
-        status: "scanned",
-        reason: null,
-        graphs: [
-          {
-            targetFile: "yarn.lock",
-            packageManager: "yarn",
-            rootNodeId: "root",
-            packages: [
-              { id: "fixture-deps@1.0.0", name: "fixture-deps", version: "1.0.0" },
-              { id: "fixture-parent@1.0.0", name: "fixture-parent", version: "1.0.0" },
-              { id: "fixture-child@1.0.0", name: "fixture-child", version: "1.0.0" },
-            ],
-            nodes: [
-              {
-                nodeId: "root",
-                pkgId: "fixture-deps@1.0.0",
-                deps: ["parent"],
-                scope: "unknown",
-                referenceNodeId: null,
-              },
-              {
-                nodeId: "parent",
-                pkgId: "fixture-parent@1.0.0",
-                deps: ["child"],
-                scope: "prod",
-                referenceNodeId: null,
-              },
-              { nodeId: "child", pkgId: "fixture-child@1.0.0", deps: [], scope: "dev", referenceNodeId: null },
-            ],
-          },
+      makeSnykDepProject(
+        [
+          { id: "fixture-deps@1.0.0", name: "fixture-deps" },
+          { id: "fixture-parent@1.0.0", name: "fixture-parent" },
+          { id: "fixture-child@1.0.0", name: "fixture-child" },
         ],
-      },
+        [
+          { nodeId: "root", pkgId: "fixture-deps@1.0.0", deps: ["parent"], scope: "unknown" },
+          { nodeId: "parent", pkgId: "fixture-parent@1.0.0", deps: ["child"] },
+          { nodeId: "child", pkgId: "fixture-child@1.0.0", scope: "dev" },
+        ],
+        { targetFile: "bun.lock", packageManager: "bun", graphTarget: "yarn.lock", graphPm: "yarn" },
+      ),
     ],
   };
-  const d = await renderSidebar("snyk", withDependencies);
-  const key = async (name: string) => {
-    handleDetailKey({ name, preventDefault() {} } as KeyEvent, {
-      state: d.state,
-      actions: d.actions,
-      dialog: () => null,
-      getDetailScrollboxRef: () => d.scrollbox,
-      detailNavRef: d.navRef,
-      getCommitData: () => withDependencies,
-    });
-    await d.flush();
-  };
-  try {
+  await withSetup(await renderSidebar("snyk", withDependencies), async d => {
+    const key = async (name: string) => {
+      handleDetailKey({ name, preventDefault() {} } as KeyEvent, {
+        state: d.state,
+        actions: d.actions,
+        dialog: () => null,
+        getDetailScrollboxRef: () => d.scrollbox,
+        detailNavRef: d.navRef,
+        getCommitData: () => withDependencies,
+      });
+      await d.flush();
+    };
     expect(d.frame()).toContain("Dependencies");
     await d.click("Vulnerabilities");
     await key("right");
@@ -476,7 +327,6 @@ test("Dependencies tab routes cached graphs and owns keyboard cursor navigation 
     expect(d.frame()).toContain("bun.lock (converted)");
     expect(d.frame()).toContain("fixture-parent@1.0.0");
     expect(d.frame()).not.toContain("fixture-child@1.0.0");
-
     await d.click("fixture-parent@1.0.0");
     expect(d.state.detailCursorIndex()).toBeGreaterThan(0);
     expect(d.state.detailCursorAction()).toBe("collapse");
@@ -486,7 +336,6 @@ test("Dependencies tab routes cached graphs and owns keyboard cursor navigation 
     expect(d.state.detailCursorIndex()).toBe(selected);
     expect(d.state.detailCursorAction()).toBe("expand");
     expect(d.frame()).not.toContain("fixture-child@1.0.0");
-
     await key("right");
     expect(d.state.detailActiveTab()).toBe("info");
     await key("left");
@@ -495,73 +344,42 @@ test("Dependencies tab routes cached graphs and owns keyboard cursor navigation 
     await key("left");
     expect(d.state.detailActiveTab()).toBe("snyk");
     expect(d.frame()).toContain("CVE-2026-0100");
-
     d.actions.setCursorIndex(1);
     await d.flush();
-    expect(d.frame().split("\n").slice(0, 3).join("\n")).toContain("Dependencies");
-  } finally {
-    await d.dispose();
-  }
+    expect(d.rows().slice(0, 3).join("\n")).toContain("Dependencies");
+  });
 });
 
 test("clearing either Snyk filter reveals its row after navigating deep into a long tree", async () => {
-  const findings = Array.from({ length: 200 }, (_, index) => ({
+  const findings = Array.from({ length: 200 }, (_, i) => ({
     ...scan.findings[0],
-    id: `fixture-${index}`,
-    dependency: `fixture-${index}`,
+    id: `fixture-${i}`,
+    dependency: `fixture-${i}`,
   }));
   const many: SnykScanResult = {
     ...scan,
     counts: { critical: 0, high: 200, medium: 0, low: 0 },
     findings,
     dependencyProjects: [
-      {
-        targetFile: "bun.lock",
-        packageManager: "bun",
-        status: "scanned",
-        reason: null,
-        graphs: [
-          {
-            targetFile: "yarn.lock",
-            packageManager: "yarn",
-            rootNodeId: "root",
-            packages: [
-              { id: "fixture-root@1", name: "fixture-root", version: "1" },
-              ...findings.map(finding => ({
-                id: `${finding.dependency}@1.0.0`,
-                name: finding.dependency,
-                version: "1.0.0",
-              })),
-            ],
-            nodes: [
-              {
-                nodeId: "root",
-                pkgId: "fixture-root@1",
-                deps: findings.map(finding => finding.id),
-                scope: "unknown",
-                referenceNodeId: null,
-              },
-              ...findings.map(finding => ({
-                nodeId: finding.id,
-                pkgId: `${finding.dependency}@1.0.0`,
-                deps: [],
-                scope: "prod" as const,
-                referenceNodeId: null,
-              })),
-            ],
-          },
+      makeSnykDepProject(
+        [
+          { id: "fixture-root@1", name: "fixture-root", version: "1" },
+          ...findings.map(f => ({ id: `${f.dependency}@1.0.0`, name: f.dependency })),
         ],
-      },
+        [
+          { nodeId: "root", pkgId: "fixture-root@1", deps: findings.map(f => f.id), scope: "unknown" },
+          ...findings.map(f => ({ nodeId: f.id, pkgId: `${f.dependency}@1.0.0` })),
+        ],
+        { targetFile: "bun.lock", packageManager: "bun", graphTarget: "yarn.lock", graphPm: "yarn" },
+      ),
     ],
   };
   for (const tab of ["snyk", "snyk-deps"] as const) {
-    const d = await renderSidebar("snyk", many);
-    try {
+    await withSetup(await renderSidebar("snyk", many), async d => {
       d.actions.setDetailActiveTab(tab);
       await d.flush();
       await d.click("filter");
-      await d.mockInput.typeText("fixture");
-      await d.flush();
+      await d.type("fixture");
       d.navRef.activateCurrentItem();
       await d.flush();
       d.actions.setDetailCursorIndex(150);
@@ -576,133 +394,118 @@ test("clearing either Snyk filter reveals its row after navigating deep into a l
         detailNavRef: d.navRef,
       });
       await d.flush();
-      // Vulnerabilities: Copy JSON and Group by above its filter; Dependencies adds Scope.
       const filterIndex = tab === "snyk" ? 3 : 4;
       expect(d.state.detailCursorIndex()).toBe(filterIndex);
       expect(d.scrollbox.scrollTop).toBeLessThanOrEqual(filterIndex);
       const row = d.navRef.itemRefs[filterIndex];
       expect(row.screenY).toBeGreaterThanOrEqual(d.scrollbox.viewport.screenY);
       expect(row.screenY).toBeLessThan(d.scrollbox.viewport.screenY + d.scrollbox.viewport.height);
-    } finally {
-      await d.dispose();
-    }
+    });
   }
-  // Two 200-row trees: about a second here, but over the 5-second default on the slow Intel Mac release runner.
 }, 20_000);
 
 test("Info row establishes focus before copy activation", async () => {
-  let d: Awaited<ReturnType<typeof renderSidebar>> | undefined;
-  const copy = mock(() => expect(d?.state.detailFocused()).toBe(true));
+  let focused!: () => boolean;
+  const copy = mock(() => expect(focused()).toBe(true));
   const spy = spyOn(clipboard, "useClipboard").mockImplementation(() => ({
     copiedId: () => null,
     copyToClipboard: copy,
   }));
   try {
-    d = await renderSidebar();
-    d.actions.setDetailActiveTab("info");
-    await d.flush();
-    await d.click(detail.hash);
-    expect(copy).toHaveBeenCalledTimes(1);
-    expect(copy).toHaveBeenLastCalledWith(detail.hash, "hash");
-    expect(d.focus).toHaveBeenCalledTimes(1);
-    expect(d.state.detailCursorAction()).toBe("copy");
+    await withSetup(await renderSidebar(), async d => {
+      focused = d.state.detailFocused;
+      d.actions.setDetailActiveTab("info");
+      await d.flush();
+      await d.click(detail.hash);
+      expect(copy).toHaveBeenCalledTimes(1);
+      expect(copy).toHaveBeenLastCalledWith(detail.hash, "hash");
+      expect(d.focus).toHaveBeenCalledTimes(1);
+      expect(d.state.detailCursorAction()).toBe("copy");
+    });
   } finally {
-    try {
-      await d?.dispose();
-    } finally {
-      spy.mockRestore();
-    }
+    spy.mockRestore();
   }
 });
 
 test("stash and working-tree rows focus before their existing activation", async () => {
   const load = spyOn(repo, "getStashFiles").mockResolvedValue(detail.files.slice(0, 2));
-  const d = await renderSidebar();
   try {
-    const stash = {
-      ...detail,
-      hash: "stash-fixture",
-      parents: [detail.hash],
-      refs: [{ name: "stash@{0}", type: "stash" as const, isCurrent: false }],
-    };
-    d.actions.setStashByParent(new Map([[detail.hash, [stash]]]));
-    d.actions.setDetailActiveTab("stashes");
-    await d.flush();
-    await d.click("stash@{0}");
-    expect(d.state.detailFocused()).toBe(true);
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(d.frame()).toContain("file-002.ts");
-    d.actions.setDetailFocused(false);
-    await d.click("file-002.ts");
-    expect(d.openDiff).toHaveBeenCalledTimes(1);
-    expect(d.openDiff.mock.calls[0][0].source).toBe("stash");
-    const working = { ...detail, hash: UNCOMMITTED_HASH };
-    d.actions.setCommits([working]);
-    d.actions.setGraphRows(buildGraph([working]));
-    d.actions.setUncommittedDetail({ staged: [], unstaged: detail.files.slice(0, 2), untracked: [] });
-    d.actions.setDetailActiveTab("unstaged");
-    d.actions.setDetailFocused(false);
-    await d.flush();
-    await d.click("file-002.ts");
-    expect(d.state.detailFocused()).toBe(true);
-    expect(d.openDiff).toHaveBeenCalledTimes(2);
-    expect(d.openDiff.mock.calls[1][0].source).toBe("unstaged");
-    expect(d.focus).toHaveBeenCalledTimes(3);
+    await withSetup(await renderSidebar(), async d => {
+      const stash = {
+        ...detail,
+        hash: "stash-fixture",
+        parents: [detail.hash],
+        refs: [{ name: "stash@{0}", type: "stash" as const, isCurrent: false }],
+      };
+      d.actions.setStashByParent(new Map([[detail.hash, [stash]]]));
+      d.actions.setDetailActiveTab("stashes");
+      await d.flush();
+      await d.click("stash@{0}");
+      expect(d.state.detailFocused()).toBe(true);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(d.frame()).toContain("file-002.ts");
+      d.actions.setDetailFocused(false);
+      await d.click("file-002.ts");
+      expect(d.openDiff).toHaveBeenCalledTimes(1);
+      expect(d.openDiff.mock.calls[0][0].source).toBe("stash");
+      const working = { ...detail, hash: UNCOMMITTED_HASH };
+      d.actions.setCommits([working]);
+      d.actions.setGraphRows(buildGraph([working]));
+      d.actions.setUncommittedDetail({ staged: [], unstaged: detail.files.slice(0, 2), untracked: [] });
+      d.actions.setDetailActiveTab("unstaged");
+      d.actions.setDetailFocused(false);
+      await d.flush();
+      await d.click("file-002.ts");
+      expect(d.state.detailFocused()).toBe(true);
+      expect(d.openDiff).toHaveBeenCalledTimes(2);
+      expect(d.openDiff.mock.calls[1][0].source).toBe("unstaged");
+      expect(d.focus).toHaveBeenCalledTimes(3);
+    });
   } finally {
-    try {
-      await d.dispose();
-    } finally {
-      load.mockRestore();
-    }
+    load.mockRestore();
   }
 });
 
 test("an open dialog blocks sidebar and graph clicks, hover and native wheel", async () => {
-  const d = await renderSidebar();
-  try {
+  await withSetup(await renderSidebar(), async d => {
     await d.click("file-002.ts");
-    {
-      d.setDialog("diff");
+    d.setDialog("diff");
+    await d.flush();
+    const row = d.point("file-003.ts");
+    const bg = d.cellAt(row.x, row.y)?.bg;
+    await d.move(row);
+    expect(d.cellAt(row.x, row.y)?.bg).toEqual(bg);
+    await d.click("file-003.ts");
+    await d.click("Info");
+    await d.click("Graph row 1");
+    expect(d.state.detailFocused()).toBe(true);
+    expect(d.state.cursorIndex()).toBe(0);
+    expect(d.state.detailCursorIndex()).toBe(1);
+    expect(d.state.detailActiveTab()).toBe("files");
+    expect(d.openDiff).toHaveBeenCalledTimes(1);
+    expect(d.focus).toHaveBeenCalledTimes(1);
+    for (const sb of [d.scrollbox, d.graphScrollbox]) {
+      const top = sb.scrollTop;
+      await d.mockMouse.scroll(sb.x + 4, sb.y + 3, "down");
       await d.flush();
-      const row = d.point("file-003.ts");
-      const bg = d.cell(row.x, row.y)?.bg;
-      await d.move(row.x, row.y);
-      expect(d.cell(row.x, row.y)?.bg).toEqual(bg);
-      await d.click("file-003.ts");
-      await d.click("Info");
-      await d.click("Graph row 1");
-      expect(d.state.detailFocused()).toBe(true);
-      expect(d.state.cursorIndex()).toBe(0);
-      expect(d.state.detailCursorIndex()).toBe(1);
-      expect(d.state.detailActiveTab()).toBe("files");
-      expect(d.openDiff).toHaveBeenCalledTimes(1);
-      expect(d.focus).toHaveBeenCalledTimes(1);
-      for (const sb of [d.scrollbox, d.graphScrollbox]) {
-        const top = sb.scrollTop;
-        await d.mockMouse.scroll(sb.x + 4, sb.y + 3, "down");
-        await d.flush();
-        expect(sb.scrollTop).toBe(top);
-      }
-      d.setDialog(null);
-      await d.flush();
-      await d.click("Graph row 1", MouseButtons.RIGHT);
-      expect(d.state.detailFocused()).toBe(true);
+      expect(sb.scrollTop).toBe(top);
     }
+    d.setDialog(null);
+    await d.flush();
+    await d.click("Graph row 1", MouseButtons.RIGHT);
+    expect(d.state.detailFocused()).toBe(true);
     await d.click("Graph row 1");
     expect(d.state.detailFocused()).toBe(false);
     expect(d.state.cursorIndex()).toBe(1);
     await d.click("file-003.ts");
     expect(d.state.detailFocused()).toBe(true);
     expect(d.openDiff).toHaveBeenCalledTimes(2);
-  } finally {
-    await d.dispose();
-  }
+  });
 });
 
 test("provider rows focus on the first click, retain focus after leave, and busy scan/reload ignores hover and click", async () => {
   for (const provider of ["github-actions", "jenkins", "openshift", "snyk"] as const) {
-    const d = await renderSidebar(provider);
-    try {
+    await withSetup(await renderSidebar(provider), async d => {
       const label =
         provider === "github-actions"
           ? run.name
@@ -711,8 +514,7 @@ test("provider rows focus on the first click, retain focus after leave, and busy
             : provider === "openshift"
               ? resource.name
               : "CVE-2026-0100";
-      const row = d.point(label);
-      await d.move(row.x, row.y);
+      await d.move(label);
       expect(d.state.detailFocused()).toBe(false);
       await d.click(label);
       expect(d.state.detailFocused()).toBe(true);
@@ -731,9 +533,9 @@ test("provider rows focus on the first click, retain focus after leave, and busy
       await d.flush();
       const reloadLabel = provider === "snyk" ? "Rescan commit" : "Reload commit";
       const reloadPoint = d.point(reloadLabel);
-      const bg = d.cell(reloadPoint.x, reloadPoint.y)?.bg;
-      await d.move(reloadPoint.x, reloadPoint.y);
-      expect(d.cell(reloadPoint.x, reloadPoint.y)?.bg).toEqual(bg);
+      const bg = d.cellAt(reloadPoint.x, reloadPoint.y)?.bg;
+      await d.move(reloadPoint);
+      expect(d.cellAt(reloadPoint.x, reloadPoint.y)?.bg).toEqual(bg);
       const calls = d.focus.mock.calls.length;
       await d.click(reloadLabel);
       expect(d.focus).toHaveBeenCalledTimes(calls);
@@ -750,8 +552,6 @@ test("provider rows focus on the first click, retain focus after leave, and busy
       await d.click(reloadLabel);
       expect(d.state.detailFocused()).toBe(true);
       expect(d.reload).toHaveBeenCalledTimes(1);
-    } finally {
-      await d.dispose();
-    }
+    });
   }
 });

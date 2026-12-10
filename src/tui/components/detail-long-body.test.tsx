@@ -8,8 +8,8 @@ import { waitFor } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { handleDetailKey } from "../hooks/handle-detail-keys";
+import type { DetailNavRef } from "../types/detail-nav-ref";
 import DetailPanel from "./detail-panel";
-import type { DetailNavRef } from "./detail-types";
 
 test("a commit body taller than the panel scrolls with ↓ before the cursor moves past it", async () => {
   const body = Array.from({ length: 60 }, (_, index) => `body line ${index + 1}`).join("\n");

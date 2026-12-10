@@ -4,9 +4,12 @@ import {
   type DashboardRow,
   dashboardFilterWords,
   dashboardRows,
+  eventsInWindow,
   isDashboardProblem,
   keepUnchangedRows,
+  markFixed,
   matchesDashboardFilter,
+  mergeEvents,
 } from "../../core/dashboard/events";
 import type { ReadOptions } from "../../core/dashboard/load";
 import {
@@ -17,6 +20,14 @@ import {
 } from "../../core/dashboard-settings";
 import type { EventSource } from "../../core/provider-model";
 import { RECENT_APPS } from "../constants";
+import { clockNow } from "../utils/clock";
+
+/**
+ * The time on the 5-minute clock: the window is days long and a pass goes stale after days, so a minute's tick would
+ * only sort the events again for nothing.
+ */
+const coarseNow = () => clockNow("coarse");
+
 import { rememberRecent } from "../utils/recent";
 
 export interface DashboardApp {
@@ -176,38 +187,36 @@ export function useDashboard(
     if (stop) onCleanup(stop);
   });
 
-  /** The events read, without those of providers turned off. */
-  const readOn = createMemo(() => {
+  /**
+   * The window's start, on the clock: an open Dashboard drops what grew older than its window as the minutes pass,
+   * without reading again.
+   */
+  const since = () => (opts.now ?? coarseNow)() - windowDays() * DAY;
+  const readOn = createMemo<DashboardEvent[]>(previous => {
+    if (!opts.active()) return previous;
     const read = events();
     const on = opts.shownSources?.();
-    return !on || read.every(event => on.has(event.source)) ? read : read.filter(event => on.has(event.source));
-  });
-  const all = createMemo(() => {
+    const start = since();
+    return eventsInWindow(read, start, start + windowDays() * DAY, on);
+  }, []);
+  /** The events read and those the providers hold now, one per id. */
+  const merged = createMemo<DashboardEvent[]>(previous => {
+    if (!opts.active()) return previous;
     const read = readOn();
     const on = opts.shownSources?.();
     const held = (opts.live?.() ?? []).filter(event => !on || on.has(event.source));
+    // Nothing held: the clock isn't read, so the minutes passing don't work the list out again.
     if (held.length === 0) return read;
-    const since = (opts.now ?? Date.now)() - windowDays() * DAY;
-    const byId = new Map(read.map(event => [event.id, event] as const));
-    const branches = new Map(read.flatMap(event => (event.branch ? [[event.sha, event.branch] as const] : [])));
-    let changed = false;
-    for (const event of held) {
-      if (event.time < since) continue;
-      // The newer wins: a run going again under its id (a GitHub re-run) over its cached end, a cached end over a
-      // provider's older copy. At the same time the provider's own, when it changed (a warning keeps its first time:
-      // its count, or the commit of its newest copy).
-      const known = byId.get(event.id);
-      const same = known?.time === event.time && known.text === event.text && known.sha === event.sha;
-      if (known && (known.time > event.time || same)) continue;
-      // The branch it had only on the same commit: one that moved takes its new commit's.
-      const branch = event.branch ?? (known?.sha === event.sha ? known.branch : undefined) ?? branches.get(event.sha);
-      byId.set(event.id, branch ? { ...event, branch } : event);
-      changed = true;
-    }
-    return changed ? [...byId.values()].sort((a, b) => b.time - a.time) : read;
-  });
+    return mergeEvents(read, held, since());
+  }, []);
+  /** Each failure a later run of the same thing on its branch passed: marked with what passed, no problem any more. */
+  const all = createMemo<readonly DashboardEvent[]>(previous => {
+    if (!opts.active()) return previous;
+    return markFixed(merged(), (opts.now ?? coarseNow)());
+  }, []);
   const mode = () => settings().mode;
-  const shown = createMemo(() => {
+  const shown = createMemo<readonly DashboardEvent[]>(previous => {
+    if (!opts.active()) return previous;
     const left = hidden();
     const problemsOnly = mode() === "problems only";
     const words = dashboardFilterWords(filter());
@@ -219,12 +228,12 @@ export function useDashboard(
         (!problemsOnly || isDashboardProblem(event)) &&
         matchesDashboardFilter(event, words, name(event.source)),
     );
-  });
+  }, []);
   // A row read again unchanged stays the same row, so the view keeps it mounted.
-  const rows = createMemo<DashboardRow[]>(
-    previous => keepUnchangedRows(previous, dashboardRows(shown(), { problemsFirst: mode() === "problems first" })),
-    [],
-  );
+  const rows = createMemo<DashboardRow[]>(previous => {
+    if (!opts.active()) return previous;
+    return keepUnchangedRows(previous, dashboardRows(shown(), { problemsFirst: mode() === "problems first" }));
+  }, []);
   const setMode = (next: DashboardMode) => {
     if (next !== mode()) opts.onSettingsChange?.({ ...settings(), mode: next });
   };

@@ -1,48 +1,13 @@
 import { type BoxRenderable, MouseButton, type MouseEvent } from "@opentui/core";
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { matchingSuggestions, type Suggestion } from "../../core/settings/suggestions";
+import { MORE_WIDTH, moreLabel } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
+import { cutValue } from "../utils/cut-value";
 import { hoverFill } from "../utils/hover-fill";
 import { truncateCells } from "../utils/terminal-text";
 import { anchorOf, type TooltipAnchor, TooltipBox } from "./tooltip";
-
-/** An address's scheme (`https://`): the first it loses when cut. */
-const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
-
-/**
- * A value cut to its room: an address too long goes without its scheme, then keeps its end (the job, the project),
- * anything else its start. The setup's Summary cuts its values the same.
- */
-export function cutValue(value: string, width: number): string {
-  if (!value.includes("://")) return truncateCells(value, width);
-  const shown = value.length > width ? value.replace(SCHEME, "") : value;
-  return shown.length > width ? `…${shown.slice(-(width - 1))}` : shown;
-}
-
-/** A note shorter than this isn't drawn: a scrap of names says nothing. */
-const MIN_NOTE = 4;
-
-/**
- * A value and its note in the list's room: both whole where they fit, a column of two between them. Otherwise an
- * address whole without its scheme keeps that, the note what it leaves. Else the note takes what the value leaves, at
- * least half the room when the value is longer, the value the rest, each cut as it is cut.
- */
-function noteRooms(value: string, note: string | undefined, room: number): { value: number; note: number } {
-  if (!note) return { value: room, note: 0 };
-  if (value.length + 2 + note.length <= room) return { value: value.length, note: note.length };
-  const bare = value.replace(SCHEME, "");
-  if (bare !== value && bare.length + 2 + MIN_NOTE <= room) {
-    const noteRoom = Math.min(note.length, room - bare.length - 2);
-    return { value: room - noteRoom - 2, note: noteRoom };
-  }
-  const noteRoom = Math.min(note.length, Math.max(room - value.length - 2, Math.floor(room / 2)));
-  if (noteRoom < MIN_NOTE) return { value: room, note: 0 };
-  return { value: room - noteRoom - 2, note: noteRoom };
-}
-
-/** `↑↓ more`, the list's last line when it scrolls. */
-const MORE_WIDTH = 7;
 
 /** The ▾ badge after the input: a column of space on each side of the arrow. */
 export const DROPDOWN_BADGE_WIDTH = 3;
@@ -84,15 +49,20 @@ export interface DropdownFieldProps {
   listBottom?: () => number | undefined;
   /** The list opened or closed: the footer says what ↑/↓ and Esc do. */
   onListChange?: (open: boolean) => void;
+  /** The value chosen in the open list, or null: the setup's help says what it is. */
+  onChosen?: (chosen: Suggestion | null) => void;
 }
 
 /**
  * A row's value being edited: `[input][ ▾ ]`, the ▾ only when there are values to pick from (what was typed matching
- * one). Both take the edited row's
- * colour, as the Menu's input does: only the arrow stands out, in the accent while the list is open. It opens with the list closed. ↓ or a click on ▾
- * opens it, all of it, under each group's muted header, each value with its note muted after it, and typing narrows it to what holds the typed text. ↑/↓ choose in it, Enter
- * takes the chosen one, or what was typed when none is chosen, and Esc closes the list, then leaves the field as it
- * was. Opening, the list chooses the value the field holds, else its first: typing since chooses none. It has the keys while it is open: what isn't its own (a letter) reaches the input.
+ * one). Both take the edited row's colour, as the Menu's input does: only the arrow stands out, in the accent while the
+ * list is open. It opens with the list closed. ↓ or a click on ▾ opens it, all of it, values only, under each group's
+ * muted header, and typing narrows it to what holds the typed text. What a value is (who uses it) is for the caller to
+ * say, as `onChosen` hands it over. ↑/↓ choose in it, Enter or a click puts the chosen one in the field to be edited
+ * (a field taking only what its list has takes it at once), Enter on a closed list takes what the field holds, Tab
+ * takes the chosen one or what was typed, and Esc closes the list, then leaves the field as it was. Opening, the list chooses the value the field
+ * holds, else its first: typing since chooses none. It has the keys while it is open: what isn't its own (a letter)
+ * reaches the input.
  */
 export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const t = useT();
@@ -120,12 +90,12 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
 
   /** The chosen one, kept inside the list as it narrows. -1: none (typed since it opened), Enter takes what was typed. */
   const index = () => Math.min(chosen(), items().length - 1);
-  /** The list's lines: each group's muted header (this repository's group, Others) before its first value. */
+  /** The list's lines: each group's muted header (`In your group demo`, `Other repositories`) before its first value. */
   const lines = createMemo(() =>
-    items().flatMap((item, at): ListLine[] => {
-      const header = item.group !== undefined && item.group !== items()[at - 1]?.group;
-      return [...(header ? [{ header: item.group ?? "" }] : []), { item, at }];
-    }),
+    items().flatMap((item, at): ListLine[] => [
+      ...(item.group !== undefined && item.group !== items()[at - 1]?.group ? [{ header: item.group ?? "" }] : []),
+      { item, at },
+    ]),
   );
   /** The chosen one's line: none chosen, the first. */
   const chosenLine = () =>
@@ -152,31 +122,25 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const visible = () =>
     lines()
       .slice(top(), top() + rows())
-      .map((line, at, shown) =>
-        at === shown.length - 1 && "header" in line && top() + rows() < lines().length ? { header: "" } : line,
+      .map((line, at, vis) =>
+        at === vis.length - 1 && "header" in line && top() + rows() < lines().length ? { header: "" } : line,
       );
-  const more = () => {
-    const above = top() > 0;
-    const below = top() + rows() < lines().length;
-    return above && below ? "↑↓ more" : above ? "↑  more" : below ? "↓  more" : "";
-  };
+  const more = () => moreLabel(top() > 0, top() + rows() < lines().length);
   const inputWidth = () => Math.max(1, props.width - (hasList() ? DROPDOWN_BADGE_WIDTH : 0));
   /** The field's own room for the list's content: its width less the list's frame and padding. */
   const fieldInner = () => Math.max(1, props.width + (props.listOverhang ?? 0) - 4);
   /**
    * The list's content: as wide as the field, wider only as its longest value, header or `↑↓ more` needs, up to its
-   * room. A note never widens it (over the row's label): it takes what its value leaves. Measured on all it offers, so
-   * narrowing it by typing doesn't change it.
+   * room. Measured on all it offers, so narrowing it by typing doesn't change it.
    */
   const inner = createMemo(() => {
-    const longest = Math.max(
-      MORE_WIDTH,
-      ...props.suggestions.map(suggestion => Math.max(suggestion.value.length, suggestion.group?.length ?? 0)),
-    );
+    const longest = Math.max(MORE_WIDTH, ...props.suggestions.map(s => Math.max(s.value.length, s.group?.length ?? 0)));
     return Math.max(fieldInner(), Math.min(longest, props.listRoom ?? fieldInner()));
   });
 
   createEffect(() => props.onListChange?.(shown()));
+  createEffect(() => props.onChosen?.(shown() ? (items()[index()] ?? null) : null));
+  onCleanup(() => props.onChosen?.(null));
 
   const setOpenList = (next: boolean) => {
     const opening = next && listable();
@@ -189,6 +153,16 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     setValue(picked);
     props.onInput?.(picked);
     props.onSubmit(picked);
+  };
+  /**
+   * A value picked in the list: a field that takes only what its list has (Copy from) takes it at once. Any other
+   * holds it, the list closed, to be edited, and Enter takes it then.
+   */
+  const choose = (picked: string) => {
+    if (props.listFirst) return pick(picked);
+    setValue(picked);
+    props.onInput?.(picked);
+    setOpenList(false);
   };
 
   useModalKeys(event => {
@@ -213,10 +187,12 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       setChosen(event.name === "down" ? (at + 1) % count : at <= 0 ? count - 1 : at - 1);
       follow();
     } else if (event.name === "return" || event.name === "tab") {
-      // Tab leaves the field as Enter does: what is typed, or the value chosen in the list, is taken.
+      // Enter on a value in the open list puts it in the field. Tab leaves the field: what is typed, or the value
+      // chosen in the list, is taken.
       own();
-      const item = open() ? items()[index()] : undefined;
-      pick(item ? item.value : value());
+      const item = shown() ? items()[index()] : undefined;
+      if (item && event.name === "return") choose(item.value);
+      else pick(item ? item.value : value());
     }
   });
 
@@ -256,8 +232,6 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
           />
         </box>
         <Show when={hasList()}>
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: ↓ opens the list and Esc closes it. */}
-          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: ↓ opens the list and Esc closes it. */}
           <box
             width={DROPDOWN_BADGE_WIDTH}
             flexShrink={0}
@@ -317,8 +291,6 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                   const { item } = line;
                   const position = () => line.at;
                   return (
-                    // biome-ignore lint/a11y/noStaticElementInteractions: ↑/↓ and Enter choose from the keyboard.
-                    // biome-ignore lint/a11y/useKeyWithMouseEvents: ↑/↓ and Enter choose from the keyboard.
                     <box
                       height={1}
                       backgroundColor={
@@ -330,21 +302,14 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                         if (event.button !== MouseButton.LEFT) return;
                         event.preventDefault();
                         event.stopPropagation();
-                        pick(item.value);
+                        choose(item.value);
                       }}
                     >
-                      {/* Its note muted at the end (the repositories using it), cut only when longer than its room: an
-                      address keeps its end. */}
-                      <box flexDirection="row" width={inner()}>
+                      {/* Cut only when longer than its room: an address keeps its end. */}
+                      <box width={inner()}>
                         <text wrapMode="none" fg={t().foreground}>
-                          {cutValue(item.value, noteRooms(item.value, item.note, inner()).value)}
+                          {cutValue(item.value, inner())}
                         </text>
-                        <box flexGrow={1} />
-                        <Show when={noteRooms(item.value, item.note, inner()).note > 0}>
-                          <text wrapMode="none" fg={t().foregroundMuted}>
-                            {truncateCells(item.note ?? "", noteRooms(item.value, item.note, inner()).note)}
-                          </text>
-                        </Show>
                       </box>
                     </box>
                   );

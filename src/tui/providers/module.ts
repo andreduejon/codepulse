@@ -10,20 +10,45 @@ import type { DashboardEvent } from "../../core/dashboard/events";
 import type { GraphBadge } from "../../core/provider-model";
 import type { ProviderDefinition, ProviderSet } from "../../core/provider-set";
 import type { Requirement } from "../../core/requirements";
-import type { SettingsSection } from "../../core/settings/provider-section";
-import type { TabNotice } from "../app/app-tab-notice";
-import type { RepoSettings } from "../app/repo-settings";
+import { type SettingsSection, tokenVariableOf } from "../../core/settings/provider-section";
+import type { EventMark, LegendItem } from "../components/detail-legend";
 import type { HoverTipContent } from "../components/hover-tip";
 import type { AppActions, AppState } from "../context/state";
 import type { Theme } from "../context/theme";
+import type { GraphColumnWidths } from "../graph/column-budget";
 import type { MergePreview } from "../graph/merge-preview";
 import type { SettingItem } from "../hooks/menu-items-types";
 import type { HelpRow } from "../keybinds";
-import type { GraphColumnWidths } from "./graph-column-widths";
+import { listLabels } from "../settings/list-labels";
+import type { RepoSettings } from "../types/repo-settings";
+import type { TabNotice } from "../types/tab-notice";
 import type { DetailEntry } from "./shared/detail-entry";
-import type { EventMark, LegendItem } from "./shared/detail-legend";
 import type { JobLogTarget } from "./shared/job-log-dialog";
 import type { TokenChecks } from "./shared/menu-rows";
+
+/** A section of a provider's setup step: a header and the labels of its rows. */
+export interface SetupSectionSpec {
+  header: string;
+  rows: readonly string[];
+  optional?: boolean;
+  /** Its list: what one entry is, in lower case (`job`). */
+  list?: { noun: string };
+}
+
+/** A setup section holding a list: its adder and its entries first, then `more` rows. */
+export const listSection = (
+  header: string,
+  noun: string,
+  options: { more?: readonly string[]; optional?: boolean } = {},
+): SetupSectionSpec => {
+  const { adder, entry } = listLabels(noun);
+  return {
+    header,
+    rows: [adder, entry, ...(options.more ?? [])],
+    list: { noun },
+    ...(options.optional ? { optional: true } : {}),
+  };
+};
 
 /**
  * Its step in the guided setup: which of its Menu rows the step shows, by their label, a section at a time. The step
@@ -36,11 +61,12 @@ export interface ProviderSetup<Settings extends SettingsSection> {
   needs?: string;
   /**
    * The rows its step shows, a section at a time, what it needs first (signing in, its server, its list), each section's
-   * rows in the Menu's order. A header names its rows' list in the Summary's changes (Jobs). A list's `New …` row names
-   * what is still needed while the list is empty (`a job`), and shows ✗ as the badge does. A label ending in `#` stands for each entry of a list (`Job #` for `Job #1`, `Job #2`…).
+   * rows in the Menu's order. A header names its rows' list in the Summary's changes (Jobs). A section with a `list`
+   * (`listSection`) names what its entries are (`job`): its rows `New job`, which adds one and names what is still
+   * needed while the list is empty (`a job`), with ✗ as the badge has, and `Job #`, each entry (`Job #1`, `Job #2`…).
    * `optional`: a list that may stay empty (Snyk's branches), which the Summary doesn't ask for.
    */
-  sections: readonly { header: string; rows: readonly string[]; optional?: boolean }[];
+  sections: readonly SetupSectionSpec[];
   /** What each row is for, by its label: the setup's banner and the Menu's tooltip say it. */
   explanations: Readonly<Record<string, string>>;
   /**
@@ -66,6 +92,11 @@ export interface ProviderContext<Adapters, Settings extends SettingsSection> {
   onOpenDialog: (render: (close: () => void) => JSX.Element) => void;
   /** Its API, cache and token: the root's (src/ports.ts). */
   adapters: Adapters;
+  /**
+   * The variables every provider reads its token from, as this repository's settings name them: what a tool it runs
+   * (Snyk's build) must not be handed.
+   */
+  tokenVariables?: Accessor<readonly string[]>;
 }
 
 /** A provider's two columns in the graph, in place of Author and Date. */
@@ -250,5 +281,7 @@ export function startModule(
     ...rest,
     adapters: providers.adapters(module.definition),
     settings: context.repoSettings.of(module.definition),
+    tokenVariables: () =>
+      providers.definitions.flatMap(definition => tokenVariableOf(context.repoSettings.of(definition)()) ?? []),
   });
 }

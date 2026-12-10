@@ -2,11 +2,11 @@ import { expect, mock, test } from "bun:test";
 import { RGBA } from "@opentui/core";
 import { createSignal } from "solid-js";
 import { testRender } from "../../testing/render";
-import type { TabNotice } from "../app/app-tab-notice";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
+import type { DetailNavRef } from "../types/detail-nav-ref";
+import type { TabNotice } from "../types/tab-notice";
 import DetailPanel from "./detail-panel";
-import type { DetailNavRef } from "./detail-types";
 
 const notice: TabNotice = {
   key: "snyk-deps:abc:now",

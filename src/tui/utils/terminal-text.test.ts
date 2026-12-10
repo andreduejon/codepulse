@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { parseLogLines } from "../providers/shared/job-log-dialog";
-import { cellWidth, sliceCells, stripTerminalControls, truncateCells, truncatePieces } from "./terminal-text";
+import {
+  cellWidth,
+  middleTruncateCells,
+  scrolledCells,
+  sliceCells,
+  stripTerminalControls,
+  truncateCells,
+  truncatePieces,
+} from "./terminal-text";
 
 test.each([
   ["SGR colors", "\x1b[36;1mnpm test\x1b[0m", "npm test"],
@@ -37,4 +45,22 @@ test("pieces in their own colors are cut together at the end, the last kept piec
   expect(truncatePieces(pieces, 16)).toEqual([{ text: "scan · 4" }, { text: " · " }, { text: "1 cr…", fg: "red" }]);
   expect(truncatePieces(pieces, 9)).toEqual([{ text: "scan · 4" }, { text: "…" }]);
   expect(truncatePieces(pieces, 0)).toEqual([]);
+});
+
+test("a scrolling text ends in … at rest at its start, and shows its columns as it scrolls", () => {
+  expect(scrolledCells("feature/payments-retry", 0, 10)).toBe("feature/p…");
+  expect(scrolledCells("feature/payments-retry", 3, 10)).toBe("ture/payme");
+  expect(scrolledCells("short", 0, 10)).toBe("short");
+});
+
+test("a path cut in its middle keeps its start and its file, wide characters counted as the terminal draws them", () => {
+  expect(middleTruncateCells("/short/path", 20)).toBe("/short/path");
+  expect(middleTruncateCells("/private/var/folders/cache.sqlite", 21)).toBe("/private/v…che.sqlite");
+  // 30 columns: each of these characters takes two.
+  const wide = "/資料庫/專案/設定/cache.sqlite";
+  expect(cellWidth(wide)).toBe(30);
+  const cut = middleTruncateCells(wide, 24);
+  expect(cellWidth(cut)).toBeLessThanOrEqual(24);
+  expect(cut).toContain("…");
+  expect(cut).toEndWith("cache.sqlite");
 });

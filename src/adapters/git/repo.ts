@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { existsSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { BANNER, classifyGitFailure, debugError } from "../../core/banner";
 import {
   ALL_BRANCH_REVISIONS,
@@ -30,31 +31,8 @@ export {
   getWorkingTreeStatus,
 } from "./repo-status";
 
-/**
- * The reads of `git remote` under way, by signal: the commits and the branches of one refresh share one. A read with
- * another signal asks Git itself, so an abort elsewhere never leaves it without remotes.
- */
-const remoteReads = new WeakMap<AbortSignal, Map<string, Promise<Set<string>>>>();
-
 /** The configured remote names (e.g. ["origin", "upstream"]). */
-function getRemoteNames(repoPath: string, signal?: AbortSignal): Promise<Set<string>> {
-  if (!signal) return readRemoteNames(repoPath);
-  let reads = remoteReads.get(signal);
-  if (!reads) {
-    reads = new Map();
-    remoteReads.set(signal, reads);
-  }
-  const shared = reads.get(repoPath);
-  if (shared) return shared;
-  const read = readRemoteNames(repoPath, signal);
-  reads.set(repoPath, read);
-  const done = reads;
-  const forget = () => done.delete(repoPath);
-  read.then(forget, forget);
-  return read;
-}
-
-async function readRemoteNames(repoPath: string, signal?: AbortSignal): Promise<Set<string>> {
+async function getRemoteNames(repoPath: string, signal?: AbortSignal): Promise<Set<string>> {
   const { stdout, exitCode } = await runGit(repoPath, ["remote"], signal);
   if (exitCode !== 0) return new Set();
   return new Set(
@@ -78,12 +56,8 @@ export async function getCommits(
 ): Promise<Commit[]> {
   const args = buildCommitLogArgs(options);
 
-  const [logResult, remoteNames] = await Promise.all([
-    runGit(repoPath, args, signal),
-    getRemoteNames(repoPath, signal),
-  ]);
-
-  const { stdout, stderr, exitCode } = logResult;
+  // Full decorations (buildCommitLogArgs) tell local branches from remote ones without the remote names.
+  const { stdout, stderr, exitCode } = await runGit(repoPath, args, signal);
 
   if (exitCode !== 0) {
     if (stderr.trim()) debugError("Git", stderr.trim());
@@ -93,7 +67,7 @@ export async function getCommits(
   const commits: Commit[] = [];
   for (const line of stdout.trim().split("\n")) {
     if (!line.trim()) continue;
-    const commit = parseCommitLine(line, remoteNames);
+    const commit = parseCommitLine(line);
     if (commit) commits.push(commit);
   }
 
@@ -101,18 +75,16 @@ export async function getCommits(
 }
 
 export async function getBranches(repoPath: string, signal?: AbortSignal): Promise<Branch[]> {
-  const [branchResult, remoteNames] = await Promise.all([
-    runGit(
-      repoPath,
-      [
-        "branch",
-        "-a",
-        `--format=%(HEAD)${RS}%(refname:short)${RS}%(objectname)${RS}%(upstream:short)${RS}%(upstream:track,nobracket)${RS}%(symref)`,
-      ],
-      signal,
-    ),
-    getRemoteNames(repoPath, signal),
-  ]);
+  // The full ref name tells a local branch named origin/x (refs/heads/origin/x) from a remote's (refs/remotes/…).
+  const branchResult = await runGit(
+    repoPath,
+    [
+      "branch",
+      "-a",
+      `--format=%(HEAD)${RS}%(refname)${RS}%(objectname)${RS}%(upstream:short)${RS}%(upstream:track,nobracket)${RS}%(symref)`,
+    ],
+    signal,
+  );
 
   if (branchResult.exitCode !== 0) return [];
 
@@ -127,17 +99,15 @@ export async function getBranches(repoPath: string, signal?: AbortSignal): Promi
       return !symref;
     })
     .map(line => {
-      const [head, name, lastCommitHash, upstream, track] = line.split(RS);
-      const trimmedName = name.trim();
-      let isRemote = trimmedName.includes("remotes/");
-      if (!isRemote) {
-        for (const r of remoteNames) {
-          if (trimmedName.startsWith(`${r}/`)) {
-            isRemote = true;
-            break;
-          }
-        }
-      }
+      const [head, ref, lastCommitHash, upstream, track] = line.split(RS);
+      const fullName = ref.trim();
+      const isRemote = fullName.startsWith("refs/remotes/");
+      // Git's own rows ("(HEAD detached at …)") have no refs/ name and stay as Git writes them.
+      const trimmedName = isRemote
+        ? fullName.slice("refs/remotes/".length)
+        : fullName.startsWith("refs/heads/")
+          ? fullName.slice("refs/heads/".length)
+          : fullName;
 
       const branch: Branch = {
         name: trimmedName,
@@ -183,6 +153,18 @@ export async function getTagDetails(repoPath: string, signal?: AbortSignal): Pro
  * which allows buildGraph to connect the stash to the correct point in history.
  */
 export async function getStashList(repoPath: string, signal?: AbortSignal): Promise<Commit[]> {
+  // No stash, no `git stash list`: a stash keeps its ref and its log as files. Not so in a reftable repository (its
+  // refs live in .git/reftable) or a linked worktree (.git is a file): Git is asked there.
+  try {
+    const gitDir = join(repoPath, ".git");
+    if (
+      statSync(gitDir).isDirectory() &&
+      !existsSync(join(gitDir, "reftable")) &&
+      !existsSync(join(gitDir, "refs", "stash")) &&
+      !existsSync(join(gitDir, "logs", "refs", "stash"))
+    )
+      return [];
+  } catch {}
   const { stdout, exitCode } = await runGit(repoPath, ["stash", "list", `--format=${STASH_FORMAT}`], signal);
 
   if (exitCode !== 0 || !stdout.trim()) return [];
@@ -214,13 +196,14 @@ export async function getCommitDetail(
   } else {
     // Fetch metadata for a single commit by its hash.
     // Place hash before "--" so git treats it as a revision, not a path.
-    const [lookupResult, remoteNames] = await Promise.all([
-      runGit(repoPath, ["log", "-1", "--topo-order", `--format=${GIT_LOG_FORMAT}`, hash, "--"], signal),
-      getRemoteNames(repoPath, signal),
-    ]);
+    const lookupResult = await runGit(
+      repoPath,
+      ["log", "-1", "--topo-order", "--decorate=full", `--format=${GIT_LOG_FORMAT}`, hash, "--"],
+      signal,
+    );
     if (signal?.aborted) return null;
     if (lookupResult.exitCode !== 0 || !lookupResult.stdout.trim()) return null;
-    const parsed = parseCommitLine(lookupResult.stdout.trim().split("\n")[0], remoteNames);
+    const parsed = parseCommitLine(lookupResult.stdout.trim().split("\n")[0]);
     if (!parsed) return null;
     commit = parsed;
   }

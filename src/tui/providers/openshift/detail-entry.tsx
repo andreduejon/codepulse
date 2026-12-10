@@ -1,11 +1,11 @@
 import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
-import { isWarnedNow, type OpenShiftWarning } from "../../../core/openshift/warnings";
-import { scopedMemory } from "../../components/detail-memory";
+import type { OpenShiftWarning } from "../../../core/openshift/warnings";
+import { scopedMemory } from "../../hooks/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { OpenShiftDetailTab } from "./detail-tab";
 import { OpenShiftEventsTab } from "./events-tab";
 import { eventsTreeRows } from "./events-tree";
-import { eventsLegend, OPENSHIFT_LEGEND, OPENSHIFT_WARNING_LEGEND } from "./legend";
+import { eventsLegend, OPENSHIFT_LEGEND, OPENSHIFT_UNKNOWN_LEGEND, OPENSHIFT_WARNING_LEGEND } from "./legend";
 
 /** What OpenShift hands the detail view. */
 export interface OpenShiftDetailSource extends ProviderDetailSource<OpenShiftCommitData> {
@@ -61,12 +61,8 @@ export const openshiftDetail = detailEntry<OpenShiftDetailSource>({
       ...ns.builds,
       ...ns.imageStreamTags,
     ]);
-    if (resources.length === 0) return null;
-    const warnings = data?.warnings ?? [];
-    const isCached = source.warningIsCached ?? (() => false);
-    // `!` is explained only when a row shows it.
-    const warned = resources.some(resource => isWarnedNow(resource, warnings, isCached));
-    return warned ? [...OPENSHIFT_LEGEND, OPENSHIFT_WARNING_LEGEND] : OPENSHIFT_LEGEND;
+    // Every mark, `!` too, as the other tabs list theirs: the same legend on each commit.
+    return resources.length > 0 ? [...OPENSHIFT_LEGEND, OPENSHIFT_UNKNOWN_LEGEND, OPENSHIFT_WARNING_LEGEND] : null;
   },
 });
 

@@ -1082,6 +1082,53 @@ describe("fetchOpenShiftInventory modes", () => {
     }
   });
 
+  test("a namespace with labelled builds beside builds with only the annotation lists both, each once", async () => {
+    const OTHER = "b".repeat(40);
+    const labelled = (name: string, sha: string) => ({
+      metadata: { name, labels: { "dev/commit-sha": sha } },
+      status: { phase: "Complete" },
+    });
+    const annotated = {
+      metadata: { name: "broken", annotations: { "dev/commit-sha": OTHER } },
+      status: { phase: "Failed" },
+    };
+    const list = (withAnnotated: boolean) => async () => {
+      const requested: string[] = [];
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = input.toString();
+        requested.push(url);
+        if (!url.includes("/builds")) return Response.json({ items: [] });
+        if (url.includes("labelSelector=")) return Response.json({ items: [labelled("ok", SHA)] });
+        return Response.json({ items: [labelled("ok", SHA), ...(withAnnotated ? [annotated] : [])] });
+      }) as unknown as typeof fetch;
+      try {
+        const listed = await fetchOpenShiftResources(
+          {
+            serverUrl: `https://${withAnnotated ? "mixed" : "labelled"}.example.com`,
+            namespaces: ["ns"],
+            commitShaAnnotation: "dev/commit-sha",
+          },
+          "token",
+          undefined,
+          "builds",
+          { commitShas: [SHA, OTHER] },
+        );
+        const fullLists = requested.filter(url => url.includes("/builds") && !url.includes("labelSelector=")).length;
+        return { names: listed.resources.map(resource => resource.name).sort(), fullLists };
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    };
+    const mixed = list(true);
+    expect(await mixed()).toEqual({ names: ["broken", "ok"], fullLists: 1 });
+    expect(await mixed()).toEqual({ names: ["broken", "ok"], fullLists: 1 });
+    // Labels only: read in full once, then by label alone.
+    const labelsOnly = list(false);
+    expect(await labelsOnly()).toEqual({ names: ["ok"], fullLists: 1 });
+    expect(await labelsOnly()).toEqual({ names: ["ok"], fullLists: 0 });
+  });
+
   test("live with labeled Deployments lists only matching Pods", async () => {
     const requested: string[] = [];
     const originalFetch = globalThis.fetch;

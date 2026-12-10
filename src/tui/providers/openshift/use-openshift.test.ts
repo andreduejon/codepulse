@@ -5,6 +5,12 @@ import * as api from "../../../adapters/openshift/api";
 import { OpenShiftCache, type OpenShiftCacheEntry } from "../../../adapters/openshift/cache";
 import { buildGraph } from "../../../core/git/graph";
 import { OPENSHIFT_BANNER } from "../../../core/openshift/banner";
+import {
+  commitDataFromCacheEntry,
+  commitHasDigestSeed,
+  mergeLiveIntoCommit,
+  selectOpenShiftCandidateSHAs,
+} from "../../../core/openshift/commit-data";
 import type {
   OpenShiftCommitData,
   OpenShiftListedInventory,
@@ -13,13 +19,7 @@ import type {
 } from "../../../core/openshift/types";
 import { eventually, pause, settle, waitFor } from "../../../testing/wait";
 import { createAppState } from "../../context/state";
-import {
-  commitDataFromCacheEntry,
-  commitHasDigestSeed,
-  mergeLiveIntoCommit,
-  selectOpenShiftCandidateSHAs,
-  useOpenShift,
-} from "./use-openshift";
+import { useOpenShift } from "./use-openshift";
 
 const SHA = "a".repeat(40);
 
@@ -173,6 +173,7 @@ function mountOpenShift(
       actions,
       adapters: openShiftAdapters(),
       suspended,
+      watchRetryDelayMs: 10,
       config: {
         enabled: true,
         tokenEnvVar,

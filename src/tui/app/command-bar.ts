@@ -9,7 +9,7 @@ import type { GitPort } from "../../core/git/port";
 import { computeDisplacedIndex } from "../../core/navigation";
 import type { AppActions, AppState } from "../context/state";
 import { usePathFilter } from "../hooks/use-path-filter";
-import type { CommandBarMode } from "./ui-state";
+import type { CommandBarMode } from "../types/ui-state";
 
 export type GraphMode = "normal" | "search" | "path" | "ancestry";
 
@@ -30,6 +30,8 @@ export function useCommandBar(opts: {
   const [commandBarMode, setCommandBarMode] = createSignal<CommandBarMode>("idle");
   /** What is typed after `:` or in path mode (`search`, `path src/`). */
   const [commandBarValue, setCommandBarValue] = createSignal("");
+  /** In the basic layout: the bar shows its rows below the views (b, or a click on ▴), not only the views. */
+  const [barOpened, setBarOpened] = createSignal(false);
 
   // Path mode: applies on Enter, and is worked out again as the graph changes.
   const { handlePathExecute } = usePathFilter({
@@ -58,6 +60,8 @@ export function useCommandBar(opts: {
     setCommandBarMode,
     commandBarValue,
     setCommandBarValue,
+    barOpened,
+    toggleBar: () => setBarOpened(open => !open),
     leave,
     /** Closes search and path input (the Dashboard has neither); a `:` command being typed stays. */
     closeSearch: () => {

@@ -40,6 +40,15 @@ export interface Requirement {
 }
 
 /**
+ * The requirements shown of `list`, as Menu → Providers and the guided setup list them: of tools doing the same job
+ * (pnpm and npm), one found is enough, so the others missing are left out. None found: each is shown missing.
+ */
+export function shownRequirements(list: readonly Requirement[], checks: ReadonlyMap<string, ToolCheck>): Requirement[] {
+  const covered = new Set(list.filter(need => need.oneOf && checks.get(need.id)?.found).map(need => need.oneOf));
+  return list.filter(need => !(need.oneOf && covered.has(need.oneOf) && checks.get(need.id)?.found === false));
+}
+
+/**
  * The oldest Git codepulse runs on: a scan removes its worktree with `git worktree remove`, new in Git 2.17, and the
  * branch list reads `%(upstream:track,nobracket)`, new in 2.13. Everything else it runs is older.
  */

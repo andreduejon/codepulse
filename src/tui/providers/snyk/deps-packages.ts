@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+import { invariant } from "../../../core/invariant";
 import { compareVersions } from "../../../core/snyk/parser";
 import type { SnykDependencyPackage, SnykDependencyProjectResult } from "../../../core/snyk/types";
 import {
@@ -40,7 +40,7 @@ function collectPackages(project: SnykDependencyProjectResult, scope: Dependency
     const model = indexGraph(graph, "", scope);
     for (const id of model.root.source.deps) {
       const direct = model.nodes.get(id);
-      assert(direct, "Dependency graph node missing.");
+      invariant(direct, "Dependency graph node missing.");
       if (!inScope(direct.node, scope)) continue;
       const via = packageLabel(direct.pkg);
       const prod = direct.node.scope !== "dev";
@@ -60,7 +60,7 @@ function collectPackages(project: SnykDependencyProjectResult, scope: Dependency
         visited.add(current.source.nodeId);
         for (const child of current.source.deps) {
           const next = model.nodes.get(child);
-          assert(next, "Dependency graph node missing.");
+          invariant(next, "Dependency graph node missing.");
           pending.push(next);
         }
       }

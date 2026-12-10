@@ -9,8 +9,9 @@ import type { FastForwardResult } from "../../core/git/log";
 import type { UIMessage } from "../components/message-box";
 import { type AppActions, type AppState, providerIdle, providerStatusMessage } from "../context/state";
 import { dashboardFetchMessage, type FetchError, fetchErrorKey } from "../dashboard/fetch-errors";
+import type { TabNotice } from "../types/tab-notice";
 import { fastForwardMessage } from "../utils/fast-forward-message";
-import { hasProviderNotice, isTabNoticeStatus, type TabNotice, tabNoticeFor } from "./app-tab-notice";
+import { hasProviderNotice, isTabNoticeStatus, tabNoticeFor } from "./app-tab-notice";
 import type { ProviderHost } from "./providers";
 
 export interface MessageCenter {
@@ -18,7 +19,7 @@ export interface MessageCenter {
   screenMessage: () => UIMessage | null;
   /** The notice on the details' tab (a Snyk scan's or a provider's warning), or none. */
   tabNotice: () => TabNotice | null;
-  /** A Git notice: what a fast-forward did, a commit the Dashboard couldn't show. */
+  /** A notice: what a fast-forward did, a commit the Dashboard couldn't show, a link no browser opened. */
   setGitNotice: Setter<UIMessage | null>;
   /** After a fetch: what moved, or which branches stayed behind (`explicit` for ctrl+f and `:pull`). */
   showFastForward: (result: FastForwardResult, explicit: boolean) => void;

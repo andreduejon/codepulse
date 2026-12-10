@@ -50,6 +50,10 @@ export interface GitHubWorkflowRun {
   id: number;
   /** Workflow name, defaulting to "(unnamed)" when the API returns null. */
   name: string;
+  /**
+   * Its workflow's id: two workflow files can have the same name. Missing in runs cached before codepulse read it.
+   */
+  workflowId?: number;
   url?: string;
   status: string;
   conclusion: string | null;
@@ -60,6 +64,15 @@ export interface GitHubWorkflowRun {
   runNumber: number;
   startedAt?: string | null;
   updatedAt: string;
+}
+
+/** An artifact a run uploaded (`actions/upload-artifact`): a zip GitHub keeps for a while, downloaded behind its login. */
+export interface GitHubArtifact {
+  id: number;
+  name: string;
+  sizeBytes: number;
+  /** Past its retention: GitHub has deleted it. */
+  expired: boolean;
 }
 
 /** A check run annotation: what failed (or warns) and where. */
@@ -180,9 +193,5 @@ export const DEFAULT_GITHUB_CONFIG: GitHubProviderConfig = {
   autoRefreshSeconds: DEFAULT_PROVIDER_AUTO_REFRESH_SECONDS,
 };
 
-/** One GraphQL listing of the runs of some commits, with their jobs when asked for. */
-export type GraphQLFetchResult = GitHubResult<GitHubWorkflowRun[]> & {
-  jobs: Map<number, GitHubJob[]>;
-  /** True when the host GraphQL schema has no WorkflowRun.jobs. REST fills jobs on expand. */
-  jobsUnsupported?: boolean;
-};
+/** One GraphQL listing of the runs of some commits. */
+export type GraphQLFetchResult = GitHubResult<GitHubWorkflowRun[]>;

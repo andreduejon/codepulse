@@ -940,7 +940,7 @@ const dimmedDrawing = (drawing: RowDrawing): RowDrawing => ({
 /** Rows between two saved lane states: a row is drawn again from the state before its block, at most 63 rows on. */
 export const GRAPH_CHECKPOINT_ROWS = 64;
 /** Rows whose drawing is kept once drawn: a few screens around where one looks (and the first ones, from the build). */
-export const GRAPH_KEPT_DRAWINGS = 1024;
+export const GRAPH_KEPT_DRAWINGS = 512;
 
 /**
  * A graph's rows' drawings, kept for the rows looked at only: the lanes every 64 rows are saved, and a row's drawing

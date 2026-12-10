@@ -6,7 +6,7 @@
  */
 
 import { isUncommittedHash } from "../../core/git/types";
-import type { CommandBarMode } from "../app/ui-state";
+import type { CommandBarMode } from "../types/ui-state";
 
 export function filterBadgeLabel(label: string, term: string | null): string {
   return ` ${label}${term ? ` · ${term.length > 10 ? `${term.slice(0, 9)}…` : term}` : ""} `;

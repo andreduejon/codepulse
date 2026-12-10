@@ -11,19 +11,29 @@ import CommandBar from "../components/command-bar";
 import { DashboardDetail } from "../components/dashboard-detail";
 import { DashboardView } from "../components/dashboard-view";
 import DetailPanel, { type DetailPanelProps } from "../components/detail-panel";
-import type { DetailNavRef } from "../components/detail-types";
 import ErrorScreen from "../components/error-screen";
 import Footer from "../components/footer";
-import GraphView, { ColumnHeader } from "../components/graph";
-import GuidedSetup, { type CopySource, type GuidedSetupValues, type SetupProvider } from "../components/guided-setup";
+import GraphView from "../components/graph";
+import { ColumnHeader } from "../components/graph-header";
+import GuidedSetup from "../components/guided-setup/guided-setup";
+import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup/model";
 import MessageBox from "../components/message-box";
 import ProjectSelector from "../components/project-selector";
-import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
+import {
+  DETAIL_PANEL_MIN_WIDTH,
+  DETAIL_PANEL_WIDTH_FRACTION,
+  isBasicLayout,
+  MIN_TERMINAL_HEIGHT,
+  MIN_TERMINAL_WIDTH,
+  PANEL_PADDING_X,
+} from "../constants";
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import { openGraphDetails } from "../hooks/handle-graph-keys";
 import type { RefOpens } from "../providers/module";
 import type { PreferenceChoices, RepositoryPreferences } from "../settings/repository-preferences";
+import type { DetailNavRef } from "../types/detail-nav-ref";
+import type { RepoSettings } from "../types/repo-settings";
 import type { useCommandBar } from "./command-bar";
 import type { useDashboardController } from "./dashboard-controller";
 import { DialogLayer } from "./dialog-layer";
@@ -32,7 +42,9 @@ import type { useGraphController } from "./graph-controller";
 import type { useMessageCenter } from "./messages";
 import type { ProviderHost } from "./providers";
 import type { RepoSession } from "./repo-session";
-import type { RepoSettings } from "./repo-settings";
+
+/** The side panel's width as the layout takes it: the fraction the graph's width budget counts with. */
+const DETAIL_PANEL_WIDTH = `${DETAIL_PANEL_WIDTH_FRACTION * 100}%` as const;
 
 export interface AppLayoutProps {
   /** The theme without the provider view's accent, for the screen's backgrounds. */
@@ -158,11 +170,19 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                 />
               }
             >
-              <CacheScreen
-                currentRepo={props.repoPath()}
-                onEvict={props.session.evictCache}
-                onClose={props.session.closeCacheScreen}
-              />
+              {/* As the guided setup: it stays while the terminal is too small, under the screen saying so. */}
+              <box width="100%" height="100%">
+                <CacheScreen
+                  currentRepo={props.repoPath()}
+                  onEvict={props.session.evictCache}
+                  onClose={props.session.closeCacheScreen}
+                />
+                <Show when={props.layoutMode() === "too-small"}>
+                  <box position="absolute" left={0} top={0} width="100%" height="100%" zIndex={10}>
+                    {tooSmall()}
+                  </box>
+                </Show>
+              </box>
             </Show>
           }
         >
@@ -175,7 +195,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                 flexGrow={1}
                 flexShrink={1}
                 backgroundColor={props.baseTheme().backgroundPanel}
-                paddingX={2}
+                paddingX={PANEL_PADDING_X}
               >
                 <Show when={props.dashboard.dashboardShown()}>
                   <box flexDirection="column" flexGrow={1} paddingBottom={1}>
@@ -232,6 +252,9 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
 
                   {/* Command bar section */}
                   <CommandBar
+                    basic={() => isBasicLayout(dimensions())}
+                    opened={props.commandBar.barOpened}
+                    onToggleOpened={props.commandBar.toggleBar}
                     onSelectMode={props.commandBar.selectMode}
                     onSelectProject={props.session.switchTo}
                     mouseEnabled={mouseEnabled}
@@ -248,28 +271,38 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                     dashboard={dashboard()}
                   />
 
-                  {/* Footer - hotkey hints, 1 char gap above, right-aligned */}
-                  <box height={1} />
-                  <Footer
-                    onConfirm={props.keys.onEnter}
-                    onClose={props.keys.onEscape}
-                    mouseEnabled={mouseEnabled()}
-                    onOpenDetails={() => {
-                      if (mouseEnabled()) openDetails();
-                    }}
-                    commandBarMode={props.commandBar.commandBarMode}
-                    filterActive={!!state.highlightSet() || !!state.viewingBranch()}
-                    compact={props.layoutMode() === "compact"}
-                    covered={props.dialogs.dialog() !== null}
-                    dashboard={dashboard()}
-                    onDashboardRefresh={props.dashboard.refreshDashboard}
-                  />
+                  {/* Footer - hotkey hints, 1 char gap above, right-aligned. The basic layout has none: its rows go to the
+                      graph. */}
+                  <Show when={!isBasicLayout(dimensions())}>
+                    <box height={1} />
+                    <Footer
+                      onConfirm={props.keys.onEnter}
+                      onClose={props.keys.onEscape}
+                      mouseEnabled={mouseEnabled()}
+                      onOpenDetails={() => {
+                        if (mouseEnabled()) openDetails();
+                      }}
+                      commandBarMode={props.commandBar.commandBarMode}
+                      filterActive={!!state.highlightSet() || !!state.viewingBranch()}
+                      compact={props.layoutMode() === "compact"}
+                      covered={props.dialogs.dialog() !== null}
+                      dashboard={dashboard()}
+                      onDashboardRefresh={props.dashboard.refreshDashboard}
+                    />
+                  </Show>
                 </box>
               </box>
 
               {/* Dashboard details - right, like the commit details beside the graph */}
               <Show when={props.layoutMode() === "normal" && props.dashboard.dashboardShown()}>
-                <box flexDirection="column" width="25%" minWidth={60} flexShrink={0} paddingX={2} paddingBottom={1}>
+                <box
+                  flexDirection="column"
+                  width={DETAIL_PANEL_WIDTH}
+                  minWidth={DETAIL_PANEL_MIN_WIDTH}
+                  flexShrink={0}
+                  paddingX={PANEL_PADDING_X}
+                  paddingBottom={1}
+                >
                   <DashboardDetail
                     event={dashboard().selected}
                     appName={props.dashboard.dashboardAppName}
@@ -284,7 +317,14 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
               </Show>
               {/* Detail panel - right, hidden in compact/too-small mode */}
               <Show when={props.layoutMode() === "normal" && !props.dashboard.dashboardShown()}>
-                <box flexDirection="column" width="25%" minWidth={60} flexShrink={0} paddingX={2} paddingBottom={1}>
+                <box
+                  flexDirection="column"
+                  width={DETAIL_PANEL_WIDTH}
+                  minWidth={DETAIL_PANEL_MIN_WIDTH}
+                  flexShrink={0}
+                  paddingX={PANEL_PADDING_X}
+                  paddingBottom={1}
+                >
                   <DetailPanel
                     mouseEnabled={mouseEnabled()}
                     onMouseFocus={() => {

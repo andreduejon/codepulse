@@ -3,15 +3,17 @@ import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, For, Show } from "solid-js";
 import type { DiffSource, DiffTarget, FileChange } from "../../core/git/types";
 import { useAppState } from "../context/state";
+import type { DetailMemory } from "../hooks/detail-memory";
 import { useBannerScroll } from "../hooks/use-banner-scroll";
 import { useFileTree } from "../hooks/use-file-tree";
 import { useT } from "../hooks/use-t";
+import type { DetailNavRef } from "../types/detail-nav-ref";
 import { BUSY } from "../utils/busy-text";
 import { isCursored as _isCursored, itemHighlightBg as _itemHighlightBg } from "../utils/detail-cursor";
 import { buildDiffTarget } from "../utils/diff-target";
-import type { DetailMemory } from "./detail-memory";
-import type { DetailNavRef } from "./detail-types";
-import { computeFileWidths, detailUsableWidth, fileRowOverflow } from "./detail-types";
+import { computeFileWidths } from "../utils/file-tree";
+import { scrolledCells } from "../utils/terminal-text";
+import { detailUsableWidth, fileRowOverflow } from "./detail-types";
 import { FileTreeEntry } from "./file-tree-entry";
 import { TotalLinesChangedRow } from "./total-lines-changed-row";
 
@@ -211,7 +213,7 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
               scrolledName={(() => {
                 const info = cursoredOverflow();
                 if (!cursored() || !info || info.text !== treeRow.name) return null;
-                return treeRow.name.substring(bannerOffset(), bannerOffset() + info.visibleWidth);
+                return scrolledCells(treeRow.name, bannerOffset(), info.visibleWidth);
               })()}
               addColWidth={fileWidths().addColWidth}
               delColWidth={fileWidths().delColWidth}

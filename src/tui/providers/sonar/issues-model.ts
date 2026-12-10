@@ -203,7 +203,9 @@ export function issuesTree(
     ];
     if (!state || state.kind === "loading") return note(notes.busy);
     if (state.kind === "unknown") return note(notes.unknown);
-    if (state.kind === "older") return note("Sonar keeps open issues only for a branch's newest analysis.");
+    // codepulse keeps a branch's issues as it reads them while the analysis is the newest: this one it never read then.
+    if (state.kind === "older")
+      return note("Not read while it was its branch's newest analysis. Sonar keeps open issues only for the newest.");
     if (state.kind === "error") return note(state.message, "error");
     // Sonar's count of a severity cut short says how many it has; a filter's groups count only what it keeps.
     const counts = query.trim() ? undefined : state.issues.counts;

@@ -1,4 +1,4 @@
-import type { DialogId } from "../app/ui-state";
+import type { DialogId } from "../types/ui-state";
 
 /**
  * Whether the app's own keys drive what shows: no dialog, or the compact details (the graph's or the dashboard's),

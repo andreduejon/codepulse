@@ -1,6 +1,7 @@
-# Source runs (`bun run`, scripts, the installer checks without node_modules): OpenTUI's Solid transform.
-preload = ["@opentui/solid/preload"]
+# Source runs (`bun run`, scripts, the demo): OpenTUI's Solid transform, kept on disk (scripts/solid-cache.ts). It loads
+# Babel only for a file to transform, so the installer checks run plain TypeScript without node_modules.
+preload = ["./scripts/solid-cache.ts"]
 
 [test]
-# The same transform with its output kept on disk (tests/solid-cache.ts): every test worker would transform the app again.
-preload = ["./tests/solid-cache.ts", "./tests/isolate-home.ts", "./tests/fetch-guard.ts", "./tests/renderer-guard.ts", "./tests/key-presses.ts"]
+# The same transform with its output kept on disk (scripts/solid-cache.ts): every test worker would transform the app again.
+preload = ["./scripts/solid-cache.ts", "./tests/isolate-home.ts", "./tests/fetch-guard.ts", "./tests/renderer-guard.ts", "./tests/key-presses.ts"]

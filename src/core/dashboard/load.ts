@@ -79,23 +79,28 @@ export const isCommitHash = (sha: string): boolean => /^[0-9a-f]{7,40}$/i.test(s
  * The branch each commit was made on, the way the graph tells: a branch owns the commits on its first-parent line.
  * The main branch owns its own line, whichever other branch points into it. Any other commit belongs to the branch
  * whose tip reaches it in the fewest first-parent steps: a commit made on develop and merged into main is develop's.
- * A commit no branch's recent history holds has none.
+ * A commit no branch's recent history holds has none. `depth` is how many first-parent steps its commit is behind its
+ * branch's tip: what came first on the branch, whenever it was scanned.
  */
 export function branchOwners(
   wanted: ReadonlySet<string>,
   walk: BranchWalk,
   main: { name?: string; tip: string },
-): Map<string, string> {
-  const owners = new Map<string, string>();
+): Map<string, { name: string; depth: number }> {
+  const owners = new Map<string, { name: string; depth: number }>();
   const { firstParent, tips } = walk;
   // The main branch's own line first: it is main's, and the walks below stop where they reach it.
-  const mainLine = new Set<string>();
+  const mainLine = new Map<string, number>();
   let walked: string | undefined = main.tip;
   while (walked && firstParent.has(walked) && !mainLine.has(walked)) {
-    mainLine.add(walked);
+    mainLine.set(walked, mainLine.size);
     walked = firstParent.get(walked);
   }
-  if (main.name) for (const sha of wanted) if (mainLine.has(sha)) owners.set(sha, main.name);
+  if (main.name)
+    for (const sha of wanted) {
+      const depth = mainLine.get(sha);
+      if (depth !== undefined) owners.set(sha, { name: main.name, depth });
+    }
 
   const best = new Map<string, { name: string; steps: number }>();
   for (const tip of [...tips].sort((a, b) => a.name.localeCompare(b.name))) {
@@ -108,8 +113,32 @@ export function branchOwners(
       sha = firstParent.get(sha);
     }
   }
-  for (const [sha, { name }] of best) if (!owners.has(sha)) owners.set(sha, name);
+  for (const [sha, { name, steps }] of best) if (!owners.has(sha)) owners.set(sha, { name, depth: steps });
   return owners;
+}
+
+/**
+ * How many first-parent steps a commit is behind the tip of the branch an event names (its provider's own branch, a
+ * GitHub run's `main`): what came first on that branch, whichever run ended later. Undefined for a commit the branch's
+ * recent line doesn't hold. Each branch's line is walked once, when first asked.
+ */
+export function branchDepths(
+  walk: BranchWalk,
+  main: { name?: string; tip: string },
+): (branch: string, sha: string) => number | undefined {
+  const tipOf = new Map(walk.tips.map(tip => [tip.name, tip.sha] as const));
+  if (main.name && main.tip) tipOf.set(main.name, main.tip);
+  const lines = new Map<string, Map<string, number>>();
+  return (branch, sha) => {
+    let line = lines.get(branch);
+    if (!line) {
+      line = new Map();
+      for (let at = tipOf.get(branch); at && walk.firstParent.has(at) && !line.has(at); at = walk.firstParent.get(at))
+        line.set(at, line.size);
+      lines.set(branch, line);
+    }
+    return line.get(sha);
+  };
 }
 
 /** Never fails the Dashboard: a missing folder or an unreadable cache gives nothing for that part. */
@@ -147,25 +176,45 @@ export async function readAppEvents(
     event => event.time < since && now !== undefined && event.staleAt !== undefined && event.staleAt <= now,
   );
   const unnamed = new Set(events.filter(event => !event.branch).map(event => event.sha));
-  if (unnamed.size === 0 && stale.length === 0) return events;
+  const scans = events.some(event => event.staleAt !== undefined);
+  // Runs of the same thing on their own branch: put in their commits' order, for a pass to fix only what came before.
+  const ordered = events.some(event => event.branch && event.subject);
+  if (unnamed.size === 0 && stale.length === 0 && !scans && !ordered) return events;
   const [read] = await quietly(async () => {
-    const [walk, branch] = await Promise.all([git.getBranchWalk(app, signal), git.getMainBranch(app, signal)]);
+    const [walk, branch] = await Promise.all([
+      git.getBranchWalk(app, signal),
+      main[0] ? Promise.resolve(main[0].branch) : git.getMainBranch(app, signal),
+    ]);
     if (!walk) return [null];
     const mainRefname = branch.ref === "HEAD" ? null : `refs/remotes/${branch.ref}`;
     const tip =
       walk.tips.find(candidate => candidate.refname === mainRefname)?.sha ??
       (await git.resolveCommit(app, branch.ref, signal));
-    return [{ owners: branchOwners(unnamed, walk, { name: branch.name, tip }), tips: tipNames(walk, branch, tip) }];
+    return [
+      {
+        owners: branchOwners(unnamed, walk, { name: branch.name, tip }),
+        tips: tipNames(walk, branch, tip),
+        depthOn: branchDepths(walk, { name: branch.name, tip }),
+      },
+    ];
   });
   if (!read) return events;
   const kept = stale.flatMap(event => {
     const name = read.tips.get(event.sha);
-    return name === undefined ? [] : [{ ...event, ...(name ? { branch: name } : {}) }];
+    // A tip: nothing came after it on its branch.
+    return name === undefined ? [] : [{ ...event, onBranchTip: true, ...(name ? { branch: name, depth: 0 } : {}) }];
   });
   return [
     ...events.map(event => {
-      const branch = event.branch ? undefined : read.owners.get(event.sha);
-      return branch ? { ...event, branch } : event;
+      const owner = event.branch ? undefined : read.owners.get(event.sha);
+      const depth = event.branch && event.subject ? read.depthOn(event.branch, event.sha) : undefined;
+      const named = owner
+        ? { ...event, branch: owner.name, depth: owner.depth }
+        : depth === undefined
+          ? event
+          : { ...event, depth };
+      // A scan of a tip: kept once it is stale and older than the window, as the one read older is.
+      return event.staleAt !== undefined && read.tips.has(event.sha) ? { ...named, onBranchTip: true } : named;
     }),
     ...kept,
   ];

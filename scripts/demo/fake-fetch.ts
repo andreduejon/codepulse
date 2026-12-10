@@ -8,7 +8,8 @@
  */
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildLog, githubJobLog, servingLog } from "./logs";
+import { sliceStageLog } from "../../src/core/jenkins/stage-log";
+import { buildLog, githubJobLogLines, servingLog } from "./logs";
 import type { ProviderName } from "./options";
 import { advancePhase, currentPhase, onPhase } from "./phase";
 import {
@@ -195,8 +196,8 @@ function restJob(job: FakeJob) {
 const runsOf = (repo: string) => (isEmpty("github") ? [] : runs.filter(run => run.repo === repo));
 
 /**
- * A job's log as GitHub serves it: a byte order mark, then every line stamped with the time it was written, spread
- * over the job's run. A skipped job has none.
+ * A job's log as GitHub serves it: a byte order mark, then every line stamped with the time it was written, within
+ * its step's time. A skipped job has none.
  */
 function jobLog(run: FakeRun, job: FakeJob): string | null {
   if (job.conclusion === "skipped" || job.status === "queued") return null;
@@ -210,7 +211,7 @@ function jobLog(run: FakeRun, job: FakeJob): string | null {
           : job.conclusion === "timed_out"
             ? "timed_out"
             : "failure";
-  const raw = githubJobLog({
+  const { lines, stepStarts, cleanupAt } = githubJobLogLines({
     repo: `demo/${run.repo}`,
     sha: run.sha,
     job: job.name,
@@ -223,10 +224,26 @@ function jobLog(run: FakeRun, job: FakeJob): string | null {
   const times = githubTimes(started, job);
   const start = Date.parse(times.started);
   const end = job.status === "completed" ? Date.parse(times.completed) : Date.now();
-  const lines = raw.replace(/\n$/, "").split("\n");
+  // Each step's lines within the step's time, as GitHub writes them, then the clean-up to the job's end. A log whose
+  // steps the job doesn't list one for one is spread over the job's time.
+  const ran = job.steps.map((step, index) => ({ step, index })).filter(({ step }) => step.conclusion !== "skipped");
+  const spans: { from: number; to: number; start: number; end: number }[] =
+    ran.length === stepStarts.length
+      ? [
+          ...ran.map(({ step, index }, k) => ({
+            from: stepStarts[k] ?? 0,
+            to: stepStarts[k + 1] ?? cleanupAt,
+            start: Date.parse(stepTime(job, index)),
+            end: Math.min(end, Date.parse(stepEnd(job, step, index) ?? new Date(end).toISOString())),
+          })),
+          { from: cleanupAt, to: lines.length, start: end, end },
+        ]
+      : [{ from: 0, to: lines.length, start, end }];
   const stamped = lines.map((line, index) => {
-    const at = new Date(start + Math.round(((end - start) * index) / lines.length)).toISOString();
-    return `${at.replace("Z", "0000Z")} ${line}`;
+    const span = spans.find(candidate => index >= candidate.from && index < candidate.to) ?? spans[0];
+    const at =
+      span.start + Math.round(((span.end - span.start) * (index - span.from)) / Math.max(1, span.to - span.from));
+    return `${new Date(at).toISOString().replace("Z", "0000Z")} ${line}`;
   });
   return `\ufeff${stamped.join("\n")}\n`;
 }
@@ -256,7 +273,11 @@ function graphql(body: string): Response {
             createdAt: startedAt,
             updatedAt: runUpdatedAt(run),
             url: `https://github.com/demo/${run.repo}/actions/runs/${run.id}`,
-            workflow: { name: run.name },
+            // Each workflow's id from its name: the demo's workflows have names of their own.
+            workflow: {
+              databaseId: [...run.name].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 7) % 1_000_000,
+              name: run.name,
+            },
           },
         };
       });
@@ -275,6 +296,22 @@ function github(url: URL, method: string, body: string): Response {
   if (runJobs) {
     const run = repoRuns.find(item => item.id === Number(runJobs[1]));
     return run ? json({ total_count: run.jobs.length, jobs: run.jobs.map(restJob) }) : notFound();
+  }
+  // What a run uploads: its coverage, and a failed one its test results.
+  const runArtifacts = path.match(/^\/actions\/runs\/(\d+)\/artifacts$/);
+  if (runArtifacts) {
+    const run = repoRuns.find(item => item.id === Number(runArtifacts[1]));
+    if (!run) return notFound();
+    const artifacts =
+      run.status !== "completed"
+        ? []
+        : [
+            ...(run.conclusion === "failure"
+              ? [{ id: run.id * 10 + 2, name: "test-results", size_in_bytes: 2_481_920, expired: false }]
+              : []),
+            { id: run.id * 10 + 1, name: "coverage", size_in_bytes: 182_344, expired: false },
+          ];
+    return json({ total_count: artifacts.length, artifacts });
   }
   if (path === "/pulls") {
     // As GitHub lists them: by state (open by default), newest created first unless sorted by update, a page at a time
@@ -342,6 +379,17 @@ function jenkinsBuild(build: FakeBuild) {
     duration: build.result === null ? 0 : buildDuration(build),
     actions: [{ _class: "hudson.plugins.git.util.BuildData", lastBuiltRevision: { SHA1: build.sha } }],
     changeSets: [],
+    // What a finished build archived: its test reports, when its tests ran.
+    artifacts:
+      build.result !== null && build.tests
+        ? [
+            { fileName: "index.html", relativePath: "build/reports/tests/test/index.html" },
+            {
+              fileName: "TEST-com.demo.shop.payments.PaymentServiceTest.xml",
+              relativePath: "build/test-results/test/TEST-com.demo.shop.payments.PaymentServiceTest.xml",
+            },
+          ]
+        : [],
   };
 }
 
@@ -409,6 +457,43 @@ function jenkins(url: URL): Response {
         at += stage.seconds * 1000;
         return item;
       }),
+    });
+  }
+  // The Pipeline REST API's steps of a stage (one shell step each) and a step's own log, as HTML.
+  const node = tail.match(/^execution\/node\/(\d+)\/wfapi\/(describe|log)$/);
+  if (node) {
+    // A stage is its number, its step the number with 01 after it.
+    const stage = build.stages[Number(node[2] === "log" ? node[1].slice(0, -2) : node[1]) - 1];
+    const own = stage ? stageStepLog(build.console, stage.name) : null;
+    if (!stage || !own) return notFound();
+    // As Jenkins sends it: at most the last 10 KB, hasMore when it left the beginning out.
+    if (node[2] === "log") {
+      const text = own.log.slice(-JENKINS_LOG_LIMIT);
+      return json({
+        nodeId: node[1],
+        nodeStatus: stage.status,
+        length: text.length,
+        hasMore: own.log.length > JENKINS_LOG_LIMIT,
+        text: html(text),
+      });
+    }
+    const stageAt = build.stages.indexOf(stage) + 1;
+    return json({
+      id: String(stageAt),
+      name: stage.name,
+      status: stage.status,
+      stageFlowNodes: [
+        {
+          id: `${stageAt}01`,
+          name: "Shell Script",
+          status: stage.status,
+          parameterDescription: own.command,
+          ...(stage.status === "FAILED"
+            ? { error: { message: "script returned exit code 1", type: "hudson.AbortException" } }
+            : {}),
+          _links: { log: { href: `execution/node/${stageAt}01/wfapi/log` } },
+        },
+      ],
     });
   }
   if (tail === "testReport/api/json") {
@@ -716,3 +801,24 @@ async function fakeFetch(input: string | URL | Request, init?: RequestInit): Pro
 }
 
 globalThis.fetch = Object.assign(fakeFetch, { preconnect: realFetch.preconnect }) as typeof fetch;
+
+/** A stage's shell step as Jenkins keeps it apart: its part of the console without the Pipeline's own lines. */
+function stageStepLog(console: string, stage: string): { command: string | null; log: string } | null {
+  const part = sliceStageLog(console, stage).log;
+  if (part === undefined) return null;
+  const lines = part.split("\n").filter(line => !line.startsWith("[Pipeline]"));
+  const command = lines.find(line => line.startsWith("+ "))?.slice(2) ?? null;
+  return { command, log: `${lines.join("\n")}\n` };
+}
+
+/** How much of a step's log the Pipeline REST API sends (FlowNodeLogExt.MAX_RETURN_CHARS). */
+const JENKINS_LOG_LIMIT = 10 * 1024;
+
+/** Text as the Pipeline REST API sends a log: HTML, with its characters escaped. */
+const html = (text: string) =>
+  text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");

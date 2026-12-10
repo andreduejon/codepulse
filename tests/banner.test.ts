@@ -13,6 +13,7 @@ import { GITHUB_BANNER } from "../src/core/github/banner";
 import { JENKINS_BANNER } from "../src/core/jenkins/banner";
 import { OPENSHIFT_BANNER } from "../src/core/openshift/banner";
 import { SNYK_BANNER } from "../src/core/snyk/banner";
+import { SONAR_BANNER } from "../src/core/sonar/banner";
 
 afterEach(() => clearDebugEvents());
 
@@ -23,16 +24,18 @@ describe("banner catalog", () => {
     expect(isBanner("raw stderr dump")).toBe(false);
   });
 
-  test("token expiry names cause, live-data effect and the retry, for every provider", () => {
-    expect(OPENSHIFT_BANNER.tokenExpired).toBe("OpenShift token expired. Live data unavailable. Reload to retry.");
-    expect(GITHUB_BANNER.tokenExpired).toBe("GitHub token expired. Live data unavailable. Reload to retry.");
-    expect(JENKINS_BANNER.tokenExpired).toBe("Jenkins token expired. Live data unavailable. Reload to retry.");
+  test("a refused token reads the same for every provider: who refused it, the live-data effect and the retry", () => {
+    expect(OPENSHIFT_BANNER.tokenExpired).toBe("OpenShift refused the token. Live data unavailable. Reload to retry.");
+    expect(GITHUB_BANNER.tokenExpired).toBe("GitHub refused the token. Live data unavailable. Reload to retry.");
+    expect(JENKINS_BANNER.authFailed).toBe("Jenkins refused the token. Live data unavailable. Reload to retry.");
+    expect(SONAR_BANNER.authFailed).toBe("Sonar refused the token. Live data unavailable. Reload to retry.");
+    expect(SNYK_BANNER.authFailed).toBe("Snyk refused the token. Scans unavailable. Rescan to retry.");
     expect(isBanner(OPENSHIFT_BANNER.tokenExpired)).toBe(true);
   });
 
   test("GitHub and Jenkins token expiry banners are catalogued", () => {
     expect(isBanner(GITHUB_BANNER.tokenExpired)).toBe(true);
-    expect(isBanner(JENKINS_BANNER.tokenExpired)).toBe(true);
+    expect(isBanner(JENKINS_BANNER.authFailed)).toBe(true);
   });
 
   test("the Jenkins branch-job limit gives the counts, then what they mean", () => {

@@ -10,12 +10,12 @@ import type { CacheRepositorySummary, CacheStorePort } from "../../core/cache-st
 import { mergeOptions, startViewFor } from "../../core/settings/config";
 import { RECENT_APPS } from "../constants";
 import type { AppActions, AppState } from "../context/state";
+import type { RepoSettings } from "../types/repo-settings";
 import { nextGroupRepoPath } from "../utils/group-repos";
 import { rememberRecent } from "../utils/recent";
 import { applyRepoSession, captureRepoSession } from "./app-repo-session";
 import type { RepoSessionSnapshot } from "./app-types";
 import type { ProviderHost } from "./providers";
-import type { RepoSettings } from "./repo-settings";
 
 export function useRepoSession(opts: {
   state: AppState;
@@ -106,6 +106,11 @@ export function useRepoSession(opts: {
       if (snapshot) {
         applyRepoSession(actions, snapshot);
         setPendingGraphScrollTop(snapshot.graphScrollTop);
+        // The app holds it now, and leaving saves what it shows then: kept here too, the old graph would stay in
+        // memory after the reload replaced it, until the next switch.
+        const rest = new Map(sessions);
+        rest.delete(nextPath);
+        sessions = rest;
       } else {
         // A repository not shown yet in this session opens in its start view; one shown before, where it was left.
         actions.setActiveProviderView(startViewFor(nextConfig, state.providers.set.definitions));

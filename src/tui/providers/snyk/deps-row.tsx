@@ -107,8 +107,6 @@ export function DependencyRow(props: {
             {row.expandable ? (row.expanded ? "▾ " : "▸ ") : "· "}
           </text>
         </Show>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!props.mouseEnabled}
           flexGrow={1}

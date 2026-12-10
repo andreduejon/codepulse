@@ -24,8 +24,13 @@ import { setDefaultPorts } from "../../src/tui/context/ports";
 import { setDefaultProviderModules } from "../../src/tui/context/provider-modules";
 import { AppStateContext, createAppState } from "../../src/tui/context/state";
 import { createThemeState, ThemeContext } from "../../src/tui/context/theme";
+import { thinRepeatNav } from "../../src/tui/keyboard/repeat";
 import JobLogDialog from "../../src/tui/providers/shared/job-log-dialog";
 import { newestSubject } from "./repo";
+
+// Every key press counts, as in the tests: the app drops a j/k press closer than a frame to the last (a held key), and
+// the bench presses faster than that, so most of its presses were dropped and a key read 0.2 ms (it is 1 to 5 ms).
+thinRepeatNav(false);
 
 // The views a scenario mounts on their own (the graph, the log) reach the outside through the app's ports, as in the
 // app: the terminal's, in this run's home.
@@ -312,7 +317,8 @@ async function dashboard() {
   const column = lines[row]?.indexOf("Dashboard") ?? 0;
   const start = performance.now();
   await setup.mockMouse.click(column + 2, row);
-  await until(setup, screen => /\d+ events/.test(screen), "the Dashboard's events");
+  // While it reads, the count says `0 events`: the events are there once it counts some.
+  await until(setup, screen => /\b[1-9]\d* events/.test(screen), "the Dashboard's events");
   report("Dashboard open until its events show", performance.now() - start, "ms");
   report("Dashboard events", Number(/(\d+) events/.exec(setup.captureCharFrame())?.[1] ?? 0), "count");
   const after = reportMemory("Dashboard open");

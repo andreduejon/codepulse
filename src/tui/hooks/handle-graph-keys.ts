@@ -14,11 +14,11 @@
 
 import type { KeyEvent, ScrollBoxRenderable } from "@opentui/core";
 import { createGraphNavigation } from "../../core/navigation";
-import type { CommandBarMode, DialogId } from "../app/ui-state";
-import type { DetailNavRef } from "../components/detail-types";
 import { SHIFT_JUMP } from "../constants";
 import type { AppActions, AppState } from "../context/state";
 import { allowRepeatNav } from "../keyboard/repeat";
+import type { DetailNavRef } from "../types/detail-nav-ref";
+import type { CommandBarMode, DialogId } from "../types/ui-state";
 
 export interface GraphKeyOptions {
   state: AppState;

@@ -4,14 +4,12 @@ import {
   buildDisplayLines,
   buildFileDisplayLines,
   buildGutter,
-  buildRowOffsets,
   computeDiffStats,
   type DisplayLineKind,
   diffLineBg,
   diffLineColor,
   diffLinePrefix,
   expandWithContinuations,
-  findLineAtRow,
   formatHunkHeader,
   gutterWidth,
   padLineNo,
@@ -457,85 +455,6 @@ describe("formatHunkHeader", () => {
     ["falls back to raw string for unparseable input", "not a hunk header", "not a hunk header"],
   ])("%s", (_label, header, expected) => {
     expect(formatHunkHeader(header)).toBe(expected);
-  });
-});
-
-// ── Windowed rendering helpers ────────────────────────────────────────
-
-function dl(kind: DisplayLineKind): { kind: DisplayLineKind } {
-  return { kind };
-}
-
-describe("buildRowOffsets", () => {
-  test.each([
-    ["empty array produces single zero entry", [], [0]],
-    ["all regular lines (height 1 each)", [dl("context"), dl("add"), dl("delete"), dl("hunk-header")], [0, 1, 2, 3, 4]],
-    ["spacer lines are 1 row", [dl("context"), dl("spacer"), dl("add")], [0, 1, 2, 3]],
-    ["multiple spacers", [dl("spacer"), dl("spacer")], [0, 1, 2]],
-  ])("%s", (_label, lines, expected) => {
-    expect(buildRowOffsets(lines)).toEqual(expected);
-  });
-
-  test("total row count is last element", () => {
-    const lines = [dl("context"), dl("spacer"), dl("context"), dl("spacer"), dl("context")];
-    const offsets = buildRowOffsets(lines);
-    // 1 + 1 + 1 + 1 + 1 = 5
-    expect(offsets[offsets.length - 1]).toBe(5);
-  });
-});
-
-describe("findLineAtRow", () => {
-  test("finds first line for row 0", () => {
-    const offsets = buildRowOffsets([dl("context"), dl("add"), dl("delete")]);
-    expect(findLineAtRow(offsets, 0)).toBe(0);
-  });
-
-  test("finds correct line for exact row boundary", () => {
-    const offsets = buildRowOffsets([dl("context"), dl("add"), dl("delete")]);
-    // Row 1 starts at line index 1
-    expect(findLineAtRow(offsets, 1)).toBe(1);
-    // Row 2 starts at line index 2
-    expect(findLineAtRow(offsets, 2)).toBe(2);
-  });
-
-  test("finds line at spacer boundary", () => {
-    // context(h=1), spacer(h=1), add(h=1) → offsets [0,1,2,3]
-    const offsets = buildRowOffsets([dl("context"), dl("spacer"), dl("add")]);
-    // Row 0 → line 0 (context)
-    expect(findLineAtRow(offsets, 0)).toBe(0);
-    // Row 1 → line 1 (spacer)
-    expect(findLineAtRow(offsets, 1)).toBe(1);
-    // Row 2 → line 2 (add)
-    expect(findLineAtRow(offsets, 2)).toBe(2);
-  });
-
-  test("clamps to last line for row beyond total", () => {
-    const offsets = buildRowOffsets([dl("context"), dl("add")]);
-    // Total is 2 rows, asking for row 10 → last line index (1)
-    expect(findLineAtRow(offsets, 10)).toBe(1);
-  });
-
-  test("works with single line", () => {
-    const offsets = buildRowOffsets([dl("add")]);
-    expect(findLineAtRow(offsets, 0)).toBe(0);
-  });
-
-  test("works with large array", () => {
-    const lines: { kind: DisplayLineKind }[] = [];
-    for (let i = 0; i < 1000; i++) {
-      lines.push(dl(i % 10 === 0 ? "spacer" : "context"));
-    }
-    const offsets = buildRowOffsets(lines);
-    // Verify a few known positions
-    // First line is spacer (h=1), second is context (h=1)
-    expect(findLineAtRow(offsets, 0)).toBe(0); // spacer at row 0
-    expect(findLineAtRow(offsets, 1)).toBe(1); // context at row 1
-
-    // Total rows: all kinds are 1 row each → 1000
-    expect(offsets[offsets.length - 1]).toBe(1000);
-
-    // Last line is context (index 999), starts at row 999
-    expect(findLineAtRow(offsets, 999)).toBe(999);
   });
 });
 

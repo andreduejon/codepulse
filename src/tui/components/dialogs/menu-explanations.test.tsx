@@ -3,13 +3,11 @@ import * as config from "../../../adapters/settings/config";
 import * as configWrite from "../../../adapters/settings/config-write";
 import { testRender } from "../../../testing/render";
 import { waitForFrame } from "../../../testing/wait";
-import type { RepoSettings } from "../../app/repo-settings";
-import { GitContext } from "../../context/git";
-import { defaultPorts } from "../../context/ports";
-import { ProvidersContext } from "../../context/providers";
+import { defaultPorts, PortsContext } from "../../context/ports";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { SETTING_EXPLANATIONS } from "../../setting-explanations";
+import type { RepoSettings } from "../../types/repo-settings";
 import { HoverTipHost } from "../hover-tip";
 import MenuDialog from "./menu-dialog";
 
@@ -29,21 +27,19 @@ test("a Repository setting under the mouse explains itself in a tooltip, as the 
       app.actions.setCurrentBranch("main");
       return (
         <ThemeContext.Provider value={createThemeState()}>
-          <GitContext.Provider value={defaultPorts().git}>
-            <ProvidersContext.Provider value={defaultPorts().providers}>
-              <AppStateContext.Provider value={app}>
-                <HoverTipHost>
-                  <MenuDialog
-                    onClose={() => {}}
-                    onReload={() => {}}
-                    onFetch={() => {}}
-                    onViewBranch={() => {}}
-                    providerSettings={providerSettings}
-                  />
-                </HoverTipHost>
-              </AppStateContext.Provider>
-            </ProvidersContext.Provider>
-          </GitContext.Provider>
+          <PortsContext.Provider value={defaultPorts()}>
+            <AppStateContext.Provider value={app}>
+              <HoverTipHost>
+                <MenuDialog
+                  onClose={() => {}}
+                  onReload={() => {}}
+                  onFetch={() => {}}
+                  onViewBranch={() => {}}
+                  providerSettings={providerSettings}
+                />
+              </HoverTipHost>
+            </AppStateContext.Provider>
+          </PortsContext.Provider>
         </ThemeContext.Provider>
       );
     },

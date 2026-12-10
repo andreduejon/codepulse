@@ -22,8 +22,8 @@ test("a Git that hangs says so in the debug log while it runs, and stops at its 
   clearDebugEvents();
   // An alias that sleeps stands for a Git that hangs (a lock, a slow disk).
   const result = await runGit(process.cwd(), ["-c", "alias.sleepy=!sleep 5", "sleepy"], undefined, undefined, {
-    slowMs: 50,
-    timeoutMs: 400,
+    slowMs: 30,
+    timeoutMs: 150,
   });
   expect(result.exitCode).not.toBe(0);
   expect(result.stderr).toContain("timed out");
@@ -60,7 +60,7 @@ test("a Git stopped at its time limit takes what it started along (an ssh, a hel
       ["-c", `alias.slow=!sh -c 'sleep ${marker}; true'`, "slow"],
       undefined,
       undefined,
-      { slowMs: 10_000, timeoutMs: 400 },
+      { slowMs: 10_000, timeoutMs: 150, killGraceMs: 100 },
     );
     expect(result.stderr).toContain("timed out");
     // Not the helper's minute: a loaded runner stretches the rest (a bound of 3 s met 7 s on macOS).
@@ -117,7 +117,7 @@ test("a helper that ignores SIGTERM (an ssh waiting on a prompt) gets SIGKILL, a
       ["-c", `alias.stubborn=!sh -c 'trap "" TERM; sleep ${marker}; true'`, "stubborn"],
       undefined,
       undefined,
-      { slowMs: 10_000, timeoutMs: 400 },
+      { slowMs: 10_000, timeoutMs: 150, killGraceMs: 100 },
     );
     expect(result.stderr).toContain("timed out");
     // Not the helper's minute: a loaded runner stretches the rest.
@@ -141,9 +141,10 @@ test("helpers that went on SIGTERM get no SIGKILL later: their process ids may b
   try {
     await runGit(process.cwd(), ["-c", `alias.slow=!sh -c 'sleep ${marker}; true'`, "slow"], undefined, undefined, {
       slowMs: 10_000,
-      timeoutMs: 400,
+      timeoutMs: 150,
+      killGraceMs: 100,
     });
-    await pause(2_500); // Past the 2 s after which a SIGKILL would follow.
+    await pause(250); // Past the 100 ms grace after which a SIGKILL would follow.
     expect(kills.mock.calls.filter(call => call[1] === "SIGKILL")).toEqual([]);
   } finally {
     kills.mockRestore();

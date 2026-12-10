@@ -4,9 +4,9 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "so
 import packageJson from "../../../package.json";
 import type { KnownRepoInfo } from "../../core/settings/config";
 import { SHIFT_JUMP } from "../constants";
-import { useGit } from "../context/git";
-import { useSettings } from "../context/settings";
-import { useSystem } from "../context/system";
+import { useGit, useSettings, useSystem } from "../context/ports";
+import { useQuit } from "../hooks/use-quit";
+import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
 import {
@@ -16,12 +16,14 @@ import {
   type ProjectSelectorRow,
 } from "../utils/project-selector-rows";
 import { scrollElementIntoView } from "../utils/scroll";
-import { KeyHint, KeyHintSeparator } from "./key-hint";
-import LogoBanner, { LOGO_WIDTH } from "./logo-banner";
+import { clipLeft } from "../utils/terminal-text";
+import { KeyHintList } from "./key-hint";
+import { LOGO_WIDTH } from "./logo-art";
+import { ScreenLogo } from "./logo-banner";
 import MessageBox from "./message-box";
+import MoreMarker from "./more-marker";
 
 const DETAIL_COL_WIDTH = 32;
-const clipLeft = (value: string, width: number) => (value.length <= width ? value : `…${value.slice(-(width - 1))}`);
 
 interface ProjectSelectorProps {
   /** Informational message to show (e.g. "Doesn't look like a git repo"). */
@@ -60,17 +62,14 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
   const expandHome = (path: string) => (path.startsWith("~") ? path.replace("~", system.homeDirectory()) : path);
   const t = useT();
   const renderer = useRenderer();
+  const quit = useQuit();
 
-  /** Whether we're in in-app mode (have a current repo to go back to). */
-  const inApp = () => !!props.currentRepo;
   const [savedRepos, setSavedRepos] = createSignal(props.knownRepos);
-
-  const repos = () => savedRepos();
-  const rows = createMemo(() => buildProjectSelectorRows(repos(), props.currentRepo, system.homeDirectory()));
+  const rows = createMemo(() => buildProjectSelectorRows(savedRepos(), props.currentRepo, system.homeDirectory()));
   const selectableIndexes = createMemo(() =>
     rows().flatMap((row, idx) => (isSelectableProjectSelectorRow(row) ? [idx] : [])),
   );
-  const hasRepos = () => repos().length > 0;
+  const hasRepos = () => savedRepos().length > 0;
   const firstSelectableIndex = () => selectableIndexes()[0] ?? 0;
   const [cursor, setCursor] = createSignal(firstSelectableIndex());
   const [hoveredRow, setHoveredRow] = createSignal<ProjectSelectorRow | null>(null);
@@ -79,18 +78,13 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
   const pathFocused = () => selectedRow()?.kind === "path-input";
   const [pathInputValue, setPathInputValue] = createSignal("");
   let scrollboxRef: ScrollBoxRenderable | undefined;
+  const scrollMore = useScrollMore();
   const rowRefs = new Map<ProjectSelectorRow, Renderable>();
-  const escapeHint = () => {
-    if (pathFocused() && hasRepos()) return " list";
-    if (inApp()) return " back";
-    return " quit";
-  };
 
   createEffect(() => {
     const selectable = selectableIndexes();
     setCursor(c => (selectable.includes(c) ? c : (selectable[0] ?? 0)));
   });
-
   createEffect(() => {
     const selected = rows()[cursor()];
     const row = selected ? rowRefs.get(selected) : undefined;
@@ -114,8 +108,8 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
       props.onSelectRepo(canonical);
       return;
     }
-    void reExecWith(canonical, renderer, system.relaunch).catch(error =>
-      console.error("Unable to switch repository:", error),
+    void reExecWith(canonical, renderer, system.relaunch).catch(err =>
+      console.error("Unable to switch repository:", err),
     );
   };
 
@@ -124,24 +118,19 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
     if (pathFocused() && hasRepos()) {
       setCursor(firstSelectableIndex());
       setPathInputValue("");
-    } else if (props.onCancel) {
-      props.onCancel();
-    } else {
-      renderer.destroy();
-    }
+    } else if (props.onCancel) props.onCancel();
+    else quit();
   };
 
   const forgetSelectedRepo = () => {
     const row = selectedRow();
-    if (row?.kind !== "repo" || row.current) return;
-    if (!savedSettings.remove(row.repo.path)) return;
+    if (row?.kind !== "repo" || row.current || !savedSettings.remove(row.repo.path)) return;
     setSavedRepos(prev => prev.filter(repo => repo.path !== row.repo.path));
   };
 
   const moveCursor = (delta: number) => {
     const selectable = selectableIndexes();
-    const pos = selectable.indexOf(cursor());
-    const nextPos = Math.max(0, Math.min(selectable.length - 1, pos + delta));
+    const nextPos = Math.max(0, Math.min(selectable.length - 1, selectable.indexOf(cursor()) + delta));
     setCursor(selectable[nextPos] ?? cursor());
   };
   const openSelected = () => {
@@ -155,54 +144,40 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
 
   useModalKeys(e => {
     if (e.eventType === "release") return;
-
     // q quits from any context except when typing in path input
     if (e.name === "q" && !pathFocused()) {
       e.preventDefault();
-      renderer.destroy();
+      quit();
       return;
     }
-
     // Path input focused — only arrow keys navigate out, letters go to input
     if (pathFocused()) {
       if (e.name === "escape") {
         e.preventDefault();
         handleEscape();
-        return;
-      }
-      if (e.name === "up") {
-        if (hasRepos()) {
-          e.preventDefault();
-          moveCursor(-1);
-        }
-        return;
-      }
-      if (e.name === "return") {
+      } else if (e.name === "up" && hasRepos()) {
+        e.preventDefault();
+        moveCursor(-1);
+      } else if (e.name === "return") {
         e.preventDefault();
         openSelected();
-        return;
       }
       // Let the input widget handle all other keys (including j, k, etc.)
       return;
     }
-
     // List mode
     switch (e.name) {
       case "up":
       case "k":
-        e.preventDefault();
-        moveCursor(e.shift ? -SHIFT_JUMP : -1);
-        break;
       case "down":
       case "j":
         e.preventDefault();
-        moveCursor(e.shift ? SHIFT_JUMP : 1);
+        moveCursor((e.name === "up" || e.name === "k" ? -1 : 1) * (e.shift ? SHIFT_JUMP : 1));
         break;
-      case "return": {
+      case "return":
         e.preventDefault();
         openSelected();
         break;
-      }
       case "f":
         e.preventDefault();
         forgetSelectedRepo();
@@ -214,14 +189,10 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
     }
   });
 
-  const shortPath = (p: string) => p.replace(system.homeDirectory(), "~");
-
   return (
     <box width="100%" height="100%" flexDirection="column" backgroundColor={t().backgroundPanel}>
       <box flexGrow={1} flexDirection="column" justifyContent="center" alignItems="center">
-        <LogoBanner />
-
-        <box height={2} />
+        <ScreenLogo />
 
         {/* Informational message — separate section with primary border */}
         <Show when={props.message}>
@@ -229,10 +200,9 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
             <MessageBox
               kind="info"
               message={props.message ?? ""}
-              detail={props.messagePath ? shortPath(props.messagePath) : undefined}
+              detail={props.messagePath ? props.messagePath.replace(system.homeDirectory(), "~") : undefined}
             />
           </box>
-
           <box height={1} />
         </Show>
 
@@ -248,7 +218,10 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
           borderColor={t().accent}
         >
           <scrollbox
-            ref={scrollboxRef}
+            ref={box => {
+              scrollboxRef = box;
+              scrollMore.attach(box);
+            }}
             height={Math.min(16, rows().length)}
             scrollY
             scrollX={false}
@@ -257,8 +230,6 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
             <box flexDirection="column">
               <For each={rows()}>
                 {(row, idx) => (
-                  // biome-ignore lint/a11y/noStaticElementInteractions: TUI rows also support keyboard navigation and Enter.
-                  // biome-ignore lint/a11y/useKeyWithMouseEvents: Arrow keys and Enter provide the same actions.
                   <box
                     ref={(el: Renderable) => {
                       rowRefs.set(row, el);
@@ -351,9 +322,9 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
           </Show>
 
           <box height={1} />
-
-          {/* Version — bottom-right within card */}
+          {/* Which way the list has more at the left, the version at the right, within the card */}
           <box flexDirection="row" paddingX={4}>
+            <MoreMarker text={scrollMore.more()} />
             <box flexGrow={1} />
             <text wrapMode="none" fg={t().foregroundMuted}>
               {`v${packageJson.version}`}
@@ -362,21 +333,21 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
         </box>
 
         <box height={1} />
-
         {/* Footer hints */}
         <box flexDirection="row" width={LOGO_WIDTH} height={1}>
           <box flexGrow={1} />
-          <KeyHint key="enter" desc=" open" onClick={openSelected} />
-          <KeyHintSeparator />
-          <Show when={!pathFocused() && hasRepos()}>
-            <KeyHint key="f" desc=" forget" onClick={forgetSelectedRepo} />
-          </Show>
-          <Show when={!pathFocused() && hasRepos()}>
-            <KeyHintSeparator />
-          </Show>
-          <KeyHint key="esc" desc={escapeHint()} onClick={handleEscape} />
-          <KeyHintSeparator />
-          <KeyHint key="q" desc=" quit" onClick={() => renderer.destroy()} />
+          <KeyHintList
+            hints={[
+              { key: "enter", desc: " open", onClick: openSelected },
+              ...(!pathFocused() && hasRepos() ? [{ key: "f", desc: " forget", onClick: forgetSelectedRepo }] : []),
+              {
+                key: "esc",
+                desc: pathFocused() && hasRepos() ? " list" : props.currentRepo ? " back" : " quit",
+                onClick: handleEscape,
+              },
+              { key: "q", desc: " quit", onClick: quit },
+            ]}
+          />
         </box>
       </box>
     </box>

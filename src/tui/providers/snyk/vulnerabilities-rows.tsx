@@ -1,6 +1,7 @@
 import type { MouseEvent, Renderable } from "@opentui/core";
 import { For, Show } from "solid-js";
 import { isMatureExploit, type SnykVulnerabilityEntry } from "../../../core/snyk/parser";
+import { CopiedBadge } from "../../components/copied-badge";
 import { useCutTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { severityColor } from "../../utils/severity";
@@ -64,8 +65,6 @@ function Field(fieldProps: {
           {fieldProps.branch}
           {textIndex === 0 ? (fieldProps.last ? "└─ " : "├─ ") : fieldProps.last ? "   " : "│  "}
         </text>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!v.mouseEnabled()}
           flexGrow={1}
@@ -88,9 +87,7 @@ function Field(fieldProps: {
           </text>
         </Show>
         <Show when={textIndex === 0 && line.field && v.copiedId() === key}>
-          <text selectable={!v.mouseEnabled()} flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
-            {" \u2713 copied "}
-          </text>
+          <CopiedBadge selectable={!v.mouseEnabled()} />
         </Show>
       </box>
     ));
@@ -148,8 +145,6 @@ function Entry(entryProps: {
         >
           {expanded() ? "▾ " : "▸ "}
         </text>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!v.mouseEnabled()}
           flexGrow={1}
@@ -248,8 +243,6 @@ function PackageView(packageProps: { view: VulnerabilityRowsView; pkg: PackageRo
         >
           {isEmpty() ? "· " : expanded() ? "▾ " : "▸ "}
         </text>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens the cut text's tooltip. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard's cursor scrolls the text instead. */}
         <text
           selectable={!v.mouseEnabled() || isEmpty()}
           flexGrow={1}

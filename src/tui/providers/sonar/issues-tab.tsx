@@ -4,21 +4,19 @@
  * analyses as a tree. An issue opens to where it is and what it is. Sonar keeps issues only for a branch's newest
  * analysis: an older one says so. `o` opens an issue, or a project's issues, on the server.
  */
-
-import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
 import { hasSeveralProjects, latestAnalyses, sonarRunName } from "../../../core/sonar/commit-data";
 import type { SonarService } from "../../../core/sonar/service";
 import type { SonarAnalysis, SonarCommitData } from "../../../core/sonar/types";
 import { sonarIssuePage } from "../../../core/sonar/values";
-import type { DetailMemory } from "../../components/detail-memory";
-import type { DetailNavRef } from "../../components/detail-types";
+import { CopiedBadge } from "../../components/copied-badge";
+import { createRememberedSignal } from "../../hooks/detail-memory";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatRelativeDate } from "../../utils/date";
-import { useDetailTree } from "../shared/detail-tree";
-import { type RowShortcut, useOpenRowShortcut } from "../shared/open-row";
+import { type DetailTabNavProps, toggleInSet, useCommitReload, useDetailTree } from "../shared/detail-tree";
+import { useOpenRowShortcut } from "../shared/open-row";
 import { TabControlRow, TabFilterRow, useTabFilter, useTabRows } from "../shared/tab-controls";
 import { sonarSeverityColor } from "./colors";
 import {
@@ -30,11 +28,10 @@ import {
   issuesJson,
   issuesTree,
 } from "./issues-model";
-import { controlsOf } from "./tab-props";
 import { treeRows } from "./tree";
 import { SonarTreeRow, SonarTreeText } from "./tree-row";
 
-export interface SonarIssuesTabProps {
+export interface SonarIssuesTabProps extends DetailTabNavProps {
   sha: string;
   getCommitData: (sha: string) => SonarCommitData | null;
   fetchIssues: SonarService["fetchIssues"];
@@ -47,19 +44,12 @@ export interface SonarIssuesTabProps {
   unavailableReason?: string | null;
   loading?: boolean;
   contentWidth?: number;
-  mouseEnabled?: boolean;
-  onMouseFocus?: () => void;
-  navRef?: DetailNavRef;
-  detailCursorIndex: () => number;
-  detailFocused: () => boolean;
-  setDetailCursorAction: (action: string | null) => void;
-  setDetailCursorIndex: (idx: number) => void;
-  setDetailCursorShortcut?: (shortcut: RowShortcut | null) => void;
-  /** Keeps the grouping, the filter and what was opened while the tab is not shown. */
-  memory?: DetailMemory;
 }
 
 const RELOAD = "reload";
+const COPY = "copyJson";
+const GROUP_BY = "groupBy";
+const FILTER = "filter";
 /** An analysis whose issues aren't known yet, with nothing reading them (Sonar not asked yet, or unreachable). */
 const UNKNOWN_NOTE = "Its issues aren't read yet. Reload commit reads them.";
 /** The same while Sonar can't be asked (the reason shows above the tabs). */
@@ -68,17 +58,6 @@ const UNKNOWN_UNAVAILABLE = "Its issues aren't read yet.";
 const DEFAULT_WIDTH = 56;
 /** A group without issues (none read, none beyond): muted, and no cursor stop. */
 const isEmptyGroup = (line: IssueLine) => line.kind === "group" && line.count === 0 && !line.of;
-const COPY = "copyJson";
-const GROUP_BY = "groupBy";
-const FILTER = "filter";
-
-/** What the tab keeps per commit. */
-interface IssuesMemory {
-  sha: string | null;
-  groupBy: IssuesGroupBy;
-  query: string;
-  toggled: Set<string>;
-}
 
 export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
   const t = useT();
@@ -86,12 +65,6 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
   const data = () => props.getCommitData(props.sha);
   const analyses = () => latestAnalyses(data()?.analyses ?? []);
   const reloadEnabled = () => !props.unavailableReason;
-  /**
-   * The commit Reload commit runs for: it reads the branches, then the newest analysis's issues, busy until both are
-   * done. Another commit shown meanwhile is neither busy nor read again.
-   */
-  const [reloadingSha, setReloadingSha] = createSignal<string | null>(null);
-  const reloadBusy = () => !!props.loading || reloadingSha() === props.sha;
 
   const [states, setStates] = createSignal<ReadonlyMap<string, IssuesState>>(new Map());
   // What it reads is for one commit: another commit stops it, and an answer for a commit no longer shown is dropped.
@@ -106,6 +79,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
         setStates(previous => new Map(previous).set(analysis.key, result));
     });
   };
+
   // Each analysis's issues, read as the commit shows; asked again when the commit's data changes (a fetch read its
   // branch, a Reload) while not known or failed. Another commit starts over.
   let askedFor: string | null = null;
@@ -131,41 +105,43 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     ),
   );
 
-  const kept =
-    props.memory?.("issues", (): IssuesMemory => ({ sha: null, groupBy: "severity", query: "", toggled: new Set() })) ??
-    ({ sha: null, groupBy: "severity", query: "", toggled: new Set() } as IssuesMemory);
-  const sameCommit = kept.sha === untrack(() => props.sha);
-  const [groupBy, setGroupBy] = createSignal<IssuesGroupBy>(sameCommit ? kept.groupBy : "severity");
-  const [toggled, setToggled] = createSignal<Set<string>>(sameCommit ? kept.toggled : new Set());
-  const toggle = (key: string) => {
-    const next = new Set(toggled());
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    kept.toggled = next;
-    setToggled(next);
+  const sha = () => props.sha;
+  const [groupBy, setGroupBy] = createRememberedSignal<IssuesGroupBy>(
+    props.memory,
+    "issues.groupBy",
+    sha,
+    () => "severity",
+  );
+  const [toggled, setToggled] = createRememberedSignal(props.memory, "issues.toggled", sha, () => new Set<string>());
+  const keptQuery = props.memory?.("issues.query", () => ({ sha: null as string | null, query: "" })) ?? {
+    sha: null,
+    query: "",
   };
-
   /** The states of the analyses shown: one replaced since (the commit analysed again) counts no more. */
-  const shownStates = () => analyses().flatMap(analysis => states().get(analysis.key) ?? []);
-  const hasIssues = () => shownStates().some(state => state.kind === "issues");
+  const shownStates = () => analyses().flatMap(a => states().get(a.key) ?? []);
+  const hasIssues = () => shownStates().some(s => s.kind === "issues");
   const base = () => (reloadEnabled() ? 1 : 0);
-  const controls = controlsOf(props, reloadBusy, () => !reloadEnabled());
-  const filter = useTabFilter(controls, () => base() + 2, hasIssues);
-  if (sameCommit && kept.query) filter.setQuery(kept.query);
+  const filter = useTabFilter(props, () => base() + 2, hasIssues);
+  if (keptQuery.sha === untrack(sha) && keptQuery.query) filter.setQuery(keptQuery.query);
   // Another commit starts from the defaults.
   createEffect(() => {
-    if (kept.sha === props.sha) return;
-    kept.sha = props.sha;
-    kept.toggled = new Set();
-    kept.groupBy = "severity";
-    kept.query = "";
-    setToggled(kept.toggled);
-    setGroupBy("severity");
+    if (keptQuery.sha === props.sha) return;
+    keptQuery.sha = props.sha;
+    keptQuery.query = "";
     filter.reset();
   });
   createEffect(() => {
-    kept.query = filter.query();
-    kept.groupBy = groupBy();
+    keptQuery.query = filter.query();
+  });
+
+  const { busy: reloadBusy, reload } = useCommitReload({
+    sha,
+    fetchCommitData: props.fetchCommitData,
+    loading: () => props.loading,
+    unavailable: () => props.unavailableReason,
+    afterReload: async () => {
+      await Promise.all(untrack(analyses).map(a => ask(a, true)));
+    },
   });
 
   const rows = createMemo(() =>
@@ -182,8 +158,8 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     ...(reloadEnabled() ? [RELOAD] : []),
     ...(hasIssues() ? [COPY, GROUP_BY, FILTER] : []),
     ...rows()
-      .filter(row => row.value.kind !== "note" && !isEmptyGroup(row.value))
-      .map(row => row.key),
+      .filter(r => r.value.kind !== "note" && !isEmptyGroup(r.value))
+      .map(r => r.key),
   ]);
   const indexOf = (key: string) => keys().indexOf(key);
   const current = () => {
@@ -191,19 +167,6 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     return key === RELOAD || key === COPY || key === GROUP_BY || key === FILTER
       ? key
       : rows().find(row => row.key === key);
-  };
-
-  /** Reload commit: every branch read again, then the newest analysis's issues (triaged in Sonar meanwhile). */
-  const reload = async () => {
-    const sha = props.sha;
-    setReloadingSha(sha);
-    try {
-      await props.fetchCommitData?.(sha, true);
-      if (untrack(() => props.sha) !== sha) return;
-      await Promise.all(untrack(analyses).map(analysis => ask(analysis, true)));
-    } finally {
-      if (untrack(reloadingSha) === sha) setReloadingSha(null);
-    }
   };
 
   const activate = () => {
@@ -216,10 +179,10 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       if (next) setGroupBy(next);
     } else if (row === FILTER) filter.start();
     else if (row?.value.kind === "field") copyToClipboard(row.value.copy, row.key);
-    else if (row && row.open !== null) toggle(row.key);
+    else if (row && row.open !== null) setToggled(prev => toggleInSet(prev, row.key));
     return false;
   };
-  const tabRows = useTabRows(controls, activate, RELOAD);
+  const tabRows = useTabRows(props, activate, RELOAD, () => reloadBusy() || !reloadEnabled());
   const tree = useDetailTree({
     navRef: props.navRef,
     keys,
@@ -238,9 +201,9 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
       if (row.value.kind === "issue") return row.value.issue.url;
       // A project's own issues, or a group's: its severity's, quality's or file's.
       const analysis = row.value.kind === "project" || row.value.kind === "group" ? row.value.analysis : null;
-      const filter = row.value.kind === "group" ? row.value.filter : {};
+      const groupFilter = row.value.kind === "group" ? row.value.filter : {};
       return analysis?.sonarBranch
-        ? sonarIssuePage(props.server(), analysis.project, null, analysis.sonarBranch, filter)
+        ? sonarIssuePage(props.server(), analysis.project, null, analysis.sonarBranch, groupFilter)
         : null;
     },
     setDetailCursorShortcut: props.setDetailCursorShortcut,
@@ -251,8 +214,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     else if (row === FILTER) props.setDetailCursorAction(filter.editing() ? "done" : "filter");
     else if (row === RELOAD)
       props.setDetailCursorAction(reloadEnabled() && !reloadBusy() ? (data() ? "reload" : "load") : null);
-    else if (row === COPY) props.setDetailCursorAction("copy");
-    else if (row === GROUP_BY) props.setDetailCursorAction("switch");
+    else if (row === COPY || row === GROUP_BY) props.setDetailCursorAction(row === COPY ? "copy" : "switch");
     else if (row.value.kind === "field") props.setDetailCursorAction("copy");
     else props.setDetailCursorAction(row.open === null ? null : row.open ? "collapse" : "expand");
   });
@@ -268,19 +230,14 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
    * how many of those it keeps.
    */
   const shownTotal = () => {
-    const read = shownStates().flatMap(state => (state.kind === "issues" ? [state.issues] : []));
-    const listed = read.reduce((sum, issues) => sum + issues.issues.length, 0);
-    const total = read.reduce((sum, issues) => sum + issues.total, 0);
-    const kept = read.reduce((sum, issues) => sum + filterIssues(issues.issues, filter.query()).length, 0);
+    const read = shownStates().flatMap(s => (s.kind === "issues" ? [s.issues] : []));
+    const listed = read.reduce((sum, i) => sum + i.issues.length, 0);
+    const total = read.reduce((sum, i) => sum + i.total, 0);
+    const kept = read.reduce((sum, i) => sum + filterIssues(i.issues, filter.query()).length, 0);
     const of = total > listed ? `${listed} of ${total}` : `${listed}`;
     return filter.query().trim() ? `${kept}/${of}` : of;
   };
 
-  const copiedMark = () => (
-    <text selectable={!props.mouseEnabled} flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
-      {" ✓ copied "}
-    </text>
-  );
   /** A row's label, its color and what stands on its right, by what it is. */
   const parts = (line: IssueLine, key: string) => {
     switch (line.kind) {
@@ -308,14 +265,12 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
         return {
           label: line.text,
           labelColor: muted(),
-          right: copiedId() === key ? copiedMark() : undefined,
+          right: copiedId() === key ? <CopiedBadge selectable={!props.mouseEnabled} /> : undefined,
         };
       case "note":
         return { label: line.text, labelColor: line.tone === "error" ? t().error : muted() };
     }
   };
-
-  const rowRef = (key: string) => (element: Renderable) => tree.ref(key)(element);
 
   return (
     <box flexDirection="column" width="100%">
@@ -328,7 +283,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
         status={reloadBusy() ? BUSY.fetchingAnalyses : undefined}
         disabled={reloadBusy() || !reloadEnabled()}
         mouseEnabled={props.mouseEnabled}
-        rowRef={rowRef(RELOAD)}
+        rowRef={tree.ref(RELOAD)}
       />
       <Show when={hasIssues()}>
         <TabControlRow
@@ -338,7 +293,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
           label="Copy issues as JSON"
           copied={copiedId() === COPY}
           mouseEnabled={props.mouseEnabled}
-          rowRef={rowRef(COPY)}
+          rowRef={tree.ref(COPY)}
         />
         <box height={1} />
         <TabControlRow
@@ -348,13 +303,13 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
           label="Group by"
           value={groupBy()}
           mouseEnabled={props.mouseEnabled}
-          rowRef={rowRef(GROUP_BY)}
+          rowRef={tree.ref(GROUP_BY)}
         />
         <TabFilterRow
           filter={filter}
           selected={tabRows.cursored(indexOf(FILTER))}
           mouseEnabled={props.mouseEnabled}
-          rowRef={rowRef(FILTER)}
+          rowRef={tree.ref(FILTER)}
           placeholder="Enter issue filter…"
         >
           {text(shownTotal(), muted())}
@@ -367,18 +322,19 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
           // none.
           const view = createMemo(() => parts(row.value, row.key));
           const value = row.value;
-          // An issue's message whole, wrapped: its row is cut.
-          if (value.kind === "field" && value.wrap)
+          // An issue's message whole, wrapped: its row is cut. A note too: the cursor never reaches it to scroll it.
+          if ((value.kind === "field" && value.wrap) || value.kind === "note")
             return (
               <SonarTreeText
                 rows={tabRows}
                 row={row}
                 index={indexOf(row.key)}
-                rowRef={rowRef(row.key)}
+                rowRef={tree.ref(row.key)}
                 mouseEnabled={props.mouseEnabled}
                 text={value.text}
                 width={props.contentWidth ?? DEFAULT_WIDTH}
                 right={view().right}
+                color={value.kind === "note" && value.tone === "error" ? t().error : undefined}
               />
             );
           return (
@@ -386,7 +342,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
               rows={tabRows}
               row={row}
               index={indexOf(row.key)}
-              rowRef={rowRef(row.key)}
+              rowRef={tree.ref(row.key)}
               mouseEnabled={props.mouseEnabled}
               label={view().label}
               labelColor={view().labelColor}

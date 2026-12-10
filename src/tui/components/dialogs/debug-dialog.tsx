@@ -1,8 +1,8 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { For } from "solid-js";
 import { getDebugEvents } from "../../../core/debug-events";
-import { SHIFT_JUMP } from "../../constants";
+import { SHIFT_JUMP, tallDialogHeight } from "../../constants";
 import { useProviderModules } from "../../context/provider-modules";
 import {
   formatDebugDuration,
@@ -11,20 +11,27 @@ import {
   formatDebugTimestamp,
   isFailedDebugStatus,
 } from "../../debug/format";
+import { useQuit } from "../../hooks/use-quit";
+import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { debugSourceColor } from "../../providers/colors";
+import MoreMarker from "../more-marker";
 import { DialogOverlay, DialogTitleBar } from "./dialog-chrome";
 
 export default function DebugDialog(props: Readonly<{ onClose: () => void; gitColor: string }>) {
   const modules = useProviderModules();
   const t = useT();
-  const renderer = useRenderer();
+  const quit = useQuit();
   const dimensions = useTerminalDimensions();
   const events = () => getDebugEvents();
-  const dialogWidth = () => 90;
-  const dialogHeight = () => Math.min(Math.floor(dimensions().height * 0.7), dimensions().height - 8);
+  // 90 wide where there is room, the terminal less its margins where there is not (80 columns).
+  const dialogWidth = () => Math.min(90, dimensions().width - 4);
+  // A short terminal (the basic layout) gives it all but a row above and below, as the Details dialog.
+  const dialogHeight = () =>
+    tallDialogHeight(dimensions().height, Math.min(Math.floor(dimensions().height * 0.7), dimensions().height - 8));
   let scrollboxRef: ScrollBoxRenderable | undefined;
+  const scrollMore = useScrollMore();
 
   const sourceColor = (source: ReturnType<typeof events>[number]["source"]) =>
     debugSourceColor(t(), source, props.gitColor, modules);
@@ -37,7 +44,7 @@ export default function DebugDialog(props: Readonly<{ onClose: () => void; gitCo
     if (e.eventType === "release") return;
     if (e.name === "q") {
       e.preventDefault();
-      renderer.destroy();
+      quit();
     } else if (e.name === "escape") {
       e.preventDefault();
       props.onClose();
@@ -88,7 +95,10 @@ export default function DebugDialog(props: Readonly<{ onClose: () => void; gitCo
           <box flexGrow={1} border={["top"]} borderStyle="single" borderColor={t().border} />
         </box>
         <scrollbox
-          ref={scrollboxRef}
+          ref={box => {
+            scrollboxRef = box;
+            scrollMore.attach(box);
+          }}
           flexGrow={1}
           scrollY
           scrollX={false}
@@ -130,6 +140,11 @@ export default function DebugDialog(props: Readonly<{ onClose: () => void; gitCo
             </For>
           </box>
         </scrollbox>
+        <box height={1} flexShrink={0} />
+        {/* Always there, so the list doesn't grow a line when it all shows. */}
+        <box flexDirection="row" paddingX={4} flexShrink={0}>
+          <MoreMarker text={scrollMore.more()} />
+        </box>
       </box>
     </DialogOverlay>
   );

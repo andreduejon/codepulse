@@ -5,7 +5,7 @@
  * words.
  */
 import type { MouseEvent, Renderable } from "@opentui/core";
-import { createEffect } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import type { GraphBadge } from "../../../core/provider-model";
 import { hasSeveralProjects, shownAnalysis, sonarRunName } from "../../../core/sonar/commit-data";
 import { SONAR_ID } from "../../../core/sonar/id";
@@ -22,13 +22,14 @@ import { DATE_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
+import { statusColor } from "../../utils/status-color";
 import { cachedWidths } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
-import { statusColor } from "../shared/status";
-import { chipsWidth, providerTextColor, type StatusChip, StatusChips } from "../shared/status-chips";
+import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
+import { chipsWidth } from "../status-counts";
 import { ratingColor } from "./colors";
 
-/** Each badge's letter: the software quality, or the hotspots, it counts. */
+/** Each badge's letter: the software quality, or the hotspots, it counts. Its tooltip names it in words. */
 const LETTERS = { security: "S", reliability: "R", maintainability: "M", hotspots: "H" } as const;
 
 /** What a count counts, in words: `16 open issues`, `3 to review`. */
@@ -210,17 +211,14 @@ export function SonarAnalysedColumn(
     const text = analysedTip(props.data, formatDateTime, props.projectCount);
     return text ? { text } : null;
   };
-  // The text under the mouse, while it is: its tooltip follows what it says (a scan Sonar starts on, a refresh), as the
-  // label does. A plain variable: the mouse is no state to draw from.
-  let hovered: Renderable | null = null;
+  // Track hover reactively so unhovered rows never run analysedTip() or format dates on data updates.
+  const [hovered, setHovered] = createSignal<Renderable | null>(null);
   createEffect(() => {
-    const content = tip();
-    if (hovered) hoverTip(hovered, content);
+    const target = hovered();
+    if (target) hoverTip(target, tip());
   });
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
-      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
       <text
         fg={
           running() && !props.dimmed ? statusColor(t(), "running") : providerTextColor(t(), props.active, props.dimmed)
@@ -228,11 +226,10 @@ export function SonarAnalysedColumn(
         wrapMode="none"
         truncate
         onMouseOver={(event: MouseEvent) => {
-          hovered = event.target;
-          hoverTip(event.target, tip());
+          setHovered(event.target);
         }}
         onMouseOut={() => {
-          hovered = null;
+          setHovered(null);
           hoverTip(null);
         }}
       >
@@ -242,22 +239,7 @@ export function SonarAnalysedColumn(
   );
 }
 
-export function SonarColumnHeaders(props: Readonly<{ first: number; second: number; color: string }>) {
-  return (
-    <>
-      <box flexShrink={0} width={props.first} paddingRight={2}>
-        <text wrapMode="none" truncate fg={props.color}>
-          <strong>Quality</strong>
-        </text>
-      </box>
-      <box flexShrink={0} width={props.second}>
-        <text wrapMode="none" truncate fg={props.color}>
-          <strong>Last analysis</strong>
-        </text>
-      </box>
-    </>
-  );
-}
+export const SonarColumnHeaders = twoColumnHeaders("Quality", "Last analysis");
 
 export function sonarGraphColumns(sonar: {
   getCommitData: (sha: string) => SonarCommitData | null;

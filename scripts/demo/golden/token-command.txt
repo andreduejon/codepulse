@@ -18,7 +18,7 @@
     │ │
     │ █             0166     GitHub                                                             ien    2d ago
     │ │                      Enabled                                          [on]
-    │ █─╮           5245     Last refresh                                   0s ago              ien    2d ago
+    │ █─╮           5245     Last refresh                                 just now              ien    2d ago
     │ │ │                    Token from                                  [command]
     │ █ │           4848     Command            codepulse-test-vault read --field…        ✗     ien    3d ago
     │ │ │                    Host  ┌───────────────────────────────────────────────────────────────────────────────────┐
@@ -29,13 +29,13 @@
     │ │ │ █         9d1b                                                                               2d ago
     │ │ │ │                  Jenkins
     │ │ │ █         cce9     Enabled                                          [on]                     4d ago
-    │ │ │ │                  Last refresh                                   0s ago
+    │ │ │ │                  Last refresh                                 just now
     │ │ │ █─╮       ae57     Username                                         demo        ✓            6d ago
     │ │ │ │ │                Token from                                 [variable]
     │ │ │ █ │       a89a     Token variable                          JENKINS_TOKEN        ✓            6d ago
                              Cache count                                     [200]
   │
-  │   Dashboard   Git                            enter edit · ←/→ switch tab · ↑/↓ navigate
+  │   Dashboard   Git        ↓  more             enter edit · ←/→ switch tab · ↑/↓ navigate
   │
   │   normal   search   path   ancestry                                                                  86 commits
   │
@@ -66,7 +66,7 @@
     │ █             0166                                                                        ien    2d ago
     │ │                      Sonar
     │ █─╮           5245     Enabled                                          [on]              ien    2d ago
-    │ │ │                    Last refresh                                   0s ago
+    │ │ │                    Last refresh                                 just now
     │ █ │           4848     Server                     https://sonar.demo.invalid        ✓     ien    3d ago
     │ │ │                    Token from                                 [variable]
     │ █ │           3ad1     Token variable                            SONAR_TOKEN        ✓     ien    3d ago
@@ -82,7 +82,7 @@
     │ │ │ █ │       a89a     npm                                        npm 11.0.0        ✓            6d ago
                              codepulse-test-vault                      not on PATH        ✗
   │
-  │   Dashboard   Git                     enter check again · ←/→ switch tab · ↑/↓ navigate
+  │   Dashboard   Git        ↑  more      enter check again · ←/→ switch tab · ↑/↓ navigate
   │
   │   normal   search   path   ancestry                                                                  86 commits
   │
@@ -98,13 +98,13 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
     █               bf08113   dev   origin/dev  feat(api): export request metrics       ·······        ·······
     │
-    █               e6209dd  feat(api): add a health endpoint                            1             45m ago
+    █               e6209dd  feat(api): add a health endpoint                            ○1            45m ago
     │
-    █               3447db9   v0.42.0   main   +2  docs: rewrite the README for the ne   2             28m ago
+    █               3447db9   v0.42.0   main   +2  docs: rewrite the README for the n…   ✓2            28m ago
     │
-    │ █             6adc455   feature/pa…   origin/fea…  wip(payments): retry policy …   1             4h ago
+    │ █             6adc455   feature/pa…   origin/fea…  wip(payments): retry policy …   ✗1            4h ago
     │ │
-    █─╯             64ddc8a  feat(payments): retry failed payments with exponential b…   1             51m ago
+    █─╯             64ddc8a  feat(payments): retry failed payments with exponential b…   ✗1            51m ago
     │
     █               917f7b3  perf(cart): cache price lookups                            ·······        ·······
     │

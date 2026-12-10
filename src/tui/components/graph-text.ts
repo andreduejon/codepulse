@@ -28,15 +28,19 @@ function cachedRGBA(color: string): RGBA {
  * fg()/bold() helper closures to avoid intermediate allocations.
  */
 export function graphCharsToContent(chars: GraphChar[]): StyledText {
-  const chunks: TextChunk[] = new Array(chars.length);
-  for (let i = 0; i < chars.length; i++) {
-    const gc = chars[i];
-    chunks[i] = {
-      __isChunk: true,
-      text: gc.char,
-      fg: cachedRGBA(gc.color),
-      attributes: gc.bold ? TextAttributes.BOLD : 0,
-    };
+  // Neighbours of one colour and weight are one chunk: the terminal draws the same cells from a tenth of the chunks.
+  const chunks: TextChunk[] = [];
+  let last: TextChunk | undefined;
+  let lastColor: string | undefined;
+  for (const gc of chars) {
+    const attributes = gc.bold ? TextAttributes.BOLD : 0;
+    if (last && gc.color === lastColor && attributes === last.attributes) {
+      last.text += gc.char;
+      continue;
+    }
+    last = { __isChunk: true, text: gc.char, fg: cachedRGBA(gc.color), attributes };
+    lastColor = gc.color;
+    chunks.push(last);
   }
   return new StyledText(chunks);
 }

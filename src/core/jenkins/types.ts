@@ -67,6 +67,29 @@ export interface JenkinsStage {
   completedAt: string | null;
 }
 
+/**
+ * A failed stage's failed step, from Jenkins's Pipeline REST API: its own log, so a stage in a parallel branch has one
+ * too (the console mixes the branches' lines).
+ */
+export interface JenkinsFailedStep {
+  /** The step's name (`Shell Script`). */
+  name: string;
+  /** What it ran, as Jenkins describes it (`npm run lint`). */
+  command: string | null;
+  /** Why it failed (`script returned exit code 1`). */
+  error: string | null;
+  /** Its log as plain text: Jenkins gives at most the last 10 KB. */
+  log: string;
+  /** Whether Jenkins left the log's beginning out. */
+  cut: boolean;
+}
+
+/** A file a build archived (`archiveArtifacts`): its path in the build's artifacts and its URL (behind Jenkins's login). */
+export interface JenkinsArtifact {
+  path: string;
+  url: string;
+}
+
 /** A failed JUnit test: where it is, and why it failed. */
 export interface JenkinsFailedTest {
   className: string;

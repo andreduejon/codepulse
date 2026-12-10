@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
@@ -16,6 +16,7 @@ import {
   persistMergedSnapshots,
   providerCacheDatabase,
   providerCacheRegistry,
+  repositoryIdentity,
   ShaSqliteCache,
   TOUCH_EVERY_MS,
 } from "./sha-sqlite-cache";
@@ -610,6 +611,32 @@ describe("ShaSqliteCache", () => {
     }
   });
 
+  test("a current cache file opens and reads while another process holds its write lock; an older one gets its new tables", async () => {
+    const root = await cacheRoot();
+    const sha = "a".repeat(40);
+    await cache(root).write("/repo", { sha, value: "kept" });
+    closeProviderCaches(root);
+    const other = new Database(join(root, "cache.sqlite"));
+    try {
+      // Another codepulse writing: opening needs no schema change, so it reads at once instead of failing.
+      other.exec("BEGIN IMMEDIATE;");
+      const reported = spyOn(providerCacheRegistry, "reportError");
+      expect((await cache(root).read("/repo", sha))?.value).toBe("kept");
+      expect(reported).not.toHaveBeenCalled();
+      reported.mockRestore();
+      other.exec("ROLLBACK;");
+      closeProviderCaches(root);
+      // A version 2 file from before the logs had a table of their own: opening adds it, and keeps the entries.
+      other.exec("DROP TABLE entry_logs;");
+      const disk = cache(root);
+      expect((await disk.read("/repo", sha))?.value).toBe("kept");
+      await disk.writeLog("/repo", sha, "job", "a log");
+      expect(await disk.readLog("/repo", sha, "job")).toBe("a log");
+    } finally {
+      other.close();
+    }
+  });
+
   test("temporary startup contention recovers instead of disabling cache for session", async () => {
     const root = await cacheRoot();
     const writer = new Database(join(root, "cache.sqlite"));
@@ -828,3 +855,37 @@ test("a merge prepared before the write lock is merged again when another codepu
   });
   expect(merged).toEqual(["first+theirs+mine"]);
 });
+
+test("a repository's identity is found once, and a path made later is found by its real path", async () => {
+  const root = await mkdtemp(join(tmpdir(), "codepulse-identity-"));
+  roots.push(root);
+  const repo = join(root, "repo");
+  const link = join(root, "link");
+  // Not there yet: its resolved path, not kept.
+  const before = await repositoryIdentity(link);
+  expect(before.path).toBe(resolve(link));
+  await mkdir(repo);
+  await symlink(repo, link, process.platform === "win32" ? "junction" : "dir");
+  const first = await repositoryIdentity(link);
+  expect(first.path).not.toBe(before.path);
+  const real = await repositoryIdentity(repo);
+  expect(first.hash).toBe(real.hash);
+  // Its real path is kept (as its real path, a temporary folder can be under a link itself).
+  expect(await repositoryIdentity(real.path)).toBe(await repositoryIdentity(real.path));
+});
+
+test.skipIf(process.platform === "win32")(
+  "a repository opened through a link is looked up each time: a link pointed elsewhere finds that one's cache",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "codepulse-identity-"));
+    roots.push(root);
+    const [shop, docs, link] = ["shop", "docs", "link"].map(name => join(root, name)) as [string, string, string];
+    await mkdir(shop);
+    await mkdir(docs);
+    await symlink(shop, link, "dir");
+    expect((await repositoryIdentity(link)).hash).toBe((await repositoryIdentity(shop)).hash);
+    await unlink(link);
+    await symlink(docs, link, "dir");
+    expect((await repositoryIdentity(link)).hash).toBe((await repositoryIdentity(docs)).hash);
+  },
+);

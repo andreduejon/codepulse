@@ -1,5 +1,5 @@
 import type { GraphBadge } from "../provider-model";
-import type { SnykScanResult, SnykSeverityCounts } from "./types";
+import type { SnykScanSummary, SnykSeverityCounts } from "./types";
 
 export function snykSeverityCountsToGraphBadge(
   sha: string,
@@ -23,7 +23,8 @@ export function snykSeverityCountsToGraphBadge(
   };
 }
 
-export function buildSnykGraphBadges(results: Iterable<SnykScanResult>): Map<string, GraphBadge> {
+/** Each scan's badge: a whole scan or what the cache keeps of it, the later one of a commit winning. */
+export function buildSnykGraphBadges(results: Iterable<SnykScanSummary>): Map<string, GraphBadge> {
   const badges = new Map<string, GraphBadge>();
   for (const result of results) {
     badges.set(result.sha, snykSeverityCountsToGraphBadge(result.sha, result.counts, result.scannedAt, result.partial));

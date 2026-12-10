@@ -6,15 +6,24 @@
  * Everything outside comes through ports; the Solid hook (providers/jenkins/use-jenkins-ci.ts) builds them.
  */
 
+import { abortError } from "../abort";
 import { bannerOrFallback } from "../banner";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
+import {
+  createAuthFreeze,
+  graphBranches,
+  type LogCachePort,
+  readCachedEntries,
+  refreshProviderWindow,
+  runTokenRequest,
+} from "../polling-service";
 import { failureOf, type ProviderFailure } from "../provider-failure";
 import type { ProviderAppPort, ProviderLifecycle } from "../provider-ports";
 import type { ProviderCacheLimit } from "../provider-settings";
 import { providerError, providerIdle, providerLoading, providerUnavailable, providerWarning } from "../provider-status";
 import { collectRunningSHAs, collectTopSHAs } from "../sha-selection";
 import { jobsSettled } from "../status";
-import { refusingToken, type TokenPort } from "../token";
+import type { TokenPort } from "../token";
 import { JENKINS_BANNER } from "./banner";
 import { buildJenkinsCommitDataMap, buildJenkinsGraphBadges } from "./commit-data";
 import {
@@ -25,7 +34,9 @@ import {
   mergeJenkinsRuns,
 } from "./merge";
 import type {
+  JenkinsArtifact,
   JenkinsCommitData,
+  JenkinsFailedStep,
   JenkinsJob,
   JenkinsJobConfig,
   JenkinsJobFetchResult,
@@ -75,25 +86,29 @@ export interface JenkinsApiPort {
     token: string,
     signal?: AbortSignal,
   ) => Promise<string>;
+  /** A stage's first failed step and its own log, or null without the Pipeline REST API or a failed step. */
+  fetchJenkinsFailedStep: (
+    run: JenkinsRun,
+    stageId: string,
+    username: string | undefined,
+    token: string,
+    signal?: AbortSignal,
+  ) => Promise<JenkinsFailedStep | null>;
+  /** The files a build archived. */
+  fetchJenkinsArtifacts: (
+    run: JenkinsRun,
+    username: string | undefined,
+    token: string,
+    signal?: AbortSignal,
+  ) => Promise<JenkinsArtifact[]>;
 }
 
 /** The cache: finished builds and their stages per commit, and console logs. */
-export interface JenkinsCachePort {
-  read: (repoPath: string, sha: string) => Promise<JenkinsCacheEntry | null>;
-  peekAll: (repoPath: string) => Promise<JenkinsCacheEntry[]>;
-  readLog: (repoPath: string, sha: string, key: string) => Promise<string | null>;
-  writeLog: (repoPath: string, sha: string, key: string, log: string) => Promise<void>;
-  mergeMany: <I>(
-    repoPath: string,
-    items: readonly { sha: string; incoming: readonly I[] }[],
-    merge: (sha: string, existing: JenkinsCacheEntry | null, incoming: I[]) => JenkinsCacheEntry,
-    isCurrent?: () => boolean,
-  ) => Promise<number>;
-}
+export type JenkinsCachePort = LogCachePort<JenkinsCacheEntry>;
 
 /**
  * What the app gives the provider from outside: its API, a cache with a limit, and the token in an environment
- * variable. The terminal app's are in src/providers/jenkins/adapters.ts.
+ * variable. The terminal app's are in src/adapters/jenkins/adapters.ts.
  */
 export interface JenkinsAdapters {
   api: JenkinsApiPort;
@@ -127,44 +142,19 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
   const resolvedShas = new Set<string>();
   const queriedSHAs = new Set<string>();
   const lastBuildByJob = new Map<string, number>();
-  let authFrozen = false;
-  /** The auth banner that froze requests (token expired or authentication failed). */
-  let authError: string | null = null;
+  const auth = createAuthFreeze(ports.token, ports.config);
   let discoveryTruncated = false;
   let branchJobs = { shown: 0, total: 0 };
 
   const isAvailable = () => {
     const config = ports.config();
-    if (!config.enabled) return false;
-    if (config.jobs.length === 0) return false;
-    if (!config.username?.trim()) return false;
-    return ports.token.isSet(config);
+    return config.enabled && config.jobs.length > 0 && !!config.username?.trim() && ports.token.isSet(config);
   };
 
   const settledStatus = () =>
     discoveryTruncated
       ? providerWarning(JENKINS_BANNER.branchLimit(branchJobs.shown, branchJobs.total))
       : providerIdle();
-  /** Branch names in the loaded graph (local, and remote without the remote's name): their jobs are read first. */
-  const graphBranches = () => {
-    const names = new Set<string>();
-    for (const row of app.graphRows()) {
-      for (const ref of row.commit.refs) {
-        if (ref.type === "branch") names.add(ref.name);
-        else if (ref.type === "remote") names.add(ref.name.slice(ref.name.indexOf("/") + 1));
-      }
-    }
-    return names;
-  };
-
-  function rememberAuthError(error: string | null, failure: ProviderFailure | undefined): void {
-    if (failure === "auth") {
-      authFrozen = true;
-      authError = error;
-      // A command's token runs the command again on the Reload that ends the freeze: signed in again since.
-      ports.token.refused(ports.config());
-    }
-  }
   /** Why there is no token: its variable missing, or what its command said. */
   const missingToken = () => JENKINS_BANNER.missingToken(ports.config(), ports.token.failure(ports.config()));
 
@@ -226,12 +216,12 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
             signal,
             buildLimit: config.fetchDepth,
             ...(shortcuts ? { knownLastBuilds: lastBuildByJob } : {}),
-            preferredBranches: graphBranches(),
+            preferredBranches: graphBranches(app.graphRows()),
           })
         : await ports.api.fetchJenkinsDataForSHAs(jobs, config.username, token, shas, {
             signal,
             buildLimit: config.fetchDepth,
-            preferredBranches: graphBranches(),
+            preferredBranches: graphBranches(app.graphRows()),
           });
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath))
       return { firstError: null, failure: undefined, stale: true };
@@ -264,18 +254,19 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     epoch: number,
     everyCached = false,
   ): Promise<void> {
-    if (!lifecycle().isCurrent(epoch, repoPath)) return;
-    const disk = ports.cache();
-    const [read, peeked] = await Promise.all([
-      Promise.all(shas.map(sha => disk.read(repoPath, sha))),
-      everyCached ? disk.peekAll(repoPath) : Promise.resolve([]),
-    ]);
-    if (!lifecycle().isCurrent(epoch, repoPath)) return;
+    const loaded = await readCachedEntries({
+      cache: ports.cache(),
+      repoPath,
+      shas,
+      everyCached,
+      isCurrent: () => lifecycle().isCurrent(epoch, repoPath),
+    });
+    if (!loaded) return;
     const targets = new Set(shas.map(sha => sha.toLowerCase()));
     const known = new Set([...runCache.values()].map(run => run.headSha.toLowerCase()));
     const entries = [
-      ...read,
-      ...peeked.filter(entry => !targets.has(entry.sha.toLowerCase()) && !known.has(entry.sha.toLowerCase())),
+      ...loaded.read.map(({ entry }) => entry),
+      ...loaded.peeked.filter(entry => !targets.has(entry.sha.toLowerCase()) && !known.has(entry.sha.toLowerCase())),
     ];
     let changed = false;
     for (const entry of entries) {
@@ -292,13 +283,17 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
   async function persistTerminalRuns(repoPath: string, shas: readonly string[], epoch: number): Promise<void> {
     const isCurrent = () => lifecycle().isCurrent(epoch, repoPath);
     if (!isCurrent()) return;
+    // The finished runs grouped by commit in one pass over the runs, each group in the runs' order.
+    const finished = new Map<string, JenkinsRun[]>();
+    for (const run of runCache.values()) {
+      if (!isTerminalJenkinsRun(run)) continue;
+      const sha = run.headSha.toLowerCase();
+      const group = finished.get(sha);
+      if (group) group.push(run);
+      else finished.set(sha, [run]);
+    }
     const items = shas
-      .map(sha => ({
-        sha,
-        incoming: [...runCache.values()].filter(
-          run => isTerminalJenkinsRun(run) && run.headSha.toLowerCase() === sha.toLowerCase(),
-        ),
-      }))
+      .map(sha => ({ sha, incoming: finished.get(sha.toLowerCase()) ?? [] }))
       .filter(item => item.incoming.length > 0);
     if (items.length === 0) return;
     await ports.cache().mergeMany(
@@ -334,12 +329,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
   };
 
   const runInitialFetch = async ({ signal, shas, showStatus, retry, epoch }: ProviderFetchArgs) => {
-    if (authFrozen && !retry) return;
-    if (retry) {
-      authFrozen = false;
-      // Reload: a command that gave no token runs again (signed in since).
-      ports.token.retry(ports.config());
-    }
+    if (!auth.beginFetch(retry)) return;
     if (showStatus) app.setStatus(providerLoading());
     const window = shas ?? collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
     const repoPath = app.repoPath();
@@ -355,22 +345,16 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     const { firstError, failure, stale } = await fetchForSHAs(target, "shallow", signal, retry);
     if (stale || !lifecycle().isCurrent(epoch, repoPath)) return;
     lifecycle().noteFetchStarted();
-    rememberAuthError(firstError ?? null, failure);
+    auth.record(failure, firstError ?? null);
     // Reading only some branch jobs is a notice (its own banner), not a failure that delays the next refresh.
     lifecycle().noteFetchResult(!firstError);
     if (!firstError) app.noteSuccess();
-    if (firstError) app.setStatus(providerError(firstError));
-    else app.setStatus(settledStatus());
+    app.setStatus(firstError ? providerError(firstError) : settledStatus());
   };
 
   const runRefresh = async ({ signal, showStatus, retry, epoch }: ProviderFetchArgs) => {
     const repoPath = app.repoPath();
-    if (authFrozen && !retry) return;
-    if (retry) {
-      authFrozen = false;
-      // Reload: a command that gave no token runs again (signed in since).
-      ports.token.retry(ports.config());
-    }
+    if (!auth.beginFetch(retry)) return;
     if (showStatus) app.setStatus(providerLoading());
     // The builds still running, asked about directly (its own badges: on the dashboard, the shown view's are none).
     const target = collectRunningSHAs(app.badges());
@@ -408,11 +392,10 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     if (stale || !lifecycle().isCurrent(epoch, repoPath)) return;
     lifecycle().noteRefreshSettled();
     const error = runningError ?? firstError ?? null;
-    rememberAuthError(error, runningError ? runningFailure : failure);
+    auth.record(runningError ? runningFailure : failure, error);
     lifecycle().noteFetchResult(!error);
     if (!error) app.noteSuccess();
-    if (error) app.setStatus(providerError(error));
-    else app.setStatus(settledStatus());
+    app.setStatus(error ? providerError(error) : settledStatus());
   };
 
   const onResetCaches = () => {
@@ -422,22 +405,15 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     resolvedShas.clear();
     queriedSHAs.clear();
     lastBuildByJob.clear();
-    authFrozen = false;
+    auth.reset();
     discoveryTruncated = false;
     ports.onDataChange();
     app.setBadges(new Map());
     app.setStatus(providerIdle());
   };
 
-  // ── What the app asks ───────────────────────────────────────────────────────────────────────────
-
   /** Manual Reload / Fetch: re-query the whole graph window (like GitHub), not only running builds. */
-  async function refreshWindow(): Promise<void> {
-    if (app.suspended()) return;
-    const window = collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
-    await lifecycle().fetchInitial(undefined, window, true, true);
-    if (app.view() === "jenkins") lifecycle().startAutoRefresh();
-  }
+  const refreshWindow = () => refreshProviderWindow(app, lifecycle(), "jenkins", ports.config().fetchDepth);
 
   /** A build's stages and test report: from the cache once final, else asked of Jenkins. */
   async function fetchJobsForRun(run: JenkinsRun, signal?: AbortSignal): Promise<JenkinsJobFetchResult> {
@@ -449,20 +425,20 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     if (cached && jobsSettled(cached.jobs) && reportsKnown(cached.jobs)) return cached;
     if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
     // Frozen after an auth failure: no requests until Reload; say why instead of asking Jenkins again.
-    if (authFrozen) return { jobs: [], error: authError ?? JENKINS_BANNER.tokenExpired };
+    if (auth.isFrozen()) return { jobs: [], error: auth.error() ?? JENKINS_BANNER.authFailed };
     const config = ports.config();
     const token = await ports.token.get(config);
     if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
     if (!token) return { jobs: [], error: missingToken() };
     const result = await lifecycle().runRequest(
-      signal => ports.api.fetchJenkinsRunJobs(run, config.username, token, signal),
+      reqSignal => ports.api.fetchJenkinsRunJobs(run, config.username, token, reqSignal),
       signal,
     );
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
     // An expired token here freezes automatic requests as the builds' own failure does, and says so.
     if (result.failure === "auth") {
-      rememberAuthError(result.error, result.failure);
-      app.setStatus(providerError(result.error ?? JENKINS_BANNER.tokenExpired));
+      auth.record(result.failure, result.error);
+      app.setStatus(providerError(result.error ?? JENKINS_BANNER.authFailed));
     }
     if (run.status === "completed" && result.error === null && jobsSettled(result.jobs) && reportsKnown(result.jobs)) {
       jobsCache.set(run.id, result);
@@ -473,30 +449,68 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
 
   /**
    * A build's console log: a finished build's from the cache, else from Jenkins (and kept in the cache once finished).
-   * Nothing stays in memory: a long log is read again from the cache when it opens again.
+   * Nothing stays in memory: a long log is read again from the cache when it opens again. Empty when the repository or
+   * settings change meanwhile, or with `rejectStale` (a copy) rejected as aborted.
    */
-  async function fetchRunLog(run: JenkinsRun, signal?: AbortSignal): Promise<string> {
+  async function fetchRunLog(run: JenkinsRun, signal?: AbortSignal, rejectStale = false): Promise<string> {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
-    if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+    const stale = () => {
+      if (rejectStale) throw abortError();
+      return "";
+    };
+    if (!lifecycle().isCurrent(epoch, repoPath)) return stale();
     const disk = ports.cache();
     if (isTerminalJenkinsRun(run)) {
       const diskLog = await disk.readLog(repoPath, run.headSha, run.id).catch(() => null);
-      if (!lifecycle().isCurrent(epoch, repoPath)) return "";
+      if (!lifecycle().isCurrent(epoch, repoPath)) return stale();
       if (diskLog) return diskLog;
     }
-    const config = ports.config();
-    const token = await ports.token.get(config);
-    if (!lifecycle().isCurrent(epoch, repoPath)) return "";
-    if (!token) throw new Error(missingToken());
-    const log = await refusingToken(
-      ports.token,
-      config,
-      lifecycle().runRequest(signal => ports.api.fetchJenkinsConsoleLog(run, config.username, token, signal), signal),
-    );
-    if (!lifecycle().isCurrent(epoch, repoPath)) return "";
-    if (run.status === "completed" && log) await disk.writeLog(repoPath, run.headSha, run.id, log).catch(() => {});
+    const log = await runTokenRequest({
+      app,
+      lifecycle: lifecycle(),
+      token: ports.token,
+      config: ports.config,
+      missingError: missingToken,
+      fallback: "",
+      rejectStale,
+      signal,
+      run: (token, reqSignal) => ports.api.fetchJenkinsConsoleLog(run, ports.config().username, token, reqSignal),
+    });
+    if (run.status === "completed" && log && lifecycle().isCurrent(epoch, repoPath))
+      await disk.writeLog(repoPath, run.headSha, run.id, log).catch(() => {});
     return log;
+  }
+
+  /** A stage's first failed step and its own log, asked of Jenkins each time (only a copy asks for it). */
+  function fetchFailedStep(run: JenkinsRun, stageId: string, signal?: AbortSignal): Promise<JenkinsFailedStep | null> {
+    return runTokenRequest({
+      app,
+      lifecycle: lifecycle(),
+      token: ports.token,
+      config: ports.config,
+      missingError: missingToken,
+      fallback: null,
+      rejectStale: true,
+      signal,
+      run: (token, reqSignal) =>
+        ports.api.fetchJenkinsFailedStep(run, stageId, ports.config().username, token, reqSignal),
+    });
+  }
+
+  /** The files a build archived, asked of Jenkins each time (only a copy asks for them). */
+  function fetchArtifacts(run: JenkinsRun, signal?: AbortSignal): Promise<JenkinsArtifact[]> {
+    return runTokenRequest({
+      app,
+      lifecycle: lifecycle(),
+      token: ports.token,
+      config: ports.config,
+      missingError: missingToken,
+      fallback: [],
+      rejectStale: true,
+      signal,
+      run: (token, reqSignal) => ports.api.fetchJenkinsArtifacts(run, ports.config().username, token, reqSignal),
+    });
   }
 
   /** One commit's builds: from the cache, and with `force` (Reload commit) asked of Jenkins in full. */
@@ -508,8 +522,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     // Turned off or not set up (a cached event on the dashboard can still offer Load commit): the cache only.
     if (!force || !isAvailable()) return;
     queriedSHAs.delete(sha);
-    // Reload commit is an explicit retry: it clears an auth freeze and reports its own outcome.
-    authFrozen = false;
+    auth.reset();
     let firstError: string | null;
     let failure: ProviderFailure | undefined;
     try {
@@ -524,7 +537,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
       firstError = bannerOrFallback(err, JENKINS_BANNER.fetchFailed, "Jenkins");
       failure = failureOf(err);
     }
-    rememberAuthError(firstError, failure);
+    auth.record(failure, firstError);
     if (firstError) {
       app.setStatus(providerError(firstError));
       return;
@@ -548,8 +561,8 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     refreshWindow,
     fetchJobsForRun,
     fetchRunLog,
+    fetchFailedStep,
+    fetchArtifacts,
     fetchCommitDataForSHA,
   };
 }
-
-export type JenkinsService = ReturnType<typeof createJenkinsService>;

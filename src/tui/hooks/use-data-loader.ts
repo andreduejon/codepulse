@@ -86,7 +86,10 @@ export function useDataLoader({
         initialBranchShown = true;
         actions.setViewingBranch(initialBranch);
       }
-      void loadData(undefined, stickyHash);
+      // A repository shown before comes back with its graph (repo-session.ts): it stays on screen while it is read
+      // again, as a refresh is, instead of blanking until the read ends.
+      const restored = state.graphRows().length > 0 && !state.loading();
+      void (restored ? loadData(undefined, stickyHash, true, true) : loadData(undefined, stickyHash));
     });
     // Load initial fetch time
     git.getLastFetchTime(path).then(time => {
@@ -135,13 +138,18 @@ export function useDataLoader({
           try {
             const fingerprint = () => git.repoFingerprint?.(path).catch(() => null) ?? Promise.resolve(null);
             const before = await fingerprint();
-            if (disposed || repoPath() !== path || !gate.due(before, watch?.watching() ?? false)) return;
+            if (disposed || repoPath() !== path) return;
+            const kind = gate.due(before, watch?.watching() ?? false);
+            if (kind === "none") return;
             gate.begin();
             const stickyHash = state.selectedCommit()?.hash;
-            const read = await loadData(undefined, stickyHash, true, true);
+            const read =
+              kind === "worktree" ? await service.refreshWorkTree() : await loadData(undefined, stickyHash, true, true);
             if (disposed || repoPath() !== path) return;
-            // A failed read (Git busy, the working tree unreadable) is read again next time.
-            if (read) gate.read(before, await fingerprint());
+            // A failed read (Git busy, the working tree unreadable) is read again next time. A working-tree read that
+            // fell back to a full one (nothing shown yet, a load running) still counts as a working-tree read: the
+            // safety net isn't put off, so one extra full read may follow. Harmless, and simpler than telling them apart.
+            if (read) gate.read(before, await fingerprint(), kind);
             else gate.reset();
           } finally {
             reading = false;

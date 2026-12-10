@@ -116,3 +116,15 @@ export function flattenFileTree(root: FileTreeNode, collapsedDirs: ReadonlySet<s
   walk(root, "", 0);
   return rows;
 }
+
+/** Compute column widths for file change stats (total determines column width). */
+export function computeFileWidths(files: readonly { additions: number; deletions: number }[]) {
+  const totalAdd = files.reduce((sum, f) => sum + f.additions, 0);
+  const totalDel = files.reduce((sum, f) => sum + f.deletions, 0);
+  return {
+    totalAdd,
+    totalDel,
+    addColWidth: `+${totalAdd}`.length,
+    delColWidth: `-${totalDel}`.length,
+  };
+}

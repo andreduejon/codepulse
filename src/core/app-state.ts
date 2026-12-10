@@ -40,7 +40,6 @@ export interface NavState {
   commitDetail: Accessor<CommitDetail | null>;
   searchQuery: Accessor<string>;
   scrollTargetIndex: Accessor<number>;
-  pendingScrollHash: Accessor<string | null>;
   viewingBranch: Accessor<string | null>;
 }
 
@@ -108,7 +107,7 @@ export interface SettingsState {
 export interface ProviderAppState {
   activeProviderView: Accessor<ProviderView>;
   /** The shown view's badges. */
-  graphBadges: Accessor<Map<string, GraphBadge>>;
+  graphBadges: Accessor<ReadonlyMap<string, GraphBadge>>;
   /** One provider's badges, whichever view is shown (the dashboard shows none of its own). */
   graphBadgesFor: (view: ProviderView) => ReadonlyMap<string, GraphBadge>;
   providerStatus: Accessor<ProviderStatus>;
@@ -134,7 +133,6 @@ export interface NavActions {
   setCursorIndex: (index: number) => void;
   moveCursor: (delta: number) => void;
   setScrollTargetIndex: (index: number) => void;
-  setPendingScrollHash: (hash: string | null) => void;
   setCommitDetail: (detail: CommitDetail | null) => void;
   setSearchQuery: (query: string) => void;
   setViewingBranch: (branch: string | null) => void;

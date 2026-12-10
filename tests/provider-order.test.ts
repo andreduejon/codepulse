@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createProviderRegistry } from "../src/tui/providers/provider";
+import { createProviderRegistry } from "../src/tui/context/provider-registry";
 import { BUILT_IN_PROVIDERS } from "./test-helpers";
 
 describe("provider order", () => {

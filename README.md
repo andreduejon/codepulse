@@ -16,8 +16,8 @@ same commit and branch context.
 ## Prerequisites
 
 - Git 2.17 or newer, available on path.
-- An interactive terminal with at least **90 columns and 30 rows**, true color, mouse input and Unicode box
-  drawing.
+- An interactive terminal with at least **80 columns and 20 rows** (90 and 30 for the whole layout), true color,
+  mouse input and Unicode box drawing.
 
 | Operating system | Architectures | Terminal |
 |------------------|---------------|----------|

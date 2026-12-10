@@ -2,8 +2,8 @@ import { type Accessor, createEffect, on, onCleanup, untrack } from "solid-js";
 import { createCommitDetailService } from "../../core/git/commit-detail";
 import type { GitPort } from "../../core/git/port";
 import { isUncommittedHash } from "../../core/git/types";
-import type { DetailNavRef } from "../components/detail-types";
 import type { AppActions, AppState } from "../context/state";
+import type { DetailNavRef } from "../types/detail-nav-ref";
 import { getAvailableTabs, getDefaultDetailTab } from "../utils/tab-utils";
 
 interface UseDetailLoaderOptions {

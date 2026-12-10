@@ -67,10 +67,10 @@ test("each of GitHub's run counts says what it counts, alone; the last run its d
     badge({ failCount: 2, runningCount: 1, unknownCount: 3, passCount: 4, latestStatus: "pass" }),
   );
   try {
-    const failed = await hover(" 2 ");
+    const failed = await hover(" ✗2 ");
     expect(failed).toContain(" 2 failed ");
     expect(failed).not.toContain("1 running");
-    expect(await hover(" 4 ")).toContain(" 4 passed ");
+    expect(await hover(" ✓4 ")).toContain(" 4 passed ");
     expect(await hover("Sep")).toContain("│ 11. Sep 2026 13:26 │");
   } finally {
     await setup.dispose();
@@ -80,7 +80,7 @@ test("each of GitHub's run counts says what it counts, alone; the last run its d
 test("Jenkins names its grey count as its legend does: aborted or skipped (not built)", async () => {
   const { setup, hover } = await cells(JENKINS_GRAPH_COLUMNS, badge({ failCount: 1, unknownCount: 2 }));
   try {
-    expect(await hover(" 2 ")).toContain(" 2 aborted or skipped ");
+    expect(await hover(" ○2 ")).toContain(" 2 aborted or skipped ");
   } finally {
     await setup.dispose();
   }
@@ -95,7 +95,7 @@ test("each of OpenShift's resource and event counts says what it counts", async 
     }),
   );
   try {
-    expect(await hover(" 1 ")).toContain(" 1 failing ");
+    expect(await hover(" ✗1 ")).toContain(" 1 failed ");
     expect(await hover(" 4 ")).toContain(" 4 only in the cache ");
     const failures = await hover(" 5 ");
     expect(failures).toContain(" 5 failures ");
@@ -111,7 +111,7 @@ test("each of Snyk's severity counts names its severity, and the last scan its d
     scannedAt: AT,
     counts: { critical: 1, high: 3, medium: 0, low: 0 },
   } as unknown as SnykScanResult;
-  const columns = snykGraphColumns({ getCommitData: () => scan, isScanning: () => false });
+  const columns = snykGraphColumns({ getSummary: () => scan, isScanning: () => false });
   const { setup, hover } = await cells(columns, undefined);
   try {
     const critical = await hover("C1");
@@ -130,10 +130,10 @@ test("a count column a click opens shows it under the mouse, 20% lighter; one th
     const { setup, hover } = await cells(columns, counts);
     try {
       const line = () => setup.captureCharFrame().split("\n")[0] ?? "";
-      const bg = () => setup.captureSpans().lines[0]?.spans.find(span => span.text.includes(" 2 "))?.bg;
+      const bg = () => setup.captureSpans().lines[0]?.spans.find(span => span.text.includes(" ✗2 "))?.bg;
       const before = bg();
-      await hover(" 2 ");
-      expect(line()).toContain(" 2 ");
+      await hover(" ✗2 ");
+      expect(line()).toContain(" ✗2 ");
       return { before, after: bg() };
     } finally {
       await setup.dispose();
@@ -192,7 +192,7 @@ test("the +N of counts that didn't fit shows them, as the branch badges' does", 
     CI_GRAPH_COLUMNS,
     badge({ failCount: 2, runningCount: 1, unknownCount: 3, passCount: 4 }),
     // Room for one count and the +N: the other three are in it.
-    10,
+    11,
   );
   try {
     const hidden = await hover(" +3 ");
@@ -210,10 +210,10 @@ test("only the count under the mouse shows a click opens it, lighter: the others
   );
   try {
     const bgOf = (text: string) => setup.captureSpans().lines[0]?.spans.find(span => span.text.includes(text))?.bg;
-    const [failed, passed] = [bgOf(" 2 "), bgOf(" 4 ")];
-    await hover(" 2 ");
-    expect(bgOf(" 2 ")).not.toEqual(failed);
-    expect(bgOf(" 4 ")).toEqual(passed);
+    const [failed, passed] = [bgOf(" ✗2 "), bgOf(" ✓4 ")];
+    await hover(" ✗2 ");
+    expect(bgOf(" ✗2 ")).not.toEqual(failed);
+    expect(bgOf(" ✓4 ")).toEqual(passed);
   } finally {
     await setup.dispose();
   }

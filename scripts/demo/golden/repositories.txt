@@ -100,7 +100,7 @@
     │                                                                                                                                         └─ README.md                                    M +35 -2
     █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
     │
-    █                           3447db9   v0.42.0   main   +2   +1  docs: rewrite the README for the new c  Noah Park      1h ago
+    █                           3447db9   v0.42.0   main   +2   +1  docs: rewrite the README for the new …  Noah Park      1h ago
     │
     │ █                         6adc455   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago
     │ │

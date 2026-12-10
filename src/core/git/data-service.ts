@@ -80,8 +80,6 @@ export interface GitDataPorts {
 
 export function createGitDataService(ports: GitDataPorts) {
   const { git, repoPath, state, actions, batch, autoFastForward, onFastForward } = ports;
-  const _loadAbortCtrl: AbortController | null = null;
-  const _loadMoreAbortCtrl: AbortController | null = null;
 
   let loadAbortCtrl: AbortController | null = null;
   /** Whether the running load shows its loading (not a quiet one). */
@@ -235,6 +233,60 @@ export function createGitDataService(ports: GitDataPorts) {
     }
   }
 
+  /** Cheap refresh when only the working tree changed (`.git` fingerprint unchanged): checks status without reloading history. */
+  async function refreshWorkTree(): Promise<boolean> {
+    const path = repoPath();
+    if (loadAbortCtrl !== null || state.commits().length === 0) {
+      return loadData(undefined, state.selectedCommit()?.hash, true, true);
+    }
+    const ctrl = new AbortController();
+    loadAbortCtrl = ctrl;
+    loadVisible = false;
+    try {
+      let statusError: unknown = null;
+      const wtStatus = await git.getWorkingTreeStatus(path, ctrl.signal).catch(err => {
+        statusError = err;
+        return null;
+      });
+      if (ctrl.signal.aborted || repoPath() !== path) return false;
+      const current = state.commits();
+      const hadUncommitted = current.length > 0 && isUncommittedHash(current[0].hash);
+      const baseCommits = hadUncommitted ? current.slice(1) : current;
+      const headHash = findCurrentHeadHash(baseCommits);
+      const wantUncommitted = Boolean(wtStatus && headHash);
+
+      if (hadUncommitted === wantUncommitted) {
+        batch(() => {
+          if (wtStatus) actions.noteWorkingTreeRead();
+          if (statusError) actions.setError(bannerOrFallback(statusError, BANNER.git.statusFailed, "Git"));
+          else if (state.error() === BANNER.git.statusFailed) actions.setError(null);
+        });
+        return !statusError;
+      }
+
+      const nextCommits = [...baseCommits];
+      if (wantUncommitted && headHash) injectUncommittedNode(nextCommits, headHash);
+      const rows = buildGraph(nextCommits);
+      const selectedNow = state.selectedCommit()?.hash;
+      const targetIndex = computeTargetIndex(rows, selectedNow);
+      batch(() => {
+        actions.setCommits(nextCommits);
+        actions.setGraphRows(rows);
+        actions.setMaxGraphColumns(getMaxGraphColumns(rows));
+        if (wtStatus) actions.noteWorkingTreeRead();
+        if (statusError) actions.setError(bannerOrFallback(statusError, BANNER.git.statusFailed, "Git"));
+        else if (state.error() === BANNER.git.statusFailed) actions.setError(null);
+        actions.setCursorIndex(targetIndex);
+        actions.setScrollTargetIndex(targetIndex);
+      });
+      return !statusError;
+    } catch {
+      return false;
+    } finally {
+      if (loadAbortCtrl === ctrl) loadAbortCtrl = null;
+    }
+  }
+
   // ── loadMoreData ──────────────────────────────────────────────────
 
   async function loadMoreData() {
@@ -351,6 +403,7 @@ export function createGitDataService(ports: GitDataPorts) {
 
   return {
     loadData,
+    refreshWorkTree,
     loadMoreData,
     handleFetch,
     /** Another repository: a fetch under way no longer writes. */
@@ -365,5 +418,3 @@ export function createGitDataService(ports: GitDataPorts) {
     },
   };
 }
-
-export type GitDataService = ReturnType<typeof createGitDataService>;

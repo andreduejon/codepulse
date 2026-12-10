@@ -10,7 +10,7 @@ import { SNYK_BANNER } from "../../../core/snyk/banner";
 import { snykProvider } from "../../../core/snyk/definition";
 import type { SnykAdapters } from "../../../core/snyk/service";
 import { createSnykService, EXACT_SHA, type SnykSettings } from "../../../core/snyk/service";
-import type { SnykScanResult } from "../../../core/snyk/types";
+import type { SnykScanResult, SnykScanSummary } from "../../../core/snyk/types";
 import type { AppActions, AppState } from "../../context/state";
 import { providerIdle, providerUnavailable } from "../../context/state";
 import { providerAppPort } from "../shared/app-port";
@@ -25,13 +25,17 @@ export const DEFAULT_SNYK_PROVIDER_CONFIG: SnykProviderConfig = snykProvider.set
 
 export interface UseSnykResult {
   getCommitData: (sha: string) => SnykScanResult | null;
+  /** What a commit's badge shows: its scan, or what the cache keeps of it until a tab reads the scan. */
+  getSummary: (sha: string) => SnykScanSummary | null;
   isScanning: (sha: string) => boolean;
+  /** Whether a commit's cached scan is being read for a tab. */
+  isReading: (sha: string) => boolean;
   scanCommit: (sha: string, force?: boolean) => Promise<SnykScanResult | null>;
   isAvailable: () => boolean;
   invalidate: () => void;
   /**
-   * One commit's cached scan, read without scanning (and without counting as a use): for a commit the graph doesn't
-   * hold, which the dashboard shows a scan of.
+   * One commit's cached scan, read without scanning (and without counting as a use): for a tab that shows it, and for a
+   * commit the Dashboard shows a scan of.
    */
   readCachedScan: (sha: string) => Promise<void>;
   /** The error of a scan that failed while another view was open; cleared when the Snyk view opens. */
@@ -46,6 +50,8 @@ export function useSnyk(opts: {
   suspended?: Accessor<boolean>;
   /** Scanning, its cache and the token check: the root's (src/ports.ts). */
   adapters: SnykAdapters;
+  /** Every provider's token variable: a scan's tools run without them. */
+  withheld?: Accessor<readonly string[]>;
 }): UseSnykResult {
   const { state, actions } = opts;
   const config = (): SnykProviderConfig => {
@@ -63,9 +69,11 @@ export function useSnyk(opts: {
     // Read untracked: what a scan reads must not become the dependency of the effect that started it.
     config: () => untrack(config),
     token: tokens,
+    withheld: () => untrack(() => opts.withheld?.() ?? []),
     scan: opts.adapters.scan,
     scanWorkingTree: opts.adapters.scanWorkingTree,
     workingTreeFingerprint: opts.adapters.workingTreeFingerprint,
+    readSummaries: opts.adapters.storedScans,
     readCache: opts.adapters.readCache,
     onResultsChange: () => setResultsVersion(version => version + 1),
     onScanningChange: () => setScanningVersion(version => version + 1),
@@ -139,7 +147,8 @@ export function useSnyk(opts: {
   createEffect(() => {
     workVersion();
     if (opts.suspended?.()) return;
-    config();
+    // Off, the graph's commits aren't read at all: the effect then waits for the switch, not for every graph change.
+    if (!config().enabled) return;
     const repoPath = state.repoPath();
     const visibleSHAs = [
       ...new Set(
@@ -173,9 +182,17 @@ export function useSnyk(opts: {
       resultsVersion();
       return service.getCommitData(sha);
     },
+    getSummary: sha => {
+      resultsVersion();
+      return service.getSummary(sha);
+    },
     isScanning: sha => {
       scanningVersion();
       return service.isScanning(sha);
+    },
+    isReading: sha => {
+      scanningVersion();
+      return service.isReading(sha);
     },
     scanCommit: service.scanCommit,
     readCachedScan: service.readCachedScan,

@@ -6,7 +6,7 @@
     │
     █                           e6209dd  feat(api): add a health endpoint                         ·······                  ·······
     │
-    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the   ·······                  ·······
+    █                           3447db9   v0.42.0   main   +2  docs: rewrite the README for the…  ·······                  ·······
     │
     │ █                         6adc455   feature/p…   origin/fe…  wip(payments): retry policy …  ·······                  ·······
     │ │
@@ -32,7 +32,7 @@
     │ │ │ │
 
   │
-  │     Authentication failed · Sonar                                                                                               ✕
+  │     Refused the token · Sonar                                                                                                   ✕
   │     Live data unavailable. Reload to retry.
   │
 

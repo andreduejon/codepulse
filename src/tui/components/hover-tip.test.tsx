@@ -20,8 +20,6 @@ async function render() {
     return (
       <box flexDirection="column">
         <Show when={shown()}>
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: a test's hover target. */}
-          {/* biome-ignore lint/a11y/useKeyWithMouseEvents: a test's hover target. */}
           <text
             onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: "what it means" }, closed)}
             onMouseOut={() => hoverTip(null)}
@@ -120,16 +118,12 @@ test("with a delay, moving from one kind of tooltip to another (a date, then bad
     const hoverTip = useHoverTip();
     return (
       <box flexDirection="column">
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: a test's hover target. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: a test's hover target. */}
         <text
           onMouseOver={(event: MouseEvent) => hoverTip(event.target, { text: "a date" })}
           onMouseOut={() => hoverTip(null)}
         >
           date
         </text>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: a test's hover target. */}
-        {/* biome-ignore lint/a11y/useKeyWithMouseEvents: a test's hover target. */}
         <text
           onMouseOver={(event: MouseEvent) =>
             hoverTip(event.target, { badges: [{ name: "hidden-branch", colorIndex: 1 }] })

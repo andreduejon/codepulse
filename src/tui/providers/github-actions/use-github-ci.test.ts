@@ -9,7 +9,7 @@ import * as api from "../../../adapters/github/api";
 import { GitHubCache } from "../../../adapters/github/cache";
 import { buildGraph } from "../../../core/git/graph";
 import { GITHUB_BANNER } from "../../../core/github/banner";
-import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
+import type { GitHubWorkflowRun } from "../../../core/github/types";
 import * as monotonic from "../../../core/monotonic";
 import { removeFolder } from "../../../testing/remove-folder";
 import { settle, waitFor } from "../../../testing/wait";
@@ -65,7 +65,6 @@ async function mountGitHub(
     older?: string[];
     seed?: (root: string) => Promise<void>;
     runs?: GitHubWorkflowRun[];
-    jobs?: Map<number, GitHubJob[]>;
     /** The view the app starts in; GitHub's own by default. */
     view?: "git" | "github-actions";
   } = {},
@@ -83,7 +82,6 @@ async function mountGitHub(
   await options.seed?.(root);
   const ci = spyOn(api, "fetchCIDataForSHAs").mockResolvedValue({
     data: options.runs ?? [run()],
-    jobs: options.jobs ?? new Map(),
     error: null,
   });
   cleanup.push(() => ci.mockRestore());
@@ -126,7 +124,7 @@ test("a failed refresh of running runs shows its error, like Jenkins, instead of
   await github.refresh();
   await until(() => state.graphBadges().size > 0);
   expect(state.providerStatusFor("github-actions").kind).toBe("idle");
-  ci.mockResolvedValue({ data: [], jobs: new Map(), error: GITHUB_BANNER.fetchFailed });
+  ci.mockResolvedValue({ data: [], error: GITHUB_BANNER.fetchFailed });
   // Re-enter the view after the stale threshold: the running SHA is refreshed automatically.
   const clock = spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + 120_000);
   try {
@@ -143,7 +141,7 @@ test("a failed refresh of running runs shows its error, like Jenkins, instead of
 
 test("a failed first fetch in the background shows its error, like Jenkins, instead of looking not loaded yet", async () => {
   const { state, actions, ci } = await mountGitHub({ view: "git" });
-  ci.mockResolvedValue({ data: [], jobs: new Map(), error: GITHUB_BANNER.rateLimit });
+  ci.mockResolvedValue({ data: [], error: GITHUB_BANNER.rateLimit });
   await until(() => ci.mock.calls.length > 0);
   await settle();
   expect(state.providerStatusFor("github-actions")).toEqual({ kind: "error", message: GITHUB_BANNER.rateLimit });
@@ -175,7 +173,7 @@ test("leaving the view while its first fetch runs does not leave GitHub loading 
   // The view-entry fetch reaches the API only after reading the disk cache, so this replaces it in time.
   ci.mockImplementation(async () => {
     await gate;
-    return { data: [run({ status: "completed", conclusion: "success" })], jobs: new Map(), error: null };
+    return { data: [run({ status: "completed", conclusion: "success" })], error: null };
   });
   await until(() => state.providerStatusFor("github-actions").kind === "loading");
   expect(state.providerStatusFor("github-actions").kind).toBe("loading");
@@ -194,7 +192,7 @@ test("a Reload queued behind a running fetch still reloads its commit, even outs
   const gate = new Promise<void>(resolve => (release = resolve));
   ci.mockImplementationOnce(async () => {
     await gate;
-    return { data: [run({ status: "completed", conclusion: "success" })], jobs: new Map(), error: null };
+    return { data: [run({ status: "completed", conclusion: "success" })], error: null };
   });
   const outside = "d".repeat(40);
   const running = github.refresh();
@@ -341,33 +339,6 @@ test("annotations that could not be read are asked for again next time", async (
   expect((await github.fetchJobsForRun(finished)).jobs[0].annotations).toHaveLength(1);
 });
 
-test("jobs from GraphQL (no attempt numbers) are asked of REST once, to learn about re-runs", async () => {
-  const graphqlJob: GitHubJob = {
-    id: 7,
-    name: "build",
-    status: "completed",
-    conclusion: "success",
-    startedAt: null,
-    completedAt: null,
-    steps: [],
-  };
-  const finished = run({ status: "completed", conclusion: "success", event: "push" });
-  const { github } = await mountGitHub({ runs: [finished], jobs: new Map([[finished.id, [graphqlJob]]]) });
-  const rest = spyOn(api, "fetchRunJobs").mockResolvedValue({
-    jobs: [
-      { ...graphqlJob, id: 6, runAttempt: 1 },
-      { ...graphqlJob, runAttempt: 2 },
-    ],
-    error: null,
-  });
-  cleanup.push(() => rest.mockRestore());
-  await settle();
-  const first = await github.fetchJobsForRun(finished);
-  expect(first.jobs.map(job => job.runAttempt)).toEqual([1, 2]);
-  await github.fetchJobsForRun(finished);
-  expect(rest).toHaveBeenCalledTimes(1);
-});
-
 test("a fetch cancelled by a repository switch leaves the new repository's loading status alone", async () => {
   let releaseOld!: () => void;
   const oldGate = new Promise<void>(resolve => (releaseOld = resolve));
@@ -376,10 +347,10 @@ test("a fetch cancelled by a repository switch leaves the new repository's loadi
   const { state, actions, ci } = await mountGitHub();
   ci.mockImplementationOnce(async () => {
     await oldGate;
-    return { data: [run()], jobs: new Map(), error: null };
+    return { data: [run()], error: null };
   }).mockImplementationOnce(async () => {
     await newGate;
-    return { data: [run()], jobs: new Map(), error: null };
+    return { data: [run()], error: null };
   });
   await until(() => ci.mock.calls.length === 1);
   // A repository switch resets the provider and starts the new repository's view-entry fetch.
@@ -400,7 +371,7 @@ test("a Reload queued behind a fetch of the same commit still asks GitHub again"
   const { github, ci } = await mountGitHub();
   ci.mockImplementationOnce(async () => {
     await gate;
-    return { data: [run()], jobs: new Map(), error: null };
+    return { data: [run()], error: null };
   });
   await until(() => ci.mock.calls.length === 1);
   // The view-entry fetch covers SHA; Reload of SHA waits behind it.
@@ -420,7 +391,7 @@ test("awaiting a Reload queued behind a fetch waits until the Reload itself has 
   const { github, ci } = await mountGitHub();
   ci.mockImplementationOnce(async () => {
     await gate;
-    return { data: [run()], jobs: new Map(), error: null };
+    return { data: [run()], error: null };
   });
   await until(() => ci.mock.calls.length === 1);
   let done = false;
@@ -441,7 +412,7 @@ test("a window refresh queued after a Reload keeps the Reload's commit outside t
   const gate = new Promise<void>(resolve => (release = resolve));
   ci.mockImplementationOnce(async () => {
     await gate;
-    return { data: [], jobs: new Map(), error: null };
+    return { data: [], error: null };
   });
   const NEW = "a".repeat(40);
   const commit = (hash: string, parents: string[]) => ({
@@ -502,7 +473,7 @@ test("on the dashboard, the refresh asks GitHub about running runs again, as on 
   await github.refresh();
   await until(() => state.graphBadgesFor("github-actions").size > 0);
   expect(github.getCommitData(SHA)?.runs[0]?.status).toBe("in_progress");
-  ci.mockResolvedValue({ data: [run({ status: "completed", conclusion: "success" })], jobs: new Map(), error: null });
+  ci.mockResolvedValue({ data: [run({ status: "completed", conclusion: "success" })], error: null });
   const clock = spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + 120_000);
   try {
     const calls = ci.mock.calls.length;
@@ -523,7 +494,7 @@ test("automatic refresh finds a run that started after the first fetch, for a co
   await settle();
   expect(github.getCommitData(SHA)?.runs ?? []).toEqual([]);
   // A workflow starts on that commit later (a deploy, a re-run).
-  ci.mockResolvedValue({ data: [run()], jobs: new Map(), error: null });
+  ci.mockResolvedValue({ data: [run()], error: null });
   const calls = ci.mock.calls.length;
   const clock = spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + 120_000);
   try {

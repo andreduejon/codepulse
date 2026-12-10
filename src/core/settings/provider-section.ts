@@ -10,6 +10,15 @@ export interface SettingsSection {
   enabled?: boolean;
 }
 
+/**
+ * The variable a provider reads its token from (`tokenEnvVar`), when its settings name one: a tool codepulse runs for
+ * another provider (a Snyk scan's build) never sees it.
+ */
+export function tokenVariableOf(section: SettingsSection): string | null {
+  const name = (section as { tokenEnvVar?: unknown }).tokenEnvVar;
+  return typeof name === "string" && name.trim() ? name.trim() : null;
+}
+
 /** What reads and resolves a provider's settings needs of its definition: its section's key and its settings. */
 export interface SettingsOwner<Settings extends SettingsSection> {
   id: string;

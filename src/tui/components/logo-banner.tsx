@@ -1,197 +1,24 @@
-import { For } from "solid-js";
+import { useTerminalDimensions } from "@opentui/solid";
+import { For, Show } from "solid-js";
+import { isBasicLayout } from "../constants";
 import { useT } from "../hooks/use-t";
+import { type ColorType, LOGO_HEIGHT, LOGO_ROWS } from "./logo-art";
 
-/**
- * codepulse logo — lowercase, dual-tone blocks with half-block shadows.
- *
- * each logo segment: [text, colorType]
- *   "code"   → theme.foregroundMuted
- *   "pulse"  → theme.accent
- *   "shadow" → theme.border
- *   "space"  → transparent spacer
- */
-type ColorType = "code" | "pulse" | "shadow" | "space";
-type Seg = [string, ColorType];
-type LogoRow = Seg[];
-
-const ROW0: LogoRow = [
-  ["                  ", "space"],
-  ["██", "code"],
-  ["▌", "shadow"],
-];
-
-const ROW1: LogoRow = [
-  ["██████", "code"],
-  ["▌", "shadow"],
-  ["██████", "code"],
-  ["▌", "shadow"],
-  ["██████", "code"],
-  ["▌", "shadow"],
-  ["██████", "code"],
-  ["▌", "shadow"],
-  ["██████", "pulse"],
-  ["▌", "shadow"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  ["    ", "space"],
-  ["██████", "pulse"],
-  ["▌", "shadow"],
-  ["██████", "pulse"],
-  ["▌", "shadow"],
-];
-
-const ROW2: LogoRow = [
-  ["██", "code"],
-  ["▌", "shadow"],
-  ["    ", "space"],
-  ["██", "code"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "code"],
-  ["▌", "shadow"],
-  ["██", "code"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "code"],
-  ["▌", "shadow"],
-  ["██", "code"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "code"],
-  ["▌", "shadow"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  ["    ", "space"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  ["    ", "space"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-];
-
-const ROW3: LogoRow = [
-  ["██", "code"],
-  ["▌", "shadow"],
-  ["    ", "space"],
-  ["██", "code"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "code"],
-  ["▌", "shadow"],
-  ["██", "code"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "code"],
-  ["▌", "shadow"],
-  ["██", "code"],
-  ["▀▀▀▀", "code"],
-  ["▘", "shadow"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  [" ", "space"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  ["    ", "space"],
-  ["▀▀▀▀", "pulse"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-  ["██", "pulse"],
-  ["▀▀▀▀", "pulse"],
-  ["▘", "shadow"],
-];
-
-const ROW4: LogoRow = [
-  ["██████", "code"],
-  ["▌", "shadow"],
-  ["██████", "code"],
-  ["▌", "shadow"],
-  ["██████", "code"],
-  ["▌", "shadow"],
-  ["██", "code"],
-  ["████", "code"],
-  ["▌", "shadow"],
-  ["██████", "pulse"],
-  ["▌", "shadow"],
-  ["██████", "pulse"],
-  ["▌", "shadow"],
-  ["██████", "pulse"],
-  ["▌", "shadow"],
-  ["██████", "pulse"],
-  ["▌", "shadow"],
-  ["██████", "pulse"],
-  ["▌", "shadow"],
-];
-
-const ROW5: LogoRow = [
-  ["                            ", "space"],
-  ["██", "pulse"],
-  ["▌", "shadow"],
-];
-
-const LOGO_ROWS: LogoRow[] = [ROW0, ROW1, ROW2, ROW3, ROW4, ROW5];
-
-/** Height of the logo in rows. */
-export const LOGO_HEIGHT = LOGO_ROWS.length;
-
-/** Width of the logo in characters (used to align content below it). */
-export const LOGO_WIDTH = 63;
-
-/**
- * Shared codepulse logo banner — renders the block-art logo centered,
- * with the version string at the bottom-right.
- *
- * Used by: ErrorScreen, SetupScreen, ProjectSelector, "too small" fallback.
- */
+/** Shared codepulse logo banner — renders the dual-tone block-art logo centered. */
 export default function LogoBanner() {
   const t = useT();
-
-  const fgFor = (type: ColorType): string => {
-    switch (type) {
-      case "code":
-        return t().foregroundMuted;
-      case "pulse":
-        return t().accent;
-      case "shadow":
-        return t().border;
-      case "space":
-        return t().backgroundPanel;
-    }
-  };
+  const fgFor = (kind: ColorType) =>
+    kind === "c" ? t().foregroundMuted : kind === "p" ? t().accent : kind === "s" ? t().border : t().backgroundPanel;
 
   return (
     <box flexDirection="column" alignItems="center" height={LOGO_HEIGHT} flexShrink={0} overflow="hidden">
       {/* Logo */}
       <box flexDirection="column" alignItems="flex-start" backgroundColor={t().backgroundPanel}>
         <For each={LOGO_ROWS}>
-          {(row: LogoRow) => (
+          {row => (
             <box flexDirection="row">
               <For each={row}>
-                {(seg: Seg) => (
+                {seg => (
                   <text wrapMode="none" fg={fgFor(seg[1])}>
                     {seg[0]}
                   </text>
@@ -202,5 +29,16 @@ export default function LogoBanner() {
         </For>
       </box>
     </box>
+  );
+}
+
+/** The logo above a screen's content and the 2 rows under it: none in the basic layout (below 90 columns or 30 rows). */
+export function ScreenLogo() {
+  const dimensions = useTerminalDimensions();
+  return (
+    <Show when={!isBasicLayout(dimensions())}>
+      <LogoBanner />
+      <box height={2} flexShrink={0} />
+    </Show>
   );
 }

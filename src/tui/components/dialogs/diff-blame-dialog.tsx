@@ -1,9 +1,11 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import type { BlameLine, DiffTarget, FileContent, FileDiff } from "../../../core/git/types";
-import { useGit } from "../../context/git";
+import { useGit } from "../../context/ports";
 import { useAppState } from "../../context/state";
+import { useQuit } from "../../hooks/use-quit";
+import { useScrollWindow } from "../../hooks/use-scroll-window";
 import { useT } from "../../hooks/use-t";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import {
@@ -14,36 +16,25 @@ import {
   startAbortableRequest,
 } from "../../utils/abortable-request";
 import { BUSY } from "../../utils/busy-text";
-import { KeyHint, KeyHintSeparator } from "../key-hint";
+import { type KeyHintItem, KeyHintList, useSpinner } from "../key-hint";
 import MessageBox from "../message-box";
 import { DialogFooter, DialogOverlay, DialogTitle, DialogTitleBar, getStandardDialogFrame } from "./dialog-chrome";
 import { BLAME_COL_WIDTH, DiffLineRow } from "./diff-line-row";
 import {
   buildDisplayLines,
   buildFileDisplayLines,
-  buildRowOffsets,
   computeDiffStats,
   type DisplayLine,
   expandWithContinuations,
-  findLineAtRow,
   gutterWidth,
 } from "./diff-utils";
+import { handleLogScrollKey } from "./log-view";
 import { buildDiffTitleParts, TITLE_SEP } from "./title-utils";
 
-/** Number of offscreen lines to render above/below viewport as buffer. */
-const WINDOW_BUFFER = 30;
-const SPINNER_FRAMES = ["⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"];
-const SPINNER_FRAME_MS = 120;
-
 type DiffViewMode = "mixed" | "new" | "old";
-
 const VIEW_MODE_CYCLE: DiffViewMode[] = ["mixed", "new", "old"];
 /** Label shown in the title bar for the current mode (empty for default unified view). */
-const VIEW_MODE_TITLE_LABEL: Record<DiffViewMode, string> = {
-  mixed: "",
-  new: "new only",
-  old: "old only",
-};
+const VIEW_MODE_TITLE_LABEL: Record<DiffViewMode, string> = { mixed: "", new: "new only", old: "old only" };
 
 interface DiffBlameDialogProps {
   target: DiffTarget;
@@ -53,7 +44,7 @@ interface DiffBlameDialogProps {
 }
 
 export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
-  const renderer = useRenderer();
+  const quit = useQuit();
   const { state } = useAppState();
   const git = useGit();
   const t = useT();
@@ -63,159 +54,162 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   const [diff, setDiff] = createSignal<FileDiff | null>(null);
   const [fileContent, setFileContent] = createSignal<FileContent | null>(null);
   const [loading, setLoading] = createSignal(true);
-  const [fileLoading, setFileLoading] = createSignal(true);
+  const [fileLoading, setFileLoading] = createSignal(false);
   const [diffError, setDiffError] = createSignal<string | null>(null);
   const [fileError, setFileError] = createSignal<string | null>(null);
   const [blameLines, setBlameLines] = createSignal<BlameLine[]>([]);
   const [showBlame, setShowBlame] = createSignal(false);
   const [blameLoading, setBlameLoading] = createSignal(false);
   const [blameError, setBlameError] = createSignal<string | null>(null);
-  const [spinnerFrame, setSpinnerFrame] = createSignal(0);
   const [viewMode, setViewMode] = createSignal<DiffViewMode>("mixed");
   const [fullFileMode, setFullFileMode] = createSignal(false);
   /** Whether line wrapping is enabled (default on). */
   const [wrapEnabled, setWrapEnabled] = createSignal(true);
   const diffRequestState: AbortableRequestState = { currentId: 0, abortCtrl: null };
+  const fileRequestState: AbortableRequestState = { currentId: 0, abortCtrl: null };
   const blameRequestState: AbortableRequestState = { currentId: 0, abortCtrl: null };
+  let fileFetchedForKey: string | null = null;
   /** Tracks which target already triggered lazy blame fetch. */
   let blameFetchedForKey: string | null = null;
-
   let scrollboxRef: ScrollBoxRenderable | undefined;
+
   const targetKey = () =>
     `${props.target.source}:${props.target.base ?? ""}:${props.target.commitHash}:${props.target.filePath}`;
+  const fileFetched = () => fileFetchedForKey === targetKey();
   const blameFetched = () => blameFetchedForKey === targetKey();
 
-  // ── Load diff reactively (re-runs when target changes) ─────────────
-  createEffect(() => {
-    const { commitHash, filePath, source, base } = props.target;
-    const request = startAbortableRequest(diffRequestState);
-    // Reset blame data for new file (but preserve visibility toggle)
-    blameFetchedForKey = null;
-    abortActiveRequest(blameRequestState);
-    setBlameLines([]);
-    setBlameLoading(false);
-    setDiffError(null);
-    setFileError(null);
-    setBlameError(null);
-
-    setLoading(true);
-    setFileLoading(true);
-    (async () => {
-      try {
-        const [diffResult, fileResult] = await Promise.all([
-          git.getFileDiff(state.repoPath(), commitHash, filePath, source, request.controller.signal, base),
-          git.getFileContent(state.repoPath(), commitHash, filePath, source, request.controller.signal, base),
-        ]);
-        if (!isActiveAbortableRequest(diffRequestState, request)) return;
-        setDiff(diffResult);
-        setFileContent(fileResult);
-      } catch (err) {
-        if (!isActiveAbortableRequest(diffRequestState, request)) return;
-        setDiff(null);
-        setFileContent(null);
-        setDiffError(err instanceof Error ? err.message : String(err));
-        setFileError(err instanceof Error ? err.message : String(err));
-      } finally {
-        if (isActiveAbortableRequest(diffRequestState, request)) {
-          setLoading(false);
-          setFileLoading(false);
-        }
-        finishAbortableRequest(diffRequestState, request);
-      }
-    })();
-  });
-
-  // ── Lazy blame fetch ───────────────────────────────────────────────
-  const fetchBlame = async () => {
-    if (blameFetched()) return;
-    blameFetchedForKey = targetKey();
-    const request = startAbortableRequest(blameRequestState);
-    setBlameLoading(true);
-    setBlameError(null);
+  const runRequest = async <T,>(opts: {
+    slot: AbortableRequestState;
+    fetch: (signal: AbortSignal) => Promise<T>;
+    setData: (value: T) => void;
+    empty: T;
+    setLoading: (busy: boolean) => void;
+    setError: (err: string | null) => void;
+  }) => {
+    const request = startAbortableRequest(opts.slot);
+    opts.setLoading(true);
+    opts.setError(null);
     try {
-      const result = await git.getFileBlame(
-        state.repoPath(),
-        props.target.commitHash,
-        props.target.filePath,
-        props.target.source,
-        request.controller.signal,
-        props.target.base,
-      );
-      if (!isActiveAbortableRequest(blameRequestState, request)) return;
-      setBlameLines(result);
+      const result = await opts.fetch(request.controller.signal);
+      if (isActiveAbortableRequest(opts.slot, request)) opts.setData(result);
     } catch (err) {
-      if (!isActiveAbortableRequest(blameRequestState, request)) return;
-      setBlameLines([]);
-      setBlameError(err instanceof Error ? err.message : String(err));
-    } finally {
-      if (isActiveAbortableRequest(blameRequestState, request)) {
-        setBlameLoading(false);
+      if (isActiveAbortableRequest(opts.slot, request)) {
+        opts.setData(opts.empty);
+        opts.setError(err instanceof Error ? err.message : String(err));
       }
-      finishAbortableRequest(blameRequestState, request);
+    } finally {
+      if (isActiveAbortableRequest(opts.slot, request)) opts.setLoading(false);
+      finishAbortableRequest(opts.slot, request);
     }
   };
 
   // Re-fetch blame when navigating files if blame is visible
   createEffect(() => {
-    // Track target changes (reactive read)
-    const _target = props.target;
-    if (showBlame() && !blameFetched()) {
-      fetchBlame();
-    }
+    const { commitHash, filePath, source, base } = props.target;
+    fileFetchedForKey = null;
+    // Reset blame data for new file (but preserve visibility toggle)
+    blameFetchedForKey = null;
+    abortActiveRequest(fileRequestState);
+    abortActiveRequest(blameRequestState);
+    setFileContent(null);
+    setFileLoading(false);
+    setBlameLines([]);
+    setBlameLoading(false);
+    setFileError(null);
+    setBlameError(null);
+    void runRequest({
+      slot: diffRequestState,
+      fetch: signal => git.getFileDiff(state.repoPath(), commitHash, filePath, source, signal, base),
+      setData: setDiff,
+      empty: null,
+      setLoading,
+      setError: setDiffError,
+    });
+  });
+
+  const fetchFileContent = () => {
+    if (fileFetched()) return;
+    fileFetchedForKey = targetKey();
+    const { commitHash, filePath, source, base } = props.target;
+    void runRequest({
+      slot: fileRequestState,
+      fetch: signal => git.getFileContent(state.repoPath(), commitHash, filePath, source, signal, base),
+      setData: setFileContent,
+      empty: null,
+      setLoading: setFileLoading,
+      setError: setFileError,
+    });
+  };
+
+  // ── Lazy blame fetch ───────────────────────────────────────────────
+  const fetchBlame = () => {
+    if (blameFetched()) return;
+    blameFetchedForKey = targetKey();
+    const { commitHash, filePath, source, base } = props.target;
+    void runRequest({
+      slot: blameRequestState,
+      fetch: signal => git.getFileBlame(state.repoPath(), commitHash, filePath, source, signal, base),
+      setData: setBlameLines,
+      empty: [],
+      setLoading: setBlameLoading,
+      setError: setBlameError,
+    });
+  };
+
+  createEffect(() => {
+    props.target;
+    if (fullFileMode() && !fileFetched()) fetchFileContent();
+  });
+  createEffect(() => {
+    props.target;
+    if (showBlame() && !blameFetched()) fetchBlame();
+  });
+
+  onCleanup(() => {
+    abortActiveRequest(diffRequestState);
+    abortActiveRequest(fileRequestState);
+    abortActiveRequest(blameRequestState);
   });
 
   // ── Derived display data ───────────────────────────────────────────
   const displayLines = createMemo(() => {
     const d = diff();
-    if (!d) return [] as DisplayLine[];
-    return buildDisplayLines(d);
+    return d ? buildDisplayLines(d) : ([] as DisplayLine[]);
   });
-
   const fileDisplayLines = createMemo(() => {
     const file = fileContent();
-    if (!file) return [] as DisplayLine[];
-    return buildFileDisplayLines(file, diff() ?? undefined);
+    return file ? buildFileDisplayLines(file, diff() ?? undefined) : ([] as DisplayLine[]);
   });
-
-  const isTruncated = () => diff()?.truncated ?? false;
-  const activeIsTruncated = () => (fullFileMode() ? (fileContent()?.truncated ?? false) : isTruncated());
-
+  const activeLines = () => (fullFileMode() ? fileDisplayLines() : displayLines());
+  const activeIsTruncated = () => (fullFileMode() ? (fileContent()?.truncated ?? false) : (diff()?.truncated ?? false));
   // Compute +additions / -deletions from the (potentially truncated) diff
   const diffStats = createMemo(() => {
     const d = diff();
-    if (!d) return { additions: 0, deletions: 0 };
-    return computeDiffStats(d.hunks);
+    return d ? computeDiffStats(d.hunks) : { additions: 0, deletions: 0 };
   });
 
   // Compute max line numbers for gutter sizing
-  const maxOldLineNo = createMemo(() => {
-    let max = 0;
-    for (const line of fullFileMode() ? fileDisplayLines() : displayLines()) {
-      if (line.oldLineNo !== undefined && line.oldLineNo > max) max = line.oldLineNo;
+  const maxLineNos = createMemo(() => {
+    let oldMax = 0;
+    let newMax = 0;
+    for (const line of activeLines()) {
+      if (line.oldLineNo !== undefined && line.oldLineNo > oldMax) oldMax = line.oldLineNo;
+      if (line.newLineNo !== undefined && line.newLineNo > newMax) newMax = line.newLineNo;
     }
-    return max;
+    return { old: oldMax, new: newMax };
   });
 
-  const maxNewLineNo = createMemo(() => {
-    let max = 0;
-    for (const line of fullFileMode() ? fileDisplayLines() : displayLines()) {
-      if (line.newLineNo !== undefined && line.newLineNo > max) max = line.newLineNo;
-    }
-    return max;
-  });
-
-  // ── Dialog sizing ──────────────────────────────────────────────────
-  // Must be declared before contentWidth (which reads dialogWidth()) to avoid TDZ.
+  // Declared before contentWidth/lineWindow to avoid TDZ in createMemo.
   const dialogFrame = createMemo(() => getStandardDialogFrame(dimensions()));
-  const dialogWidth = createMemo(() => dialogFrame().width);
+  const dialogWidth = () => dialogFrame().width;
+  const dialogHeight = () => dialogFrame().height;
 
   // Filter lines based on view mode (mixed / new only / old only)
   const filteredLines = createMemo(() => {
     const mode = viewMode();
-    const lines = fullFileMode() ? fileDisplayLines() : displayLines();
+    const lines = activeLines();
     if (mode === "mixed") return lines;
-    if (mode === "new") return lines.filter(l => l.kind !== "delete");
-    return lines.filter(l => l.kind !== "add");
+    return lines.filter(l => (mode === "new" ? l.kind !== "delete" : l.kind !== "add"));
   });
 
   /**
@@ -224,129 +218,42 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
    * The gutter is 2*gutterWidth + 1 space. We add a small safety margin of 2.
    */
   const contentWidth = createMemo(() => {
-    const dw = dialogWidth();
-    const gutterW = gutterWidth(maxOldLineNo()) + 1 + gutterWidth(maxNewLineNo()); // "old new"
-    const prefixW = 4; // "  + " or "  - "
+    const gutterW = gutterWidth(maxLineNos().old) + 1 + gutterWidth(maxLineNos().new);
     const blameW = showBlame() ? BLAME_COL_WIDTH : 0;
-    const paddingW = 8; // paddingX={4} * 2
-    return Math.max(20, dw - paddingW - blameW - gutterW - prefixW - 2);
+    return Math.max(20, dialogWidth() - 8 - blameW - gutterW - 4 - 2);
   });
 
   /** Lines with wrapping applied (or raw filtered lines when wrap is off). */
-  const visibleLines = createMemo(() => {
-    if (!wrapEnabled()) return filteredLines();
-    return expandWithContinuations(filteredLines(), contentWidth());
+  const visibleLines = createMemo(() =>
+    wrapEnabled() ? expandWithContinuations(filteredLines(), contentWidth()) : filteredLines(),
+  );
+  const blameLookup = createMemo(() => new Map(blameLines().map(bl => [bl.lineNo, bl])));
+  const blameSpinner = useSpinner(blameLoading);
+
+  const lineWindow = useScrollWindow({
+    count: () => visibleLines().length,
+    screenHeight: dialogHeight,
+    overscan: 30,
   });
-
-  // Build a blame lookup: newLineNo → BlameLine
-  const blameLookup = createMemo(() => {
-    const map = new Map<number, BlameLine>();
-    for (const bl of blameLines()) {
-      map.set(bl.lineNo, bl);
-    }
-    return map;
-  });
-
-  // ── Windowed rendering ─────────────────────────────────────────────
-  // Track scroll position reactively via the scrollbar's "change" event.
-  const [scrollTop, setScrollTop] = createSignal(0);
-
-  // Mutable ref to hold the scrollbar listener cleanup function.
-  // We use a ref because the listener is set up imperatively after the
-  // scrollbox renders (inside a <Show>), and we need to clean up on unmount.
-  const listenerRef: { cleanup: (() => void) | null } = { cleanup: null };
-
-  /** Attach the scroll listener to the scrollbox's vertical scrollbar. */
-  const attachScrollListener = (sb: ScrollBoxRenderable) => {
-    // Remove any previous listener
-    if (listenerRef.cleanup) listenerRef.cleanup();
-
-    const handler = ({ position }: { position: number }) => {
-      setScrollTop(position);
-    };
-    sb.verticalScrollBar.on("change", handler);
-    listenerRef.cleanup = () => sb.verticalScrollBar.off("change", handler);
-  };
-
-  onCleanup(() => {
-    abortActiveRequest(diffRequestState);
-    abortActiveRequest(blameRequestState);
-    if (listenerRef.cleanup) listenerRef.cleanup();
-  });
-
-  let blameSpinnerTimer: ReturnType<typeof setInterval> | null = null;
-  createEffect(() => {
-    if (blameLoading()) {
-      setSpinnerFrame(0);
-      if (!blameSpinnerTimer) {
-        blameSpinnerTimer = setInterval(() => {
-          setSpinnerFrame(f => (f + 1) % SPINNER_FRAMES.length);
-        }, SPINNER_FRAME_MS);
-      }
-    } else if (blameSpinnerTimer) {
-      clearInterval(blameSpinnerTimer);
-      blameSpinnerTimer = null;
-    }
-  });
-  onCleanup(() => {
-    if (blameSpinnerTimer) clearInterval(blameSpinnerTimer);
-  });
-
-  // Row offsets: prefix-sum for mapping line index ↔ row position.
-  const rowOffsets = createMemo(() => buildRowOffsets(visibleLines()));
-
-  /** Total row count of all visible lines (for spacer sizing). */
-  const totalRows = createMemo(() => {
-    const offsets = rowOffsets();
-    return offsets[offsets.length - 1];
-  });
-
-  const dialogHeight = createMemo(() => dialogFrame().height);
-
-  /** Compute the windowed slice of lines to render. */
-  const windowSlice = createMemo(() => {
-    const lines = visibleLines();
-    const offsets = rowOffsets();
-    const total = totalRows();
-    if (lines.length === 0) return { startIdx: 0, endIdx: 0, topRows: 0, bottomRows: 0 };
-
-    const st = scrollTop();
-    // The rows on screen. The dialog's height is tracked, so a dialog that grows (a taller terminal) draws the lines it
-    // now shows at once; the scrollbox's own height is read without being tracked (0 before its first layout), so it
-    // only ever adds to that.
-    const vpHeight = Math.max(dialogHeight() - 6, scrollboxRef?.viewport.height ?? 0);
-
-    // Find first visible line (the line that contains the row at scrollTop)
-    const firstVisible = findLineAtRow(offsets, st);
-    // Find last visible line (the line at scrollTop + viewportHeight)
-    const lastVisible = findLineAtRow(offsets, st + vpHeight);
-
-    // Expand by buffer
-    const startIdx = Math.max(0, firstVisible - WINDOW_BUFFER);
-    const endIdx = Math.min(lines.length, lastVisible + WINDOW_BUFFER + 1);
-
-    const topRows = offsets[startIdx];
-    const bottomRows = total - offsets[endIdx];
-
-    return { startIdx, endIdx, topRows, bottomRows };
-  });
-
   /** The actual lines to render (windowed slice). */
   const windowedLines = createMemo(() => {
-    const { startIdx, endIdx } = windowSlice();
-    return visibleLines().slice(startIdx, endIdx);
+    const { start, end } = lineWindow.range();
+    return visibleLines().slice(start, end);
+  });
+
+  createEffect(() => {
+    filteredLines();
+    scrollboxRef?.scrollTo(0);
   });
 
   // ── File navigation ────────────────────────────────────────────────
   const hasMultipleFiles = () => props.target.fileList.length > 1;
-
   const navigateFile = (direction: -1 | 1) => {
     const newIndex = props.target.fileIndex + direction;
     if (newIndex < 0 || newIndex >= props.target.fileList.length) return;
-    const newPath = props.target.fileList[newIndex];
     props.onNavigate({
       commitHash: props.target.commitHash,
-      filePath: newPath,
+      filePath: props.target.fileList[newIndex],
       source: props.target.source,
       fileList: props.target.fileList,
       fileIndex: newIndex,
@@ -354,50 +261,30 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     });
   };
 
-  // ── Reset scroll when underlying lines change (file nav or view mode toggle) ──
-  createEffect(() => {
-    const _lines = filteredLines();
-    setScrollTop(0);
-    scrollboxRef?.scrollTo(0);
-  });
-
   const toggleBlame = () => {
-    if (!blameFetched()) {
-      fetchBlame();
-    }
-    setShowBlame(!showBlame());
+    if (!blameFetched()) fetchBlame();
+    setShowBlame(v => !v);
   };
-  const cycleViewMode = () => {
-    setViewMode(prev => {
-      const idx = VIEW_MODE_CYCLE.indexOf(prev);
-      return VIEW_MODE_CYCLE[(idx + 1) % VIEW_MODE_CYCLE.length];
-    });
-  };
-  const toggleFullFile = () => setFullFileMode(prev => !prev);
-  const toggleWrap = () => setWrapEnabled(prev => !prev);
+  const cycleViewMode = () =>
+    setViewMode(prev => VIEW_MODE_CYCLE[(VIEW_MODE_CYCLE.indexOf(prev) + 1) % VIEW_MODE_CYCLE.length]);
+  const toggleFullFile = () => setFullFileMode(v => !v);
+  const toggleWrap = () => setWrapEnabled(v => !v);
 
   // ── Keyboard navigation ────────────────────────────────────────────
   useModalKeys(e => {
     if (e.eventType === "release") return;
-
+    if (handleLogScrollKey(e, scrollboxRef, dialogHeight() - 6)) {
+      e.preventDefault();
+      return;
+    }
     switch (e.name) {
       case "q":
         e.preventDefault();
-        renderer.destroy();
+        quit();
         break;
       case "escape":
         e.preventDefault();
         props.onClose();
-        break;
-      case "up":
-      case "k":
-        e.preventDefault();
-        scrollboxRef?.scrollBy(e.shift ? -10 : -1, "absolute");
-        break;
-      case "down":
-      case "j":
-        e.preventDefault();
-        scrollboxRef?.scrollBy(e.shift ? 10 : 1, "absolute");
         break;
       case "left":
       case "h":
@@ -408,18 +295,6 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
       case "l":
         e.preventDefault();
         navigateFile(1);
-        break;
-      case " ":
-        e.preventDefault();
-        scrollboxRef?.scrollBy(0.5, "viewport");
-        break;
-      case "g":
-        e.preventDefault();
-        if (e.shift) {
-          scrollboxRef?.scrollTo(Infinity);
-        } else {
-          scrollboxRef?.scrollTo(0);
-        }
         break;
       case "b":
         e.preventDefault();
@@ -440,21 +315,17 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     }
   });
 
-  // ── Blame annotation helper ────────────────────────────────────────
-
   const blameAnnotation = (line: DisplayLine): string => {
     if (!showBlame() || line.kind === "hunk-header") return "";
-    const lineNo = line.newLineNo;
-    if (lineNo === undefined) return " ".repeat(BLAME_COL_WIDTH);
-    const bl = blameLookup().get(lineNo);
+    const bl = line.newLineNo !== undefined ? blameLookup().get(line.newLineNo) : undefined;
     if (!bl) return " ".repeat(BLAME_COL_WIDTH);
     const rawAuthor = bl.author.normalize("NFC");
     const author = rawAuthor.length > 12 ? `${rawAuthor.slice(0, 11)}\u2026` : rawAuthor;
     return `${bl.shortHash} ${author} `.padEnd(BLAME_COL_WIDTH);
   };
 
-  // ── Title ──────────────────────────────────────────────────────────
-  const titleParts = createMemo(() => {
+  /** Keep Diff-specific counter, source, path, and current view mode. */
+  const titleElement = createMemo((): JSX.Element => {
     const src = props.target.source;
     const sourceLabel =
       src === "commit"
@@ -464,14 +335,10 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
           : src === "range"
             ? `${(props.target.base ?? "").slice(0, 7)}..${props.target.commitHash.slice(0, 7)}`
             : src;
-    const counter =
-      props.target.fileList.length > 1 ? `[${props.target.fileIndex + 1}/${props.target.fileList.length}]` : "";
-    const modeLabel = fullFileMode()
-      ? VIEW_MODE_TITLE_LABEL[viewMode()]
-        ? `file · ${VIEW_MODE_TITLE_LABEL[viewMode()]}`
-        : "file"
-      : VIEW_MODE_TITLE_LABEL[viewMode()] || "unified";
-    return buildDiffTitleParts(
+    const counter = hasMultipleFiles() ? `[${props.target.fileIndex + 1}/${props.target.fileList.length}]` : "";
+    const label = VIEW_MODE_TITLE_LABEL[viewMode()];
+    const modeLabel = fullFileMode() ? (label ? `file · ${label}` : "file") : label || "unified";
+    const p = buildDiffTitleParts(
       props.target.filePath,
       sourceLabel,
       counter,
@@ -479,11 +346,6 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
       dialogWidth(),
       `Diff${TITLE_SEP}`.length,
     );
-  });
-
-  /** Keep Diff-specific counter, source, path, and current view mode. */
-  const titleElement = createMemo((): JSX.Element => {
-    const p = titleParts();
     return (
       <DialogTitle
         segments={[
@@ -496,6 +358,46 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
       />
     );
   });
+
+  const placeholder = () => {
+    if (loading() || (fullFileMode() && fileLoading()))
+      return { kind: "text" as const, text: loading() ? BUSY.readingDiff : BUSY.readingFile };
+    if (!fullFileMode() && diffError())
+      return { kind: "error" as const, title: "Failed to load diff", message: diffError() ?? "Unknown error" };
+    if (fullFileMode() && fileError())
+      return { kind: "error" as const, title: "Failed to load file", message: fileError() ?? "Unknown error" };
+    if (fullFileMode() ? fileContent()?.isBinary : diff()?.isBinary)
+      return {
+        kind: "text" as const,
+        text: fullFileMode() ? "Binary file — cannot display file" : "Binary file — cannot display diff",
+      };
+    if (filteredLines().length === 0)
+      return { kind: "text" as const, text: fullFileMode() ? "Empty file" : "No changes" };
+    return null;
+  };
+
+  const footerHints = (): KeyHintItem[] => [
+    ...(hasMultipleFiles()
+      ? [
+          {
+            key: "\u2190",
+            desc: " previous file",
+            disabled: props.target.fileIndex === 0,
+            onClick: props.target.fileIndex > 0 ? () => navigateFile(-1) : undefined,
+          },
+          {
+            key: "\u2192",
+            desc: " next file",
+            disabled: props.target.fileIndex === props.target.fileList.length - 1,
+            onClick: props.target.fileIndex < props.target.fileList.length - 1 ? () => navigateFile(1) : undefined,
+          },
+        ]
+      : []),
+    { key: "b", desc: showBlame() ? " hide" : " blame", onClick: toggleBlame },
+    { key: "v", desc: fullFileMode() ? " hunks" : " file", onClick: toggleFullFile },
+    { key: "c", desc: " view", onClick: cycleViewMode },
+    { key: "w", desc: wrapEnabled() ? " nowrap" : " wrap", onClick: toggleWrap },
+  ];
 
   return (
     <DialogOverlay align="top" topOffset={2}>
@@ -514,10 +416,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
           <box flexDirection="row" height={1} flexShrink={0} paddingX={4}>
             <Show when={props.target.status}>
               <text wrapMode="none" fg={t().foregroundMuted}>
-                {props.target.status}
-              </text>
-              <text wrapMode="none" fg={t().foregroundMuted}>
-                {TITLE_SEP}
+                {`${props.target.status}${TITLE_SEP}`}
               </text>
             </Show>
             <Show when={diffStats().additions > 0}>
@@ -537,119 +436,65 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
             </Show>
             <Show when={activeIsTruncated()}>
               <text wrapMode="none" fg={t().foregroundMuted}>
-                {TITLE_SEP}
-              </text>
-              <text wrapMode="none" fg={t().foregroundMuted}>
-                truncated
+                {`${TITLE_SEP}truncated`}
               </text>
             </Show>
           </box>
-        </Show>
-        <Show when={!loading() && !diff()?.isBinary && displayLines().length > 0}>
           <box height={1} flexShrink={0} />
-        </Show>
-        <Show when={loading() || (fullFileMode() && fileLoading())}>
-          <box flexGrow={1} alignItems="center" justifyContent="center">
-            <text fg={t().foregroundMuted}>{loading() ? BUSY.readingDiff : BUSY.readingFile}</text>
-          </box>
-        </Show>
-
-        {/* Diff load error */}
-        <Show when={!loading() && !fullFileMode() && !!diffError()}>
-          <box flexGrow={1} flexDirection="column" justifyContent="center" paddingX={4} paddingY={2}>
-            <MessageBox
-              kind="error"
-              title="Failed to load diff"
-              message={diffError() ?? "Unknown error"}
-              variant="dialog"
-            />
-          </box>
-        </Show>
-
-        <Show when={!fileLoading() && fullFileMode() && !!fileError()}>
-          <box flexGrow={1} flexDirection="column" justifyContent="center" paddingX={4} paddingY={2}>
-            <MessageBox
-              kind="error"
-              title="Failed to load file"
-              message={fileError() ?? "Unknown error"}
-              variant="dialog"
-            />
-          </box>
-        </Show>
-
-        {/* Binary file */}
-        <Show when={!loading() && !fullFileMode() && !diffError() && diff()?.isBinary}>
-          <box flexGrow={1} alignItems="center" justifyContent="center">
-            <text fg={t().foregroundMuted}>Binary file — cannot display diff</text>
-          </box>
-        </Show>
-        <Show when={!fileLoading() && fullFileMode() && !fileError() && fileContent()?.isBinary}>
-          <box flexGrow={1} alignItems="center" justifyContent="center">
-            <text fg={t().foregroundMuted}>Binary file — cannot display file</text>
-          </box>
         </Show>
 
         {/* Empty diff */}
         <Show
-          when={
-            !loading() &&
-            !fileLoading() &&
-            !diffError() &&
-            !fileError() &&
-            !(fullFileMode() ? fileContent()?.isBinary : diff()?.isBinary) &&
-            filteredLines().length === 0
+          when={placeholder()}
+          fallback={
+            <scrollbox
+              ref={(el: ScrollBoxRenderable) => {
+                scrollboxRef = el;
+                lineWindow.attach(el);
+              }}
+              flexGrow={1}
+              flexShrink={1}
+              minHeight={0}
+              scrollY
+              scrollX={false}
+              verticalScrollbarOptions={{ visible: false }}
+            >
+              <box flexDirection="column" paddingX={4}>
+                <box height={lineWindow.before()} />
+                <For each={windowedLines()}>
+                  {line => (
+                    <DiffLineRow
+                      line={line}
+                      showBlame={showBlame()}
+                      blameAnnotation={blameAnnotation}
+                      maxOldLineNo={maxLineNos().old}
+                      maxNewLineNo={maxLineNos().new}
+                      dialogWidth={dialogWidth()}
+                      t={t()}
+                    />
+                  )}
+                </For>
+                <box height={lineWindow.after()} />
+              </box>
+            </scrollbox>
           }
         >
-          <box flexGrow={1} alignItems="center" justifyContent="center">
-            <text fg={t().foregroundMuted}>{fullFileMode() ? "Empty file" : "No changes"}</text>
-          </box>
-        </Show>
-
-        {/* Diff content */}
-        <Show
-          when={
-            !loading() &&
-            !fileLoading() &&
-            !diffError() &&
-            !fileError() &&
-            !(fullFileMode() ? fileContent()?.isBinary : diff()?.isBinary) &&
-            filteredLines().length > 0
+          {state =>
+            state().kind === "error" ? (
+              <box flexGrow={1} flexDirection="column" justifyContent="center" paddingX={4} paddingY={2}>
+                <MessageBox
+                  kind="error"
+                  title={(state() as { title: string }).title}
+                  message={(state() as { message: string }).message}
+                  variant="dialog"
+                />
+              </box>
+            ) : (
+              <box flexGrow={1} alignItems="center" justifyContent="center">
+                <text fg={t().foregroundMuted}>{(state() as { text: string }).text}</text>
+              </box>
+            )
           }
-        >
-          <scrollbox
-            ref={(el: ScrollBoxRenderable) => {
-              scrollboxRef = el;
-              attachScrollListener(el);
-            }}
-            flexGrow={1}
-            flexShrink={1}
-            minHeight={0}
-            scrollY
-            scrollX={false}
-            verticalScrollbarOptions={{ visible: false }}
-          >
-            <box flexDirection="column" paddingX={4}>
-              {/* Top spacer — maintains scroll position for offscreen lines above */}
-              <box height={windowSlice().topRows} />
-
-              <For each={windowedLines()}>
-                {line => (
-                  <DiffLineRow
-                    line={line}
-                    showBlame={showBlame()}
-                    blameAnnotation={blameAnnotation}
-                    maxOldLineNo={maxOldLineNo()}
-                    maxNewLineNo={maxNewLineNo()}
-                    dialogWidth={dialogWidth()}
-                    t={t()}
-                  />
-                )}
-              </For>
-
-              {/* Bottom spacer — maintains total content height for offscreen lines below */}
-              <box height={windowSlice().bottomRows} />
-            </box>
-          </scrollbox>
         </Show>
 
         {/* Footer with keybinds */}
@@ -658,7 +503,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
             <>
               <Show when={blameLoading()}>
                 <text flexShrink={0} wrapMode="none" fg={t().accent}>
-                  {SPINNER_FRAMES[spinnerFrame()]}
+                  {blameSpinner()}
                 </text>
                 <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
                   {` ${BUSY.readingBlame}`}
@@ -672,29 +517,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
             </>
           }
         >
-          <Show when={hasMultipleFiles()}>
-            <KeyHint
-              key={"\u2190"}
-              desc=" previous file"
-              disabled={props.target.fileIndex === 0}
-              onClick={props.target.fileIndex > 0 ? () => navigateFile(-1) : undefined}
-            />
-            <KeyHintSeparator />
-            <KeyHint
-              key={"\u2192"}
-              desc=" next file"
-              disabled={props.target.fileIndex === props.target.fileList.length - 1}
-              onClick={props.target.fileIndex < props.target.fileList.length - 1 ? () => navigateFile(1) : undefined}
-            />
-            <KeyHintSeparator />
-          </Show>
-          <KeyHint key="b" desc={showBlame() ? " hide" : " blame"} onClick={toggleBlame} />
-          <KeyHintSeparator />
-          <KeyHint key="v" desc={fullFileMode() ? " hunks" : " file"} onClick={toggleFullFile} />
-          <KeyHintSeparator />
-          <KeyHint key="c" desc=" view" onClick={cycleViewMode} />
-          <KeyHintSeparator />
-          <KeyHint key="w" desc={wrapEnabled() ? " nowrap" : " wrap"} onClick={toggleWrap} />
+          <KeyHintList hints={footerHints()} />
         </DialogFooter>
       </box>
     </DialogOverlay>

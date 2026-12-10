@@ -79,7 +79,7 @@ export interface LifecycleProvider {
   shaLimit?: number | (() => number);
   isAvailable: () => boolean;
   isBackgroundReady: () => boolean;
-  queriedSHAs: Set<string>;
+  queriedSHAs: ReadonlySet<string>;
   /** Skip graph-SHA background catch-up (inventory providers). */
   skipShaBackground?: boolean;
   /**

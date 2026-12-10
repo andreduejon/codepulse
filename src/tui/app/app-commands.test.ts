@@ -2,8 +2,8 @@ import { afterEach, expect, mock, test } from "bun:test";
 import { addDebugEvent, clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import type { EventSource } from "../../core/provider-model";
 import { createAppState } from "../context/state";
+import type { DialogId } from "../types/ui-state";
 import { type AppCommandContext, runAppCommand } from "./app-commands";
-import type { DialogId } from "./ui-state";
 
 afterEach(() => {
   clearDebugEvents();

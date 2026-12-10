@@ -42,14 +42,15 @@ const spanFor = (setup: Awaited<ReturnType<typeof render>>, text: string) =>
   setup.captureSpans().lines[0]?.spans.find(span => span.text.includes(text));
 
 test("CI chips show a neutral count, and dimmed rows mute every chip", async () => {
-  const bright = await render(() => <ActionsCountsColumn badge={badge} active={false} dimmed={false} width={15} />);
+  const bright = await render(() => <ActionsCountsColumn badge={badge} active={false} dimmed={false} width={18} />);
   try {
-    expect(bright.captureCharFrame()).toContain(" 1   1   2 ");
-    expect(spanFor(bright, " 1 ")?.bg).toEqual(RGBA.fromHex(theme.theme().error));
+    // Each count with its mark, so it reads without its colour too.
+    expect(bright.captureCharFrame()).toContain(" ✗1   ○1   ✓2 ");
+    expect(spanFor(bright, " ✗1 ")?.bg).toEqual(RGBA.fromHex(theme.theme().error));
   } finally {
     await bright.dispose();
   }
-  const dimmed = await render(() => <ActionsCountsColumn badge={badge} active={false} dimmed width={15} />);
+  const dimmed = await render(() => <ActionsCountsColumn badge={badge} active={false} dimmed width={18} />);
   try {
     for (const span of dimmed.captureSpans().lines[0]?.spans.filter(span => /\d/.test(span.text)) ?? []) {
       expect(span.fg).toEqual(RGBA.fromHex(theme.theme().foregroundMuted));
@@ -110,11 +111,11 @@ test("Snyk's Last scan fits an absolute same-year date with the partial marker",
 
 test("a tight column keeps the chips that matter, padded, and a muted +N holding the rest", async () => {
   const many: GraphBadge = { ...badge, failCount: 12, runningCount: 12, unknownCount: 12, passCount: 12 };
-  // All four need 4×4 + 3 = 19 columns. In 16, the passed and the cancelled go first: failed, running, +2.
-  const tight = await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={16} />);
+  // All four need 4×5 + 3 = 23 columns. In 18, the passed and the cancelled go first: failed, running, +2.
+  const tight = await render(() => <ActionsCountsColumn badge={many} active={false} dimmed={false} width={18} />);
   try {
     const frame = tight.captureCharFrame();
-    expect(frame).toMatch(/ 12 {3}12 {3}\+2 /);
+    expect(frame).toMatch(/ ✗12 {3}●12 {3}\+2 /);
   } finally {
     await tight.dispose();
   }

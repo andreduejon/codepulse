@@ -14,10 +14,11 @@ import { useHoverTip } from "../../components/hover-tip";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import { useT } from "../../hooks/use-t";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
+import { statusColor } from "../../utils/status-color";
 import { cachedWidths, chipColumnWidths, ciBadgeCounts } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
-import { statusColor } from "./status";
-import { type ChipWords, hasStatusCounts, providerTextColor, StatusChips, statusCountChips } from "./status-chips";
+import { type ChipWords, hasStatusCounts } from "../status-counts";
+import { providerTextColor, StatusChips, statusCountChips, twoColumnHeaders } from "./status-chips";
 
 /**
  * What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's
@@ -55,22 +56,21 @@ export function ActionsCountsColumn(props: Readonly<ActionsColumnProps>) {
   );
 }
 
-/** The latest run's relative time (or `running`) in the date column. */
+/** The latest run's relative time (or `running`, `queued`) in the date column. */
 export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
   const t = useT();
   const hoverTip = useHoverTip();
   const running = () => props.badge?.latestStatus === "running";
+  const queued = () => props.badge?.latestStatus === "queued";
   const label = () => {
     const b = props.badge;
     if (!b?.latestRunAt) return UNCOMMITTED_PLACEHOLDER;
-    return running() ? "running" : formatRelativeDate(b.latestRunAt);
+    return running() ? "running" : queued() ? "queued" : formatRelativeDate(b.latestRunAt);
   };
   const fg = () =>
     running() && !props.dimmed ? statusColor(t(), "running") : providerTextColor(t(), props.active, props.dimmed);
   return (
     <box flexShrink={0} width={props.width} overflow="hidden">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover only opens a tooltip. */}
-      {/* biome-ignore lint/a11y/useKeyWithMouseEvents: the keyboard reaches the same in the details. */}
       <text
         fg={fg()}
         wrapMode="none"
@@ -87,24 +87,7 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
 }
 
 /** Column headers for CI views (replace Author / Date). */
-export function ActionsColumnHeaders(props: Readonly<{ first: number; second: number; color: string }>) {
-  const color = () => props.color;
-
-  return (
-    <>
-      <box flexShrink={0} width={props.first} paddingRight={2}>
-        <text wrapMode="none" truncate fg={color()}>
-          <strong>Status</strong>
-        </text>
-      </box>
-      <box flexShrink={0} width={props.second}>
-        <text wrapMode="none" truncate fg={color()}>
-          <strong>Last run</strong>
-        </text>
-      </box>
-    </>
-  );
-}
+export const ActionsColumnHeaders = twoColumnHeaders("Status", "Last run");
 
 /**
  * A CI provider's columns: its runs' counts and its last run, a stopped run named as its legend does. With its runs
