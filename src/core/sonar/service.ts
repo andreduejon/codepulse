@@ -486,7 +486,7 @@ export function createSonarService(ports: SonarServicePorts) {
       const kept = await ports.cache().readIssues(repoPath, analysis.sha, analysis.key);
       if (!current()) return;
       if (kept) {
-        store.issues.set(analysis.key, kept);
+        store.keepIssues(analysis.key, kept);
         return;
       }
       if (store.isNewest(analysis) !== true) return;
@@ -555,7 +555,7 @@ export function createSonarService(ports: SonarServicePorts) {
         const held = store.issues.get(key);
         return held ? { kind: "issues", issues: held } : { kind: "stale" };
       }
-      store.issues.set(key, issues);
+      store.keepIssues(key, issues);
       await ports.cache().writeIssues(repoPath, analysis.sha, key, issues);
       return { kind: "issues", issues };
     })();
@@ -668,7 +668,7 @@ export function createSonarService(ports: SonarServicePorts) {
   /** Reload: every branch read again. */
   async function refreshWindow(): Promise<void> {
     if (app.suspended()) return;
-    store.branchRead.clear();
+    store.readBranchesAgain();
     await refreshProviderWindow(app, lifecycle(), "sonar", ports.config().fetchDepth);
   }
 
@@ -706,7 +706,7 @@ export function createSonarService(ports: SonarServicePorts) {
     if (!held) {
       held = (await ports.cache().readIssues(repoPath, analysis.sha, analysis.key)) ?? undefined;
       if (!current()) return { kind: "unknown" };
-      if (held) store.issues.set(analysis.key, held);
+      if (held) store.keepIssues(analysis.key, held);
     }
     const newest = store.isNewest(analysis);
     if (held && !(force && newest === true)) return { kind: "issues", issues: held };

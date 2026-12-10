@@ -59,7 +59,7 @@ export const attemptKey = (runId: string, number: number): string => `${runId}:$
 
 /**
  * The tree's rows: the reload row when it can be used, each run, and under an open run its latest attempt's jobs, each
- * job's notes, the copy row where `copy` has it, and its earlier attempts, an open one with its jobs.
+ * job's notes, the copy row (see `copyRowShown`), and its earlier attempts, an open one with its jobs.
  */
 export function runTreeItems<TRaw, TJobRaw>(options: {
   runs: readonly ProviderTreeRun<TRaw>[];
@@ -67,7 +67,8 @@ export function runTreeItems<TRaw, TJobRaw>(options: {
   expandedRuns: ReadonlySet<string>;
   expandedAttempts: ReadonlySet<string>;
   jobsOf: (runId: string) => RunAttempts<TJobRaw>;
-  copy: (runId: string) => boolean;
+  /** Whether runs can be copied at all. */
+  canCopy: boolean;
 }): RunTreeItem<TRaw, TJobRaw>[] {
   const items: RunTreeItem<TRaw, TJobRaw>[] = [];
   let idx = 0;
@@ -80,7 +81,7 @@ export function runTreeItems<TRaw, TJobRaw>(options: {
       items.push({ kind: "job", job, run, flatIndex: idx++ });
       for (const note of job.notes ?? []) items.push({ kind: "note", note, job, run, flatIndex: idx++ });
     }
-    if (options.copy(run.id)) items.push({ kind: "copy", run, flatIndex: idx++ });
+    if (copyRowShown(options.canCopy, current)) items.push({ kind: "copy", run, flatIndex: idx++ });
     for (const attempt of attempts) {
       items.push({ kind: "attempt", attempt, run, flatIndex: idx++ });
       if (!options.expandedAttempts.has(attemptKey(run.id, attempt.number))) continue;
@@ -89,6 +90,9 @@ export function runTreeItems<TRaw, TJobRaw>(options: {
   }
   return items;
 }
+
+/** An open run's copy row shows once its jobs are there: the rows the cursor moves through and those drawn both ask. */
+export const copyRowShown = (canCopy: boolean, jobs: readonly unknown[]): boolean => canCopy && jobs.length > 0;
 
 /** Failure first: where an opened run puts the cursor, its first failed job, else its first job, else -1. */
 export function firstJobIndex<TRaw, TJobRaw>(items: readonly RunTreeItem<TRaw, TJobRaw>[], runId: string): number {

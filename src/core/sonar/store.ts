@@ -156,10 +156,14 @@ export function createSonarStore() {
   }
 
   return {
-    analyses,
-    branchRead,
-    issues,
-    projectNames,
+    analyses: analyses as ReadonlyMap<string, SonarAnalysis>,
+    branchRead: branchRead as ReadonlyMap<string, string | null>,
+    issues: issues as ReadonlyMap<string, SonarIssues>,
+    projectNames: projectNames as ReadonlyMap<string, string>,
+    /** An analysis's open issues, read from Sonar or the cache. */
+    keepIssues: (key: string, list: SonarIssues) => void issues.set(key, list),
+    /** Every branch is read again on the next fetch, changed or not. */
+    readBranchesAgain: () => branchRead.clear(),
     queued,
     rebuild,
     noteListed,

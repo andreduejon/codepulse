@@ -61,6 +61,26 @@ test("core and the front end use no runtime module", () => {
   expect(runtime).toEqual([]);
 });
 
+/** The front end's only uses of the runtime's globals, as docs/architecture.md names them. */
+const TUI_RUNTIME_GLOBALS: Record<string, string> = {
+  "tui/utils/terminal-text.ts": "Bun", // text width
+  "tui/utils/group-repos.ts": "process", // the platform, to compare repository paths
+};
+
+test("the front end reads Bun and process only where it says", () => {
+  const uses: string[] = [];
+  for (const file of modules(join(src, "tui"))) {
+    const code = readFileSync(file, "utf-8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/.*$/gm, "");
+    const name = relative(src, file).split(/[\\/]/).join("/");
+    for (const [, global] of code.matchAll(/(?<![\w.$])(Bun|process)\s*\./g)) {
+      if (TUI_RUNTIME_GLOBALS[name] !== global) uses.push(`${name} → ${global}`);
+    }
+  }
+  expect([...new Set(uses)]).toEqual([]);
+});
+
 /** A module's file from an import of it: its own name, with `.ts` or `.tsx`, or its folder's index. */
 function moduleFile(from: string, specifier: string): string | null {
   const base = resolve(dirname(from), specifier);

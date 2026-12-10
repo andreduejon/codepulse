@@ -19,6 +19,7 @@ import { type DetailTabNavProps, toggleInSet, useDetailTree } from "./detail-tre
 import { useOpenRowShortcut } from "./open-row";
 import {
   attemptKey,
+  copyRowShown,
   firstJobIndex,
   type RunTreeItem,
   rowKey,
@@ -187,8 +188,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     }
     return max;
   });
-  /** An open run's copy row: once its jobs are there. The rows the cursor moves through and those drawn ask this. */
-  const copyShown = (runId: string) => !!props.copyRun && jobsOf(runId).current.length > 0;
+  const copyShown = (runId: string) => copyRowShown(!!props.copyRun, jobsOf(runId).current);
   const copyRun = (run: ProviderTreeRun<TRaw>) => {
     const copy = props.copyRun;
     if (copy)
@@ -205,7 +205,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
       expandedRuns: expandedRuns(),
       expandedAttempts: expandedAttempts(),
       jobsOf,
-      copy: copyShown,
+      canCopy: !!props.copyRun,
     }),
   );
   const indexByKey = createMemo(() => new Map(flatItems().map(item => [runTreeItemKey(item), item.flatIndex])));

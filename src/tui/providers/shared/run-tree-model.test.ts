@@ -35,7 +35,7 @@ describe("run tree rows", () => {
       expandedRuns: new Set(["r"]),
       expandedAttempts: new Set(["r:0"]),
       jobsOf: id => (id === "r" ? jobs : { latest: 1, current: [], attempts: [] }),
-      copy: id => id === "r",
+      canCopy: true,
     });
     expect(items.map(runTreeItemKey)).toEqual([
       "reload",
@@ -53,6 +53,18 @@ describe("run tree rows", () => {
     expect(firstJobIndex(items, "s")).toBe(-1);
   });
 
+  test("an open run shows its copy row only once its jobs are there", () => {
+    const items = runTreeItems({
+      runs: [run("r")],
+      reload: false,
+      expandedRuns: new Set(["r"]),
+      expandedAttempts: new Set(),
+      jobsOf: () => ({ latest: 1, current: [], attempts: [] }),
+      canCopy: true,
+    });
+    expect(items.map(runTreeItemKey)).toEqual(["run:r"]);
+  });
+
   test("a row's key is the one its row is drawn with, and o opens a note's page, else its job's", () => {
     const items = runTreeItems({
       runs: [{ ...run("r"), url: "https://ci/runs/r" }],
@@ -61,7 +73,7 @@ describe("run tree rows", () => {
       expandedAttempts: new Set(),
       jobsOf: () =>
         splitAttempts([job("unit", { url: "https://ci/jobs/unit", notes: [{ id: "n", mark: "fail", text: "x" }] })]),
-      copy: () => false,
+      canCopy: false,
     });
     expect(items.map(runTreeItemKey)).toEqual([
       rowKey.run("r"),
