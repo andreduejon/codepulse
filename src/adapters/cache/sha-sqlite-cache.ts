@@ -36,7 +36,6 @@ export class ProviderCacheRegistry {
   private readonly writesBlockedUntil = new Map<string, number>();
   private readonly suspendedRoots = new Set<string>();
   private readonly writeEpochs = new Map<string, number>();
-  private readonly providerVersions = new Map<string, number>();
   private readonly writeListeners = new Set<(repoPath: string) => void>();
 
   /**
@@ -69,15 +68,6 @@ export class ProviderCacheRegistry {
 
   writeEpoch(root: string): number {
     return this.writeEpochs.get(root) ?? 0;
-  }
-
-  providerVersion(root: string, provider: string): number {
-    return this.providerVersions.get(`${root}\0${provider}`) ?? 0;
-  }
-
-  bumpProvider(root: string, provider: string): void {
-    const key = `${root}\0${provider}`;
-    this.providerVersions.set(key, (this.providerVersions.get(key) ?? 0) + 1);
   }
 
   /** A write that started at `epoch` may go ahead: not suspended, not invalidated since, not paused after a busy one. */
@@ -235,8 +225,6 @@ export class ProviderCacheRegistry {
       this.writesBlockedUntil.delete(directory);
       this.suspendedRoots.delete(directory);
       this.writeEpochs.delete(directory);
-      for (const key of this.providerVersions.keys())
-        if (key.startsWith(`${directory}\0`)) this.providerVersions.delete(key);
     }
   }
 }
@@ -488,10 +476,6 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
   private readonly invalidMessage: string;
   private readonly registry: ProviderCacheRegistry;
   private readonly summary?: { of: (entry: T) => S; is: (value: unknown) => value is S };
-  private readonly peekCache = new Map<
-    string,
-    { db: Database; dataVersion: number; epoch: number; provVer: number; entries: T[] }
-  >();
 
   constructor(options: ShaSqliteCacheOptions<T, S>) {
     if (typeof options.provider !== "string" || !options.provider) throw new Error("Provider cache ID is required.");
@@ -570,7 +554,6 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
         found.id,
         found.body ?? null,
       );
-    this.registry.bumpProvider(this.root, this.provider);
   }
 
   /**
@@ -581,33 +564,14 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     const { hash } = await repositoryIdentity(repoPath);
     try {
       const db = this.registry.database(this.root);
-      const dataVersion = db.query<{ data_version: number }, []>("PRAGMA data_version").get()?.data_version ?? 0;
-      const epoch = this.registry.writeEpoch(this.root);
-      const provVer = this.registry.providerVersion(this.root, this.provider);
-      const cached = this.peekCache.get(hash);
-      if (
-        cached &&
-        cached.db === db &&
-        cached.dataVersion === dataVersion &&
-        cached.epoch === epoch &&
-        cached.provVer === provVer
-      )
-        return [...cached.entries];
       const held = db
         .query<{ sha: string; body: Uint8Array }, [string, string]>(`
           SELECT e.sha, b.body FROM entries e JOIN entry_bodies b ON b.entry_id = e.id
           WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`)
         .all(this.provider, hash)
         .map(row => ({ sha: row.sha, text: decodeBody(row.body) }));
-      const entries = [...held, ...this.legacyRows(db, hash)]
-        .sort(bySha)
-        .flatMap(row => this.parse(row.text, row.sha) ?? []);
-      if (this.peekCache.size >= 8 && !this.peekCache.has(hash)) {
-        const oldest = this.peekCache.keys().next().value;
-        if (oldest !== undefined) this.peekCache.delete(oldest);
-      }
-      this.peekCache.set(hash, { db, dataVersion, epoch, provVer, entries });
-      return [...entries];
+      // By commit, as the old layout's index gave them: events of one time keep their order.
+      return [...held, ...this.legacyRows(db, hash)].sort(bySha).flatMap(row => this.parse(row.text, row.sha) ?? []);
     } catch (error) {
       this.registry.reportError(this.root, error);
       return [];
@@ -776,7 +740,6 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
       this.registry.reportError(this.root, error);
       return;
     }
-    this.registry.bumpProvider(this.root, this.provider);
     this.registry.notifyWrite(repoPath);
   }
 
@@ -851,7 +814,6 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
       return 0;
     }
     if (written > 0) {
-      this.registry.bumpProvider(this.root, this.provider);
       this.registry.notifyWrite(repoPath);
     }
     return written;
@@ -865,7 +827,6 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     try {
       const db = this.registry.database(this.root);
       db.transaction(() => this.evict(db, hash)).immediate();
-      this.registry.bumpProvider(this.root, this.provider);
     } catch (error) {
       this.registry.reportError(this.root, error);
     }
