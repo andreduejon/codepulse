@@ -1,4 +1,5 @@
 import { posixDirname, windowsRoot } from "../paths";
+import { arr, isRecord, nullable, nullStr, oneOf, opt, shape, str } from "../schema";
 import { isSnykDependencyGraph, normalizeSnykTargetFile } from "./dep-graph";
 import type { SnykFinding, SnykScanResult, SnykSeverity, SnykSeverityCounts } from "./types";
 
@@ -8,10 +9,7 @@ export interface SnykParseOptions {
 }
 
 const SEVERITIES = new Set<SnykSeverity>(["critical", "high", "medium", "low"]);
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
+const isObject = isRecord;
 
 function stringValue(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
@@ -361,116 +359,90 @@ export function parseSnykOutput(raw: string | unknown, options: SnykParseOptions
   };
 }
 
-export function isSnykScanResult(value: unknown): value is SnykScanResult {
-  if (!isObject(value) || typeof value.sha !== "string" || !/^[0-9a-f]{40,64}$/i.test(value.sha)) return false;
-  if (typeof value.scannedAt !== "string" || Number.isNaN(Date.parse(value.scannedAt))) return false;
-  if (value.includesDev !== true || !Array.isArray(value.dependencyProjects)) return false;
-  const validDependencyProjects = value.dependencyProjects.every(project => {
-    if (
-      !isObject(project) ||
-      typeof project.targetFile !== "string" ||
-      normalizeSnykTargetFile(project.targetFile) !== project.targetFile ||
-      !["bun", "maven", "npm", "pnpm", "yarn"].includes(project.packageManager as string) ||
-      !Array.isArray(project.graphs) ||
-      !project.graphs.every(isSnykDependencyGraph)
-    ) {
-      return false;
-    }
-    const directory = posixDirname(project.targetFile);
-    const graphManager = project.packageManager === "bun" ? "yarn" : project.packageManager;
-    if (
-      project.graphs.some(
-        graph =>
-          graph.packageManager !== graphManager || (directory !== "." && !graph.targetFile.startsWith(`${directory}/`)),
-      )
+const isIntAtLeast = (v: unknown, min: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= min;
+const isNormalizedTarget = (v: unknown): v is string => str(v) && normalizeSnykTargetFile(v) === v;
+
+function isValidDependencyProject(project: unknown): boolean {
+  if (
+    !isRecord(project) ||
+    !isNormalizedTarget(project.targetFile) ||
+    !["bun", "maven", "npm", "pnpm", "yarn"].includes(project.packageManager as string) ||
+    !Array.isArray(project.graphs) ||
+    !project.graphs.every(isSnykDependencyGraph)
+  )
+    return false;
+  const directory = posixDirname(project.targetFile);
+  const graphManager = project.packageManager === "bun" ? "yarn" : project.packageManager;
+  if (
+    project.graphs.some(
+      g => g.packageManager !== graphManager || (directory !== "." && !g.targetFile.startsWith(`${directory}/`)),
     )
-      return false;
-    if (project.status === "scanned") return project.graphs.length > 0 && project.reason === null;
-    if (typeof project.reason !== "string" || project.reason.trim().length === 0) return false;
-    return project.status === "failed" || (project.status === "skipped" && project.graphs.length === 0);
-  });
-  if (!validDependencyProjects) return false;
-  if (new Set(value.dependencyProjects.map(project => project.targetFile)).size !== value.dependencyProjects.length)
+  )
     return false;
-  if (!isObject(value.counts) || !Array.isArray(value.findings)) return false;
+  if (project.status === "scanned") return project.graphs.length > 0 && project.reason === null;
+  if (!str(project.reason) || project.reason.trim().length === 0) return false;
+  return project.status === "failed" || (project.status === "skipped" && project.graphs.length === 0);
+}
+
+const isValidFinding = shape<SnykFinding>({
+  id: str,
+  title: str,
+  severity: oneOf(...SEVERITIES),
+  dependency: str,
+  installedVersion: str,
+  fixedVersion: nullStr,
+  fixedIn: arr(str),
+  exploit: nullStr,
+  cvssScore: nullable(v => typeof v === "number" && Number.isFinite(v)),
+  dependencyType: opt(oneOf("direct", "transitive", "unknown")),
+  dependencyPath: opt(arr(str)),
+  upgradeDependency: opt(nullStr),
+  upgradeVersion: opt(nullStr),
+  cves: opt(arr(str)),
+  project: nullable(v => str(v) && !windowsRoot(v)),
+  targetFile: nullable(isNormalizedTarget),
+});
+
+export function isSnykScanResult(value: unknown): value is SnykScanResult {
+  if (!isRecord(value) || !str(value.sha) || !/^[0-9a-f]{40,64}$/i.test(value.sha)) return false;
+  if (!str(value.scannedAt) || Number.isNaN(Date.parse(value.scannedAt))) return false;
+  if (
+    value.includesDev !== true ||
+    !Array.isArray(value.dependencyProjects) ||
+    !value.dependencyProjects.every(isValidDependencyProject)
+  )
+    return false;
+  if (
+    new Set(value.dependencyProjects.map(p => (p as { targetFile: string }).targetFile)).size !==
+    value.dependencyProjects.length
+  )
+    return false;
+  if (!isRecord(value.counts) || !Array.isArray(value.findings)) return false;
   if (value.partial !== undefined && typeof value.partial !== "boolean") return false;
-  const failedProjects = value.failedProjects;
-  if (
-    failedProjects !== undefined &&
-    (typeof failedProjects !== "number" || !Number.isInteger(failedProjects) || failedProjects < 0)
-  ) {
-    return false;
-  }
-  if (
-    value.partial === true &&
-    (typeof failedProjects !== "number" || !Number.isInteger(failedProjects) || failedProjects < 1)
-  ) {
-    return false;
-  }
-  if (value.partial !== true && failedProjects !== undefined) return false;
-  const failedTargets = value.failedTargets;
+  const { failedProjects, failedTargets, failureReasons } = value;
+  if (failedProjects !== undefined && !isIntAtLeast(failedProjects, 0)) return false;
+  if (value.partial === true ? !isIntAtLeast(failedProjects, 1) : failedProjects !== undefined) return false;
   if (
     failedTargets !== undefined &&
     (value.partial !== true ||
       !Array.isArray(failedTargets) ||
       failedTargets.length === 0 ||
       failedTargets.length > (failedProjects as number) ||
-      !failedTargets.every(target => typeof target === "string" && normalizeSnykTargetFile(target) === target))
-  ) {
+      !failedTargets.every(isNormalizedTarget))
+  )
     return false;
-  }
-  const failureReasons = value.failureReasons;
   if (
     failureReasons !== undefined &&
     (!Array.isArray(failedTargets) ||
-      !isObject(failureReasons) ||
+      !isRecord(failureReasons) ||
       !Object.entries(failureReasons).every(
-        ([target, reason]) => failedTargets.includes(target) && typeof reason === "string" && reason.trim().length > 0,
+        ([target, reason]) => failedTargets.includes(target) && str(reason) && reason.trim().length > 0,
       ))
-  ) {
+  )
     return false;
-  }
-
-  for (const severity of SEVERITIES) {
-    const count = value.counts[severity];
-    if (!Number.isInteger(count) || (count as number) < 0) return false;
-  }
-
-  const validFindings = value.findings.every(finding => {
-    if (!isObject(finding)) return false;
-    return (
-      typeof finding.id === "string" &&
-      typeof finding.title === "string" &&
-      SEVERITIES.has(finding.severity as SnykSeverity) &&
-      typeof finding.dependency === "string" &&
-      typeof finding.installedVersion === "string" &&
-      (typeof finding.fixedVersion === "string" || finding.fixedVersion === null) &&
-      Array.isArray(finding.fixedIn) &&
-      finding.fixedIn.every(entry => typeof entry === "string") &&
-      (typeof finding.exploit === "string" || finding.exploit === null) &&
-      ((typeof finding.cvssScore === "number" && Number.isFinite(finding.cvssScore)) || finding.cvssScore === null) &&
-      (finding.dependencyType === undefined ||
-        finding.dependencyType === "direct" ||
-        finding.dependencyType === "transitive" ||
-        finding.dependencyType === "unknown") &&
-      (finding.dependencyPath === undefined ||
-        (Array.isArray(finding.dependencyPath) && finding.dependencyPath.every(entry => typeof entry === "string"))) &&
-      (finding.upgradeDependency === undefined ||
-        typeof finding.upgradeDependency === "string" ||
-        finding.upgradeDependency === null) &&
-      (finding.upgradeVersion === undefined ||
-        typeof finding.upgradeVersion === "string" ||
-        finding.upgradeVersion === null) &&
-      (finding.cves === undefined ||
-        (Array.isArray(finding.cves) && finding.cves.every(entry => typeof entry === "string"))) &&
-      ((typeof finding.project === "string" && !windowsRoot(finding.project)) || finding.project === null) &&
-      (finding.targetFile === null ||
-        (typeof finding.targetFile === "string" && normalizeSnykTargetFile(finding.targetFile) === finding.targetFile))
-    );
-  });
-  if (!validFindings) return false;
-
-  const actualCounts = countUniqueFindings(value.findings as SnykFinding[]);
+  if (![...SEVERITIES].every(s => isIntAtLeast((value.counts as Record<string, unknown>)[s], 0))) return false;
+  if (!value.findings.every(isValidFinding)) return false;
+  const actualCounts = countUniqueFindings(value.findings);
   const counts = value.counts as Record<string, unknown>;
-  return [...SEVERITIES].every(severity => counts[severity] === actualCounts[severity]);
+  return [...SEVERITIES].every(s => counts[s] === actualCounts[s]);
 }

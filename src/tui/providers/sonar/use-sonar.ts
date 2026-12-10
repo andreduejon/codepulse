@@ -1,27 +1,9 @@
 import type { Accessor } from "solid-js";
 import { SONAR_ID } from "../../../core/sonar/id";
-import { createSonarService, type SonarAdapters, type SonarService } from "../../../core/sonar/service";
-import {
-  DEFAULT_SONAR_CONFIG,
-  type SonarAnalysis,
-  type SonarCommitData,
-  type SonarProviderConfig,
-  type SonarQueuedScan,
-} from "../../../core/sonar/types";
+import { createSonarService, type SonarAdapters } from "../../../core/sonar/service";
+import { DEFAULT_SONAR_CONFIG, type SonarProviderConfig } from "../../../core/sonar/types";
 import type { AppActions, AppState } from "../../context/state";
 import { usePollingProvider } from "../shared/use-polling-provider";
-
-export interface UseSonarResult {
-  getCommitData: (sha: string) => SonarCommitData | null;
-  held: () => { analyses: SonarAnalysis[]; queued: SonarQueuedScan[] };
-  fetchCommitDataForSHA: (sha: string, force?: boolean) => Promise<void>;
-  fetchIssues: SonarService["fetchIssues"];
-  refresh: () => Promise<void>;
-  isAvailable: () => boolean;
-  invalidate: () => void;
-  server: () => string;
-  projectCount: () => number;
-}
 
 export function useSonar(opts: {
   state: AppState;
@@ -29,7 +11,7 @@ export function useSonar(opts: {
   config: Accessor<Partial<SonarProviderConfig>>;
   adapters: SonarAdapters;
   suspended?: Accessor<boolean>;
-}): UseSonarResult {
+}) {
   const { service, lifecycle, track } = usePollingProvider({
     id: SONAR_ID,
     displayName: "Sonar",
@@ -67,3 +49,5 @@ export function useSonar(opts: {
     projectCount: () => opts.config().projects?.length ?? 0,
   };
 }
+
+export type UseSonarResult = ReturnType<typeof useSonar>;

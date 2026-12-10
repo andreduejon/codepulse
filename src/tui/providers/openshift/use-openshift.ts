@@ -1,40 +1,11 @@
 import type { Accessor } from "solid-js";
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import type { OpenShiftCacheEntry } from "../../../core/openshift/merge";
 import type { OpenShiftAdapters } from "../../../core/openshift/service";
 import { createOpenShiftService, type OpenShiftLiveState } from "../../../core/openshift/service";
-import type {
-  OpenShiftCommitData,
-  OpenShiftEvent,
-  OpenShiftProviderConfig,
-  OpenShiftResource,
-} from "../../../core/openshift/types";
+import type { OpenShiftProviderConfig } from "../../../core/openshift/types";
 import { DEFAULT_OPENSHIFT_AUTO_REFRESH_SECONDS, DEFAULT_OPENSHIFT_CONFIG } from "../../../core/openshift/types";
-import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import type { AppActions, AppState } from "../../context/state";
 import { usePollingProvider } from "../shared/use-polling-provider";
-
-export interface UseOpenShiftResult {
-  getCommitData: (sha: string) => OpenShiftCommitData | null;
-  heldEntries: () => OpenShiftCacheEntry[];
-  refresh: () => Promise<void>;
-  fetchCommitDataForSHA: (sha: string, force?: boolean) => Promise<void>;
-  isLoading: (sha: string) => boolean;
-  liveAge: () => string;
-  isFrozen: () => boolean;
-  isAvailable: () => boolean;
-  invalidate: () => void;
-  loadBuildLog: (resource: OpenShiftResource, force?: boolean) => Promise<string>;
-  loadPodLog: (resource: OpenShiftResource, container?: string) => Promise<string>;
-  followLog: (resource: OpenShiftResource, signal: AbortSignal, onText: (text: string) => void) => Promise<void>;
-  loadResourceObject: (resource: OpenShiftResource, force?: boolean) => Promise<unknown>;
-  loadResourceEvents: (resource: OpenShiftResource) => Promise<OpenShiftEvent[]>;
-  warningIsCached: (warning: OpenShiftWarning) => boolean;
-  warningIsPresent: (sha: string, warning: OpenShiftWarning) => boolean;
-  warningsAboutResource: (resource: OpenShiftResource) => OpenShiftWarning[];
-  warningsDenied: () => readonly string[];
-  warningsFailed: () => readonly string[];
-}
 
 export function useOpenShift(opts: {
   state: AppState;
@@ -42,7 +13,8 @@ export function useOpenShift(opts: {
   config?: Partial<OpenShiftProviderConfig> | Accessor<Partial<OpenShiftProviderConfig>>;
   adapters: OpenShiftAdapters;
   suspended?: Accessor<boolean>;
-}): UseOpenShiftResult {
+  watchRetryDelayMs?: number;
+}) {
   const { state, actions } = opts;
   const [liveState, setLiveState] = createSignal<OpenShiftLiveState>("idle");
   const [watchEpoch, setWatchEpoch] = createSignal(0);
@@ -82,6 +54,7 @@ export function useOpenShift(opts: {
         token: opts.adapters.token,
         onLiveState: setLiveState,
         restartLive: () => setWatchEpoch(value => value + 1),
+        watchRetryDelayMs: opts.watchRetryDelayMs,
       }),
   });
 
@@ -109,7 +82,7 @@ export function useOpenShift(opts: {
     heldEntries: track(service.heldEntries),
     refresh: service.refresh,
     fetchCommitDataForSHA: service.fetchCommitDataForSHA,
-    isLoading: () => liveState() === "loading",
+    isLoading: (_sha: string) => liveState() === "loading",
     liveAge: () => (liveState() === "live" ? "live" : ""),
     isFrozen: service.isFrozen,
     isAvailable: service.isAvailable,
@@ -126,3 +99,5 @@ export function useOpenShift(opts: {
     warningsFailed: track(service.warningsFailed),
   };
 }
+
+export type UseOpenShiftResult = ReturnType<typeof useOpenShift>;

@@ -3,30 +3,9 @@ import { createEffect, createSignal } from "solid-js";
 import { isTrustedGitHubHost, parseGitHubRemote } from "../../../core/github/host";
 import type { GitHubAdapters } from "../../../core/github/service";
 import { createGitHubService } from "../../../core/github/service";
-import type {
-  GitHubCommitData,
-  GitHubJobFetchResult,
-  GitHubProviderConfig,
-  GitHubPullRequest,
-  GitHubWorkflowRun,
-} from "../../../core/github/types";
-import { DEFAULT_GITHUB_CONFIG } from "../../../core/github/types";
+import { DEFAULT_GITHUB_CONFIG, type GitHubProviderConfig } from "../../../core/github/types";
 import type { AppActions, AppState } from "../../context/state";
 import { usePollingProvider } from "../shared/use-polling-provider";
-
-export interface UseGitHubCIResult {
-  getCommitData: (sha: string) => GitHubCommitData | null;
-  heldEntries: () => GitHubCommitData[];
-  pullRequestsAt: (sha: string) => GitHubPullRequest[];
-  closedPullRequestsAt: (sha: string) => GitHubPullRequest[];
-  heldPullRequests: () => GitHubPullRequest[];
-  fetchJobsForRun: (run: GitHubWorkflowRun, signal?: AbortSignal) => Promise<GitHubJobFetchResult>;
-  fetchJobLogForJob: (jobId: number, run: { headSha: string; status: string }, signal?: AbortSignal) => Promise<string>;
-  fetchCommitDataForSHA: (sha: string, force?: boolean) => Promise<void>;
-  refresh: () => Promise<void>;
-  isAvailable: () => boolean;
-  invalidate: () => void;
-}
 
 export function useGitHubCI(opts: {
   state: AppState;
@@ -34,7 +13,7 @@ export function useGitHubCI(opts: {
   config?: Partial<GitHubProviderConfig> | Accessor<Partial<GitHubProviderConfig>>;
   adapters: GitHubAdapters;
   suspended?: Accessor<boolean>;
-}): UseGitHubCIResult {
+}) {
   const { state, actions } = opts;
   const staticCfg = typeof opts.config === "function" ? null : (opts.config ?? {});
   const configInput: Accessor<Partial<GitHubProviderConfig>> =
@@ -95,3 +74,5 @@ export function useGitHubCI(opts: {
     invalidate: lifecycle.resetCaches,
   };
 }
+
+export type UseGitHubCIResult = ReturnType<typeof useGitHubCI>;

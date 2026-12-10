@@ -139,6 +139,7 @@ export interface OpenShiftServicePorts {
   onDataChange: () => void;
   onLiveState: (state: OpenShiftLiveState) => void;
   restartLive: () => void;
+  watchRetryDelayMs?: number;
 }
 
 const sameFailures = (a: readonly OpenShiftFailure[], b: readonly OpenShiftFailure[]) =>
@@ -587,7 +588,8 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     const token = await ports.token.get(ports.config());
     if (!token || signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
     const gen = ++watchGen;
-    let delayMs = 1000;
+    const baseDelayMs = ports.watchRetryDelayMs ?? 1000;
+    let delayMs = baseDelayMs;
     const denied = new Set<string>();
     ports.onLiveState("loading");
     try {
@@ -686,7 +688,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
             setLiveStatus("warning", OPENSHIFT_BANNER.watchDenied);
             return;
           }
-          delayMs = 1000;
+          delayMs = baseDelayMs;
           await sleep(delayMs, signal);
         } catch (err) {
           if (signal.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
