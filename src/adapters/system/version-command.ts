@@ -26,6 +26,8 @@ export interface VersionCommandOptions {
   platform?: NodeJS.Platform;
   env?: Record<string, string | undefined>;
   which?: (name: string) => string | null;
+  /** How long it may run (tests): 10 s unless given. */
+  timeoutMs?: number;
 }
 
 /** A pipe read as it comes: what was read so far stays readable when the reading is given up. */
@@ -98,14 +100,22 @@ export async function runVersionCommand(
       stdout: "pipe",
       stderr: "pipe",
       stdin: "ignore",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
       windowsVerbatimArguments: verbatim,
       // Its own process group on POSIX, so what it started can be stopped with it.
       detached: platform !== "win32",
     });
     const stdout = collect(proc.stdout as ReadableStream<Uint8Array>);
     const stderr = collect(proc.stderr as ReadableStream<Uint8Array>);
-    const exitCode = await proc.exited;
+    // Out of time, the whole tree is stopped while the command still runs: stopping only the command would leave what
+    // it started running (a launcher's Java), and on Windows its tree can't be found once it has ended.
+    let timedOut = false;
+    const deadline = setTimeout(() => {
+      timedOut = true;
+      void killTree(proc.pid, platform);
+    }, options.timeoutMs ?? TIMEOUT_MS);
+    const exited = await proc.exited;
+    clearTimeout(deadline);
+    const exitCode = timedOut && exited === 0 ? 1 : exited;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ended = await Promise.race([
       Promise.all([stdout.done, stderr.done]).then(() => true),

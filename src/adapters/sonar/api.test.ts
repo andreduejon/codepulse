@@ -360,6 +360,48 @@ test("issues of several severities count once, at their worst, and don't crowd o
   expect(read.counts).toEqual({ high: 600, low: 600 });
 });
 
+test("a severity the limit cuts on its only page keeps Sonar's count", async () => {
+  const issue = (key: string, severity: string) => ({
+    key,
+    rule: "java:S1",
+    component: `${PROJECT}:src/A.java`,
+    line: 1,
+    message: key,
+    impacts: [{ softwareQuality: "RELIABILITY", severity }],
+    creationDate: "2026-12-01T10:00:00+0000",
+  });
+  const all = [
+    ...Array.from({ length: 150 }, (_, i) => issue(`h-${i}`, "HIGH")),
+    ...Array.from({ length: 400 }, (_, i) => issue(`b-${i}`, "BLOCKER")),
+  ];
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    const severity = url.searchParams.get("impactSeverities");
+    const ps = Number(url.searchParams.get("ps"));
+    const kept = severity ? all.filter(found => found.impacts[0]?.severity === severity) : all;
+    return new Response(
+      JSON.stringify({
+        paging: { pageIndex: 1, pageSize: ps, total: kept.length },
+        issues: kept.slice(0, ps),
+        facets: [
+          {
+            property: "impactSeverities",
+            values: [
+              { val: "BLOCKER", count: 400 },
+              { val: "HIGH", count: 150 },
+            ],
+          },
+        ],
+      }),
+      { headers: { "content-type": "application/json" } },
+    );
+  }) as typeof fetch;
+  const read = await fetchSonarIssues(SERVER, "t", PROJECT, "main");
+  expect(read.issues).toHaveLength(500);
+  // 100 of the 150 high ones fit: the tab says "of 150".
+  expect(read.counts).toEqual({ high: 150 });
+});
+
 test("a redirect on the server itself is followed with the token; an HTML answer, whatever its status, is a login page", async () => {
   const seen: { url: string; auth: string | null }[] = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {

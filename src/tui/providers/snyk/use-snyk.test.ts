@@ -282,7 +282,7 @@ describe("useSnyk", () => {
     expect(snyk.backgroundError()).toBeNull();
   });
 
-  test("suspension preserves results and badges, aborts scans, and drops queued work", async () => {
+  test("suspension preserves results and badges, aborts scans, and runs what it stopped again once it ends", async () => {
     const pending = deferred<SnykScanResult>();
     const calls: SnykScanOptions[] = [];
     const { state, snyk, setSuspended } = mountSnyk({
@@ -309,11 +309,11 @@ describe("useSnyk", () => {
 
     setSuspended(false);
     pending.resolve(result(SHA_B));
+    // The stopped scan's own answer is not taken: it is asked again, and the queued one after it.
     expect(await active).toBeNull();
-    expect(snyk.getCommitData(SHA_B)).toBeNull();
-    expect(calls).toHaveLength(2);
-    await snyk.scanCommit(SHA_C);
-    expect(snyk.getCommitData(SHA_C)).toEqual(result(SHA_C));
+    await waitFor(() => snyk.getCommitData(SHA_C));
+    expect(snyk.getCommitData(SHA_B)).toEqual(result(SHA_B));
+    expect(calls.slice(2).map(call => call.sha)).toEqual([SHA_B, SHA_C]);
   });
 
   test("suspension keeps the badges read, and a read that ends while suspended is read again after", async () => {
@@ -335,6 +335,34 @@ describe("useSnyk", () => {
     setSuspended(false);
     await waitFor(() => snyk.getSummary(SHA_B));
     expect(snyk.getSummary(SHA_A)).toEqual(summary(SHA_A));
+  });
+
+  test("a scan the cache screen stopped stops its spinner, and runs again once the screen closes", async () => {
+    const calls: SnykScanOptions[] = [];
+    const { snyk, state, setSuspended } = mountSnyk({
+      setup: actions => actions.setGraphRows(graphRows([SHA_A])),
+      scan: options => {
+        calls.push(options);
+        if (calls.length > 1) return Promise.resolve(result(options.sha));
+        // The first runs until it is stopped.
+        return new Promise((_, reject) =>
+          options.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
+        );
+      },
+    });
+    void snyk.scanCommit(SHA_A, true);
+    await waitFor(() => calls.length === 1);
+    expect(state.providerStatusFor("snyk").kind).toBe("loading");
+    setSuspended(true);
+    await settle();
+    expect(state.providerStatusFor("snyk").kind).toBe("idle");
+    expect(state.providers.get("snyk")?.activity?.()).toBeNull();
+    setSuspended(false);
+    await waitFor(() => snyk.getCommitData(SHA_A));
+    expect(calls.map(call => [call.sha, call.force])).toEqual([
+      [SHA_A, true],
+      [SHA_A, true],
+    ]);
   });
 
   test("ignores a summary read from before suspension even after resume", async () => {
@@ -605,6 +633,24 @@ describe("useSnyk", () => {
         next.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]);
       },
     });
+    await settle();
+    expect(calls.map(call => call.sha)).toEqual([SHA_A]);
+  });
+
+  test("a branch tip whose automatic scan failed isn't scanned again on the next branch change", async () => {
+    const calls: SnykScanOptions[] = [];
+    const main = { name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A };
+    const { actions } = mountSnyk({
+      scan: options => {
+        calls.push(options);
+        return Promise.reject(new Error("Snyk said no."));
+      },
+      config: { autoScanBranches: ["main"] },
+      setup: next => next.setBranches([main]),
+    });
+    await waitFor(() => calls.length === 1);
+    await settle();
+    actions.setBranches([main, { name: "feature", isCurrent: false, isRemote: false, lastCommitHash: SHA_B }]);
     await settle();
     expect(calls.map(call => call.sha)).toEqual([SHA_A]);
   });
