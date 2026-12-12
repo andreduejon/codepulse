@@ -807,6 +807,46 @@ test("the card keeps the repository switcher's height, and a confirmation is a m
   }
 });
 
+test("a confirmation leaves the card where it was, and a long path's confirmation fits a small screen", async () => {
+  const data = await fixture();
+  const now = Date.now();
+  const long = resolve(`/repo/${"a-very-long-folder-name/".repeat(6)}repository`);
+  await data.seed(long, "github-actions", now - 1000, 1);
+  for (let i = 0; i < 6; i++)
+    await data.seed(resolve(`/repo/many-${String(i).padStart(2, "0")}`), "github-actions", now - 2000 - i, i + 2);
+  try {
+    await withSetup(
+      await screen(data.root, ALPHA, async () => ({ snapshotCount: 0, artifactCount: 0 })),
+      async setup => {
+        setup.resize(90, 60);
+        await setup.flush();
+        const card = setup.byId<BoxRenderable>("cache-card");
+        const top = card.y;
+        await setup.key("g", true);
+        await setup.key("e");
+        await setup.flush();
+        expect(setup.frame()).toContain("enter confirm");
+        expect(card.y).toBe(top);
+        await setup.key("ESCAPE");
+        await setup.flush();
+        expect(card.y).toBe(top);
+
+        setup.resize(80, 20);
+        await setup.flush();
+        await setup.key("g", true);
+        await setup.key("e");
+        await setup.flush();
+        expect(setup.frame()).toContain("enter confirm");
+        const message = setup.byId<BoxRenderable>("cache-message");
+        expect(message.y).toBeGreaterThanOrEqual(0);
+        expect(message.y + message.height).toBeLessThanOrEqual(setup.byId<BoxRenderable>("cache-card").y);
+      },
+    );
+  } finally {
+    await data.dispose();
+  }
+});
+
 test("r asks before resetting one repository, and a reset keeps the list scrolled where it was", async () => {
   const data = await fixture();
   const now = Date.now();

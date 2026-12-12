@@ -119,12 +119,14 @@ export function AppContent(props: Readonly<AppContentProps>) {
     ...ports.system,
     openUrl: async url => {
       const opened = (await ports.system.openUrl(url)) !== false;
-      if (!opened && url)
+      if (!opened && url) {
+        const copied = await copyText(url);
         messages.setGitNotice({
           kind: "warning",
           title: "No browser opened",
-          message: copyText(url) ? `The address is copied. ${url}` : url,
+          message: copied ? `The address is copied. ${url}` : url,
         });
+      }
       return opened;
     },
   };

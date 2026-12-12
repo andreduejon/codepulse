@@ -20,7 +20,7 @@ import { scrolledCells } from "../../utils/terminal-text";
 import { useHoverTip } from "../hover-tip";
 import { type KeyHintItem, KeyHintList } from "../key-hint";
 import MoreMarker from "../more-marker";
-import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar, NOT_SAVED } from "./dialog-chrome";
+import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar, listDialogHeight, NOT_SAVED } from "./dialog-chrome";
 import { type MenuKeyAction, routeMenuKey } from "./menu-keymap";
 import { MenuRow, type MenuRowsView } from "./menu-rows";
 import { middleTruncate } from "./title-utils";
@@ -66,7 +66,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   const t = () => theme();
   const dimensions = useTerminalDimensions();
   const dialogWidth = 72;
-  const dialogHeight = () => Math.min(Math.floor(dimensions().height * 0.7), dimensions().height - 8);
+  const dialogHeight = () => listDialogHeight(dimensions());
 
   // ── Tab state ─────────────────────────────────────────────────────
   const { state: appState, actions: appActions } = useAppState();

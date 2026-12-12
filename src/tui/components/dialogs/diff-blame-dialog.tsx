@@ -32,6 +32,19 @@ import {
 import { handleLogScrollKey } from "./log-view";
 import { buildDiffTitleParts, TITLE_SEP } from "./title-utils";
 
+/** The view hints at their widest labels: the footer's lines are decided from them. */
+const WIDEST_VIEW_HINTS = [
+  { key: "b", desc: " blame" },
+  { key: "v", desc: " hunks" },
+  { key: "c", desc: " view" },
+  { key: "w", desc: " nowrap" },
+];
+/** The dialog's padding (1) and the footer's (4), on both sides. */
+const DIALOG_FOOTER_INSET = 10;
+/** The hints' width as the footer draws them, ` · ` between. */
+const hintsWidth = (hints: readonly KeyHintItem[]) =>
+  hints.reduce((sum, h) => sum + String(h.key).length + String(h.desc).length, 0) + Math.max(0, hints.length - 1) * 3;
+
 type DiffViewMode = "mixed" | "new" | "old";
 const VIEW_MODE_CYCLE: DiffViewMode[] = ["mixed", "new", "old"];
 /** Label shown in the title bar for the current mode (empty for default unified view). */
@@ -386,8 +399,8 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     return null;
   };
 
-  const footerHints = (): KeyHintItem[] => [
-    ...(hasMultipleFiles()
+  const fileHints = (): KeyHintItem[] =>
+    hasMultipleFiles()
       ? [
           {
             key: "\u2190",
@@ -402,12 +415,20 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
             onClick: props.target.fileIndex < props.target.fileList.length - 1 ? () => navigateFile(1) : undefined,
           },
         ]
-      : []),
+      : [];
+  const viewHints = (): KeyHintItem[] => [
     { key: "b", desc: showBlame() ? " hide" : " blame", onClick: toggleBlame },
     { key: "v", desc: fullFileMode() ? " hunks" : " file", onClick: toggleFullFile },
     { key: "c", desc: " view", onClick: cycleViewMode },
     { key: "w", desc: wrapEnabled() ? " nowrap" : " wrap", onClick: toggleWrap },
   ];
+  /**
+   * The file hints on a line of their own above the rest when both don't fit beside each other (80 columns), decided
+   * from the widest labels (blame, hunks, nowrap), so a toggle never moves the footer.
+   */
+  const footerTwoLines = () =>
+    hasMultipleFiles() &&
+    hintsWidth(fileHints()) + 3 + hintsWidth(WIDEST_VIEW_HINTS) > dialogWidth() - DIALOG_FOOTER_INSET;
 
   return (
     <DialogOverlay align="top" topOffset={2}>
@@ -527,7 +548,16 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
             </>
           }
         >
-          <KeyHintList hints={footerHints()} />
+          <Show when={footerTwoLines()} fallback={<KeyHintList hints={[...fileHints(), ...viewHints()]} />}>
+            <box flexDirection="column" alignItems="flex-end" flexShrink={0}>
+              <box flexDirection="row">
+                <KeyHintList hints={fileHints()} />
+              </box>
+              <box flexDirection="row">
+                <KeyHintList hints={viewHints()} />
+              </box>
+            </box>
+          </Show>
         </DialogFooter>
       </box>
     </DialogOverlay>

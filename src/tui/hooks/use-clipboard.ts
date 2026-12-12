@@ -26,28 +26,41 @@ import { useSystem } from "../context/ports";
 export function clipboardCopy(
   renderer: Pick<ReturnType<typeof useRenderer>, "capabilities" | "copyToClipboardOSC52">,
   system: Pick<SystemPort, "copyToClipboard">,
-): (text: string) => boolean {
-  return text =>
-    renderer.capabilities?.remote
-      ? renderer.copyToClipboardOSC52(text)
-      : system.copyToClipboard(text) || renderer.copyToClipboardOSC52(text);
+): (text: string) => boolean | Promise<boolean> {
+  return text => {
+    if (renderer.capabilities?.remote) return renderer.copyToClipboardOSC52(text);
+    const copied = system.copyToClipboard(text);
+    if (typeof copied === "boolean") return copied || renderer.copyToClipboardOSC52(text);
+    // The tool ran and failed (an xclip without a display): the terminal copies it instead.
+    return copied.then(ok => ok || renderer.copyToClipboardOSC52(text));
+  };
 }
 
 export function useClipboard<T extends string = string>(): {
   copiedId: Accessor<T | null>;
-  /** False when it could not copy (a test's stand-in may say nothing). */
+  /** False when it could not copy, once known (a test's stand-in may say nothing). */
   copyToClipboard: (text: string, id: T) => unknown;
 } {
   const [copiedId, setCopiedId] = createSignal<T | null>(null);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
   const copy = clipboardCopy(useRenderer(), useSystem());
-  const copyToClipboard = (text: string, id: T): boolean => {
-    if (!copy(text)) return false;
+  const copied = (id: T) => {
     setCopiedId(() => id);
     if (copiedTimer) clearTimeout(copiedTimer);
     copiedTimer = setTimeout(() => setCopiedId(null), 1500);
-    return true;
+  };
+  /** "Copied" shows once the text is in the clipboard: when the tool has ended well, or the terminal took it. */
+  const copyToClipboard = (text: string, id: T): boolean | Promise<boolean> => {
+    const result = copy(text);
+    if (typeof result === "boolean") {
+      if (result) copied(id);
+      return result;
+    }
+    return result.then(ok => {
+      if (ok) copied(id);
+      return ok;
+    });
   };
 
   onCleanup(() => {

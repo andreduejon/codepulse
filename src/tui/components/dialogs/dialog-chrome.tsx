@@ -12,6 +12,14 @@ export function getStandardDialogFrame(dimensions: Readonly<{ width: number; hei
 }
 
 /**
+ * The Menu's and Help's height: 70% of the screen, and at least 16 rows where the screen has them (its height less 4,
+ * as the standard frame), so a small terminal (80x20) still lists more than a few rows.
+ */
+export function listDialogHeight(dimensions: Readonly<{ height: number }>): number {
+  return Math.min(Math.max(Math.floor(dimensions.height * 0.7), 16), dimensions.height - 4);
+}
+
+/**
  * Full-screen semi-transparent overlay that centers or top-aligns children.
  * Shared by all dialog components.
  */

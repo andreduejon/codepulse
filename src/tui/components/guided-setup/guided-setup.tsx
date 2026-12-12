@@ -194,16 +194,22 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
   // Only scroll when step/cursor moves: newly rebuilt rows aren't laid out yet and would read as top=0.
   let scrolledTo = "";
+  const reveal = (row: SetupRow) =>
+    scheduleScrollIntoView(scrollSchedule, () => {
+      const el = rowRefs.get(row);
+      return !!stepList && !!el && scrollElementIntoView(stepList, el);
+    });
+  const revealSelected = () => {
+    const row = selected();
+    if (row) reveal(row);
+  };
   createEffect(() => {
     const row = selected();
     if (!row) return;
     const where = `${step()} ${cursor()}`;
     if (where === scrolledTo) return;
     scrolledTo = where;
-    scheduleScrollIntoView(scrollSchedule, () => {
-      const el = rowRefs.get(row);
-      return !!stepList && !!el && scrollElementIntoView(stepList, el);
-    });
+    reveal(row);
   });
   const moveStep = (by: number) => {
     const next = allSteps[allSteps.findIndex(info => info.id === step()) + by];
@@ -267,18 +273,28 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       // As the Menu's tabs: a field being edited has its own.
       own();
       moveStep(name === "left" || name === "h" ? -1 : 1);
-    } else if ((down || up) && step() === FIXED_STEPS.save.id) {
-      // The Summary's list scrolls when it is longer than the step.
+    } else if ((down || up) && (step() === FIXED_STEPS.save.id || selectable().length === 0)) {
+      // The Summary's list, or a step with nothing to select (Welcome with nothing to copy from), scrolls when it is
+      // longer than the step.
       own();
       stepList?.scrollBy({ x: 0, y: down ? 1 : -1 });
     } else if ((down || up) && selectable().length > 0) {
       own();
       const count = selectable().length;
-      setCursor(at => (Math.min(at, count - 1) + (down ? 1 : count - 1)) % count);
+      const at = Math.min(cursor(), count - 1);
+      // On the first or last row with more of the step out of view that way (Welcome's opening on a short screen),
+      // the list scrolls a line, as the Summary's, before the cursor wraps round.
+      if (stepList && !editing() && (up ? at === 0 && moreAbove() : at === count - 1 && moreBelow()))
+        stepList.scrollBy({ x: 0, y: down ? 1 : -1 });
+      else setCursor((at + (down ? 1 : count - 1)) % count);
     } else if (name === "return") {
       own();
       if (step() === FIXED_STEPS.save.id) save();
-      else activate(selected());
+      else {
+        // A row scrolled out of view by ↑/↓ above comes back into it as Enter acts on it.
+        revealSelected();
+        activate(selected());
+      }
     }
   });
 
@@ -367,8 +383,16 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     listBottom: () => (stepList ? stepList.screenY + stepHeight() + 3 : undefined),
     activate,
     select: row => {
+      // Leaving a field sets its value, and a provider's rows are made again from it: the clicked row is found by
+      // where it was, moved by the rows the value added or took away above it (an entry added to a list).
+      const before = selectable();
+      const at = before.indexOf(row);
+      const edited = Math.min(cursor(), before.length - 1);
       leaveField();
-      setCursor(selectable().indexOf(row));
+      const after = selectable();
+      const found = after.indexOf(row);
+      const moved = at > edited ? after.length - before.length : 0;
+      setCursor(found >= 0 ? found : Math.max(0, Math.min(at + moved, after.length - 1)));
     },
     submit,
     cancel: r => {
