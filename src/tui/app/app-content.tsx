@@ -191,7 +191,13 @@ export function AppContent(props: Readonly<AppContentProps>) {
       actions.setCommitDetail(null);
       actions.setUncommittedDetail(null);
       actions.setDetailCursorIndex(0);
+      // The details of the repository left: their focus would keep the graph's keys, and Enter would act on them.
+      actions.detailFor("graph").setDetailFocused(false);
+      actions.detailFor("dashboard").setDetailFocused(false);
+      detailNavRef.activateCurrentItem = () => false;
+      detailNavRef.itemCount = 0;
     },
+    onNewRepository: () => setupOpen.showFirstRun(),
     graphScroll: { top: () => graph.graphScroll.top(), scrollTo: top => graph.graphScroll.scrollTo(top) },
     closeDialog: () => dialogs.setDialog(null),
     isDisposed: () => disposed,
