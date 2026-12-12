@@ -321,9 +321,12 @@ export const extractCandidateShas = (raw: unknown) => [
   ...collectShasByKeys(raw, ["GIT_COMMIT", "commitId", "SHA1", "sha", "commit", "hash"], false),
 ];
 
-const matchingHeadShas = (raw: unknown, wanted: Set<string>) => [
-  ...new Set(extractHeadShas(raw).filter(sha => wanted.has(sha.toLowerCase()))),
-];
+/**
+ * The wanted commit a build built: its first checkout's. A build that checks out more (a second branch, a library in
+ * the same repository) still built one commit, so it shows under that one, not under each.
+ */
+const matchingHeadSha = (raw: unknown, wanted: Set<string>) =>
+  extractHeadShas(raw).find(sha => wanted.has(sha.toLowerCase()));
 
 /** Jenkins build results in the shared vocabulary, so builds and their stages (`mapWfapiStatus`) agree. */
 const BUILD_CONCLUSIONS: Record<string, string> = { aborted: "cancelled", not_built: "skipped" };
@@ -382,8 +385,9 @@ export async function fetchJenkinsRunsForBuilds(
   username: string | undefined,
   token: string,
   signal?: AbortSignal,
-): Promise<{ data: JenkinsRun[]; error: string | null; failure?: ProviderFailure }> {
+): Promise<{ data: JenkinsRun[]; gone: JenkinsRun[]; error: string | null; failure?: ProviderFailure }> {
   const out: JenkinsRun[] = [];
+  const gone: JenkinsRun[] = [];
   let firstError: string | null = null;
   let failure: ProviderFailure | undefined;
   await runLimited(
@@ -406,13 +410,17 @@ export async function fetchJenkinsRunsForBuilds(
         );
       } catch (err) {
         if (isAbortError(err, signal)) throw err;
+        if ((err as { status?: number }).status === 404) {
+          gone.push(run);
+          return;
+        }
         firstError ??= bannerOrFallback(err, JENKINS_BANNER.fetchFailed, "Jenkins");
         failure ??= failureOf(err);
       }
     },
     signal,
   );
-  return { data: out, error: firstError, failure };
+  return { data: out, gone, error: firstError, failure };
 }
 
 /**
@@ -507,7 +515,8 @@ export const fetchJenkinsDataForSHAs = (
               ? jenkinsApiUrl(onOrigin(ref.url, job.url), treeApiSuffix(BUILD_DETAIL_FIELDS))
               : jenkinsApiUrl(`${job.url}/${ref.number}`, treeApiSuffix(BUILD_DETAIL_FIELDS));
             const build = await fetchJson<JenkinsBuildApi>(buildUrl, username, token, opts.signal);
-            for (const sha of matchingHeadShas(build, wanted)) runs.push(mapRun(job, build, sha));
+            const sha = matchingHeadSha(build, wanted);
+            if (sha) runs.push(mapRun(job, build, sha));
           } catch (err) {
             onError(err);
           }
@@ -557,8 +566,10 @@ export const fetchJenkinsGraphDataForSHAs = (
       // one) may not have checked out its commit yet, so its job is listed again next time.
       const listed = settledNumber(api.lastBuild);
       if (listed !== null && !(api.builds ?? []).some(b => b.building)) lastBuilds.set(url, listed);
-      for (const build of api.builds ?? [])
-        for (const sha of matchingHeadShas(build, wanted)) runs.push(mapRun(job, build, sha));
+      for (const build of api.builds ?? []) {
+        const sha = matchingHeadSha(build, wanted);
+        if (sha) runs.push(mapRun(job, build, sha));
+      }
     },
   });
 };

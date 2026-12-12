@@ -193,5 +193,8 @@ export const DEFAULT_GITHUB_CONFIG: GitHubProviderConfig = {
   autoRefreshSeconds: DEFAULT_PROVIDER_AUTO_REFRESH_SECONDS,
 };
 
-/** One GraphQL listing of the runs of some commits. */
-export type GraphQLFetchResult = GitHubResult<GitHubWorkflowRun[]>;
+/**
+ * One GraphQL listing of the runs of some commits. With an error on a later page, `incomplete`: the commits whose runs
+ * were not all read (the others' are whole). Without it, an error leaves every commit incomplete.
+ */
+export type GraphQLFetchResult = GitHubResult<GitHubWorkflowRun[]> & { incomplete?: string[] };

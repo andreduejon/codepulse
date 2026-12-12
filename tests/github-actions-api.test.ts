@@ -769,6 +769,26 @@ describe("fetchCIDataForSHAs", () => {
     expect(names).toContain("Lint");
   });
 
+  it("a later page that fails leaves only the commits still paging incomplete", async () => {
+    const page1 = makeBatchResponse([
+      { sha: "aaa", suites: [{ wfRunId: 1 }] },
+      { sha: "bbb", suites: [{ wfRunId: 2 }] },
+    ]);
+    const second = page1.data.repository.c1 as { checkSuites: { pageInfo: object } };
+    second.checkSuites.pageInfo = { hasNextPage: true, endCursor: "CURSOR" };
+    let n = 0;
+    mockFetch(
+      mock(async () => {
+        n++;
+        return n === 1 ? new Response(JSON.stringify(page1), { status: 200 }) : new Response("", { status: 502 });
+      }),
+    );
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["aaa", "bbb"]);
+    expect(result.error).not.toBeNull();
+    expect(result.incomplete).toEqual(["bbb"]);
+    expect(result.data.map(run => run.headSha)).toContain("aaa");
+  });
+
   it("paginates check suites when hasNextPage is true", async () => {
     const page1 = {
       data: {
