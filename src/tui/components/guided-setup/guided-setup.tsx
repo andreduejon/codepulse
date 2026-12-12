@@ -9,7 +9,12 @@ import { moreLabel } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
-import { scheduleScrollIntoView, scrollElementIntoView, useScrollSchedule } from "../../utils/scroll";
+import {
+  scheduleScrollAfterLayout,
+  scheduleScrollIntoView,
+  scrollElementIntoView,
+  useScrollSchedule,
+} from "../../utils/scroll";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import { LOGO_WIDTH } from "../logo-art";
 import LogoBanner from "../logo-banner";
@@ -143,6 +148,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     box.verticalScrollBar.on("change", follow);
     // A list grown shorter takes the scroll back with it.
     box.content.on("resize", follow);
+    // A step made lower (a smaller screen) keeps the selected row in view, once the new height is laid out.
+    box.viewport.on("resize", () => revealSelected(true));
   };
   /**
    * The lines the step's list takes, counted from its rows as they draw (a header with a line above it, a note's
@@ -194,14 +201,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
 
   // Only scroll when step/cursor moves: newly rebuilt rows aren't laid out yet and would read as top=0.
   let scrolledTo = "";
-  const reveal = (row: SetupRow) =>
-    scheduleScrollIntoView(scrollSchedule, () => {
+  const reveal = (row: SetupRow, afterLayout = false) =>
+    (afterLayout ? scheduleScrollAfterLayout : scheduleScrollIntoView)(scrollSchedule, () => {
       const el = rowRefs.get(row);
       return !!stepList && !!el && scrollElementIntoView(stepList, el);
     });
-  const revealSelected = () => {
+  const revealSelected = (afterLayout = false) => {
     const row = selected();
-    if (row) reveal(row);
+    if (row) reveal(row, afterLayout);
   };
   createEffect(() => {
     const row = selected();

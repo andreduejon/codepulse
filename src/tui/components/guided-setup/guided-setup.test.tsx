@@ -6,13 +6,14 @@ import type { Requirement, ToolCheck } from "../../../core/requirements";
 import type { SettingsSection } from "../../../core/settings/provider-section";
 import { testRender } from "../../../testing/render";
 import { rgba, withSetup } from "../../../testing/ui-harness";
-import { eventually, settle, waitFor, waitForFrame } from "../../../testing/wait";
+import { eventually, pause, settle, waitFor, waitForFrame } from "../../../testing/wait";
 import { defaultPorts, PortsContext, resolvePorts } from "../../context/ports";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { buildJenkinsProviderItems, JENKINS_SETUP } from "../../providers/jenkins/menu-items";
 import type { ProviderSetup } from "../../providers/module";
 import type { RepositoryPreferences } from "../../settings/repository-preferences";
 import { cutValue } from "../../utils/cut-value";
+import { SCROLL_RETRY_MS } from "../../utils/scroll";
 import { HoverTipHost } from "../hover-tip";
 import GuidedSetup from "./guided-setup";
 import type { GuidedSetupProps, GuidedSetupValues, SetupProvider } from "./model";
@@ -705,6 +706,9 @@ test("a click on another row while a provider's field is edited takes what was t
 
 test("on a short screen ↑ on Welcome's only row scrolls up to its heading, ↓ back to the row, and Enter acts on it", async () => {
   await withSetup(await open({ sources: [makeSource("notes")] }, "welcome"), async d => {
+    // Drawn whole first, its row scrolled to at the full height (as a slow runner gets there), then made smaller.
+    await settle(d.setup);
+    await pause(SCROLL_RETRY_MS * 4);
     d.setup.resize(80, 20);
     await d.wait(frame => frame.includes("Copy from") && !frame.includes("codepulse shows the builds"));
     for (let i = 0; i < 8; i++) await d.arrow("up");
