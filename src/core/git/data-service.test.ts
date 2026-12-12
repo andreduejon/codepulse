@@ -51,15 +51,19 @@ function harness(pageSize = 3) {
   let branches: Branch[] = [{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: "" }];
   let remote = "git@example.com:o/r.git";
   let fetchFails = false;
+  let stashes: Commit[] = [];
   const git = {
+    // Copies, as Git gives new ones each time: a load marks its commits (a stash's badge).
     getCommits: mock(async (_repo: string, options: { maxCount?: number; skip?: number } = {}) =>
-      history.slice(options.skip ?? 0, (options.skip ?? 0) + (options.maxCount ?? history.length)),
+      history
+        .slice(options.skip ?? 0, (options.skip ?? 0) + (options.maxCount ?? history.length))
+        .map(c => ({ ...c, refs: [...c.refs] })),
     ),
     getBranches: async () => branches,
     getCurrentBranch: mock(async () => "main"),
     getRemoteUrl: async () => remote,
     getTagDetails: async () => new Map(),
-    getStashList: async () => [],
+    getStashList: async () => stashes,
     getWorkingTreeStatus: mock(async () => {
       if (status instanceof Error) throw status;
       return status;
@@ -139,14 +143,17 @@ function harness(pageSize = 3) {
     remote: (url: string) => {
       remote = url;
     },
-    failFetch: () => {
-      fetchFails = true;
+    failFetch: (fails = true) => {
+      fetchFails = fails;
     },
     status: (next: WorkingTreeStatus | null | Error) => {
       status = next;
     },
     branches: (next: Branch[]) => {
       branches = next;
+    },
+    stashes: (next: Commit[]) => {
+      stashes = next;
     },
   };
 }
@@ -182,6 +189,29 @@ test("a fetch that fails says why and leaves the graph as it was", async () => {
   expect(h.app.error).toBe("The remote could not be reached");
   expect(h.app.rows).toBe(rows);
   expect(h.app.fetching).toBe(false);
+});
+
+test("a fetch that works takes away the last fetch's error, also with nothing new", async () => {
+  const h = harness();
+  await h.service.loadData();
+  h.failFetch();
+  await h.service.handleFetch();
+  expect(h.app.error).toBe("The remote could not be reached");
+  h.failFetch(false);
+  await h.service.handleFetch();
+  expect(h.app.error).toBeNull();
+});
+
+test("a stash based on a commit further back gets its badge once the page with that commit loads", async () => {
+  const h = harness();
+  const stash = { ...commit(90, [4]), refs: [] };
+  h.stashes([stash]);
+  await h.service.loadData();
+  expect(h.app.stashes.size).toBe(0);
+  await h.service.loadMoreData();
+  expect([...h.app.stashes.keys()]).toEqual([commit(4).hash]);
+  const based = h.app.commits.find(c => c.hash === commit(4).hash);
+  expect(based?.refs.map(ref => ref.name)).toEqual(["stash (1)"]);
 });
 
 test("a load takes the checked-out branch from the branch list, so it asks Git once less", async () => {

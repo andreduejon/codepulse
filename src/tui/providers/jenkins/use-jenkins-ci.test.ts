@@ -195,7 +195,7 @@ test("the footer activity says fetching only while a Jenkins fetch runs", async 
 
 test("after a 401, entering the view again stays frozen; only Reload retries", async () => {
   const { jenkins, state, actions, graph } = await mountJenkins();
-  const running = spyOn(api, "fetchJenkinsRunsForBuilds").mockResolvedValue({ data: [], error: null });
+  const running = spyOn(api, "fetchJenkinsRunsForBuilds").mockResolvedValue({ data: [], gone: [], error: null });
   cleanup.push(() => running.mockRestore());
   graph.mockResolvedValue(result([run({ status: "running", conclusion: null })], JENKINS_BANNER.authFailed, "auth"));
   await jenkins.refresh();
@@ -298,7 +298,7 @@ test("loading shows every cached commit, also below the fetch depth, and asks Je
 
 test("on the dashboard, the refresh asks Jenkins about running builds again, as on the Jenkins tab", async () => {
   const { jenkins, actions, graph } = await mountJenkins();
-  const running = spyOn(api, "fetchJenkinsRunsForBuilds").mockResolvedValue({ data: [run()], error: null });
+  const running = spyOn(api, "fetchJenkinsRunsForBuilds").mockResolvedValue({ data: [run()], gone: [], error: null });
   cleanup.push(() => running.mockRestore());
   graph.mockResolvedValue(result([run({ status: "running", conclusion: null })]));
   await jenkins.refresh();
@@ -388,4 +388,71 @@ test("a Jenkins turned off asks Jenkins nothing, also for a forced load of one c
   });
   await jenkins.fetchCommitDataForSHA(SHA, true);
   expect(full).not.toHaveBeenCalled();
+});
+
+/** Shown again minutes on (two by default): the automatic refresh asks Jenkins about what runs. */
+async function refreshOnDashboard(
+  actions: { setActiveProviderView: (view: string) => void },
+  done: () => boolean,
+  offset = 120_000,
+) {
+  await withClockOffset(offset, async () => {
+    actions.setActiveProviderView("git");
+    actions.setActiveProviderView("dashboard");
+    await until(done);
+  });
+}
+
+test("a build deleted while it ran leaves its commit, and the next refresh doesn't ask for it again", async () => {
+  const { jenkins, actions, graph } = await mountJenkins();
+  const building = run({ status: "running", conclusion: null });
+  const running = spyOn(api, "fetchJenkinsRunsForBuilds").mockResolvedValue({
+    data: [],
+    gone: [building],
+    error: null,
+  });
+  cleanup.push(() => running.mockRestore());
+  graph.mockResolvedValue(result([building]));
+  await jenkins.refresh();
+  await settle();
+  expect(jenkins.getCommitData(SHA)?.runs[0]?.status).toBe("running");
+  // Jenkins lists it no more.
+  graph.mockResolvedValue(result([]));
+  await refreshOnDashboard(actions, () => running.mock.calls.length > 0);
+  await until(() => (jenkins.getCommitData(SHA)?.runs.length ?? 0) === 0);
+  const calls = graph.mock.calls.length;
+  await refreshOnDashboard(actions, () => graph.mock.calls.length > calls, 240_000);
+  expect(running).toHaveBeenCalledTimes(1);
+});
+
+test("a refused token wins over a running build's other error, and a running build's refusal asks nothing more", async () => {
+  const { jenkins, state, actions, graph } = await mountJenkins();
+  const running = spyOn(api, "fetchJenkinsRunsForBuilds").mockResolvedValue({
+    data: [],
+    gone: [],
+    error: JENKINS_BANNER.fetchFailed,
+  });
+  cleanup.push(() => running.mockRestore());
+  graph.mockResolvedValue(result([run({ status: "running", conclusion: null })]));
+  await jenkins.refresh();
+  await settle();
+  graph.mockResolvedValue(result([], JENKINS_BANNER.authFailed, "auth"));
+  const refused = () => {
+    const status = state.providerStatusFor("jenkins");
+    return status.kind === "error" && status.message === JENKINS_BANNER.authFailed;
+  };
+  await refreshOnDashboard(actions, refused);
+  expect(state.providerStatusFor("jenkins")).toEqual({ kind: "error", message: JENKINS_BANNER.authFailed });
+
+  // Reload lifts the freeze. Then the running build is refused: the jobs aren't asked.
+  graph.mockResolvedValue(result([run({ status: "running", conclusion: null })]));
+  await jenkins.refresh();
+  await until(() => state.providerStatusFor("jenkins").kind !== "error");
+  running.mockResolvedValue({ data: [], gone: [], error: JENKINS_BANNER.authFailed, failure: "auth" });
+  const calls = graph.mock.calls.length;
+  const asked = running.mock.calls.length;
+  await refreshOnDashboard(actions, () => running.mock.calls.length > asked, 240_000);
+  await until(() => state.providerStatusFor("jenkins").kind === "error");
+  expect(state.providerStatusFor("jenkins")).toEqual({ kind: "error", message: JENKINS_BANNER.authFailed });
+  expect(graph.mock.calls.length).toBe(calls);
 });

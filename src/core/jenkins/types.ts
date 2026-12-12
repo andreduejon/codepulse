@@ -16,6 +16,18 @@ export interface JenkinsJobConfig {
   branch?: string;
 }
 
+/** A job's URL as compared: without spaces or a slash at its end. */
+export const withoutSlash = (url: string) => url.trim().replace(/\/+$/, "");
+
+/** Whether a job is one of the configured ones, or a branch job of a configured project. */
+export function isConfiguredJob(jobUrl: string, configured: readonly Pick<JenkinsJobConfig, "url">[]): boolean {
+  const url = withoutSlash(jobUrl);
+  return configured.some(job => {
+    const root = withoutSlash(job.url);
+    return url === root || url.startsWith(`${root}/`);
+  });
+}
+
 export const JENKINS_MULTIBRANCH_JOB_LIMIT = 25;
 
 export interface JenkinsProviderConfig {

@@ -609,3 +609,13 @@ test("Showing names the current branch when all branches are off, and (all branc
     expect(showing()).toContain("(all branches)");
   });
 });
+
+test("on a small screen (80x20) the Menu still lists several rows and fits the screen", async () => {
+  await withSetup(await renderMenu(20), async m => {
+    const list = descendants(m.renderer.root).find((n): n is ScrollBoxRenderable => n instanceof ScrollBoxRenderable);
+    expect(list).toBeDefined();
+    expect(list?.viewport.height ?? 0).toBeGreaterThanOrEqual(7);
+    expect(m.point("Menu").y).toBeGreaterThanOrEqual(1);
+    expect(m.frame()).toContain("esc");
+  });
+});

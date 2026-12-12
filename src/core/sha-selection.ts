@@ -11,10 +11,11 @@ export function collectTopSHAs(rows: readonly { commit: { hash: string } }[], li
   return shas;
 }
 
+/** Commits with work still running, also where a failure outranks it on the badge: their running runs are polled. */
 export function collectRunningSHAs(badges: ReadonlyMap<string, GraphBadge>): string[] {
   const running: string[] = [];
   for (const [sha, badge] of badges) {
-    if (badge.badge === "running") running.push(sha);
+    if (badge.badge === "running" || badge.runningCount > 0) running.push(sha);
   }
   return running;
 }

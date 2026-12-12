@@ -366,6 +366,37 @@ describe("fetchJenkinsGraphDataForSHAs", () => {
     }
   });
 
+  test("a build with two checkouts of the repository shows under its first one's commit only", async () => {
+    const originalFetch = globalThis.fetch;
+    const first = "a".repeat(40);
+    const second = "b".repeat(40);
+    globalThis.fetch = (async () =>
+      Response.json({
+        builds: [
+          {
+            number: 12,
+            url: "https://jenkins.example.com/job/foo/12/",
+            result: "SUCCESS",
+            building: false,
+            timestamp: 1_700_000_000_000,
+            duration: 12_000,
+            actions: [{ lastBuiltRevision: { SHA1: first } }, { lastBuiltRevision: { SHA1: second } }],
+          },
+        ],
+      })) as unknown as typeof fetch;
+    try {
+      const result = await fetchJenkinsGraphDataForSHAs(
+        [{ url: "https://jenkins.example.com/job/foo/" }],
+        "user",
+        "token",
+        [second, first],
+      );
+      expect(result.data.map(run => run.headSha)).toEqual([first]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   test("skips jobs whose lastBuild number is unchanged", async () => {
     const originalFetch = globalThis.fetch;
     const calls: string[] = [];
@@ -1082,6 +1113,30 @@ describe("fetchJenkinsRunsForBuilds", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  test("a build Jenkins no longer has (deleted while it ran) is gone, not an error", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response("Not Found", { status: 404 })) as unknown as typeof fetch;
+    const run: JenkinsRun = {
+      id: "https://jenkins.example.com/job/foo#12",
+      name: "foo",
+      status: "running",
+      conclusion: null,
+      headSha: "a".repeat(40),
+      runNumber: 12,
+      startedAt: null,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      url: "https://jenkins.example.com/job/foo/12/",
+      jobLabel: "foo",
+      jobUrl: "https://jenkins.example.com/job/foo",
+    };
+    try {
+      const result = await fetchJenkinsRunsForBuilds([run], "user", "token");
+      expect(result).toMatchObject({ data: [], gone: [run], error: null });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 test("cached run requests stay on the job origin even when the stored run URL names another host", async () => {
@@ -1517,6 +1572,42 @@ test("a build's archived files, each with its URL on the build, its path's parts
       },
     ]);
     expect(calls).toEqual(["https://jenkins.example.com/job/shop/job/main/41/api/json?tree=artifacts[relativePath]"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("a stage waiting for someone's input is queued, not finished with a result Jenkins didn't give", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    Response.json({
+      stages: [
+        { id: "1", name: "Build", status: "SUCCESS" },
+        { id: "2", name: "Deploy to production", status: "PAUSED_PENDING_INPUT" },
+      ],
+    })) as unknown as typeof fetch;
+  try {
+    const { jobs } = await fetchJenkinsRunJobs(
+      {
+        id: "1",
+        name: "app",
+        status: "running",
+        conclusion: null,
+        headSha: "a".repeat(40),
+        runNumber: 413,
+        startedAt: null,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        url: "https://jenkins.example.com/job/app/413/",
+        jobLabel: "app",
+        jobUrl: "https://jenkins.example.com/job/app",
+      },
+      "user",
+      "token",
+    );
+    expect(jobs[0]?.steps.map(step => [step.name, step.status, step.conclusion])).toEqual([
+      ["Build", "completed", "success"],
+      ["Deploy to production", "queued", null],
+    ]);
   } finally {
     globalThis.fetch = originalFetch;
   }

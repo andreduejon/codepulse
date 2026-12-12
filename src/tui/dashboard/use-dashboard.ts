@@ -170,10 +170,14 @@ export function useDashboard(
     windowDays();
     void untrack(reload);
   });
-  // A new app starts with the cursor on its newest event.
+  // A new app starts with the cursor on its newest event, every provider shown and no filter: what was hidden or
+  // searched for in the last one would leave out events of this one without a word.
+  const appPath = createMemo(() => opts.app().path);
   createEffect(() => {
-    opts.app();
+    appPath();
     setSelectedKey(null);
+    setHidden(new Set<EventSource>());
+    setFilter("");
   });
   createEffect(() => {
     if (!opts.active()) return;

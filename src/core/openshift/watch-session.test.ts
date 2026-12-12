@@ -200,6 +200,28 @@ test("a list that failed whole keeps the last one, says why, and tries again", a
   await session;
 });
 
+test("while it waits to ask again after a failed list, nothing is fetching", async () => {
+  const h = harness([list({ successfulRequests: 0, error: "cluster unreachable" }), list()]);
+  const stop = new AbortController();
+  const session = h.sessions.run(stop.signal, () => true);
+  await waitFor(() => h.watches.length === 1);
+  expect(h.states.slice(0, 4)).toEqual(["loading", "loading", "idle", "loading"]);
+  stop.abort();
+  await session;
+});
+
+test("with nothing to watch (no version to watch from), the list is read again less often each time", async () => {
+  const h = harness([list({ resourceVersions: new Map() })]);
+  const stop = new AbortController();
+  const started = performance.now();
+  const session = h.sessions.run(stop.signal, () => true);
+  await waitFor(() => h.listCalls() >= 6);
+  // Waits of 5, 10, 20, 40 and 80 ms between the six: at 5 ms each it took 25.
+  expect(performance.now() - started).toBeGreaterThanOrEqual(150);
+  stop.abort();
+  await session;
+});
+
 test("a session no longer current stops", async () => {
   const h = harness([list()]);
   let current = true;

@@ -164,15 +164,25 @@ export function createRunJobsLoader<TRaw, TJobRaw>(options: RunJobsLoaderOptions
     },
     /**
      * Open runs that moved (another signature) or still run load their jobs again: one being read loads once more
-     * when its request settles. `signatures` keeps each run's last seen signature, a run seen first loading nothing.
+     * when its request settles. A closed one loads them when it opens. `signatures` keeps each run's last seen
+     * signature, a run seen first loading nothing.
      */
     runsMoved(runs: readonly ProviderTreeRun<TRaw>[], signatures: Map<string, string>): void {
       for (const run of runs) {
         const signature = runSignature(run);
         const previous = signatures.get(run.id);
         signatures.set(run.id, signature);
-        if (previous === undefined || !options.isOpen(run.id)) continue;
+        if (previous === undefined) continue;
         if (previous === signature && run.status === "completed") continue;
+        if (!options.isOpen(run.id)) {
+          // Closed: its jobs are read again when it opens, not shown (or copied) as they were before it moved.
+          if (store.loaded.get().has(run.id)) {
+            const loaded = new Set(store.loaded.get());
+            loaded.delete(run.id);
+            store.loaded.set(loaded);
+          }
+          continue;
+        }
         if (store.loading.get().has(run.id)) reloadAfterLoad.add(run.id);
         else if (store.loaded.get().has(run.id)) void load(run);
       }

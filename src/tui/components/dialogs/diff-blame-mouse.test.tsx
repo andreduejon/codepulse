@@ -304,6 +304,30 @@ test("a long hunk fills the dialog to its bottom, also when the dialog grows aft
     expect(d.frame()).toContain("row-001");
     d.resize(80, 80);
     await settle(d);
-    expect(d.frame()).toContain("row-058");
+    // To the row above the footer's two lines (the file hints above the rest at 80 columns).
+    expect(d.frame()).toContain("row-057");
+    expect(d.point("row-057").y).toBe(d.point("next file").y - 2);
+  });
+});
+
+test("at 80 columns the file hints go on a line above the rest, both ending where the title bar does", async () => {
+  await withSetup(await renderDiff(), async d => {
+    const edge = (text: string) => {
+      const line = d.rows().find(row => row.includes(text)) ?? "";
+      return line.indexOf(text) + text.length;
+    };
+    d.resize(120, 30);
+    await d.flush();
+    expect(d.point("next file").y).toBe(d.point("w nowrap").y);
+    d.resize(80, 30);
+    await d.flush();
+    expect(d.point("next file").y).toBe(d.point("w nowrap").y - 1);
+    expect(edge("next file")).toBe(edge("esc close"));
+    expect(edge("w nowrap")).toBe(edge("esc close"));
+    await d.key("w");
+    await d.key("b");
+    expect(d.point("next file").y).toBe(d.point("w wrap").y - 1);
+    expect(d.point("b hide").y).toBe(d.point("w wrap").y);
+    expect(edge("w wrap")).toBe(edge("esc close"));
   });
 });

@@ -217,7 +217,7 @@ test("in the compact dialog, o opens the row's own page when the row has one, th
 
 test("o with no browser on this machine copies the event's page, and the message box says so with the address", async () => {
   const opened = spyOn(openUrlModule, "openUrl").mockImplementation(async () => false);
-  const copied = spyOn(clipboardModule, "copyToClipboard").mockImplementation(() => true);
+  const copied = spyOn(clipboardModule, "copyToClipboard").mockImplementation(async () => true);
   const event: DashboardEvent = { ...outsideEvent, sha: "e".repeat(40), url: "https://example.invalid/runs/1" };
   await withSetup(
     await launchDashboard({ width: 200, shas: ["e".repeat(40)], events: [event], extraSpies: () => [opened, copied] }),

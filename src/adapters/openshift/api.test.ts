@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import { OPENSHIFT_BANNER } from "../../core/openshift/banner";
 import {
@@ -1127,6 +1127,45 @@ describe("fetchOpenShiftInventory modes", () => {
     const labelsOnly = list(false);
     expect(await labelsOnly()).toEqual({ names: ["ok"], fullLists: 1 });
     expect(await labelsOnly()).toEqual({ names: ["ok"], fullLists: 0 });
+  });
+
+  test("a namespace read by label alone is read in full again after a while: a build with only the annotation is found", async () => {
+    const OTHER = "b".repeat(40);
+    let withAnnotated = false;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (!url.includes("/builds")) return Response.json({ items: [] });
+      const labelled = { metadata: { name: "ok", labels: { "dev/commit-sha": SHA } }, status: { phase: "Complete" } };
+      const annotated = {
+        metadata: { name: "broken", annotations: { "dev/commit-sha": OTHER } },
+        status: { phase: "Failed" },
+      };
+      if (url.includes("labelSelector=")) return Response.json({ items: [labelled] });
+      return Response.json({ items: [labelled, ...(withAnnotated ? [annotated] : [])] });
+    }) as unknown as typeof fetch;
+    const names = async () =>
+      (
+        await fetchOpenShiftResources(
+          { serverUrl: "https://later.example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+          "token",
+          undefined,
+          "builds",
+          { commitShas: [SHA, OTHER] },
+        )
+      ).resources
+        .map(resource => resource.name)
+        .sort();
+    try {
+      expect(await names()).toEqual(["ok"]);
+      withAnnotated = true;
+      expect(await names()).toEqual(["ok"]);
+      setSystemTime(new Date(Date.now() + 10 * 60_000));
+      expect(await names()).toEqual(["broken", "ok"]);
+    } finally {
+      setSystemTime();
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("live with labeled Deployments lists only matching Pods", async () => {

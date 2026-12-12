@@ -66,6 +66,18 @@ export function scheduleScrollIntoView(holder: ScrollSchedule, apply: () => bool
   }, SCROLL_RETRY_MS);
 }
 
+/**
+ * Scroll once the layout under way is done (a resize: the rows' places are still the old ones while it is told), then
+ * as `scheduleScrollIntoView`. Cancels a pending retry, as that does.
+ */
+export function scheduleScrollAfterLayout(holder: ScrollSchedule, apply: () => boolean): void {
+  if (holder.scrollTimer) clearTimeout(holder.scrollTimer);
+  holder.scrollTimer = setTimeout(() => {
+    holder.scrollTimer = undefined;
+    scheduleScrollIntoView(holder, apply);
+  }, SCROLL_RETRY_MS);
+}
+
 export function scrollIndexedItemIntoView(
   scrollbox: ScrollBoxRenderable | undefined,
   itemRefs: readonly (Renderable | undefined)[],

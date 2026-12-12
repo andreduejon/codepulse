@@ -1,11 +1,11 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import type { Accessor, ComponentProps } from "solid-js";
 import type { DashboardEvent } from "../../../core/dashboard/events";
 import { tallDialogHeight } from "../../constants";
 import { useProviderSet } from "../../context/ports";
 import { MORE_WIDTH, useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { fitHints, type RankedHint } from "../../utils/fit-hints";
 import { DashboardDetail } from "../dashboard-detail";
 import { KeyHintList } from "../key-hint";

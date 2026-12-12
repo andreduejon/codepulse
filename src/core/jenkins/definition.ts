@@ -16,7 +16,7 @@ import { JENKINS_BANNER } from "./banner";
 import { jenkinsEvents } from "./events";
 import { JENKINS_ID } from "./id";
 import type { JenkinsAdapters } from "./service";
-import { DEFAULT_JENKINS_CONFIG, type JenkinsJobConfig } from "./types";
+import { DEFAULT_JENKINS_CONFIG, isConfiguredJob, type JenkinsJobConfig } from "./types";
 
 export interface JenkinsSettings extends SettingsSection {
   enabled: boolean;
@@ -41,8 +41,16 @@ export const jenkinsProvider: ProviderDefinition<JenkinsAdapters, JenkinsSetting
   detailLabel: "Builds",
   category: "ci",
   messages: JENKINS_BANNER,
-  storedEvents: async (adapters, app) =>
-    jenkinsEvents(app, await adapters.cache(DEFAULT_PROVIDER_CACHE_LIMIT).peekAll(app)),
+  // As the view shows them: a job no longer configured takes its builds along.
+  storedEvents: async (adapters, app, settings) => {
+    const entries = await adapters.cache(DEFAULT_PROVIDER_CACHE_LIMIT).peekAll(app);
+    const jobs = settings?.jobs;
+    if (!jobs) return jenkinsEvents(app, entries);
+    return jenkinsEvents(
+      app,
+      entries.map(entry => ({ ...entry, runs: entry.runs.filter(run => isConfiguredJob(run.jobUrl, jobs)) })),
+    );
+  },
   settings: {
     // The service's defaults (types.ts); graphBuildLimit is read only as fetchDepth's fallback, never written.
     defaults: { ...DEFAULT_JENKINS_CONFIG, username: undefined, graphBuildLimit: undefined },

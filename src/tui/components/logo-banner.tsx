@@ -1,7 +1,7 @@
-import { useTerminalDimensions } from "@opentui/solid";
 import { For, Show } from "solid-js";
 import { isBasicLayout } from "../constants";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { type ColorType, LOGO_HEIGHT, LOGO_ROWS } from "./logo-art";
 
 /** Shared codepulse logo banner — renders the dual-tone block-art logo centered. */

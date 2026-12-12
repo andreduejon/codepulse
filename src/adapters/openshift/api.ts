@@ -337,11 +337,13 @@ async function runRequests(ctx: NsCtx, requests: InventoryRequest[], acc: ListAc
 }
 
 /**
- * Namespaces (by server, namespace and annotation key) whose full Build list held a build with the commit only in its
- * annotation: a label query misses those, so the list is read in full each time. Another namespace is read in full
- * once, then by label while labelled builds come back.
+ * Namespaces (by server, namespace and annotation key) and whether their last full Build list held a build with the
+ * commit only in its annotation, and when it was read: a label query misses those, so such a namespace is read in full
+ * each time. Another is read in full once, then by label while labelled builds come back, and in full again every
+ * `FULL_BUILD_LIST_EVERY_MS`, so a build with only the annotation added since is found.
  */
-const annotatedBuildNamespaces = new Map<string, boolean>();
+const annotatedBuildNamespaces = new Map<string, { annotatedOnly: boolean; at: number }>();
+const FULL_BUILD_LIST_EVERY_MS = 10 * 60_000;
 const buildNamespaceKey = (ctx: NsCtx) => `${ctx.config.serverUrl}|${ctx.ns}|${ctx.key}`;
 
 /** Lists one kind of resource and keeps what `onItems` makes of it, also of a list cut short. */
@@ -375,7 +377,9 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
   const known = new Set(acc.resources.filter(r => r.kind === "Build" && r.namespace === ctx.ns).map(r => r.id));
   // A namespace may hold labelled builds beside builds with only the annotation (a failed one among them): it is
   // listed in full while none came back by label, on its first read, and each time its full list held such a build.
-  const listInFull = known.size === 0 || annotatedBuildNamespaces.get(buildNamespaceKey(ctx)) !== false;
+  const last = annotatedBuildNamespaces.get(buildNamespaceKey(ctx));
+  const listInFull =
+    known.size === 0 || !last || last.annotatedOnly || Math.abs(Date.now() - last.at) >= FULL_BUILD_LIST_EVERY_MS;
   // Every Build in the namespace, keeping those the label query didn't bring.
   if (!listInFull || acc.failures.some(f => f.namespace === ctx.ns && f.kind === "Build")) return;
   await fetchWithPartial(ctx, acc, "Build", buildPath(ctx.encoded, "Build"), null, (items, complete) => {
@@ -383,7 +387,8 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
       item => commitShaFromItem(item, ctx.key) !== undefined && labelValue(item, ctx.key) === undefined,
     );
     // A list cut short can't tell that no such build exists.
-    if (annotatedOnly || complete) annotatedBuildNamespaces.set(buildNamespaceKey(ctx), annotatedOnly);
+    if (annotatedOnly || complete)
+      annotatedBuildNamespaces.set(buildNamespaceKey(ctx), { annotatedOnly, at: Date.now() });
     return items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []).filter(b => !known.has(b.id));
   });
 }

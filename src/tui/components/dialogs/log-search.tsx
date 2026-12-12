@@ -94,7 +94,12 @@ export function useLogSearch(opts: {
           return;
         }
         const at = untrack(current);
-        if (at !== null && hits.includes(at)) return;
+        if (at !== null && hits.includes(at)) {
+          // Lines only added at the end (a followed log): the view stays where it is. Other text (another view, a
+          // refresh) moves the lines: the hit is shown again.
+          if (!appendedTo(before, now)) reveal(at);
+          return;
+        }
         // No current hit (or it stopped matching): take the first one as soon as one exists.
         if (hits.length > 0) reveal(hits[0]);
         else setCurrent(null);
@@ -140,7 +145,19 @@ export function useLogSearch(opts: {
     if (!term()) return "";
     return `${hits.indexOf(current() ?? -1) + 1}/${hits.length}`;
   };
-  return { query, setQuery, editing, setEditing, current, term, handleKey, position, step, clear };
+  /** Shows the current hit again: its line moved (the lines wrapped or unwrapped). */
+  const revealCurrent = () => {
+    const at = current();
+    if (at !== null) reveal(at);
+  };
+  return { query, setQuery, editing, setEditing, current, term, handleKey, position, step, clear, revealCurrent };
+}
+
+/** Whether `after` is `before` with lines added at its end, or the same. */
+function appendedTo(before: readonly string[], after: readonly string[]): boolean {
+  if (after.length < before.length) return false;
+  for (let index = 0; index < before.length; index++) if (before[index] !== after[index]) return false;
+  return true;
 }
 
 export type LogSearch = ReturnType<typeof useLogSearch>;

@@ -1,15 +1,15 @@
 import { MouseButton, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { SHIFT_JUMP } from "../../constants";
 import { themes as predefinedThemes, type Theme, themeNames, useTheme } from "../../context/theme";
 import { useQuit } from "../../hooks/use-quit";
 import { useScrollMore } from "../../hooks/use-scroll-more";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import MoreMarker from "../more-marker";
-import { DialogFooter, DialogOverlay, DialogTitleBar, getStandardDialogFrame } from "./dialog-chrome";
+import { DialogFooter, DialogOverlay, DialogTitleBar, getStandardDialogFrame, NOT_SAVED } from "./dialog-chrome";
 
 const colorLabels: Record<Exclude<keyof Theme, "name" | "graphColors">, string> = {
   background: "Background",
@@ -87,7 +87,13 @@ const SCROLL_PROPS = {
   verticalScrollbarOptions: { visible: false },
 } as const;
 
-export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSelect?: (name: string) => void }>) {
+export default function ThemeDialog(
+  props: Readonly<{
+    onClose: () => void;
+    /** Saves the theme chosen: false when the settings file couldn't take it (it holds for this session only). */
+    onSelect?: (name: string) => boolean | undefined;
+  }>,
+) {
   const quit = useQuit();
   const { theme, setTheme, themeName, themes, customThemes } = useTheme();
   const themeOptions = [
@@ -135,6 +141,7 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
 
   const originalTheme = themeName();
   const [savedTheme, setSavedTheme] = createSignal(originalTheme);
+  const [notSaved, setNotSaved] = createSignal(false);
   // Discard only previews; selections already saved remain active on close.
   onCleanup(() => setTheme(savedTheme()));
 
@@ -162,7 +169,7 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
 
   const moveCursor = (delta: number) => setCursor(c => Math.max(0, Math.min(themeOptions.length - 1, c + delta)));
   const selectTheme = () => {
-    props.onSelect?.(themeName());
+    setNotSaved(props.onSelect?.(themeName()) === false);
     setSavedTheme(themeName());
   };
 
@@ -350,7 +357,15 @@ export default function ThemeDialog(props: Readonly<{ onClose: () => void; onSel
         </Show>
 
         {/* Navigation footer */}
-        <DialogFooter left={<MoreMarker text={scrollMore.more()} />}>
+        <DialogFooter
+          left={
+            <Show when={notSaved()} fallback={<MoreMarker text={scrollMore.more()} />}>
+              <text wrapMode="none" fg={t().error}>
+                {NOT_SAVED}
+              </text>
+            </Show>
+          }
+        >
           <KeyHint key="enter" desc=" select" onClick={selectTheme} />
           <KeyHintSeparator />
           <KeyHint key="↑/↓" desc={showDetails() ? " scroll" : " navigate"} />

@@ -35,6 +35,8 @@ export interface MountAppOptions {
   displayConfig?: RepoDisplayConfig | ((path: string) => RepoDisplayConfig);
   knownRepos?: KnownRepoInfo[];
   writeResult?: boolean;
+  /** Repositories codepulse has no settings for: switching to one opens the guided setup. */
+  withoutSettings?: string[];
   commits?: Commit[];
   detail?: CommitDetail;
   events?: DashboardEvent[];
@@ -69,6 +71,12 @@ export async function mountApp(opts: MountAppOptions = {}) {
     spyOn(config, "getRepoDisplayConfig").mockImplementation(path =>
       typeof opts.displayConfig === "function" ? opts.displayConfig(path) : (opts.displayConfig ?? {}),
     ),
+    spyOn(config, "resolveConfigInfo").mockImplementation(path => ({
+      globalPath: "/made-up/config.json",
+      globalExists: true,
+      hasRepoOverrides: !(opts.withoutSettings ?? []).includes(resolve(path)),
+      warnings: [],
+    })),
     spyOn(config, "getKnownRepoInfos").mockReturnValue(opts.knownRepos ?? [{ path: repo }]),
     spyOn(detailLoader, "useDetailLoader").mockImplementation(() => {}),
     spyOn(CliRenderer.prototype, "setTerminalTitle").mockImplementation(() => {}),

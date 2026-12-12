@@ -199,7 +199,9 @@ export function createGitHubService(ports: GitHubServicePorts) {
     const failed = results.find(r => r.error);
     const firstError = failed?.error ?? null;
     const failedSHAs: string[] = [];
-    for (let i = 0; i < results.length; i++) if (results[i]?.error) failedSHAs.push(...(batches[i] ?? []));
+    // A batch that failed on a later page has the commits read whole before it: only the rest failed.
+    for (let i = 0; i < results.length; i++)
+      if (results[i]?.error) failedSHAs.push(...(results[i]?.incomplete ?? batches[i] ?? []));
     const failedShaSet = new Set(failedSHAs);
 
     // Merge all batch results (include successful batches even if others errored)

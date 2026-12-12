@@ -107,6 +107,8 @@ export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
           // Every request failed: keep the last live data visible, report, and retry with backoff.
           if (listed.successfulRequests === 0 && listed.error) {
             ports.setStatus("error", listed.error);
+            // Waiting to ask again is not fetching: the tab says the error, and Reload commit asks at once.
+            ports.onLiveState("idle");
             await sleep(delayMs, signal);
             delayMs = Math.min(delayMs * 2, 10_000);
             continue;
@@ -192,12 +194,14 @@ export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
             ports.setStatus("warning", OPENSHIFT_BANNER.watchDenied);
             return;
           }
-          delayMs = baseDelayMs;
+          // Nothing to watch (no kind gave a version to watch from): the list is read again, less often each time.
+          if (running.length > 0) delayMs = baseDelayMs;
           await sleep(delayMs, signal);
+          if (running.length === 0) delayMs = Math.min(delayMs * 2, 10_000);
         } catch (err) {
           if (signal.aborted || !isCurrent()) return;
           debugError("OpenShift", err);
-          ports.onLiveState("loading");
+          ports.onLiveState("idle");
           try {
             await sleep(delayMs, signal);
             delayMs = Math.min(delayMs * 2, 10_000);

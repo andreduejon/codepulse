@@ -4,6 +4,7 @@ import { DEFAULT_PROVIDER_CACHE_LIMIT } from "../../core/provider-settings";
 import { decodeBody, encodeBody, isForeignFrame } from "./frames";
 import {
   DEFAULT_PROVIDER_CACHE_ROOT,
+  isCacheBusy,
   type ProviderCacheRegistry,
   providerCacheRegistry,
   repositoryIdentity,
@@ -26,6 +27,10 @@ export { tidyProviderCache } from "./tidy";
 
 /** An entry read counts as used again at most this often: eviction order an hour coarse, and reads write nothing. */
 export const TOUCH_EVERY_MS = 60 * 60_000;
+/** How many times a write waits out a busy database's pause before it is given up. */
+const BUSY_ATTEMPTS = 3;
+/** A write's try that met another codepulse's lock. */
+const BUSY = Symbol("busy");
 
 export function assertExactSha(sha: string): string {
   if (!/^[0-9a-f]{40,64}$/i.test(sha)) throw new Error("Provider cache requires an exact commit SHA.");
@@ -361,20 +366,45 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     const body = encodeBody(JSON.stringify({ ...entry, sha }));
     const summary = this.summaryText(entry);
     const epoch = this.registry.writeEpoch(this.root);
-    if (!this.canWrite(epoch)) return;
+    if (!this.mayWrite(epoch)) return;
     const { hash, path } = await repositoryIdentity(repoPath);
-    if (!this.canWrite(epoch)) return;
-    try {
-      const db = this.registry.database(this.root);
-      db.transaction(() => {
-        this.store(db, { hash, path, sha, body, summary }, Date.now());
-        if (options?.evict !== false) this.evict(db, hash);
-      }).immediate();
-    } catch (error) {
-      this.registry.reportError(this.root, error);
-      return;
+    const wrote = await this.whenFree(epoch, () => {
+      try {
+        const db = this.registry.database(this.root);
+        db.transaction(() => {
+          this.store(db, { hash, path, sha, body, summary }, Date.now());
+          if (options?.evict !== false) this.evict(db, hash);
+        }).immediate();
+        return true;
+      } catch (error) {
+        this.registry.reportError(this.root, error);
+        return isCacheBusy(error) ? BUSY : false;
+      }
+    });
+    if (wrote) this.registry.notifyWrite(repoPath);
+  }
+
+  /** Whether a write started at `epoch` may still go ahead: a busy database's pause only delays it. */
+  private mayWrite(epoch: number): boolean {
+    return this.canWrite(epoch) || this.registry.writePause(this.root) > 0;
+  }
+
+  /**
+   * Runs `write` once the cache may write. Another codepulse holding the file pauses writes for a moment: the write
+   * waits it out and tries again (a few times at most), so a scan that cost minutes isn't lost to a moment's lock. A
+   * suspension or an eviction since drops it (null).
+   */
+  private async whenFree<R>(epoch: number, write: () => R | typeof BUSY): Promise<R | null> {
+    for (let attempt = 0; attempt <= BUSY_ATTEMPTS; attempt++) {
+      const pause = this.registry.writePause(this.root);
+      if (pause > 0) await new Promise(done => setTimeout(done, pause));
+      // Checked with nothing awaited before the write: another write may have met the lock meanwhile.
+      if (this.registry.writePause(this.root) > 0) continue;
+      if (!this.canWrite(epoch)) return null;
+      const result = write();
+      if (result !== BUSY) return result;
     }
-    this.registry.notifyWrite(repoPath);
+    return null;
   }
 
   /**
@@ -392,9 +422,23 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     options?: { touch?: boolean },
   ): Promise<number> {
     const epoch = this.registry.writeEpoch(this.root);
-    if (items.length === 0 || !this.canWrite(epoch) || !isCurrent()) return 0;
+    if (items.length === 0 || !this.mayWrite(epoch) || !isCurrent()) return 0;
     const { hash, path } = await repositoryIdentity(repoPath);
-    if (!this.canWrite(epoch) || !isCurrent()) return 0;
+    const written = await this.whenFree(epoch, () =>
+      isCurrent() ? this.mergeOnce(repoPath, hash, path, items, merge, options) : 0,
+    );
+    return written ?? 0;
+  }
+
+  /** `mergeMany`'s one try: how many entries it wrote, or BUSY (another codepulse held the file). */
+  private mergeOnce<I>(
+    repoPath: string,
+    hash: string,
+    path: string,
+    items: readonly { sha: string; incoming: readonly I[] }[],
+    merge: (sha: string, existing: T | null, incoming: I[]) => T,
+    options?: { touch?: boolean },
+  ): number | typeof BUSY {
     let written = 0;
     try {
       const db = this.registry.database(this.root);
@@ -445,7 +489,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     } catch (error) {
       if (error instanceof InvalidEntryError) throw new Error(error.message);
       this.registry.reportError(this.root, error);
-      return 0;
+      return isCacheBusy(error) ? BUSY : 0;
     }
     if (written > 0) this.registry.notifyWrite(repoPath);
     return written;

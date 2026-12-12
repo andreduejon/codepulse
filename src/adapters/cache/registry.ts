@@ -81,6 +81,11 @@ export class ProviderCacheRegistry {
     );
   }
 
+  /** How long writes stay paused after a busy database, in milliseconds: 0 when they aren't. */
+  writePause(root: string): number {
+    return Math.max(0, (this.writesBlockedUntil.get(root) ?? NEVER) - monotonicNow());
+  }
+
   /** Puts a cache error in Debug once; a busy database pauses writes for a second. */
   reportError(root: string, error: unknown): void {
     if (isCacheBusy(error)) this.writesBlockedUntil.set(root, monotonicNow() + 1_000);

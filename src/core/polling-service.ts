@@ -62,10 +62,6 @@ export function createAuthFreeze(token: TokenPort, config: () => TokenSettings) 
       error = message;
       token.refused(config());
     },
-    freeze(message: string | null = null): void {
-      frozen = true;
-      error = message;
-    },
     reset(): void {
       frozen = false;
       error = null;

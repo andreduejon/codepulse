@@ -6,7 +6,13 @@
 import type { GraphBadge } from "../provider-model";
 import { cachedBuildToResource, mergeById, type OpenShiftCacheEntry } from "./merge";
 import { isTerminalBuildStatus } from "./resources";
-import type { OpenShiftCommitData, OpenShiftListedInventory, OpenShiftNamespaceData, OpenShiftResource } from "./types";
+import type {
+  OpenShiftCommitData,
+  OpenShiftControllerReference,
+  OpenShiftListedInventory,
+  OpenShiftNamespaceData,
+  OpenShiftResource,
+} from "./types";
 import { mergeWarnings } from "./warnings";
 
 /** A graph badge with no resources, for a commit that only carries namespace markers. */
@@ -36,7 +42,9 @@ function emptyNamespace(namespace: string): OpenShiftNamespaceData {
 
 /**
  * A live list that failed for some namespace/kind keeps that slice of the previous list, so a failed request does not
- * look like the workloads went away. Successful slices replace their previous contents as usual.
+ * look like the workloads went away. Successful slices replace their previous contents as usual. What a failed slice's
+ * list read before it failed is as it is now: the previous copy of it goes, so a deployment that recovered doesn't show
+ * failed beside it.
  */
 export function keepFailedLiveSlices(
   previous: OpenShiftListedInventory | null | undefined,
@@ -44,13 +52,21 @@ export function keepFailedLiveSlices(
 ): OpenShiftListedInventory {
   if (!previous || next.failures.length === 0) return next;
   const failed = new Set(next.failures.map(failure => `${failure.namespace}:${failure.kind}`));
-  const keep = (item: { namespace: string; kind: string }) => failed.has(`${item.namespace}:${item.kind}`);
+  const listedResources = new Set(next.resources.map(resource => resource.id));
+  const listedControllers = new Set(next.controllers.map(controller => controllerKey(controller)));
+  const inFailed = (item: { namespace: string; kind: string }) => failed.has(`${item.namespace}:${item.kind}`);
   return {
     ...next,
-    resources: [...next.resources, ...previous.resources.filter(keep)],
-    controllers: [...next.controllers, ...previous.controllers.filter(keep)],
+    resources: [...next.resources, ...previous.resources.filter(r => inFailed(r) && !listedResources.has(r.id))],
+    controllers: [
+      ...next.controllers,
+      ...previous.controllers.filter(c => inFailed(c) && !listedControllers.has(controllerKey(c))),
+    ],
   };
 }
+
+const controllerKey = (controller: OpenShiftControllerReference) =>
+  `${controller.namespace}:${controller.kind}:${controller.uid}`;
 
 export function commitDataFromCacheEntry(entry: OpenShiftCacheEntry): OpenShiftCommitData {
   const namespaces = new Map<string, OpenShiftNamespaceData>();

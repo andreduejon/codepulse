@@ -1,5 +1,4 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createSignal, For, Show } from "solid-js";
 import packageJson from "../../../../package.json";
 import { SHIFT_JUMP } from "../../constants";
@@ -7,11 +6,12 @@ import { useProviderModules } from "../../context/provider-modules";
 import { useQuit } from "../../hooks/use-quit";
 import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { HELP_TABS, type HelpTab, helpRows } from "../../keybinds";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { KeyHintList, KeyHintSeparator } from "../key-hint";
 import MoreMarker from "../more-marker";
-import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar } from "./dialog-chrome";
+import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar, listDialogHeight } from "./dialog-chrome";
 
 export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
   const t = useT();
@@ -20,7 +20,7 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
   const quit = useQuit();
   const dimensions = useTerminalDimensions();
   const dialogWidth = 80;
-  const dialogHeight = () => Math.min(Math.floor(dimensions().height * 0.7), dimensions().height - 8);
+  const dialogHeight = () => listDialogHeight(dimensions());
   const [activeTab, setActiveTab] = createSignal<HelpTab>("general");
   let scrollboxRef: ScrollBoxRenderable | undefined;
   const scrollMore = useScrollMore();
