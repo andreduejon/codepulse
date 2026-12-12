@@ -17,6 +17,9 @@ build/sign/smoke/archive matrix.
 Manual `workflow_dispatch` runs validate and upload test binaries without
 creating or modifying a GitHub Release; publication requires a pushed version tag.
 
+After a minor release (`vX.Y.0`), a bug hunt over the whole app comes before the next features, and one to three
+patch releases fix what it finds: [bug-hunt.md](bug-hunt.md).
+
 ## Prepare
 
 1. Update `package.json` and `CHANGELOG.md` to the same version. Keep `bun.lock`
