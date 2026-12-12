@@ -193,8 +193,18 @@ export function createSnykService(ports: SnykServicePorts) {
     ports.onScanningChange();
   }
 
-  /** Suspension: the running scan stops, the queue empties; results stay. */
+  /** The scans a suspension stopped, asked again when it ends (`resumeWork`). */
+  let interrupted: { sha: string; force: boolean; repoPath: string }[] = [];
+
+  /** Suspension: the running scan stops, the queue empties; results stay. What was asked for runs once it ends. */
   function cancelWork(): void {
+    const stopped = [...(activeEntry?.epoch === epoch ? [activeEntry] : []), ...queue.filter(e => e.epoch === epoch)];
+    interrupted = [
+      ...interrupted,
+      ...stopped.map(entry => ({ sha: entry.sha, force: entry.force, repoPath: entry.repoPath })),
+    ];
+    // Nothing scans now: the footer's spinner stops.
+    if (app.status().kind === "loading") app.setStatus(providerIdle());
     epoch++;
     activeController?.abort();
     activeController = null;
@@ -207,9 +217,18 @@ export function createSnykService(ports: SnykServicePorts) {
     for (const sha of autoScanAttempted) if (!results.has(sha)) autoScanAttempted.delete(sha);
   }
 
+  /** The suspension ended: the scans it stopped are asked again, in their order, for the repository still open. */
+  function resumeWork(): void {
+    if (disposed || app.suspended()) return;
+    const again = interrupted;
+    interrupted = [];
+    for (const { sha, force, repoPath } of again) if (repoPath === app.repoPath()) void enqueueScan(sha, force);
+  }
+
   /** Another repository or other settings: everything starts over. */
   function resetForIdentityChange(): void {
     cancelWork();
+    interrupted = [];
     autoScanAttempted.clear();
     clearBackgroundError();
     results = new Map();
@@ -393,9 +412,9 @@ export function createSnykService(ports: SnykServicePorts) {
           mergeResult(cached, expectedEpoch);
           return;
         }
-        void enqueueScan(sha, false).then(result => {
-          if (!result && current(expectedEpoch, repoPath)) autoScanAttempted.delete(sha);
-        });
+        // A scan that failed isn't asked again on the next branch change: each would cost a test of the quota, and
+        // bring back the banner. Scan commit asks again, as do other settings, another repository and the cache screen.
+        void enqueueScan(sha, false);
       });
     }
   }
@@ -457,6 +476,7 @@ export function createSnykService(ports: SnykServicePorts) {
     },
     isAvailable,
     cancelWork,
+    resumeWork,
     resetForIdentityChange,
     clearBackgroundError,
     readGraphScans,
@@ -464,6 +484,7 @@ export function createSnykService(ports: SnykServicePorts) {
     /** The adapter's owner is gone: nothing runs on. */
     dispose: () => {
       disposed = true;
+      interrupted = [];
       epoch++;
       activeController?.abort();
       activeController = null;

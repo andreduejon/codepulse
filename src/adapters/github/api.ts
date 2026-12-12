@@ -245,10 +245,12 @@ export async function fetchCIDataForSHAs(
     return { repoData: json.data?.repository ?? {} };
   };
 
+  // The commits whose runs are still paging, once the first page is read.
+  let pending: { sha: string; cursor: string }[] | undefined;
   try {
     const first = await postGql(buildBatchQuery(shas), { owner: repo.owner, repo: repo.repo });
     if ("err" in first) return first.err;
-    let pending = collectRunsFromRepoData(first.repoData, shas.length, runs);
+    pending = collectRunsFromRepoData(first.repoData, shas.length, runs);
 
     for (let page = 1; page < MAX_CHECK_SUITE_PAGES && pending.length > 0; page++) {
       const variables: Record<string, string> = { owner: repo.owner, repo: repo.repo };
@@ -257,7 +259,8 @@ export async function fetchCIDataForSHAs(
         variables[`after${i}`] = p.cursor;
       });
       const next = await postGql(buildCheckSuitePageQuery(pending.length), variables);
-      if ("err" in next) return next.err;
+      // The commits read whole keep their runs: only those still paging are incomplete.
+      if ("err" in next) return { ...next.err, incomplete: pending.map(p => p.sha) };
       pending = collectRunsFromRepoData(next.repoData, pending.length, runs);
     }
 
@@ -270,7 +273,11 @@ export async function fetchCIDataForSHAs(
     return { data: runs, error: null };
   } catch (err) {
     if (signal?.aborted) throw err;
-    return { data: runs, error: bannerOrFallback(err, GITHUB_BANNER.fetchFailed, "GitHub") };
+    return {
+      data: runs,
+      error: bannerOrFallback(err, GITHUB_BANNER.fetchFailed, "GitHub"),
+      ...(pending ? { incomplete: pending.map(p => p.sha) } : {}),
+    };
   }
 }
 

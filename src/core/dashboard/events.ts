@@ -196,8 +196,11 @@ export function markFixed(events: readonly DashboardEvent[], now: number): reado
       if (event.status === "fail" || event.warning === true) open.push(event);
       else if (settles(event, now) && open.length > 0) {
         const by = event.label ?? event.sha.slice(0, 7);
-        for (const failure of open) fixed.set(failure.id, by);
-        open = [];
+        // In time order, an older commit's pass can come after a newer one's failure: it settles nothing there.
+        const newer = (failure: DashboardEvent) =>
+          event.depth !== undefined && failure.depth !== undefined && failure.depth < event.depth;
+        for (const failure of open) if (!newer(failure)) fixed.set(failure.id, by);
+        open = open.filter(newer);
       }
     }
   }

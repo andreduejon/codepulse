@@ -28,6 +28,8 @@ export function useRepoSession(opts: {
   setCacheScreenVisible: Setter<boolean>;
   /** What belongs to the repository being left: dialogs, the command bar, highlights, notices, the details. */
   clearTransient: () => void;
+  /** A repository with no settings yet is opened: it opens in the guided setup, as at startup. */
+  onNewRepository?: () => void;
   /** The graph's scroll position, read when leaving it and set when coming back. */
   graphScroll: { top: () => number; scrollTo: (top: number) => void };
   closeDialog: () => void;
@@ -89,6 +91,8 @@ export function useRepoSession(opts: {
     actions.clearProviderState();
     opts.clearTransient();
     setSelectorVisible(false);
+    // Before its path is set: the setup holds back the defaults the settings would write for it.
+    if (!settings.port.info(nextPath).hasRepoOverrides) opts.onNewRepository?.();
     // Its own Preferences, before its graph loads: they are per repository, like at startup.
     const nextConfig = settings.read(nextPath);
     const nextOptions = mergeOptions({ repoPath: nextPath }, nextConfig);

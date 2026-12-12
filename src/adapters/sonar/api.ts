@@ -357,15 +357,20 @@ export async function fetchSonarIssues(
       for (let number = 1; seen.size < SONAR_ISSUE_LIMIT; number++) {
         const answer = await page({ ps: ISSUE_PAGE, p: number, impactSeverities: severity });
         const list = answer.issues ?? [];
+        // The limit reached before the page's end: the severity is not read in full, also on its last page.
+        let cut = false;
         for (const issue of list) {
-          if (seen.size >= SONAR_ISSUE_LIMIT) break;
+          if (seen.size >= SONAR_ISSUE_LIMIT) {
+            cut = true;
+            break;
+          }
           if (!issue.key || seen.has(issue.key)) continue;
           seen.add(issue.key);
           raw.push(issue);
         }
         const of = answer.paging?.total ?? answer.total ?? 0;
         if (list.length < ISSUE_PAGE || number * ISSUE_PAGE >= Math.min(of, ISSUE_RESULTS_MAX)) {
-          complete = seen.size < SONAR_ISSUE_LIMIT || number * ISSUE_PAGE >= of;
+          complete = !cut && (list.length < ISSUE_PAGE || number * ISSUE_PAGE >= of);
           break;
         }
       }

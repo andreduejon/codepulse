@@ -112,6 +112,13 @@ export function createPullRequests(ports: PullRequestPorts) {
         pullsRead = true;
       }
       if (closedRead) closedPullRequests = closed.data;
+      // One list read and not the other: a pull request in the one read is no longer in the other's held copy (one
+      // merged since, or reopened), so it doesn't show in both.
+      if (openRead !== closedRead) {
+        const read = new Set((openRead ? pullRequests : closedPullRequests).map(pr => pr.number));
+        if (openRead) closedPullRequests = closedPullRequests.filter(pr => !read.has(pr.number));
+        else pullRequests = pullRequests.filter(pr => !read.has(pr.number));
+      }
       // Only both lists read whole make a starting point: else the next refresh reads them whole again.
       pullsWholeAt = openRead && closedRead ? startedAt : null;
       pullsNewest = openRead && closedRead ? newestUpdate([...open.data, ...closed.data]) : Number.NEGATIVE_INFINITY;

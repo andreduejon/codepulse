@@ -134,8 +134,10 @@ export function useSnyk(opts: {
     }
   });
 
+  // Suspended (the cache screen open), the scans stop. Then they run again.
   createEffect(() => {
     if (opts.suspended?.()) untrack(service.cancelWork);
+    else untrack(service.resumeWork);
   });
 
   // Opening the Snyk view shows the error there, so the background banner has done its job.

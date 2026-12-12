@@ -1,5 +1,4 @@
 import type { Renderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import {
   countUniqueFindings,
@@ -12,6 +11,7 @@ import { detailUsableWidth } from "../../components/detail-types";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { scrolledCells } from "../../utils/terminal-text";
 import { toggleInSet, useDetailTree } from "../shared/detail-tree";
 import { useOpenRowShortcut } from "../shared/open-row";

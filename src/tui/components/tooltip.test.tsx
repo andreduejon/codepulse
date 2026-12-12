@@ -9,6 +9,12 @@ import { cellWidth } from "../utils/terminal-text";
 import { uiName } from "../utils/ui-name";
 import { TextTooltip, Tooltip, type TooltipAnchor } from "./tooltip";
 
+/**
+ * A delay well past a slow runner's frame (macOS Intel took longer than 60 ms for one): a check that a tooltip is not
+ * open yet, made a frame after the mouse came, never runs into it.
+ */
+const DELAY = 400;
+
 /** A tooltip under the given settings (none: the app's are not there, as in a component's own test). */
 const render = async (settings?: { enabled?: boolean; delay?: number }) => {
   const [anchor, setAnchor] = createSignal<TooltipAnchor | null>(null);
@@ -52,13 +58,13 @@ test("without the settings (or a delay) a tooltip opens at once, under its ancho
 });
 
 test("with a delay it opens once the mouse has rested that long, and not when it left before", async () => {
-  const { setup, setAnchor } = await render({ delay: 60 });
+  const { setup, setAnchor } = await render({ delay: DELAY });
   try {
     setAnchor({ x: 3, y: 1, width: 4 });
     await setup.flush();
     expect(setup.captureCharFrame()).not.toContain("tip!");
     setAnchor(null); // Passing over: left before the delay.
-    await pause(80);
+    await pause(DELAY + 50);
     await setup.flush();
     expect(setup.captureCharFrame()).not.toContain("tip!");
     setAnchor({ x: 3, y: 1, width: 4 });
@@ -69,7 +75,7 @@ test("with a delay it opens once the mouse has rested that long, and not when it
 });
 
 test("back on an anchor just after one closed (the next badge in a row), it opens at once", async () => {
-  const { setup, setAnchor } = await render({ delay: 60 });
+  const { setup, setAnchor } = await render({ delay: DELAY });
   try {
     setAnchor({ x: 3, y: 1, width: 4 });
     await waitForFrame(setup, "tip!");
@@ -98,7 +104,7 @@ test("turned off, none opens and an open one closes; turned on again, it opens; 
     setAnchor(null);
     await pause(400); // Past the moment in which one reopens at once.
     setEnabled(true);
-    setDelay(60);
+    setDelay(DELAY);
     setAnchor({ x: 3, y: 1, width: 4 });
     await setup.flush();
     expect(setup.captureCharFrame()).not.toContain("tip!");

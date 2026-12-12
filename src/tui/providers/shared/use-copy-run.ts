@@ -44,7 +44,7 @@ export function useCopyRun(opts: { debugSource: () => DebugEventSource }) {
     try {
       const text = await json(ctrl.signal);
       // Neither the clipboard nor the terminal took the text: said so, whatever an earlier copy showed.
-      if (!ctrl.signal.aborted && copyToClipboard(text, clipboardId) === false) failed(runId);
+      if (!ctrl.signal.aborted && (await copyToClipboard(text, clipboardId)) === false) failed(runId);
     } catch (error) {
       // Stopped (the commit or the repository changed): nothing to say.
       if (!ctrl.signal.aborted && !isAbortError(error)) {

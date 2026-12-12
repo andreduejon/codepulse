@@ -1,3 +1,5 @@
+import { stripTimestamp } from "../ci/log-excerpt";
+
 const PIPELINE_OPEN = /^\[Pipeline\] \{/;
 const PIPELINE_CLOSE = /^\[Pipeline\] \}/;
 
@@ -12,20 +14,22 @@ const PIPELINE_BRANCH = /^\[Pipeline\] \{ \(Branch: /;
  * branches write to the console at the same time, so its block holds the other branches' lines too.
  */
 export function sliceStageLog(consoleLog: string, stageName: string): StageLog {
-  const lines = consoleLog.split("\n");
-  const start = lines.findIndex(line => line.trimEnd() === `[Pipeline] { (${stageName})`);
+  const lines = consoleLog.split(/\r?\n/);
+  // A log written with the Timestamper plugin starts each line with its time: the markers are read without it.
+  const bare = lines.map(stripTimestamp);
+  const start = bare.findIndex(line => line.trimEnd() === `[Pipeline] { (${stageName})`);
   if (start < 0) return { missing: "absent" };
   // The blocks open where the stage starts; closes are counted from the innermost, which is enough to know whether
   // a parallel branch is still open.
   const open: boolean[] = [];
-  for (const line of lines.slice(0, start)) {
+  for (const line of bare.slice(0, start)) {
     if (PIPELINE_OPEN.test(line)) open.push(PIPELINE_BRANCH.test(line));
     else if (PIPELINE_CLOSE.test(line)) open.pop();
   }
   if (open.includes(true)) return { missing: "parallel" };
   let depth = 0;
   for (let index = start; index < lines.length; index++) {
-    const line = lines[index] ?? "";
+    const line = bare[index] ?? "";
     if (PIPELINE_OPEN.test(line)) depth++;
     else if (PIPELINE_CLOSE.test(line)) depth--;
     if (depth === 0) return { log: lines.slice(start, index + 1).join("\n") };

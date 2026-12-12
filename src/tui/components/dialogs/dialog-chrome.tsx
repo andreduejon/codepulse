@@ -12,6 +12,14 @@ export function getStandardDialogFrame(dimensions: Readonly<{ width: number; hei
 }
 
 /**
+ * The Menu's and Help's height: 70% of the screen, and at least 16 rows where the screen has them (its height less 4,
+ * as the standard frame), so a small terminal (80x20) still lists more than a few rows.
+ */
+export function listDialogHeight(dimensions: Readonly<{ height: number }>): number {
+  return Math.min(Math.max(Math.floor(dimensions.height * 0.7), 16), dimensions.height - 4);
+}
+
+/**
  * Full-screen semi-transparent overlay that centers or top-aligns children.
  * Shared by all dialog components.
  */
@@ -167,6 +175,12 @@ export function DialogTabs<T extends string>(
  * The dialog's paddingY leaves one row below the hints, as it does above the title.
  * Wrap keybind hint pairs (key + description `<text>` elements) as children.
  */
+/**
+ * A change the settings file couldn't take (it holds for this session only): said at the footer's left, where the more
+ * marker goes, short enough to fit beside the key hints.
+ */
+export const NOT_SAVED = "Not saved";
+
 export function DialogFooter(props: Readonly<{ children: JSX.Element; left?: JSX.Element }>) {
   return (
     <>

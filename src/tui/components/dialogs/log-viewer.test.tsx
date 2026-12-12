@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Renderable } from "@opentui/core";
+import { createSignal } from "solid-js";
 import { testRender } from "../../../testing/render";
 import { settle } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
@@ -86,6 +87,47 @@ test("wrapped wide lines: G reaches the last line and a search shows its hit", a
     await setup.mockInput.typeText("000400");
     await settle(setup);
     expect(setup.captureCharFrame()).toContain("000400X");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("the search hit shows again once the lines wrap, and after another view of the log", async () => {
+  const log = (word: string) =>
+    Array.from({ length: 500 }, (_, i) => ({
+      text: i === 400 ? `${word} needle ${"x".repeat(150)}` : `${word} ${i} ${"y".repeat(150)}`,
+      lineNo: i + 1,
+    }));
+  const [lines, setLines] = createSignal(log("first"));
+  const [view, setView] = createSignal(0);
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <LogViewer
+          title={() => [{ text: "Views" }]}
+          lines={lines}
+          state={() => null}
+          searchPlaceholder={() => "Search…"}
+          scrollKey={view}
+          initialSearch="needle"
+          onClose={() => {}}
+        />
+      </ThemeContext.Provider>
+    ),
+    { width: 100, height: 30 },
+  );
+  try {
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("first needle");
+    // Wrapped, each line above it takes more rows: the hit is further down.
+    setup.mockInput.pressKey("w");
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("first needle");
+    // Another view starts at its top: its hit, on the same line number, shows.
+    setLines(log("second"));
+    setView(1);
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("second needle");
   } finally {
     await setup.dispose();
   }

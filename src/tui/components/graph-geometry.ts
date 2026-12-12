@@ -1,9 +1,10 @@
 /** How wide the graph and its columns are, for the header and the rows alike. */
-import { useTerminalDimensions } from "@opentui/solid";
+
 import { createMemo } from "solid-js";
 import { hasGraphColumns } from "../constants";
 import { useAppState } from "../context/state";
 import { budgetedColumnWidths, graphDimensions } from "../graph/column-budget";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { useGraphColumns } from "../providers/graph-columns-context";
 
 /**

@@ -26,10 +26,11 @@ export function normalizeGitHubHost(value: string): string | null {
  * `hostname` from a git remote URL.
  *
  * Supported formats (any hostname):
- *   https://<host>/owner/repo[.git][/]
+ *   https://[user@]<host>/owner/repo[.git][/]
  *   git@<host>:owner/repo[.git]
- *   ssh://[git@]<host>/owner/repo[.git][/]
+ *   ssh://[user@]<host>/owner/repo[.git][/]
  *
+ * The host comes back in lower case, as the settings and the API compare it.
  * Returns `null` for URLs that do not match the owner/repo path pattern,
  * or any malformed input.
  */
@@ -38,10 +39,10 @@ export function parseGitHubRemote(url: string): GitHubRepo | null {
 
   const trimmed = url.trim();
 
-  // HTTPS: https://<host>/owner/repo[.git][/]
-  const httpsMatch = trimmed.match(/^https?:\/\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i);
+  // HTTPS: https://[user@]<host>/owner/repo[.git][/]
+  const httpsMatch = trimmed.match(/^https?:\/\/(?:[^/@]+@)?([^/@]+)\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i);
   if (httpsMatch) {
-    const hostname = httpsMatch[1];
+    const hostname = httpsMatch[1]?.toLowerCase();
     const owner = httpsMatch[2];
     const repo = httpsMatch[3];
     if (hostname && owner && repo) return { hostname, owner, repo };
@@ -50,16 +51,16 @@ export function parseGitHubRemote(url: string): GitHubRepo | null {
   // SSH scp-style: git@<host>:owner/repo[.git]
   const sshScpMatch = trimmed.match(/^git@([^:]+):([^/]+)\/([^/]+?)(?:\.git)?$/i);
   if (sshScpMatch) {
-    const hostname = sshScpMatch[1];
+    const hostname = sshScpMatch[1]?.toLowerCase();
     const owner = sshScpMatch[2];
     const repo = sshScpMatch[3];
     if (hostname && owner && repo) return { hostname, owner, repo };
   }
 
   // SSH protocol: ssh://[git@]<host>/owner/repo[.git][/]
-  const sshProtoMatch = trimmed.match(/^ssh:\/\/(?:git@)?([^/]+)\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i);
+  const sshProtoMatch = trimmed.match(/^ssh:\/\/(?:[^/@]+@)?([^/@]+)\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i);
   if (sshProtoMatch) {
-    const hostname = sshProtoMatch[1];
+    const hostname = sshProtoMatch[1]?.toLowerCase();
     const owner = sshProtoMatch[2];
     const repo = sshProtoMatch[3];
     if (hostname && owner && repo) return { hostname, owner, repo };

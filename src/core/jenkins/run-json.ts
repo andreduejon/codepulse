@@ -115,7 +115,10 @@ export async function jenkinsBuildJson(
   // A build that failed with no failed stage (before its first) is read whole.
   const stages = failedStages.length > 0 ? failedStages : [undefined];
   const [logs, artifacts] = await Promise.all([
-    failed ? mapLimited(stages, STAGES_AT_ONCE, stage => failedStageLog(run, stage, reading, signal)) : [],
+    // A stage can fail in a build that passes (`catchError` with buildResult SUCCESS): its log is read too.
+    failed || failedStages.length > 0
+      ? mapLimited(stages, STAGES_AT_ONCE, stage => failedStageLog(run, stage, reading, signal))
+      : [],
     buildArtifacts(run, readers, signal),
   ]);
   const tests = pipeline?.tests;

@@ -44,6 +44,7 @@ import type {
   JenkinsProviderConfig,
   JenkinsRun,
 } from "./types";
+import { isConfiguredJob, withoutSlash } from "./types";
 
 /** Jenkins' API: the requests the service makes. */
 export interface JenkinsApiPort {
@@ -73,7 +74,13 @@ export interface JenkinsApiPort {
     username: string | undefined,
     token: string,
     signal?: AbortSignal,
-  ) => Promise<{ data: JenkinsRun[]; error: string | null; failure?: ProviderFailure }>;
+  ) => Promise<{
+    data: JenkinsRun[];
+    /** The builds Jenkins no longer has (deleted while they ran). */
+    gone: JenkinsRun[];
+    error: string | null;
+    failure?: ProviderFailure;
+  }>;
   fetchJenkinsRunJobs: (
     run: JenkinsRun,
     username: string | undefined,
@@ -127,7 +134,6 @@ export interface JenkinsServicePorts {
 }
 
 /** A job's URL as Jenkins lists it and as it is configured, compared without the trailing slash. */
-const withoutSlash = (url: string) => url.trim().replace(/\/+$/, "");
 
 /** Whether every job knows its test report: one, or none (`null`). */
 const reportsKnown = (jobs: readonly JenkinsJob[]) => jobs.every(job => job.tests !== undefined);
@@ -183,12 +189,9 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
    */
   function dropUnlistedRuns(listedJobUrls: readonly string[], configured: readonly JenkinsJobConfig[]): void {
     const listed = new Set(listedJobUrls.map(withoutSlash));
-    const roots = configured.map(job => withoutSlash(job.url));
     for (const [key, run] of runCache) {
-      const url = withoutSlash(run.jobUrl);
-      if (listed.has(url)) continue;
-      const configuredJob = roots.some(root => url === root || url.startsWith(`${root}/`));
-      if (!configuredJob || !isTerminalJenkinsRun(run)) runCache.delete(key);
+      if (listed.has(withoutSlash(run.jobUrl))) continue;
+      if (!isConfiguredJob(run.jobUrl, configured) || !isTerminalJenkinsRun(run)) runCache.delete(key);
     }
   }
 
@@ -367,32 +370,42 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     if (runningRuns.length > 0) {
       const config = ports.config();
       const token = await ports.token.get(config);
-      if (!token) {
-        // The command gave none: say why, not loading forever.
-        if (showStatus) app.setStatus(providerError(missingToken()));
-        return;
-      }
-      const { data, error, failure } = await ports.api.fetchJenkinsRunsForBuilds(
-        runningRuns,
-        config.username,
-        token,
-        signal,
-      );
       if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
-      for (const run of data) runCache.set(`${run.id}:${run.headSha}`, run);
-      rebuildCaches();
-      await persistTerminalRuns(repoPath, target, epoch);
-      if (!lifecycle().isCurrent(epoch, repoPath)) return;
-      runningError = error;
-      runningFailure = failure;
+      // The command gave none: the fetch below says why, on an automatic refresh too, not loading forever.
+      if (token) {
+        const { data, gone, error, failure } = await ports.api.fetchJenkinsRunsForBuilds(
+          runningRuns,
+          config.username,
+          token,
+          signal,
+        );
+        if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+        for (const run of data) runCache.set(`${run.id}:${run.headSha}`, run);
+        // A build deleted while it ran can't finish: asking for it again would fail on every refresh.
+        for (const run of gone) runCache.delete(`${run.id}:${run.headSha}`);
+        rebuildCaches();
+        await persistTerminalRuns(repoPath, target, epoch);
+        if (!lifecycle().isCurrent(epoch, repoPath)) return;
+        runningError = error;
+        runningFailure = failure;
+      }
+    }
+    // Refused credentials stop here: every job asked below would be refused too.
+    if (runningFailure === "auth") {
+      lifecycle().noteRefreshSettled();
+      auth.record(runningFailure, runningError);
+      lifecycle().noteFetchResult(false);
+      app.setStatus(providerError(runningError ?? missingToken()));
+      return;
     }
     // Builds that started since: each job's last build is probed, and only the jobs with a new one are listed.
     const window = collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
     const { firstError, failure, stale } = await fetchForSHAs(window, "shallow", signal);
     if (stale || !lifecycle().isCurrent(epoch, repoPath)) return;
     lifecycle().noteRefreshSettled();
-    const error = runningError ?? firstError ?? null;
-    auth.record(runningError ? runningFailure : failure, error);
+    // A refusal is what the banner says, also when a running build failed otherwise first.
+    const error = (failure === "auth" ? firstError : null) ?? runningError ?? firstError ?? null;
+    auth.record(failure === "auth" ? failure : runningFailure, error);
     lifecycle().noteFetchResult(!error);
     if (!error) app.noteSuccess();
     app.setStatus(error ? providerError(error) : settledStatus());

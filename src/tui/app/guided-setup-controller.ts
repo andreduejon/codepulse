@@ -33,6 +33,8 @@ export interface SetupOpen {
   open: Accessor<{ firstRun: boolean } | null>;
   /** Opened from the app: the Menu, `:setup`. */
   show: () => void;
+  /** Opened on a repository with no settings yet, as at startup: nothing is written before its Save. */
+  showFirstRun: () => void;
   close: () => void;
   /**
    * The first run writes nothing before its Save: Esc leaves the repository without settings. Read where the app's
@@ -47,6 +49,7 @@ export function createSetupOpen(firstRun: boolean): SetupOpen {
   return {
     open,
     show: () => setOpen({ firstRun: false }),
+    showFirstRun: () => setOpen({ firstRun: true }),
     close: () => setOpen(null),
     holdsBackfill: () => untrack(open)?.firstRun === true,
   };

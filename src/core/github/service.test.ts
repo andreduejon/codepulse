@@ -54,7 +54,7 @@ function harness(tokens = fixedTokens()) {
     { commit: { hash: SHA, refs: [] } } as unknown as GraphRow,
   ]);
   const cache: GitHubCachePort = { ...cacheBase, readLog: async () => null, writeLog: async () => {} };
-  let answer: { data: GitHubWorkflowRun[]; error: string | null; failure?: ProviderFailure } = {
+  let answer: { data: GitHubWorkflowRun[]; error: string | null; failure?: ProviderFailure; incomplete?: string[] } = {
     data: [run()],
     error: null,
   };
@@ -119,6 +119,14 @@ test("a first fetch asks GitHub about the graph's commits, shows their runs and 
   expect(h.app.badges.get(SHA)?.badge).toBe("pass");
   expect(h.app.status.kind).toBe("idle");
   expect(h.saved.get(SHA)?.runs.map(r => r.id)).toEqual([7]);
+});
+
+test("a batch that failed on a later page still shows the runs of the commits it read whole", async () => {
+  const h = harness();
+  h.answer({ data: [run()], error: GITHUB_BANNER.fetchFailed, incomplete: ["b".repeat(40)] });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.service.getCommitData(SHA)?.runs.map(r => r.id)).toEqual([7]);
+  expect(h.app.status).toEqual({ kind: "error", message: GITHUB_BANNER.fetchFailed });
 });
 
 test("a job log GitHub refuses the token for forgets a command's token, and Reload runs a failed command again", async () => {
@@ -215,6 +223,20 @@ test("each fetch also reads the pull requests merged or closed most recently: a 
   await settle();
   expect(h.service.pullRequestsAt(SHA)).toEqual([]);
   expect(h.service.closedPullRequestsAt(SHA).map(pr => pr.number)).toEqual([117, 118]);
+});
+
+test("one pull request list read and the other not: a pull request merged since shows once, as merged", async () => {
+  const h = harness();
+  h.api.fetchOpenPullRequests.mockResolvedValue({ data: [pull()], error: null });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  await settle();
+  const merged = pull({ state: "merged", closedAt: "2026-03-02T10:00:00Z", updatedAt: "2026-03-02T10:00:00Z" });
+  h.api.fetchOpenPullRequests.mockResolvedValue({ data: [], error: GITHUB_BANNER.fetchFailed });
+  h.api.fetchClosedPullRequests.mockResolvedValue({ data: [merged], error: null });
+  await h.lifecycle.fetchRefresh(undefined, true, true);
+  await settle();
+  expect(h.service.pullRequestsAt(SHA)).toEqual([]);
+  expect(h.service.heldPullRequests().map(pr => [pr.number, pr.state])).toEqual([[123, "merged"]]);
 });
 
 test("an older pull request list that answers after a newer one changes nothing", async () => {

@@ -1,5 +1,5 @@
 import { MouseButton, type ScrollBoxRenderable } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Show, untrack } from "solid-js";
 import { computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
 import type { Commit } from "../../core/git/types";
@@ -7,6 +7,7 @@ import { hasGraphColumns } from "../constants";
 import { useAppState } from "../context/state";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import type { RefOpens } from "../providers/module";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";

@@ -5,12 +5,17 @@ import { MouseButtons } from "@opentui/core/testing";
 import { createSignal, Show } from "solid-js";
 import packageJson from "../../../package.json";
 import * as configWrite from "../../adapters/settings/config-write";
+import type { GitPort } from "../../core/git/port";
 import type { KnownRepoInfo } from "../../core/settings/config";
 import { testRender } from "../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
 import { eventually } from "../../testing/wait";
+import { defaultPorts, PortsContext, resolvePorts } from "../context/ports";
 import { createThemeState, ThemeContext } from "../context/theme";
 import ProjectSelector from "./project-selector";
+
+/** Every made-up path is a repository's top folder: a path that is none is refused (project-selector-edges.test.tsx). */
+const repositoriesAnywhere = { ...defaultPorts().git, getRepoRoot: async (path: string) => path } as GitPort;
 
 async function mountSelector(knownRepos: KnownRepoInfo[], currentRepo = "/repo/mouse-current") {
   const theme = createThemeState();
@@ -20,17 +25,19 @@ async function mountSelector(knownRepos: KnownRepoInfo[], currentRepo = "/repo/m
   const setup = await testRender(
     () => (
       <ThemeContext.Provider value={theme}>
-        <Show when={open()}>
-          <ProjectSelector
-            knownRepos={knownRepos}
-            currentRepo={currentRepo}
-            onSelectRepo={path => selected.push(path)}
-            onCancel={() => {
-              cancelled++;
-              setOpen(false);
-            }}
-          />
-        </Show>
+        <PortsContext.Provider value={resolvePorts({ git: repositoriesAnywhere })}>
+          <Show when={open()}>
+            <ProjectSelector
+              knownRepos={knownRepos}
+              currentRepo={currentRepo}
+              onSelectRepo={path => selected.push(path)}
+              onCancel={() => {
+                cancelled++;
+                setOpen(false);
+              }}
+            />
+          </Show>
+        </PortsContext.Provider>
       </ThemeContext.Provider>
     ),
     { ...MOUSE_RENDER_OPTS, width: 110, height: 40 },

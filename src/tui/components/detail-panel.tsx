@@ -1,5 +1,4 @@
 import { MouseButton, type ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { batch, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { DiffTarget } from "../../core/git/types";
 import { isUncommittedHash } from "../../core/git/types";
@@ -9,6 +8,7 @@ import { useAppState } from "../context/state";
 import type { DetailMemory } from "../hooks/detail-memory";
 import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import type { ProviderDetails } from "../providers/detail-entries";
 import type { DetailNavRef } from "../types/detail-nav-ref";
 import type { TabNotice } from "../types/tab-notice";

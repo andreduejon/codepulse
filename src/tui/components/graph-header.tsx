@@ -1,10 +1,10 @@
 /** The graph's column headers, as wide as the rows below them (the geometry both ask). */
 import { MouseButton, type MouseEvent } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createSignal, Show } from "solid-js";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH, HASH_COL_WIDTH, hasGraphColumns } from "../constants";
 import { useAppState } from "../context/state";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { useGraphGeometry } from "./graph-geometry";
 
 /**

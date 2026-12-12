@@ -272,6 +272,15 @@ describe("open problems: a failure a later run of the same thing on its branch p
     ).toEqual(["#813", "#813", undefined, undefined]);
   });
 
+  test("an older commit's pass after the tip's failure fixes nothing, also when a run of the group has no place", () => {
+    // #40 reruns the tip's parent and passes after the tip's #41 failed. #39 ran on a commit off the branch's line
+    // (amended), so the group is in time order.
+    const offLine = { ...ci(1, 39, 5, "cancelled"), depth: undefined };
+    const tip = { ...ci(2, 41, 10, "failure"), depth: 0 };
+    const parent = { ...ci(3, 40, 13, "success"), depth: 1 };
+    expect(fixedBy([offLine, tip, parent])).toEqual([undefined, undefined, undefined]);
+  });
+
   test("another workflow, another branch, or a pass before it fixes nothing", () => {
     expect(fixedBy([ci(1, 812, 10, "failure"), ci(2, 9, 20, "success", { name: "Deploy" })])).toEqual([
       undefined,

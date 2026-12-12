@@ -9,8 +9,11 @@ export interface SystemPort {
   openUrl: (url: string | undefined) => Promise<boolean>;
   /** Providers' tokens, from a variable or a command: the Menu says whether each is set up. */
   tokens: TokenPort;
-  /** Copies text to the clipboard; false when the platform has no tool for it. */
-  copyToClipboard: (text: string) => boolean;
+  /**
+   * Copies text to the clipboard: whether it did, once known (a tool that runs answers when it ends). False when the
+   * platform has no tool for it.
+   */
+  copyToClipboard: (text: string) => boolean | Promise<boolean>;
   /** The user's home folder, for `~` in paths typed or shown. */
   homeDirectory: () => string;
   /** A typed path made absolute, against the folder codepulse started in. */
