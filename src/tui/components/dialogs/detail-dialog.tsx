@@ -5,12 +5,12 @@
  * the user has focused the detail panel (e.g. via Enter or →).
  */
 
-import { useTerminalDimensions } from "@opentui/solid";
 import { Show } from "solid-js";
 import { tallDialogHeight } from "../../constants";
 import { useAppState } from "../../context/state";
 import { MORE_WIDTH, useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { fitHints, type RankedHint } from "../../utils/fit-hints";
 import DetailPanel, { type DetailPanelProps } from "../detail-panel";
 import { KeyHintList } from "../key-hint";

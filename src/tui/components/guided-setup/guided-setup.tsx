@@ -1,5 +1,4 @@
 import type { BoxRenderable, Renderable, ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import packageJson from "../../../../package.json";
 import type { Suggestion } from "../../../core/settings/suggestions";
@@ -8,6 +7,7 @@ import { useClipboard } from "../../hooks/use-clipboard";
 import { useQuit } from "../../hooks/use-quit";
 import { moreLabel } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { scheduleScrollIntoView, scrollElementIntoView, useScrollSchedule } from "../../utils/scroll";
 import { KeyHint, KeyHintSeparator } from "../key-hint";

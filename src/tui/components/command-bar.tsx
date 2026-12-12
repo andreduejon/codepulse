@@ -1,5 +1,4 @@
 import type { BoxRenderable, Renderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { DASHBOARD_MODES } from "../../core/dashboard-settings";
 import { isUncommittedHash } from "../../core/git/types";
@@ -9,6 +8,7 @@ import { useProviderModules } from "../context/provider-modules";
 import { useAppState } from "../context/state";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { providerColors } from "../providers/colors";
 import type { CommandBarMode } from "../types/ui-state";
 import { commandBarPlaceholder, commitCountText, filterBadgeLabel, realCommitCount } from "../utils/command-bar-utils";

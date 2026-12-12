@@ -8,12 +8,12 @@
  */
 
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onMount, Show, untrack } from "solid-js";
 import type { StatusCategory } from "../../../core/status";
 import { useQuit } from "../../hooks/use-quit";
 import { useScrollWindow } from "../../hooks/use-scroll-window";
 import { useT } from "../../hooks/use-t";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { fitHints, type RankedHint } from "../../utils/fit-hints";
 import { statusColor } from "../../utils/status-color";

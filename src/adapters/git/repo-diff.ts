@@ -23,6 +23,12 @@ async function readWorktreeFile(repoPath: string, filePath: string): Promise<Fil
 /** A file's exact path for a diff: Git reads `--` arguments as patterns (`:(top)x`, `*`) without this. */
 const literal = (path: string) => `:(literal)${path}`;
 
+/** The plain patch, whatever the user's Git config says: an external diff tool (difftastic) or colours would leave no hunks to read. */
+const PLAIN = ["--no-ext-diff", "--no-color"];
+
+/** A file with a merge conflict: Git gives a combined diff (`diff --cc`) or, for the index, only says it's unmerged. */
+const UNMERGED = /^(diff --cc |\* Unmerged path )/m;
+
 /** Git's word for a path a commit hasn't, as `show` and `blame` say it. */
 const MISSING_PATH = /exists on disk, but not in|does not exist|no such path/i;
 
@@ -53,19 +59,19 @@ export async function getFileDiff(
   switch (source) {
     case "commit":
       // First parent, like the commit's file list (merges included); root commits fall back below.
-      args = ["diff-tree", "-p", "--no-commit-id", `${commitHash}^1`, commitHash, "--", literal(filePath)];
+      args = ["diff-tree", ...PLAIN, "-p", "--no-commit-id", `${commitHash}^1`, commitHash, "--", literal(filePath)];
       break;
     case "stash":
-      args = ["diff", "-p", `${commitHash}^1`, commitHash, "--", literal(filePath)];
+      args = ["diff", ...PLAIN, "-p", `${commitHash}^1`, commitHash, "--", literal(filePath)];
       break;
     case "staged":
-      args = ["diff", "--cached", "-p", "--", literal(filePath)];
+      args = ["diff", ...PLAIN, "--cached", "-p", "--", literal(filePath)];
       break;
     case "unstaged":
-      args = ["diff", "-p", "--", literal(filePath)];
+      args = ["diff", ...PLAIN, "-p", "--", literal(filePath)];
       break;
     case "range":
-      args = ["diff", "-p", base ?? `${commitHash}^1`, commitHash, "--", literal(filePath)];
+      args = ["diff", ...PLAIN, "-p", base ?? `${commitHash}^1`, commitHash, "--", literal(filePath)];
       break;
   }
 
@@ -75,7 +81,7 @@ export async function getFileDiff(
   if (result.exitCode !== 0 && source === "commit" && /bad revision|unknown revision/.test(result.stderr)) {
     result = await runGit(
       repoPath,
-      ["diff-tree", "-p", "--no-commit-id", "--root", commitHash, "--", literal(filePath)],
+      ["diff-tree", ...PLAIN, "-p", "--no-commit-id", "--root", commitHash, "--", literal(filePath)],
       signal,
       MAX_FILE_BYTES,
     );
@@ -85,12 +91,17 @@ export async function getFileDiff(
   if (source === "stash" && result.exitCode === 0 && !result.stdout.trim()) {
     const untracked = await runGit(
       repoPath,
-      ["diff", "-p", `${commitHash}^1`, `${commitHash}^3`, "--", literal(filePath)],
+      ["diff", ...PLAIN, "-p", `${commitHash}^1`, `${commitHash}^3`, "--", literal(filePath)],
       signal,
       MAX_FILE_BYTES,
     );
     // No third parent (a stash without -u): the empty diff stands. Any other failure is said below.
     if (!NO_REVISION.test(untracked.stderr)) result = untracked;
+  }
+
+  // A conflicted file is shown against HEAD: its conflict markers as added lines.
+  if ((source === "staged" || source === "unstaged") && result.exitCode === 0 && UNMERGED.test(result.stdout)) {
+    result = await runGit(repoPath, ["diff", ...PLAIN, "-p", "HEAD", "--", literal(filePath)], signal, MAX_FILE_BYTES);
   }
 
   // A failed read is an error, not a file without changes.
@@ -180,9 +191,10 @@ export async function getFileContent(
 }
 
 /**
- * Fetch blame annotations for a specific file.
- * - commit: `git blame --porcelain <hash> -- <path>`
- * - stash/staged/unstaged/untracked: blame against HEAD as approximation
+ * Fetch blame annotations for a specific file, numbered by the lines of the file it blames:
+ * - commit, range, stash: that commit's file (a stash is a commit), the diff's new side
+ * - unstaged, untracked: the working tree's file, with lines not committed yet on Git's all-zero hash
+ * - staged: HEAD's file, the diff's old side (the viewer matches lines through the diff, `oldLineOf`)
  */
 export async function getFileBlame(
   repoPath: string,
@@ -192,12 +204,17 @@ export async function getFileBlame(
   signal?: AbortSignal,
   _base?: string,
 ): Promise<BlameLine[]> {
-  // A commit and a range (its head) blame their commit; the rest blame HEAD.
-  const ref = source === "commit" || source === "range" ? commitHash : "HEAD";
+  const ref =
+    source === "commit" || source === "range" || source === "stash"
+      ? [commitHash]
+      : source === "staged"
+        ? ["HEAD"]
+        : // No revision: Git blames the file as it is on disk.
+          [];
 
   const { stdout, exitCode, stderr, truncated } = await runGit(
     repoPath,
-    ["blame", "--porcelain", ref, "--", filePath],
+    ["blame", "--porcelain", ...ref, "--", filePath],
     signal,
     MAX_FILE_BYTES,
   );

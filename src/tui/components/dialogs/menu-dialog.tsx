@@ -1,5 +1,4 @@
 import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { batch, createEffect, createSignal, For } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
@@ -13,6 +12,7 @@ import { useClipboard } from "../../hooks/use-clipboard";
 import { useMenuItems } from "../../hooks/use-menu-items";
 import { useQuit } from "../../hooks/use-quit";
 import { useScrollMore } from "../../hooks/use-scroll-more";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import type { RepoSettings } from "../../types/repo-settings";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";

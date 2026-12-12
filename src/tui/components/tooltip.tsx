@@ -1,10 +1,11 @@
 import type { BoxRenderable, Renderable } from "@opentui/core";
-import { Portal, useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { Portal, useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, Show, untrack } from "solid-js";
 import { monotonicNow } from "../../core/monotonic";
 import type { Theme } from "../context/theme";
 import { useTooltipSettings } from "../context/tooltips";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { cellWidth, truncateCells } from "../utils/terminal-text";
 import { noteParts, plainNote } from "../utils/ui-name";
 import { wrapWords } from "../utils/wrap-words";

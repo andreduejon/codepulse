@@ -3,7 +3,7 @@
  * screen (graph or Dashboard, command bar and footer on the left, their details on the right, dialogs over it). It only
  * draws: the root (app-content.tsx) builds the controllers it shows and hands them over.
  */
-import { useTerminalDimensions } from "@opentui/solid";
+
 import { type Accessor, Show } from "solid-js";
 import type { ConfigInfo } from "../../core/settings/config";
 import CacheScreen from "../components/cache-screen";
@@ -30,6 +30,7 @@ import {
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import { openGraphDetails } from "../hooks/handle-graph-keys";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import type { RefOpens } from "../providers/module";
 import type { PreferenceChoices, RepositoryPreferences } from "../settings/repository-preferences";
 import type { DetailNavRef } from "../types/detail-nav-ref";

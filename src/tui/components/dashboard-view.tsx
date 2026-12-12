@@ -1,5 +1,5 @@
 import { MouseButton, type MouseEvent } from "@opentui/core";
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Match, Show, Switch } from "solid-js";
 import { type DashboardEvent, isDashboardProblem } from "../../core/dashboard/events";
 import { HASH_COL_WIDTH } from "../constants";
@@ -10,6 +10,7 @@ import type { DashboardState } from "../dashboard/use-dashboard";
 import { getColorForColumn } from "../graph/render";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { providerColors } from "../providers/colors";
 import { clockNow } from "../utils/clock";
 import { formatClock, formatDateTime, formatDayLabel } from "../utils/date";

@@ -1,4 +1,4 @@
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useRenderer } from "@opentui/solid";
 import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import type { SystemPort } from "../../core/system";
@@ -15,6 +15,7 @@ import { useAncestry } from "../hooks/use-ancestry";
 import { clipboardCopy } from "../hooks/use-clipboard";
 import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
 import { useQuit } from "../hooks/use-quit";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { providerAccent } from "../providers/colors";
 import { GraphColumnsContext } from "../providers/graph-columns-context";

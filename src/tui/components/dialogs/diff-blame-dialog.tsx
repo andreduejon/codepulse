@@ -1,12 +1,13 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { isUncommittedBlame, oldLineOf } from "../../../core/git/diff";
 import type { BlameLine, DiffTarget, FileContent, FileDiff } from "../../../core/git/types";
 import { useGit } from "../../context/ports";
 import { useAppState } from "../../context/state";
 import { useQuit } from "../../hooks/use-quit";
 import { useScrollWindow } from "../../hooks/use-scroll-window";
 import { useT } from "../../hooks/use-t";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import {
   type AbortableRequestState,
@@ -315,10 +316,19 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     }
   });
 
+  /** Staged changes are blamed on HEAD, the diff's old side: a line is matched through the diff, and an added one has none. */
+  const blameOf = (line: DisplayLine): BlameLine | undefined => {
+    if (line.newLineNo === undefined) return undefined;
+    if (props.target.source !== "staged") return blameLookup().get(line.newLineNo);
+    const d = diff();
+    const old = d ? oldLineOf(d, line.newLineNo) : undefined;
+    return old === undefined ? undefined : blameLookup().get(old);
+  };
+
   const blameAnnotation = (line: DisplayLine): string => {
     if (!showBlame() || line.kind === "hunk-header") return "";
-    const bl = line.newLineNo !== undefined ? blameLookup().get(line.newLineNo) : undefined;
-    if (!bl) return " ".repeat(BLAME_COL_WIDTH);
+    const bl = blameOf(line);
+    if (!bl || isUncommittedBlame(bl)) return " ".repeat(BLAME_COL_WIDTH);
     const rawAuthor = bl.author.normalize("NFC");
     const author = rawAuthor.length > 12 ? `${rawAuthor.slice(0, 11)}\u2026` : rawAuthor;
     return `${bl.shortHash} ${author} `.padEnd(BLAME_COL_WIDTH);

@@ -1,5 +1,4 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createSignal, For, Show } from "solid-js";
 import packageJson from "../../../../package.json";
 import { SHIFT_JUMP } from "../../constants";
@@ -7,6 +6,7 @@ import { useProviderModules } from "../../context/provider-modules";
 import { useQuit } from "../../hooks/use-quit";
 import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { HELP_TABS, type HelpTab, helpRows } from "../../keybinds";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { KeyHintList, KeyHintSeparator } from "../key-hint";
