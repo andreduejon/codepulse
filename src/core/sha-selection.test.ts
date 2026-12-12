@@ -8,6 +8,8 @@ const badge = (sha: string, over: Partial<GraphBadge>): GraphBadge => ({
   passCount: 0,
   failCount: 0,
   runningCount: 0,
+  latestRunAt: "",
+  latestStatus: "pass",
   ...over,
 });
 

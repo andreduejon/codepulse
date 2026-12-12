@@ -56,7 +56,7 @@ describe("parseGitHubRemote", () => {
         "my_org",
         "my.repo",
       ],
-      ["is case-insensitive for the domain", "https://GitHub.COM/Owner/Repo.git", "GitHub.COM", "Owner", "Repo"],
+      ["reads the domain in lower case", "https://GitHub.COM/Owner/Repo.git", "github.com", "Owner", "Repo"],
       [
         "parses GitHub Enterprise HTTPS URL",
         "https://github.example.com/owner/repo.git",
@@ -132,6 +132,17 @@ describe("parseGitHubRemote", () => {
         owner: "owner",
         repo: "repo",
       });
+    });
+  });
+
+  describe("a host as Git may write it", () => {
+    it.each([
+      ["with a user name", "https://someone@github.com/owner/repo.git", "github.com"],
+      ["in capitals", "https://GitHub.com/owner/repo.git", "github.com"],
+      ["over SSH in capitals", "git@GitHub.com:owner/repo.git", "github.com"],
+      ["over ssh:// with another user", "ssh://someone@ghe.Example.com/owner/repo.git", "ghe.example.com"],
+    ])("reads the host %s", (_label, url, hostname) => {
+      expect(parseGitHubRemote(url)).toEqual({ hostname, owner: "owner", repo: "repo" });
     });
   });
 });

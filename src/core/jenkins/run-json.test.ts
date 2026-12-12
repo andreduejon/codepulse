@@ -213,3 +213,11 @@ test("a finished build lists the files it archived, Playwright's evidence first,
   expect(running.artifacts).toBeNull();
   expect(readArtifacts).not.toHaveBeenCalled();
 });
+
+test("a stage that failed in a build that passed (catchError) has its log", async () => {
+  const passed = { ...RUN, conclusion: "success" };
+  const json = JSON.parse(
+    await jenkinsBuildJson(passed, { ...PIPELINE, conclusion: "success" }, { readConsole: async () => CONSOLE }),
+  );
+  expect(json.logs).toMatchObject([{ stage: "Unit tests", source: "stage's part of the console" }]);
+});
