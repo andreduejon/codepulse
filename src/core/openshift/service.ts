@@ -403,7 +403,8 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
     apply: listed => applyLive(listed),
     setStatus: setLiveStatus,
     clearStatus: clearLiveStatus,
-    freeze: () => auth.freeze(),
+    // As any refusal: a command's token is forgotten, so the retry runs the command again (signed in since).
+    freeze: () => auth.record("auth"),
   });
   /** The live session for the repository open now: it stops once another opens or the epoch moves on. */
   function runWatchSession(signal: AbortSignal, epoch: number): Promise<void> {
@@ -495,9 +496,17 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       // Suspended or another repository while the token came: this answer is no one's.
       if (!lifecycle().isCurrent(epoch, repoPath)) return "";
       const sha = resource.commitSha;
+      // Kept by its UID too: a Build deleted and started again under its name is another build, with another log.
+      const logKey = resource.uid ? `${resource.name}_${resource.uid}` : resource.name;
       // A build only the cache has: its saved log or none, also on refresh. The cluster would only answer 404.
       if (sha && isTerminalBuildStatus(resource.status) && (!force || resource.cacheOnly)) {
-        const cached = await ports.cache().readLog(repoPath, sha, resource.namespace, resource.name);
+        const cache = ports.cache();
+        // One kept before the UID was (codepulse 0.25.0 and older) is still its log when the cluster no longer has it.
+        const cached =
+          (await cache.readLog(repoPath, sha, resource.namespace, logKey)) ??
+          (resource.cacheOnly && logKey !== resource.name
+            ? await cache.readLog(repoPath, sha, resource.namespace, resource.name)
+            : null);
         if (!lifecycle().isCurrent(epoch, repoPath)) return "";
         if (cached) return cached;
       }
@@ -506,7 +515,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
         ports.api.fetchOpenShiftBuildLog(ports.config().serverUrl, token, resource.namespace, resource.name, reqSignal),
       );
       if (sha && isTerminalBuildStatus(resource.status) && lifecycle().isCurrent(epoch, repoPath)) {
-        await ports.cache().writeLog(repoPath, sha, resource.namespace, resource.name, log);
+        await ports.cache().writeLog(repoPath, sha, resource.namespace, logKey, log);
       }
       return log;
     },

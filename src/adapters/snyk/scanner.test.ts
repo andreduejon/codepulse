@@ -539,7 +539,8 @@ process.exit(1);
       pin: "override",
       removable: true,
     });
-    expect(views).toEqual(["pnpm view dep versions --json"]);
+    // Which registry first: its answers are kept per registry.
+    expect(views).toEqual(["pnpm config get registry", "pnpm view dep versions --json"]);
     // pnpm runs in the repository's folder, which can read an environment variable into a request: no token in it.
     expect(environments.length).toBeGreaterThan(0);
     for (const env of environments) {
@@ -579,7 +580,7 @@ process.exit(1);
       pin: "override",
       removable: true,
     });
-    expect(views).toEqual(["npm view dep versions --json"]);
+    expect(views).toEqual(["npm config get registry", "npm view dep versions --json"]);
   });
 
   test("marks Yarn resolutions without a registry tool", async () => {
