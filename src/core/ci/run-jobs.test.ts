@@ -176,6 +176,24 @@ describe("createRunJobsLoader", () => {
     await eventually(() => expect(t.store.jobs.get().get("r")?.[0]?.status).toBe("completed"));
   });
 
+  test("a run that moved while closed reads its jobs again when it opens: its old ones aren't shown or copied", async () => {
+    let reads = 0;
+    const t = setup(async () => ({ jobs: [job("a", ++reads === 1 ? "in_progress" : "completed")], error: null }));
+    const signatures = new Map<string, string>();
+    const first = run("r", "in_progress", "10:00");
+    t.open.add("r");
+    t.loader.runsMoved([first], signatures);
+    await t.loader.load(first);
+    t.open.delete("r");
+    const moved = { ...first, status: "completed", conclusion: "success", updatedAt: "10:05" };
+    t.runs.set("r", moved);
+    t.loader.runsMoved([moved], signatures);
+    // Opened again: the tree loads what the loader doesn't have.
+    expect(t.loader.has("r")).toBe(false);
+    await t.loader.load(moved);
+    expect(t.store.jobs.get().get("r")?.[0]?.status).toBe("completed");
+  });
+
   test("seeded jobs show until they load, never over jobs already there, and stop leaves nothing loading", async () => {
     const t = setup(() => new Promise(() => {}));
     expect(t.loader.seed("r", [job("from-run")])).toBe(true);

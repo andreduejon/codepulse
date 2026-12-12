@@ -1521,3 +1521,39 @@ test("a build's archived files, each with its URL on the build, its path's parts
     globalThis.fetch = originalFetch;
   }
 });
+
+test("a stage waiting for someone's input is queued, not finished with a result Jenkins didn't give", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    Response.json({
+      stages: [
+        { id: "1", name: "Build", status: "SUCCESS" },
+        { id: "2", name: "Deploy to production", status: "PAUSED_PENDING_INPUT" },
+      ],
+    })) as unknown as typeof fetch;
+  try {
+    const { jobs } = await fetchJenkinsRunJobs(
+      {
+        id: "1",
+        name: "app",
+        status: "running",
+        conclusion: null,
+        headSha: "a".repeat(40),
+        runNumber: 413,
+        startedAt: null,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        url: "https://jenkins.example.com/job/app/413/",
+        jobLabel: "app",
+        jobUrl: "https://jenkins.example.com/job/app",
+      },
+      "user",
+      "token",
+    );
+    expect(jobs[0]?.steps.map(step => [step.name, step.status, step.conclusion])).toEqual([
+      ["Build", "completed", "success"],
+      ["Deploy to production", "queued", null],
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
