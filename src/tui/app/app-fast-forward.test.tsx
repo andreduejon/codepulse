@@ -78,3 +78,17 @@ test("Auto fast-forward is per repository, off by default, and saved from the me
     );
   });
 });
+
+test("a Menu change the settings file couldn't take holds, and the Menu's footer says it isn't saved", async () => {
+  await withSetup(
+    await mountApp({ repo, height: 70, writeResult: false, displayConfig: () => ({ group: "shop", appName: "app" }) }),
+    async a => {
+      await a.key("m");
+      for (let step = 0; step < 40 && !a.frame().includes("Auto fast-forward"); step++) await a.key("ARROW_DOWN");
+      expect(a.frame()).not.toContain("Not saved");
+      await a.click("Auto fast-forward");
+      expect(a.options.autoFastForward?.()).toBe(true);
+      expect(a.frame()).toContain("Not saved");
+    },
+  );
+});

@@ -1,5 +1,5 @@
 import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { batch, createEffect, createSignal, For } from "solid-js";
+import { batch, createEffect, createSignal, For, Show } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
 import type { ConfigInfo } from "../../../core/settings/config";
@@ -20,7 +20,7 @@ import { scrolledCells } from "../../utils/terminal-text";
 import { useHoverTip } from "../hover-tip";
 import { type KeyHintItem, KeyHintList } from "../key-hint";
 import MoreMarker from "../more-marker";
-import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar } from "./dialog-chrome";
+import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar, NOT_SAVED } from "./dialog-chrome";
 import { type MenuKeyAction, routeMenuKey } from "./menu-keymap";
 import { MenuRow, type MenuRowsView } from "./menu-rows";
 import { middleTruncate } from "./title-utils";
@@ -87,6 +87,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     activateItem,
     valueDisplay,
     footerVerb,
+    notSaved,
   } = useMenuItems({
     activeTab,
     themeName,
@@ -412,7 +413,15 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           </box>
         </scrollbox>
         {/* Context-aware footer */}
-        <DialogFooter left={<MoreMarker text={scrollMore.more()} />}>
+        <DialogFooter
+          left={
+            <Show when={notSaved()} fallback={<MoreMarker text={scrollMore.more()} />}>
+              <text wrapMode="none" fg={t().error}>
+                {NOT_SAVED}
+              </text>
+            </Show>
+          }
+        >
           <KeyHintList hints={footerHints()} />
         </DialogFooter>
       </box>

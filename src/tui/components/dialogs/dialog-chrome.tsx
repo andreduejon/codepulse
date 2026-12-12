@@ -167,6 +167,12 @@ export function DialogTabs<T extends string>(
  * The dialog's paddingY leaves one row below the hints, as it does above the title.
  * Wrap keybind hint pairs (key + description `<text>` elements) as children.
  */
+/**
+ * A change the settings file couldn't take (it holds for this session only): said at the footer's left, where the more
+ * marker goes, short enough to fit beside the key hints.
+ */
+export const NOT_SAVED = "Not saved";
+
 export function DialogFooter(props: Readonly<{ children: JSX.Element; left?: JSX.Element }>) {
   return (
     <>

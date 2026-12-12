@@ -116,6 +116,8 @@ export interface MenuItemsResult {
   activateItem: () => void;
   valueDisplay: (item: SettingItem) => string;
   footerVerb: () => string;
+  /** The last change couldn't be written to the settings file: it holds for this session only. */
+  notSaved: Accessor<boolean>;
 }
 
 const FOOTER_VERBS: Partial<Record<SettingItem["kind"], string>> = {
@@ -171,8 +173,9 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
    * Persist all current settings to the config file immediately.
    * Called after every individual setting change so no manual "Save" is needed.
    */
+  const [notSaved, setNotSaved] = createSignal(false);
   const persistFullConfig = (overrides?: Partial<CodepulseConfig>) => {
-    savedSettings.write(
+    const written = savedSettings.write(
       {
         theme: opts.themeName(),
         pageSize: state.maxCount(),
@@ -183,6 +186,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       },
       state.repoPath(),
     );
+    setNotSaved(!written);
     if (overrides && (Object.hasOwn(overrides, "group") || Object.hasOwn(overrides, "appName"))) {
       const next = {
         group: Object.hasOwn(overrides, "group") ? overrides.group || undefined : repoDisplayConfig().group,
@@ -450,5 +454,6 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     activateItem,
     valueDisplay,
     footerVerb,
+    notSaved,
   };
 }

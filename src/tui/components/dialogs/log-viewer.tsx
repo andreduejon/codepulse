@@ -8,7 +8,7 @@
  */
 
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { createEffect, createMemo, createSignal, For, onMount, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onMount, Show, untrack } from "solid-js";
 import type { StatusCategory } from "../../../core/status";
 import { useQuit } from "../../hooks/use-quit";
 import { useScrollWindow } from "../../hooks/use-scroll-window";
@@ -166,6 +166,8 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
       });
   });
 
+  // Wrapped or not, the lines take other rows: the current hit is shown again.
+  createEffect(on(wrapEnabled, () => untrack(search.revealCurrent), { defer: true }));
   const toggleWrap = () => setWrapEnabled(value => !value);
 
   /**
