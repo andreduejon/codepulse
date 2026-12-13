@@ -359,38 +359,30 @@ const renderLines = (
   const text = () => item.get();
   /** The text in the lines it has, wrapped at words: past them, the last line ends in `…`, the whole under the mouse. */
   const shown = createMemo(() => fitLines(text().trim() || item.placeholder || "", lines));
-  const textColor = () => (item.muted?.() || !text().trim() ? v.t().foregroundMuted : v.t().foreground);
+  // Muted until edited: Enter makes it the text being written.
   let area: TextareaRenderable | undefined;
   return (
     // An empty line above and below: the one-line settings, the text and what comes after read as their own groups.
+    // The label and its lines are one row: the cursor and the mouse mark them together.
     <box
       ref={v.itemRef(item)}
       flexDirection="column"
       flexShrink={0}
       width="100%"
       marginY={1}
+      paddingX={4}
       {...withWholeValue(
         v,
         v.rowMouse(item, idx),
         () => (!isEditing() && shown().cut ? text() : null),
         item.explanation,
       )}
+      backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
-      {/* The label is the row the cursor and the mouse mark, as any other. */}
-      <box flexShrink={0} width="100%" paddingX={4} backgroundColor={rowBg(v, item, isSel() || isEditing())}>
-        <text flexShrink={0} wrapMode="none" fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
-          {item.label}
-        </text>
-      </box>
-      {/* A field also when closed, the same shape as while edited: nothing moves on enter. */}
-      <box
-        flexShrink={0}
-        height={lines}
-        marginX={4}
-        paddingX={1}
-        overflow="hidden"
-        backgroundColor={isEditing() ? v.t().backgroundElementActive : v.t().backgroundElement}
-      >
+      <text flexShrink={0} wrapMode="none" fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
+        {item.label}
+      </text>
+      <box flexShrink={0} height={lines} width="100%" overflow="hidden">
         {isEditing() ? (
           <textarea
             ref={el => {
@@ -415,7 +407,7 @@ const renderLines = (
             focusedBackgroundColor={v.t().backgroundElementActive}
           />
         ) : (
-          <text width="100%" wrapMode="none" fg={textColor()}>
+          <text width="100%" wrapMode="none" fg={v.t().foregroundMuted}>
             {shown().lines.join("\n")}
           </text>
         )}
@@ -424,8 +416,8 @@ const renderLines = (
   );
 };
 
-/** The text width inside a field of lines: the Menu's 72 columns, less its frame's 1, the row's 4 and the field's 1 on each side. */
-const LINES_WIDTH = 72 - 2 - 8 - 2;
+/** The text width inside a row: the Menu's 72 columns, less its frame's 1 and the row's 4 on each side. */
+const LINES_WIDTH = 72 - 2 - 8;
 
 /** Text wrapped at words into at most `count` lines: cut, the last one ends in `…`. */
 export function fitLines(text: string, count: number, width = LINES_WIDTH): { lines: string[]; cut: boolean } {

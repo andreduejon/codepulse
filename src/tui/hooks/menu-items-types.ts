@@ -90,8 +90,6 @@ export type SettingItem =
        * is edited there. Enter saves it, as any field's.
        */
       lines?: number;
-      /** Shown muted: what it sets is off for now (a prompt the copy doesn't carry). */
-      muted?: () => boolean;
     };
 
 /** Usable width for copyable text: dialog=70 - 2(paddingX=1) - 8(paddingX=4) = 60 */

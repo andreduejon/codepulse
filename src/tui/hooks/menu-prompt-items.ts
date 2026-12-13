@@ -77,11 +77,10 @@ export function promptItems(opts: {
     },
     {
       kind: "editable",
-      label: "Prompt",
+      label: "Edit prompt",
       explanation: "What the copy asks of the AI assistant it is pasted into. Empty: the copy is the JSON alone.",
       placeholder: "No prompt",
       lines: PROMPT_LINES,
-      muted: () => !enabled(),
       get: () => promptText(set(), current().copy),
       set: text => opts.save({ kind: "text", copy: current().copy, text }),
     },

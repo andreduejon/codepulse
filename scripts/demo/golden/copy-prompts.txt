@@ -16,11 +16,11 @@
     │                                                                Scope                                        [global]
     █─╮                         1bb16fb  Merge pull request #23      Copy                          GitHub · run         ▾
     │ │
-    │ █                         0166f71  feat(i18n): add French      Prompt
-    │ │                                                               This is a GitHub Actions run from codepulse, with its jobs,
-    │ █─╮                       5245790  Merge branch 'main' int      the first error and the end of each failed step. Find the
-    │ │ │                                                             cause of the failure, say whether it looks flaky or caused
-    │ █ │                       484821c  feat(i18n): add German       by the change, and propose the smallest fix.
+    │ █                         0166f71  feat(i18n): add French      Edit prompt
+    │ │                                                              This is a GitHub Actions run from codepulse, with its jobs,
+    │ █─╮                       5245790  Merge branch 'main' int     the first error and the end of each failed step. Find the
+    │ │ │                                                            cause of the failure, say whether it looks flaky or caused by
+    │ █ │                       484821c  feat(i18n): add German      the change, and propose the smallest fix.
     │ │ │
     │ █ │                       3ad11a2  feat(i18n): extract the
     │ │ │                                                            Reset to default
@@ -63,11 +63,11 @@
     │                                                                Scope                                        [global]
     █─╮                         1bb16fb  Merge pull request #23      Copy                          GitHub · run         ▴
     │ │                                                                                           ┌──────────────────────┐
-    │ █                         0166f71  feat(i18n): add French      Prompt                       │ GitHub · run         │
-    │ │                                                               This is a GitHub Actions run│ Jenkins · build      │s jobs,
-    │ █─╮                       5245790  Merge branch 'main' int      the first error and the end │ Snyk · scan          │d the
-    │ │ │                                                             cause of the failure, say wh│ Snyk · dependencies  │caused
-    │ █ │                       484821c  feat(i18n): add German       by the change, and propose t│ Sonar · issues       │
+    │ █                         0166f71  feat(i18n): add French      Edit prompt                  │ GitHub · run         │
+    │ │                                                              This is a GitHub Actions run │ Jenkins · build      │ jobs,
+    │ █─╮                       5245790  Merge branch 'main' int     the first error and the end o│ Snyk · scan          │ the
+    │ │ │                                                            cause of the failure, say whe│ Snyk · dependencies  │aused by
+    │ █ │                       484821c  feat(i18n): add German      the change, and propose the s│ Sonar · issues       │
     │ │ │                                                                                         │ Sonar · analysis     │
     │ █ │                       3ad11a2  feat(i18n): extract the                                  └──────────────────────┘
     │ │ │                                                            Reset to default
@@ -110,12 +110,12 @@
     │                                                                Scope                                        [global]
     █─╮                         1bb16fb  Merge pull request #23      Copy                          GitHub · run         ▾
     │ │
-    │ █                         0166f71  feat(i18n): add French      Prompt
-    │ │                                                               This is a GitHub Actions run from codepulse, with its jobs,
-    │ █─╮                       5245790  Merge branch 'main' int      the first error and the end of each failed step. Find the
-    │ │ │                                                             cause of the failure, say whether it looks flaky or caused
-    │ █ │                       484821c  feat(i18n): add German       by the change, and propose the smallest fix. Answer in
-    │ │ │                                                             English.
+    │ █                         0166f71  feat(i18n): add French      Edit prompt
+    │ │                                                              This is a GitHub Actions run from codepulse, with its jobs,
+    │ █─╮                       5245790  Merge branch 'main' int     the first error and the end of each failed step. Find the
+    │ │ │                                                            cause of the failure, say whether it looks flaky or caused by
+    │ █ │                       484821c  feat(i18n): add German      the change, and propose the smallest fix. Answer in English.
+    │ │ │
     │ █ │                       3ad11a2  feat(i18n): extract the
     │ │ │                                                            Reset to default
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
