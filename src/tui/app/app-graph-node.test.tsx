@@ -1,0 +1,73 @@
+import { expect, test } from "bun:test";
+import { mountApp } from "../../testing/app-harness";
+import { makeCommit } from "../../testing/fixtures";
+import { withSetup } from "../../testing/ui-harness";
+import { eventually, waitForFrame } from "../../testing/wait";
+
+const hash = (c: string) => c.repeat(40);
+// A merge whose second parent's lane passes by the first parent's row: `█ │` there.
+const commits = [
+  makeCommit({ hash: hash("m"), subject: "Merge feature", parents: [hash("a"), hash("f")] }),
+  makeCommit({ hash: hash("f"), subject: "Feature work", parents: [hash("b")] }),
+  makeCommit({ hash: hash("a"), subject: "Main work", parents: [hash("b")] }),
+  makeCommit({ hash: hash("b"), subject: "Base", parents: [] }),
+];
+
+type App = Awaited<ReturnType<typeof mountApp>>;
+/** A row's node, or the lane passing by it: the first or second graph mark on the row with that subject. */
+const nodeOf = (a: App, subject: string, mark = "█") => {
+  const y = a.lineIndex(subject);
+  return { x: (a.rows()[y] ?? "").indexOf(mark), y };
+};
+
+test("a click on a node selects its commit and turns ancestry on there, a second click turns it off", async () => {
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Main work");
+    await a.click(nodeOf(a, "Main work"));
+    await eventually(() => expect(a.state.ancestryAnchor()).toBe(hash("a")));
+    expect(a.state.cursorIndex()).toBe(2);
+    expect([...(a.state.ancestrySet() ?? [])].sort()).toEqual([hash("a"), hash("b"), hash("m")]);
+    await a.click(nodeOf(a, "Main work"));
+    await eventually(() => expect(a.state.ancestrySet()).toBeNull());
+    expect(a.state.ancestryAnchor()).toBeNull();
+  });
+});
+
+test("a click on another commit's node moves ancestry there", async () => {
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Main work");
+    await a.click(nodeOf(a, "Main work"));
+    await eventually(() => expect(a.state.ancestryAnchor()).toBe(hash("a")));
+    // Merge feature is in the chain: a click on its row would leave the anchor, a click on its node moves it.
+    await a.click(nodeOf(a, "Merge feature"));
+    await eventually(() => expect(a.state.ancestryAnchor()).toBe(hash("m")));
+    await a.click(nodeOf(a, "Feature work"));
+    await eventually(() => expect(a.state.ancestryAnchor()).toBe(hash("f")));
+    expect(a.state.ancestrySet()?.has(hash("a"))).toBe(false);
+  });
+});
+
+test("a click beside the node, on a lane passing by or the subject, only selects the row", async () => {
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Main work");
+    await a.click(nodeOf(a, "Main work", "│"));
+    await eventually(() => expect(a.state.cursorIndex()).toBe(2));
+    await a.click("Feature work");
+    await eventually(() => expect(a.state.cursorIndex()).toBe(1));
+    expect(a.state.ancestrySet()).toBeNull();
+  });
+});
+
+test("the mouse on a node says what a click does there, on a lane passing by nothing", async () => {
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Main work");
+    await a.move(nodeOf(a, "Main work"));
+    await waitForFrame(a.setup, "click for this commit's ancestry");
+    await a.move(nodeOf(a, "Main work", "│"));
+    await waitForFrame(a.setup, frame => !frame.includes("this commit's ancestry"));
+    await a.click(nodeOf(a, "Main work"));
+    await a.move(nodeOf(a, "Base"));
+    await a.move(nodeOf(a, "Main work"));
+    await waitForFrame(a.setup, "click to end ancestry mode");
+  });
+});

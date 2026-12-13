@@ -55,7 +55,7 @@ when started or when an auto-scan branch moves.
 | `g` / `G` | First / last commit |
 | `→` / `l` | Focus detail panel (wide layout) |
 | `enter` | Focus details / open compact dialog |
-| `a` | Enter ancestry mode |
+| `a` | Enter ancestry mode (or click a commit's node) |
 | `p` | Enter path mode |
 | `shift ←` / `shift →` | Switch repository within the current group |
 
@@ -76,6 +76,12 @@ Vulnerabilities, GitHub's runs and Jenkins's builds on their tab; under the mous
 badge does. An empty cell (`·······`) or a column of dates only selects the row. A badge that opens something shows it
 under the mouse, as a clickable one does: its colour 20% lighter (darker when it is near the text colour, or in a
 light theme), a muted one's text brighter.
+
+A commit's node in the graph (its `█`, or the `◀` / `▶` that stands for it while the graph scrolls sideways) explains
+itself under the mouse: a line for every provider turned on, in the views' order and in every view, with what each has
+for that commit in words (`✗ 1 failed`, `2 high`, `✓ gate passed`) and when, or that it has nothing (`no runs`, `not
+scanned`). A click on a node does what `a` does, through that commit: ancestry mode on, off again with a click on the
+same node, and on another commit's node it moves there. The working tree's row has no node to click.
 
 The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
 more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the

@@ -79,6 +79,8 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
       ["shift ↑/↓", "Jump 10 commits"],
       ["↑/↓  or  j/k", "Navigate commits"],
       ["→  or  l", "Focus details (wide layout)"],
+      ["click a node", "Ancestry mode through that commit, or off"],
+      ["hover a node", "What every provider has for that commit"],
     ]),
     ...section("Dashboard", [
       ["/", "Filter the events"],

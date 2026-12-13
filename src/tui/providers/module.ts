@@ -132,7 +132,16 @@ export interface ProviderGraphColumns {
   opens?: (sha: string, badge: GraphBadge | undefined) => ColumnOpens;
   /** A line at the end of the graph about what it holds for commits the graph doesn't show. */
   unseen?: (shown: ReadonlySet<string>, badges: ReadonlyMap<string, GraphBadge>) => string | null;
+  /**
+   * Its line in the tooltip of a commit's node, every provider's in every view: its marks for the commit in their
+   * colours, each saying what it counts in words (`2 failed`), then when (`2h ago`). Words alone when it has nothing
+   * for the commit (`no runs`).
+   */
+  overview: (sha: string, badge: GraphBadge | undefined, theme: Theme) => readonly OverviewPart[];
 }
+
+/** A part of a provider's line in a node's tooltip: a mark in its colours, or muted words. */
+export type OverviewPart = { name: string; color: string; fg: string } | { text: string };
 
 /** The tab a click on each of a provider's two graph columns opens for a commit, or none. */
 export type ColumnOpens = readonly [first: string | undefined, second: string | undefined];

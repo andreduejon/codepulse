@@ -145,6 +145,9 @@ export function createAppState(
   const [pathMatchSet, setPathMatchSet] = createSignal<Set<string> | null>(null);
   // ── Ancestry highlighting ─────────────────────────────────────────────
   const [ancestrySet, setAncestrySet] = createSignal<Set<string> | null>(null);
+  const [anchorHash, setAncestryAnchor] = createSignal<string | null>(null);
+  /** Only while ancestry is on: a set turned off another way leaves no anchor behind. */
+  const ancestryAnchor = () => (ancestrySet() === null ? null : anchorHash());
 
   /**
    * The details' cursor, tab and focus, one set per view that has details: the graph's (Git and the provider views)
@@ -310,6 +313,7 @@ export function createAppState(
     pathFilter,
     pathMatchSet,
     ancestrySet,
+    ancestryAnchor,
     highlightSet,
     highlightMode,
     activeProviderView,
@@ -352,6 +356,7 @@ export function createAppState(
     setHasMore,
     setHistoryError,
     setAncestrySet,
+    setAncestryAnchor,
     setDetailLoading,
     setDetailCursorAction: value => changedDetail().actions.setDetailCursorAction(value),
     setDetailActiveTab: value => changedDetail().actions.setDetailActiveTab(value),

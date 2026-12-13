@@ -1,5 +1,6 @@
 import { useRenderer } from "@opentui/solid";
 import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { clickNodeAncestry } from "../../core/highlights";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import type { SystemPort } from "../../core/system";
 import { HoverTipHost } from "../components/hover-tip";
@@ -267,6 +268,8 @@ export function AppContent(props: Readonly<AppContentProps>) {
       reanchorIfOutsideChain(hash);
       commandBar.leave();
     },
+    onNodeClick: (hash, anchorBefore) =>
+      clickNodeAncestry({ state, actions, setAnchor, clearAnchor }, hash, anchorBefore),
   });
 
   const handleCommandExecute = (cmd: string) =>

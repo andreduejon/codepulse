@@ -11,10 +11,17 @@ import { BUSY } from "../../utils/busy-text";
 import { clockNow } from "../../utils/clock";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { severityColor } from "../../utils/severity";
+import { statusColor } from "../../utils/status-color";
 import { truncateCells } from "../../utils/terminal-text";
 import { cachedWidths } from "../graph-column-widths";
-import type { ProviderGraphColumns } from "../module";
-import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
+import type { OverviewPart, ProviderGraphColumns } from "../module";
+import {
+  overviewMarks,
+  providerTextColor,
+  type StatusChip,
+  StatusChips,
+  twoColumnHeaders,
+} from "../shared/status-chips";
 
 export interface SnykGraphColumnProps {
   /** What the row's commit's scan found (its counts, when it ran), or null when that commit has not been scanned. */
@@ -73,7 +80,7 @@ export function severityColumnWidth(badges: Iterable<GraphBadge>): number {
   return width;
 }
 
-function severityChips(theme: Theme, scan: SnykScanSummary): StatusChip[] {
+function severityChips(theme: Theme, scan: SnykScanSummary): (StatusChip & { weight: number })[] {
   return SEVERITIES.map(({ severity, label }) => {
     const count = scan.counts[severity];
     return {
@@ -153,6 +160,27 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
 
 export const SnykColumnHeaders = twoColumnHeaders("Severity", "Last scan");
 
+/**
+ * Snyk's line in a node's tooltip: what the scan found by severity (none in the pass colour), then when it ran, and
+ * whether it is stale or partial, as its row's warning-coloured date and `?` say.
+ */
+export function snykOverview(
+  scan: SnykScanSummary | null,
+  scanning: boolean,
+  theme: Theme,
+  stale: boolean,
+): OverviewPart[] {
+  if (scanning) return [{ text: BUSY.scanning }];
+  if (!scan) return [{ text: "not scanned" }];
+  const found = severityChips(theme, scan).filter(chip => chip.weight > 0);
+  const marks =
+    found.length > 0
+      ? overviewMarks(found)
+      : [{ name: "no vulnerabilities", color: statusColor(theme, "pass"), fg: theme.background }];
+  const when = [formatRelativeDate(scan.scannedAt), ...(stale ? ["stale"] : []), ...(scan.partial ? ["partial"] : [])];
+  return [...marks, { text: when.join(" · ") }];
+}
+
 /** Snyk's columns: each scanned commit's findings by severity, and when it was scanned. */
 export function snykGraphColumns(
   scans: {
@@ -166,6 +194,12 @@ export function snykGraphColumns(
   return {
     widths: cachedWidths(badges => ({ first: severityColumnWidth(badges.values()), second: LAST_SCAN_COL_WIDTH })),
     Headers: SnykColumnHeaders,
+    overview: (sha, _badge, theme) => {
+      const scan = scans.getSummary(sha);
+      const days = staleAfterDays?.();
+      const stale = !!scan && days !== undefined && isStaleSnykScan(scan.scannedAt, clockNow("coarse"), days);
+      return snykOverview(scan, scans.isScanning(sha), theme, stale);
+    },
     // A click on a scanned commit's severities opens the Vulnerabilities tab; one not scanned, or its scan time, only
     // selects the row.
     opens: sha => [scans.getSummary(sha) ? SNYK_ID : undefined, undefined],

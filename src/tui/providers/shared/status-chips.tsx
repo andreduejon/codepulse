@@ -9,7 +9,8 @@ import { useT } from "../../hooks/use-t";
 import { hoverFill } from "../../utils/hover-fill";
 import { statusColor } from "../../utils/status-color";
 import { truncateCells } from "../../utils/terminal-text";
-import { type ChipKind, type ChipWords, chipsWidth, countEntries, countText } from "../status-counts";
+import type { OverviewPart } from "../module";
+import { type ChipKind, type ChipWords, chipsWidth, countEntries, countText, statusCountTexts } from "../status-counts";
 
 /** One coloured count block in a provider graph column, rendered as ` text `. */
 export interface StatusChip {
@@ -40,6 +41,21 @@ export function statusCountChips(theme: Theme, counts: GraphStatusCounts | undef
     weight: KIND_WEIGHT[kind],
   }));
 }
+
+/** The marks before a status count (`✗`, `●`, `○`, `✓`). */
+const STATUS_MARKS: ReadonlySet<string> = new Set(
+  statusCountTexts({ failCount: 1, runningCount: 1, unknownCount: 1, passCount: 1 }).map(text => text.charAt(0)),
+);
+
+/**
+ * Chips as marks in a node's tooltip (the providers' `overview`): each in its colours, saying what it counts in words.
+ * A status count keeps its mark before them (`✗ 2 failed`), so it reads without its colour too.
+ */
+export const overviewMarks = (chips: readonly StatusChip[]): OverviewPart[] =>
+  chips.map(chip => {
+    const mark = STATUS_MARKS.has(chip.text.charAt(0)) ? `${chip.text.charAt(0)} ` : "";
+    return { name: `${mark}${chip.tip ?? chip.text}`, color: chip.bg, fg: chip.fg };
+  });
 
 /** A tab to open, as a hint takes it. */
 const tabOf = (opens: (() => string | undefined) | undefined) => {

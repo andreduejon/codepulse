@@ -226,6 +226,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                   <GraphView
                     mouseEnabled={mouseEnabled}
                     onSelectRow={props.graph.selectRow}
+                    onClickNode={props.graph.clickNode}
                     onOpenRow={openRow}
                     onLoadMore={props.graph.loadMoreData}
                     scrollboxRef={props.graph.setGraphScrollbox}

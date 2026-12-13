@@ -31,6 +31,11 @@ export function useGraphController(opts: {
   tabLabel: (tab: string, sha: string) => string | null | undefined;
   /** Before a row is selected with the mouse: the ancestry follows it, the command bar is left. */
   beforeSelect: (hash: string) => void;
+  /**
+   * A click on a commit's node, after it selected the row: ancestry mode there, or off. `anchorBefore` is the commit
+   * it ran through before the click (selecting a row outside the chain moves it).
+   */
+  onNodeClick: (hash: string, anchorBefore: string | null) => void;
 }) {
   const { state, actions, navRef } = opts;
   let graphScrollbox: ScrollBoxRenderable | undefined;
@@ -87,6 +92,20 @@ export function useGraphController(opts: {
     }
   });
 
+  /** A click on a row: it is selected, and the graph has the keyboard. */
+  const selectRow = (index: number) => {
+    const commit = state.graphRows()[index]?.commit;
+    if (!commit) return;
+    batch(() => {
+      opts.beforeSelect(commit.hash);
+      actions.setDetailFocused(false);
+      actions.setCursorIndex(index);
+      actions.setScrollTargetIndex(index);
+    });
+    navRef.pendingJumpDirection = null;
+    detailScrollbox?.scrollTo(0);
+  };
+
   return {
     loadData,
     loadMoreData,
@@ -110,18 +129,14 @@ export function useGraphController(opts: {
       const stickyHash = branch ? state.selectedCommit()?.hash : undefined;
       loadData(undefined, stickyHash);
     },
-    /** A click on a row: it is selected, and the graph has the keyboard. */
-    selectRow: (index: number) => {
+    selectRow,
+    /** A click on a commit's node: its row is selected, then ancestry mode turns on there, or off. */
+    clickNode: (index: number) => {
       const commit = state.graphRows()[index]?.commit;
       if (!commit) return;
-      batch(() => {
-        opts.beforeSelect(commit.hash);
-        actions.setDetailFocused(false);
-        actions.setCursorIndex(index);
-        actions.setScrollTargetIndex(index);
-      });
-      navRef.pendingJumpDirection = null;
-      detailScrollbox?.scrollTo(0);
+      const anchorBefore = state.ancestryAnchor();
+      selectRow(index);
+      opts.onNodeClick(commit.hash, anchorBefore);
     },
     setGraphScrollbox: (element: ScrollBoxRenderable) => {
       graphScrollbox = element;

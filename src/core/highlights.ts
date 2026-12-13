@@ -21,3 +21,19 @@ export function toggleAncestry(ports: HighlightPorts): void {
   const anchor = ports.state.selectedCommit()?.hash;
   if (anchor) ports.setAnchor(anchor);
 }
+
+/**
+ * A click on a commit's node in the graph: ancestry on through that commit, or off when it ran through it already
+ * (`anchorBefore`, as it was before the click selected the row). Through another commit, it moves there. As the `a`
+ * key's, turning it on ends search and path mode.
+ */
+export function clickNodeAncestry(ports: HighlightPorts, hash: string, anchorBefore: string | null): void {
+  if (anchorBefore === hash) {
+    ports.clearAnchor();
+    return;
+  }
+  ports.actions.setSearchQuery("");
+  ports.actions.setPathFilter(null);
+  ports.actions.setPathMatchSet(null);
+  ports.setAnchor(hash);
+}

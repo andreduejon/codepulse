@@ -47,6 +47,8 @@ export interface FilterState {
   pathFilter: Accessor<string | null>;
   pathMatchSet: Accessor<Set<string> | null>;
   ancestrySet: Accessor<Set<string> | null>;
+  /** The commit ancestry mode runs through, while it is on: a click on its node turns it off. */
+  ancestryAnchor: Accessor<string | null>;
   highlightSet: Accessor<Set<string> | null>;
   highlightMode: Accessor<HighlightMode>;
 }
@@ -142,6 +144,7 @@ export interface FilterActions {
   setPathFilter: (path: string | null) => void;
   setPathMatchSet: (set: Set<string> | null) => void;
   setAncestrySet: (set: Set<string> | null) => void;
+  setAncestryAnchor: (hash: string | null) => void;
 }
 
 export interface DetailActions {

@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- The graph: the mouse on a commit's node shows what every provider turned on
+  has for that commit, a line each in every view: its runs, resources, findings
+  or quality gate in words, and when. A click on a node turns ancestry mode on
+  through that commit, off on the same node, and moves it to another one.
+
 ## [0.25.2] - 2026-12-13
 
 The rest of the bug hunt's fixes: the bugs found once, of lower severity, and

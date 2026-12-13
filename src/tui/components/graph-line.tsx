@@ -19,15 +19,16 @@ import {
   renderFanOutRow,
   renderGraphRow,
 } from "../graph/render";
-import { edgeMarks, sliceGraphToViewport } from "../graph/viewport";
+import { edgeMarks, isOnNode, sliceGraphToViewport } from "../graph/viewport";
 import { useT } from "../hooks/use-t";
-import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
+import { badgeOf, useGraphColumns, useGraphColumnsFor } from "../providers/graph-columns-context";
 import type { ColumnOpens, RefOpens } from "../providers/module";
+import { nodeClickHint, nodeOverview } from "../providers/node-overview";
 import { formatDateTime, formatRelativeDate } from "../utils/date";
 import { truncateCells } from "../utils/terminal-text";
 import { GraphRowBadges } from "./graph-row-badges";
 import { graphCharsToContent } from "./graph-text";
-import { useHoverTip } from "./hover-tip";
+import { type HoverTipContent, useHoverTip } from "./hover-tip";
 import { ScrollingLabel } from "./scrolling-label";
 
 const NO_COLUMN_OPENS: ColumnOpens = [undefined, undefined];
@@ -53,8 +54,11 @@ export function GraphLine(
     terminalWidth: () => number;
     /** Below 90 columns: no Author and Date, no provider's columns. */
     noColumns: () => boolean;
-    /** With what the badge or column under the mouse opens on a click, if it is on one. */
-    onMouseDown: (event: MouseEvent, opens: RefOpens | undefined) => void;
+    /**
+     * With what the badge or column under the mouse opens on a click, if it is on one, and whether the click is on the
+     * commit's node.
+     */
+    onMouseDown: (event: MouseEvent, opens: RefOpens | undefined, onNode: boolean) => void;
     mouseEnabled?: () => boolean;
     viewportOffset: () => number;
     /** Whether ancestry highlighting is currently active (any commit selected).
@@ -251,6 +255,48 @@ export function GraphLine(
   };
   /** A click on the provider's columns: the tab the column under it counts (`opens`). */
   let cellsBox: BoxRenderable | undefined;
+  /**
+   * The commit's node under the mouse (its lane's two columns): every provider's line for the commit in the app's
+   * tooltip, and a click on it is ancestry mode's (`onNode`). Not the working tree's row: it has no commit.
+   */
+  let onNode = false;
+  let pointedNode = false;
+  const nodeUnder = (event: MouseEvent) =>
+    !!graphTextRef &&
+    !isUncommitted() &&
+    props.mouseEnabled?.() !== false &&
+    isOnNode(event.x - graphTextRef.x, props.row.nodeColumn, {
+      active: props.viewportActive(),
+      offset: props.viewportOffset(),
+      limit: state.graphLaneLimit(),
+    });
+  const columnsFor = useGraphColumnsFor();
+  const overviewTip = (): HoverTipContent => {
+    const hash = commit().hash;
+    const sources = state.providers
+      .getEnabledViews()
+      .filter(view => view !== "git" && view !== "dashboard")
+      .flatMap(view => {
+        const columns = columnsFor(view);
+        return columns
+          ? [{ name: state.providers.set.displayName(view), columns, badges: state.graphBadgesFor(view) }]
+          : [];
+      });
+    const hint = nodeClickHint(state.ancestryAnchor() === hash);
+    return sources.length > 0 ? { titled: nodeOverview(sources, hash, t()), tight: true, hint } : { text: "", hint };
+  };
+  const hoverNode = (event: MouseEvent) => {
+    const now = nodeUnder(event);
+    if (now === onNode) return;
+    onNode = now;
+    hoverTip(now ? event.target : null, now ? overviewTip() : null);
+  };
+  const leaveNode = () => {
+    if (!onNode) return;
+    onNode = false;
+    hoverTip(null);
+  };
+
   /** What a click on each provider column opens: read on hover and click only. */
   const columnOpens = (): ColumnOpens => providerColumns()?.opens?.(commit().hash, rowBadge()) ?? NO_COLUMN_OPENS;
   const pointColumn = (event: MouseEvent) => {
@@ -277,8 +323,12 @@ export function GraphLine(
       }
       onMouseDown={(event: MouseEvent) => {
         const opens = pointed;
+        const node = pointedNode;
         pointed = undefined;
-        props.onMouseDown(event, opens);
+        pointedNode = false;
+        props.onMouseDown(event, opens, node);
+        // Ancestry mode changed at once: the tooltip says what the next click does there now.
+        if (node && onNode && graphTextRef) hoverTip(graphTextRef, overviewTip());
       }}
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
@@ -291,7 +341,18 @@ export function GraphLine(
       <box flexDirection="row" width="100%">
         {/* Graph part: styled via ref + StyledText to bypass reconciler stringification */}
         {/* Sized to its column by the graph's viewport: never cut. */}
-        <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" />
+        <text
+          ref={graphTextRef}
+          flexShrink={0}
+          width={graphWidth()}
+          wrapMode="none"
+          onMouseMove={hoverNode}
+          onMouseOver={hoverNode}
+          onMouseOut={leaveNode}
+          onMouseDown={(event: MouseEvent) => {
+            pointedNode = nodeUnder(event);
+          }}
+        />
         {/* Short hash */}
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
           <text fg={secondaryColumnColor()} wrapMode="none">

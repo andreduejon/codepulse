@@ -12,14 +12,15 @@ import type { MouseEvent } from "@opentui/core";
 import type { GraphBadge } from "../../../core/provider-model";
 import { useHoverTip } from "../../components/hover-tip";
 import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
+import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { statusColor } from "../../utils/status-color";
 import { truncateCells } from "../../utils/terminal-text";
 import { cachedWidths, chipColumnWidths, ciBadgeCounts } from "../graph-column-widths";
-import type { ProviderGraphColumns } from "../module";
+import type { OverviewPart, ProviderGraphColumns } from "../module";
 import { type ChipWords, hasStatusCounts } from "../status-counts";
-import { providerTextColor, StatusChips, statusCountChips, twoColumnHeaders } from "./status-chips";
+import { overviewMarks, providerTextColor, StatusChips, statusCountChips, twoColumnHeaders } from "./status-chips";
 
 /**
  * What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's
@@ -90,6 +91,20 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
 export const ActionsColumnHeaders = twoColumnHeaders("Status", "Last run");
 
 /**
+ * A CI provider's line in a node's tooltip: its runs' counts in words, then when the latest ran. While it runs or
+ * waits, its count says so already.
+ */
+export function ciOverview(badge: GraphBadge | undefined, theme: Theme, words: ChipWords): OverviewPart[] {
+  const chips = statusCountChips(theme, ciBadgeCounts(badge), words);
+  if (!badge || chips.length === 0) return [{ text: "no runs" }];
+  const busy = badge.latestStatus === "running" || badge.latestStatus === "queued";
+  return [
+    ...overviewMarks(chips),
+    ...(badge.latestRunAt && !busy ? [{ text: formatRelativeDate(badge.latestRunAt) }] : []),
+  ];
+}
+
+/**
  * A CI provider's columns: its runs' counts and its last run, a stopped run named as its legend does. With its runs
  * tab, a click on a commit's counts opens it (on a commit with no runs it only selects the row).
  */
@@ -104,6 +119,7 @@ export function ciGraphColumns(cancelled: "cancelled" | "aborted", runsTab?: str
       : {}),
     widths: cachedWidths(badges => chipColumnWidths(badges, ciBadgeCounts)),
     Headers: ActionsColumnHeaders,
+    overview: (_sha, badge, theme) => ciOverview(badge, theme, words),
     Cells: props => (
       <>
         <ActionsCountsColumn

@@ -116,6 +116,7 @@ export function useAncestry(state: AppState, actions: AppActions) {
   /** Activate ancestry mode for the given commit hash. */
   const setAnchor = (hash: string) => {
     ancestryAnchorHash = hash;
+    actions.setAncestryAnchor(hash);
     actions.setAncestrySet(buildFirstParentChain(hash));
   };
 
@@ -128,6 +129,7 @@ export function useAncestry(state: AppState, actions: AppActions) {
   /** Deactivate ancestry mode. */
   const clearAnchor = () => {
     ancestryAnchorHash = null;
+    actions.setAncestryAnchor(null);
     actions.setAncestrySet(null);
   };
 

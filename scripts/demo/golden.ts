@@ -81,6 +81,17 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "graph-node",
+    covers:
+      "a commit's node: every provider's line in its tooltip, in a provider's view, and a click on it for ancestry",
+    args: [
+      ...WIDE,
+      "--play",
+      'tab wait:"✗1" hover:█#4 wait:"click for this commit" shot:tooltip click:█#4 ' +
+        'wait:"click to end ancestry" shot:ancestry',
+    ],
+  },
+  {
     name: "snyk-working-tree",
     covers:
       "Snyk's scan of the working tree on the uncommitted node: its tabs instead of the files, Scan working tree, the " +

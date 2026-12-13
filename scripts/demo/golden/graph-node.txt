@@ -1,0 +1,94 @@
+=== shot 1: tooltip (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
+    │                                                                                                                                         total workflow runs                                    2
+    █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            ├─ ▸ Deploy to shop-prod with a long workflow… 28m ago ✓
+    │                                                                                                                                         └─ ▸ CI #813                                   34m ago ✓
+    █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   ✓2            28m ago
+    │
+    │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   ✗1            4h ago
+  ┌────────────────────────────────────────────────────────┐
+  │ GitHub     ✗ 1 failed  4h ago                          │ry failed payments with exponential backoff, …   ✗1            51m ago
+  │ Jenkins    ✗ 1 failed  5h ago                          │
+  │ OpenShift  nothing in the cluster                      │rice lookups                                    ·······        ·······
+  │ Snyk       not scanned                                 │
+  │ Sonar      ✓ gate passed   Security hotspots C  5h ago │#23 from demo/feature/i18n                      ·······        ·······
+  │                                                        │
+  │ click for this commit's ancestry                       │: add French                                    ·······        ·······
+  └────────────────────────────────────────────────────────┘
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              ·······        ·······
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                             ·······        ·······
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                           ·······        ·······
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                     ·······        ·······
+    │ │ │ │
+    │ │ │ █                     9d1b361   PR #9  fix(search): ignore accents                                ·······        ·······
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                                   ·······        ·······
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                            ·······        ·······
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                             ·······        ·······
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                                           tab Jenkins · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate                           ○ cancelled  ? unknown  ! warning
+
+
+=== shot 2: ancestry (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                        Status         Last run                Actions           Pull requests           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   +1   PR #124   PR #125  feat(api): export request metrics    ●2            running            Reload commit
+    │                                                                                                                                         total workflow runs                                    1
+    █                           e6209dd  feat(api): add a health endpoint                                    ○1            45m ago            └─ ▸ CI #815                                    4h ago ✗
+    │
+    █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   ✓2            28m ago
+    │
+    │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   ✗1            4h ago
+  ┌────────────────────────────────────────────────────────┐
+  │ GitHub     ✗ 1 failed  4h ago                          │ry failed payments with exponential backoff, …   ✗1            51m ago
+  │ Jenkins    ✗ 1 failed  5h ago                          │
+  │ OpenShift  nothing in the cluster                      │rice lookups                                    ·······        ·······
+  │ Snyk       not scanned                                 │
+  │ Sonar      ✓ gate passed   Security hotspots C  5h ago │#23 from demo/feature/i18n                      ·······        ·······
+  │                                                        │
+  │ click to end ancestry mode                             │: add French                                    ·······        ·······
+  └────────────────────────────────────────────────────────┘
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              ·······        ·······
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                             ·······        ·······
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                           ·······        ·······
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                     ·······        ·······
+    │ │ │ │
+    │ │ │ █                     9d1b361   PR #9  fix(search): ignore accents                                ·······        ·······
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                                   ·······        ·······
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' into feature/search                            ·······        ·······
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight matching words                             ·······        ·······
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank results by popularity                           ·······        ·······
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                            main   21 / 86 commits
+  │
+                                                                                                                                                    ✓ passed  ● running  ● queued  ✗ failed  – skipped
+                                               esc clear · tab Jenkins · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate                           ○ cancelled  ? unknown  ! warning
+
+

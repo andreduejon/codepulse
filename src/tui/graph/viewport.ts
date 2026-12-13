@@ -158,3 +158,23 @@ export function edgeMarks(
     right: [inner(rightLine), outer(hiddenRight, rightLine, "▶")],
   };
 }
+
+/**
+ * Whether a column of a commit row's graph (from its left edge, as drawn) is on the commit's node: both columns of its
+ * lane, or the triangle that stands for it while the graph scrolls sideways and the node is out of sight.
+ */
+export function isOnNode(
+  x: number,
+  nodeColumn: number,
+  viewport: Readonly<{ active: boolean; offset: number; limit: number }>,
+): boolean {
+  if (!viewport.active) return x >= nodeColumn * 2 && x < nodeColumn * 2 + 2;
+  // The left edge's 2-column mark comes first, then the lanes in sight, then the right edge's mark.
+  const start =
+    nodeColumn < viewport.offset
+      ? 0
+      : nodeColumn >= viewport.offset + viewport.limit
+        ? 2 + viewport.limit * 2
+        : 2 + (nodeColumn - viewport.offset) * 2;
+  return x >= start && x < start + 2;
+}
