@@ -14,8 +14,8 @@
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
     │                                                                Scope                                        [global]
-    █─╮                         1bb16fb  Merge pull request #23      Copy                GitHub · run                   ▾
-    │ │                                                              Prompt              This is a GitHub Actions run…  ▾
+    █─╮                         1bb16fb  Merge pull request #23      Copy                                     GitHub · run
+    │ │                                                              Prompt             This is a GitHub Actions run from…
     │ █                         0166f71  feat(i18n): add French      Reset to default
     │ │
     │ █─╮                       5245790  Merge branch 'main' int
@@ -108,8 +108,8 @@
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
     │                                                                Scope                                        [global]
-    █─╮                         1bb16fb  Merge pull request #23      Copy                GitHub · run                   ▾
-    │ │                                                              Prompt              This is a GitHub Actions run…  ▴
+    █─╮                         1bb16fb  Merge pull request #23      Copy                                     GitHub · run
+    │ │                                                              Prompt             This is a GitHub Actions run from…
     │ █                         0166f71  feat(i18n): add French      ┌────────────────────────────────────────────────────────────┐
     │ │                                                              │ This is a GitHub Actions run from codepulse, with its      │
     │ █─╮                       5245790  Merge branch 'main' int     │ jobs, the first error and the end of each failed step.     │

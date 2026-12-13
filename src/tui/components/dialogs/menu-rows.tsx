@@ -5,7 +5,7 @@ import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items
 import { cellWidth, clipLeft, clipRight } from "../../utils/terminal-text";
 import { wrapWords } from "../../utils/wrap-words";
 import Badge from "../badge";
-import { DROPDOWN_BADGE_WIDTH, DropdownField } from "../dropdown-field";
+import { DropdownField } from "../dropdown-field";
 import { cutTo, FitText } from "../fit-text";
 import { anchorOf, type TooltipAnchor, TooltipBox } from "../tooltip";
 
@@ -295,11 +295,10 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
   /**
-   * The field the list opens in: the value column, so it ends where a cycle's `[global]` does and starts where the
-   * prompt's field does, the hotkey column empty after it. Its value starts at the same place closed and open.
+   * Closed, its value as an input's, at the right of the value column. Open, the field the list opens in: the value
+   * column, so it ends where a cycle's `[global]` does, the hotkey column empty after it.
    */
   const width = VALUE_COL_WIDTH;
-  const room = width - DROPDOWN_BADGE_WIDTH - 2;
   return (
     <box
       ref={v.itemRef(item)}
@@ -309,7 +308,7 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
       {...withWholeValue(
         v,
         v.rowMouse(item, idx),
-        () => (cellWidth(item.get()) > room ? item.get() : null),
+        () => (!isEditing() && cellWidth(item.get()) > width ? item.get() : null),
         item.explanation,
       )}
       backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
@@ -331,12 +330,10 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
           onCancel={v.cancelEdit}
         />
       ) : (
-        <box width={width} flexShrink={0} flexDirection="row">
-          <text width={width - DROPDOWN_BADGE_WIDTH} paddingX={1} wrapMode="none" fg={v.t().foreground}>
-            {cutTo(item.get(), room)}
-          </text>
-          <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
-            {" ▾ "}
+        // Closed, a value as an input's: Enter or a click makes it the list.
+        <box width={width} flexShrink={0} flexDirection="row" justifyContent="flex-end">
+          <text wrapMode="none" fg={isSel() ? v.t().accent : v.t().foreground}>
+            {cutTo(item.get(), width)}
           </text>
         </box>
       )}
@@ -361,8 +358,7 @@ const renderLines = (
   const isEditing = () => v.editingIdx() === idx();
   const text = () => item.get();
   const width = VALUE_COL_WIDTH;
-  const room = width - DROPDOWN_BADGE_WIDTH - 2;
-  /** The text on one line: its lines joined by a space, cut to the field with `…`. */
+  /** The text on one line: its lines joined by a space, cut to the value column with `…`. */
   const oneLine = () =>
     text()
       .trim()
@@ -386,30 +382,27 @@ const renderLines = (
       {...withWholeValue(
         v,
         v.rowMouse(item, idx),
-        () => (!isEditing() && cellWidth(oneLine()) > room ? text() : null),
+        () => (!isEditing() && cellWidth(oneLine()) > width ? text() : null),
         item.explanation,
       )}
       backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
       <FitText fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>{w => cutTo(item.label, w)}</FitText>
+      {/* Its start as an input's value, at the right of the value column: Enter or a click opens the editor under it. */}
       <box
         width={width}
         flexShrink={0}
         flexDirection="row"
+        justifyContent="flex-end"
         onSizeChange={function (this: Renderable) {
           setField(anchorOf(this));
         }}
       >
         <text
-          width={width - DROPDOWN_BADGE_WIDTH}
-          paddingX={1}
           wrapMode="none"
-          fg={oneLine() ? v.t().foreground : v.t().foregroundMuted}
+          fg={!oneLine() ? v.t().foregroundMuted : isSel() || isEditing() ? v.t().accent : v.t().foreground}
         >
-          {cutTo(oneLine() || item.placeholder || "", room)}
-        </text>
-        <text flexShrink={0} wrapMode="none" fg={isEditing() ? v.t().accent : v.t().foregroundMuted}>
-          {isEditing() ? " ▴ " : " ▾ "}
+          {cutTo(oneLine() || item.placeholder || "", width)}
         </text>
       </box>
       <box width={HOTKEY_COL_WIDTH} flexShrink={0} />

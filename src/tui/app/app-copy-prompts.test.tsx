@@ -68,10 +68,13 @@ test("Menu → Prompts edits a copy's prompt, turns the prompts off and resets t
     expect(a.frame()).not.toContain("for every repository");
     expect(a.lineIndex("Enabled")).toBeLessThan(a.lineIndex("Scope"));
     expect(a.lineIndex("Scope")).toBeLessThan(a.lineIndex("GitHub · run"));
-    // The prompt's start in its field, ending where Scope's value does.
+    // Copy and the prompt's start read as inputs' values, ending where Scope's does: no ▾ before Enter.
     const scope = a.lineIndex("Scope");
-    expect(a.rows()[scope + 2]).toMatch(/Prompt +This is a GitHub Actions run… +▾/);
-    expect(a.rows()[scope + 2]?.indexOf("▾")).toBe((a.rows()[scope]?.indexOf("]") ?? 0) - 1);
+    const end = (row: number) => (a.rows()[row] ?? "").trimEnd().length;
+    expect(a.rows()[scope + 1]).toMatch(/Copy +GitHub · run +$/);
+    expect(a.rows()[scope + 2]).toMatch(/Prompt +This is a GitHub Actions run from… +$/);
+    expect(end(scope + 1)).toBe(end(scope));
+    expect(end(scope + 2)).toBe(end(scope));
     // Enabled, Scope, Copy, then the prompt: Enter opens it whole in an editor under the row, at its end.
     await press(a, "down", 3);
     a.setup.mockInput.pressEnter();
@@ -147,9 +150,7 @@ test("Menu → Prompts' Copy chooses which copy's prompt the tab shows, from a l
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "Mark the false positives.");
     const scope = a.lineIndex("Scope");
-    expect(a.rows()[scope + 1]).toMatch(/Copy +Sonar · issues +▾/);
-    // The field ends where the cycle's value does: its ▾ by Scope's `]`.
-    expect(a.rows()[scope + 1]?.indexOf("▾")).toBe((a.rows()[scope]?.indexOf("]") ?? 0) - 1);
+    expect(a.rows()[scope + 1]).toMatch(/Copy +Sonar · issues +$/);
     expect(a.frame()).not.toContain(SONAR_ISSUES_COPY.prompt.slice(0, 30));
     expect(file.document()).toEqual({ copyPrompts: { prompts: { "sonar.issues": "Mark the false positives." } } });
   });
