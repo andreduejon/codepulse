@@ -84,10 +84,14 @@ export function useStashState(commit: Accessor<Commit | null | undefined>, memor
 
     // Lazy load files if not cached
     if (!stashFileCache().has(stashHash)) {
+      const repo = state.repoPath();
+      // An answer for the repository shown before a switch is dropped, its error too.
+      const stale = () => state.repoPath() !== repo;
       let files: FileChange[];
       try {
-        files = await git.getStashFiles(state.repoPath(), stashHash);
+        files = await git.getStashFiles(repo, stashHash);
       } catch (err) {
+        if (stale()) return;
         // Said, and closed again: nothing empty is kept for it, so opening it again reads it again.
         actions.setError(bannerOrFallback(err, BANNER.git.detailFailed, "Git"));
         setExpandedStashes(prev => {
@@ -97,6 +101,7 @@ export function useStashState(commit: Accessor<Commit | null | undefined>, memor
         });
         return;
       }
+      if (stale()) return;
       setStashFileCache(prev => {
         const m = new Map(prev);
         m.set(stashHash, files);

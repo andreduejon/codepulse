@@ -11,6 +11,19 @@ describe("snykFailureReason", () => {
     ).toBe("Could not find web/yarn.lock.");
   });
 
+  test("leaves out a Windows worktree path, written with backslashes or forward slashes", () => {
+    const root = "C:\\Users\\me\\AppData\\Local\\Temp\\codepulse-snyk-4-a\\worktree";
+    expect(snykFailureReason([`Could not find ${root}\\web\\yarn.lock.`], [root])).toBe(
+      "Could not find web\\yarn.lock.",
+    );
+    expect(
+      snykFailureReason(
+        ["Could not find C:/Users/me/AppData/Local/Temp/codepulse-snyk-4-a/worktree/web/yarn.lock."],
+        [root],
+      ),
+    ).toBe("Could not find web/yarn.lock.");
+  });
+
   test("replaces advice that doesn't fit a clean checkout", () => {
     expect(
       snykFailureReason(

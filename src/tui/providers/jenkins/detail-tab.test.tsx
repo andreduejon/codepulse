@@ -58,6 +58,7 @@ const pipeline: JenkinsJob = {
 
 async function renderJenkinsTab(jobs: JenkinsJob[] | (() => JenkinsJob[]), gate?: Promise<void>) {
   const [cursor, setCursor] = createSignal(0);
+  const [action, setAction] = createSignal<string | null>(null);
   const openBuild = mock((_run: JenkinsRun, _pipeline: JenkinsJob, _entry: number) => {});
   const openTest = mock((_run: JenkinsRun, _failed: JenkinsFailedTest[], _index: number) => {});
   const navRef: DetailNavRef = {
@@ -83,7 +84,7 @@ async function renderJenkinsTab(jobs: JenkinsJob[] | (() => JenkinsJob[]), gate?
             navRef={navRef}
             detailCursorIndex={cursor}
             detailFocused={() => true}
-            setDetailCursorAction={() => {}}
+            setDetailCursorAction={setAction}
             setDetailCursorIndex={setCursor}
             onOpenBuild={openBuild}
             onOpenTestFailure={openTest}
@@ -110,7 +111,16 @@ async function renderJenkinsTab(jobs: JenkinsJob[] | (() => JenkinsJob[]), gate?
     navRef.activateCurrentItem();
     await settle(setup);
   };
-  return { ...setup, row, activate, settle: () => settle(setup), openBuild, openTest, navRef };
+  /** Cursor on the row with this label. */
+  const cursorOn = async (label: string) => {
+    const y = setup
+      .captureCharFrame()
+      .split("\n")
+      .findIndex(line => line.includes(label));
+    setCursor(navRef.itemRefs.findIndex(ref => ref?.screenY === y));
+    await settle(setup);
+  };
+  return { ...setup, row, activate, cursorOn, action, settle: () => settle(setup), openBuild, openTest, navRef };
 }
 
 test("a Jenkins build lists its stages straight under it, with names and marks only", async () => {
@@ -184,5 +194,27 @@ test("Reload asks again for a finished build's test report that could not be rea
     expect(t.row("Tests")).toMatch(/└─ Tests\s+✗\s*$/);
   } finally {
     await t.dispose();
+  }
+});
+
+test("the Tests row's Enter says what it does: a failure's log when tests failed, nothing when they all passed", async () => {
+  const failing = await renderJenkinsTab([pipeline]);
+  try {
+    await failing.cursorOn("└─ Tests");
+    expect(failing.action()).toBe("view failure");
+  } finally {
+    await failing.dispose();
+  }
+  const passed = { ...pipeline, tests: { passCount: 1205, failCount: 0, skipCount: 12, failed: [] } };
+  const passing = await renderJenkinsTab([passed]);
+  try {
+    // A passed build opens folded: its build row first.
+    passing.navRef.activateCurrentItem();
+    await passing.settle();
+    await passing.cursorOn("└─ Tests");
+    expect(passing.row("└─ Tests")).not.toBe("");
+    expect(passing.action()).toBeNull();
+  } finally {
+    await passing.dispose();
   }
 });

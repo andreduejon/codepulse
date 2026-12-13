@@ -331,3 +331,25 @@ test("at 80 columns the file hints go on a line above the rest, both ending wher
     expect(edge("w wrap")).toBe(edge("esc close"));
   });
 });
+
+test("→ to the next file keeps the status letter above the diff", async () => {
+  await withSetup(await renderDiff(), async d => {
+    d.setTarget({ ...d.target(), status: "A", statuses: ["A", "D"] });
+    await d.flush();
+    await d.key("ARROW_RIGHT");
+    expect(d.navigate).toHaveBeenLastCalledWith(expect.objectContaining({ filePath: "second.ts", status: "D" }));
+    await d.flush();
+    expect(d.frame()).toContain("second.ts");
+    expect(d.frame()).toMatch(/^\s*D · \+1 -1/m);
+  });
+});
+
+test("at 80 columns a title that just doesn't fit drops its mode before it reaches esc close", async () => {
+  await withSetup(await renderDiff(), async d => {
+    // "Diff · 1234567 · <27 columns> · unified" is 54 columns: two more than the title has beside esc close.
+    const path = `${"x".repeat(24)}.ts`;
+    d.setTarget({ ...d.target(), filePath: path, fileList: [path], fileIndex: 0 });
+    await d.flush();
+    expect(d.line("esc close")).toMatch(/Diff · 1234567 · x{24}\.ts {2,}esc close/);
+  });
+});

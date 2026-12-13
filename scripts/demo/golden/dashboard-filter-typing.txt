@@ -38,7 +38,7 @@
 
   │                                                           ● upgrade  ● override  ● no fix  ! mature exploit
   │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
-  │                                                                               s show in Snyk · ↑/↓ navigate
+  │                                                                s show in Snyk · enter done · ←/→ switch tab
   │   customer-notification-service   shop                                                                          ift   Snyk   Sonar   filter   58 events
   │
 

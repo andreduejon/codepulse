@@ -1,6 +1,7 @@
 import type { Accessor } from "solid-js";
 import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
+import { branchLabel } from "../../core/git/log";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
 import { DEFAULT_TOOLTIP_DELAY_MS } from "../../core/settings/config";
@@ -267,12 +268,13 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const branchColorMap = createMemo(() => branchColors(state.graphRows()));
   const branchItemList = createMemo<SettingItem[]>(() => {
     const currentBranch = state.currentBranch();
+    const viewing = state.viewingBranch();
     return branchItems({
       branches: state.branches(),
       currentBranch,
       // Without an explicit view, the log follows Show all branches: off means the current branch only.
-      shown: state.viewingBranch() ?? (state.showAllBranches() ? null : currentBranch || null),
-      viewing: !!state.viewingBranch(),
+      shown: viewing ? branchLabel(viewing) : state.showAllBranches() ? null : currentBranch || null,
+      viewing: !!viewing,
       colorIndex: name => branchColorMap().get(name) ?? 0,
       collapsed: { local: localCollapsed, remote: remoteCollapsed },
       toggle: { local: () => setLocalCollapsed(v => !v), remote: () => setRemoteCollapsed(v => !v) },

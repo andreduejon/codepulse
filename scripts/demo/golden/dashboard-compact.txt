@@ -38,7 +38,7 @@
                                                              ✓ passed  ● running  ● queued  ✗ failed  – skipped
   │                                                                           ○ cancelled  ? unknown  ! warning
   │   Dashboard   Git   GitHub   Jenkins   O                                                                        recent   problems first   problems only
-  │                                                                    s show in GitHub · o open · ↑/↓ navigate
+  │                                                                  s show in GitHub · enter collapse · o open
   │   customer-notification-service   shop                                                                          ift   Snyk   Sonar   filter   58 events
   │
 

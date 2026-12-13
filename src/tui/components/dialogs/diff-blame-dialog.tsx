@@ -269,7 +269,9 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
       commitHash: props.target.commitHash,
       filePath: props.target.fileList[newIndex],
       source: props.target.source,
+      status: props.target.statuses?.[newIndex],
       fileList: props.target.fileList,
+      ...(props.target.statuses ? { statuses: props.target.statuses } : {}),
       fileIndex: newIndex,
       ...(props.target.base ? { base: props.target.base } : {}),
     });

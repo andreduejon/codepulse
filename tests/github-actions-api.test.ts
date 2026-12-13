@@ -455,6 +455,29 @@ describe("fetchRunJobs", () => {
     expect(n).toBe(2);
   });
 
+  it("keeps the first page's jobs when a later page can't be read, as when it answers an HTTP error", async () => {
+    const first = () =>
+      new Response(JSON.stringify({ jobs: [makeApiJob({ id: 1, name: "a" })] }), {
+        status: 200,
+        headers: { Link: '<https://api.github.com/repos/o/r/actions/runs/123/jobs?page=2>; rel="next"' },
+      });
+    for (const second of [
+      () => new Response("<html>bad gateway</html>", { status: 200 }),
+      () => new Response(null, { status: 502 }),
+    ]) {
+      let n = 0;
+      mockFetch(
+        mock(async () => {
+          n++;
+          return n === 1 ? first() : second();
+        }),
+      );
+      const { jobs, error } = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 123);
+      expect(error).not.toBeNull();
+      expect(jobs.map(j => j.name)).toEqual(["a"]);
+    }
+  });
+
   it("reports incomplete jobs instead of a silent partial list at the page limit", async () => {
     let n = 0;
     mockFetch(

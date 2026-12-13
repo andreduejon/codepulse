@@ -15,6 +15,7 @@ import { UNCOMMITTED_PLACEHOLDER } from "../../constants";
 import { useT } from "../../hooks/use-t";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { statusColor } from "../../utils/status-color";
+import { truncateCells } from "../../utils/terminal-text";
 import { cachedWidths, chipColumnWidths, ciBadgeCounts } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
 import { type ChipWords, hasStatusCounts } from "../status-counts";
@@ -74,13 +75,12 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
       <text
         fg={fg()}
         wrapMode="none"
-        truncate
         onMouseOver={(event: MouseEvent) =>
           hoverTip(event.target, props.badge?.latestRunAt ? { text: formatDateTime(props.badge.latestRunAt) } : null)
         }
         onMouseOut={() => hoverTip(null)}
       >
-        {label()}
+        {truncateCells(label(), props.width)}
       </text>
     </box>
   );

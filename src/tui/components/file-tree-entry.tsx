@@ -2,6 +2,7 @@ import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import { useT } from "../hooks/use-t";
 import type { FileTreeRow } from "../utils/file-tree";
+import { cutTo, FitText } from "./fit-text";
 import { useCutTip } from "./hover-tip";
 
 interface FileTreeEntryProps {
@@ -81,26 +82,15 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
       </Show>
 
       {/* File/directory name (with banner scroll when cursored + overflow) */}
-      <box flexGrow={1}>
-        <text
-          selectable={!props.mouseEnabled}
-          fg={
-            props.row.isDir
-              ? props.cursored
-                ? t().accent
-                : t().foreground
-              : props.cursored
-                ? t().accent
-                : t().foreground
-          }
-          wrapMode="none"
-          truncate={props.scrolledName == null}
-          onMouseOver={(event: MouseEvent) => cutTip.over(event.target, props.row.name)}
-          onMouseOut={() => cutTip.out()}
-        >
-          {props.scrolledName ?? props.row.name}
-        </text>
-      </box>
+      {/* Cut in the middle, so a file name keeps its extension. */}
+      <FitText
+        selectable={!props.mouseEnabled}
+        fg={props.cursored ? t().accent : t().foreground}
+        onMouseOver={(event: MouseEvent) => cutTip.over(event.target, props.row.name)}
+        onMouseOut={() => cutTip.out()}
+      >
+        {width => props.scrolledName ?? cutTo(props.row.name, width, "middle")}
+      </FitText>
 
       {/* Status letter (always shown when file is present) */}
       <Show when={props.row.file}>

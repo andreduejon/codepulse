@@ -123,6 +123,22 @@ test("a step that fails within its first second keeps its lines: the next step's
   expect(JSON.stringify(excerpt)).not.toContain("upload-artifact");
 });
 
+test("a step that fails within its first second ends at the next step's heading, though that step fails too", () => {
+  const log = stamped([
+    ["02:00", "##[group]Run npm test"],
+    ["02:00", "##[endgroup]"],
+    ["02:00", "##[error]One test failed"],
+    // `if: failure()`, in the same second, and failing as well.
+    ["02:00", "##[group]Run ./collect-diagnostics.sh"],
+    ["02:00", "##[endgroup]"],
+    ["02:00", "##[error]Could not upload the diagnostic report"],
+  ]);
+  const step = { start: Date.parse("2026-12-10T10:02:00Z"), end: Date.parse("2026-12-10T10:02:00Z") + 999 };
+  const excerpt = failureExcerpt(log, { step, actions: true });
+  expect(excerpt.firstErrorInExcerpt?.lines).toEqual(["##[group]Run npm test", "##[error]One test failed"]);
+  expect(JSON.stringify(excerpt)).not.toContain("diagnostic");
+});
+
 test("only a GitHub log ends at its last `##[error]` line", () => {
   const log = "build\n##[error]not GitHub's\nmore\n";
   expect(failureExcerpt(log).firstErrorInExcerpt?.lines.at(-1)).toBe("more");

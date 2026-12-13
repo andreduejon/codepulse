@@ -39,6 +39,7 @@ export const snykModule = providerModule({
       isScanning: snyk.isScanning,
       isReading: snyk.isReading,
       readCachedScan: snyk.readCachedScan,
+      firstParentOf: snyk.firstParentOf,
       scanCommit: snyk.scanCommit,
       get status() {
         return state.providerStatusFor(snykProvider.id);

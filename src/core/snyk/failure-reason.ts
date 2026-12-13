@@ -16,6 +16,15 @@ const KNOWN_REASONS: readonly { pattern: RegExp; reason: string }[] = [
 const NOISE = [/run with `?-d`? for debug output\.?/gi, /please run '[^']+' first\.?/gi];
 
 /**
+ * Each root as given and with its separators turned the other way, longest first: on Windows Snyk prints a worktree
+ * path with backslashes or with forward slashes.
+ */
+function withSlashes(roots: readonly string[]): string[] {
+  const all = roots.flatMap(root => [root, root.replaceAll("\\", "/"), root.replaceAll("/", "\\")]);
+  return [...new Set(all)].sort((a, b) => b.length - a.length);
+}
+
+/**
  * Snyk's reason for a failed project, from the lines it prints under the project's path: one line, without
  * worktree paths or debug hints, with secrets redacted. Null when nothing readable is left.
  */
@@ -25,7 +34,7 @@ export function snykFailureReason(lines: readonly string[], roots: readonly stri
     .filter(Boolean)
     .join(" ");
   for (const { pattern, reason } of KNOWN_REASONS) if (pattern.test(text)) return reason;
-  for (const root of [...roots].sort((a, b) => b.length - a.length)) text = text.replaceAll(`${root}/`, "");
+  for (const root of withSlashes(roots)) text = text.replaceAll(`${root}/`, "").replaceAll(`${root}\\`, "");
   for (const noise of NOISE) text = text.replace(noise, "");
   text = redactDebugValue(text).replace(/\s+/g, " ").trim();
   if (!/[a-z]/i.test(text)) return null;

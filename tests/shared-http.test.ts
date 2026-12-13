@@ -93,6 +93,7 @@ describe("the response body", () => {
   /** A local server: `/stall` sends its headers and one chunk, then nothing; `/slow` a chunk every 80 ms, six times. */
   let cancelled = 0;
   let calls = 0;
+  let jsonCalls = 0;
   const server = Bun.serve({
     port: 0,
     fetch(request) {
@@ -120,6 +121,21 @@ describe("the response body", () => {
           }),
         );
       }
+      // `/json-stall`: JSON headers, then nothing, once; then the JSON.
+      if (path === "/json-stall") {
+        jsonCalls++;
+        if (jsonCalls === 1)
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode('{"jobs": ['));
+              },
+            }),
+            { headers: { "content-type": "application/json; charset=utf-8" } },
+          );
+        return Response.json({ jobs: [] });
+      }
+      if (path === "/missing") return new Response("Not Found", { status: 404 });
       // `/retry`: busy once (its body never ends), then fine.
       calls++;
       if (calls === 1)
@@ -169,6 +185,26 @@ describe("the response body", () => {
     expect(await res.text()).toBe("ok");
     await waitFor(() => cancelled > 0);
     expect(cancelled).toBe(1);
+  });
+
+  test("a JSON answer that stalls after its headers is asked again, as one that never came", async () => {
+    const res = await fetchWithRetry(url("/json-stall"), {}, { ...options, attempts: 2 });
+    expect(await res.json()).toEqual({ jobs: [] });
+    expect(jsonCalls).toBe(2);
+  });
+
+  test("an error answer nobody reads lets go of the caller's cancel at once, its text still there to read", async () => {
+    const ctrl = new AbortController();
+    const removed = mock(() => {});
+    const remove = ctrl.signal.removeEventListener.bind(ctrl.signal);
+    ctrl.signal.removeEventListener = ((...args: Parameters<typeof remove>) => {
+      removed();
+      remove(...args);
+    }) as typeof remove;
+    const res = await fetchWithRetry(url("/missing"), { signal: ctrl.signal }, { ...options, timeoutMs: 60_000 });
+    expect(res.status).toBe(404);
+    expect(removed).toHaveBeenCalled();
+    expect(await res.text()).toBe("Not Found");
   });
 
   afterAll(() => server.stop(true));

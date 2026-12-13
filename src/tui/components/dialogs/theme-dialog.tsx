@@ -7,6 +7,7 @@ import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";
+import { cutTo, FitText } from "../fit-text";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTitleBar, getStandardDialogFrame, NOT_SAVED } from "./dialog-chrome";
@@ -268,15 +269,9 @@ export default function ThemeDialog(
                           selectTheme();
                         }}
                       >
-                        <text
-                          flexGrow={1}
-                          flexShrink={1}
-                          wrapMode="none"
-                          truncate
-                          fg={isHighlighted() ? t().accent : t().foreground}
-                        >
-                          {opt.name}
-                        </text>
+                        <FitText fg={isHighlighted() ? t().accent : t().foreground}>
+                          {width => cutTo(opt.name, width)}
+                        </FitText>
                         <ThemeSwatch
                           picked={isApplied()}
                           lit={isHighlighted()}
@@ -298,9 +293,7 @@ export default function ThemeDialog(
           <box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={0} paddingX={4} overflow="hidden">
             <box flexDirection="row" width="100%" flexShrink={0}>
               <box flexDirection="row" flexGrow={1} minWidth={0}>
-                <text flexShrink={1} wrapMode="none" truncate fg={t().accent}>
-                  <strong>{t().name}</strong>
-                </text>
+                <FitText fg={t().accent}>{width => <strong>{cutTo(t().name, width)}</strong>}</FitText>
               </box>
               <ThemeSwatch
                 picked={savedTheme() === themeName()}

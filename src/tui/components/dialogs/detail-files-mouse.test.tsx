@@ -11,6 +11,7 @@ import {
 import { assertHoverAndRightClick, assertSidebarReadOnly, mountDetail } from "../../../testing/detail-harness";
 import { makeCommitDetail } from "../../../testing/fixtures";
 import { descendants, rgba, withSetup } from "../../../testing/ui-harness";
+import { buildDiffTarget } from "../../utils/diff-target";
 
 // Input order deliberately differs from tree order: diff navigation uses the original list.
 const files: FileChange[] = [
@@ -73,14 +74,8 @@ for (const source of ["commit", "staged", "unstaged", "untracked"] as const) {
       expect(d.state.detailCursorIndex()).toBe(3);
       expect(d.state.detailCursorAction()).toBe(hint);
       const activeFiles = source === "commit" ? d.detail.files : d.working[source];
-      const target = (path: string): DiffTarget => ({
-        commitHash: source === "commit" ? d.detail.hash : "",
-        filePath: path,
-        source,
-        status: activeFiles.find(file => file.path === path)?.status,
-        fileList: activeFiles.map(file => file.path),
-        fileIndex: activeFiles.findIndex(file => file.path === path),
-      });
+      const target = (path: string): DiffTarget =>
+        buildDiffTarget(source === "commit" ? d.detail.hash : "", path, source, activeFiles);
       expect(d.onOpenDiff).toHaveBeenCalledTimes(1);
       expect(d.onOpenDiff).toHaveBeenLastCalledWith(target("src/alpha.ts"));
       await d.key("RETURN");
@@ -102,7 +97,7 @@ for (const source of ["commit", "staged", "unstaged", "untracked"] as const) {
       expect(d.onOpenDiff).toHaveBeenLastCalledWith(target("z-last.ts"));
 
       // Every native text child and blank padding are part of the row hit area.
-      const row = d.exactText("z-last.ts").parent?.parent;
+      const row = d.exactText("z-last.ts").parent;
       if (!row) throw new Error("Missing file row");
       const rowTexts = descendants(row).filter((node): node is TextRenderable => node instanceof TextRenderable);
       expect(rowTexts.length).toBe(source === "untracked" ? 3 : 5);
@@ -146,14 +141,9 @@ test("working-tree tab clicks guard right/disabled tabs and reset collapsed rows
       expect(d.state.detailCursorIndex()).toBe(0);
       expect(d.navRef.itemCount).toBe(7);
       await d.click("beta.ts");
-      expect(d.onOpenDiff).toHaveBeenLastCalledWith({
-        commitHash: "",
-        filePath: "src/nested/beta.ts",
-        source,
-        status: d.working[source][1].status,
-        fileList: d.working[source].map(file => file.path),
-        fileIndex: 1,
-      });
+      expect(d.onOpenDiff).toHaveBeenLastCalledWith(
+        buildDiffTarget("", "src/nested/beta.ts", source, d.working[source]),
+      );
     }
     d.actions.setUncommittedDetail({ ...d.working, staged: [] });
     await d.flush();

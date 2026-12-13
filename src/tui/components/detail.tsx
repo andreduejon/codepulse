@@ -192,7 +192,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
   const infoField = (opts: {
     label: string;
     field: CopyableField;
-    value: () => JSX.Element;
+    value: () => string | undefined;
     spaced?: boolean;
     fallback?: JSX.Element;
     fg?: string;

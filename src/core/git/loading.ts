@@ -6,7 +6,7 @@
  * or live git subprocess dependencies.
  */
 
-import type { Commit, GraphRow, RefInfo } from "./types";
+import type { Branch, Commit, GraphRow, RefInfo } from "./types";
 import { isUncommittedHash, UNCOMMITTED_HASH } from "./types";
 
 /**
@@ -62,6 +62,14 @@ export function findCurrentHeadHash(commits: Commit[]): string | undefined {
 }
 
 /**
+ * HEAD has no commit yet: a new repository, or a branch made with `git checkout --orphan`. Git lists no branch as
+ * checked out then (a detached HEAD has a row of its own).
+ */
+export function headIsUnborn(branches: readonly Branch[]): boolean {
+  return !branches.some(branch => branch.isCurrent && !branch.isRemote);
+}
+
+/**
  * Inject a synthetic "uncommitted changes" node at the front of the commit list
  * when the working tree is dirty.
  *
@@ -69,13 +77,13 @@ export function findCurrentHeadHash(commits: Commit[]): string | undefined {
  * off the tip.
  *
  * @param commits   The commit list to prepend to (mutated in-place).
- * @param headHash  Hash of the current HEAD commit.
+ * @param headHash  Hash of the current HEAD commit: none before the first commit, and the node has no parent.
  */
-export function injectUncommittedNode(commits: Commit[], headHash: string): void {
+export function injectUncommittedNode(commits: Commit[], headHash: string | undefined): void {
   const uncommitted: Commit = {
     hash: UNCOMMITTED_HASH,
     shortHash: "\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7",
-    parents: [headHash],
+    parents: headHash ? [headHash] : [],
     subject: "Uncommitted changes",
     body: "",
     author: "",

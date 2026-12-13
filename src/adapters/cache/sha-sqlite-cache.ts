@@ -288,8 +288,9 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
       }
       return summaries.sort(bySha).map(item => item.summary);
     } catch (error) {
+      // Said, not taken for an empty cache: the caller asks again (the database busy a moment).
       this.registry.reportError(this.root, error);
-      return [];
+      throw error;
     }
   }
 

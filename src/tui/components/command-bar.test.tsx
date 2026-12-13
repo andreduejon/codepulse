@@ -664,6 +664,28 @@ test("narrow, with every provider, the filter's term gives way before the curren
   );
 });
 
+test("at 80 columns on the Dashboard, a current project too long for its row is cut with …, both arrows whole", async () => {
+  await withSetup(
+    await renderDashboardBar(
+      [
+        { path: "/repo/api", group: "demo", appName: "api" },
+        { path: "/repo/shop", group: "demo", appName: "shop-payments-gateway-service" },
+        { path: "/repo/web", group: "demo", appName: "web" },
+      ],
+      ["github-actions", "jenkins", "openshift", "snyk", "sonar"],
+    ),
+    async d => {
+      d.resize(80, 12);
+      await d.flush();
+      const row = d.rows().find(line => line.includes("◂")) ?? "";
+      expect(row).toMatch(/◂\s+shop-pay\S*…\s+▸/);
+      // Its whole name under the mouse.
+      await d.move({ x: row.indexOf("shop-pay") + 1, y: d.rows().indexOf(row) });
+      expect(d.frame()).toContain("shop-payments-gateway-service");
+    },
+  );
+});
+
 test("projects that do not fit beside the branch and the count show as many as fit, then how many are hidden", async () => {
   const names = ["e-ant-backend-service", "e-ant-frontend-application", "e-ant-microservice-gateway"];
   const [width, setWidth] = createSignal<number | "100%">(160);

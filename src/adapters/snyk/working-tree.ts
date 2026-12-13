@@ -5,10 +5,11 @@
  * commit has no ref, so Git's garbage collection takes it, with its objects, once it is old.
  */
 import { existsSync } from "node:fs";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDependencyFile } from "../../core/snyk/dependency-files";
+import { removeFolder } from "../system/remove-folder";
 
 export interface WorkingTreeSnapshot {
   /** The snapshot commit: the working tree's files, HEAD its parent. */
@@ -73,7 +74,7 @@ export async function snapshotWorkingTree(
     );
     return { commit, head: parent };
   } finally {
-    await rm(folder, { recursive: true, force: true }).catch(() => {});
+    await removeFolder(folder).catch(() => {});
   }
 }
 

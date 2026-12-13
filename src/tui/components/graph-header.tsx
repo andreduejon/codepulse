@@ -5,6 +5,8 @@ import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH, HASH_COL_WIDTH, hasGraphColumns } fro
 import { useAppState } from "../context/state";
 import { useT } from "../hooks/use-t";
 import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
+import { truncateCells } from "../utils/terminal-text";
+import { cutTo, FitText } from "./fit-text";
 import { useGraphGeometry } from "./graph-geometry";
 
 /**
@@ -46,15 +48,13 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
         </text>
         {/* Commit hash */}
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1}>
-          <text wrapMode="none" truncate fg={color()}>
-            <strong>Commit</strong>
+          <text wrapMode="none" fg={color()}>
+            <strong>{truncateCells("Commit", HASH_COL_WIDTH - 1)}</strong>
           </text>
         </box>
         {/* Description (commit message + refs) — box wrapper matches data row structure */}
         <box flexDirection="row" flexGrow={1} flexShrink={1} paddingLeft={1} paddingRight={2}>
-          <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={color()}>
-            <strong>Description</strong>
-          </text>
+          <FitText fg={color()}>{width => <strong>{cutTo("Description", width)}</strong>}</FitText>
         </box>
         {/* Author / Date columns — swapped for provider headers when in provider view, none below 90 columns */}
         <Show when={hasGraphColumns(dimensions().width)}>
@@ -65,14 +65,14 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
               <>
                 {/* Author */}
                 <box flexShrink={0} width={AUTHOR_COL_WIDTH} paddingRight={2}>
-                  <text wrapMode="none" truncate fg={color()}>
-                    <strong>Author</strong>
+                  <text wrapMode="none" fg={color()}>
+                    <strong>{truncateCells("Author", AUTHOR_COL_WIDTH - 2)}</strong>
                   </text>
                 </box>
                 {/* Date */}
                 <box flexShrink={0} width={DATE_COL_WIDTH}>
-                  <text wrapMode="none" truncate fg={color()}>
-                    <strong>Date</strong>
+                  <text wrapMode="none" fg={color()}>
+                    <strong>{truncateCells("Date", DATE_COL_WIDTH)}</strong>
                   </text>
                 </box>
               </>

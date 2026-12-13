@@ -105,6 +105,21 @@ export async function fetchWithTimeout(
   return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 
+/** Statuses whose answer has no body: a Response with one can't be made for them. */
+const NO_BODY = new Set([101, 204, 205, 304]);
+
+/**
+ * The answer read whole now, inside its attempt: an error's answer (often never read, and its timeout and the caller's
+ * cancel would wait on it), and a JSON one (a body that stalls after its headers is asked again, as one that never came).
+ * A log streams instead: it can be large, and the timeout counts only its silences.
+ */
+async function readWhole(res: Response): Promise<Response> {
+  if (!res.body || NO_BODY.has(res.status)) return res;
+  if (res.ok && !/json/i.test(res.headers.get("content-type") ?? "")) return res;
+  const body = await res.arrayBuffer();
+  return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
 export async function fetchWithRetry(
   url: string,
   init: RequestInit = {},
@@ -118,8 +133,13 @@ export async function fetchWithRetry(
     try {
       const res = await fetchWithTimeout(url, init, opts);
       if (!isRetryableStatus(res.status) || attempt === opts.attempts) {
+        const read = await readWhole(res).catch(error => {
+          if (isAbortError(error, init.signal) || res.ok) throw error;
+          // An error's status says more than its body that failed: it stays, without the body.
+          return new Response(null, { status: res.status, statusText: res.statusText, headers: res.headers });
+        });
         addDebugEvent({ source, message, status: String(res.status), durationMs: monotonicNow() - started });
-        return res;
+        return read;
       }
       // Retried: this answer is not read, so close it.
       await res.body?.cancel().catch(() => {});

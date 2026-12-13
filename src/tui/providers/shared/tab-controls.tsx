@@ -6,6 +6,7 @@
 import { type KeyEvent, MouseButton, type Renderable } from "@opentui/core";
 import { createEffect, createSignal, type JSX, onCleanup, Show } from "solid-js";
 import { CopiedBadge } from "../../components/copied-badge";
+import { ScrollingLabel } from "../../components/scrolling-label";
 import { useT } from "../../hooks/use-t";
 import type { DetailNavRef } from "../../types/detail-nav-ref";
 import { useDetailRowMouse } from "./detail-rows";
@@ -76,16 +77,12 @@ export function TabControlRow(props: {
       width="100%"
       backgroundColor={props.rows.background(props.id, props.index)}
     >
-      <text
+      <ScrollingLabel
         selectable={!props.mouseEnabled}
-        flexGrow={1}
-        flexShrink={1}
+        text={props.label}
+        active={false}
         fg={props.disabled ? t().foregroundMuted : props.rows.cursored(props.index) ? t().accent : t().foreground}
-        wrapMode="none"
-        truncate
-      >
-        {props.label}
-      </text>
+      />
       <Show when={props.status}>
         <text selectable={!props.mouseEnabled} flexShrink={0} fg={t().foregroundMuted} wrapMode="none">
           {props.status}

@@ -1,6 +1,6 @@
 /** What the v0.25.0 bug hunt found in the diff and blame: each case failed before its fix. */
 import { expect, test } from "bun:test";
-import { chmod, mkdtemp, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getBranches, runGit } from "../src/adapters/git/repo";
@@ -169,3 +169,26 @@ test("a German Git still gives ahead counts and a deleted file's last content", 
     await removeFolder(root);
   }
 });
+
+// Windows makes a symbolic link only with a privilege the runners may not have.
+test.skipIf(process.platform === "win32")(
+  "an untracked or changed symbolic link shows where it points, as Git stores it, not the file it points to",
+  async () => {
+    const { root, git } = await repo();
+    try {
+      await writeFile(join(root, "target.txt"), "the target's own text\n");
+      await symlink("target.txt", join(root, "link"));
+      const untracked = await getFileDiff(root, "", "link", "untracked");
+      expect(untracked.hunks.flatMap(hunk => hunk.lines).map(line => line.content)).toEqual(["target.txt"]);
+      expect((await getFileContent(root, "", "link", "untracked")).lines).toEqual(["target.txt"]);
+      // Committed, then pointed elsewhere: the file view shows the new place too.
+      await git("add", ".");
+      await git(...ME, "commit", "-q", "-m", "link");
+      await rm(join(root, "link"));
+      await symlink("other.txt", join(root, "link"));
+      expect((await getFileContent(root, "", "link", "unstaged")).lines).toEqual(["other.txt"]);
+    } finally {
+      await removeFolder(root);
+    }
+  },
+);

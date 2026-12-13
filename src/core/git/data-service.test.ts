@@ -30,7 +30,7 @@ const history = [
   commit(5, []),
 ];
 
-function harness(pageSize = 3) {
+function harness(pageSize = 3, log: Commit[] = history) {
   const app = {
     commits: [] as Commit[],
     rows: [] as GraphRow[],
@@ -55,8 +55,8 @@ function harness(pageSize = 3) {
   const git = {
     // Copies, as Git gives new ones each time: a load marks its commits (a stash's badge).
     getCommits: mock(async (_repo: string, options: { maxCount?: number; skip?: number } = {}) =>
-      history
-        .slice(options.skip ?? 0, (options.skip ?? 0) + (options.maxCount ?? history.length))
+      log
+        .slice(options.skip ?? 0, (options.skip ?? 0) + (options.maxCount ?? log.length))
         .map(c => ({ ...c, refs: [...c.refs] })),
     ),
     getBranches: async () => branches,
@@ -299,4 +299,35 @@ test("a working tree refresh before anything is shown reads everything", async (
   const h = harness();
   expect(await h.service.refreshWorkTree()).toBe(true);
   expect(h.app.commits.map(c => c.subject)).toEqual(["Commit 1", "Commit 2", "Commit 3"]);
+});
+
+test("before the first commit, changes show as the Uncommitted node alone, selected", async () => {
+  const h = harness(3, []);
+  h.branches([]);
+  h.status({ staged: 1, unstaged: 0, untracked: 1 });
+  await h.service.loadData();
+  expect(h.app.commits.map(c => isUncommittedHash(c.hash))).toEqual([true]);
+  expect(h.app.commits[0]?.parents).toEqual([]);
+  expect(h.app.cursor).toBe(0);
+  // Cleaned up again: it goes, and comes back with the next change, through the working tree's refresh too.
+  h.status(null);
+  await h.service.loadData();
+  expect(h.app.commits).toEqual([]);
+  h.status({ staged: 0, unstaged: 0, untracked: 1 });
+  await h.service.refreshWorkTree();
+  expect(h.app.commits.map(c => isUncommittedHash(c.hash))).toEqual([true]);
+});
+
+test("on a branch made with checkout --orphan, the Uncommitted node shows above the other branches' history", async () => {
+  const h = harness(
+    3,
+    history.map(c => ({ ...c, refs: c.refs.map(ref => ({ ...ref, isCurrent: false })) })),
+  );
+  h.branches([{ name: "main", isCurrent: false, isRemote: false, lastCommitHash: "" }]);
+  h.status({ staged: 2, unstaged: 0, untracked: 0 });
+  await h.service.loadData();
+  expect(isUncommittedHash(h.app.commits[0]?.hash ?? "")).toBe(true);
+  expect(h.app.commits[0]?.parents).toEqual([]);
+  // HEAD isn't further back: no wider pages were read looking for it.
+  expect((h.git.getCommits as ReturnType<typeof mock>).mock.calls.length).toBe(1);
 });

@@ -136,13 +136,14 @@ export function ActionsDetailTab(props: Readonly<ActionsDetailTabProps>) {
         props.readJobLog
           ? {
               label: "Copy run as JSON",
-              json: (run, jobs, signal) => {
+              json: (run, jobs, signal, jobsError) => {
                 const readLog = props.readJobLog as ReadJobLog;
                 return githubRunJson(
                   run.raw,
                   jobs.map(job => job.raw),
                   { readLog, readArtifacts: props.readRunArtifacts },
                   signal,
+                  jobsError,
                 );
               },
             }
