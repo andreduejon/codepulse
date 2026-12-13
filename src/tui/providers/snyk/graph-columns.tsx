@@ -11,17 +11,10 @@ import { BUSY } from "../../utils/busy-text";
 import { clockNow } from "../../utils/clock";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { severityColor } from "../../utils/severity";
-import { statusColor } from "../../utils/status-color";
 import { truncateCells } from "../../utils/terminal-text";
 import { cachedWidths } from "../graph-column-widths";
 import type { OverviewPart, ProviderGraphColumns } from "../module";
-import {
-  overviewMarks,
-  providerTextColor,
-  type StatusChip,
-  StatusChips,
-  twoColumnHeaders,
-} from "../shared/status-chips";
+import { chipParts, providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
 
 export interface SnykGraphColumnProps {
   /** What the row's commit's scan found (its counts, when it ran), or null when that commit has not been scanned. */
@@ -80,7 +73,7 @@ export function severityColumnWidth(badges: Iterable<GraphBadge>): number {
   return width;
 }
 
-function severityChips(theme: Theme, scan: SnykScanSummary): (StatusChip & { weight: number })[] {
+function severityChips(theme: Theme, scan: SnykScanSummary): StatusChip[] {
   return SEVERITIES.map(({ severity, label }) => {
     const count = scan.counts[severity];
     return {
@@ -161,8 +154,8 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
 export const SnykColumnHeaders = twoColumnHeaders("Severity", "Last scan");
 
 /**
- * Snyk's line in a node's tooltip: what the scan found by severity (none in the pass colour), then when it ran, and
- * whether it is stale or partial, as its row's warning-coloured date and `?` say.
+ * Snyk's line in a node's tooltip, as its columns show the commit: the four severity counts, then when it was scanned,
+ * in the warning colour when stale, and a partial scan's `?`; `scanning…` while it scans.
  */
 export function snykOverview(
   scan: SnykScanSummary | null,
@@ -170,15 +163,15 @@ export function snykOverview(
   theme: Theme,
   stale: boolean,
 ): OverviewPart[] {
-  if (scanning) return [{ text: BUSY.scanning }];
-  if (!scan) return [{ text: "not scanned" }];
-  const found = severityChips(theme, scan).filter(chip => chip.weight > 0);
-  const marks =
-    found.length > 0
-      ? overviewMarks(found)
-      : [{ name: "no vulnerabilities", color: statusColor(theme, "pass"), fg: theme.background }];
-  const when = [formatRelativeDate(scan.scannedAt), ...(stale ? ["stale"] : []), ...(scan.partial ? ["partial"] : [])];
-  return [...marks, { text: when.join(" · ") }];
+  if (!scan && !scanning) return [{ text: "not scanned" }];
+  const chips = scan ? chipParts(severityChips(theme, scan)) : [];
+  if (scanning) return [...chips, { text: BUSY.scanning }];
+  if (!scan) return chips;
+  return [
+    ...chips,
+    { text: formatRelativeDate(scan.scannedAt), ...(stale ? { color: theme.warning } : {}) },
+    ...(scan.partial ? [{ text: "?", color: theme.warning }] : []),
+  ];
 }
 
 /** Snyk's columns: each scanned commit's findings by severity, and when it was scanned. */

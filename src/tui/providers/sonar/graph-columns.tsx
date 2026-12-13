@@ -26,7 +26,7 @@ import { statusColor } from "../../utils/status-color";
 import { truncateCells } from "../../utils/terminal-text";
 import { cachedWidths } from "../graph-column-widths";
 import type { OverviewPart, ProviderGraphColumns } from "../module";
-import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
+import { chipParts, providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
 import { chipsWidth } from "../status-counts";
 import { ratingColor } from "./colors";
 
@@ -242,27 +242,21 @@ export function SonarAnalysedColumn(
 export const SonarColumnHeaders = twoColumnHeaders("Quality", "Last analysis");
 
 /**
- * Sonar's line in a node's tooltip: the gate, each software quality rated worse than A by its name and rating
- * (`Reliability C`), then when it was analysed, or that its scan waits in Sonar's queue or runs.
+ * Sonar's line in a node's tooltip, as its columns show the commit: the gate's badge and each quality's, then when it
+ * was analysed, or `queued`, or `running` in the running colour.
  */
 export function sonarOverview(data: SonarCommitData | null, theme: Theme): OverviewPart[] {
   const analysis = shownAnalysis(data);
   const scans = data?.queued ?? [];
-  const waiting = scans.some(scan => scan.startedAt !== null) ? "running" : scans.length > 0 ? "queued" : null;
-  if (!analysis) return [{ text: waiting ?? "not analysed" }];
-  const [gate, ...qualities] = qualityChips(theme, analysis);
-  const gateMark: OverviewPart[] =
-    analysis.gate === "none" || !gate
-      ? []
-      : [{ name: `${gate.text} gate ${analysis.gate}`, color: gate.bg, fg: gate.fg }];
-  const rated = SONAR_RATING_KINDS.flatMap((kind, index) => {
-    const rating = analysis.measures.ratings[kind];
-    const chip = qualities[index];
-    return rating && rating !== "A" && chip
-      ? [{ name: `${BADGE_NAMES[kind]} ${rating}`, color: chip.bg, fg: chip.fg }]
-      : [];
-  });
-  return [...gateMark, ...rated, { text: waiting ?? formatRelativeDate(analysis.date) }];
+  const when: OverviewPart[] = scans.some(scan => scan.startedAt !== null)
+    ? [{ text: "running", color: statusColor(theme, "running") }]
+    : scans.length > 0
+      ? [{ text: "queued" }]
+      : analysis
+        ? [{ text: formatRelativeDate(analysis.date) }]
+        : [];
+  if (!analysis && when.length === 0) return [{ text: "not analysed" }];
+  return [...(analysis ? chipParts(qualityChips(theme, analysis)) : []), ...when];
 }
 
 export function sonarGraphColumns(sonar: {

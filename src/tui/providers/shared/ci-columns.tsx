@@ -20,7 +20,7 @@ import { truncateCells } from "../../utils/terminal-text";
 import { cachedWidths, chipColumnWidths, ciBadgeCounts } from "../graph-column-widths";
 import type { OverviewPart, ProviderGraphColumns } from "../module";
 import { type ChipWords, hasStatusCounts } from "../status-counts";
-import { overviewMarks, providerTextColor, StatusChips, statusCountChips, twoColumnHeaders } from "./status-chips";
+import { chipParts, providerTextColor, StatusChips, statusCountChips, twoColumnHeaders } from "./status-chips";
 
 /**
  * What a CI run count counts, as its run tree's legend names them: a stopped run is GitHub's cancelled, Jenkins's
@@ -91,17 +91,18 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
 export const ActionsColumnHeaders = twoColumnHeaders("Status", "Last run");
 
 /**
- * A CI provider's line in a node's tooltip: its runs' counts in words, then when the latest ran. While it runs or
- * waits, its count says so already.
+ * A CI provider's line in a node's tooltip, as its columns show the commit: its runs' counts, then when the latest ran,
+ * or `running` in the running colour, or `queued`.
  */
 export function ciOverview(badge: GraphBadge | undefined, theme: Theme, words: ChipWords): OverviewPart[] {
   const chips = statusCountChips(theme, ciBadgeCounts(badge), words);
-  if (!badge || chips.length === 0) return [{ text: "no runs" }];
-  const busy = badge.latestStatus === "running" || badge.latestStatus === "queued";
-  return [
-    ...overviewMarks(chips),
-    ...(badge.latestRunAt && !busy ? [{ text: formatRelativeDate(badge.latestRunAt) }] : []),
-  ];
+  if (!badge?.latestRunAt && chips.length === 0) return [{ text: "no runs" }];
+  const last: OverviewPart[] = !badge?.latestRunAt
+    ? []
+    : badge.latestStatus === "running"
+      ? [{ text: "running", color: statusColor(theme, "running") }]
+      : [{ text: badge.latestStatus === "queued" ? "queued" : formatRelativeDate(badge.latestRunAt) }];
+  return [...chipParts(chips), ...last];
 }
 
 /**

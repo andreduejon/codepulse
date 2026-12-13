@@ -19,12 +19,13 @@ import {
   renderFanOutRow,
   renderGraphRow,
 } from "../graph/render";
-import { edgeMarks, isOnNode, sliceGraphToViewport } from "../graph/viewport";
+import { edgeMarks, isOnNode, sliceGraphToViewport, withNodeColor } from "../graph/viewport";
 import { useT } from "../hooks/use-t";
 import { badgeOf, useGraphColumns, useGraphColumnsFor } from "../providers/graph-columns-context";
 import type { ColumnOpens, RefOpens } from "../providers/module";
 import { nodeClickHint, nodeOverview } from "../providers/node-overview";
 import { formatDateTime, formatRelativeDate } from "../utils/date";
+import { hoverFill } from "../utils/hover-fill";
 import { truncateCells } from "../utils/terminal-text";
 import { GraphRowBadges } from "./graph-row-badges";
 import { graphCharsToContent } from "./graph-text";
@@ -95,6 +96,8 @@ export function GraphLine(
   const t = useT();
   const { state } = useAppState();
   const [hovered, setHovered] = createSignal(false);
+  /** The mouse is on the commit's node: it shows that a click does something there. */
+  const [nodeHovered, setNodeHovered] = createSignal(false);
   /** The shown provider's two columns, in place of Author and Date; none in Git. */
   const providerColumns = useGraphColumns();
   const columnWidths = () => props.columnWidths();
@@ -151,7 +154,10 @@ export function GraphLine(
   const fullConnectorChars = createMemo(() => dimChars(renderConnectorRow(props.row, renderOpts())));
 
   /** A full-width row fitted to the viewport with its edge marks; `nodeColumn` is null for non-commit rows. */
-  const frameRow = (full: GraphChar[], nodeColumn: number | null): GraphChar[] => {
+  const frameRow = (whole: GraphChar[], nodeColumn: number | null): GraphChar[] => {
+    // The node under the mouse is lighter, as a badge a click opens: its triangle too, which takes its colour.
+    const full =
+      nodeColumn !== null && nodeHovered() ? withNodeColor(whole, nodeColumn, color => hoverFill(color, t())) : whole;
     if (!props.viewportActive()) return full;
     const offset = props.viewportOffset();
     const marks = edgeMarks(
@@ -289,11 +295,13 @@ export function GraphLine(
     const now = nodeUnder(event);
     if (now === onNode) return;
     onNode = now;
+    setNodeHovered(now);
     hoverTip(now ? event.target : null, now ? overviewTip() : null);
   };
   const leaveNode = () => {
     if (!onNode) return;
     onNode = false;
+    setNodeHovered(false);
     hoverTip(null);
   };
 

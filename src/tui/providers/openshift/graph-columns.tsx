@@ -8,13 +8,7 @@ import { useT } from "../../hooks/use-t";
 import { statusColor } from "../../utils/status-color";
 import { cachedWidths, FIRST_COLUMN_PADDING } from "../graph-column-widths";
 import type { OverviewPart, ProviderGraphColumns } from "../module";
-import {
-  overviewMarks,
-  type StatusChip,
-  StatusChips,
-  statusCountChips,
-  twoColumnHeaders,
-} from "../shared/status-chips";
+import { chipParts, type StatusChip, StatusChips, statusCountChips, twoColumnHeaders } from "../shared/status-chips";
 import { chipsWidth, statusCountTexts } from "../status-counts";
 
 /** Status colors are semantic tokens, not provider accent (OpenShift brand is red). */
@@ -108,16 +102,10 @@ function OpenShiftChipsColumn(
   );
 }
 
-/**
- * OpenShift's line in a node's tooltip: its resources' counts, then the failures and warnings among its events, in
- * words, and the namespaces that run the commit now.
- */
+/** OpenShift's line in a node's tooltip, as its columns show the commit: its Resources' counts, then its Events'. */
 export function openShiftOverview(badge: GraphBadge | undefined, theme: Theme): OverviewPart[] {
-  const problems = eventChips(theme, badge).filter(chip => (chip.weight ?? 0) >= 3);
-  const marks = overviewMarks([...resourceChips(theme, badge), ...problems]);
-  const namespaces = badge?.namespaces?.map(marker => marker.namespace) ?? [];
-  const runs: OverviewPart[] = namespaces.length > 0 ? [{ text: `runs in ${namespaces.join(", ")}` }] : [];
-  return marks.length + runs.length > 0 ? [...marks, ...runs] : [{ text: "nothing in the cluster" }];
+  const parts = chipParts([...resourceChips(theme, badge), ...eventChips(theme, badge)]);
+  return parts.length > 0 ? parts : [{ text: "nothing in the cluster" }];
 }
 
 export const OpenShiftColumnHeaders = twoColumnHeaders("Resources", "Events", FIRST_COLUMN_PADDING);

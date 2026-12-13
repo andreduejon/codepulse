@@ -3,6 +3,7 @@ import type { GraphBadge } from "../../core/provider-model";
 import type { SnykScanSummary } from "../../core/snyk/types";
 import type { SonarCommitData } from "../../core/sonar/types";
 import { createThemeState } from "../context/theme";
+import { statusColor } from "../utils/status-color";
 import type { OverviewPart, ProviderGraphColumns } from "./module";
 import { nodeClickHint, nodeOverview } from "./node-overview";
 import { openShiftOverview } from "./openshift/graph-columns";
@@ -29,7 +30,7 @@ const badge = (fields: Partial<GraphBadge>): GraphBadge => ({
   ...fields,
 });
 
-test("a node's tooltip has a line per provider in the order given, the names padded so the marks line up", () => {
+test("a node's tooltip has a line per provider in the order given, the names padded so the badges line up", () => {
   const words = (text: string): ProviderGraphColumns => ({ ...CI_GRAPH_COLUMNS, overview: () => [{ text }] });
   const lines = nodeOverview(
     [
@@ -40,8 +41,8 @@ test("a node's tooltip has a line per provider in the order given, the names pad
     theme,
   );
   expect(lines.map(line => read(line.line))).toEqual([
-    "GitHub    [✗ 1 failed] 2h ago",
-    // Words alone start a column later: a mark has a space inside its colour before its name.
+    "GitHub    [✗1] 2h ago",
+    // Words alone start a column later: a badge has a space inside its colour before its name.
     "OpenShift  nothing in the cluster",
   ]);
 });
@@ -52,7 +53,7 @@ test("a provider keyed by lower-case hashes is found for the graph's hash", () =
     SHA.toUpperCase(),
     theme,
   );
-  expect(read(lines[0]?.line ?? [])).toBe("Jenkins [✓ 2 passed] 2h ago");
+  expect(read(lines[0]?.line ?? [])).toBe("Jenkins [✓2] 2h ago");
 });
 
 test("the click's hint says what it does: ancestry through the commit, or off on the commit it runs through", () => {
@@ -60,30 +61,38 @@ test("the click's hint says what it does: ancestry through the commit, or off on
   expect(nodeClickHint(true)).toBe("click to end ancestry mode");
 });
 
-test("CI: each count with its mark in words and the last run, nothing about time while a run is busy", () => {
+/** A badge's colours as a part has them. */
+const colours = (part: OverviewPart | undefined) =>
+  part && "name" in part ? { color: part.color, fg: part.fg } : part?.color;
+
+test("CI: the badges its Status column shows, in their colours, then its Last run's words", () => {
   const words = { fail: "failed", running: "running", neutral: "cancelled or skipped", pass: "passed" };
   expect(read(ciOverview(undefined, theme, words))).toBe("no runs");
-  expect(read(ciOverview(badge({}), theme, words))).toBe("no runs");
-  expect(read(ciOverview(badge({ failCount: 2, passCount: 3 }), theme, words))).toBe(
-    "[✗ 2 failed] [✓ 3 passed] 2h ago",
-  );
-  expect(read(ciOverview(badge({ runningCount: 1, latestStatus: "running" }), theme, words))).toBe("[● 1 running]");
+  const failed = ciOverview(badge({ failCount: 2, passCount: 3 }), theme, words);
+  expect(read(failed)).toBe("[✗2] [✓3] 2h ago");
+  expect(colours(failed[0])).toEqual({ color: theme.error, fg: theme.background });
+  const running = ciOverview(badge({ runningCount: 1, latestStatus: "running" }), theme, words);
+  expect(read(running)).toBe("[●1] running");
+  expect(colours(running[1])).toBe(statusColor(theme, "running"));
+  expect(read(ciOverview(badge({ runningCount: 1, latestStatus: "queued" }), theme, words))).toBe("[●1] queued");
 });
 
-test("Snyk: what the scan found by severity, or none in the pass colour, then when, and stale or partial", () => {
+test("Snyk: its four severity badges, then when it scanned, stale in the warning colour, and a partial scan's ?", () => {
   const scan = (counts: SnykScanSummary["counts"], partial = false) =>
     ({ scannedAt: TWO_HOURS_AGO, counts, partial }) as unknown as SnykScanSummary;
   expect(read(snykOverview(null, false, theme, false))).toBe("not scanned");
   expect(read(snykOverview(null, true, theme, false))).toBe("scanning…");
-  expect(read(snykOverview(scan({ critical: 1, high: 0, medium: 4, low: 0 }), false, theme, true))).toBe(
-    "[1 critical] [4 medium] 2h ago · stale",
-  );
-  const clean = snykOverview(scan({ critical: 0, high: 0, medium: 0, low: 0 }, true), false, theme, false);
-  expect(read(clean)).toBe("[no vulnerabilities] 2h ago · partial");
-  expect(clean[0]).toMatchObject({ color: theme.success });
+  const stale = snykOverview(scan({ critical: 1, high: 0, medium: 4, low: 0 }), false, theme, true);
+  expect(read(stale)).toBe("[C1] [H0] [M4] [L0] 2h ago");
+  expect(colours(stale[1])).toEqual({ color: theme.backgroundElementActive, fg: theme.foregroundMuted });
+  expect(colours(stale[4])).toBe(theme.warning);
+  const partial = snykOverview(scan({ critical: 0, high: 0, medium: 0, low: 0 }, true), false, theme, false);
+  expect(read(partial)).toBe("[C0] [H0] [M0] [L0] 2h ago ?");
+  expect(colours(partial[4])).toBeUndefined();
+  expect(colours(partial[5])).toBe(theme.warning);
 });
 
-test("Sonar: the gate, the qualities rated worse than A by name, then when, or that its scan waits", () => {
+test("Sonar: the gate's badge and each quality's, then when it was analysed, or that its scan waits or runs", () => {
   const analysis = {
     key: "an-1",
     gate: "failed",
@@ -98,27 +107,19 @@ test("Sonar: the gate, the qualities rated worse than A by name, then when, or t
     ({ sha: SHA, analyses: [], queued: [], ...fields }) as unknown as SonarCommitData;
   expect(read(sonarOverview(null, theme))).toBe("not analysed");
   expect(read(sonarOverview(data({ queued: [{ startedAt: null }] as never }), theme))).toBe("queued");
-  expect(read(sonarOverview(data({ analyses: [analysis] as never }), theme))).toBe(
-    "[✗ gate failed] [Reliability C] [Security hotspots E] 2h ago",
-  );
+  expect(read(sonarOverview(data({ analyses: [analysis] as never }), theme))).toBe("[✗] [S0] [R16] [M1] [H3] 2h ago");
   expect(
     read(
       sonarOverview(data({ analyses: [analysis] as never, queued: [{ startedAt: TWO_HOURS_AGO }] as never }), theme),
     ),
-  ).toBe("[✗ gate failed] [Reliability C] [Security hotspots E] running");
+  ).toBe("[✗] [S0] [R16] [M1] [H3] running");
 });
 
-test("OpenShift: its resources, the failures and warnings among its events, and where it runs now", () => {
+test("OpenShift: the badges of its Resources column, then its Events column's", () => {
   expect(read(openShiftOverview(undefined, theme))).toBe("nothing in the cluster");
   const running = badge({
     lanes: { live: { passCount: 1, failCount: 0, runningCount: 1, unknownCount: 0 } },
     counts: { warnings: 2, normal: 5 },
-    namespaces: [
-      { namespace: "production", state: "live" },
-      { namespace: "staging", state: "rolling" },
-    ],
   });
-  expect(read(openShiftOverview(running, theme))).toBe(
-    "[● 1 running] [✓ 1 passed] [2 warnings] runs in production, staging",
-  );
+  expect(read(openShiftOverview(running, theme))).toBe("[●1] [✓1] [2] [5]");
 });

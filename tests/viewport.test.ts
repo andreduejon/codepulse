@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { buildGraph, computeSingleViewportOffset, getMaxGraphColumns } from "../src/core/git/graph";
 import type { GraphChar, RenderOptions } from "../src/tui/graph/render";
 import { renderConnectorRow, renderGraphRow } from "../src/tui/graph/render";
-import { edgeMarks, isOnNode, sliceGraphToViewport } from "../src/tui/graph/viewport";
+import { edgeMarks, isOnNode, sliceGraphToViewport, withNodeColor } from "../src/tui/graph/viewport";
 import { makeCommit, printGraph } from "./test-helpers";
 
 describe("Viewport", () => {
@@ -273,5 +273,25 @@ describe("isOnNode", () => {
     expect([0, 1, 2].map(x => isOnNode(x, 1, scrolled))).toEqual([true, true, false]);
     // The right edge's mark follows the six lanes in sight: columns 14 and 15.
     expect([13, 14, 15].map(x => isOnNode(x, 10, scrolled))).toEqual([false, true, true]);
+  });
+});
+
+describe("withNodeColor", () => {
+  const lighter = (color: string) => `${color}+`;
+  test("only the node's character takes the colour, split out of a run it shares", () => {
+    const row: GraphChar[] = [
+      { char: "│ ", color: "red" },
+      { char: "█─╮", color: "blue" },
+    ];
+    expect(withNodeColor(row, 1, lighter)).toEqual([
+      { char: "│ ", color: "red" },
+      { char: "█", color: "blue+" },
+      { char: "─╮", color: "blue" },
+    ]);
+  });
+
+  test("a blank where the node's column is stays as it is", () => {
+    const row: GraphChar[] = [{ char: "  │", color: "red" }];
+    expect(withNodeColor(row, 0, lighter)).toEqual(row);
   });
 });

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mountApp } from "../../testing/app-harness";
 import { makeCommit } from "../../testing/fixtures";
 import { withSetup } from "../../testing/ui-harness";
-import { eventually, waitForFrame } from "../../testing/wait";
+import { eventually, waitFor, waitForFrame } from "../../testing/wait";
 
 const hash = (c: string) => c.repeat(40);
 // A merge whose second parent's lane passes by the first parent's row: `█ │` there.
@@ -69,5 +69,19 @@ test("the mouse on a node says what a click does there, on a lane passing by not
     await a.move(nodeOf(a, "Base"));
     await a.move(nodeOf(a, "Main work"));
     await waitForFrame(a.setup, "click to end ancestry mode");
+  });
+});
+
+test("the node under the mouse is lighter, as a badge a click opens, and its colour again once the mouse leaves", async () => {
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Main work");
+    const node = nodeOf(a, "Main work");
+    const colour = () => String(a.cellAt(node.x, node.y)?.fg);
+    const before = colour();
+    await a.move(node);
+    await waitFor(() => colour() !== before);
+    // The lane passing by on the same row isn't the node: it doesn't count, and the node is as it was.
+    await a.move(nodeOf(a, "Main work", "│"));
+    await waitFor(() => colour() === before);
   });
 });

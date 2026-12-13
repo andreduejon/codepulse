@@ -178,3 +178,23 @@ export function isOnNode(
         : 2 + (nodeColumn - viewport.offset) * 2;
   return x >= start && x < start + 2;
 }
+
+/**
+ * A commit row's characters with its node's in another colour (lighter under the mouse, as a badge a click opens):
+ * the character at the node's column, split out of a longer one if it shares one.
+ */
+export function withNodeColor(chars: GraphChar[], nodeColumn: number, recolor: (color: string) => string): GraphChar[] {
+  const at = nodeColumn * 2;
+  let pos = 0;
+  return chars.flatMap(gc => {
+    const start = pos;
+    pos += gc.char.length;
+    if (at < start || at >= pos || gc.char[at - start] === " ") return [gc];
+    const cut = at - start;
+    return [
+      ...(cut > 0 ? [{ ...gc, char: gc.char.slice(0, cut) }] : []),
+      { ...gc, char: gc.char.charAt(cut), color: recolor(gc.color) },
+      ...(cut + 1 < gc.char.length ? [{ ...gc, char: gc.char.slice(cut + 1) }] : []),
+    ];
+  });
+}
