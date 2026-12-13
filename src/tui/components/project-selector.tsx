@@ -17,11 +17,13 @@ import {
 } from "../utils/project-selector-rows";
 import { scrollElementIntoView } from "../utils/scroll";
 import { clipLeft } from "../utils/terminal-text";
+import { cutTo, FitText } from "./fit-text";
 import { KeyHintList } from "./key-hint";
 import { LOGO_WIDTH } from "./logo-art";
 import { ScreenLogo } from "./logo-banner";
 import MessageBox from "./message-box";
 import MoreMarker from "./more-marker";
+import { ScrollingLabel } from "./scrolling-label";
 
 const DETAIL_COL_WIDTH = 32;
 
@@ -274,9 +276,9 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                         <Show
                           when={row.kind === "path-input"}
                           fallback={
-                            <text wrapMode="none" truncate fg={t().accent}>
-                              {row.kind === "group" ? <strong>{row.label}</strong> : ""}
-                            </text>
+                            <FitText fg={t().accent}>
+                              {width => (row.kind === "group" ? <strong>{cutTo(row.label, width)}</strong> : "")}
+                            </FitText>
                           }
                         >
                           <input
@@ -300,15 +302,14 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                     >
                       {repoRow => (
                         <>
-                          <text
-                            wrapMode="none"
-                            truncate
+                          <ScrollingLabel
+                            text={repoRow().current ? `${repoRow().label} (current)` : repoRow().label}
+                            active={false}
+                            grow={false}
                             fg={
                               cursor() === idx() ? t().accent : repoRow().current ? t().foregroundMuted : t().foreground
                             }
-                          >
-                            {repoRow().current ? `${repoRow().label} (current)` : repoRow().label}
-                          </text>
+                          />
                           <Show when={repoRow().detail}>
                             {detail => (
                               <>

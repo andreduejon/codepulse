@@ -353,7 +353,7 @@
     ├─┼─╯ │ │ │       │                                                                                                                          │  ├─ ▾ inventory/
     █─┼─╮ │ │ │       │         0d02d96  Merge pull request #22 from demo/chore/eslint-9                    ·······        ·······               │  │  └─ reservations.ts                   A   +33 -0
     │ │ │ │ │ │       │                                                                                                                          │  ├─ ▾ payments/
-    │ │ █ │ │ │       │         337db73  chore(lint): move to ESLint 9                                      ·······        ·······               │  │  ├─ gateway-client-...le-name.test.ts A  +170 -0
+    │ │ █ │ │ │       │         337db73  chore(lint): move to ESLint 9                                      ·······        ·······               │  │  ├─ gateway-client-w…ile-name.test.ts A  +170 -0
     │ │ │ │ │ │       │                                                                                                                          │  │  ├─ gateway.ts                        M    +2 -2
     █─┼─┼─┼─┼─┼─╮     │         bd35bdd  Merge pull request #21 from demo/bugfix/cart-badge                 ·······        ·······               │  │  ├─ retry.test.ts                     A   +47 -0
     │ │ │ │ │ │ │     │                                                                                                                          │  │  └─ retry.ts                          A   +34 -0

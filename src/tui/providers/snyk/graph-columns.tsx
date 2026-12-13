@@ -11,6 +11,7 @@ import { BUSY } from "../../utils/busy-text";
 import { clockNow } from "../../utils/clock";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { severityColor } from "../../utils/severity";
+import { truncateCells } from "../../utils/terminal-text";
 import { cachedWidths } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
 import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
@@ -133,13 +134,13 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
         fg={fg()}
         wrapMode="none"
         flexShrink={1}
-        truncate
         onMouseOver={(event: MouseEvent) =>
           hoverTip(event.target, props.scan ? snykScanTimeTip(props.scan.scannedAt, stale()) : null)
         }
         onMouseOut={() => hoverTip(null)}
       >
-        {label()}
+        {/* The partial `?` keeps its two columns. */}
+        {truncateCells(label(), props.width - (partial() ? 2 : 0))}
       </text>
       {partial() ? (
         <text flexShrink={0} wrapMode="none" fg={props.dimmed ? t().foregroundMuted : t().warning}>

@@ -97,7 +97,7 @@ for (const source of ["commit", "staged", "unstaged", "untracked"] as const) {
       expect(d.onOpenDiff).toHaveBeenLastCalledWith(target("z-last.ts"));
 
       // Every native text child and blank padding are part of the row hit area.
-      const row = d.exactText("z-last.ts").parent?.parent;
+      const row = d.exactText("z-last.ts").parent;
       if (!row) throw new Error("Missing file row");
       const rowTexts = descendants(row).filter((node): node is TextRenderable => node instanceof TextRenderable);
       expect(rowTexts.length).toBe(source === "untracked" ? 3 : 5);

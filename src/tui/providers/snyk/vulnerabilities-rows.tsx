@@ -2,6 +2,7 @@ import type { MouseEvent, Renderable } from "@opentui/core";
 import { For, Show } from "solid-js";
 import { isMatureExploit, type SnykVulnerabilityEntry } from "../../../core/snyk/parser";
 import { CopiedBadge } from "../../components/copied-badge";
+import { cutTo, FitText } from "../../components/fit-text";
 import { useCutTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { severityColor } from "../../utils/severity";
@@ -65,22 +66,18 @@ function Field(fieldProps: {
           {fieldProps.branch}
           {textIndex === 0 ? (fieldProps.last ? "└─ " : "├─ ") : fieldProps.last ? "   " : "│  "}
         </text>
-        <text
+        <FitText
           selectable={!v.mouseEnabled()}
-          flexGrow={1}
-          flexShrink={1}
-          wrapMode="none"
-          truncate={v.bannerOverflow() === 0 || !cursored()}
           fg={cursored() ? t().accent : toneColor(t(), line.tone)}
           onMouseOver={(event: MouseEvent) => cutTip.over(event.target, line.full ?? text)}
           onMouseOut={() => cutTip.out()}
         >
-          {line.wrap
-            ? highlightMatch(text, v.query(), t().snykBg)
-            : cursored()
+          {width =>
+            !line.wrap && cursored()
               ? v.scrolled(line.full ?? text, true, v.metadataWidth())
-              : highlightMatch(text, v.query(), t().snykBg)}
-        </text>
+              : highlightMatch(cutTo(text, width), v.query(), t().snykBg)
+          }
+        </FitText>
         <Show when={textIndex === 0 && line.suffix}>
           <text selectable={!v.mouseEnabled()} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
             {` ${line.suffix}`}
@@ -145,20 +142,18 @@ function Entry(entryProps: {
         >
           {expanded() ? "▾ " : "▸ "}
         </text>
-        <text
+        <FitText
           selectable={!v.mouseEnabled()}
-          flexGrow={1}
-          flexShrink={1}
-          wrapMode="none"
-          truncate={v.bannerOverflow() === 0 || !cursored()}
           fg={cursored() ? t().accent : t().foreground}
           onMouseOver={(event: MouseEvent) => cutTip.over(event.target, entry.label)}
           onMouseOut={() => cutTip.out()}
         >
-          {cursored()
-            ? v.scrolled(entry.label, true, v.findingLabelWidth())
-            : highlightMatch(entry.label, v.query(), t().snykBg)}
-        </text>
+          {width =>
+            cursored()
+              ? v.scrolled(entry.label, true, v.findingLabelWidth())
+              : highlightMatch(cutTo(entry.label, width), v.query(), t().snykBg)
+          }
+        </FitText>
         <Show when={entryProps.markNew !== false && v.isNew(entry)}>
           <text selectable={!v.mouseEnabled()} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
             {" new"}
@@ -243,22 +238,20 @@ function PackageView(packageProps: { view: VulnerabilityRowsView; pkg: PackageRo
         >
           {isEmpty() ? "· " : expanded() ? "▾ " : "▸ "}
         </text>
-        <text
+        <FitText
           selectable={!v.mouseEnabled() || isEmpty()}
-          flexGrow={1}
-          flexShrink={1}
-          wrapMode="none"
-          truncate={v.bannerOverflow() === 0 || !cursored()}
           fg={cursored() ? t().accent : pkg.self || isEmpty() ? t().foregroundMuted : t().foreground}
           onMouseOver={(event: MouseEvent) => cutTip.over(event.target, pkg.self ? "self" : pkg.name)}
           onMouseOut={() => cutTip.out()}
         >
-          {pkg.self
-            ? "self"
-            : cursored()
-              ? v.scrolled(pkg.name, true, v.packageLabelWidth(pkg))
-              : highlightMatch(shortCoordinate(pkg.name), v.query(), t().snykBg)}
-        </text>
+          {width =>
+            pkg.self
+              ? "self"
+              : cursored()
+                ? v.scrolled(pkg.name, true, v.packageLabelWidth(pkg))
+                : highlightMatch(cutTo(shortCoordinate(pkg.name), width), v.query(), t().snykBg)
+          }
+        </FitText>
         <Count
           view={v}
           current={pkg.entries.length}
@@ -324,28 +317,24 @@ export function SectionView(sectionProps: { view: VulnerabilityRowsView; section
         >
           {isEmpty() ? "· " : expanded() ? "▾ " : "▸ "}
         </text>
-        <text
-          selectable={!v.mouseEnabled() || isEmpty()}
-          flexGrow={section.note ? 0 : 1}
-          flexShrink={section.note ? 0 : 1}
-          wrapMode="none"
-          truncate={v.bannerOverflow() === 0 || !cursored()}
-          fg={labelColor()}
+        {/* With a note the label keeps its width and the note is cut. */}
+        <Show
+          when={section.note}
+          fallback={
+            <FitText selectable={!v.mouseEnabled() || isEmpty()} fg={labelColor()}>
+              {width => (!isEmpty() ? <strong>{cutTo(label(), width)}</strong> : cutTo(label(), width))}
+            </FitText>
+          }
         >
-          {!isEmpty() ? <strong>{label()}</strong> : label()}
-        </text>
-        <Show when={section.note}>
           {note => (
-            <text
-              selectable={!v.mouseEnabled() || isEmpty()}
-              flexGrow={1}
-              flexShrink={1}
-              wrapMode="none"
-              truncate
-              fg={t().foregroundMuted}
-            >
-              {`  ${note()}`}
-            </text>
+            <>
+              <text selectable={!v.mouseEnabled() || isEmpty()} flexShrink={0} wrapMode="none" fg={labelColor()}>
+                {!isEmpty() ? <strong>{label()}</strong> : label()}
+              </text>
+              <FitText selectable={!v.mouseEnabled() || isEmpty()} fg={t().foregroundMuted}>
+                {width => cutTo(`  ${note()}`, width)}
+              </FitText>
+            </>
           )}
         </Show>
         <Count

@@ -445,12 +445,13 @@ test("references expand canonical children with their own dev flag, cycles stop,
   const longName = "@fixture/a-very-long-transitive-dependency";
   scan.dependencyProjects[0].graphs[0].packages[5].name = longName;
   await withSetup(await renderDependencies(scan, 20), async narrow => {
-    for (const label of ["parent@1.0.0", "@fixture/shared@4.0.0"]) {
+    // Narrow, the nested name is cut with …: found by what is left of it.
+    for (const label of ["parent@1.0.0", "@fixture/sh"]) {
       narrow.actions.setDetailCursorIndex(narrow.index(label));
       narrow.navRef.activateCurrentItem();
       await narrow.flush();
     }
-    narrow.actions.setDetailCursorIndex(narrow.index(`${longName}@5.0.0`));
+    narrow.actions.setDetailCursorIndex(narrow.index("@fixture/a"));
     await narrow.flush();
     expect(narrow.frame()).not.toContain("Path:");
     const visible = narrow.text("@fixture/a").plainText;

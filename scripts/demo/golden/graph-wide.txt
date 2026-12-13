@@ -51,7 +51,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                              +267 -5
     │                                                                                                                                         ├─ ▾ src/payments/
-    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-wit...g-file-name.test.ts A +170 -0
+    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-with…ng-file-name.test.ts A +170 -0
     │                                                                                                                                         │  ├─ gateway.ts                               M   +2 -2
     █                           3447db9   v0.42.0   main   +2   +1  docs: rewrite the README for the new …  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0
@@ -98,7 +98,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                              +267 -5
     │                                                                                                                                         ├─ ▾ src/payments/
-    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-wit...g-file-name.test.ts A +170 -0
+    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-with…ng-file-name.test.ts A +170 -0
     │                                                                                                                                         │  ├─ gateway.ts                               M   +2 -2
     █                           3447db9   v0.42.0   main   +2   +1  docs: rewrite the README for the new …  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0
@@ -192,7 +192,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                              +267 -5
     │                                                                                                                                         ├─ ▾ src/payments/
-    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-wit...g-file-name.test.ts A +170 -0
+    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-with…ng-file-name.test.ts A +170 -0
     │                                                                                                                                         │  ├─ gateway.ts                               M   +2 -2
     █                           3447db9   v0.42.0   main   +2   +1  docs: rewrite the README for the new …  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0
@@ -250,7 +250,7 @@
     █                           917f7b3  perf(cart): cache price lookups                                    Noah Park      20h ago            02. Mar 2026 02:30
     │
     █─╮                         1bb16fb  Merge pull request #23 from demo/feature/i18n                      Sam O'Brien    2d ago             Subject
-    │ │                                                                                                                                       feat(payments): retry fail...long enough to need cutting
+    │ │                                                                                                                                       feat(payments): retry failed payments with exponential …
     │ █                         0166f71  feat(i18n): add French                                             Sam O'Brien    2d ago
     │ │                                                                                                                                       Body
     │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              Sam O'Brien    2d ago             Timeouts and 5xx answers are retried after 1s and 2s
@@ -286,7 +286,7 @@
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
     █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                              +267 -5
     │                                                                                                                                         ├─ ▾ src/payments/
-    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-wit...g-file-name.test.ts A +170 -0
+    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago            │  ├─ gateway-client-with…ng-file-name.test.ts A +170 -0
     │                                                                                                                                         │  ├─ gateway.ts                               M   +2 -2
     █                           3447db9   v0.42.0   main   +2   +1  docs: rewrite the README for the new …  Noah Park      1h ago             │  ├─ retry.test.ts                            A  +47 -0
     │                                                                                                                                         │  └─ retry.ts                                 A  +34 -0

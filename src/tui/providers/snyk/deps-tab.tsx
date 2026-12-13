@@ -2,6 +2,7 @@ import type { KeyEvent, Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
 import { detailUsableWidth } from "../../components/detail-types";
+import { cutTo } from "../../components/fit-text";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useT } from "../../hooks/use-t";
@@ -137,8 +138,8 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
     return `${name}${incomplete ? " · incomplete" : ""}`;
   };
   /** Filter hits within the package name (or the whole label for an exact `name@version` query), like matching. */
-  const highlightedLabel = (row: DependencyTreeRow) => {
-    const text = label(row);
+  const highlightedLabel = (row: DependencyTreeRow, width: number) => {
+    const text = cutTo(label(row), width);
     const query = filter.query().trim();
     const at = query.lastIndexOf("@") > 0 ? text.length : text.lastIndexOf("@");
     const name = at > 0 ? text.slice(0, at) : text;
@@ -425,17 +426,18 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
                 index={index}
                 rows={rowsUi}
                 layout={layout(row)}
-                label={
+                label={width =>
                   row.kind !== "dependency" && !isEmptyHeader(row) ? (
-                    <strong>{label(row)}</strong>
+                    <strong>{cutTo(label(row), width)}</strong>
                   ) : cursored(index()) && row.kind === "dependency" ? (
                     scrolledCells(label(row, true), bannerOffset(), labelWidth(row))
                   ) : row.kind === "dependency" ? (
-                    highlightedLabel(row)
+                    highlightedLabel(row, width)
                   ) : (
-                    label(row)
+                    cutTo(label(row), width)
                   )
                 }
+                fullLabel={label(row, true)}
                 copied={copiedId() === row.key}
                 filtering={filtering()}
                 mouseEnabled={props.mouseEnabled}

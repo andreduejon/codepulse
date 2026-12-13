@@ -181,6 +181,22 @@ test("Enter opens a pull request: its branch, target and author, then its files 
   );
 });
 
+test("a branch too long for the tab is cut with …, not clipped", async () => {
+  const headRef = `feature/${"checkout-".repeat(12)}end`;
+  const loadFiles = mock(async () => ({ mergeBase: "b".repeat(40), files: [] }));
+  await withSetup(
+    await mountPulls({ pulls: [pull({ headRef })], cursor: 1, height: 12, props: { loadFiles } }),
+    async t => {
+      t.navRef.activateCurrentItem();
+      await settle(t);
+      const branch = t.rows().find(line => line.includes("feature/checkout-")) ?? "";
+      expect(branch.trimEnd()).toEndWith("…");
+      expect(branch.trimEnd().length).toBeLessThanOrEqual(90);
+      expect(branch).not.toContain("→ main");
+    },
+  );
+});
+
 test("the graph previews a merge only for the pull request under the mouse or the cursor, none on Reload commit", async () => {
   const previews: unknown[] = [];
   await withSetup(

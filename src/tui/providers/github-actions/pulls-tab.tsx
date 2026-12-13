@@ -292,11 +292,18 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
             </Match>
             <Match when={row.kind === "note" && row}>
               {note => (
-                <text selectable={!props.mouseEnabled} wrapMode="none" fg={t().foregroundMuted}>
-                  {/* A leaf of the pull request, like its files: its branch and author, or why its files aren't there. */}
-                  <span style={{ fg: t().border }}>{`${note().lead}${note().last ? "└─ " : "├─ "}`}</span>
-                  {note().text}
-                </text>
+                // A leaf of the pull request, like its files: its branch and author, or why its files aren't there.
+                <box flexDirection="row" width="100%">
+                  <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+                    {`${note().lead}${note().last ? "└─ " : "├─ "}`}
+                  </text>
+                  <ScrollingLabel
+                    selectable={!props.mouseEnabled}
+                    text={note().text}
+                    active={false}
+                    fg={t().foregroundMuted}
+                  />
+                </box>
               )}
             </Match>
             <Match when={row.kind === "file" && row}>

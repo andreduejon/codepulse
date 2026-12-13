@@ -1,5 +1,6 @@
-import type { MouseEvent, Renderable, TextRenderable } from "@opentui/core";
+import type { MouseEvent, Renderable } from "@opentui/core";
 import { type JSX, Show } from "solid-js";
+import { FitText } from "../../components/fit-text";
 import { useCutTip } from "../../components/hover-tip";
 import { useT } from "../../hooks/use-t";
 import { severityColor } from "../../utils/severity";
@@ -61,8 +62,13 @@ export function DependencyRow(props: {
   index: () => number;
   rows: SnykRows;
   layout: DependencyRowLayout;
-  /** The label as shown: bold header, highlighted name, or the scrolled full name on the cursor. */
-  label: JSX.Element;
+  /**
+   * The label as shown, for the columns it has: bold header, highlighted name (cut to them with `cutTo`), or the
+   * scrolled full name on the cursor.
+   */
+  label: (width: number) => JSX.Element;
+  /** The whole label, for the tooltip of a cut one. */
+  fullLabel: string;
   copied: boolean;
   filtering: boolean;
   mouseEnabled?: boolean;
@@ -107,20 +113,14 @@ export function DependencyRow(props: {
             {row.expandable ? (row.expanded ? "▾ " : "▸ ") : "· "}
           </text>
         </Show>
-        <text
+        <FitText
           selectable={!props.mouseEnabled}
-          flexGrow={1}
-          flexShrink={1}
           fg={cursored() ? t().accent : empty ? t().foregroundMuted : t().foreground}
-          wrapMode="none"
-          truncate
-          onMouseOver={(event: MouseEvent) =>
-            cutTip.over(event.target, (event.target as TextRenderable | null)?.plainText ?? "")
-          }
+          onMouseOver={(event: MouseEvent) => cutTip.over(event.target, props.fullLabel)}
           onMouseOut={() => cutTip.out()}
         >
           {props.label}
-        </text>
+        </FitText>
         <Show when={markers(row)}>{muted(markers(row))}</Show>
         <Show when={row.scope === "dev"}>{muted(" dev")}</Show>
         {/* Closed rows while filtering: matches below, like header counts. */}

@@ -8,6 +8,7 @@ import { useOpensHint } from "../../hooks/use-opens-hint";
 import { useT } from "../../hooks/use-t";
 import { hoverFill } from "../../utils/hover-fill";
 import { statusColor } from "../../utils/status-color";
+import { truncateCells } from "../../utils/terminal-text";
 import { type ChipKind, type ChipWords, chipsWidth, countEntries, countText } from "../status-counts";
 
 /** One coloured count block in a provider graph column, rendered as ` text `. */
@@ -190,13 +191,13 @@ export function twoColumnHeaders(firstLabel: string, secondLabel: string, paddin
   return (props: Readonly<{ first: number; second: number; color: string }>) => (
     <>
       <box flexShrink={0} width={props.first} paddingRight={paddingRight}>
-        <text wrapMode="none" truncate fg={props.color}>
-          <strong>{firstLabel}</strong>
+        <text wrapMode="none" fg={props.color}>
+          <strong>{truncateCells(firstLabel, props.first - paddingRight)}</strong>
         </text>
       </box>
       <box flexShrink={0} width={props.second}>
-        <text wrapMode="none" truncate fg={props.color}>
-          <strong>{secondLabel}</strong>
+        <text wrapMode="none" fg={props.color}>
+          <strong>{truncateCells(secondLabel, props.second)}</strong>
         </text>
       </box>
     </>

@@ -19,6 +19,7 @@ import { hoverFill } from "../utils/hover-fill";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { uiName } from "../utils/ui-name";
 import { DashboardEventText } from "./dashboard-event-text";
+import { cutTo, FitText } from "./fit-text";
 import { type HoverTipContent, useHoverTip } from "./hover-tip";
 
 /** Width of the Time column: `09:05` and its padding. */
@@ -113,10 +114,24 @@ export function DashboardView(
     if (index >= 0) scheduleScrollIntoView(schedule, () => rowWindow.scrollIntoView(index));
   });
 
+  /** What the Dashboard says without rows to show. */
+  const emptyText = () =>
+    d.loading()
+      ? "reading events…"
+      : d.totalCount() > 0
+        ? d.filter()
+          ? `No event matches "${d.filter()}". Esc clears the filter.`
+          : d.hidden().size === 0 && d.mode() === "problems only"
+            ? `No problems in the last ${days() === 1 ? "day" : `${days()} days`}. p shows every event.`
+            : "Every event is hidden. Click a provider's badge to show its events."
+        : days() === 1
+          ? "Nothing happened in the last day."
+          : `Nothing happened in the last ${days()} days.`;
+
   const header = (label: string) => (
-    <text wrapMode="none" truncate fg={t().accent}>
-      <strong>{label}</strong>
-    </text>
+    <box flexDirection="row" width="100%">
+      <FitText fg={t().accent}>{width => <strong>{cutTo(label, width)}</strong>}</FitText>
+    </box>
   );
 
   return (
@@ -156,20 +171,8 @@ export function DashboardView(
         <Show
           when={d.rows().length > 0}
           fallback={
-            <box paddingLeft={2} height={1} flexShrink={0}>
-              <text wrapMode="none" truncate fg={t().foregroundMuted}>
-                {d.loading()
-                  ? "reading events…"
-                  : d.totalCount() > 0
-                    ? d.filter()
-                      ? `No event matches "${d.filter()}". Esc clears the filter.`
-                      : d.hidden().size === 0 && d.mode() === "problems only"
-                        ? `No problems in the last ${days() === 1 ? "day" : `${days()} days`}. p shows every event.`
-                        : "Every event is hidden. Click a provider's badge to show its events."
-                    : days() === 1
-                      ? "Nothing happened in the last day."
-                      : `Nothing happened in the last ${days()} days.`}
-              </text>
+            <box flexDirection="row" paddingLeft={2} height={1} flexShrink={0}>
+              <FitText fg={t().foregroundMuted}>{width => cutTo(emptyText(), width)}</FitText>
             </box>
           }
         >
@@ -329,7 +332,7 @@ export function DashboardView(
                               />
                             </box>
                             <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
-                              <text wrapMode="none" truncate fg={muted()}>
+                              <text wrapMode="none" fg={muted()}>
                                 {strong(eventRow().event.sha.slice(0, 7))}
                               </text>
                             </box>

@@ -117,7 +117,7 @@ test("stash directory and header shifts route exact indices to cached stash diff
     await d.click("beta.ts");
     expect(d.state.detailCursorIndex()).toBe(3);
     expect(d.onOpenDiff).toHaveBeenLastCalledWith(target(0, "src/nested/beta.ts"));
-    const row = d.text("beta.ts").parent?.parent;
+    const row = d.text("beta.ts").parent;
     if (!row) throw new Error("Missing stash file row");
     expect(d.navRef.itemRefs[3]).toBe(row);
     const labels = descendants(row)
@@ -128,7 +128,7 @@ test("stash directory and header shifts route exact indices to cached stash diff
       // Cursor changes rebuild stash rows; resolve live text nodes after every flush.
       d.actions.setDetailCursorIndex(0);
       await d.flush();
-      const currentRow = d.text("beta.ts").parent?.parent;
+      const currentRow = d.text("beta.ts").parent;
       if (!currentRow) throw new Error("Missing stash file row");
       expect(d.navRef.itemRefs[3]).toBe(currentRow);
       const node = descendants(currentRow).find(

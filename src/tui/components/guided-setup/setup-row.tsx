@@ -7,6 +7,7 @@ import { wrapWords } from "../../utils/wrap-words";
 import { ThemeSwatch } from "../dialogs/theme-dialog";
 import { DropdownField } from "../dropdown-field";
 import { useHoverTip } from "../hover-tip";
+import { ScrollingLabel } from "../scrolling-label";
 import { COPIED, isFixed, MARK_WIDTH, onOff, ROW_WIDTH, type SelectableRow, type SetupRow, VALUE_WIDTH } from "./model";
 
 type TextRow = Extract<SelectableRow, { kind: "text" }>;
@@ -83,9 +84,7 @@ export function SetupRowView(
   /** A row's columns as the Menu draws them: the label, then the value right-aligned, then its mark on a provider's. */
   const columns = (label: string, labelColor: () => string, value: JSX.Element, mark?: () => boolean | null) => (
     <>
-      <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
-        {label}
-      </text>
+      <ScrollingLabel selectable={false} text={label} active={false} fg={labelColor()} />
       <box width={valueRoom()} flexShrink={0} flexDirection="row" justifyContent="flex-end">
         {value}
       </box>
@@ -219,9 +218,7 @@ export function SetupRowView(
         <Match when={edited() && row.kind === "text" && row}>
           {field => (
             <>
-              <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={t().accent}>
-                {field().label}
-              </text>
+              <ScrollingLabel selectable={false} text={field().label} active={false} fg={t().accent} />
               <DropdownField
                 initial={field().value()}
                 placeholder={field().placeholder}
@@ -263,9 +260,7 @@ export function SetupRowView(
         <Match when={row.kind === "theme" && row}>
           {theme => (
             <>
-              <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
-                {theme().label}
-              </text>
+              <ScrollingLabel selectable={false} text={theme().label} active={false} fg={labelColor()} />
               <ThemeSwatch
                 selectable={false}
                 picked={ctx.theme() === theme().id}
