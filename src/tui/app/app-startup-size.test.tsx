@@ -40,7 +40,7 @@ test("startup error uses the selected custom theme passed to App", async () => {
 
 test("startup selector and fatal errors respect minimum dimensions and recover after resizing", async () => {
   const modes: (Extract<StartupMode, { kind: "selector" | "error" }> & { message: string })[] = [
-    { kind: "selector", message: "Doesn't look like a git repo", knownRepos: [] },
+    { kind: "selector", message: "Doesn't look like a Git repository", knownRepos: [] },
     { kind: "error", message: "Git is not installed or not on PATH.\nInstall Git, or add it to PATH." },
   ];
   for (const startupMode of modes) {

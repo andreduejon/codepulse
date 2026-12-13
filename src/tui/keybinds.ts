@@ -113,7 +113,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
       ["enter", "Apply theme"],
       ["esc", "Close and discard preview"],
       ["d", "Toggle Details"],
-      ["PgUp/PgDn", "Page through Details"],
+      ["page up/page down", "Page through Details"],
     ]),
     ...section("Help", [
       ["g", "Top"],
@@ -163,7 +163,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
       ["q", "Quit"],
       ["esc", "Cancel / back"],
       ["g/G", "Top / bottom"],
-      ["PgUp/PgDn", "Page up / down"],
+      ["page up/page down", "Page up / down"],
       ["shift ↑/↓", "Move 10 rows"],
       ["↑/↓  or  j/k", "Move selection"],
     ]),

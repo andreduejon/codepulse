@@ -164,6 +164,7 @@ test("Enter opens a pull request: its branch, target and author, then its files 
         source: "range",
         status: "M",
         fileList: ["src/api/metrics.ts", "README.md"],
+        statuses: ["A", "M"],
         fileIndex: 1,
         base: "b".repeat(40),
       });

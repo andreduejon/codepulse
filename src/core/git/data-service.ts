@@ -13,6 +13,7 @@ import {
   computeSilentMaxCount,
   computeTargetIndex,
   findCurrentHeadHash,
+  headIsUnborn,
   injectUncommittedNode,
   isStaleResult,
 } from "./loading";
@@ -152,9 +153,15 @@ export function createGitDataService(ports: GitDataPorts) {
       // HEAD can sit past the first page (an old branch checked out while --all shows newer work).
       // Without it there is no selection anchor and no uncommitted row, so widen the page a few times.
       const logIncludesHead = effectiveAll || !effectiveBranch;
+      const unborn = logIncludesHead && headIsUnborn(branches);
       for (
         let count = silentMaxCount;
-        !silent && logIncludesHead && !findCurrentHeadHash(commits) && commits.length >= count && count < pageSize * 16;
+        !silent &&
+        logIncludesHead &&
+        !unborn &&
+        !findCurrentHeadHash(commits) &&
+        commits.length >= count &&
+        count < pageSize * 16;
       ) {
         count *= 2;
         commits = await git.getCommits(path, { ...logOptions, maxCount: count }, ctrl.signal);
@@ -178,7 +185,7 @@ export function createGitDataService(ports: GitDataPorts) {
       // Inject a synthetic "uncommitted changes" node at index 0 when the
       // working tree is dirty. Its parent is the current HEAD commit so
       // buildGraph draws it as a side branch off the tip.
-      if (wtStatus && headHash) {
+      if (wtStatus && (headHash || unborn)) {
         injectUncommittedNode(commits, headHash);
       }
 
@@ -257,7 +264,9 @@ export function createGitDataService(ports: GitDataPorts) {
       const hadUncommitted = current.length > 0 && isUncommittedHash(current[0].hash);
       const baseCommits = hadUncommitted ? current.slice(1) : current;
       const headHash = findCurrentHeadHash(baseCommits);
-      const wantUncommitted = Boolean(wtStatus && headHash);
+      const wantUncommitted = Boolean(
+        wtStatus && (headHash || (!state.viewingBranch() && headIsUnborn(state.branches()))),
+      );
 
       if (hadUncommitted === wantUncommitted) {
         batch(() => {
@@ -269,7 +278,7 @@ export function createGitDataService(ports: GitDataPorts) {
       }
 
       const nextCommits = [...baseCommits];
-      if (wantUncommitted && headHash) injectUncommittedNode(nextCommits, headHash);
+      if (wantUncommitted) injectUncommittedNode(nextCommits, headHash);
       const rows = buildGraph(nextCommits);
       const selectedNow = state.selectedCommit()?.hash;
       const targetIndex = computeTargetIndex(rows, selectedNow);

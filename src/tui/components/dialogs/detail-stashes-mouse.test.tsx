@@ -5,6 +5,7 @@ import type { Commit, DiffTarget, FileChange } from "../../../core/git/types";
 import { assertHoverAndRightClick, assertSidebarReadOnly, mountDetail } from "../../../testing/detail-harness";
 import { makeCommitDetail } from "../../../testing/fixtures";
 import { descendants, withSetup } from "../../../testing/ui-harness";
+import { buildDiffTarget } from "../../utils/diff-target";
 
 // Original order differs from tree order, so diff navigation must use the cache.
 const files: FileChange[] = [
@@ -72,14 +73,7 @@ test("stash directory and header shifts route exact indices to cached stash diff
   await withSetup(await renderStashes(), async d => {
     const target = (stashIndex: number, path: string): DiffTarget => {
       const list = stashIndex === 0 ? files : secondFiles;
-      return {
-        commitHash: d.stashes[stashIndex].hash,
-        filePath: path,
-        source: "stash",
-        status: list.find(file => file.path === path)?.status,
-        fileList: list.map(file => file.path),
-        fileIndex: list.findIndex(file => file.path === path),
-      };
+      return buildDiffTarget(d.stashes[stashIndex].hash, path, "stash", list);
     };
     await d.click("stash@{0}");
     await d.click("stash@{1}");

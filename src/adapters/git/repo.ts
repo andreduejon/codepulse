@@ -372,6 +372,12 @@ export async function fetchRemoteRefs(
   return fetched;
 }
 
+/** Git's first line of an error, without its "error: " or "fatal: ". */
+function firstGitLine(detail: string): string {
+  const first = detail.split("\n").find(line => line.trim()) ?? "";
+  return first.replace(/^(error|fatal): /, "") || "Git refused the fast-forward";
+}
+
 /**
  * Moves each local branch that is only behind its remote branch up to it, like `git pull --ff-only`, after a fetch.
  * The checked-out branch moves with its files (`git merge --ff-only`), and only while no tracked file has changes.
@@ -413,7 +419,22 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
       result.skipped.push({ branch: branch.name, reason: "other-worktree" });
       continue;
     }
-    const count = await runGit(repoPath, ["rev-list", "--count", `${branch.ref}..${branch.upstream}`]);
+    // The remote branch is read once: a fetch in another window may have moved it since the list above, even back.
+    const target = await runGit(repoPath, ["rev-parse", "--verify", `${branch.upstream}^{commit}`]);
+    const to = target.stdout.trim();
+    if (target.exitCode !== 0 || !to) {
+      const detail = target.stderr.trim();
+      if (detail) debugError("Git", detail);
+      result.skipped.push({ branch: branch.name, reason: "failed", detail: firstGitLine(detail) });
+      continue;
+    }
+    if (to === branch.sha || (await runGit(repoPath, ["merge-base", "--is-ancestor", to, branch.sha])).exitCode === 0)
+      continue;
+    if ((await runGit(repoPath, ["merge-base", "--is-ancestor", branch.sha, to])).exitCode !== 0) {
+      result.skipped.push({ branch: branch.name, reason: "diverged" });
+      continue;
+    }
+    const count = await runGit(repoPath, ["rev-list", "--count", `${branch.sha}..${to}`]);
     const commits = Number.parseInt(count.stdout.trim(), 10) || 0;
     if (branch.current) {
       const status = await runGit(repoPath, ["status", "--porcelain", "--untracked-files=no"]);
@@ -422,7 +443,7 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
         continue;
       }
       // Git overwrites ignored files by default: a file the upstream starts tracking (a local `.env`) must stay.
-      const merge = await runGit(repoPath, ["merge", "--ff-only", "--no-overwrite-ignore", "--quiet", branch.upstream]);
+      const merge = await runGit(repoPath, ["merge", "--ff-only", "--no-overwrite-ignore", "--quiet", to]);
       if (merge.exitCode !== 0) {
         const detail = merge.stderr.trim();
         if (detail) debugError("Git", detail);
@@ -434,29 +455,23 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
           result.skipped.push({ branch: branch.name, reason: "untracked", files });
           continue;
         }
-        const first = detail.split("\n").find(line => line.trim()) ?? "Git refused the fast-forward";
-        result.skipped.push({ branch: branch.name, reason: "failed", detail: first.replace(/^(error|fatal): /, "") });
+        result.skipped.push({ branch: branch.name, reason: "failed", detail: firstGitLine(detail) });
         continue;
       }
     } else {
-      const target = await runGit(repoPath, ["rev-parse", "--verify", `${branch.upstream}^{commit}`]);
       // The old value makes it a no-op if the branch moved since it was read.
       const update = await runGit(repoPath, [
         "update-ref",
         "-m",
         "codepulse: fast-forward",
         branch.ref,
-        target.stdout.trim(),
+        to,
         branch.sha,
       ]);
-      if (target.exitCode !== 0 || update.exitCode !== 0) {
-        const detail = (update.stderr || target.stderr).trim();
+      if (update.exitCode !== 0) {
+        const detail = update.stderr.trim();
         if (detail) debugError("Git", detail);
-        result.skipped.push({
-          branch: branch.name,
-          reason: "failed",
-          detail: (detail.split("\n")[0] ?? "").replace(/^(error|fatal): /, "") || "Git refused the fast-forward",
-        });
+        result.skipped.push({ branch: branch.name, reason: "failed", detail: firstGitLine(detail) });
         continue;
       }
     }

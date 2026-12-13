@@ -80,10 +80,10 @@ export async function startupProps(
       knownRepos: settings.knownRepos(),
     };
   } else if (repoRoot === null && !(await git.isGitRepo(opts.repoPath))) {
-    // Not a git repo — show project selector with message
+    // Not a Git repository: the project selector, with a message
     startupMode = {
       kind: "selector",
-      message: "Doesn't look like a git repo",
+      message: "Doesn't look like a Git repository",
       messagePath: opts.repoPath,
       knownRepos: settings.knownRepos(),
     };

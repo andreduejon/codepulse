@@ -32,8 +32,8 @@ const SEP_LEN = 3;
 /** Width reserved for "esc close" on the right side of the title bar. */
 const ESC_CLOSE_WIDTH = 10;
 
-/** Title bar has paddingX={4}, so 4 chars on each side. */
-const TITLE_PADDING = 8;
+/** The dialog's frame (1 column) and the title bar's paddingX={4} on each side. */
+const TITLE_PADDING = 10;
 
 export function getDialogTitleContentWidth(dialogWidth: number): number {
   return Math.max(0, dialogWidth - TITLE_PADDING - ESC_CLOSE_WIDTH);

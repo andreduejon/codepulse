@@ -511,7 +511,14 @@ test("details replace theme list without resizing, pin predefined metadata, and 
     expect(d.frame()).not.toContain("active element");
     await d.click("d details");
     expect(bounds()).toEqual(originalBounds);
-    for (const s of ["HEX", "Preview", "PgUp/PgDn", "Active element", "backgroundElementActive", "Catppuccin Mocha"])
+    for (const s of [
+      "HEX",
+      "Preview",
+      "page up/page down",
+      "Active element",
+      "backgroundElementActive",
+      "Catppuccin Mocha",
+    ])
       expect(d.frame()).not.toContain(s);
     for (const s of ["active element", "muted text"]) expect(d.frame()).toContain(s);
     const selected = d.point("Nord");

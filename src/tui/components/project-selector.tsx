@@ -26,7 +26,7 @@ import MoreMarker from "./more-marker";
 const DETAIL_COL_WIDTH = 32;
 
 interface ProjectSelectorProps {
-  /** Informational message to show (e.g. "Doesn't look like a git repo"). */
+  /** Informational message to show (e.g. "Doesn't look like a Git repository"). */
   message?: string;
   /** Path associated with the message — shown on a separate muted line. */
   messagePath?: string;

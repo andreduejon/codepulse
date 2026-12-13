@@ -1,6 +1,7 @@
 import type { BoxRenderable, Renderable } from "@opentui/core";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { DASHBOARD_MODES } from "../../core/dashboard-settings";
+import { branchLabel } from "../../core/git/log";
 import { isUncommittedHash } from "../../core/git/types";
 import type { EventSource, ProviderView } from "../../core/provider-model";
 import type { KnownRepoInfo } from "../../core/settings/config";
@@ -110,7 +111,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   };
 
   const checkedOutBranch = () => state.currentBranch();
-  const viewingBranch = () => state.viewingBranch();
+  const viewingBranch = () => {
+    const view = state.viewingBranch();
+    return view && branchLabel(view);
+  };
   const viewingOtherBranch = () => !!viewingBranch() && viewingBranch() !== checkedOutBranch();
   const branchColorIndex = (name: string | null | undefined) =>
     name ? (state.graphRows().find(row => row.branchName === name)?.nodeColor ?? null) : null;

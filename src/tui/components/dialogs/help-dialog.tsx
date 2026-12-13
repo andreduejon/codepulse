@@ -25,9 +25,15 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
   let scrollboxRef: ScrollBoxRenderable | undefined;
   const scrollMore = useScrollMore();
 
+  /** Another tab starts at its top. */
+  const selectTab = (tab: HelpTab) => {
+    if (tab === activeTab()) return;
+    setActiveTab(tab);
+    scrollboxRef?.scrollTo(0);
+  };
   const moveTab = (delta: -1 | 1) => {
     const next = HELP_TABS[HELP_TABS.findIndex(tab => tab.id === activeTab()) + delta];
-    if (next) setActiveTab(next.id);
+    if (next) selectTab(next.id);
   };
 
   useModalKeys(e => {
@@ -64,7 +70,7 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
         paddingY={1}
       >
         <DialogTitleBar title="Help" onClose={props.onClose} />
-        <DialogTabs tabs={HELP_TABS} active={activeTab()} dialogWidth={dialogWidth} onSelect={setActiveTab} />
+        <DialogTabs tabs={HELP_TABS} active={activeTab()} dialogWidth={dialogWidth} onSelect={selectTab} />
 
         {/* Keybind list */}
         <scrollbox

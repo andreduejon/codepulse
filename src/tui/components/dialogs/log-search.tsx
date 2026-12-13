@@ -3,6 +3,7 @@ import { useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, type JSX, on, onCleanup, Show, untrack } from "solid-js";
 import { useT } from "../../hooks/use-t";
 import { scheduleScrollIntoView, useScrollSchedule } from "../../utils/scroll";
+import { cellWidth, sliceCells } from "../../utils/terminal-text";
 
 /**
  * Search inside a log or object viewer: `/` opens the search row, typing jumps to the first hit, Enter keeps the
@@ -316,12 +317,16 @@ export function useSidewaysReveal(opts: {
     const at = opts.search.current();
     const term = opts.search.term();
     if (opts.wrap() || at === null || !term) return 0;
-    const start = (opts.texts()[at] ?? "").toLowerCase().indexOf(term);
-    const end = start + term.length;
+    const text = opts.texts()[at] ?? "";
+    const found = text.toLowerCase().indexOf(term);
+    if (found < 0) return 0;
+    // In columns: a wide character (CJK, an emoji) takes two.
+    const start = cellWidth(text.slice(0, found));
+    const end = start + cellWidth(text.slice(found, found + term.length));
     const width = opts.width();
-    if (start < 0 || width <= 0 || end <= width) return 0;
+    if (width <= 0 || end <= width) return 0;
     // Shown: `…`, then the text from offset + 1. The hit ends inside the width and starts right of the `…`.
     return Math.max(1, Math.min(start - 1, end - width + REVEAL_MARGIN));
   });
-  return text => (offset() > 0 ? `…${text.slice(offset() + 1)}` : text);
+  return text => (offset() > 0 ? `…${sliceCells(text, offset() + 1, cellWidth(text))}` : text);
 }
