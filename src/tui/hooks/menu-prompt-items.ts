@@ -18,7 +18,13 @@ import type { SettingItem } from "./menu-items-types";
 /** The prompt's lines in the tab: a default prompt shows whole, a longer one ends in `…` (whole under the mouse). */
 export const PROMPT_LINES = 5;
 
-/** A copy as the list names it: its provider, then its row's label (`GitHub · Copy run as JSON`). */
+/**
+ * What a copy copies, as the Copy row names it after its provider (`GitHub · run`): its row's label without `Copy` and
+ * `as JSON`, which the row says already. A label of another shape stays whole.
+ */
+export const copySubject = (copy: CopyCommand): string => copy.label.replace(/^Copy (.+) as JSON$/, "$1");
+
+/** A copy as the list names it: its provider, then what it copies (`GitHub · run`). */
 export interface NamedCopy {
   copy: CopyCommand;
   name: string;

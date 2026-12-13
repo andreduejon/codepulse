@@ -14,16 +14,16 @@
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
     │                                                                Scope                                        [global]
-    █─╮                         1bb16fb  Merge pull request #23      Copy                GitHub · Copy run as JSON               ▾
-    │ │                                                              Prompt
-    │ █                         0166f71  feat(i18n): add French      This is a GitHub Actions run from codepulse, with its jobs,
-    │ │                                                              the first error and the end of each failed step. Find the
-    │ █─╮                       5245790  Merge branch 'main' int     cause of the failure, say whether it looks flaky or caused by
-    │ │ │                                                            the change, and propose the smallest fix.
-    │ █ │                       484821c  feat(i18n): add German
-    │ │ │                                                            Reset to default
-    │ █ │                       3ad11a2  feat(i18n): extract the
+    █─╮                         1bb16fb  Merge pull request #23      Copy                          GitHub · run         ▾
+    │ │
+    │ █                         0166f71  feat(i18n): add French      Prompt
+    │ │                                                               This is a GitHub Actions run from codepulse, with its jobs,
+    │ █─╮                       5245790  Merge branch 'main' int      the first error and the end of each failed step. Find the
+    │ │ │                                                             cause of the failure, say whether it looks flaky or caused
+    │ █ │                       484821c  feat(i18n): add German       by the change, and propose the smallest fix.
     │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the
+    │ │ │                                                            Reset to default
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
     │ │ │ │
     │ │ │ █                     9d1b361  fix(search): ignore acc
@@ -61,16 +61,16 @@
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
     │                                                                Scope                                        [global]
-    █─╮                         1bb16fb  Merge pull request #23      Copy                GitHub · Copy run as JSON               ▴
-    │ │                                                              Prompt             ┌─────────────────────────────────────────┐
-    │ █                         0166f71  feat(i18n): add French      This is a GitHub Ac│ GitHub · Copy run as JSON               │
-    │ │                                                              the first error and│ Jenkins · Copy build as JSON            │
-    │ █─╮                       5245790  Merge branch 'main' int     cause of the failur│ Snyk · Copy scan as JSON                │
-    │ │ │                                                            the change, and pro│ Snyk · Copy dependencies as JSON        │
-    │ █ │                       484821c  feat(i18n): add German                         │ Sonar · Copy issues as JSON             │
-    │ │ │                                                            Reset to default   │ Sonar · Copy analysis as JSON           │
-    │ █ │                       3ad11a2  feat(i18n): extract the                        └─────────────────────────────────────────┘
-    │ │ │
+    █─╮                         1bb16fb  Merge pull request #23      Copy                          GitHub · run         ▴
+    │ │                                                                                           ┌──────────────────────┐
+    │ █                         0166f71  feat(i18n): add French      Prompt                       │ GitHub · run         │
+    │ │                                                               This is a GitHub Actions run│ Jenkins · build      │s jobs,
+    │ █─╮                       5245790  Merge branch 'main' int      the first error and the end │ Snyk · scan          │d the
+    │ │ │                                                             cause of the failure, say wh│ Snyk · dependencies  │caused
+    │ █ │                       484821c  feat(i18n): add German       by the change, and propose t│ Sonar · issues       │
+    │ │ │                                                                                         │ Sonar · analysis     │
+    │ █ │                       3ad11a2  feat(i18n): extract the                                  └──────────────────────┘
+    │ │ │                                                            Reset to default
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
     │ │ │ │
     │ │ │ █                     9d1b361  fix(search): ignore acc
@@ -108,16 +108,16 @@
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
     │                                                                Scope                                        [global]
-    █─╮                         1bb16fb  Merge pull request #23      Copy                GitHub · Copy run as JSON               ▾
-    │ │                                                              Prompt
-    │ █                         0166f71  feat(i18n): add French      This is a GitHub Actions run from codepulse, with its jobs,
-    │ │                                                              the first error and the end of each failed step. Find the
-    │ █─╮                       5245790  Merge branch 'main' int     cause of the failure, say whether it looks flaky or caused by
-    │ │ │                                                            the change, and propose the smallest fix. Answer in English.
-    │ █ │                       484821c  feat(i18n): add German
-    │ │ │                                                            Reset to default
+    █─╮                         1bb16fb  Merge pull request #23      Copy                          GitHub · run         ▾
+    │ │
+    │ █                         0166f71  feat(i18n): add French      Prompt
+    │ │                                                               This is a GitHub Actions run from codepulse, with its jobs,
+    │ █─╮                       5245790  Merge branch 'main' int      the first error and the end of each failed step. Find the
+    │ │ │                                                             cause of the failure, say whether it looks flaky or caused
+    │ █ │                       484821c  feat(i18n): add German       by the change, and propose the smallest fix. Answer in
+    │ │ │                                                             English.
     │ █ │                       3ad11a2  feat(i18n): extract the
-    │ │ │
+    │ │ │                                                            Reset to default
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
     │ │ │ │
     │ │ │ █                     9d1b361  fix(search): ignore acc

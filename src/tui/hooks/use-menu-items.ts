@@ -25,7 +25,7 @@ import type { RepoSettings } from "../types/repo-settings";
 import { branchColors, branchItems, branchTrackWidths } from "./menu-branch-items";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
-import { promptItems } from "./menu-prompt-items";
+import { copySubject, promptItems } from "./menu-prompt-items";
 import { explainedItems } from "./menu-provider-items";
 import { relativeAgeLabel, repositoryItems } from "./menu-repository-items";
 import { useMenuRequirements } from "./use-menu-requirements";
@@ -321,7 +321,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
   // ── Prompts tab items: the open repository's, or the set for every repository ──
   const namedCopies = providers.definitions.flatMap(definition =>
-    (definition.copies ?? []).map(copy => ({ copy, name: `${definition.displayName} · ${copy.label}` })),
+    (definition.copies ?? []).map(copy => ({ copy, name: `${definition.displayName} · ${copySubject(copy)}` })),
   );
   const [chosenCopy, setChosenCopy] = createSignal(namedCopies[0]?.copy.id ?? "");
   const promptTabItems = promptItems({

@@ -293,8 +293,14 @@ const renderSettingRow = (
 const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "select" }>, idx: () => number) => {
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
-  /** The field the list opens in: the value and the hotkey columns. Closed, its value shows where the field puts it. */
-  const width = VALUE_COL_WIDTH + HOTKEY_COL_WIDTH;
+  /**
+   * The field the list opens in: as wide as its longest value, at the right of the value column, so it ends where a
+   * cycle's `[global]` does, the hotkey column empty after it. Its value starts at the same place closed and open.
+   */
+  const width = Math.min(
+    VALUE_COL_WIDTH,
+    Math.max(0, ...item.options.map(option => cellWidth(option))) + DROPDOWN_BADGE_WIDTH + 2,
+  );
   const room = width - DROPDOWN_BADGE_WIDTH - 2;
   return (
     <box
@@ -336,6 +342,7 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
           </text>
         </box>
       )}
+      <box width={HOTKEY_COL_WIDTH} flexShrink={0} />
     </box>
   );
 };
@@ -355,24 +362,35 @@ const renderLines = (
   const textColor = () => (item.muted?.() || !text().trim() ? v.t().foregroundMuted : v.t().foreground);
   let area: TextareaRenderable | undefined;
   return (
+    // An empty line above and below: the one-line settings, the text and what comes after read as their own groups.
     <box
       ref={v.itemRef(item)}
       flexDirection="column"
       flexShrink={0}
       width="100%"
-      paddingX={4}
+      marginY={1}
       {...withWholeValue(
         v,
         v.rowMouse(item, idx),
         () => (!isEditing() && shown().cut ? text() : null),
         item.explanation,
       )}
-      backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
-      <text flexShrink={0} wrapMode="none" fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
-        {item.label}
-      </text>
-      <box flexShrink={0} height={lines} width="100%" overflow="hidden">
+      {/* The label is the row the cursor and the mouse mark, as any other. */}
+      <box flexShrink={0} width="100%" paddingX={4} backgroundColor={rowBg(v, item, isSel() || isEditing())}>
+        <text flexShrink={0} wrapMode="none" fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
+          {item.label}
+        </text>
+      </box>
+      {/* A field also when closed, the same shape as while edited: nothing moves on enter. */}
+      <box
+        flexShrink={0}
+        height={lines}
+        marginX={4}
+        paddingX={1}
+        overflow="hidden"
+        backgroundColor={isEditing() ? v.t().backgroundElementActive : v.t().backgroundElement}
+      >
         {isEditing() ? (
           <textarea
             ref={el => {
@@ -406,8 +424,8 @@ const renderLines = (
   );
 };
 
-/** The text width inside a row: the Menu's 72 columns, less its frame's 1 and the row's 4 on each side. */
-const LINES_WIDTH = 72 - 2 - 8;
+/** The text width inside a field of lines: the Menu's 72 columns, less its frame's 1, the row's 4 and the field's 1 on each side. */
+const LINES_WIDTH = 72 - 2 - 8 - 2;
 
 /** Text wrapped at words into at most `count` lines: cut, the last one ends in `…`. */
 export function fitLines(text: string, count: number, width = LINES_WIDTH): { lines: string[]; cut: boolean } {

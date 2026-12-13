@@ -234,7 +234,8 @@ Snyk's *Copy scan as JSON* and *Copy dependencies as JSON*. The prompt goes into
 `"prompt"`, so the copy stays one JSON document. Each copy comes with a prompt of its own, on from the start.
 *Enabled* turns the prompts off or on again (off, a copy is the JSON alone). *Scope* is `global`, one set of prompts
 for every repository, or `repository`, this repository's own: the first time it is chosen they start as a copy of the
-global ones, and later changes to the global ones leave them alone. *Copy* chooses which copy the rows below change,
+global ones, and later changes to the global ones leave them alone. *Copy* chooses which copy the rows below change
+(`GitHub · run`, `Snyk · dependencies`),
 `enter` on *Prompt* edits it where it shows (`enter` saves, `ctrl+j` starts a new line, `esc` cancels, and an empty
 prompt leaves that copy without one), and *Reset to default* brings back the one it came with. The global prompts are kept under `copyPrompts` at the
 top of the configuration file, a repository's own under `copyPrompts` in its settings (with `"copyPromptScope":

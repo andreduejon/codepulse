@@ -52,7 +52,7 @@ async function openPrompts(a: App) {
   a.setup.mockInput.pressKey(":");
   await a.setup.mockInput.typeText("prompts");
   a.setup.mockInput.pressEnter();
-  await waitForFrame(a.setup, "GitHub · Copy run as JSON");
+  await waitForFrame(a.setup, "GitHub · run");
 }
 const press = async (a: App, key: "up" | "down", times = 1) => {
   for (let at = 0; at < times; at++) {
@@ -67,7 +67,7 @@ test("Menu → Prompts edits a copy's prompt, turns the prompts off and resets t
     await openPrompts(a);
     expect(a.frame()).not.toContain("for every repository");
     expect(a.lineIndex("Enabled")).toBeLessThan(a.lineIndex("Scope"));
-    expect(a.lineIndex("Scope")).toBeLessThan(a.lineIndex("GitHub · Copy run as JSON"));
+    expect(a.lineIndex("Scope")).toBeLessThan(a.lineIndex("GitHub · run"));
     expect(a.frame()).toContain("This is a GitHub Actions run from codepulse");
     // Enabled, Scope, Copy, then the prompt: Enter edits it where it shows, at its end.
     await press(a, "down", 3);
@@ -80,7 +80,7 @@ test("Menu → Prompts edits a copy's prompt, turns the prompts off and resets t
         copyPrompts: { prompts: { "github.run": `${GITHUB_RUN_COPY.prompt} Answer in English.` } },
       }),
     );
-    await waitForFrame(a.setup, "smallest fix. Answer in English.");
+    await waitForFrame(a.setup, "smallest fix. Answer in");
     // Off: the copies are the JSON alone, the text kept.
     await press(a, "up", 3);
     a.setup.mockInput.pressEnter();
@@ -135,18 +135,16 @@ test("Menu → Prompts' Copy chooses which copy's prompt the tab shows, from a l
     await openPrompts(a);
     await press(a, "down", 2);
     a.setup.mockInput.pressEnter();
-    const list = await waitForFrame(a.setup, "Jenkins · Copy build as JSON");
-    for (const name of [
-      "Snyk · Copy scan as JSON",
-      "Snyk · Copy dependencies as JSON",
-      "Sonar · Copy analysis as JSON",
-    ])
-      expect(list).toContain(name);
+    const list = await waitForFrame(a.setup, "Jenkins · build");
+    for (const name of ["Snyk · scan", "Snyk · dependencies", "Sonar · analysis"]) expect(list).toContain(name);
     // GitHub's, then Jenkins', Snyk's two and Sonar's issues.
     await press(a, "down", 4);
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "Mark the false positives.");
-    expect(a.rows()[a.lineIndex("Scope") + 1]).toMatch(/Copy +Sonar · Copy issues as JSON +▾/);
+    const scope = a.lineIndex("Scope");
+    expect(a.rows()[scope + 1]).toMatch(/Copy +Sonar · issues +▾/);
+    // The field ends where the cycle's value does: its ▾ by Scope's `]`.
+    expect(a.rows()[scope + 1]?.indexOf("▾")).toBe((a.rows()[scope]?.indexOf("]") ?? 0) - 1);
     expect(a.frame()).not.toContain(SONAR_ISSUES_COPY.prompt.slice(0, 30));
     expect(file.document()).toEqual({ copyPrompts: { prompts: { "sonar.issues": "Mark the false positives." } } });
   });

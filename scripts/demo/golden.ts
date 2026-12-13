@@ -99,9 +99,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...WIDE,
       "--play",
-      'wait:"86 commits" type::prompts enter wait:"Copy run as JSON" shot:tab down down enter ' +
-        'wait:"Jenkins · Copy build as JSON" shot:list esc down enter type:" Answer in English." ' +
-        'wait:"Answer in English." shot:editing',
+      'wait:"86 commits" type::prompts enter wait:"GitHub · run" shot:tab down down enter ' +
+        'wait:"Jenkins · build" shot:list esc down enter type:" Answer in English." ' +
+        'wait:"smallest fix. Answer in" shot:editing',
     ],
   },
   {
