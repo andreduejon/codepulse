@@ -48,8 +48,8 @@ test("a node's tooltip is a table without lines: names, badges and words each st
   expect(lines.map(line => drawn(line.line))).toEqual([
     "GitHub     ✗1       2h ago",
     "Jenkins    ✗1   ✓2  2h ago",
-    // Words alone take the badges' column, after the space a badge has inside its colour.
-    "OpenShift  nothing in the cluster",
+    // Words alone take the badges' column, from where a badge's colour starts.
+    "OpenShift nothing in the cluster",
   ]);
 });
 

@@ -14,9 +14,9 @@
     │ │                                            │
     █ │ Jenkins    ✗1                       5h ago │ cache price lookups                                    ·······        ·······
     │ │                                            │
-    █─│ OpenShift  nothing in the cluster          │request #23 from demo/feature/i18n                      ·······        ·······
+    █─│ OpenShift nothing in the cluster           │request #23 from demo/feature/i18n                      ·······        ·······
     │ │                                            │
-    │ │ Snyk       not scanned                     │at(i18n): add French                                    ·······        ·······
+    │ │ Snyk      not scanned                      │at(i18n): add French                                    ·······        ·······
     │ │                                            │
     │ │ Sonar      ✓   S0   R10   M28   H2  5h ago │h 'main' into feature/i18n                              ·······        ·······
     │ │                                            │
@@ -61,9 +61,9 @@
     │ │                                            │
     █ │ Jenkins    ✗1                       5h ago │ cache price lookups                                    ·······        ·······
     │ │                                            │
-    █─│ OpenShift  nothing in the cluster          │request #23 from demo/feature/i18n                      ·······        ·······
+    █─│ OpenShift nothing in the cluster           │request #23 from demo/feature/i18n                      ·······        ·······
     │ │                                            │
-    │ │ Snyk       not scanned                     │at(i18n): add French                                    ·······        ·······
+    │ │ Snyk      not scanned                      │at(i18n): add French                                    ·······        ·······
     │ │                                            │
     │ │ Sonar      ✓   S0   R10   M28   H2  5h ago │h 'main' into feature/i18n                              ·······        ·······
     │ │                                            │

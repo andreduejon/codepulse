@@ -24,8 +24,7 @@ const runWidth = (parts: readonly OverviewPart[]) =>
 
 /**
  * Each provider's line as a table without lines: its name, then its badges, then its words (`2h ago`), each part
- * starting in the same column on every line. Words alone (`no runs`) take the badges' column, after the space a badge
- * has inside its colour.
+ * starting in the same column on every line. Words alone (`no runs`) take the badges' column, from its left edge.
  */
 export function nodeOverview(
   sources: readonly OverviewSource[],
@@ -43,8 +42,8 @@ export function nodeOverview(
   const nameWidth = Math.max(0, ...rows.map(row => cellWidth(row.name)));
   const badgesWidth = Math.max(0, ...rows.map(row => runWidth(row.badges)));
   return rows.map(row => {
-    // Before the first word: what the badges leave of their column, or the space a badge has before its name.
-    const pad = row.badges.length > 0 ? badgesWidth - runWidth(row.badges) : 1;
+    // Before the first word: what the badges leave of their column. Words alone start where a badge's colour does.
+    const pad = row.badges.length > 0 ? badgesWidth - runWidth(row.badges) : 0;
     const [first, ...rest] = row.words;
     const words = first ? [{ ...first, text: " ".repeat(pad) + first.text }, ...rest] : [];
     return { line: [{ text: row.name + " ".repeat(nameWidth - cellWidth(row.name)) }, ...row.badges, ...words] };
