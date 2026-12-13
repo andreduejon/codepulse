@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { type CopyPrompts, copyPromptsIn } from "../../core/copy-prompts";
 import type { ProviderDefinition } from "../../core/provider-set";
 import {
   type CodepulseConfig,
@@ -7,6 +8,7 @@ import {
   hasRepoSettings,
   type KnownRepoInfo,
   knownReposIn,
+  reportConfigWarnings,
   repoSettingsIn,
 } from "../../core/settings/config";
 import { storageRoot } from "../system/storage-path";
@@ -118,4 +120,13 @@ export function loadConfig(
     config: repoSettingsIn(result.parsed, resolve(repoPath), result.globalPath, warnings, providers),
     warnings,
   };
+}
+
+/** The prompts the copies as JSON carry (the file's top-level `copyPrompts`): what is wrong in it goes to Debug. */
+export function loadCopyPrompts(configPath?: string): CopyPrompts {
+  const warnings: string[] = [];
+  const result = readRawConfig(configPath, warnings);
+  const prompts = result ? copyPromptsIn(result.parsed, result.globalPath, warnings) : {};
+  reportConfigWarnings(warnings);
+  return prompts;
 }

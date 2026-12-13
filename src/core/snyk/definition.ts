@@ -5,6 +5,7 @@ import { DEFAULT_PROVIDER_CACHE_LIMIT, readProviderCacheLimit } from "../provide
 import { definedFields } from "../settings/provider-section";
 import { readTokenSource } from "../token";
 import { SNYK_BANNER } from "./banner";
+import { SNYK_DEPENDENCIES_COPY, SNYK_SCAN_COPY } from "./copies";
 import { snykEvents } from "./events";
 import { SNYK_ID } from "./id";
 import type { SnykAdapters, SnykSettings } from "./service";
@@ -18,6 +19,7 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
   displayName: "Snyk",
   detailLabel: "Vulnerabilities",
   category: "scan-quality",
+  copies: [SNYK_SCAN_COPY, SNYK_DEPENDENCIES_COPY],
   messages: SNYK_BANNER,
   moreTabs: [{ id: "snyk-deps", label: "Dependencies" }],
   // A scan of the working tree, only when asked: never cached.

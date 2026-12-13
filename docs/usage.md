@@ -196,6 +196,7 @@ Theme controls and custom configuration are in the [theme guide](themes.md).
 | `:menu` | Open menu dialog |
 | `:path` | Switch to path mode |
 | `:pull` | Fetch and fast-forward |
+| `:prompts` | Open menu dialog on Prompts tab |
 | `:providers` | Open menu dialog on Providers tab |
 | `:quit` | Quit application |
 | `:reload` | Reload repository data from disk |
@@ -227,7 +228,16 @@ The guided setup shows the same tools in each provider's step, under *Requiremen
 *Still needed* on its Summary. There they are only looked up (on PATH, a wrapper committed, `JAVA_HOME`'s Java), never
 run, as nothing runs before its Save: a tool on PATH whose version command fails shows ✓ there and `doesn't run` here.
 
-Settings are saved per repository. Menu → Repository → Configuration shows the
+**Menu → Prompts** (`:prompts`) sets the prompt each copy as JSON carries for the LLM you paste it into: GitHub's
+*Copy run as JSON*, Jenkins' *Copy build as JSON*, Sonar's *Copy issues as JSON* and *Copy analysis as JSON*, and
+Snyk's *Copy scan as JSON* and *Copy dependencies as JSON*. The prompt goes into the copy as the JSON's first field,
+`"prompt"`, so the copy stays one JSON document. Each copy comes with a prompt of its own. *Copy* chooses which copy the
+rows below change, *Prompt in the copy* turns it off (the copy is then the JSON alone), `enter` on *Prompt* edits it
+where it shows (`enter` saves, `esc` cancels), and *Reset to default* brings back the one it came with. The prompts
+are one set for every repository, kept under `copyPrompts` at the top of the configuration file, which keeps only what
+you changed.
+
+Other settings are saved per repository. Menu → Repository → Configuration shows the
 full config path. Click it or press Enter to copy. Windows AppData locations
 fall back to the corresponding folders under your home if environment variables
 are absent. Earlier experimental Windows `.config`/`.cache` files are not migrated.

@@ -25,6 +25,7 @@ import type { RepoSettings } from "../types/repo-settings";
 import { branchColors, branchItems, branchTrackWidths } from "./menu-branch-items";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
+import { promptItems } from "./menu-prompt-items";
 import { explainedItems } from "./menu-provider-items";
 import { relativeAgeLabel, repositoryItems } from "./menu-repository-items";
 import { useMenuRequirements } from "./use-menu-requirements";
@@ -125,6 +126,7 @@ const FOOTER_VERBS: Partial<Record<SettingItem["kind"], string>> = {
   copyable: "copy",
   toggle: "toggle",
   cycle: "cycle",
+  select: "choose",
   dialog: "open",
   action: "confirm",
   branch: "view",
@@ -317,6 +319,23 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     ];
   });
 
+  // ── Prompts tab items: one set for every repository ──────────────
+  const [copyPrompts, setCopyPrompts] = createSignal(savedSettings.copyPrompts());
+  const namedCopies = providers.definitions.flatMap(definition =>
+    (definition.copies ?? []).map(copy => ({ copy, name: `${definition.displayName} · ${copy.label}` })),
+  );
+  const [chosenCopy, setChosenCopy] = createSignal(namedCopies[0]?.copy.id ?? "");
+  const promptTabItems = promptItems({
+    copies: namedCopies,
+    prompts: copyPrompts,
+    chosen: chosenCopy,
+    choose: setChosenCopy,
+    save: next => {
+      setCopyPrompts(next);
+      setNotSaved(!savedSettings.writeCopyPrompts(next));
+    },
+  });
+
   // ── What this machine has of what the providers need ──────────────
   const requirementItems = useMenuRequirements({
     shown: () => opts.activeTab() === "providers",
@@ -331,6 +350,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     const tab = opts.activeTab();
     if (tab === "repository") return repoItems();
     if (tab === "branch") return branchItemList();
+    if (tab === "prompts") return promptTabItems;
     return [...providerItems(), ...requirementItems()];
   });
 
@@ -338,6 +358,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     repository: createSignal(0),
     branch: createSignal(0),
     providers: createSignal(0),
+    prompts: createSignal(0),
   };
   const currentCursor = () => cursors[opts.activeTab()][0]();
   const rowKey = (item: SettingItem) =>

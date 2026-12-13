@@ -1,9 +1,10 @@
-import type { MouseEvent, Renderable } from "@opentui/core";
-import type { JSX } from "solid-js";
+import type { MouseEvent, Renderable, TextareaRenderable } from "@opentui/core";
+import { type JSX, untrack } from "solid-js";
 import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
 import { clipLeft, clipRight } from "../../utils/terminal-text";
 import Badge from "../badge";
+import { DROPDOWN_BADGE_WIDTH, DropdownField } from "../dropdown-field";
 import { cutTo, FitText } from "../fit-text";
 
 /** Column widths for the menu item value and hotkey display columns. */
@@ -51,6 +52,10 @@ export interface MenuRowsView {
   editingIdx: () => number | null;
   editDraft: () => string;
   setEditDraft: (value: string) => void;
+  /** A list's value taken (Enter or a click in it): the row's `set`, and the list closes. */
+  submitSelect: (value: string) => void;
+  /** Esc in a list, or a field's edit dropped: nothing changes. */
+  cancelEdit: () => void;
   /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
   hoverTip?: (target: Renderable | null, text: string | null, note?: string) => void;
 }
@@ -271,7 +276,106 @@ const renderSettingRow = (
   );
 };
 
+const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "select" }>, idx: () => number) => {
+  const isSel = () => v.selectedIndex() === idx();
+  const isEditing = () => v.editingIdx() === idx();
+  return (
+    <box
+      ref={v.itemRef(item)}
+      flexDirection="row"
+      width="100%"
+      paddingX={4}
+      {...withWholeValue(v, v.rowMouse(item, idx), () => null, item.explanation)}
+      backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
+    >
+      <FitText fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
+        {width => cutTo(item.label, width)}
+      </FitText>
+      {isEditing() ? (
+        <DropdownField
+          initial={item.get()}
+          placeholder=""
+          width={VALUE_COL_WIDTH + HOTKEY_COL_WIDTH}
+          suggestions={item.options.map(value => ({ value }))}
+          listFirst
+          onSubmit={v.submitSelect}
+          onCancel={v.cancelEdit}
+        />
+      ) : (
+        <>
+          <text flexShrink={0} wrapMode="none" fg={v.t().foreground}>
+            {clipLeft(item.get(), VALUE_COL_WIDTH - DROPDOWN_BADGE_WIDTH).padStart(
+              VALUE_COL_WIDTH - DROPDOWN_BADGE_WIDTH,
+            )}
+          </text>
+          <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
+            {" ▾ ".padEnd(HOTKEY_COL_WIDTH + DROPDOWN_BADGE_WIDTH)}
+          </text>
+        </>
+      )}
+    </box>
+  );
+};
+
+/** A text of several lines (a prompt): its label, then the text whole, wrapped at words, edited where it shows. */
+const renderLines = (
+  v: MenuRowsView,
+  item: Extract<SettingItem, { kind: "editable" }>,
+  idx: () => number,
+  lines: number,
+) => {
+  const isSel = () => v.selectedIndex() === idx();
+  const isEditing = () => v.editingIdx() === idx();
+  const text = () => item.get();
+  const textColor = () => (item.muted?.() || !text().trim() ? v.t().foregroundMuted : v.t().foreground);
+  let area: TextareaRenderable | undefined;
+  return (
+    <box
+      ref={v.itemRef(item)}
+      flexDirection="column"
+      flexShrink={0}
+      width="100%"
+      paddingX={4}
+      {...withWholeValue(v, v.rowMouse(item, idx), () => null, item.explanation)}
+      backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
+    >
+      <text flexShrink={0} wrapMode="none" fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
+        {item.label}
+      </text>
+      <box flexShrink={0} height={lines} width="100%" overflow="hidden">
+        {isEditing() ? (
+          <textarea
+            ref={el => {
+              area = el;
+              // Opens at the end of the text: what is added most often goes there.
+              queueMicrotask(() => el.gotoBufferEnd());
+            }}
+            focused
+            height={lines}
+            width="100%"
+            wrapMode="word"
+            initialValue={untrack(v.editDraft)}
+            placeholder={item.placeholder ?? null}
+            onContentChange={() => v.setEditDraft(area?.plainText ?? "")}
+            textColor={v.t().foreground}
+            focusedTextColor={v.t().foreground}
+            placeholderColor={v.t().foregroundMuted}
+            cursorColor={v.t().accent}
+            backgroundColor={v.t().backgroundElementActive}
+            focusedBackgroundColor={v.t().backgroundElementActive}
+          />
+        ) : (
+          <text width="100%" wrapMode="word" fg={textColor()}>
+            {text().trim() || item.placeholder || ""}
+          </text>
+        )}
+      </box>
+    </box>
+  );
+};
+
 const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: () => number) => {
+  if (item.lines) return renderLines(v, item, idx, item.lines);
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
   const valid = () => item.valid?.();
@@ -348,5 +452,6 @@ export function MenuRow(props: Readonly<{ view: MenuRowsView; item: SettingItem;
   if (item.kind === "section") return renderSection(v, item, idx);
   if (item.kind === "branch") return renderBranch(v, item, idx);
   if (item.kind === "editable") return renderEditable(v, item, idx);
+  if (item.kind === "select") return renderSelect(v, item, idx);
   return renderSettingRow(v, item, idx);
 }

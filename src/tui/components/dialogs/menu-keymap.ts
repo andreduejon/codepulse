@@ -21,6 +21,8 @@ export interface MenuKeyInput {
   shift?: boolean;
   ctrl?: boolean;
   selectedKind: MenuSelectableKind;
+  /** The field edited has several lines (a prompt): ↑/↓ move in it. */
+  multiline?: boolean;
 }
 
 export interface MenuKeyDecision {
@@ -40,7 +42,7 @@ export function routeMenuKey(input: MenuKeyInput): MenuKeyDecision {
         return { action: "save-edit", consume: true };
       case "up":
       case "down":
-        return { action: "none", consume: true };
+        return { action: "none", consume: !input.multiline };
       default:
         return { action: "none", consume: false };
     }

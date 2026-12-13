@@ -4,6 +4,7 @@
  * them here, so no other file lists the providers by hand.
  */
 
+import type { CopyCommand } from "./copy-prompts";
 import type { DashboardEvent } from "./dashboard/events";
 import type { ProviderSettingsDefinition, SettingsSection } from "./settings/provider-section";
 
@@ -26,6 +27,8 @@ export interface ProviderDefinition<Adapters = unknown, Settings extends Setting
   category: ProviderCategory;
   /** Detail tabs after its own. */
   moreTabs?: readonly ProviderTab[];
+  /** Its copies as JSON (`Copy run as JSON`), each with the prompt it carries: Menu → Prompts lists them. */
+  copies?: readonly CopyCommand[];
   /** Its tabs show for the uncommitted node too: it has something for the working tree (Snyk scans it). */
   workingTree?: boolean;
   /**

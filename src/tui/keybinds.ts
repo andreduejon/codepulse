@@ -182,6 +182,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     [":menu", "Open menu dialog"],
     [":path", "Switch to path mode"],
     [":pull", "Fetch and fast-forward"],
+    [":prompts", "Open menu on Prompts tab"],
     [":providers", "Open menu on Providers tab"],
     [":quit", "Quit application"],
     [":reload", "Reload repository data from disk"],

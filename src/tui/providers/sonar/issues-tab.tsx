@@ -6,12 +6,14 @@
  */
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
 import { hasSeveralProjects, latestAnalyses, sonarRunName } from "../../../core/sonar/commit-data";
+import { SONAR_ISSUES_COPY } from "../../../core/sonar/copies";
 import type { SonarService } from "../../../core/sonar/service";
 import type { SonarAnalysis, SonarCommitData } from "../../../core/sonar/types";
 import { sonarIssuePage } from "../../../core/sonar/values";
 import { CopiedBadge } from "../../components/copied-badge";
 import { createRememberedSignal } from "../../hooks/detail-memory";
 import { useClipboard } from "../../hooks/use-clipboard";
+import { useCopyPrompt } from "../../hooks/use-copy-prompt";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatRelativeDate } from "../../utils/date";
@@ -62,6 +64,7 @@ const isEmptyGroup = (line: IssueLine) => line.kind === "group" && line.count ==
 export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
   const t = useT();
   const { copiedId, copyToClipboard } = useClipboard();
+  const addPrompt = useCopyPrompt();
   const data = () => props.getCommitData(props.sha);
   const analyses = () => latestAnalyses(data()?.analyses ?? []);
   const reloadEnabled = () => !props.unavailableReason;
@@ -173,7 +176,8 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
     const row = current();
     if (row === RELOAD) {
       if (reloadEnabled() && !reloadBusy()) void reload();
-    } else if (row === COPY) copyToClipboard(issuesJson(props.sha, data(), states(), filter.query()), COPY);
+    } else if (row === COPY)
+      copyToClipboard(addPrompt(SONAR_ISSUES_COPY, issuesJson(props.sha, data(), states(), filter.query())), COPY);
     else if (row === GROUP_BY) {
       const next = ISSUES_GROUP_BY[(ISSUES_GROUP_BY.indexOf(groupBy()) + 1) % ISSUES_GROUP_BY.length];
       if (next) setGroupBy(next);
@@ -290,7 +294,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
           rows={tabRows}
           id={COPY}
           index={indexOf(COPY)}
-          label="Copy issues as JSON"
+          label={SONAR_ISSUES_COPY.label}
           copied={copiedId() === COPY}
           mouseEnabled={props.mouseEnabled}
           rowRef={tree.ref(COPY)}

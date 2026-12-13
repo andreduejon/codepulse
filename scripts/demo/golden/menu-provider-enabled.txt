@@ -10,7 +10,7 @@
     │                             Menu                                                 esc close
     │ █             6adc455                                                                           Chen       6h ago
     │ │                           ──────────────────────────────────────────────────────────────
-    █─╯             64ddc8a             Repository            Branches            Providers          o Dev       7h ago
+    █─╯             64ddc8a          Repository       Branches       Providers       Prompts         o Dev       7h ago
     │                             ──────────────────────────────────────────────────────────────
     █               917f7b3       Dashboard                                                          h Park      20h ago
     │                             Enabled                                          [on]

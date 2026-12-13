@@ -58,6 +58,7 @@ const MENU_TABS: readonly { id: MenuTab; label: string }[] = [
   { id: "repository", label: "Repository" },
   { id: "branch", label: "Branches" },
   { id: "providers", label: "Providers" },
+  { id: "prompts", label: "Prompts" },
 ];
 
 export default function MenuDialog(props: Readonly<MenuDialogProps>) {
@@ -151,10 +152,22 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   const startEdit = () => {
     const idx = selectedItemIndex();
     const item = idx == null ? undefined : activeItems()[idx];
-    if (idx == null || item?.kind !== "editable") return;
+    if (idx == null || (item?.kind !== "editable" && item?.kind !== "select")) return;
     setAutoEditSuppressedIdx(null);
-    setEditingIdx(idx);
+    // The draft first: a field of several lines takes it as it opens.
     setEditDraft(item.get());
+    setEditingIdx(idx);
+  };
+
+  /** A value taken from a list (Menu → Prompts' Copy): it is set, and the list closes. */
+  const submitSelect = (value: string) => {
+    const idx = editingIdx();
+    const item = idx == null ? undefined : activeItems()[idx];
+    batch(() => {
+      setEditingIdx(null);
+      setEditDraft("");
+      if (item?.kind === "select" && item.options.includes(value)) item.set(value);
+    });
   };
 
   const saveEdit = (): boolean => {
@@ -162,6 +175,10 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (idx == null) return true;
     const item = activeItems()[idx];
     const draft = editDraft();
+    if (item?.kind === "select") {
+      cancelEdit();
+      return true;
+    }
     if (item?.kind === "editable" && item.isDraftValid && !item.isDraftValid(draft)) return false;
     batch(() => {
       setEditingIdx(null);
@@ -207,7 +224,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           .map((candidate, index) => (matches(candidate) ? index : -1))
           .filter(index => index >= 0)[occurrence];
         if (!selectItem(target)) return;
-        if (item.kind === "editable") startEdit();
+        if (item.kind === "editable" || item.kind === "select") startEdit();
         else activateItem();
       });
     },
@@ -305,7 +322,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       keyName: e.name,
       shift: e.shift,
       ctrl: e.ctrl,
-      selectedKind: selected?.kind === "editable" ? "editable" : selected ? "other" : null,
+      selectedKind:
+        selected?.kind === "editable" || selected?.kind === "select" ? "editable" : selected ? "other" : null,
+      multiline: selected?.kind === "editable" && !!selected.lines,
     });
     if (decision.consume) {
       e.preventDefault();
@@ -342,11 +361,20 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     editingIdx,
     editDraft,
     setEditDraft,
+    submitSelect,
+    cancelEdit,
     hoverTip: (target, text, note) => hoverTip(target, target && text ? { text, hint: note } : null),
   };
 
   const footerHints = (): KeyHintItem[] => {
-    if (editingIdx() != null)
+    const editing = editingIdx();
+    if (editing != null && activeItems()[editing]?.kind === "select")
+      return [
+        { key: "↑/↓", desc: " choose" },
+        { key: "enter", desc: " take" },
+        { key: "esc", desc: " cancel", onClick: cancelEdit },
+      ];
+    if (editing != null)
       return [
         { key: "enter", desc: " save", onClick: saveEdit },
         { key: "esc", desc: " cancel", onClick: cancelEdit },
@@ -359,7 +387,8 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         desc: ` ${footerVerb()}`,
         onClick: () => {
           const i = selectedItemIndex();
-          if (i != null) runMenuAction(activeItems()[i]?.kind === "editable" ? "start-edit" : "activate");
+          const kind = i == null ? undefined : activeItems()[i]?.kind;
+          if (i != null) runMenuAction(kind === "editable" || kind === "select" ? "start-edit" : "activate");
         },
       },
       ...(item?.kind === "copyable" && item.onForget ? [{ key: "f", desc: " remove", onClick: forgetSelected }] : []),

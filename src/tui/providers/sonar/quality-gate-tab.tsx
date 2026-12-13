@@ -7,10 +7,12 @@
 import { createEffect, createMemo, For, Show } from "solid-js";
 import { hasSeveralProjects, latestAnalyses, sonarRunName } from "../../../core/sonar/commit-data";
 import { sonarConditionName } from "../../../core/sonar/conditions";
+import { SONAR_ANALYSIS_COPY } from "../../../core/sonar/copies";
 import type { SonarCommitData, SonarGate } from "../../../core/sonar/types";
 import { CopiedBadge } from "../../components/copied-badge";
 import { createRememberedSignal } from "../../hooks/detail-memory";
 import { useClipboard } from "../../hooks/use-clipboard";
+import { useCopyPrompt } from "../../hooks/use-copy-prompt";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatRelativeDate } from "../../utils/date";
@@ -43,6 +45,7 @@ const COPY = "copyJson";
 export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   const t = useT();
   const { copiedId, copyToClipboard } = useClipboard();
+  const addPrompt = useCopyPrompt();
   const data = () => props.getCommitData(props.sha);
   const several = () => hasSeveralProjects(data(), props.projectCount?.() ?? 0);
   const reloadEnabled = () => !props.unavailableReason;
@@ -81,7 +84,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
     const row = current();
     if (row === RELOAD) {
       if (reloadEnabled() && !reloadBusy()) void reload();
-    } else if (row === COPY) copyToClipboard(qualityGateJson(props.sha, data()), COPY);
+    } else if (row === COPY) copyToClipboard(addPrompt(SONAR_ANALYSIS_COPY, qualityGateJson(props.sha, data())), COPY);
     else if (row?.value.kind === "build") copyToClipboard(row.value.build, row.key);
     else if (row && row.open !== null) toggle(row.key);
     return false;
@@ -248,7 +251,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
           rows={tabRows}
           id={COPY}
           index={indexOf(COPY)}
-          label="Copy analysis as JSON"
+          label={SONAR_ANALYSIS_COPY.label}
           copied={copiedId() === COPY}
           mouseEnabled={props.mouseEnabled}
           rowRef={tree.ref(COPY)}

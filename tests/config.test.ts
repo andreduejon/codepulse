@@ -2,8 +2,14 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { getKnownRepoInfos, loadConfig, loadConfigs, resolveConfigInfo } from "../src/adapters/settings/config";
-import { backfillRepoConfig, writeConfig } from "../src/adapters/settings/config-write";
+import {
+  getKnownRepoInfos,
+  loadConfig,
+  loadConfigs,
+  loadCopyPrompts,
+  resolveConfigInfo,
+} from "../src/adapters/settings/config";
+import { backfillRepoConfig, writeConfig, writeCopyPrompts } from "../src/adapters/settings/config-write";
 import { clearDebugEvents, getDebugEvents } from "../src/core/debug-events";
 import { PROVIDER_CACHE_LIMIT_OPTIONS } from "../src/core/provider-settings";
 import {
@@ -1161,6 +1167,32 @@ describe("writeConfig", () => {
     expect(loaded2.theme).toBeUndefined();
     expect(loaded2.pageSize).toBe(500);
     expect(loaded2.branch).toBe("develop");
+  });
+});
+
+describe("copy prompts", () => {
+  test("are kept at the top of the file, for every repository, beside the repositories' settings", () => {
+    const repo = makeTempDir("prompts-repo");
+    const path = makeRepoConfig("prompts", repo, { theme: "dracula" });
+    expect(loadCopyPrompts(path)).toEqual({});
+    expect(writeCopyPrompts({ "github.run": { enabled: false } }, path)).toBe(true);
+    // A repository's change keeps them, and they keep its settings.
+    expect(writeConfig({ pageSize: 300 }, repo, path)).toBe(true);
+    expect(loadCopyPrompts(path)).toEqual({ "github.run": { enabled: false } });
+    expect(loadConfig(repo, path).config).toMatchObject({ theme: "dracula", pageSize: 300 });
+    expect(writeCopyPrompts({}, path)).toBe(true);
+    expect(JSON.parse(readFileSync(path, "utf-8"))).not.toHaveProperty("copyPrompts");
+  });
+
+  test("never replace a file that can't be read", () => {
+    const path = makeTempConfig("prompts-broken", "{ not json");
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(writeCopyPrompts({ "github.run": { enabled: false } }, path)).toBe(false);
+    } finally {
+      error.mockRestore();
+    }
+    expect(readFileSync(path, "utf-8")).toBe("{ not json");
   });
 });
 

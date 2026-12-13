@@ -387,7 +387,7 @@
     █              Menu                                                 esc close      ago
     │
     █─╮            ──────────────────────────────────────────────────────────────     ago
-    │ │                  Repository            Branches            Providers
+    │ │               Repository       Branches       Providers       Prompts
     │ █            ──────────────────────────────────────────────────────────────     ago
     │ │            Origin
     │ █─╮          git@github.com:demo/shop.git                                       ago

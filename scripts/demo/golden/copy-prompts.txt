@@ -1,0 +1,141 @@
+=== shot 1: tab (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
+    │                                                                                                                                         └─ README.md                                    M +35 -2
+    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
+    │
+    █                           3447db9   v0.42.0   main   +2
+    │                                                                Menu                                                 esc close
+    │ █                         6adc455   feature/paym…   origin
+    │ │                                                              ──────────────────────────────────────────────────────────────
+    █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
+    │                                                                ──────────────────────────────────────────────────────────────
+    █                           917f7b3  perf(cart): cache price     Prompts                          for every repository
+    │                                                                Copy                     GitHub · Copy run as JSON ▾
+    █─╮                         1bb16fb  Merge pull request #23      Prompt in the copy                               [on]
+    │ │                                                              Prompt
+    │ █                         0166f71  feat(i18n): add French      This is a GitHub Actions run from codepulse, with its jobs,
+    │ │                                                              the first error and the end of each failed step. Find the
+    │ █─╮                       5245790  Merge branch 'main' int     cause of the failure, say whether it looks flaky or caused by
+    │ │ │                                                            the change, and propose the smallest fix.
+    │ █ │                       484821c  feat(i18n): add German
+    │ │ │                                                            Reset to default
+    │ █ │                       3ad11a2  feat(i18n): extract the
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore acc
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank resu
+                                                                                       enter choose · ←/→ switch tab · ↑/↓ navigate
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+
+
+
+=== shot 2: list (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
+    │                                                                                                                                         └─ README.md                                    M +35 -2
+    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
+    │
+    █                           3447db9   v0.42.0   main   +2
+    │                                                                Menu                                                 esc close
+    │ █                         6adc455   feature/paym…   origin
+    │ │                                                              ──────────────────────────────────────────────────────────────
+    █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
+    │                                                                ──────────────────────────────────────────────────────────────
+    █                           917f7b3  perf(cart): cache price     Prompts                          for every repository
+    │                                                                Copy                GitHub · Copy run as JSON               ▴
+    █─╮                         1bb16fb  Merge pull request #23      Prompt in the copy ┌─────────────────────────────────────────┐
+    │ │                                                              Prompt             │ GitHub · Copy run as JSON               │
+    │ █                         0166f71  feat(i18n): add French      This is a GitHub Ac│ Jenkins · Copy build as JSON            │
+    │ │                                                              the first error and│ Snyk · Copy scan as JSON                │
+    │ █─╮                       5245790  Merge branch 'main' int     cause of the failur│ Snyk · Copy dependencies as JSON        │
+    │ │ │                                                            the change, and pro│ Sonar · Copy issues as JSON             │
+    │ █ │                       484821c  feat(i18n): add German                         │ Sonar · Copy analysis as JSON           │
+    │ │ │                                                            Reset to default   └─────────────────────────────────────────┘
+    │ █ │                       3ad11a2  feat(i18n): extract the
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore acc
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank resu
+                                                                                               ↑/↓ choose · enter take · esc cancel
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+
+
+
+=== shot 3: editing (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
+    │                                                                                                                                         └─ README.md                                    M +35 -2
+    █                           e6209dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
+    │
+    █                           3447db9   v0.42.0   main   +2
+    │                                                                Menu                                                 esc close
+    │ █                         6adc455   feature/paym…   origin
+    │ │                                                              ──────────────────────────────────────────────────────────────
+    █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
+    │                                                                ──────────────────────────────────────────────────────────────
+    █                           917f7b3  perf(cart): cache price     Prompts                          for every repository
+    │                                                                Copy                     GitHub · Copy run as JSON ▾
+    █─╮                         1bb16fb  Merge pull request #23      Prompt in the copy                               [on]
+    │ │                                                              Prompt
+    │ █                         0166f71  feat(i18n): add French      This is a GitHub Actions run from codepulse, with its jobs,
+    │ │                                                              the first error and the end of each failed step. Find the
+    │ █─╮                       5245790  Merge branch 'main' int     cause of the failure, say whether it looks flaky or caused by
+    │ │ │                                                            the change, and propose the smallest fix. Answer in English.
+    │ █ │                       484821c  feat(i18n): add German
+    │ │ │                                                            Reset to default
+    │ █ │                       3ad11a2  feat(i18n): extract the
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore acc
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as
+    │ │ │ │
+    │ │ │ █─╮                   ae57e03  Merge branch 'main' int
+    │ │ │ │ │
+    │ │ │ █ │                   a89a18f  feat(search): highlight
+    │ │ │ │ │
+    │ │ │ █ │                   52defc5  feat(search): rank resu
+                                                                                                            enter save · esc cancel
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+
+
+

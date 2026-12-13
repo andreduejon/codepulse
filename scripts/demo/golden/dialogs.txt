@@ -10,7 +10,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Origin
     │                                                                git@github.com:demo/shop.git
@@ -57,7 +57,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Checked out
     │                                                                 main
@@ -104,7 +104,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Dashboard
     │                                                                Enabled                                          [on]
@@ -151,7 +151,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/paym…   origin
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Cache count                                     [200]
     │                                                                Stale after                                      [7d]

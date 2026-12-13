@@ -10,7 +10,7 @@
     │                        Menu                                                 esc close
     │ █             6adc                                                                               6h ago
     │ │                      ──────────────────────────────────────────────────────────────
-    █─╯             64dd           Repository            Branches            Providers                 7h ago
+    █─╯             64dd        Repository       Branches       Providers       Prompts                7h ago
     │                        ──────────────────────────────────────────────────────────────
     █               917f     Dashboard                                                          k      20h ago
     │                        Enabled                                          [on]
@@ -57,7 +57,7 @@
     │                        Menu                                                 esc close
     │ █             6adc                                                                               6h ago
     │ │                      ──────────────────────────────────────────────────────────────
-    █─╯             64dd           Repository            Branches            Providers                 7h ago
+    █─╯             64dd        Repository       Branches       Providers       Prompts                7h ago
     │                        ──────────────────────────────────────────────────────────────
     █               917f     Stale after                                      [7d]              k      20h ago
     │                        New branch                              Enter branch…

@@ -1,3 +1,4 @@
+import type { CopyPrompts } from "../copy-prompts";
 import type { CodepulseConfig, ConfigInfo, KnownRepoInfo } from "./config";
 
 /**
@@ -21,4 +22,8 @@ export interface SettingsPort {
   backfill: (repoPath: string) => void;
   /** Forgets a repository's settings; false when the settings couldn't be written. */
   remove: (repoPath: string) => boolean;
+  /** The prompts the copies as JSON carry, as the user changed them: one set for every repository. */
+  copyPrompts: () => CopyPrompts;
+  /** Sets the prompts the copies carry; false when the settings couldn't be written. */
+  writeCopyPrompts: (prompts: CopyPrompts) => boolean;
 }
