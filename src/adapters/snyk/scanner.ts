@@ -1,4 +1,4 @@
-import { lstat, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, realpath } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix, relative } from "node:path";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
@@ -23,6 +23,7 @@ import type {
 } from "../../core/snyk/types";
 import { type ProviderCacheRegistry, repositoryIdentity } from "../cache/sha-sqlite-cache";
 import { NODE_TOOLS, nodeToolCommand } from "../system/launch";
+import { removeFolder } from "../system/remove-folder";
 import { SnykCache } from "./cache";
 import { PomIndex } from "./maven-managed";
 import { LocalRepositoryPoms, mavenLocalRepository } from "./maven-removable";
@@ -308,7 +309,7 @@ export async function removeOrphanedScanWorktrees(
       const pid = Number(SCAN_ROOT_PATTERN.exec(basename(dirname(path)))?.[1]);
       if (basename(path) !== "worktree" || !pid || pid === process.pid || isProcessAlive(pid)) continue;
       await runCommand(["git", "worktree", "remove", "--force", path], { cwd: repoPath, signal });
-      await rm(dirname(path), { recursive: true, force: true });
+      await removeFolder(dirname(path));
     }
   } catch {
     // Best effort: housekeeping must never block a scan.
@@ -775,7 +776,9 @@ async function scanCommitFiles(
     }
 
     if (scan.exitCode !== 0 && scan.exitCode !== 1 && !result) {
-      if (unavailableBunReason) throw new Error(unavailableBunReason);
+      // A refused token first: the missing tool would hide it, and a command's token would never be asked anew.
+      if (unavailableBunReason && !isSnykAuthFailure(`${scan.stdout}\n${scan.stderr ?? ""}`))
+        throw new Error(unavailableBunReason);
       throwScanFailure(scan.stdout, scan.stderr, scan.exitCode, [
         worktreePath,
         await realpath(worktreePath).catch(() => worktreePath),
@@ -847,7 +850,7 @@ async function scanCommitFiles(
     return result;
   } finally {
     await runCommand(["git", "worktree", "remove", "--force", worktreePath], { cwd: options.repoPath }).catch(() => {});
-    await rm(temporaryRoot, { recursive: true, force: true }).catch(() => {});
+    await removeFolder(temporaryRoot).catch(() => {});
   }
 }
 

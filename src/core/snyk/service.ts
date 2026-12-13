@@ -163,6 +163,13 @@ export function createSnykService(ports: SnykServicePorts) {
     ports.onBackgroundError(failed);
   };
   const clearBackgroundError = () => setFailedOutOfSight(null);
+  /**
+   * A scan that failed in sight, with its commit: the scans queued after it don't take its error away when they end,
+   * a scan of that commit without an error does.
+   */
+  let failedInSight: { sha: string; message: string } | null = null;
+  /** What the status is once the queue is done: the error of a scan that failed in sight, else idle. */
+  const settledStatus = () => (failedInSight ? providerError(failedInSight.message) : providerIdle());
   const current = (expectedEpoch: number, repoPath: string) =>
     expectedEpoch === epoch && repoPath === app.repoPath() && !disposed && !app.suspended();
 
@@ -204,7 +211,7 @@ export function createSnykService(ports: SnykServicePorts) {
       ...stopped.map(entry => ({ sha: entry.sha, force: entry.force, repoPath: entry.repoPath })),
     ];
     // Nothing scans now: the footer's spinner stops.
-    if (app.status().kind === "loading") app.setStatus(providerIdle());
+    if (app.status().kind === "loading") app.setStatus(settledStatus());
     epoch++;
     activeController?.abort();
     activeController = null;
@@ -231,6 +238,7 @@ export function createSnykService(ports: SnykServicePorts) {
     interrupted = [];
     autoScanAttempted.clear();
     clearBackgroundError();
+    failedInSight = null;
     results = new Map();
     summaries = new Map();
     publishResults();
@@ -298,14 +306,15 @@ export function createSnykService(ports: SnykServicePorts) {
         mergeResult(scanResult, entry.epoch, entry.force || ofWorkingTree);
         if (ofWorkingTree) workingTreeBasis = basis;
         if (failedOutOfSight?.sha === entry.sha) clearBackgroundError();
+        if (failedInSight?.sha === entry.sha) failedInSight = null;
         app.noteSuccess();
         // Coverage gaps (failed or skipped projects) show in the Dependencies tab, not the banner.
-        if (queue.length === 0) app.setStatus(providerIdle());
+        if (queue.length === 0) app.setStatus(settledStatus());
       } else if (current && entry.repoPath === app.repoPath()) {
         // Dropped: its dependencies changed while it scanned. The scan before it is of older files still, so it goes
         // too, and the tab says why nothing shows.
         if (ofWorkingTree && results.delete(UNCOMMITTED_HASH)) publishResults();
-        app.setStatus(ofWorkingTree ? providerWarning(SNYK_BANNER.workingTreeChanged) : providerIdle());
+        app.setStatus(ofWorkingTree ? providerWarning(SNYK_BANNER.workingTreeChanged) : settledStatus());
       }
     } catch (error) {
       if (
@@ -321,6 +330,7 @@ export function createSnykService(ports: SnykServicePorts) {
         const partial = failureOf(error) === "partial";
         app.setStatus(partial ? providerWarning(message) : providerError(message));
         if (!partial && app.view() !== "snyk") setFailedOutOfSight({ sha: entry.sha, message });
+        else if (!partial) failedInSight = { sha: entry.sha, message };
       }
     } finally {
       entry.resolve(controller.signal.aborted || entry.epoch !== epoch ? null : scanResult);
@@ -381,8 +391,13 @@ export function createSnykService(ports: SnykServicePorts) {
     if (wanted.size === 0) return;
     const expectedEpoch = epoch;
     void (async () => {
-      const stored = await ports.readSummaries(repoPath).catch(() => []);
+      const stored = await ports.readSummaries(repoPath).catch(() => null);
       if (!current(expectedEpoch, repoPath)) return;
+      // Not read (the cache busy a moment): the next look at the graph asks again.
+      if (stored === null) {
+        for (const sha of toRead) cacheProbeAttempted.delete(sha);
+        return;
+      }
       let kept = false;
       for (const summary of stored) {
         const sha = summary.sha.toLowerCase();
@@ -468,11 +483,16 @@ export function createSnykService(ports: SnykServicePorts) {
      */
     checkWorkingTree: async () => {
       const repoPath = app.repoPath();
-      if (!results.has(UNCOMMITTED_HASH) || !repoPath || disposed) return;
+      const scan = results.get(UNCOMMITTED_HASH);
+      if (!scan || !repoPath || disposed) return;
       const expectedEpoch = epoch;
+      const basis = workingTreeBasis;
       const now = await ports.workingTreeFingerprint(repoPath).catch(() => null);
       if (expectedEpoch !== epoch || repoPath !== app.repoPath() || disposed) return;
-      if (now !== workingTreeBasis && results.delete(UNCOMMITTED_HASH)) publishResults();
+      // Only the scan it checked: a rescan that showed while it read is of newer dependencies than it read.
+      if (results.get(UNCOMMITTED_HASH) !== scan || now === basis) return;
+      results.delete(UNCOMMITTED_HASH);
+      publishResults();
     },
     isAvailable,
     cancelWork,

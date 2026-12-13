@@ -105,9 +105,12 @@ export function SonarTreeText(
       <For each={lines()}>
         {(line, lineIndex) => (
           <box flexDirection="row" width="100%">
-            <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
-              {lineIndex() === 0 ? props.row.prefix : continued()}
-            </text>
+            {/* A note at the top has no prefix: an empty text would still take a column. */}
+            <Show when={props.row.prefix}>
+              <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+                {lineIndex() === 0 ? props.row.prefix : continued()}
+              </text>
+            </Show>
             <text
               selectable={!props.mouseEnabled}
               flexGrow={1}

@@ -43,6 +43,8 @@ const NAMES = new Set([
   "Directory.Build.props",
   "pnpm-workspace.yaml",
   "maven.config",
+  // npm's settings: a registry, or legacy peer dependencies, change what the lockfile-less projects resolve to.
+  ".npmrc",
   // Snyk's own policy: what it ignores changes what a scan reports.
   ".snyk",
 ]);

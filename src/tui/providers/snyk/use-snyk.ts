@@ -38,6 +38,8 @@ export interface UseSnykResult {
    * commit the Dashboard shows a scan of.
    */
   readCachedScan: (sha: string) => Promise<void>;
+  /** A loaded commit's first parent, to walk back to the scan NEW and FIXED compare with. */
+  firstParentOf: (sha: string) => string | undefined;
   /** The error of a scan that failed while another view was open; cleared when the Snyk view opens. */
   backgroundError: () => string | null;
   dismissBackgroundError: () => void;
@@ -91,6 +93,9 @@ export function useSnyk(opts: {
     void untrack(service.checkWorkingTree);
   });
 
+  // The status follows only what decides it, on and the token: another setting (Stale after) leaves an error or a
+  // scan's status as it is.
+  let statusBasis = "";
   createEffect(() => {
     const current = config();
     if (current.enabled) {
@@ -103,13 +108,22 @@ export function useSnyk(opts: {
           return service.scanningCount() > 0 ? "scanning" : null;
         },
       });
-      actions.setProviderStatus(
-        "snyk",
-        tokens.isSet(current)
-          ? providerIdle()
-          : providerUnavailable(SNYK_BANNER.missingToken(current, tokens.failure(current))),
-      );
+      const basis = JSON.stringify({
+        set: tokens.isSet(current),
+        failure: tokens.failure(current),
+        envVar: current.tokenEnvVar,
+        from: current.tokenFrom,
+      });
+      if (basis !== statusBasis || untrack(() => state.providerStatusFor("snyk")).kind === "unavailable")
+        actions.setProviderStatus(
+          "snyk",
+          tokens.isSet(current)
+            ? providerIdle()
+            : providerUnavailable(SNYK_BANNER.missingToken(current, tokens.failure(current))),
+        );
+      statusBasis = basis;
     } else {
+      statusBasis = "";
       state.providers.unregister("snyk");
       if (untrack(state.activeProviderView) === "snyk") actions.setActiveProviderView("git");
     }
@@ -179,7 +193,19 @@ export function useSnyk(opts: {
     state.providers.unregister("snyk");
   });
 
+  // Built when a tab or a legend first asks, and again only when the graph's rows change.
+  const parents = { rows: null as unknown, map: new Map<string, string | undefined>() };
+  const firstParentOf = (sha: string) => {
+    const rows = state.graphRows();
+    if (parents.rows !== rows) {
+      parents.rows = rows;
+      parents.map = new Map(rows.map(row => [row.commit.hash, row.commit.parents[0]] as const));
+    }
+    return parents.map.get(sha);
+  };
+
   return {
+    firstParentOf,
     getCommitData: sha => {
       resultsVersion();
       return service.getCommitData(sha);
