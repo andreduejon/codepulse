@@ -1,7 +1,7 @@
 import type { BoxRenderable, MouseEvent, Renderable } from "@opentui/core";
 import { createMemo, createSignal, Show } from "solid-js";
 import { useBannerScroll } from "../hooks/use-banner-scroll";
-import { cellWidth, sliceCells, truncateCells } from "../utils/terminal-text";
+import { cellWidth, middleTruncateCells, sliceCells, truncateCells } from "../utils/terminal-text";
 import { useHoverTip } from "./hover-tip";
 
 /** A tail narrower than this is left out: `  Cr…` says nothing. */
@@ -23,6 +23,8 @@ export function ScrollingLabel(
      */
     tail?: string;
     tailFg?: string;
+    /** Where a label at rest is cut: at its end, or in its middle so a file name keeps its extension. */
+    cut?: "end" | "middle";
     /**
      * The mouse on the label while its text is cut (and off it): for a tooltip with the whole text. Without it, the
      * app's tooltip shows the whole text.
@@ -53,7 +55,7 @@ export function ScrollingLabel(
         const head = start < nameWidth ? sliceCells(props.text, start, Math.min(w, nameWidth - start)) : "";
         return [head, sliceCells(tail(), Math.max(0, start - nameWidth), w - cellWidth(head))];
       }
-      if (nameWidth >= w) return [truncateCells(props.text, w), ""];
+      if (nameWidth >= w) return [(props.cut === "middle" ? middleTruncateCells : truncateCells)(props.text, w), ""];
       const room = w - nameWidth;
       const tText = tail();
       return [props.text, room >= MIN_TAIL_WIDTH || cellWidth(tText) <= room ? truncateCells(tText, room) : ""];
@@ -81,7 +83,8 @@ export function ScrollingLabel(
         position="absolute"
         left={0}
         top={0}
-        width={Math.max(1, width())}
+        // Until the room is measured (the first frame), the whole text, clipped by the box.
+        width={width() > 0 ? width() : undefined}
         selectable={props.selectable}
         wrapMode="none"
         fg={props.fg}

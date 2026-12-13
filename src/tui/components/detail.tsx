@@ -1,5 +1,4 @@
 import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createMemo, For, type JSX, Show } from "solid-js";
 import type { Commit, GraphRow } from "../../core/git/types";
 import { isUncommittedHash } from "../../core/git/types";
@@ -11,6 +10,7 @@ import { useClipboard } from "../hooks/use-clipboard";
 import { type CopyableField, useDetailCursor } from "../hooks/use-detail-cursor";
 import { useStashState } from "../hooks/use-stash-state";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import type { DetailNavRef } from "../types/detail-nav-ref";
 import { formatDateTime } from "../utils/date";
 import { isCursored as _isCursored, itemHighlightBg as _itemHighlightBg } from "../utils/detail-cursor";
@@ -192,7 +192,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
   const infoField = (opts: {
     label: string;
     field: CopyableField;
-    value: () => JSX.Element;
+    value: () => string | undefined;
     spaced?: boolean;
     fallback?: JSX.Element;
     fg?: string;

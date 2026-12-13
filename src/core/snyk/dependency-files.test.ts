@@ -33,6 +33,9 @@ test("manifests and lockfiles of the ecosystems Snyk scans are dependency files;
     "Directory.Build.props",
     "pnpm-workspace.yaml",
     ".mvn/maven.config",
+    // npm's settings decide what a project resolves to.
+    ".npmrc",
+    "web/.npmrc",
     // Snyk's own policy: what it ignores changes what a scan reports.
     ".snyk",
     "web/.snyk",

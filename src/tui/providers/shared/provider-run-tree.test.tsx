@@ -378,6 +378,30 @@ test("failure first: focusing the tab opens the first failed run with the cursor
   );
 });
 
+test("failure first again on a commit visited before, after one whose tab never had the keyboard", async () => {
+  await withSetup(
+    await renderTree({
+      runs: [{ ...run("completed", "failure", "2026-01-01T00:02:00Z"), id: "bad", label: "Tests" }],
+      jobs: [{ ...job("completed", "failure", "completed"), id: "e2e", name: "e2e" }],
+      onReloadCommit: null,
+    }),
+    async t => {
+      await t.settle();
+      expect(t.fetchJobs).toHaveBeenCalledTimes(1);
+      // Away to another commit with the graph's keyboard, then back, and into the tab again.
+      t.setFocused(false);
+      t.setDataKey("other");
+      await t.settle();
+      t.setDataKey("sha");
+      await t.settle();
+      t.setFocused(true);
+      await t.settle();
+      expect(t.fetchJobs).toHaveBeenCalledTimes(2);
+      expect(t.frame()).toContain("e2e");
+    },
+  );
+});
+
 test("a cursored run whose name does not fit banner-scrolls instead of truncating", async () => {
   const long = "Workflow-with-a-name-far-too-long-for-this-panel-END";
   await withSetup(

@@ -40,7 +40,7 @@ function harness(view = "snyk", tokens = fixedTokens()) {
   const readCache = mock(async () => null);
   const readSummaries = mock(async (): Promise<SnykScanSummary[]> => []);
   /** The working tree's dependencies as the fake fingerprint reads them now. */
-  const tree = { dependencies: "a" };
+  const tree: { dependencies: string; reading?: Promise<string> } = { dependencies: "a" };
   const backgroundErrors: ({ sha: string; message: string } | null)[] = [];
   const service = createSnykService({
     app: {
@@ -70,7 +70,7 @@ function harness(view = "snyk", tokens = fixedTokens()) {
     withheld: () => ["GITHUB_TOKEN", "JENKINS_TOKEN"],
     scan: scan as unknown as SnykServicePorts["scan"],
     scanWorkingTree: scanWorkingTree as unknown as SnykServicePorts["scanWorkingTree"],
-    workingTreeFingerprint: async () => tree.dependencies,
+    workingTreeFingerprint: async () => (tree.reading ? await tree.reading : tree.dependencies),
     readSummaries,
     readCache: readCache as unknown as SnykServicePorts["readCache"],
     onResultsChange: () => {},
@@ -138,6 +138,26 @@ test("a scan that fails while another view shows keeps its error until that comm
   h.finish(result());
   await again;
   expect(h.backgroundErrors.at(-1)).toBeNull();
+});
+
+test("a scan that fails in sight keeps its error after the scans queued behind it, until that commit scans", async () => {
+  const h = harness();
+  const other = "b".repeat(40);
+  const failed = h.service.scanCommit(SHA);
+  const next = h.service.scanCommit(other);
+  await settleSoon();
+  h.fail(new Error("Snyk could not resolve any project."));
+  expect(await failed).toBeNull();
+  await settleSoon();
+  expect(h.app.status.kind).toBe("loading");
+  h.finish({ ...result(), sha: other });
+  await next;
+  expect(h.app.status).toMatchObject({ kind: "error", message: "Snyk could not resolve any project." });
+  const again = h.service.scanCommit(SHA);
+  await settleSoon();
+  h.finish(result());
+  await again;
+  expect(h.app.status.kind).toBe("idle");
 });
 
 test("Snyk refusing the token forgets a command's token, and a scan asked for runs a failed command again", async () => {
@@ -229,6 +249,30 @@ test("the shown working tree scan goes when its dependencies read otherwise, and
   expect(h.app.badges.has(UNCOMMITTED_HASH)).toBe(false);
 });
 
+test("a working tree check that ends after a newer scan of the working tree leaves that scan", async () => {
+  const h = harness();
+  const first = h.service.scanCommit(UNCOMMITTED_HASH);
+  await settleSoon();
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH, scannedAt: "2026-03-02T09:00:00Z" });
+  await first;
+  // A slow check reads the dependencies as they were.
+  let finishReading!: (value: string) => void;
+  h.tree.reading = new Promise(resolve => {
+    finishReading = resolve;
+  });
+  const check = h.service.checkWorkingTree();
+  h.tree.reading = undefined;
+  // The dependencies change, and a rescan of them shows before that check ends.
+  h.tree.dependencies = "b";
+  const rescan = h.service.scanCommit(UNCOMMITTED_HASH, true);
+  await settleSoon();
+  h.finishTree({ ...result(), sha: UNCOMMITTED_HASH, scannedAt: "2026-03-02T10:00:00Z" });
+  await rescan;
+  finishReading("a");
+  await check;
+  expect(h.service.getCommitData(UNCOMMITTED_HASH)?.scannedAt).toBe("2026-03-02T10:00:00Z");
+});
+
 test("the graph's cached scans show from their summaries, in one read and one publish", async () => {
   const h = harness();
   const shas = Array.from({ length: 40 }, (_, i) => (i + 1).toString(16).padStart(40, "a"));
@@ -247,6 +291,19 @@ test("the graph's cached scans show from their summaries, in one read and one pu
   // The same commits again read nothing.
   h.service.readGraphScans("/repo", shas);
   expect(h.readSummaries).toHaveBeenCalledTimes(1);
+});
+
+test("cached scans not read at startup (the cache busy a moment) are read on the next look at the graph", async () => {
+  const h = harness();
+  h.readSummaries.mockImplementation(async () => {
+    throw new Error("database is locked");
+  });
+  h.service.readGraphScans("/repo", [SHA]);
+  await eventually(() => expect(h.readSummaries).toHaveBeenCalledTimes(1));
+  await settleSoon();
+  h.readSummaries.mockImplementation(async () => [summarizeSnykScan(result())]);
+  h.service.readGraphScans("/repo", [SHA]);
+  await eventually(() => expect(h.app.badges.has(SHA)).toBe(true));
 });
 
 test("a commit's whole cached scan is read once a tab asks, and one gone from the cache since shows as not scanned", async () => {

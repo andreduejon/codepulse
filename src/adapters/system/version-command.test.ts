@@ -3,6 +3,7 @@ import { mkdtemp, readdir, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeFolder } from "../../testing/remove-folder";
+import { waitFor } from "../../testing/wait";
 import { batchCommand } from "./launch";
 import { runVersionCommand } from "./version-command";
 
@@ -40,6 +41,31 @@ test("a version command that fails says how it ended; one that can't start throw
   expect((await runVersionCommand([process.execPath, "-e", "process.exit(3)"], { root: at })).exitCode).toBe(3);
   await expect(runVersionCommand([join(at, "missing-tool"), "--version"], { root: at })).rejects.toThrow();
   expect(await readdir(at)).toEqual([]);
+});
+
+/** Whether a process still runs. */
+function running(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test("a version command out of time is stopped with what it started, also what holds none of its output", async () => {
+  const at = await root();
+  // A launcher that starts its tool apart from its own output, then waits for it.
+  const launcher = [
+    `const tool = Bun.spawn([process.execPath, "-e", "setInterval(() => {}, 1000)"], { stdio: ["ignore", "ignore", "ignore"] });`,
+    "console.log(tool.pid);",
+    "setInterval(() => {}, 1000);",
+  ].join("\n");
+  const result = await runVersionCommand([process.execPath, "-e", launcher], { root: at, timeoutMs: 1_000 });
+  expect(result.exitCode).not.toBe(0);
+  const tool = Number(result.stdout.trim());
+  expect(tool).toBeGreaterThan(0);
+  await waitFor(() => !running(tool));
 });
 
 test("on Windows a .cmd or .bat launcher runs through cmd.exe with its path and fixed arguments only", async () => {

@@ -1,5 +1,4 @@
 import type { MouseEvent, Renderable } from "@opentui/core";
-import type { JSXElement } from "solid-js";
 import { createEffect, createSignal, Show } from "solid-js";
 import { BADGE_NAME_MAX } from "../constants";
 import type { CopyableField, InteractiveItem } from "../hooks/use-detail-cursor";
@@ -7,6 +6,7 @@ import { useT } from "../hooks/use-t";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
 import { SHORT_HASH_LEN } from "./detail-types";
+import { cutTo, FitText } from "./fit-text";
 import { useBadgeTip } from "./hover-tip";
 
 /** What the Info tab rows read from the detail view: cursor, highlight, mouse activation and banner scroll. */
@@ -29,12 +29,12 @@ export function CopyableRow(
   props: Readonly<{
     view: DetailRowsView;
     field: CopyableField;
-    /** Fallback content shown when not banner-scrolling. */
-    children: JSXElement;
+    /** Fallback content shown when not banner-scrolling: cut with … to its row, or wrapped. */
+    children: string | undefined;
     /** Text color when not cursored. Defaults to t().foreground. */
     fg?: string;
-    /** wrapMode for the text element. Defaults to "none". */
-    wrapMode?: "none" | "char" | "word";
+    /** "word" wraps the value, "none" (the default) cuts it with … to its row. */
+    wrapMode?: "none" | "word";
     /** Optional ref callback forwarded to the outer box for scroll-into-view. */
     ref?: (el: Renderable) => void;
   }>,
@@ -55,16 +55,24 @@ export function CopyableRow(
       onMouseOut={() => setHovered(false)}
       onMouseDown={event => props.view.activate(event, itemIdx())}
     >
-      <text
-        selectable={!props.view.mouseEnabled()}
-        flexGrow={1}
-        flexShrink={1}
-        fg={cursored() ? t().accent : (props.fg ?? t().foreground)}
-        wrapMode={props.wrapMode ?? "none"}
-        truncate={props.wrapMode !== "word" && !cursored()}
+      <Show
+        when={props.wrapMode === "word"}
+        fallback={
+          <FitText selectable={!props.view.mouseEnabled()} fg={cursored() ? t().accent : (props.fg ?? t().foreground)}>
+            {width => props.view.scrolledCopyableText(props.field) ?? cutTo(props.children ?? "", width)}
+          </FitText>
+        }
       >
-        {props.view.scrolledCopyableText(props.field) ?? props.children}
-      </text>
+        <text
+          selectable={!props.view.mouseEnabled()}
+          flexGrow={1}
+          flexShrink={1}
+          fg={cursored() ? t().accent : (props.fg ?? t().foreground)}
+          wrapMode="word"
+        >
+          {props.view.scrolledCopyableText(props.field) ?? props.children}
+        </text>
+      </Show>
       <Show when={props.view.copiedField() === props.field}>
         <text
           selectable={!props.view.mouseEnabled()}

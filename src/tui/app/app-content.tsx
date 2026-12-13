@@ -1,4 +1,4 @@
-import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { useRenderer } from "@opentui/solid";
 import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import type { SystemPort } from "../../core/system";
@@ -15,6 +15,7 @@ import { useAncestry } from "../hooks/use-ancestry";
 import { clipboardCopy } from "../hooks/use-clipboard";
 import { useKeyboardNavigation } from "../hooks/use-keyboard-navigation";
 import { useQuit } from "../hooks/use-quit";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { useKeyWatch } from "../keyboard/dispatcher";
 import { providerAccent } from "../providers/colors";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
@@ -118,12 +119,14 @@ export function AppContent(props: Readonly<AppContentProps>) {
     ...ports.system,
     openUrl: async url => {
       const opened = (await ports.system.openUrl(url)) !== false;
-      if (!opened && url)
+      if (!opened && url) {
+        const copied = await copyText(url);
         messages.setGitNotice({
           kind: "warning",
           title: "No browser opened",
-          message: copyText(url) ? `The address is copied. ${url}` : url,
+          message: copied ? `The address is copied. ${url}` : url,
         });
+      }
       return opened;
     },
   };
@@ -190,7 +193,13 @@ export function AppContent(props: Readonly<AppContentProps>) {
       actions.setCommitDetail(null);
       actions.setUncommittedDetail(null);
       actions.setDetailCursorIndex(0);
+      // The details of the repository left: their focus would keep the graph's keys, and Enter would act on them.
+      actions.detailFor("graph").setDetailFocused(false);
+      actions.detailFor("dashboard").setDetailFocused(false);
+      detailNavRef.activateCurrentItem = () => false;
+      detailNavRef.itemCount = 0;
     },
+    onNewRepository: () => setupOpen.showFirstRun(),
     graphScroll: { top: () => graph.graphScroll.top(), scrollTo: top => graph.graphScroll.scrollTo(top) },
     closeDialog: () => dialogs.setDialog(null),
     isDisposed: () => disposed,

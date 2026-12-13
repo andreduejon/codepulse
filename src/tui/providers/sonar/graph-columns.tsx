@@ -23,6 +23,7 @@ import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { statusColor } from "../../utils/status-color";
+import { truncateCells } from "../../utils/terminal-text";
 import { cachedWidths } from "../graph-column-widths";
 import type { ProviderGraphColumns } from "../module";
 import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
@@ -224,7 +225,6 @@ export function SonarAnalysedColumn(
           running() && !props.dimmed ? statusColor(t(), "running") : providerTextColor(t(), props.active, props.dimmed)
         }
         wrapMode="none"
-        truncate
         onMouseOver={(event: MouseEvent) => {
           setHovered(event.target);
         }}
@@ -233,7 +233,7 @@ export function SonarAnalysedColumn(
           hoverTip(null);
         }}
       >
-        {label()}
+        {truncateCells(label(), props.width)}
       </text>
     </box>
   );

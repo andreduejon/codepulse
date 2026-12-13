@@ -141,9 +141,33 @@ export function createRegistryLookup(options: {
       waiting.shift()?.();
     }
   };
+  let registryAsked: Promise<string> | undefined;
+  /**
+   * The registry the tool asks here, as the project's and the user's `.npmrc` set it: two checkouts of a repository,
+   * or two users of one machine, can point at different ones, so the answers are kept per registry too. Asked once;
+   * empty when the tool doesn't say.
+   */
+  const registryUrl = () =>
+    (registryAsked ??= (async () => {
+      const name = await tool();
+      if (!name) return "";
+      try {
+        const signals = [AbortSignal.timeout(COMMAND_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
+        const result = await options.runCommand([name, "config", "get", "registry"], {
+          cwd: options.cwd,
+          env: options.env,
+          signal: AbortSignal.any(signals),
+        });
+        return result.exitCode === 0 ? result.stdout.trim() : "";
+      } catch {
+        if (options.signal?.aborted) throw options.signal.reason;
+        return "";
+      }
+    })());
   const remembered = new Map<string, Promise<unknown>>();
-  const lookup = (entry: string, maxAgeMs: number, load: () => Promise<unknown>) => {
-    const key = `${options.scope}:${entry}`;
+  const lookup = async (entry: string, maxAgeMs: number, load: () => Promise<unknown>) => {
+    const registry = await registryUrl();
+    const key = registry ? `${options.scope}@${registry}:${entry}` : `${options.scope}:${entry}`;
     let pending = remembered.get(key);
     if (!pending) {
       pending = (async () => {

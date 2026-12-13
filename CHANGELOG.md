@@ -4,6 +4,180 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-12-13
+
+The rest of the bug hunt's fixes: the bugs found once, of lower severity, and
+the cut text that ended in `...`.
+
+### Fixed
+
+#### Git, diffs and search
+
+- A fast-forward reads the remote branch once and moves a branch only when
+  its commit is in that history: a fetch in another window can no longer move
+  it back.
+- A remote branch from the Menu shows its own history, not a local branch or
+  tag of the same name.
+- Before the first commit, and on an orphan branch, changes show as the
+  Uncommitted row.
+- A stash read of the last repository that fails after a switch no longer
+  shows its error on the next one.
+- g and G while a search matches nothing loaded keep the selection.
+- The Logs search moves a hit after wide characters into view by columns.
+- An untracked or changed symbolic link shows where it points, as Git stores
+  it, not the file there.
+- The diff goes through the files in the list's order and keeps each one's
+  status letter.
+
+#### Screens and dialogs
+
+- Text too long for its place ends in `…`, never `...` in its middle, in
+  every view: a file name is cut in its middle and keeps its extension. A
+  pull request's long branch is cut too, not clipped.
+- A dialog over the details as the terminal narrows (the Menu, Help) goes
+  back to the details when it closes.
+- Dialog titles count the frame, so a title that just doesn't fit no longer
+  runs into esc close.
+- Help's tabs each start at their top.
+- "Doesn't look like a Git repository", "page up/page down" and the OpenShift
+  kinds are spelled out.
+
+#### CI and the Dashboard
+
+- A failed step's excerpt ends at the next step's heading, also when that
+  step fails in the same second.
+- A run's jobs read before a later page failed still show, and Copy run as
+  JSON says the list is incomplete.
+- An answer that stalls after its headers is asked again, and an error's
+  answer is read at once, so its timer and a cancel let go.
+- A failed run opens by itself again on a commit visited before.
+- Jenkins' Tests row says view failure, and nothing when every test passed.
+- Reopening a Dashboard pull request puts the cursor on it again, not on
+  Reload commit.
+- At 80 columns a current project too long for its row is cut with `…`, both
+  arrows whole, its tooltip naming it.
+- The Dashboard's compact details say what Enter does on the tab's row, and
+  that ←/→ switch tab.
+
+#### Snyk and Sonar
+
+- A Snyk scan that fails in sight keeps its error after the scans queued
+  behind it, until that commit scans again.
+- Changing Stale after leaves a failed scan's error, and a running scan's
+  status, as they are.
+- A refused Snyk token is said as such, also when Bun is missing.
+- Cached scans the cache couldn't read at startup are read on the next look at
+  the graph.
+- A working tree check that ends after a newer scan of the working tree leaves
+  that scan, and a changed `.npmrc` makes the working tree's scan old.
+- The Vulnerabilities legend shows on a commit with no findings left that
+  shows FIXED ones.
+- Snyk's failure reasons leave out Windows worktree paths, and its temporary
+  folders are removed on Windows too.
+- A Sonar note at the top of the Issues tree lines up with the rows above it.
+
+## [0.25.1] - 2026-12-12
+
+A release of fixes only, from a bug hunt over the whole app. The cut text that
+still ends in `...` instead of `…` follows in 0.25.2.
+
+### Fixed
+
+#### Git, diffs and blame
+
+- Git's messages are read in English (the character set kept): a German Git
+  gave no ahead and behind counts, and a deleted file's content failed.
+- Diffs are read as plain patches whatever the user's Git says
+  (`diff.external`, `color.ui=always`): they showed "No changes".
+- A file with a merge conflict shows its conflict against HEAD instead of
+  "No changes".
+- A text file whose lines mention "Binary files … differ" is no longer shown
+  as binary, and Windows line endings no longer draw an empty line after each
+  line.
+- Blame names a commit's author on every line. Blame of working-tree changes
+  blames the file on disk, a stash its own commit, and staged changes HEAD.
+- A fetch that works takes away the last fetch's error, also when it brought
+  nothing new.
+- A detached HEAD is the Branch tab's HEAD badge, not a local branch whose
+  Enter failed.
+- A stash based on a commit further back gets its badge once the page with
+  that commit loads.
+
+#### Repositories and settings
+
+- The project selector refuses a typed path that is no Git repository, instead
+  of opening it and saving it as a project. With only the open repository
+  saved, Esc goes back. A long project list keeps its footer on screen at
+  80×20.
+- Switching to a repository with no settings opens the guided setup, as at
+  startup, and writes nothing before Save.
+- Switching repository with the compact Details open leaves no details
+  focused: the new graph took no keys.
+- The compact Details dialogs keep the screen's keys from acting behind them.
+- A Menu or Theme change the settings file couldn't take holds for the
+  session, and the footer says "Not saved" instead of looking saved.
+- Guided setup: a click on another row while a field is edited takes what was
+  typed and selects that row. On a short screen ↑ and ↓ scroll to what is out
+  of view (Welcome's heading).
+
+#### Screens and dialogs
+
+- One resize listener for the app: a dialog over the compact layout printed
+  Node's `MaxListenersExceededWarning` over the screen.
+- The Menu and Help list 7 rows at 80×20 instead of 3.
+- The diff dialog's footer stays within the dialog at 80 columns: the file
+  hints go on a line above the rest.
+- The cache screen's confirmation keeps its keys on screen with a long path,
+  and the card stays where it was when a confirmation shows.
+- The Logs dialog shows the search hit again after the lines wrap or unwrap.
+- A clipboard tool that runs and fails (xclip without a display) leaves the
+  copy to the terminal, and "copied" shows only after a copy worked.
+
+#### CI and the Dashboard
+
+- A run that moved while it was closed reads its jobs again when it opens:
+  it showed, and Copy run as JSON copied, the jobs from before.
+- A commit with a running run is polled also when a failed run of it outranks
+  it on the badge.
+- An older commit's pass after the tip's failure no longer reads "fixed by".
+- Another repository's Dashboard starts with every provider shown and no
+  filter.
+- A GitHub remote with a user name or a host in capitals is no longer taken
+  for an Enterprise server.
+- A GitHub refresh that read one pull request list and not the other no
+  longer shows a pull request open and merged. A batch that failed on a later
+  page keeps the runs of the commits it read whole.
+- Jenkins: a build deleted while it ran no longer fails every refresh. A
+  refused token is what the banner says, also when a running build failed
+  otherwise first, and a missing token is said on an automatic refresh too. A
+  job removed from the settings takes its builds off the Dashboard. A build
+  with two checkouts of the repository shows under its first commit only. A
+  stage waiting for input is queued, and the legend lists `? unknown`.
+- Jenkins: a stage's log is found in a console written with the Timestamper
+  plugin, and a stage that failed in a build that passed (`catchError`) has its
+  log in the copied JSON.
+
+#### Snyk, Sonar, OpenShift and the cache
+
+- A Snyk scan the cache screen stopped runs again once it closes. A branch tip
+  whose automatic scan failed isn't scanned again on every branch change (each
+  cost a test of the quota).
+- Snyk's registry answers are kept per registry: checkouts pointing at
+  different registries no longer share them.
+- A Sonar severity the 500-issue limit cuts keeps Sonar's count, so the tab
+  says "of N".
+- A cache write that meets another codepulse's lock waits and is written, not
+  dropped: a Snyk scan or a Sonar analysis is no longer lost to a moment's
+  lock.
+- A version check out of time is stopped with everything it started.
+- OpenShift: a namespace read by label alone is read in full again every 10
+  minutes, so a build with the commit only in its annotation is found. A Build
+  deleted and started again under its name has its own log. A list that failed
+  part way no longer shows a recovered deployment as failed beside it.
+- OpenShift's watch: with nothing to watch it asks less often each time (up to
+  every 10 s), nothing shows as fetching while it waits to ask again, and a
+  refused token forgets a command's token, as a refused list does.
+
 ## [0.25.0] - 2026-12-10
 
 ### Added

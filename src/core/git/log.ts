@@ -138,8 +138,19 @@ export function buildCommitLogArgs(options: {
 export function currentBranchOf(branches: readonly Branch[]): string {
   const current = branches.find(branch => branch.isCurrent && !branch.isRemote);
   if (!current) return "";
-  return current.name.startsWith("(") && current.name.includes(" ") ? "HEAD" : current.name;
+  return isDetachedRow(current.name) ? "HEAD" : current.name;
 }
+
+/**
+ * A remote branch is viewed by its full ref: "origin/topic" alone means a local branch of that name first, if there is
+ * one. The screen shows the short name.
+ */
+export const remoteBranchRef = (name: string) => `refs/remotes/${name}`;
+export const branchLabel = (view: string) =>
+  view.startsWith("refs/remotes/") ? view.slice("refs/remotes/".length) : view;
+
+/** Git's own row in the branch list for a detached HEAD or a rebase ("(HEAD detached at …)"): no branch to show. */
+export const isDetachedRow = (name: string) => name.startsWith("(") && name.includes(" ");
 
 /**
  * @internal Exported for testing. Parse git upstream track string into ahead/behind counts.

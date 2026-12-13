@@ -6,13 +6,14 @@ import type { Requirement, ToolCheck } from "../../../core/requirements";
 import type { SettingsSection } from "../../../core/settings/provider-section";
 import { testRender } from "../../../testing/render";
 import { rgba, withSetup } from "../../../testing/ui-harness";
-import { eventually, settle, waitFor, waitForFrame } from "../../../testing/wait";
+import { eventually, pause, settle, waitFor, waitForFrame } from "../../../testing/wait";
 import { defaultPorts, PortsContext, resolvePorts } from "../../context/ports";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { buildJenkinsProviderItems, JENKINS_SETUP } from "../../providers/jenkins/menu-items";
 import type { ProviderSetup } from "../../providers/module";
 import type { RepositoryPreferences } from "../../settings/repository-preferences";
 import { cutValue } from "../../utils/cut-value";
+import { SCROLL_RETRY_MS } from "../../utils/scroll";
 import { HoverTipHost } from "../hover-tip";
 import GuidedSetup from "./guided-setup";
 import type { GuidedSetupProps, GuidedSetupValues, SetupProvider } from "./model";
@@ -684,6 +685,53 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
       expect(values?.dashboard).toBeUndefined();
     },
   );
+});
+
+test("a click on another row while a provider's field is edited takes what was typed and selects that row", async () => {
+  await withSetup(await open({ providers: [jenkins({ enabled: true })], firstRun: false }), async d => {
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down");
+    await d.wait("The Jenkins user the token belongs to");
+    d.enter();
+    await d.wait("enter confirm");
+    await d.type("ci-bot");
+    await d.clickText("New job");
+    const frame = await d.wait("The address of a Jenkins job");
+    expect(lineOf(frame, "Username")).toMatch(/ci-bot/);
+    expect(frame).not.toContain("enter confirm");
+    await d.clickText("Username");
+    await d.wait("The Jenkins user the token belongs to");
+  });
+});
+
+test("on a short screen ↑ on Welcome's only row scrolls up to its heading, ↓ back to the row, and Enter acts on it", async () => {
+  await withSetup(await open({ sources: [makeSource("notes")] }, "welcome"), async d => {
+    // Drawn whole first, its row scrolled to at the full height (as a slow runner gets there), then made smaller.
+    await settle(d.setup);
+    await pause(SCROLL_RETRY_MS * 4);
+    d.setup.resize(80, 20);
+    await d.wait(frame => frame.includes("Copy from") && !frame.includes("codepulse shows the builds"));
+    for (let i = 0; i < 8; i++) await d.arrow("up");
+    const top = await d.wait("codepulse shows the builds");
+    expect(top).toContain("Welcome");
+    expect(top).not.toContain("Copy from");
+    for (let i = 0; i < 8; i++) await d.arrow("down");
+    await d.wait(frame => frame.includes("Copy from") && !frame.includes("codepulse shows the builds"));
+    await d.arrow("up", 2);
+    d.enter();
+    await d.wait(frame => frame.includes("Copy from") && frame.includes("enter confirm"));
+  });
+});
+
+test("on a short screen a step with nothing to select scrolls with ↓ and ↑ (Welcome with nothing to copy from)", async () => {
+  await withSetup(await open({}, "welcome"), async d => {
+    d.setup.resize(80, 20);
+    await d.wait(frame => frame.includes("↓  more"));
+    for (let i = 0; i < 8; i++) await d.arrow("down");
+    await d.wait(frame => frame.includes("Enter on the Summary.") && !frame.includes("codepulse shows the builds"));
+    for (let i = 0; i < 8; i++) await d.arrow("up");
+    await d.wait("codepulse shows the builds");
+  });
 });
 
 test("the steps show in one band, an arrow at each end when they need more room", async () => {

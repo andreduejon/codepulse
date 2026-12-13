@@ -190,16 +190,23 @@ export function useKeyboardNavigation(opts: KeyboardNavigationOptions) {
       return;
     }
 
+    /**
+     * The compact layout's Details dialog covers the screen: the screen's own keys (its command bar, search, views,
+     * Menu, Help) would act behind it, unseen. Esc, q and Tab (another view) still work, and the dialog's own keys go
+     * on below.
+     */
+    const overDetails = dialog() === "detail" || dialog() === "dashboard-event";
+
     // ── COMMAND / PATH mode ───────────────────────────────────────────────────
-    if (handleCommandOrPathKey(e, cbOpts, helpers)) return;
+    if (!overDetails && handleCommandOrPathKey(e, cbOpts, helpers)) return;
 
     // ── SEARCH mode ───────────────────────────────────────────────────────────
-    if (handleSearchKey(e, cbOpts, helpers)) return;
+    if (!overDetails && handleSearchKey(e, cbOpts, helpers)) return;
 
     // ── IDLE mode (no dialog, no search bar open) ───────────────────────────
 
     // `:` opens COMMAND mode
-    if (e.sequence === ":" && !searchFocused()) {
+    if (!overDetails && e.sequence === ":" && !searchFocused()) {
       e.preventDefault();
       setCommandBarMode("command");
       setCommandBarValue("");
@@ -207,7 +214,7 @@ export function useKeyboardNavigation(opts: KeyboardNavigationOptions) {
     }
 
     // `/` opens SEARCH mode directly
-    if (e.name === "/" && !searchFocused()) {
+    if (!overDetails && e.name === "/" && !searchFocused()) {
       e.preventDefault();
       onCommandExecute("search");
       return;
@@ -223,38 +230,37 @@ export function useKeyboardNavigation(opts: KeyboardNavigationOptions) {
     if (searchFocused()) return;
 
     // ── Global single-key shortcuts ─────────────────────────────────────────
-    if (e.name === "tab") {
-      e.preventDefault();
-      actions.cycleProviderView(e.shift ? -1 : 1);
-      return;
-    }
     if (e.name === "q") {
       e.preventDefault();
       onCommandExecute("quit");
       return;
     }
-    if (e.name === "m") {
+    // Tab changes the view under the dialog too: each view keeps its own details.
+    if (e.name === "tab") {
+      e.preventDefault();
+      actions.cycleProviderView(e.shift ? -1 : 1);
+      return;
+    }
+    if (overDetails) {
+      // Nothing else below the dialog: its own keys only.
+    } else if (e.name === "m") {
       e.preventDefault();
       onCommandExecute("menu");
       return;
-    }
-    if (e.name === "f" && e.ctrl && !e.shift && !e.meta) {
+    } else if (e.name === "f" && e.ctrl && !e.shift && !e.meta) {
       e.preventDefault();
       onCommandExecute("pull");
       return;
-    }
-    if (e.name === "f" && !e.shift && !e.ctrl && !e.meta) {
+    } else if (e.name === "f" && !e.shift && !e.ctrl && !e.meta) {
       e.preventDefault();
       onCommandExecute("fetch");
       return;
-    }
-    if (e.sequence === "?") {
+    } else if (e.sequence === "?") {
       e.preventDefault();
       onCommandExecute("help");
       return;
-    }
-    // The basic layout's command bar: its rows below the views, shown or not, as ▴ does.
-    if (e.name === "b" && !e.shift && !e.ctrl && !e.meta && opts.onToggleBar?.()) {
+    } else if (e.name === "b" && !e.shift && !e.ctrl && !e.meta && opts.onToggleBar?.()) {
+      // The basic layout's command bar: its rows below the views, shown or not, as ▴ does.
       e.preventDefault();
       return;
     }

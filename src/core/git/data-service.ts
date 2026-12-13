@@ -13,6 +13,7 @@ import {
   computeSilentMaxCount,
   computeTargetIndex,
   findCurrentHeadHash,
+  headIsUnborn,
   injectUncommittedNode,
   isStaleResult,
 } from "./loading";
@@ -82,6 +83,8 @@ export function createGitDataService(ports: GitDataPorts) {
   const { git, repoPath, state, actions, batch, autoFastForward, onFastForward } = ports;
 
   let loadAbortCtrl: AbortController | null = null;
+  /** The stashes the last load read, every one: a stash is shown once the commit it is based on is loaded. */
+  let loadedStashes: Commit[] = [];
   /** Whether the running load shows its loading (not a quiet one). */
   let loadVisible = false;
   let loadMoreAbortCtrl: AbortController | null = null;
@@ -150,9 +153,15 @@ export function createGitDataService(ports: GitDataPorts) {
       // HEAD can sit past the first page (an old branch checked out while --all shows newer work).
       // Without it there is no selection anchor and no uncommitted row, so widen the page a few times.
       const logIncludesHead = effectiveAll || !effectiveBranch;
+      const unborn = logIncludesHead && headIsUnborn(branches);
       for (
         let count = silentMaxCount;
-        !silent && logIncludesHead && !findCurrentHeadHash(commits) && commits.length >= count && count < pageSize * 16;
+        !silent &&
+        logIncludesHead &&
+        !unborn &&
+        !findCurrentHeadHash(commits) &&
+        commits.length >= count &&
+        count < pageSize * 16;
       ) {
         count *= 2;
         commits = await git.getCommits(path, { ...logOptions, maxCount: count }, ctrl.signal);
@@ -170,11 +179,13 @@ export function createGitDataService(ports: GitDataPorts) {
 
       // Build stash-by-parent map and inject stash badges onto parent commits.
       const stashByParent = buildStashByParent(stashes, commits);
+      // Every stash, also those based on a commit further back: a page loaded later shows theirs.
+      loadedStashes = stashes;
 
       // Inject a synthetic "uncommitted changes" node at index 0 when the
       // working tree is dirty. Its parent is the current HEAD commit so
       // buildGraph draws it as a side branch off the tip.
-      if (wtStatus && headHash) {
+      if (wtStatus && (headHash || unborn)) {
         injectUncommittedNode(commits, headHash);
       }
 
@@ -253,7 +264,9 @@ export function createGitDataService(ports: GitDataPorts) {
       const hadUncommitted = current.length > 0 && isUncommittedHash(current[0].hash);
       const baseCommits = hadUncommitted ? current.slice(1) : current;
       const headHash = findCurrentHeadHash(baseCommits);
-      const wantUncommitted = Boolean(wtStatus && headHash);
+      const wantUncommitted = Boolean(
+        wtStatus && (headHash || (!state.viewingBranch() && headIsUnborn(state.branches()))),
+      );
 
       if (hadUncommitted === wantUncommitted) {
         batch(() => {
@@ -265,7 +278,7 @@ export function createGitDataService(ports: GitDataPorts) {
       }
 
       const nextCommits = [...baseCommits];
-      if (wantUncommitted && headHash) injectUncommittedNode(nextCommits, headHash);
+      if (wantUncommitted) injectUncommittedNode(nextCommits, headHash);
       const rows = buildGraph(nextCommits);
       const selectedNow = state.selectedCommit()?.hash;
       const targetIndex = computeTargetIndex(rows, selectedNow);
@@ -330,8 +343,11 @@ export function createGitDataService(ports: GitDataPorts) {
 
       if (newCommits.length === 0) return;
 
+      // The stashes based on the new page's commits, with their badges, beside those already shown.
+      const newStashes = buildStashByParent(loadedStashes, newCommits);
+      const stashByParent = newStashes.size > 0 ? new Map([...state.stashByParent(), ...newStashes]) : null;
       // Merge: existing commits + new page (handles uncommitted node & stash badges)
-      const merged = mergeCommitPages(state.commits(), newCommits, state.stashByParent());
+      const merged = mergeCommitPages(state.commits(), newCommits, stashByParent ?? state.stashByParent());
 
       const rows = buildGraph(merged);
 
@@ -348,6 +364,7 @@ export function createGitDataService(ports: GitDataPorts) {
         actions.setCommits(merged);
         actions.setGraphRows(rows);
         actions.setMaxGraphColumns(getMaxGraphColumns(rows));
+        if (stashByParent) actions.setStashByParent(stashByParent);
         actions.setCursorIndex(targetIndex);
       });
     } catch (err) {
@@ -365,6 +382,12 @@ export function createGitDataService(ports: GitDataPorts) {
 
   // ── handleFetch ───────────────────────────────────────────────────
   let fetchOperation = 0;
+  /** The error the last fetch showed: a fetch that works takes it away, whatever else the load says. */
+  let fetchError: string | null = null;
+  const showFetchError = (message: string) => {
+    fetchError = message;
+    actions.setError(message);
+  };
   async function handleFetch(mode: "fetch" | "pull" = "fetch") {
     const path = repoPath();
     const fastForward = mode === "pull" || (autoFastForward?.() ?? false);
@@ -376,6 +399,8 @@ export function createGitDataService(ports: GitDataPorts) {
       const result = await git.fetchRemote(path);
       if (!isCurrent()) return;
       if (result.ok) {
+        if (fetchError !== null && state.error() === fetchError) actions.setError(null);
+        fetchError = null;
         const fetchTime = await git.getLastFetchTime(path);
         if (!isCurrent()) return;
         actions.setLastFetchTime(fetchTime);
@@ -391,11 +416,11 @@ export function createGitDataService(ports: GitDataPorts) {
         await loadData(undefined, stickyHash, true, true);
         if (!isCurrent()) return;
       } else {
-        actions.setError(result.error ?? BANNER.git.fetchFailed);
+        showFetchError(result.error ?? BANNER.git.fetchFailed);
       }
     } catch (err) {
       if (!isCurrent()) return;
-      actions.setError(bannerOrFallback(err, BANNER.git.fetchFailed, "Git"));
+      showFetchError(bannerOrFallback(err, BANNER.git.fetchFailed, "Git"));
     } finally {
       if (isCurrent()) actions.setFetching(false);
     }

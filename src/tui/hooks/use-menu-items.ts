@@ -1,6 +1,7 @@
 import type { Accessor } from "solid-js";
 import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { type DashboardSettings, DEFAULT_DASHBOARD_SETTINGS } from "../../core/dashboard-settings";
+import { branchLabel } from "../../core/git/log";
 import type { ProviderDetailView, ProviderView } from "../../core/provider-model";
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
 import { DEFAULT_TOOLTIP_DELAY_MS } from "../../core/settings/config";
@@ -116,6 +117,8 @@ export interface MenuItemsResult {
   activateItem: () => void;
   valueDisplay: (item: SettingItem) => string;
   footerVerb: () => string;
+  /** The last change couldn't be written to the settings file: it holds for this session only. */
+  notSaved: Accessor<boolean>;
 }
 
 const FOOTER_VERBS: Partial<Record<SettingItem["kind"], string>> = {
@@ -171,8 +174,9 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
    * Persist all current settings to the config file immediately.
    * Called after every individual setting change so no manual "Save" is needed.
    */
+  const [notSaved, setNotSaved] = createSignal(false);
   const persistFullConfig = (overrides?: Partial<CodepulseConfig>) => {
-    savedSettings.write(
+    const written = savedSettings.write(
       {
         theme: opts.themeName(),
         pageSize: state.maxCount(),
@@ -183,6 +187,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       },
       state.repoPath(),
     );
+    setNotSaved(!written);
     if (overrides && (Object.hasOwn(overrides, "group") || Object.hasOwn(overrides, "appName"))) {
       const next = {
         group: Object.hasOwn(overrides, "group") ? overrides.group || undefined : repoDisplayConfig().group,
@@ -263,12 +268,13 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const branchColorMap = createMemo(() => branchColors(state.graphRows()));
   const branchItemList = createMemo<SettingItem[]>(() => {
     const currentBranch = state.currentBranch();
+    const viewing = state.viewingBranch();
     return branchItems({
       branches: state.branches(),
       currentBranch,
       // Without an explicit view, the log follows Show all branches: off means the current branch only.
-      shown: state.viewingBranch() ?? (state.showAllBranches() ? null : currentBranch || null),
-      viewing: !!state.viewingBranch(),
+      shown: viewing ? branchLabel(viewing) : state.showAllBranches() ? null : currentBranch || null,
+      viewing: !!viewing,
       colorIndex: name => branchColorMap().get(name) ?? 0,
       collapsed: { local: localCollapsed, remote: remoteCollapsed },
       toggle: { local: () => setLocalCollapsed(v => !v), remote: () => setRemoteCollapsed(v => !v) },
@@ -450,5 +456,6 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     activateItem,
     valueDisplay,
     footerVerb,
+    notSaved,
   };
 }

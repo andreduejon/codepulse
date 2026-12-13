@@ -2,9 +2,26 @@ import { existsSync } from "node:fs";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { monotonicNow } from "../../core/monotonic";
 
+/**
+ * Git's environment: its messages in English, since the app reads them (`ahead 1`, `does not exist`), and the user's
+ * character set kept, so paths and messages with accents stay as they are. `LC_ALL` would override both, so its value
+ * moves to `LC_CTYPE`.
+ */
+export function gitEnvironment(env: Record<string, string | undefined>): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== undefined && key !== "LC_ALL" && key !== "LANGUAGE") result[key] = value;
+  }
+  const charset = env.LC_ALL || env.LC_CTYPE || env.LANG;
+  if (charset) result.LC_CTYPE = charset;
+  result.LC_MESSAGES = "C";
+  return result;
+}
+
 function spawnGit(repoPath: string, args: string[]) {
   return Bun.spawn(["git", "-c", "core.quotePath=false", ...args], {
     cwd: repoPath,
+    env: gitEnvironment(process.env),
     stdout: "pipe",
     stderr: "pipe",
   });

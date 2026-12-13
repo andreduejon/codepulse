@@ -86,6 +86,22 @@ test("a terminal made narrow keeps a diff opened from the side panel open, and E
   });
 });
 
+test("a terminal made narrow under the Menu, opened from the side panel, shows the details again when the Menu closes", async () => {
+  await withSetup(await mountApp({ repo: "/repo/compact-details", width: 200, commits: [HEAD] }), async a => {
+    await a.key("RETURN");
+    expect(a.state.detailFocused()).toBe(true);
+    await a.key("m");
+    expect(a.frame()).toContain("Menu");
+    a.setup.resize(110, 40);
+    await a.flush();
+    await a.flush();
+    expect(a.frame()).not.toMatch(DETAILS_HEADER);
+    await a.key("ESCAPE");
+    expect(a.frame()).toMatch(DETAILS_HEADER);
+    expect(a.state.detailFocused()).toBe(true);
+  });
+});
+
 test("a folder collapsed in the side panel stays collapsed when the terminal narrows to the dialog and widens back", async () => {
   const detail = {
     ...HEAD,

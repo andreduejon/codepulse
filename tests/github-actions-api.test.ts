@@ -56,7 +56,7 @@ describe("parseGitHubRemote", () => {
         "my_org",
         "my.repo",
       ],
-      ["is case-insensitive for the domain", "https://GitHub.COM/Owner/Repo.git", "GitHub.COM", "Owner", "Repo"],
+      ["reads the domain in lower case", "https://GitHub.COM/Owner/Repo.git", "github.com", "Owner", "Repo"],
       [
         "parses GitHub Enterprise HTTPS URL",
         "https://github.example.com/owner/repo.git",
@@ -132,6 +132,17 @@ describe("parseGitHubRemote", () => {
         owner: "owner",
         repo: "repo",
       });
+    });
+  });
+
+  describe("a host as Git may write it", () => {
+    it.each([
+      ["with a user name", "https://someone@github.com/owner/repo.git", "github.com"],
+      ["in capitals", "https://GitHub.com/owner/repo.git", "github.com"],
+      ["over SSH in capitals", "git@GitHub.com:owner/repo.git", "github.com"],
+      ["over ssh:// with another user", "ssh://someone@ghe.Example.com/owner/repo.git", "ghe.example.com"],
+    ])("reads the host %s", (_label, url, hostname) => {
+      expect(parseGitHubRemote(url)).toEqual({ hostname, owner: "owner", repo: "repo" });
     });
   });
 });
@@ -442,6 +453,29 @@ describe("fetchRunJobs", () => {
     expect(error).toBeNull();
     expect(jobs.map(j => j.name)).toEqual(["a", "b"]);
     expect(n).toBe(2);
+  });
+
+  it("keeps the first page's jobs when a later page can't be read, as when it answers an HTTP error", async () => {
+    const first = () =>
+      new Response(JSON.stringify({ jobs: [makeApiJob({ id: 1, name: "a" })] }), {
+        status: 200,
+        headers: { Link: '<https://api.github.com/repos/o/r/actions/runs/123/jobs?page=2>; rel="next"' },
+      });
+    for (const second of [
+      () => new Response("<html>bad gateway</html>", { status: 200 }),
+      () => new Response(null, { status: 502 }),
+    ]) {
+      let n = 0;
+      mockFetch(
+        mock(async () => {
+          n++;
+          return n === 1 ? first() : second();
+        }),
+      );
+      const { jobs, error } = await fetchRunJobs(TEST_REPO, TEST_TOKEN, 123);
+      expect(error).not.toBeNull();
+      expect(jobs.map(j => j.name)).toEqual(["a"]);
+    }
   });
 
   it("reports incomplete jobs instead of a silent partial list at the page limit", async () => {
@@ -756,6 +790,26 @@ describe("fetchCIDataForSHAs", () => {
     expect(names).toContain("CI");
     expect(names).toContain("Deploy");
     expect(names).toContain("Lint");
+  });
+
+  it("a later page that fails leaves only the commits still paging incomplete", async () => {
+    const page1 = makeBatchResponse([
+      { sha: "aaa", suites: [{ wfRunId: 1 }] },
+      { sha: "bbb", suites: [{ wfRunId: 2 }] },
+    ]);
+    const second = page1.data.repository.c1 as { checkSuites: { pageInfo: object } };
+    second.checkSuites.pageInfo = { hasNextPage: true, endCursor: "CURSOR" };
+    let n = 0;
+    mockFetch(
+      mock(async () => {
+        n++;
+        return n === 1 ? new Response(JSON.stringify(page1), { status: 200 }) : new Response("", { status: 502 });
+      }),
+    );
+    const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["aaa", "bbb"]);
+    expect(result.error).not.toBeNull();
+    expect(result.incomplete).toEqual(["bbb"]);
+    expect(result.data.map(run => run.headSha)).toContain("aaa");
   });
 
   it("paginates check suites when hasNextPage is true", async () => {

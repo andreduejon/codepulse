@@ -65,7 +65,7 @@ Configure the provider per repository from `:providers`:
 - Auto refresh (`off`, `2m`, `5m`, `10m`): poll Builds and ImageStreamTags
   while the OpenShift view or the Dashboard is shown. They are also listed
   once when the repository loads. `off` skips that poll. Reload still
-  lists seeds. Live Deploy/DC/Pod freshness is watch, not this timer.
+  lists seeds. Live Deployments, DeploymentConfigs and Pods stay fresh through watch, not this timer.
 - Set the commit SHA label/annotation key. Default: `dev/commit-sha`. Labels first, then
   annotations, on Builds, Deployments, and ImageStreamTags.
 - Add one or more namespaces.

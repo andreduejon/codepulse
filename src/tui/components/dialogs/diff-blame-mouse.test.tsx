@@ -304,6 +304,52 @@ test("a long hunk fills the dialog to its bottom, also when the dialog grows aft
     expect(d.frame()).toContain("row-001");
     d.resize(80, 80);
     await settle(d);
-    expect(d.frame()).toContain("row-058");
+    // To the row above the footer's two lines (the file hints above the rest at 80 columns).
+    expect(d.frame()).toContain("row-057");
+    expect(d.point("row-057").y).toBe(d.point("next file").y - 2);
+  });
+});
+
+test("at 80 columns the file hints go on a line above the rest, both ending where the title bar does", async () => {
+  await withSetup(await renderDiff(), async d => {
+    const edge = (text: string) => {
+      const line = d.rows().find(row => row.includes(text)) ?? "";
+      return line.indexOf(text) + text.length;
+    };
+    d.resize(120, 30);
+    await d.flush();
+    expect(d.point("next file").y).toBe(d.point("w nowrap").y);
+    d.resize(80, 30);
+    await d.flush();
+    expect(d.point("next file").y).toBe(d.point("w nowrap").y - 1);
+    expect(edge("next file")).toBe(edge("esc close"));
+    expect(edge("w nowrap")).toBe(edge("esc close"));
+    await d.key("w");
+    await d.key("b");
+    expect(d.point("next file").y).toBe(d.point("w wrap").y - 1);
+    expect(d.point("b hide").y).toBe(d.point("w wrap").y);
+    expect(edge("w wrap")).toBe(edge("esc close"));
+  });
+});
+
+test("→ to the next file keeps the status letter above the diff", async () => {
+  await withSetup(await renderDiff(), async d => {
+    d.setTarget({ ...d.target(), status: "A", statuses: ["A", "D"] });
+    await d.flush();
+    await d.key("ARROW_RIGHT");
+    expect(d.navigate).toHaveBeenLastCalledWith(expect.objectContaining({ filePath: "second.ts", status: "D" }));
+    await d.flush();
+    expect(d.frame()).toContain("second.ts");
+    expect(d.frame()).toMatch(/^\s*D · \+1 -1/m);
+  });
+});
+
+test("at 80 columns a title that just doesn't fit drops its mode before it reaches esc close", async () => {
+  await withSetup(await renderDiff(), async d => {
+    // "Diff · 1234567 · <27 columns> · unified" is 54 columns: two more than the title has beside esc close.
+    const path = `${"x".repeat(24)}.ts`;
+    d.setTarget({ ...d.target(), filePath: path, fileList: [path], fileIndex: 0 });
+    await d.flush();
+    expect(d.line("esc close")).toMatch(/Diff · 1234567 · x{24}\.ts {2,}esc close/);
   });
 });

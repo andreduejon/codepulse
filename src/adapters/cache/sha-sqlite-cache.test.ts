@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import * as monotonic from "../../core/monotonic";
 import { removeFolder } from "../../testing/remove-folder";
+import { waitFor } from "../../testing/wait";
 import { decodeBody, encodeBody } from "./frames";
 import {
   closeProviderCaches,
@@ -564,14 +565,16 @@ describe("ShaSqliteCache", () => {
       // reports it; reads while it's held wait on nothing.
       const reported = spyOn(providerCacheRegistry, "reportError");
       second.exec("BEGIN IMMEDIATE;");
-      await disk.write("/repo", { sha: "b".repeat(40), value: "locked" });
-      expect(reported).toHaveBeenCalledTimes(1);
+      // It waits out the pause, and writes once the lock is let go: a scan that cost minutes isn't lost to it.
+      const locked = disk.write("/repo", { sha: "b".repeat(40), value: "locked" });
+      await waitFor(() => reported.mock.calls.length > 0);
       for (let index = 0; index < 10; index++) expect((await disk.read("/repo", sha))?.value).toBe("second");
       expect(reported).toHaveBeenCalledTimes(1);
-      reported.mockRestore();
       second.exec("ROLLBACK;");
-      // Past the 1 s write cooldown without waiting.
-      spyOn(monotonic, "monotonicNow").mockReturnValue(monotonic.monotonicNow() + 1_050);
+      await locked;
+      expect(reported).toHaveBeenCalledTimes(1);
+      reported.mockRestore();
+      expect((await disk.read("/repo", "b".repeat(40)))?.value).toBe("locked");
       await disk.write("/repo", { sha, value: "recovered" });
       expect((await disk.read("/repo", sha))?.value).toBe("recovered");
     } finally {
@@ -579,7 +582,29 @@ describe("ShaSqliteCache", () => {
     }
   });
 
-  test.each(["snapshots", "logs", "eviction"] as const)("queued %s writes respect contention cooldown", async kind => {
+  test("queued snapshot writes wait out the contention cooldown, and are written once the lock is let go", async () => {
+    const root = await cacheRoot();
+    const disk = cache(root);
+    const shas = Array.from({ length: 10 }, (_, index) => index.toString(16).padStart(40, "0"));
+    await disk.write("/repo", { sha: "f".repeat(40), value: "keep" });
+    const writer = new Database(join(root, "cache.sqlite"));
+    const reported = spyOn(providerCacheRegistry, "reportError");
+    try {
+      writer.exec("BEGIN IMMEDIATE;");
+      const writes = Promise.all(shas.map(sha => disk.write("/repo", { sha, value: "waited" })));
+      await waitFor(() => reported.mock.calls.length > 0);
+      writer.exec("ROLLBACK;");
+      await writes;
+      // The first met the lock; the cooldown kept the other nine from waiting on it too.
+      expect(reported).toHaveBeenCalledTimes(1);
+      expect((await disk.list("/repo")).sort()).toEqual([...shas, "f".repeat(40)]);
+    } finally {
+      reported.mockRestore();
+      writer.close();
+    }
+  });
+
+  test.each(["logs", "eviction"] as const)("queued %s writes respect contention cooldown", async kind => {
     const root = await cacheRoot();
     const disk = cache(root);
     const sha = "a".repeat(40);
@@ -593,8 +618,6 @@ describe("ShaSqliteCache", () => {
       writer.exec("BEGIN IMMEDIATE;");
       await Promise.all(
         Array.from({ length: 10 }, (_, index) => {
-          if (kind === "snapshots")
-            return disk.write("/repo", { sha: index.toString(16).padStart(40, "0"), value: "locked" });
           if (kind === "logs") return disk.writeLog("/repo", sha, `locked-${index}`, "locked");
           return disk.evictForRepo("/repo");
         }),

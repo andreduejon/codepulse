@@ -15,6 +15,7 @@ import { sameList } from "../utils/same-list";
 import { DashboardEventText } from "./dashboard-event-text";
 import type { LegendItem } from "./detail-legend";
 import { DetailNoticeAndLegend } from "./detail-panel";
+import { cutTo, FitText } from "./fit-text";
 
 /** How many commits the panel keeps once read. */
 const KEPT_COMMITS = 100;
@@ -276,19 +277,26 @@ export function DashboardCommitFields(
   props: Readonly<{ event: DashboardEvent; commit: CommitInfo | null; facts?: boolean }>,
 ) {
   const t = useT();
-  const Field = (fieldProps: { label: string; children: JSX.Element; wrap?: boolean; muted?: boolean }) => (
+  const Field = (fieldProps: { label: string; children: string; wrap?: boolean; muted?: boolean }) => (
     <>
       <box height={1} />
       <text fg={t().accent} wrapMode="none">
         <strong>{fieldProps.label}</strong>
       </text>
-      <text
-        fg={fieldProps.muted ? t().foregroundMuted : t().foreground}
-        wrapMode={fieldProps.wrap ? "word" : "none"}
-        truncate={!fieldProps.wrap}
+      <Show
+        when={fieldProps.wrap}
+        fallback={
+          <box flexDirection="row" width="100%">
+            <FitText fg={fieldProps.muted ? t().foregroundMuted : t().foreground}>
+              {width => cutTo(fieldProps.children, width)}
+            </FitText>
+          </box>
+        }
       >
-        {fieldProps.children}
-      </text>
+        <text fg={fieldProps.muted ? t().foregroundMuted : t().foreground} wrapMode="word">
+          {fieldProps.children}
+        </text>
+      </Show>
     </>
   );
   return (

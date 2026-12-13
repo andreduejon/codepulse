@@ -10,8 +10,8 @@ import {
 } from "../src/tui/components/dialogs/title-utils";
 
 describe("getDialogTitleContentWidth", () => {
-  test("reserves title padding and close hint", () => {
-    expect(getDialogTitleContentWidth(120)).toBe(102);
+  test("reserves the frame, the title padding and the close hint", () => {
+    expect(getDialogTitleContentWidth(120)).toBe(100);
   });
 });
 
@@ -185,7 +185,7 @@ describe("buildDiffTitleParts", () => {
     // "[1/2] · abc1234 · src/app.ts · new only"
     // counter=5, source=7, dir=4, basename=6, mode=8
     // = 5 + 3 + 7 + 3 + (4+6) + 3 + 8 = 39
-    const result = buildDiffTitleParts("src/app.ts", "abc1234", "[1/2]", "new only", 39 + 18);
+    const result = buildDiffTitleParts("src/app.ts", "abc1234", "[1/2]", "new only", 39 + 20);
     expect(result.counter).toBe("[1/2]");
     expect(result.source).toBe("abc1234");
     expect(result.dirPrefix).toBe("src/");

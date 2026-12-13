@@ -68,3 +68,14 @@ test("a branch row views it; Clear filter only while one is viewed; the ahead an
   expect(describe(items)[3]).toBe("badge:feature");
   expect(branchTrackWidths(items)).toEqual({ addColWidth: 3, delColWidth: 2 });
 });
+
+test("a detached HEAD is the badge's HEAD, not a local branch to show", () => {
+  const items = branchItems(
+    input({
+      branches: [branch("(HEAD detached at 1a2b3c4)", { isCurrent: true }), branch("main")],
+      currentBranch: "HEAD",
+    }),
+  );
+  expect(describe(items).filter(item => item.startsWith("branch:"))).toEqual(["branch:main"]);
+  expect(describe(items)).toContain("badge:HEAD");
+});

@@ -17,16 +17,18 @@ import {
 } from "../utils/project-selector-rows";
 import { scrollElementIntoView } from "../utils/scroll";
 import { clipLeft } from "../utils/terminal-text";
+import { cutTo, FitText } from "./fit-text";
 import { KeyHintList } from "./key-hint";
 import { LOGO_WIDTH } from "./logo-art";
 import { ScreenLogo } from "./logo-banner";
 import MessageBox from "./message-box";
 import MoreMarker from "./more-marker";
+import { ScrollingLabel } from "./scrolling-label";
 
 const DETAIL_COL_WIDTH = 32;
 
 interface ProjectSelectorProps {
-  /** Informational message to show (e.g. "Doesn't look like a git repo"). */
+  /** Informational message to show (e.g. "Doesn't look like a Git repository"). */
   message?: string;
   /** Path associated with the message — shown on a separate muted line. */
   messagePath?: string;
@@ -69,7 +71,8 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
   const selectableIndexes = createMemo(() =>
     rows().flatMap((row, idx) => (isSelectableProjectSelectorRow(row) ? [idx] : [])),
   );
-  const hasRepos = () => savedRepos().length > 0;
+  /** Another repository to go to: the open one is listed but can't be picked. */
+  const hasRepos = () => selectableIndexes().some(idx => rows()[idx]?.kind === "repo");
   const firstSelectableIndex = () => selectableIndexes()[0] ?? 0;
   const [cursor, setCursor] = createSignal(firstSelectableIndex());
   const [hoveredRow, setHoveredRow] = createSignal<ProjectSelectorRow | null>(null);
@@ -77,6 +80,8 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
   const selectedRow = () => rows()[cursor()];
   const pathFocused = () => selectedRow()?.kind === "path-input";
   const [pathInputValue, setPathInputValue] = createSignal("");
+  /** A typed path that is no Git repository: said under the field, and nothing is opened or saved. */
+  const [pathError, setPathError] = createSignal<string | null>(null);
   let scrollboxRef: ScrollBoxRenderable | undefined;
   const scrollMore = useScrollMore();
   const rowRefs = new Map<ProjectSelectorRow, Renderable>();
@@ -101,9 +106,13 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
     lookup?.abort();
     const pick = new AbortController();
     lookup = pick;
-    // A folder that isn't a repository (or doesn't exist) opens as typed: the app then says what is wrong with it.
-    const canonical = (await git.getRepoRoot(expanded, pick.signal).catch(() => null)) ?? expanded;
+    const root = await git.getRepoRoot(expanded, pick.signal).catch(() => null);
     if (pick.signal.aborted) return;
+    if (!root) {
+      setPathError("No Git repository there.");
+      return;
+    }
+    const canonical = root;
     if (props.onSelectRepo) {
       props.onSelectRepo(canonical);
       return;
@@ -207,9 +216,12 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
         </Show>
 
         {/* Main selector card */}
+        {/* The card gives up list rows on a short terminal, so the footer below it stays on screen. */}
         <box
           width={LOGO_WIDTH}
           flexDirection="column"
+          flexShrink={1}
+          minHeight={7}
           backgroundColor={t().background}
           paddingX={1}
           paddingY={1}
@@ -223,6 +235,8 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
               scrollMore.attach(box);
             }}
             height={Math.min(16, rows().length)}
+            flexShrink={1}
+            minHeight={1}
             scrollY
             scrollX={false}
             verticalScrollbarOptions={{ visible: false }}
@@ -262,9 +276,9 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                         <Show
                           when={row.kind === "path-input"}
                           fallback={
-                            <text wrapMode="none" truncate fg={t().accent}>
-                              {row.kind === "group" ? <strong>{row.label}</strong> : ""}
-                            </text>
+                            <FitText fg={t().accent}>
+                              {width => (row.kind === "group" ? <strong>{cutTo(row.label, width)}</strong> : "")}
+                            </FitText>
                           }
                         >
                           <input
@@ -272,7 +286,10 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                             flexGrow={1}
                             placeholder="Enter custom path…"
                             value={pathInputValue()}
-                            onInput={setPathInputValue}
+                            onInput={value => {
+                              setPathInputValue(value);
+                              setPathError(null);
+                            }}
                             textColor={t().foreground}
                             focusedTextColor={t().foreground}
                             placeholderColor={t().foregroundMuted}
@@ -285,15 +302,14 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                     >
                       {repoRow => (
                         <>
-                          <text
-                            wrapMode="none"
-                            truncate
+                          <ScrollingLabel
+                            text={repoRow().current ? `${repoRow().label} (current)` : repoRow().label}
+                            active={false}
+                            grow={false}
                             fg={
                               cursor() === idx() ? t().accent : repoRow().current ? t().foregroundMuted : t().foreground
                             }
-                          >
-                            {repoRow().current ? `${repoRow().label} (current)` : repoRow().label}
-                          </text>
+                          />
                           <Show when={repoRow().detail}>
                             {detail => (
                               <>
@@ -324,7 +340,13 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
           <box height={1} />
           {/* Which way the list has more at the left, the version at the right, within the card */}
           <box flexDirection="row" paddingX={4}>
-            <MoreMarker text={scrollMore.more()} />
+            <Show when={pathError()} fallback={<MoreMarker text={scrollMore.more()} />}>
+              {error => (
+                <text wrapMode="none" fg={t().error}>
+                  {error()}
+                </text>
+              )}
+            </Show>
             <box flexGrow={1} />
             <text wrapMode="none" fg={t().foregroundMuted}>
               {`v${packageJson.version}`}

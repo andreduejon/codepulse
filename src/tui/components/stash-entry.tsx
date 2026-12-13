@@ -5,6 +5,7 @@ import { useT } from "../hooks/use-t";
 import type { FileTreeRow } from "../utils/file-tree";
 import { ENTRY_PADDING_LEFT } from "./detail-types";
 import { FileTreeEntry } from "./file-tree-entry";
+import { cutTo, FitText } from "./fit-text";
 import { ScrollingLabel } from "./scrolling-label";
 import { TotalLinesChangedRow } from "./total-lines-changed-row";
 
@@ -69,6 +70,7 @@ export function StashEntry(props: Readonly<StashEntryProps>) {
       {/* Stash entry header — label + file count only */}
       <box
         ref={props.headerRef}
+        flexDirection="row"
         backgroundColor={
           props.headerHighlightBg ?? (props.mouseEnabled && hovered() ? t().backgroundElement : undefined)
         }
@@ -84,17 +86,16 @@ export function StashEntry(props: Readonly<StashEntryProps>) {
           props.onActivate(index);
         }}
       >
-        <text
-          selectable={!props.mouseEnabled}
-          fg={t().accent}
-          wrapMode="none"
-          truncate={props.scrolledHeaderText == null}
-        >
-          <strong>
-            {props.expanded ? "▾" : "▸"} {props.scrolledHeaderText ?? label()}
-            {props.fileCount != null ? ` (${props.fileCount})` : ""}
-          </strong>
-        </text>
+        <FitText selectable={!props.mouseEnabled} fg={t().accent}>
+          {width => (
+            <strong>
+              {cutTo(
+                `${props.expanded ? "▾" : "▸"} ${props.scrolledHeaderText ?? label()}${props.fileCount != null ? ` (${props.fileCount})` : ""}`,
+                width,
+              )}
+            </strong>
+          )}
+        </FitText>
       </box>
 
       {/* Expanded area: description + total lines changed + file tree */}

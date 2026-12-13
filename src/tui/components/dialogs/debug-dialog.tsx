@@ -1,5 +1,4 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { For } from "solid-js";
 import { getDebugEvents } from "../../../core/debug-events";
 import { SHIFT_JUMP, tallDialogHeight } from "../../constants";
@@ -14,6 +13,7 @@ import {
 import { useQuit } from "../../hooks/use-quit";
 import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
+import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { debugSourceColor } from "../../providers/colors";
 import MoreMarker from "../more-marker";

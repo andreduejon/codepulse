@@ -16,7 +16,7 @@ export const OPENSHIFT_HELP = providerHelpSection("OpenShift", [
   ["Fetch size", "How many graph commits are eligible for background build matching. Options: 10, 20, 50. Default 20."],
   [
     "Auto refresh",
-    "Poll Builds and ImageStreamTags while the OpenShift view or the Dashboard is shown. Options: off, 2m, 5m, 10m. Default 2m. Live Deploy/DC/Pod use watch, not this timer. Git Auto refresh stays git-only.",
+    "Poll Builds and ImageStreamTags while the OpenShift view or the Dashboard is shown. Options: off, 2m, 5m, 10m. Default 2m. Live Deployments, DeploymentConfigs and Pods use watch, not this timer. Git Auto refresh stays git-only.",
   ],
   [
     "Annotation",

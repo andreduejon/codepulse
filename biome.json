@@ -43,8 +43,8 @@
               "options": {
                 "paths": {
                   "@opentui/solid": {
-                    "importNames": ["useKeyboard"],
-                    "message": "Keys go through src/tui/keyboard/dispatcher.ts: useKeys, or useModalKeys for a dialog or screen."
+                    "importNames": ["useKeyboard", "useTerminalDimensions"],
+                    "message": "useKeyboard: keys go through src/tui/keyboard/dispatcher.ts (useKeys, or useModalKeys for a dialog or screen). useTerminalDimensions: use src/tui/hooks/use-terminal-dimensions.ts, one resize listener for the app."
                   }
                 }
               }
@@ -63,8 +63,8 @@
               "options": {
                 "paths": {
                   "@opentui/solid": {
-                    "importNames": ["useKeyboard"],
-                    "message": "Keys go through src/tui/keyboard/dispatcher.ts: useKeys, or useModalKeys for a dialog or screen."
+                    "importNames": ["useKeyboard", "useTerminalDimensions"],
+                    "message": "useKeyboard: keys go through src/tui/keyboard/dispatcher.ts (useKeys, or useModalKeys for a dialog or screen). useTerminalDimensions: use src/tui/hooks/use-terminal-dimensions.ts, one resize listener for the app."
                   }
                 },
                 "patterns": [

@@ -3,6 +3,7 @@
  * current first) and the remote ones, each section folding. Plain: the hook gives it the app's branches and what a row
  * does.
  */
+import { isDetachedRow, remoteBranchRef } from "../../core/git/log";
 import type { Branch, GraphRow } from "../../core/git/types";
 import type { SettingItem } from "./menu-items-types";
 
@@ -28,13 +29,17 @@ export interface BranchTabInput {
 }
 
 export function branchItems(input: BranchTabInput): SettingItem[] {
-  const locals = input.branches.filter(b => !b.isRemote);
+  // A detached HEAD is in the badge above as HEAD: Git's row for it names no branch to show.
+  const locals = input.branches.filter(b => !b.isRemote && !isDetachedRow(b.name));
   const remotes = input.branches.filter(b => b.isRemote);
   const { currentBranch, shown } = input;
-  const branchItem = (b: { name: string; upstream?: string; ahead?: number; behind?: number }): SettingItem => ({
+  const branchItem = (
+    b: { name: string; upstream?: string; ahead?: number; behind?: number },
+    view = b.name,
+  ): SettingItem => ({
     kind: "branch",
     ...b,
-    run: () => input.view(b.name),
+    run: () => input.view(view),
   });
   const result: SettingItem[] = [
     { kind: "header", label: "Checked out" },
@@ -74,7 +79,7 @@ export function branchItems(input: BranchTabInput): SettingItem[] {
     });
     if (!input.collapsed.remote())
       for (const b of [...remotes].sort((a, b) => a.name.localeCompare(b.name)))
-        result.push(branchItem({ name: b.name }));
+        result.push(branchItem({ name: b.name }, remoteBranchRef(b.name)));
   }
   return result;
 }

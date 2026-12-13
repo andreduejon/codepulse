@@ -1,5 +1,4 @@
 import { type BoxRenderable, MouseButton, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, Index, onCleanup, Show } from "solid-js";
 import packageJson from "../../../package.json";
 import type {
@@ -14,12 +13,13 @@ import { useClipboard } from "../hooks/use-clipboard";
 import { useQuit } from "../hooks/use-quit";
 import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { formatGraphDate } from "../utils/date";
 import { repoDisplayName } from "../utils/group-repos";
 import { duplicateNameDetails } from "../utils/project-selector-rows";
 import { scrollIndexedItemIntoView } from "../utils/scroll";
-import { middleTruncateCells } from "../utils/terminal-text";
+import { cellWidth, middleTruncateCells } from "../utils/terminal-text";
 import {
   type CacheRow,
   type Confirmation,
@@ -32,6 +32,7 @@ import {
   selectableIndexes,
 } from "./cache-screen-model";
 import { CopiedBadge } from "./copied-badge";
+import { cutTo, FitText } from "./fit-text";
 import { type KeyHintItem, KeyHintList } from "./key-hint";
 import { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-art";
 import LogoBanner from "./logo-banner";
@@ -102,21 +103,24 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   const notice = () => cacheNotice(confirmation(), error(), result());
   const showLogo = () => !isBasicLayout(dimensions());
   const cardWidth = () => Math.max(1, Math.min(LOGO_WIDTH, dimensions().width - 2));
-  /** Rows the notice takes: its padding, wrapped title and lines, and the gap below it. */
-  const noticeHeight = () => {
-    const current = notice();
-    if (!current) return 0;
-    // Text width inside the message box: border, its padding and the 4-column inset on both sides.
-    const width = Math.max(1, cardWidth() - 11);
-    return (
-      3 + [current.title, ...current.lines].reduce((h, line) => h + Math.max(1, Math.ceil(line.length / width)), 0)
-    );
-  };
+  /**
+   * Rows the notice takes as drawn (its text wraps by word, a long path at its slashes), with the gap below it: the
+   * card gets what is left, so the confirmation's keys never go below the screen.
+   */
+  const [drawnNotice, setDrawnNotice] = createSignal(0);
+  const noticeHeight = () => (notice() ? drawnNotice() + 1 : 0);
+  const logoHeight = () => (showLogo() ? LOGO_HEIGHT + 2 : 0);
   const cardHeight = () =>
     Math.min(
       Math.min(rows().length, MAX_LIST_ROWS) + 4,
-      Math.max(1, dimensions().height - (showLogo() ? LOGO_HEIGHT + 2 : 0) - 2 - noticeHeight()),
+      Math.max(1, dimensions().height - logoHeight() - 2 - noticeHeight()),
     );
+  /**
+   * Below the card, as many rows as the notice takes above it where the screen has them: the card stays where it was
+   * when a confirmation shows, instead of moving down by half of it.
+   */
+  const balance = () =>
+    Math.max(0, Math.min(noticeHeight(), dimensions().height - logoHeight() - noticeHeight() - cardHeight() - 2));
 
   const refresh = () => {
     const key = selected()?.id;
@@ -277,7 +281,13 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
         <Show when={notice()}>
           {current => (
             <>
-              <box width={cardWidth()} flexShrink={0}>
+              <box
+                width={cardWidth()}
+                flexShrink={0}
+                onSizeChange={function (this: BoxRenderable) {
+                  setDrawnNotice(this.height);
+                }}
+              >
                 <MessageBox
                   id="cache-message"
                   kind={current().kind}
@@ -350,33 +360,33 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                         <Show
                           when={asRepo(row())}
                           fallback={
-                            <text selectable={false} width="100%" wrapMode="none" truncate fg={t().accent}>
-                              <strong>
-                                {(() => {
-                                  const r = row();
-                                  return r.kind === "header" ? r.label : "";
-                                })()}
-                              </strong>
-                            </text>
+                            <FitText selectable={false} fg={t().accent}>
+                              {width => {
+                                const r = row();
+                                return <strong>{cutTo(r.kind === "header" ? r.label : "", width)}</strong>;
+                              }}
+                            </FitText>
                           }
                         >
                           {repoRow => (
                             <>
-                              <text
-                                selectable={false}
-                                flexGrow={1}
-                                flexShrink={1}
-                                minWidth={0}
-                                wrapMode="none"
-                                truncate
-                                fg={cursor() === index ? t().accent : t().foreground}
-                              >
-                                {repoRow().label}
-                                {props.currentRepo === repoRow().repo.repoPath ? " (current)" : ""}
-                                <Show when={nameDetails().get(repoRow().repo.repoPath)}>
-                                  {detail => <span style={{ fg: t().foregroundMuted }}>{` ${detail()}`}</span>}
-                                </Show>
-                              </text>
+                              {/* The name keeps its room: its muted detail is cut first. */}
+                              <FitText selectable={false} fg={cursor() === index ? t().accent : t().foreground}>
+                                {width => {
+                                  const name = `${repoRow().label}${props.currentRepo === repoRow().repo.repoPath ? " (current)" : ""}`;
+                                  const detail = nameDetails().get(repoRow().repo.repoPath);
+                                  const room = width - cellWidth(name);
+                                  if (width > 0 && room <= 0) return cutTo(name, width);
+                                  return (
+                                    <>
+                                      {name}
+                                      <Show when={detail}>
+                                        <span style={{ fg: t().foregroundMuted }}>{cutTo(` ${detail}`, room)}</span>
+                                      </Show>
+                                    </>
+                                  );
+                                }}
+                              </FitText>
                               <text selectable={false} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
                                 {` ${(repoRow().repo.bytes / 1024).toFixed(1)} KB · ${cleanupDate(repoRow().repo.cleanupAt)}`}
                               </text>
@@ -452,6 +462,9 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
             <KeyHintList hints={footerHints()} />
           </box>
         </box>
+        <Show when={balance() > 0}>
+          <box height={balance()} flexShrink={0} />
+        </Show>
       </box>
     </box>
   );

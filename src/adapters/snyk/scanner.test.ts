@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import { ProviderAuthError } from "../../core/provider-failure";
 import { SNYK_BANNER } from "../../core/snyk/banner";
 import type { SnykDependencyGraph, SnykScanResult } from "../../core/snyk/types";
 import { removeFolder } from "../../testing/remove-folder";
@@ -539,7 +540,8 @@ process.exit(1);
       pin: "override",
       removable: true,
     });
-    expect(views).toEqual(["pnpm view dep versions --json"]);
+    // Which registry first: its answers are kept per registry.
+    expect(views).toEqual(["pnpm config get registry", "pnpm view dep versions --json"]);
     // pnpm runs in the repository's folder, which can read an environment variable into a request: no token in it.
     expect(environments.length).toBeGreaterThan(0);
     for (const env of environments) {
@@ -579,7 +581,7 @@ process.exit(1);
       pin: "override",
       removable: true,
     });
-    expect(views).toEqual(["npm view dep versions --json"]);
+    expect(views).toEqual(["npm config get registry", "npm view dep versions --json"]);
   });
 
   test("marks Yarn resolutions without a registry tool", async () => {
@@ -878,6 +880,17 @@ process.exit(1);
     );
     expect(result.dependencyProjects).toEqual([]);
     expect(f.calls.filter(call => call.command[0] === "snyk")).toHaveLength(1);
+  });
+
+  test("a refused token is said as such though Bun is missing too: the token goes before the tool", async () => {
+    const f = await dependencyFixture({ "package.json": "{}", "bun.lock": "lock" });
+    f.output.findings = { stdout: '{"ok":false,"error":"Unauthorized","code":401}', exitCode: 2 };
+    await expect(
+      scanSnykCommit(
+        { repoPath: f.repoPath, sha: SHA },
+        { cacheRoot: f.cacheRoot, runCommand: f.runner, which: () => null },
+      ),
+    ).rejects.toBeInstanceOf(ProviderAuthError);
   });
 
   test("missing Bun reports an actionable error instead of accepting npm fallback as a clean scan", async () => {

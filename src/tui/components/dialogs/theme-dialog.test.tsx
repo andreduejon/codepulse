@@ -6,7 +6,7 @@ import { testRender } from "../../../testing/render";
 import { descendants, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
 import { eventually, waitFor } from "../../../testing/wait";
 import { type CustomTheme, createThemeState, ThemeContext, themeNames, themes } from "../../context/theme";
-import { getStandardDialogFrame } from "./dialog-chrome";
+import { getStandardDialogFrame, NOT_SAVED } from "./dialog-chrome";
 import ThemeDialog from "./theme-dialog";
 
 const derivedTheme: CustomTheme = {
@@ -34,12 +34,14 @@ async function mountTheme(
     width?: number;
     height?: number;
     mouse?: boolean;
+    /** Whether the settings file takes the theme chosen: it does unless false. */
+    saves?: boolean;
   } = {},
 ) {
   const theme = createThemeState(opts.initial ?? "catppuccin-mocha", opts.custom ?? []);
   const [open, setOpen] = createSignal(true);
   const onClose = mock(() => setOpen(false));
-  const onSelect = mock((_name: string) => {});
+  const onSelect = mock((_name: string): boolean => opts.saves ?? true);
   const override = opts.accentOverride;
   const value = override ? { ...theme, theme: () => ({ ...theme.theme(), accent: override }) } : theme;
   const setup = await testRender(
@@ -509,7 +511,14 @@ test("details replace theme list without resizing, pin predefined metadata, and 
     expect(d.frame()).not.toContain("active element");
     await d.click("d details");
     expect(bounds()).toEqual(originalBounds);
-    for (const s of ["HEX", "Preview", "PgUp/PgDn", "Active element", "backgroundElementActive", "Catppuccin Mocha"])
+    for (const s of [
+      "HEX",
+      "Preview",
+      "page up/page down",
+      "Active element",
+      "backgroundElementActive",
+      "Catppuccin Mocha",
+    ])
       expect(d.frame()).not.toContain(s);
     for (const s of ["active element", "muted text"]) expect(d.frame()).toContain(s);
     const selected = d.point("Nord");
@@ -644,5 +653,15 @@ test("the footer says at its left which way the list, then the details, has more
 test("the footer's left stays empty when the list all shows", async () => {
   await withSetup(await mountTheme({ height: 40 }), async d => {
     expect(d.rows()[d.lineIndex("enter select")]?.trim().startsWith("enter select")).toBe(true);
+  });
+});
+
+test("a theme the settings file couldn't take holds for the session, and the footer says it isn't saved", async () => {
+  await withSetup(await mountTheme({ saves: false }), async d => {
+    expect(d.frame()).not.toContain(NOT_SAVED);
+    await d.key("j");
+    await d.key("RETURN");
+    expect(d.onSelect).toHaveBeenCalledTimes(1);
+    expect(d.frame()).toContain(NOT_SAVED);
   });
 });

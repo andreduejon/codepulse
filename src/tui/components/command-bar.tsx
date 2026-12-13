@@ -1,7 +1,7 @@
 import type { BoxRenderable, Renderable } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { DASHBOARD_MODES } from "../../core/dashboard-settings";
+import { branchLabel } from "../../core/git/log";
 import { isUncommittedHash } from "../../core/git/types";
 import type { EventSource, ProviderView } from "../../core/provider-model";
 import type { KnownRepoInfo } from "../../core/settings/config";
@@ -9,11 +9,12 @@ import { useProviderModules } from "../context/provider-modules";
 import { useAppState } from "../context/state";
 import type { DashboardState } from "../dashboard/use-dashboard";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { providerColors } from "../providers/colors";
 import type { CommandBarMode } from "../types/ui-state";
 import { commandBarPlaceholder, commitCountText, filterBadgeLabel, realCommitCount } from "../utils/command-bar-utils";
 import { groupMembersForRepo, isSameRepo, repoDisplayName } from "../utils/group-repos";
-import { cellWidth } from "../utils/terminal-text";
+import { cellWidth, truncateCells } from "../utils/terminal-text";
 import { uiName } from "../utils/ui-name";
 import Badge from "./badge";
 import { commandBarLayout } from "./command-bar-layout";
@@ -110,7 +111,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   };
 
   const checkedOutBranch = () => state.currentBranch();
-  const viewingBranch = () => state.viewingBranch();
+  const viewingBranch = () => {
+    const view = state.viewingBranch();
+    return view && branchLabel(view);
+  };
   const viewingOtherBranch = () => !!viewingBranch() && viewingBranch() !== checkedOutBranch();
   const branchColorIndex = (name: string | null | undefined) =>
     name ? (state.graphRows().find(row => row.branchName === name)?.nodeColor ?? null) : null;
@@ -414,7 +418,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                   <>
                     <Show when={idx() > 0}>{space()}</Show>
                     <Badge
-                      name={repoDisplayName(repo)}
+                      name={truncateCells(repoDisplayName(repo), layout().projectNameMax)}
                       dimmed={repo.path !== props.currentRepo}
                       color={t().accent}
                       noShrink
@@ -424,7 +428,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                       }}
                       onHover={hoverHint(() =>
                         isSameRepo(repo.path, props.currentRepo)
-                          ? null
+                          ? cellWidth(repoDisplayName(repo)) > layout().projectNameMax
+                            ? repoDisplayName(repo)
+                            : null
                           : `click to switch to ${uiName(repoDisplayName(repo))}`,
                       )}
                     />

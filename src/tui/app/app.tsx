@@ -1,10 +1,10 @@
-import { useTerminalDimensions } from "@opentui/solid";
 import { Show } from "solid-js";
 import ErrorScreen from "../components/error-screen";
 import ProjectSelector from "../components/project-selector";
 import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { PortsContext, resolvePorts } from "../context/ports";
 import { createThemeState } from "../context/theme";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { AppContent } from "./app-content";
 import type { AppProps } from "./app-types";
 

@@ -83,3 +83,17 @@ test("a stage in a parallel branch has no slice: its lines mix with the other br
   expect(sliceStageLog(parallel, "Deploy")).toEqual({ log: "[Pipeline] { (Deploy)\n+ ./deploy.sh\n[Pipeline] }" });
   expect(sliceStageLog(parallel, "Tests")).toHaveProperty("log");
 });
+
+test("a log written with the Timestamper plugin still has its stages, each line kept with its time", () => {
+  const stamped = consoleLog
+    .split("\n")
+    .map((line, index) => `[2026-03-02T09:00:${String(index).padStart(2, "0")}.001Z] ${line}`)
+    .join("\r\n");
+  const slice = sliceStageLog(stamped, "Checkout");
+  expect(slice.log?.split("\n")).toEqual([
+    "[2026-03-02T09:00:05.001Z] [Pipeline] { (Checkout)",
+    "[2026-03-02T09:00:06.001Z] [Pipeline] checkout",
+    "[2026-03-02T09:00:07.001Z] Cloning repository",
+    "[2026-03-02T09:00:08.001Z] [Pipeline] }",
+  ]);
+});

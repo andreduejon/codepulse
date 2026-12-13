@@ -19,14 +19,19 @@ afterEach(async () => {
   }
 });
 
-/** pnpm and npm answering `outputs` to `view`; each runs (`--version`) unless named in `broken`. */
-function runner(outputs: Record<string, string>, broken: string[] = []) {
+/**
+ * pnpm and npm answering `outputs` to `view`; each runs (`--version`) unless named in `broken`, and names `registry`
+ * as its registry when given.
+ */
+function runner(outputs: Record<string, string>, broken: string[] = [], registry?: string) {
   const calls: string[][] = [];
   const run: SnykCommandRunner = async command => {
     if (command[1] === "--version") {
       if (broken.includes(command[0] ?? "")) throw new Error("Unable to resolve the pnpm entrypoint for pnpm.cmd.");
       return { stdout: "10.12.1\n", exitCode: 0 };
     }
+    if (command[1] === "config")
+      return registry === undefined ? { stdout: "", exitCode: 1 } : { stdout: `${registry}\n`, exitCode: 0 };
     calls.push(command);
     const stdout = outputs[command.slice(2, -1).join(" ")];
     return stdout === undefined ? { stdout: "", stderr: "E404", exitCode: 1 } : { stdout, exitCode: 0 };
@@ -108,6 +113,22 @@ describe("registry lookup", () => {
     expect(await make("first", ["1.0.0"])?.versions("shared")).toEqual(["1.0.0"]);
     expect(await make("second", ["2.0.0"])?.versions("shared")).toEqual(["2.0.0"]);
     expect(await make("first", ["3.0.0"])?.versions("shared")).toEqual(["1.0.0"]);
+  });
+
+  test("keeps the answers of each registry apart, also for one repository", async () => {
+    const root = await cacheRoot();
+    const make = (registry: string, versions: string[]) =>
+      createRegistryLookup({
+        runCommand: runner({ "shared versions": JSON.stringify(versions) }, [], registry).run,
+        cwd: "/repo",
+        env: {},
+        scope: "repo",
+        which: () => "/usr/bin/npm",
+        cache: new RegistryCache(root),
+      });
+    expect(await make("https://registry.npmjs.org/", ["1.0.0"])?.versions("shared")).toEqual(["1.0.0"]);
+    expect(await make("https://npm.example.com/", ["2.0.0"])?.versions("shared")).toEqual(["2.0.0"]);
+    expect(await make("https://registry.npmjs.org/", ["3.0.0"])?.versions("shared")).toEqual(["1.0.0"]);
   });
 
   test("a pnpm on PATH that doesn't run leaves the lookups to npm", async () => {

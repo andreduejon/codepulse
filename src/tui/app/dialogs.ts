@@ -44,6 +44,16 @@ export function useDialogHost(opts: { state: AppState; layoutMode: Accessor<Layo
     }
   });
 
+  // A dialog over the details as the terminal narrowed (the Menu, Help) goes back to them when it closes: they keep
+  // the keyboard, and in the compact layout only their dialog shows them.
+  createEffect(
+    on(dialog, (current, previous) => {
+      if (current !== null || !previous || previous === "detail" || previous === "dashboard-event") return;
+      if (untrack(layoutMode) !== "compact" || !untrack(() => state.detailFocused())) return;
+      setDialog(untrack(dashboardShown) ? "dashboard-event" : "detail");
+    }),
+  );
+
   // A closed log or provider dialog lets go of what it showed: a finished build's console can be large, and a
   // provider's dialog holds its provider's reads.
   createEffect(

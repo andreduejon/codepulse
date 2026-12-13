@@ -94,6 +94,14 @@ test("in the compact layout, Enter on a dashboard event opens its details with i
       expect(d.frame()).toContain("esc close");
       expect(d.frame()).toContain("Show in GitHub");
       expect(d.frame()).toContain("s show in GitHub");
+      // As the side panel's footer: ←/→ go to the event's other tabs.
+      expect(d.line("s show in GitHub")).toContain("←/→ switch tab");
+      // And what Enter does on the tab's row.
+      d.actions.setDetailCursorAction("rescan");
+      await d.flush();
+      expect(d.line("s show in GitHub")).toContain("enter rescan");
+      d.actions.setDetailCursorAction(null);
+      await d.flush();
       expect(d.frame()).not.toContain("Workflow");
       expect([d.state.detailActiveTab(), d.state.detailFocused(), d.state.activeProviderView()]).toEqual([
         "github-actions",
@@ -217,7 +225,7 @@ test("in the compact dialog, o opens the row's own page when the row has one, th
 
 test("o with no browser on this machine copies the event's page, and the message box says so with the address", async () => {
   const opened = spyOn(openUrlModule, "openUrl").mockImplementation(async () => false);
-  const copied = spyOn(clipboardModule, "copyToClipboard").mockImplementation(() => true);
+  const copied = spyOn(clipboardModule, "copyToClipboard").mockImplementation(async () => true);
   const event: DashboardEvent = { ...outsideEvent, sha: "e".repeat(40), url: "https://example.invalid/runs/1" };
   await withSetup(
     await launchDashboard({ width: 200, shas: ["e".repeat(40)], events: [event], extraSpies: () => [opened, copied] }),

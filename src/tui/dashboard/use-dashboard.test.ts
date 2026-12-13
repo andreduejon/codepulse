@@ -602,3 +602,18 @@ test(`only the last ${RECENT_APPS} apps keep their events once left: an older on
   expect(state.totalCount()).toBe(0);
   expect(state.loading()).toBe(true);
 });
+
+test("another repository starts with every provider shown and no filter", async () => {
+  const run: DashboardEvent = { ...event("/web", 20), id: "web-run", source: "jenkins", status: "pass" };
+  const d = dashboard([event("/shop", 5), event("/web", 10), run]);
+  d.setActive(true);
+  await settle();
+  d.state.toggleSource("jenkins");
+  d.state.setFilter("deploy");
+
+  d.setApp(WEB);
+  await settle();
+  expect(d.state.hidden().size).toBe(0);
+  expect(d.state.filter()).toBe("");
+  expect([d.state.eventCount(), d.state.totalCount()]).toEqual([2, 2]);
+});

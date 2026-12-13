@@ -17,7 +17,8 @@ export function bytesAreBinary(view: Uint8Array): boolean {
 
 /** `cut` = content was stopped at MAX_FILE_BYTES, so its last line may be partial. */
 export function textToFileContent(filePath: string, content: string, cut = false): FileContent {
-  const lines = content.split("\n");
+  // A Windows file's `\r` would draw as a second line break.
+  const lines = content.split(/\r?\n/);
   if (cut || (lines.length > 0 && lines[lines.length - 1] === "")) lines.pop();
   const truncated = cut || lines.length > MAX_DIFF_LINES;
   return {
@@ -38,12 +39,15 @@ export function parseUnifiedDiff(stdout: string, filePath: string, cut = false):
     return { filePath, hunks: [], isBinary: false };
   }
 
-  // Detect binary files
-  if (stdout.includes("Binary files") && stdout.includes("differ")) {
+  // A Windows file's `\r` would draw as a second line break.
+  const lines = stdout.split(/\r?\n/);
+  // Git says a file is binary in the header, before any hunk: the same words in a text file's lines don't count.
+  const firstHunk = lines.findIndex(line => line.startsWith("@@"));
+  const header = firstHunk === -1 ? lines : lines.slice(0, firstHunk);
+  if (header.some(line => /^Binary files .* differ$/.test(line) || line === "GIT binary patch")) {
     return { filePath, hunks: [], isBinary: true };
   }
 
-  const lines = stdout.split("\n");
   if (cut) lines.pop();
   const hunks: import("./types").DiffHunk[] = [];
   let currentHunk: import("./types").DiffHunk | null = null;
@@ -127,7 +131,9 @@ export function parseBlameOutput(stdout: string): BlameLine[] {
   if (!stdout.trim()) return [];
 
   const result: BlameLine[] = [];
-  const lines = stdout.split("\n");
+  const lines = stdout.split(/\r?\n/);
+  // Git names a commit's author only the first time the commit appears.
+  const authors = new Map<string, string>();
   let i = 0;
 
   while (i < lines.length) {
@@ -141,7 +147,7 @@ export function parseBlameOutput(stdout: string): BlameLine[] {
 
     const commitHash = headerMatch[1];
     const lineNo = parseInt(headerMatch[2], 10);
-    let author = "";
+    let author = authors.get(commitHash) ?? "";
     i++;
 
     // Read key-value pairs until the content line (starts with \t)
@@ -149,6 +155,7 @@ export function parseBlameOutput(stdout: string): BlameLine[] {
       const kv = lines[i];
       if (kv.startsWith("author ")) {
         author = kv.slice(7);
+        authors.set(commitHash, author);
       }
       i++;
     }
@@ -171,3 +178,24 @@ export function parseBlameOutput(stdout: string): BlameLine[] {
 
   return result;
 }
+
+/**
+ * The line of the diff's old side that a line of its new side was, or undefined for a line the diff added. Lines
+ * outside the hunks moved by what the hunks before them added and removed. Staged changes are blamed on HEAD (the old
+ * side), so their lines are matched through this.
+ */
+export function oldLineOf(diff: FileDiff, newLineNo: number): number | undefined {
+  let shift = 0;
+  for (const hunk of diff.hunks) {
+    if (newLineNo < hunk.newStart) break;
+    if (newLineNo < hunk.newStart + hunk.newCount) {
+      const line = hunk.lines.find(l => l.newLineNo === newLineNo);
+      return line?.type === "context" ? line.oldLineNo : undefined;
+    }
+    shift = hunk.newStart + hunk.newCount - (hunk.oldStart + hunk.oldCount);
+  }
+  return newLineNo - shift;
+}
+
+/** A line not committed yet (blamed on the working tree) carries Git's all-zero hash. */
+export const isUncommittedBlame = (line: BlameLine): boolean => /^0+$/.test(line.commitHash);

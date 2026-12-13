@@ -4,6 +4,7 @@ import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
 import { clipLeft, clipRight } from "../../utils/terminal-text";
 import Badge from "../badge";
+import { cutTo, FitText } from "../fit-text";
 
 /** Column widths for the menu item value and hotkey display columns. */
 const VALUE_COL_WIDTH = 34;
@@ -88,7 +89,7 @@ const renderHeader = (v: MenuRowsView, item: Extract<SettingItem, { kind: "heade
       {item.get ? (
         <>
           <box width={VALUE_COL_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
-            <text wrapMode="none" truncate fg={v.t().foregroundMuted}>
+            <text wrapMode="none" fg={v.t().foregroundMuted}>
               {clipLeft(item.get(), VALUE_COL_WIDTH)}
             </text>
           </box>
@@ -109,9 +110,7 @@ const renderInfo = (v: MenuRowsView, item: Extract<SettingItem, { kind: "info" }
     onMouseOver={(event: MouseEvent) => v.hoverTip?.(event.target, item.explanation ?? null)}
     onMouseOut={() => v.hoverTip?.(null, null)}
   >
-    <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={v.t().foregroundMuted}>
-      {item.label}
-    </text>
+    <FitText fg={v.t().foregroundMuted}>{width => cutTo(item.label, width)}</FitText>
     <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
       {clipLeft(item.get(), VALUE_COL_WIDTH).padStart(VALUE_COL_WIDTH)}
     </text>
@@ -155,9 +154,7 @@ const renderRequirement = (v: MenuRowsView, item: Extract<SettingItem, { kind: "
       }}
       backgroundColor={rowBg(v, item, isSelected())}
     >
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={isSelected() ? v.t().accent : v.t().foreground}>
-        {item.label}
-      </text>
+      <FitText fg={isSelected() ? v.t().accent : v.t().foreground}>{width => cutTo(item.label, width)}</FitText>
       <text flexShrink={0} wrapMode="none" fg={check() ? v.t().foreground : v.t().foregroundMuted}>
         {` ${value()}`}
       </text>
@@ -184,7 +181,7 @@ const renderCopyable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "cop
           {item.visualPrefix}
         </text>
       ) : null}
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={isSel() ? v.t().accent : v.t().foreground}>
+      <text flexGrow={1} flexShrink={1} wrapMode="none" fg={isSel() ? v.t().accent : v.t().foreground}>
         {v.copyableText(item.get(), isSel(), textWidth())}
       </text>
       {v.copiedLabel() === item.label ? (
@@ -227,9 +224,7 @@ const renderBranch = (v: MenuRowsView, item: Extract<SettingItem, { kind: "branc
       {...v.rowMouse(item, idx)}
       backgroundColor={rowBg(v, item, isSel())}
     >
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={isSel() ? v.t().accent : v.t().foreground}>
-        {item.name}
-      </text>
+      <FitText fg={isSel() ? v.t().accent : v.t().foreground}>{width => cutTo(item.name, width)}</FitText>
       {item.upstream != null ? (
         <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
           {"  "}
@@ -265,9 +260,7 @@ const renderSettingRow = (
       {...(!isDisabled() ? withWholeValue(v, v.rowMouse(item, idx), () => null, item.explanation) : {})}
       backgroundColor={isDisabled() ? undefined : rowBg(v, item, isSelected())}
     >
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor()}>
-        {item.label}
-      </text>
+      <FitText fg={labelColor()}>{width => cutTo(item.label, width)}</FitText>
       <text flexShrink={0} wrapMode="none" fg={isDisabled() ? v.t().foregroundMuted : v.t().foreground}>
         {paddedVal()}
       </text>
@@ -301,9 +294,7 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
         {isEditing() ? (
           <input flexGrow={1} {...editInputProps(v, item.placeholder, v.t().background, v.t().backgroundElement)} />
         ) : (
-          <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={displayColor()}>
-            {displayValue()}
-          </text>
+          <FitText fg={displayColor()}>{width => cutTo(displayValue(), width)}</FitText>
         )}
       </box>
     );
@@ -317,9 +308,7 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
       {...withWholeValue(v, v.rowMouse(item, idx), whole, item.explanation)}
       backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={isSel() ? v.t().accent : v.t().foreground}>
-        {item.label}
-      </text>
+      <FitText fg={isSel() ? v.t().accent : v.t().foreground}>{width => cutTo(item.label, width)}</FitText>
       {isEditing() ? (
         <input
           width={VALUE_COL_WIDTH + HOTKEY_COL_WIDTH}
@@ -327,7 +316,7 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
         />
       ) : (
         <box width={VALUE_COL_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">
-          <text wrapMode="none" truncate fg={displayColor()}>
+          <text wrapMode="none" fg={displayColor()}>
             {(item.keepStart ? clipRight : clipLeft)(displayValue(), VALUE_COL_WIDTH)}
           </text>
         </box>

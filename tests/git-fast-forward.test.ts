@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRoot, createSignal } from "solid-js";
@@ -187,6 +187,45 @@ test(
       ],
     });
     expect(await head("main")).toBe(mainBefore);
+    expect(await head("dev")).toBe(devBefore);
+  },
+  GIT_TIMEOUT,
+);
+
+test(
+  "never moves a branch backwards when its remote branch goes back while the others move (a fetch in another window)",
+  async () => {
+    const { root, local, push, head } = await setup();
+    const other = join(root, "other");
+    await git(other, "push", "origin", "main:alpha");
+    await git(local, "fetch", "-q");
+    await git(local, "branch", "--track", "alpha", "origin/alpha");
+    await push("dev", "dev 1");
+    await git(local, "branch", "-f", "dev", "origin/dev");
+    const devBefore = await head("dev");
+    await push("alpha", ["alpha work", "alpha.txt"]);
+    await push("dev", "dev 2");
+    // After codepulse moves alpha (the first branch), origin/dev goes back to before dev 1, as a forced fetch would.
+    const initial = await head("main");
+    const hooks = join(root, "hooks");
+    await mkdir(hooks);
+    await writeFile(
+      join(hooks, "reference-transaction"),
+      [
+        "#!/bin/sh",
+        '[ "$1" = committed ] || exit 0',
+        'marker="$(git rev-parse --git-dir)/moved-back"',
+        '[ -f "$marker" ] && exit 0',
+        ': > "$marker"',
+        `git update-ref refs/remotes/origin/dev ${initial}`,
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    await git(local, "config", "core.hooksPath", hooks);
+
+    expect(await fastForwardBranches(local)).toEqual({ moved: [{ branch: "alpha", commits: 1 }], skipped: [] });
+    expect(await head("origin/dev")).toBe(initial);
     expect(await head("dev")).toBe(devBefore);
   },
   GIT_TIMEOUT,

@@ -28,6 +28,7 @@ const build: OpenShiftResource = {
 };
 
 function harness() {
+  const tokens = fixedTokens();
   const app = {
     status: { kind: "idle" } as ProviderStatus,
     badges: new Map<string, GraphBadge>(),
@@ -94,7 +95,7 @@ function harness() {
     api: api as unknown as OpenShiftApiPort,
     cache: () => cache,
     config: () => ({ ...DEFAULT_OPENSHIFT_CONFIG, enabled: true, serverUrl: "https://cluster", namespaces: ["ns"] }),
-    token: fixedTokens(),
+    token: tokens,
     lifecycle: () => lifecycle,
     onDataChange: () => {
       dataChanges.count++;
@@ -122,6 +123,7 @@ function harness() {
     cache,
     saved,
     touched,
+    tokens,
     api,
     service,
     lifecycle,
@@ -340,6 +342,27 @@ test("a build only the cache has gives its saved log, or none: the cluster no lo
   expect(fetchLog).not.toHaveBeenCalled();
   // A listed build still asks.
   expect(await h.service.loadBuildLog(build, true)).toBe("from the cluster");
+});
+
+test("a Build started again under its name has its own log, not the deleted build's saved one", async () => {
+  const h = harness();
+  const logs = new Map<string, string>();
+  h.cache.readLog = async (_repo, sha, namespace, name) => logs.get(`${sha}/${namespace}/${name}`) ?? null;
+  h.cache.writeLog = async (_repo, sha, namespace, name, log) => {
+    logs.set(`${sha}/${namespace}/${name}`, log ?? "");
+  };
+  let cluster = "the first build's log";
+  Object.assign(h.api, { fetchOpenShiftBuildLog: mock(async () => cluster) });
+  const first: OpenShiftResource = { ...build, uid: "uid-1" };
+  expect(await h.service.loadBuildLog(first)).toBe("the first build's log");
+  cluster = "the second build's log";
+  expect(await h.service.loadBuildLog({ ...build, uid: "uid-2" })).toBe("the second build's log");
+  // Each keeps its own.
+  expect(await h.service.loadBuildLog(first)).toBe("the first build's log");
+  // One saved by name alone (an older codepulse) is still the log of a build only the cache has.
+  logs.set(`${SHA}/ns/app-0`, "kept by name");
+  const old: OpenShiftResource = { ...build, name: "app-0", uid: "uid-0", cacheOnly: true };
+  expect(await h.service.loadBuildLog(old)).toBe("kept by name");
 });
 
 test("a warning about an older commit only shown from the cache is saved without marking it as used", async () => {
@@ -659,6 +682,23 @@ function liveCluster(h: ReturnType<typeof harness>) {
   };
   return { pod, state, liveOnce };
 }
+
+test("a watch the cluster refuses the token for forgets a command's token, so the retry runs the command again", async () => {
+  const h = harness();
+  Object.assign(h.api, {
+    fetchOpenShiftResources: mock(async () => ({
+      resources: [],
+      controllers: [],
+      error: null,
+      failures: [],
+      successfulRequests: 1,
+      resourceVersions: new Map([["ns:Pod", "7"]]),
+    })),
+    watchOpenShiftStream: mock(async () => "auth"),
+  });
+  await h.service.runWatchSession(new AbortController().signal, h.lifecycle.getEpoch());
+  expect(h.tokens.refusals).toHaveLength(1);
+});
 
 test("a Normal event about a pod that is gone stays, cached, while the cluster still lists it", async () => {
   const h = harness();
