@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { mountApp } from "../../testing/app-harness";
 import { makeCommit } from "../../testing/fixtures";
 import { withSetup } from "../../testing/ui-harness";
-import { eventually, waitFor, waitForFrame } from "../../testing/wait";
+import { eventually, pause, waitFor, waitForFrame } from "../../testing/wait";
+import { DOUBLE_CLICK_MS } from "../utils/double-click";
 
 const hash = (c: string) => c.repeat(40);
 // A merge whose second parent's lane passes by the first parent's row: `█ │` there.
@@ -27,6 +28,8 @@ test("a click on a node selects its commit and turns ancestry on there, a second
     await eventually(() => expect(a.state.ancestryAnchor()).toBe(hash("a")));
     expect(a.state.cursorIndex()).toBe(2);
     expect([...(a.state.ancestrySet() ?? [])].sort()).toEqual([hash("a"), hash("b"), hash("m")]);
+    // Past a double click's time: the second click is one of its own.
+    await pause(DOUBLE_CLICK_MS + 200);
     await a.click(nodeOf(a, "Main work"));
     await eventually(() => expect(a.state.ancestrySet()).toBeNull());
     expect(a.state.ancestryAnchor()).toBeNull();
@@ -83,5 +86,52 @@ test("the node under the mouse is lighter, as a badge a click opens, and its col
     // The lane passing by on the same row isn't the node: it doesn't count, and the node is as it was.
     await a.move(nodeOf(a, "Main work", "│"));
     await waitFor(() => colour() === before);
+  });
+});
+
+test("a double click on a node opens the commit's details, ancestry as the first click set it", async () => {
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Main work");
+    const node = nodeOf(a, "Main work");
+    await a.click(node);
+    await a.click(node);
+    await eventually(() => expect(a.state.detailFor("graph").detailFocused()).toBe(true));
+    expect(a.state.ancestryAnchor()).toBe(hash("a"));
+  });
+});
+
+test("in search mode a click on a node only selects its row, says nothing, and the search stays", async () => {
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Main work");
+    a.actions.setSearchQuery("work");
+    await waitFor(() => a.state.highlightMode() === "search");
+    await a.move(nodeOf(a, "Main work"));
+    await a.click(nodeOf(a, "Main work"));
+    await eventually(() => expect(a.state.cursorIndex()).toBe(2));
+    expect(a.state.ancestrySet()).toBeNull();
+    expect(a.state.searchQuery()).toBe("work");
+    expect(a.rows().join("\n")).not.toContain("ancestry mode");
+  });
+});
+
+// Branches side by side, more than the graph shows at 80 columns: the last ones' nodes are out of sight to the right.
+const wide = [
+  ...Array.from({ length: 14 }, (_, i) =>
+    makeCommit({ hash: hash(String.fromCharCode(97 + i)), subject: `Branch ${i}`, parents: [hash("z")] }),
+  ),
+  makeCommit({ hash: hash("z"), subject: "Root", parents: [] }),
+];
+
+test("the graph scrolled sideways: a click on the ▶ that stands for a node out of sight is a click on the node", async () => {
+  // The loader counts the lanes (the test's app has none): 14, more than 80 columns show.
+  const onLoader = (options: { actions: { setMaxGraphColumns: (lanes: number) => void } }) =>
+    options.actions.setMaxGraphColumns(14);
+  await withSetup(await mountApp({ commits: wide, width: 80, height: 40, onLoader }), async a => {
+    await waitForFrame(a.setup, "Branch 13");
+    const y = a.lineIndex("Branch 13");
+    const x = (a.rows()[y] ?? "").indexOf("▶");
+    expect(x).toBeGreaterThanOrEqual(0);
+    await a.click({ x, y });
+    await eventually(() => expect(a.state.ancestryAnchor()).toBe(hash("n")));
   });
 });

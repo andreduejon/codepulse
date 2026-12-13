@@ -264,8 +264,8 @@ export function AppContent(props: Readonly<AppContentProps>) {
     navRef: detailNavRef,
     commitData: providers.activeCommitData,
     tabLabel: providers.details.label,
-    beforeSelect: hash => {
-      reanchorIfOutsideChain(hash);
+    beforeSelect: (hash, node) => {
+      if (!node) reanchorIfOutsideChain(hash);
       commandBar.leave();
     },
     onNodeClick: (hash, anchorBefore) =>

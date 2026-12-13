@@ -3,6 +3,7 @@ import { InputRenderable, type Renderable, TextAttributes, TextRenderable } from
 import { MouseButtons } from "@opentui/core/testing";
 import { useKeyboard } from "@opentui/solid";
 import { batch, createSignal, Show } from "solid-js";
+import { SNYK_DEPENDENCIES_COPY } from "../../../core/snyk/copies";
 import type { SnykDependencyGraph, SnykDependencyProjectResult, SnykScanResult } from "../../../core/snyk/types";
 import { makeNavRef, makeSnykDepProject, makeSnykFinding, makeSnykScan } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
@@ -732,6 +733,9 @@ test("Copy dependencies as JSON copies the flat package list with scope and filt
     const [text, id] = d.copy.mock.calls.at(-1) ?? [];
     expect(id).toBe("copyJson");
     const json = JSON.parse(text ?? "{}");
+    // Its prompt (Menu → Prompts) comes first: the default, as nothing changed it.
+    expect(Object.keys(json)[0]).toBe("prompt");
+    expect(json.prompt).toBe(SNYK_DEPENDENCIES_COPY.prompt);
     expect(json).toMatchObject({ commit: "a".repeat(40), scope: "all", filter: "shared", includesDev: true });
     expect(json.projects[0].packages).toEqual([
       {

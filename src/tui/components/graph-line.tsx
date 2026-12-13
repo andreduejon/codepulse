@@ -2,8 +2,16 @@
  * One commit's lines in the graph: its fan-out and connector rows, then its own row (graph, hash, refs, subject and the
  * two columns).
  */
-import type { BoxRenderable, MouseEvent, Renderable, StyledText, TextRenderable } from "@opentui/core";
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import {
+  type BoxRenderable,
+  MouseButton,
+  type MouseEvent,
+  type Renderable,
+  type StyledText,
+  type TextRenderable,
+} from "@opentui/core";
+import { useRenderer } from "@opentui/solid";
+import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import { commitRowHasConnections } from "../../core/git/graph";
 import type { GraphRow } from "../../core/git/types";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH, HASH_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../constants";
@@ -23,7 +31,7 @@ import { edgeMarks, isOnNode, nodeStart, sliceGraphToViewport, withNodeColor } f
 import { useT } from "../hooks/use-t";
 import { badgeOf, useGraphColumns, useGraphColumnsFor } from "../providers/graph-columns-context";
 import type { ColumnOpens, RefOpens } from "../providers/module";
-import { nodeClickHint, nodeOverview } from "../providers/node-overview";
+import { nodeClickHint, nodeOverview, overviewHeight, overviewWidth } from "../providers/node-overview";
 import { formatDateTime, formatRelativeDate } from "../utils/date";
 import { hoverFill } from "../utils/hover-fill";
 import { truncateCells } from "../utils/terminal-text";
@@ -31,6 +39,7 @@ import { GraphRowBadges } from "./graph-row-badges";
 import { graphCharsToContent } from "./graph-text";
 import { type HoverTipContent, useHoverTip } from "./hover-tip";
 import { ScrollingLabel } from "./scrolling-label";
+import { anchorOf, hintNotes, tooltipRows } from "./tooltip";
 
 const NO_COLUMN_OPENS: ColumnOpens = [undefined, undefined];
 
@@ -211,19 +220,20 @@ export function GraphLine(
     });
   });
 
-  // Derive fan-out display: rows above the commit + the commit row's graph content.
-  // frameRow is passed as a callback to keep buildFanOutDisplay pure.
-  const fanOutDisplay = createMemo(() =>
-    buildFanOutDisplay(fullFanOutChars(), canMergeFanOut(), graphContent, (chars, isCommitRow) =>
-      frameRow(withPreview(chars, isCommitRow ? "commit" : "above"), isCommitRow ? props.row.nodeColumn : null),
-    ),
+  // The rows above the commit and the commit row's graph, apart: the node lightening under the mouse redraws only the
+  // commit row, never the fan-out rows above it (their own memo, which doesn't read the node's hover).
+  const frameFanOut = (chars: GraphChar[], isCommitRow: boolean) =>
+    frameRow(withPreview(chars, isCommitRow ? "commit" : "above"), isCommitRow ? props.row.nodeColumn : null);
+  const fanOutAboveContents = createMemo(() => fanOutAbove(fullFanOutChars(), canMergeFanOut(), frameFanOut));
+  const commitRowGraphContent = createMemo(() =>
+    fanOutCommitRow(fullFanOutChars(), canMergeFanOut(), graphContent, frameFanOut),
   );
 
   // Use refs to set StyledText content directly on TextRenderable,
   // bypassing the Solid reconciler which stringifies the content prop.
   let graphTextRef: TextRenderable | undefined;
   createEffect(() => {
-    if (graphTextRef) graphTextRef.content = fanOutDisplay().commitRowGraphContent;
+    if (graphTextRef) graphTextRef.content = commitRowGraphContent();
   });
 
   /** The row's badges: its Git refs, then the provider's names (OpenShift's namespaces, GitHub's pull requests). */
@@ -278,29 +288,57 @@ export function GraphLine(
     props.mouseEnabled?.() !== false &&
     isOnNode(event.x - graphTextRef.x, props.row.nodeColumn, viewport());
   const columnsFor = useGraphColumnsFor();
-  const overviewTip = (): HoverTipContent => {
+  const renderer = useRenderer();
+  /**
+   * Every provider's line for the commit, and what a click does. Null where it has nothing to say, or where it doesn't
+   * fit whole (a short or narrow terminal): the node still lightens and a click still does ancestry mode.
+   */
+  const overviewTip = (): HoverTipContent | null => {
     const hash = commit().hash;
     const sources = state.providers
       .getEnabledViews()
-      .filter(view => view !== "git" && view !== "dashboard")
+      .filter(view => state.providers.set.isProvider(view))
       .flatMap(view => {
         const columns = columnsFor(view);
         return columns
-          ? [{ name: state.providers.set.displayName(view), columns, badges: state.graphBadgesFor(view) }]
+          ? [
+              {
+                name: state.providers.set.displayName(view),
+                columns,
+                badges: state.graphBadgesFor(view),
+                status: state.providerStatusFor(view),
+              },
+            ]
           : [];
       });
-    const hint = nodeClickHint(state.ancestryAnchor(), hash);
+    const hint = nodeClickHint(state.ancestryAnchor(), hash, state.highlightMode());
+    if (sources.length === 0 && !hint) return null;
     // Its left edge under the node, as the node's column starts.
     const start = (graphTextRef?.screenX ?? 0) + nodeStart(props.row.nodeColumn, viewport());
-    return sources.length > 0 ? { titled: nodeOverview(sources, hash, t()), hint, start } : { text: "", hint, start };
+    if (sources.length === 0) return { text: "", hint, start };
+    const lines = nodeOverview(sources, hash, t());
+    const rows = graphTextRef ? tooltipRows(anchorOf(graphTextRef), renderer.height, hintNotes(hint).length) : 0;
+    if (overviewHeight(lines) > rows || overviewWidth(lines) > renderer.width - 4) return null;
+    return { titled: lines, hint, start };
   };
+  const showOverview = (target: Renderable | null) => hoverTip(target, target ? overviewTip() : null);
   const hoverNode = (event: MouseEvent) => {
     const now = nodeUnder(event);
     if (now === onNode) return;
     onNode = now;
     setNodeHovered(now);
-    hoverTip(now ? event.target : null, now ? overviewTip() : null);
+    showOverview(now ? event.target : null);
   };
+  // What it says changes under the mouse (a provider's runs arrive, ancestry mode moves): it says it at once.
+  createEffect(
+    on(
+      () => (nodeHovered() ? overviewTip() : undefined),
+      tip => {
+        if (tip !== undefined && onNode && graphTextRef) hoverTip(graphTextRef, tip);
+      },
+      { defer: true },
+    ),
+  );
   const leaveNode = () => {
     if (!onNode) return;
     onNode = false;
@@ -338,13 +376,15 @@ export function GraphLine(
         pointed = undefined;
         pointedNode = false;
         props.onMouseDown(event, opens, node);
-        // Ancestry mode changed at once: the tooltip says what the next click does there now.
-        if (node && onNode && graphTextRef) hoverTip(graphTextRef, overviewTip());
+        // The click may move the rows under the mouse (the cursor's row scrolled into view): the node is checked again.
+        if (!onNode) return;
+        if (nodeUnder(event)) showOverview(graphTextRef ?? null);
+        else leaveNode();
       }}
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
     >
-      <For each={fanOutDisplay().fanOutAboveContents}>
+      <For each={fanOutAboveContents()}>
         {foContent => <ConnectorRow content={() => foContent} width={graphWidth()} />}
       </For>
 
@@ -361,7 +401,7 @@ export function GraphLine(
           onMouseOver={hoverNode}
           onMouseOut={leaveNode}
           onMouseDown={(event: MouseEvent) => {
-            pointedNode = nodeUnder(event);
+            pointedNode = event.button === MouseButton.LEFT && nodeUnder(event);
           }}
         />
         {/* Short hash */}
@@ -479,39 +519,28 @@ export function graphRowHeight(row: GraphRow, isLast: boolean): number {
 }
 
 /**
- * Derives the fan-out display data from pre-computed full-width chars.
- *
- * Fan-out rows: extra connector rows showing branch-off corners.
- * When fan-out rows exist AND the commit row is "simple" (no merge/branch
- * connectors), the LAST fan-out row is used as the commit row's graph
- * (since its █ at the node column would be adjacent to a redundant commit █).
- * When the commit row HAS connections (e.g., a merge), all fan-out rows
- * render separately and the commit row keeps its own graph.
- *
- * @param allFanOutChars  Full-width char arrays for each fan-out row (from createMemo).
- * @param canMerge        Whether the last fan-out row can replace the commit row graph.
- * @param normalGraphContent  The pre-computed commit-row graph content (used when !canMerge).
- * @param frame           Fits a full-width row to the viewport and adds its edge marks.
+ * The fan-out rows above the commit: extra connector rows showing branch-off corners. When the commit row is "simple"
+ * (no merge or branch connectors), the LAST fan-out row is the commit row's graph (its █ at the node column would sit
+ * beside a redundant commit █), so it isn't one of these. When the commit row has connections (a merge), all fan-out
+ * rows show above and the commit row keeps its own graph.
  */
-function buildFanOutDisplay(
+function fanOutAbove(
+  allFanOutChars: GraphChar[][],
+  canMerge: boolean,
+  frame: (chars: GraphChar[], isCommitRow: boolean) => GraphChar[],
+): StyledText[] {
+  // Merged, the last fan-out row is the commit row's: every row before it shows above.
+  const above = canMerge ? allFanOutChars.slice(0, -1) : allFanOutChars;
+  return above.map(chars => graphCharsToContent(frame(chars, false)));
+}
+
+/** The commit row's graph: the last fan-out row when it merges into it, else the row's own (see `fanOutAbove`). */
+function fanOutCommitRow(
   allFanOutChars: GraphChar[][],
   canMerge: boolean,
   normalGraphContent: () => StyledText,
   frame: (chars: GraphChar[], isCommitRow: boolean) => GraphChar[],
-): { fanOutAboveContents: StyledText[]; commitRowGraphContent: StyledText } {
-  if (allFanOutChars.length === 0) return { fanOutAboveContents: [], commitRowGraphContent: normalGraphContent() };
-  const toContent = (chars: GraphChar[], isCommitRow: boolean) => graphCharsToContent(frame(chars, isCommitRow));
-  if (canMerge) {
-    // Show all fan-out rows except the last (which merges into the commit row)
-    const aboveContents = allFanOutChars.length <= 1 ? [] : allFanOutChars.slice(0, -1).map(c => toContent(c, false));
-    return {
-      fanOutAboveContents: aboveContents,
-      commitRowGraphContent: toContent(allFanOutChars.at(-1) as GraphChar[], true),
-    };
-  }
-  // All fan-out rows render separately; commit row keeps its own graph
-  return {
-    fanOutAboveContents: allFanOutChars.map(c => toContent(c, false)),
-    commitRowGraphContent: normalGraphContent(),
-  };
+): StyledText {
+  const last = allFanOutChars.at(-1);
+  return canMerge && last ? graphCharsToContent(frame(last, true)) : normalGraphContent();
 }

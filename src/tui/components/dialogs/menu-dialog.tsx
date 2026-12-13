@@ -316,7 +316,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       quit();
       return;
     }
-    if (idx == null) return;
+    // Nothing selected (a tab without rows to select) still has Esc, the tabs and the arrows.
     const decision = routeMenuKey({
       mode: editingIdx() == null ? "normal" : "token-edit",
       keyName: e.name,
@@ -363,6 +363,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     setEditDraft,
     submitSelect,
     cancelEdit,
+    listBottom: () => (scrollboxRef ? scrollboxRef.screenY + scrollboxRef.height : undefined),
     hoverTip: (target, text, note) => hoverTip(target, target && text ? { text, hint: note } : null),
   };
 
@@ -370,8 +371,15 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     const editing = editingIdx();
     if (editing != null && activeItems()[editing]?.kind === "select")
       return [
-        { key: "↑/↓", desc: " choose" },
-        { key: "enter", desc: " take" },
+        { key: "↑/↓", desc: " navigate" },
+        { key: "enter", desc: " choose" },
+        { key: "esc", desc: " cancel", onClick: cancelEdit },
+      ];
+    const edited = editing == null ? undefined : activeItems()[editing];
+    if (edited?.kind === "editable" && edited.lines)
+      return [
+        { key: "enter", desc: " save", onClick: saveEdit },
+        { key: "ctrl+j", desc: " new line" },
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
     if (editing != null)

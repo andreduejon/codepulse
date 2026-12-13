@@ -184,7 +184,10 @@ export default function GraphView(
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
                     event.preventDefault();
                     if (onNode && props.onClickNode) {
-                      props.onClickNode(index());
+                      // The second click of a double-click opens the commit, as on the row: ancestry stays as the
+                      // first click set it.
+                      if (isDoubleClick(row.commit.hash)) openRow(index(), undefined);
+                      else props.onClickNode(index());
                       dropRepeatSelection(renderer);
                       return;
                     }

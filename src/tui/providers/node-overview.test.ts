@@ -63,11 +63,50 @@ test("a provider keyed by lower-case hashes is found for the graph's hash", () =
 });
 
 test("the click's hint names ancestry mode as the command bar does: on, off on its commit, or moved here", () => {
-  expect(plainNote(nodeClickHint(null, SHA))).toBe("click to enable ancestry mode");
-  expect(plainNote(nodeClickHint(SHA, SHA))).toBe("click to disable ancestry mode");
-  expect(plainNote(nodeClickHint("b".repeat(40), SHA))).toBe("click to move ancestry mode here");
+  expect(plainNote(nodeClickHint(null, SHA) ?? "")).toBe("click to enable ancestry mode");
+  expect(plainNote(nodeClickHint(SHA, SHA) ?? "")).toBe("click to disable ancestry mode");
+  expect(plainNote(nodeClickHint("b".repeat(40), SHA) ?? "")).toBe("click to move ancestry mode here");
   // The mode's name reads as UI: in the accent, underlined, as a tab a click opens.
-  expect(noteParts(nodeClickHint(null, SHA))).toContainEqual({ text: "ancestry", ui: true });
+  expect(noteParts(nodeClickHint(null, SHA) ?? "")).toContainEqual({ text: "ancestry", ui: true });
+  // In search or path mode a click only selects the row: nothing to say.
+  expect(nodeClickHint(null, SHA, "search")).toBeUndefined();
+  expect(nodeClickHint(SHA, SHA, "path")).toBeUndefined();
+});
+
+test("a provider with nothing for the commit says it is fetching, failed or unavailable, not that it has none", () => {
+  const status = (kind: "loading" | "error" | "unavailable" | "idle") =>
+    read(
+      nodeOverview(
+        [
+          {
+            name: "Jenkins",
+            columns: CI_GRAPH_COLUMNS,
+            badges: new Map(),
+            status: kind === "loading" || kind === "idle" ? { kind } : { kind, message: "x" },
+          },
+        ],
+        SHA,
+        theme,
+      )[0]?.line ?? [],
+    );
+  expect(status("loading")).toBe("Jenkins fetching…");
+  expect(status("error")).toBe("Jenkins failed");
+  expect(status("unavailable")).toBe("Jenkins unavailable");
+  expect(status("idle")).toBe("Jenkins no runs");
+  // A commit it has a badge for reads as ever, whatever it is doing for the others.
+  const loaded = nodeOverview(
+    [
+      {
+        name: "Jenkins",
+        columns: CI_GRAPH_COLUMNS,
+        badges: new Map([[SHA, badge({ passCount: 2 })]]),
+        status: { kind: "loading" },
+      },
+    ],
+    SHA,
+    theme,
+  );
+  expect(read(loaded[0]?.line ?? [])).toBe("Jenkins [✓2] 2h ago");
 });
 
 /** A badge's colours as a part has them. */
@@ -130,5 +169,5 @@ test("OpenShift: the badges of its Resources column, then its Events column's", 
     lanes: { live: { passCount: 1, failCount: 0, runningCount: 1, unknownCount: 0 } },
     counts: { warnings: 2, normal: 5 },
   });
-  expect(read(openShiftOverview(running, theme))).toBe("[●1] [✓1] [2] [5]");
+  expect(read(openShiftOverview(running, theme))).toBe("[●1] [✓1] · [2] [5]");
 });

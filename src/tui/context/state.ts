@@ -9,6 +9,7 @@ import type {
   DetailTab,
 } from "../../core/app-state";
 import { clampCursor, highlightModeOf, sameSet, searchMatches } from "../../core/app-state";
+import { type CopyPromptSettings, DEFAULT_COPY_PROMPTS } from "../../core/copy-prompts";
 import type { Branch, Commit, CommitDetail, GraphRow, TagInfo, UncommittedDetail } from "../../core/git/types";
 import type { GraphBadge, ProviderView } from "../../core/provider-model";
 import type { ProviderSet } from "../../core/provider-set";
@@ -72,6 +73,8 @@ export interface AppState extends Omit<CoreAppState, "detailFor"> {
   detailCursorShortcut: Accessor<CursorShortcut>;
   /** The tab the Menu opens on: the one it was left on, or the one a command (`:providers`) asked for. */
   menuTab: Accessor<MenuTab>;
+  /** The prompts the copies as JSON carry, as the open repository sees them (Menu → Prompts changes them). */
+  copyPrompts: Accessor<CopyPromptSettings>;
   /**
    * The merge the graph previews (a pull request's: its badge in the graph under the mouse, else the one its tab is on),
    * and where its line runs; null for none.
@@ -87,6 +90,7 @@ export interface AppActions extends Omit<CoreAppActions, "detailFor"> {
   detailFor: (owner: DetailOwner) => DetailSlotActions;
   setDetailCursorShortcut: (shortcut: CursorShortcut) => void;
   setMenuTab: (tab: MenuTab) => void;
+  setCopyPrompts: (settings: CopyPromptSettings) => void;
   setMergePreview: (preview: MergePreview | null) => void;
   /** The merge of the pull request whose badge in the graph is under the mouse: it wins over the tab's while there. */
   setHoveredMergePreview: (preview: MergePreview | null) => void;
@@ -132,6 +136,7 @@ export function createAppState(
   const [searchQuery, setSearchQuery] = createSignal("");
   const [viewingBranch, setViewingBranch] = createSignal<string | null>(null);
   const [menuTab, setMenuTab] = createSignal<MenuTab>("repository");
+  const [copyPrompts, setCopyPrompts] = createSignal<CopyPromptSettings>(DEFAULT_COPY_PROMPTS);
   const [graphDetailTarget, setGraphDetailTarget] = createSignal<{ sha: string; entry: string } | null>(null);
   const samePreview = (a: MergePreview | null, b: MergePreview | null) =>
     a?.head === b?.head && a?.base === b?.base && a?.baseRef === b?.baseRef;
@@ -308,6 +313,7 @@ export function createAppState(
     workingTreeReads,
     viewingBranch,
     menuTab,
+    copyPrompts,
     mergePreviewSpan,
     graphDetailTarget,
     pathFilter,
@@ -366,6 +372,7 @@ export function createAppState(
     noteWorkingTreeRead: () => setWorkingTreeReads(count => count + 1),
     setViewingBranch,
     setMenuTab,
+    setCopyPrompts,
     setMergePreview,
     setHoveredMergePreview,
     setGraphDetailTarget,

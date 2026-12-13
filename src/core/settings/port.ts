@@ -24,6 +24,6 @@ export interface SettingsPort {
   remove: (repoPath: string) => boolean;
   /** The prompts the copies as JSON carry, as a repository sees them: its scope, the global set and its own. */
   copyPrompts: (repoPath: string) => CopyPromptSettings;
-  /** Changes the prompts' scope or a set of them; false when the settings couldn't be written. */
+  /** Makes one change to the prompts (the scope, or the set of the scope); false when it couldn't be written. */
   writeCopyPrompts: (repoPath: string, change: CopyPromptChange) => boolean;
 }

@@ -4,6 +4,7 @@ import { createSignal } from "solid-js";
 import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
 import type { JenkinsJob, JenkinsRun } from "../../../core/jenkins/types";
 import type { OpenShiftResource } from "../../../core/openshift/types";
+import { SNYK_SCAN_COPY } from "../../../core/snyk/copies";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import { assertHoverAndRightClick, assertSidebarReadOnly, mountDetail } from "../../../testing/detail-harness";
 import {
@@ -665,6 +666,9 @@ test("Snyk entries show CVE + fix tag; details expose copyable package/via/manif
       const [json, id] = copy.mock.calls.at(-1) ?? [];
       expect(id).toBe("copyJson");
       const copied = JSON.parse(json ?? "{}");
+      // Its prompt (Menu → Prompts) comes first: the default, as nothing changed it.
+      expect(Object.keys(copied)[0]).toBe("prompt");
+      expect(copied.prompt).toBe(SNYK_SCAN_COPY.prompt);
       expect(copied.commit).toBe(sha);
       expect(copied.findings).toHaveLength(3);
       expect(copied.findings[0]).toMatchObject({ cves: ["CVE-2026-0001"], dependency: "high-package" });

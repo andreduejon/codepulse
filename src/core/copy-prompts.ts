@@ -35,8 +35,21 @@ export interface CopyPromptSettings {
   repository: CopyPromptSet | null;
 }
 
-/** What a write changes: the scope, a set, or both. */
-export type CopyPromptChange = Partial<CopyPromptSettings>;
+/**
+ * One change the Menu makes: the scope, or in the set of the scope, prompts on or off or one copy's prompt. A change,
+ * not the whole set, so it applies to the settings as they are when it is written (another window's change kept).
+ */
+export type CopyPromptChange =
+  | { kind: "scope"; scope: PromptScope }
+  | { kind: "enabled"; enabled: boolean }
+  | { kind: "text"; copy: CopyCommand; text: string };
+
+/** No prompts changed anywhere: every copy carries its default. */
+export const DEFAULT_COPY_PROMPTS: CopyPromptSettings = Object.freeze({
+  scope: "global",
+  global: {},
+  repository: null,
+});
 
 /** The section's key: at the top of the settings file for every repository, in a repository's own settings for its own. */
 export const COPY_PROMPTS_KEY = "copyPrompts";
@@ -79,10 +92,14 @@ export function withEnabled(set: CopyPromptSet, enabled: boolean): CopyPromptSet
   return enabled ? rest : { ...rest, enabled: false };
 }
 
-/** The set with a copy's prompt changed: the default text isn't kept, so a later version's better default reaches it. */
+/**
+ * The set with a copy's prompt changed, its ends trimmed and its line ends `\n` (a paste from Windows): the default
+ * text isn't kept, so a later version's better default reaches it.
+ */
 export function withPromptText(set: CopyPromptSet, copy: CopyCommand, text: string): CopyPromptSet {
+  const clean = text.replace(/\r\n?/g, "\n").trim();
   const { [copy.id]: _old, ...others } = set.prompts ?? {};
-  const prompts = text === copy.prompt ? others : { ...others, [copy.id]: text };
+  const prompts = clean === copy.prompt ? others : { ...others, [copy.id]: clean };
   const { prompts: _oldPrompts, ...rest } = set;
   return Object.keys(prompts).length === 0 ? rest : { ...rest, prompts };
 }
@@ -103,7 +120,7 @@ function promptSetIn(raw: unknown, source: string, warnings: string[]): CopyProm
       if (typeof text === "string") prompts[id] = text;
       else warnings.push(`${source}: ${COPY_PROMPTS_KEY}.prompts.${id} is not text`);
     }
-    set.prompts = prompts;
+    if (Object.keys(prompts).length > 0) set.prompts = prompts;
   } else if (raw.prompts !== undefined) warnings.push(`${source}: ${COPY_PROMPTS_KEY}.prompts is not an object`);
   return set;
 }
@@ -132,28 +149,49 @@ export function copyPromptSettingsIn(
   };
 }
 
+/** The settings with the change: a set's change goes to the set of the scope, a repository's own starting as the global. */
+export function applyPromptChange(settings: CopyPromptSettings, change: CopyPromptChange): CopyPromptSettings {
+  if (change.kind === "scope")
+    return {
+      ...settings,
+      scope: change.scope,
+      // The repository's own set, the first time: the global one, to change from there.
+      repository: change.scope === "repository" ? (settings.repository ?? settings.global) : settings.repository,
+    };
+  const set = promptsInUse(settings);
+  const next =
+    change.kind === "enabled" ? withEnabled(set, change.enabled) : withPromptText(set, change.copy, change.text);
+  return settings.scope === "repository" ? { ...settings, repository: next } : { ...settings, global: next };
+}
+
+/** Whether a set changes anything: one that doesn't leaves the file. */
+const changesSomething = (set: CopyPromptSet): boolean =>
+  set.enabled === false || Object.keys(set.prompts ?? {}).length > 0;
+
 /**
- * The document with the change, the rest kept: the set for every repository at its top (gone when it changes
- * nothing), the repository's own scope and set in its settings (its set kept even when empty: its own defaults).
+ * The document with the repository's prompt settings, the rest kept: the set for every repository at its top (gone
+ * when it changes nothing), the repository's scope and own set in its settings (its own set kept even when empty: its
+ * own defaults). A repository without settings gets none for the global scope alone.
  */
 export function withCopyPromptSettings(
   document: Record<string, unknown>,
   repoKey: string,
-  change: CopyPromptChange,
+  settings: CopyPromptSettings,
 ): Record<string, unknown> {
-  let result = document;
-  if (change.global) {
-    const { [COPY_PROMPTS_KEY]: _old, ...rest } = result;
-    const kept = change.global.enabled === false || change.global.prompts !== undefined;
-    result = kept ? { [COPY_PROMPTS_KEY]: change.global, ...rest } : rest;
-  }
-  if (change.scope || change.repository) {
-    const entry: Record<string, unknown> = { ...(repoEntry(result, repoKey) ?? {}) };
-    if (change.scope === "repository") entry[COPY_PROMPT_SCOPE_KEY] = "repository";
-    else if (change.scope === "global") delete entry[COPY_PROMPT_SCOPE_KEY];
-    if (change.repository) entry[COPY_PROMPTS_KEY] = change.repository;
-    const repos = isRecord(result.repos) ? result.repos : {};
-    result = { ...result, repos: { ...repos, [repoKey]: entry } };
-  }
+  const { [COPY_PROMPTS_KEY]: _old, ...rest } = document;
+  let result: Record<string, unknown> = changesSomething(settings.global)
+    ? { [COPY_PROMPTS_KEY]: settings.global, ...rest }
+    : rest;
+  const existing = repoEntry(result, repoKey);
+  if (!existing && settings.scope === "global" && !settings.repository) return result;
+  const entry: Record<string, unknown> = { ...(existing ?? {}) };
+  if (settings.scope === "repository") entry[COPY_PROMPT_SCOPE_KEY] = "repository";
+  else delete entry[COPY_PROMPT_SCOPE_KEY];
+  if (settings.repository) entry[COPY_PROMPTS_KEY] = settings.repository;
+  const repos = isRecord(result.repos) ? result.repos : {};
+  result = { ...result, repos: { ...repos, [repoKey]: entry } };
   return result;
 }
+
+/** A repository's settings hold more than its prompts: the prompts alone don't make it a known repository. */
+export const PROMPT_ONLY_KEYS: readonly string[] = [COPY_PROMPTS_KEY, COPY_PROMPT_SCOPE_KEY];

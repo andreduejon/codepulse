@@ -14,7 +14,7 @@
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
     │                                                                Scope                                        [global]
-    █─╮                         1bb16fb  Merge pull request #23      Copy                     GitHub · Copy run as JSON ▾
+    █─╮                         1bb16fb  Merge pull request #23      Copy                GitHub · Copy run as JSON               ▾
     │ │                                                              Prompt
     │ █                         0166f71  feat(i18n): add French      This is a GitHub Actions run from codepulse, with its jobs,
     │ │                                                              the first error and the end of each failed step. Find the
@@ -82,7 +82,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight
     │ │ │ │ │
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                               ↑/↓ choose · enter take · esc cancel
+                                                                                           ↑/↓ navigate · enter choose · esc cancel
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -108,7 +108,7 @@
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
     │                                                                Scope                                        [global]
-    █─╮                         1bb16fb  Merge pull request #23      Copy                     GitHub · Copy run as JSON ▾
+    █─╮                         1bb16fb  Merge pull request #23      Copy                GitHub · Copy run as JSON               ▾
     │ │                                                              Prompt
     │ █                         0166f71  feat(i18n): add French      This is a GitHub Actions run from codepulse, with its jobs,
     │ │                                                              the first error and the end of each failed step. Find the
@@ -129,7 +129,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight
     │ │ │ │ │
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                                            enter save · esc cancel
+                                                                                          enter save · ctrl+j new line · esc cancel
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │

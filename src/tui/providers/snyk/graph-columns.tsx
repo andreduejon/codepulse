@@ -193,6 +193,7 @@ export function snykGraphColumns(
       const stale = !!scan && days !== undefined && isStaleSnykScan(scan.scannedAt, clockNow("coarse"), days);
       return snykOverview(scan, scans.isScanning(sha), theme, stale);
     },
+    overviewStatus: false,
     // A click on a scanned commit's severities opens the Vulnerabilities tab; one not scanned, or its scan time, only
     // selects the row.
     opens: sha => [scans.getSummary(sha) ? SNYK_ID : undefined, undefined],

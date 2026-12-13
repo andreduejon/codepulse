@@ -39,6 +39,9 @@ export function routeMenuKey(input: MenuKeyInput): MenuKeyDecision {
       case "escape":
         return { action: "cancel-edit", consume: true };
       case "return":
+      case "kpenter":
+        // A field of several lines: shift+enter (where the terminal tells it apart) is a new line, as ctrl+j is.
+        if (input.multiline && input.shift && keyName === "return") return { action: "none", consume: false };
         return { action: "save-edit", consume: true };
       case "up":
       case "down":

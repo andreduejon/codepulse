@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { type CopyPromptSettings, copyPromptSettingsIn } from "../../core/copy-prompts";
+import { type CopyPromptSettings, copyPromptSettingsIn, DEFAULT_COPY_PROMPTS } from "../../core/copy-prompts";
 import type { ProviderDefinition } from "../../core/provider-set";
 import {
   type CodepulseConfig,
@@ -131,7 +131,7 @@ export function loadCopyPrompts(repoPath: string, configPath?: string): CopyProm
   const result = readRawConfig(configPath, warnings);
   const prompts = result
     ? copyPromptSettingsIn(result.parsed, resolve(repoPath), result.globalPath, warnings)
-    : { scope: "global" as const, global: {}, repository: null };
+    : DEFAULT_COPY_PROMPTS;
   reportConfigWarnings(warnings);
   return prompts;
 }

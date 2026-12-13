@@ -102,10 +102,16 @@ function OpenShiftChipsColumn(
   );
 }
 
-/** OpenShift's line in a node's tooltip, as its columns show the commit: its Resources' counts, then its Events'. */
+/**
+ * OpenShift's line in a node's tooltip, as its columns show the commit: its Resources' counts, then, after a muted
+ * `·` (two columns there), its Events'.
+ */
 export function openShiftOverview(badge: GraphBadge | undefined, theme: Theme): OverviewPart[] {
-  const parts = chipParts([...resourceChips(theme, badge), ...eventChips(theme, badge)]);
-  return parts.length > 0 ? parts : [{ text: "nothing in the cluster" }];
+  const resources = chipParts(resourceChips(theme, badge));
+  const events = chipParts(eventChips(theme, badge));
+  if (resources.length === 0 && events.length === 0) return [{ text: "nothing in the cluster" }];
+  const between = resources.length > 0 && events.length > 0 ? [{ text: "·", color: theme.foregroundMuted }] : [];
+  return [...resources, ...between, ...events];
 }
 
 export const OpenShiftColumnHeaders = twoColumnHeaders("Resources", "Events", FIRST_COLUMN_PADDING);

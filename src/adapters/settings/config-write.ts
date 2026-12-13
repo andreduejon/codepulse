@@ -1,6 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { type CopyPromptChange, withCopyPromptSettings } from "../../core/copy-prompts";
+import {
+  applyPromptChange,
+  type CopyPromptChange,
+  copyPromptSettingsIn,
+  withCopyPromptSettings,
+} from "../../core/copy-prompts";
 import type { ProviderDefinition } from "../../core/provider-set";
 import {
   type CodepulseConfig,
@@ -47,11 +52,19 @@ export function writeConfig(config: CodepulseConfig, repoPath: string, configPat
 }
 
 /**
- * Changes the prompts the copies as JSON carry: the set for every repository (the file's top-level `copyPrompts`), a
- * repository's scope or its own set. The rest of the file is kept.
+ * Makes one change to the prompts the copies as JSON carry: a repository's scope, or the set of its scope (the file's
+ * top-level `copyPrompts`, or its own). The rest of the file is kept.
  */
 export function writeCopyPrompts(repoPath: string, change: CopyPromptChange, configPath?: string): boolean {
-  return updateConfigFile(configPath, existing => withCopyPromptSettings(existing, resolve(repoPath), change));
+  const repoKey = resolve(repoPath);
+  // The change applies to the file as it is now: what another window or a hand edit changed since is kept.
+  return updateConfigFile(configPath, existing =>
+    withCopyPromptSettings(
+      existing,
+      repoKey,
+      applyPromptChange(copyPromptSettingsIn(existing, repoKey, "", []), change),
+    ),
+  );
 }
 
 /**

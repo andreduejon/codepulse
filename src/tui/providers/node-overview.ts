@@ -2,18 +2,38 @@
  * The tooltip of a commit's node in the graph: what every enabled provider has for the commit, a line each in Tab
  * order, in every view (the open view's provider too, so it reads the same wherever it opens).
  */
+import type { HighlightMode } from "../../core/app-state";
 import type { GraphBadge } from "../../core/provider-model";
+import type { ProviderStatus } from "../../core/provider-status";
 import type { Theme } from "../context/theme";
 import { cellWidth } from "../utils/terminal-text";
 import { uiName } from "../utils/ui-name";
 import { badgeOf } from "./graph-columns-context";
 import type { OverviewPart, ProviderGraphColumns } from "./module";
 
-/** A provider as the overview reads it: its name, its columns and its badges. */
+/** A provider as the overview reads it: its name, its columns, its badges and its status. */
 export interface OverviewSource {
   name: string;
   columns: ProviderGraphColumns;
   badges: ReadonlyMap<string, GraphBadge>;
+  status?: ProviderStatus;
+}
+
+/**
+ * What a provider that has nothing for the commit is doing instead, when that isn't "nothing there": still fetching,
+ * failed, or unavailable (no token, no tool). Null: its own words (`no runs`) are true.
+ */
+function statusWords(status: ProviderStatus | undefined, theme: Theme): OverviewPart | null {
+  switch (status?.kind) {
+    case "loading":
+      return { text: "fetching…" };
+    case "error":
+      return { text: "failed", color: theme.error };
+    case "unavailable":
+      return { text: "unavailable", color: theme.warning };
+    default:
+      return null;
+  }
 }
 
 /** A part's width as the tooltip draws it: a badge's name with a space on each side inside its colour. */
@@ -32,11 +52,15 @@ export function nodeOverview(
   theme: Theme,
 ): { line: readonly OverviewPart[] }[] {
   const rows = sources.map(source => {
-    const parts = source.columns.overview(sha, badgeOf(source.badges, sha), theme);
+    const badge = badgeOf(source.badges, sha);
+    const status = !badge && source.columns.overviewStatus !== false ? statusWords(source.status, theme) : null;
+    const parts = status ? [status] : source.columns.overview(sha, badge, theme);
+    // The badges' run ends at its last badge (words between two, OpenShift's `·`, stay in it); the words follow.
+    const end = parts.findLastIndex(part => !("text" in part)) + 1;
     return {
       name: source.name,
-      badges: parts.filter(part => !("text" in part)),
-      words: parts.filter((part): part is { text: string; color?: string } => "text" in part),
+      badges: parts.slice(0, end),
+      words: parts.slice(end).filter((part): part is { text: string; color?: string } => "text" in part),
     };
   });
   const nameWidth = Math.max(0, ...rows.map(row => cellWidth(row.name)));
@@ -50,12 +74,21 @@ export function nodeOverview(
   });
 }
 
+/** The overview's widest line, as the tooltip draws it: one column between two parts. */
+export const overviewWidth = (lines: readonly { line: readonly OverviewPart[] }[]): number =>
+  Math.max(0, ...lines.map(entry => runWidth(entry.line)));
+
+/** The overview's lines in the tooltip: an empty line between two providers. */
+export const overviewHeight = (lines: readonly unknown[]): number => Math.max(0, lines.length * 2 - 1);
+
 /**
  * What a click on the node does, below its tooltip, the mode named as the command bar names it (in the accent,
- * underlined, as a tab a click opens): ancestry mode on, off on the commit it runs through, or moved to this one.
+ * underlined, as a tab a click opens): ancestry mode on, off on the commit it runs through, or moved to this one. In
+ * search or path mode a click only selects the row: no hint.
  */
-export function nodeClickHint(anchor: string | null, hash: string): string {
-  const mode = `${uiName("ancestry")} mode`;
-  if (anchor === null) return `click to enable ${mode}`;
-  return anchor === hash ? `click to disable ${mode}` : `click to move ${mode} here`;
+export function nodeClickHint(anchor: string | null, hash: string, mode?: HighlightMode): string | undefined {
+  if (mode === "search" || mode === "path") return undefined;
+  const ancestry = `${uiName("ancestry")} mode`;
+  if (anchor === null) return `click to enable ${ancestry}`;
+  return anchor === hash ? `click to disable ${ancestry}` : `click to move ${ancestry} here`;
 }

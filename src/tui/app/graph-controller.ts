@@ -29,11 +29,14 @@ export function useGraphController(opts: {
   commitData: (sha: string) => unknown;
   /** A provider tab's label for a commit: null hides a tab only some commits have (GitHub's Pull requests). */
   tabLabel: (tab: string, sha: string) => string | null | undefined;
-  /** Before a row is selected with the mouse: the ancestry follows it, the command bar is left. */
-  beforeSelect: (hash: string) => void;
   /**
-   * A click on a commit's node, after it selected the row: ancestry mode there, or off. `anchorBefore` is the commit
-   * it ran through before the click (selecting a row outside the chain moves it).
+   * Before a row is selected with the mouse: the command bar is left, and the ancestry follows it (`node`: not for a
+   * click on the node, whose own action says where ancestry goes).
+   */
+  beforeSelect: (hash: string, node?: boolean) => void;
+  /**
+   * A click on a commit's node, with its row selected in the same update: ancestry mode there, or off. `anchorBefore`
+   * is the commit it ran through before the click.
    */
   onNodeClick: (hash: string, anchorBefore: string | null) => void;
 }) {
@@ -93,14 +96,17 @@ export function useGraphController(opts: {
   });
 
   /** A click on a row: it is selected, and the graph has the keyboard. */
-  const selectRow = (index: number) => {
+  const selectRow = (index: number, node = false) => {
     const commit = state.graphRows()[index]?.commit;
     if (!commit) return;
+    const anchorBefore = state.ancestryAnchor();
     batch(() => {
-      opts.beforeSelect(commit.hash);
+      opts.beforeSelect(commit.hash, node);
       actions.setDetailFocused(false);
       actions.setCursorIndex(index);
       actions.setScrollTargetIndex(index);
+      // One update with the selection: the chain is built once, for where the click puts it.
+      if (node) opts.onNodeClick(commit.hash, anchorBefore);
     });
     navRef.pendingJumpDirection = null;
     detailScrollbox?.scrollTo(0);
@@ -129,15 +135,9 @@ export function useGraphController(opts: {
       const stickyHash = branch ? state.selectedCommit()?.hash : undefined;
       loadData(undefined, stickyHash);
     },
-    selectRow,
-    /** A click on a commit's node: its row is selected, then ancestry mode turns on there, or off. */
-    clickNode: (index: number) => {
-      const commit = state.graphRows()[index]?.commit;
-      if (!commit) return;
-      const anchorBefore = state.ancestryAnchor();
-      selectRow(index);
-      opts.onNodeClick(commit.hash, anchorBefore);
-    },
+    selectRow: (index: number) => selectRow(index),
+    /** A click on a commit's node: its row is selected, and ancestry mode turns on there, or off. */
+    clickNode: (index: number) => selectRow(index, true),
     setGraphScrollbox: (element: ScrollBoxRenderable) => {
       graphScrollbox = element;
     },

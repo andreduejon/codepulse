@@ -138,6 +138,12 @@ export interface ProviderGraphColumns {
    * alone when it has nothing for the commit (`no runs`).
    */
   overview: (sha: string, badge: GraphBadge | undefined, theme: Theme) => readonly OverviewPart[];
+  /**
+   * Whether the overview says the provider's state for a commit it has nothing for (`fetching…`, `failed`,
+   * `unavailable`) in place of its words (`no runs`). False: its own words say it (Snyk's `scanning…` and `not
+   * scanned`, as its status is about the commit it scans, not this one).
+   */
+  overviewStatus?: boolean;
 }
 
 /** A part of a provider's line in a node's tooltip: a badge in its colours, or words (muted unless coloured). */

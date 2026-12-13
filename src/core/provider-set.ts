@@ -104,14 +104,20 @@ const GIT_TABS = ["files", "info", "stashes", "staged", "unstaged", "untracked"]
 
 /**
  * The set of these providers. One that would collide with another or with the app's own is refused: the same id, the
- * same settings key (also its `:hide` name, so not `git` or `dashboard`), or a detail tab another already has.
+ * same settings key (also its `:hide` name, so not `git` or `dashboard`), a detail tab another already has, or a copy
+ * as JSON's id another already has (its prompt is kept under that id).
  */
 export function createProviderSet(entries: readonly ProviderEntry[]): ProviderSet {
   const byId = new Map<string, ProviderEntry>();
   const byKey = new Map<string, ProviderDefinition>();
   const tabs = new Set(GIT_TABS);
+  const copies = new Set<string>();
   for (const entry of entries) {
     const { id, key, moreTabs = [] } = entry.definition;
+    for (const copy of entry.definition.copies ?? []) {
+      if (copies.has(copy.id)) throw new Error(`Copy "${copy.id}" is registered twice`);
+      copies.add(copy.id);
+    }
     if (id in OWN_VIEWS || byId.has(id)) throw new Error(`Provider "${id}" is registered twice`);
     if (key in OWN_VIEWS) throw new Error(`Provider settings key "${key}" is reserved`);
     if (byKey.has(key)) throw new Error(`Provider settings key "${key}" is registered twice`);

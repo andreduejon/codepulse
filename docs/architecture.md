@@ -138,15 +138,15 @@ A provider is its own files, one folder per layer, joined by its id:
 
 | Layer | Folder | What it holds |
 |-------|--------|---------------|
-| core | `core/<provider>/` | `definition.ts`: its id (`id.ts`), settings key, names and tabs, its messages (`banner.ts`), its settings (defaults, how the file's section is read and checked, what a backfill writes) and the Dashboard events it stored (`events.ts`); its service and model |
+| core | `core/<provider>/` | `definition.ts`: its id (`id.ts`), settings key, names and tabs, its messages (`banner.ts`), its settings (defaults, how the file's section is read and checked, what a backfill writes), the Dashboard events it stored (`events.ts`) and its copies as JSON with the prompt each carries by default (`copies.ts`); its service and model |
 | adapters | `adapters/<provider>/` | `adapters.ts`: its API, cache (named by its id) and token |
-| terminal | `tui/providers/<provider>/` | `module.ts`: `start` (the provider itself, with its settings and adapters), its colors, Menu rows (`menu-items.ts`), help (`help.ts`), detail tabs, graph columns, legend (`legend.ts`), the tools it needs on this machine (`requirements`, each checked through its own adapters, as Snyk's `core/snyk/requirements.ts` and `adapters/snyk/requirements.ts`) and what it does on its own (a background error, a tab notice, a dialog) |
+| terminal | `tui/providers/<provider>/` | `module.ts`: `start` (the provider itself, with its settings and adapters), its colors, Menu rows (`menu-items.ts`), help (`help.ts`), detail tabs, graph columns (and their line in a commit node's tooltip, `overview`), legend (`legend.ts`), the tools it needs on this machine (`requirements`, each checked through its own adapters, as Snyk's `core/snyk/requirements.ts` and `adapters/snyk/requirements.ts`) and what it does on its own (a background error, a tab notice, a dialog) |
 
 `src/providers.ts` lists them once: each provider's module (which carries its definition) and its adapters' factory,
 which the compiler checks fit together. The ports build a provider set from the list (`AppPorts.providers`: the
 definitions, in order, and each one's adapters, handed back only for the definition they were built for), and startup
-registers the modules. The set refuses a provider whose id, settings key or tabs collide with another's or the app's
-own (`git`, `dashboard`, Git's tabs), and the host (`modulesFor` in `tui/providers/module.ts`) one without exactly one
+registers the modules. The set refuses a provider whose id, settings key, tabs or copies' ids collide with another's
+or the app's own (`git`, `dashboard`, Git's tabs), and the host (`modulesFor` in `tui/providers/module.ts`) one without exactly one
 module for its own definition, rendering each of its tabs and no other.
 
 Everything else reads them: the settings model reads, writes and backfills each section through its definition (a
@@ -188,6 +188,9 @@ The layers test checks imports. What the code reaches while it runs, without an 
   (`core/banner.ts`): a process-wide list each group joins when it loads. A provider's definition carries its group,
   so it loads with the provider (`tests/banner-registration.test.ts` checks it in a fresh process).
 - **Shared files.** The providers share one SQLite cache and one settings file; Git runs as a process on `PATH`.
+- **Copy prompts.** Each copy as JSON (`copies` on a definition) carries the prompt Menu → Prompts sets under its id
+  (`core/copy-prompts.ts`): the settings port reads them (`copyPrompts`) and writes one change at a time
+  (`writeCopyPrompts`), and the app keeps them in its state, so a copy reads them there, not from the file.
 - **Screens that close.** OpenTUI refuses an element used by another renderer than the one that drew it: a timer or
   retry that touches the screen is cancelled when its screen closes (`useScrollSchedule` in `tui/utils/scroll.ts`).
 

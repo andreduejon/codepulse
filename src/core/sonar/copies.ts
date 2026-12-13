@@ -6,7 +6,7 @@ export const SONAR_ISSUES_COPY: CopyCommand = {
   id: "sonar.issues",
   label: "Copy issues as JSON",
   prompt:
-    "These are the SonarQube issues of one commit, from codepulse. Mark the false positives in a table, each with " +
+    "These are the Sonar issues of one commit, from codepulse. Mark the false positives in a table, each with " +
     "the reason. Then give a fix for each of the others that carries no risk of regression, the most severe first.",
 };
 
@@ -15,7 +15,7 @@ export const SONAR_ANALYSIS_COPY: CopyCommand = {
   id: "sonar.analysis",
   label: "Copy analysis as JSON",
   prompt:
-    "This is the SonarQube analysis of one commit, from codepulse, with its quality gate and measures. Explain each " +
+    "This is the Sonar analysis of one commit, from codepulse, with its quality gate and measures. Explain each " +
     "failing condition and the smallest change that makes it pass. Then name the measures that got worse since the " +
     "previous analysis.",
 };

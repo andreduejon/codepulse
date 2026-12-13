@@ -1,8 +1,9 @@
 import type { MouseEvent, Renderable, TextareaRenderable } from "@opentui/core";
-import { type JSX, untrack } from "solid-js";
+import { createMemo, type JSX, untrack } from "solid-js";
 import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
-import { clipLeft, clipRight } from "../../utils/terminal-text";
+import { cellWidth, clipLeft, clipRight } from "../../utils/terminal-text";
+import { wrapWords } from "../../utils/wrap-words";
 import Badge from "../badge";
 import { DROPDOWN_BADGE_WIDTH, DropdownField } from "../dropdown-field";
 import { cutTo, FitText } from "../fit-text";
@@ -33,6 +34,15 @@ const withWholeValue = (
   },
 });
 
+/** A disabled row under the mouse: no hover, no click, but it still says what it does (why it is off now). */
+const explainOnly = (v: MenuRowsView, item: { explanation?: string }) =>
+  item.explanation
+    ? {
+        onMouseOver: (event: MouseEvent) => v.hoverTip?.(event.target, item.explanation ?? null),
+        onMouseOut: () => v.hoverTip?.(null, null),
+      }
+    : {};
+
 /** What the menu rows read from the dialog: selection, hover, mouse handlers, copy feedback and the token editor. */
 export interface MenuRowsView {
   t: () => Theme;
@@ -56,6 +66,8 @@ export interface MenuRowsView {
   submitSelect: (value: string) => void;
   /** Esc in a list, or a field's edit dropped: nothing changes. */
   cancelEdit: () => void;
+  /** The first screen row an open list may not reach below (the Menu's end): longer, it opens above. */
+  listBottom?: () => number | undefined;
   /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
   hoverTip?: (target: Renderable | null, text: string | null, note?: string) => void;
 }
@@ -262,7 +274,9 @@ const renderSettingRow = (
       flexDirection="row"
       width="100%"
       paddingX={4}
-      {...(!isDisabled() ? withWholeValue(v, v.rowMouse(item, idx), () => null, item.explanation) : {})}
+      {...(!isDisabled()
+        ? withWholeValue(v, v.rowMouse(item, idx), () => null, item.explanation)
+        : explainOnly(v, item))}
       backgroundColor={isDisabled() ? undefined : rowBg(v, item, isSelected())}
     >
       <FitText fg={labelColor()}>{width => cutTo(item.label, width)}</FitText>
@@ -279,39 +293,48 @@ const renderSettingRow = (
 const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "select" }>, idx: () => number) => {
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
+  /** The field the list opens in: the value and the hotkey columns. Closed, its value shows where the field puts it. */
+  const width = VALUE_COL_WIDTH + HOTKEY_COL_WIDTH;
+  const room = width - DROPDOWN_BADGE_WIDTH - 2;
   return (
     <box
       ref={v.itemRef(item)}
       flexDirection="row"
       width="100%"
       paddingX={4}
-      {...withWholeValue(v, v.rowMouse(item, idx), () => null, item.explanation)}
+      {...withWholeValue(
+        v,
+        v.rowMouse(item, idx),
+        () => (cellWidth(item.get()) > room ? item.get() : null),
+        item.explanation,
+      )}
       backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
-      <FitText fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
-        {width => cutTo(item.label, width)}
-      </FitText>
+      <FitText fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>{w => cutTo(item.label, w)}</FitText>
       {isEditing() ? (
         <DropdownField
           initial={item.get()}
           placeholder=""
-          width={VALUE_COL_WIDTH + HOTKEY_COL_WIDTH}
+          width={width}
           suggestions={item.options.map(value => ({ value }))}
           listFirst
+          listBottom={v.listBottom}
+          // Only values from the list: the list closed (Esc, or typing that matches none) leaves the field as it was.
+          onListChange={open => {
+            if (!open) v.cancelEdit();
+          }}
           onSubmit={v.submitSelect}
           onCancel={v.cancelEdit}
         />
       ) : (
-        <>
-          <text flexShrink={0} wrapMode="none" fg={v.t().foreground}>
-            {clipLeft(item.get(), VALUE_COL_WIDTH - DROPDOWN_BADGE_WIDTH).padStart(
-              VALUE_COL_WIDTH - DROPDOWN_BADGE_WIDTH,
-            )}
+        <box width={width} flexShrink={0} flexDirection="row">
+          <text width={width - DROPDOWN_BADGE_WIDTH} paddingX={1} wrapMode="none" fg={v.t().foreground}>
+            {cutTo(item.get(), room)}
           </text>
           <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
-            {" ▾ ".padEnd(HOTKEY_COL_WIDTH + DROPDOWN_BADGE_WIDTH)}
+            {" ▾ "}
           </text>
-        </>
+        </box>
       )}
     </box>
   );
@@ -327,6 +350,8 @@ const renderLines = (
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
   const text = () => item.get();
+  /** The text in the lines it has, wrapped at words: past them, the last line ends in `…`, the whole under the mouse. */
+  const shown = createMemo(() => fitLines(text().trim() || item.placeholder || "", lines));
   const textColor = () => (item.muted?.() || !text().trim() ? v.t().foregroundMuted : v.t().foreground);
   let area: TextareaRenderable | undefined;
   return (
@@ -336,7 +361,12 @@ const renderLines = (
       flexShrink={0}
       width="100%"
       paddingX={4}
-      {...withWholeValue(v, v.rowMouse(item, idx), () => null, item.explanation)}
+      {...withWholeValue(
+        v,
+        v.rowMouse(item, idx),
+        () => (!isEditing() && shown().cut ? text() : null),
+        item.explanation,
+      )}
       backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
       <text flexShrink={0} wrapMode="none" fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
@@ -347,8 +377,10 @@ const renderLines = (
           <textarea
             ref={el => {
               area = el;
-              // Opens at the end of the text: what is added most often goes there.
-              queueMicrotask(() => el.gotoBufferEnd());
+              // Opens at the end of the text: what is added most often goes there. Not once closed (Esc at once).
+              queueMicrotask(() => {
+                if (!el.isDestroyed) el.gotoBufferEnd();
+              });
             }}
             focused
             height={lines}
@@ -365,14 +397,27 @@ const renderLines = (
             focusedBackgroundColor={v.t().backgroundElementActive}
           />
         ) : (
-          <text width="100%" wrapMode="word" fg={textColor()}>
-            {text().trim() || item.placeholder || ""}
+          <text width="100%" wrapMode="none" fg={textColor()}>
+            {shown().lines.join("\n")}
           </text>
         )}
       </box>
     </box>
   );
 };
+
+/** The text width inside a row: the Menu's 72 columns, less its frame's 1 and the row's 4 on each side. */
+const LINES_WIDTH = 72 - 2 - 8;
+
+/** Text wrapped at words into at most `count` lines: cut, the last one ends in `…`. */
+export function fitLines(text: string, count: number, width = LINES_WIDTH): { lines: string[]; cut: boolean } {
+  const all = wrapWords(text, width);
+  if (all.length <= count) return { lines: all, cut: false };
+  const kept = all.slice(0, count);
+  const last = kept[count - 1] ?? "";
+  kept[count - 1] = `${cutTo(last, width - 1).replace(/…$/, "")}…`;
+  return { lines: kept, cut: true };
+}
 
 const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: () => number) => {
   if (item.lines) return renderLines(v, item, idx, item.lines);

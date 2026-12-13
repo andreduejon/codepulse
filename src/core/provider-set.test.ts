@@ -19,7 +19,7 @@ test("a provider's adapters come back typed by its definition, and only by the o
   expect(() => set.adapters(definition("other"))).toThrow('Provider "other" is not registered');
 });
 
-test("a set refuses providers that would collide: an id, a settings key, a `:hide` name or a detail tab", () => {
+test("a set refuses providers that would collide: an id, a settings key, a `:hide` name, a detail tab or a copy", () => {
   const entry = (id: string, key = id, moreTabs?: { id: string; label: string }[]) =>
     providerEntry({ ...definition(id, key), ...(moreTabs ? { moreTabs } : {}) }, { name: id });
   expect(() => createProviderSet([entry("ci"), entry("ci", "other")])).toThrow('Provider "ci" is registered twice');
@@ -33,5 +33,11 @@ test("a set refuses providers that would collide: an id, a settings key, a `:hid
   );
   expect(() => createProviderSet([entry("a", "a", [{ id: "info", label: "Info" }])])).toThrow(
     'Detail tab "info" is used twice',
+  );
+  // A copy's prompt is kept under its id: two copies with one id would share it.
+  const copying = (id: string, copy: string) =>
+    providerEntry({ ...definition(id), copies: [{ id: copy, label: "Copy as JSON", prompt: "" }] }, { name: id });
+  expect(() => createProviderSet([copying("a", "same"), copying("b", "same")])).toThrow(
+    'Copy "same" is registered twice',
   );
 });

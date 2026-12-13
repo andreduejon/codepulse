@@ -2,7 +2,13 @@ import { expect, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
 import * as config from "../../adapters/settings/config";
 import * as configWrite from "../../adapters/settings/config-write";
-import { copyPromptSettingsIn, withCopyPromptSettings } from "../../core/copy-prompts";
+import {
+  applyPromptChange,
+  copyPromptSettingsIn,
+  promptsEnabled,
+  promptsInUse,
+  withCopyPromptSettings,
+} from "../../core/copy-prompts";
 import { GITHUB_RUN_COPY } from "../../core/github/copies";
 import { SONAR_ISSUES_COPY } from "../../core/sonar/copies";
 import { mountApp } from "../../testing/app-harness";
@@ -15,14 +21,20 @@ const commits = [makeCommit({ hash: "a".repeat(40), subject: "Main work", parent
 const REPO = resolve("/repo/test");
 
 /** The settings file, as the app reads and writes its prompts through the settings port. */
-function promptsFile(initial: Record<string, unknown> = {}) {
+function promptsFile(initial: Record<string, unknown> = {}, writes = true) {
   let document = initial;
   const spies = [
     spyOn(config, "loadCopyPrompts").mockImplementation(repo =>
       copyPromptSettingsIn(document, resolve(repo), "config.json", []),
     ),
     spyOn(configWrite, "writeCopyPrompts").mockImplementation((repo, change) => {
-      document = withCopyPromptSettings(document, resolve(repo), change);
+      if (!writes) return false;
+      const key = resolve(repo);
+      document = withCopyPromptSettings(
+        document,
+        key,
+        applyPromptChange(copyPromptSettingsIn(document, key, "config.json", []), change),
+      );
       return true;
     }),
   ];
@@ -133,9 +145,37 @@ test("Menu → Prompts' Copy chooses which copy's prompt the tab shows, from a l
     // GitHub's, then Jenkins', Snyk's two and Sonar's issues.
     await press(a, "down", 4);
     a.setup.mockInput.pressEnter();
-    await waitForFrame(a.setup, "Sonar · Copy issues as JSON ▾");
     await waitForFrame(a.setup, "Mark the false positives.");
+    expect(a.rows()[a.lineIndex("Scope") + 1]).toMatch(/Copy +Sonar · Copy issues as JSON +▾/);
     expect(a.frame()).not.toContain(SONAR_ISSUES_COPY.prompt.slice(0, 30));
     expect(file.document()).toEqual({ copyPrompts: { prompts: { "sonar.issues": "Mark the false positives." } } });
+  });
+});
+
+test("after Reset to default greys itself out, the keys still move the cursor and Esc closes the Menu", async () => {
+  using _file = promptsFile({ copyPrompts: { prompts: { "github.run": "Mine." } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 4);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "This is a GitHub Actions run");
+    // The cursor is on Prompt now, the row above: Enter edits it.
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "ctrl+j new line");
+    a.setup.mockInput.pressEscape();
+    await waitForFrame(a.setup, "enter edit");
+    a.setup.mockInput.pressEscape();
+    await eventually(() => expect(a.frame()).not.toContain("Reset to default"));
+  });
+});
+
+test("a change the file can't take holds for the session: the Menu and the copies agree", async () => {
+  using _file = promptsFile({}, false);
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "[off]");
+    await waitForFrame(a.setup, "Not saved");
+    expect(promptsEnabled(promptsInUse(a.state.copyPrompts()))).toBe(false);
   });
 });

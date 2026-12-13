@@ -75,6 +75,14 @@ action-row rules, and differs where noted:
   software quality in its rating's color), dim with search, path, and ancestry like the
   Git columns. On the selected row they keep their weight and colors, as the
   branch badges do: the row's highlight marks it.
+- **The node's tooltip** in the graph has a line per provider for the commit, as
+  its columns show it. One that has nothing for the commit says why when it isn't
+  "nothing there": `fetching…`, `failed` or `unavailable` (Snyk says `scanning…` or
+  `not scanned` itself). Where the tooltip doesn't fit whole, it doesn't open: the
+  node still lightens and a click still does ancestry mode.
+- **Copies as JSON** (a CI run or build, Sonar's issues and analysis, Snyk's scan
+  and dependencies) start with the prompt Menu → Prompts sets for each, as the
+  JSON's first field, `"prompt"`.
 - **Detail tabs** start with **Load commit** / **Reload commit** (Snyk: **Scan** /
   **Rescan commit**). While a provider is unavailable the row is muted and the
   cursor skips it; compact details show the reason above the tabs.

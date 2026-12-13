@@ -320,19 +320,18 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   });
 
   // ── Prompts tab items: the open repository's, or the set for every repository ──
-  const [copyPrompts, setCopyPrompts] = createSignal(savedSettings.copyPrompts(state.repoPath()));
   const namedCopies = providers.definitions.flatMap(definition =>
     (definition.copies ?? []).map(copy => ({ copy, name: `${definition.displayName} · ${copy.label}` })),
   );
   const [chosenCopy, setChosenCopy] = createSignal(namedCopies[0]?.copy.id ?? "");
   const promptTabItems = promptItems({
     copies: namedCopies,
-    settings: copyPrompts,
+    settings: state.copyPrompts,
     chosen: chosenCopy,
     choose: setChosenCopy,
     save: change => {
-      setCopyPrompts(prev => ({ ...prev, ...change }));
-      setNotSaved(!savedSettings.writeCopyPrompts(state.repoPath(), change));
+      const repoSettings = opts.providerSettings?.();
+      if (repoSettings) setNotSaved(!repoSettings.saveCopyPrompts(change));
     },
   });
 
@@ -410,6 +409,17 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       const clamped = Math.max(0, Math.min(currentCursor(), selectable.length - 1));
       if (clamped !== currentCursor()) setCurrentCursor(clamped, false);
     }),
+  );
+
+  // A row the cursor is on turned unselectable while the rows stay the same (Reset to default, once the prompt is the
+  // default, greys itself out): the cursor goes to the last selectable row before it, never past the end.
+  createEffect(
+    on(
+      () => selectableIndices().length,
+      count => {
+        if (count > 0 && currentCursor() >= count) setCurrentCursor(count - 1);
+      },
+    ),
   );
 
   // Placed after selectedItemIndex/activeItems to avoid TDZ with createMemo's eager evaluation.
