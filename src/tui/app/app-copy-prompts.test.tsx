@@ -68,11 +68,15 @@ test("Menu → Prompts edits a copy's prompt, turns the prompts off and resets t
     expect(a.frame()).not.toContain("for every repository");
     expect(a.lineIndex("Enabled")).toBeLessThan(a.lineIndex("Scope"));
     expect(a.lineIndex("Scope")).toBeLessThan(a.lineIndex("GitHub · run"));
-    expect(a.frame()).toContain("This is a GitHub Actions run from codepulse");
-    // Enabled, Scope, Copy, then the prompt: Enter edits it where it shows, at its end.
+    // The prompt's start in its field, ending where Scope's value does.
+    const scope = a.lineIndex("Scope");
+    expect(a.rows()[scope + 2]).toMatch(/Prompt +This is a GitHub Actions run… +▾/);
+    expect(a.rows()[scope + 2]?.indexOf("▾")).toBe((a.rows()[scope]?.indexOf("]") ?? 0) - 1);
+    // Enabled, Scope, Copy, then the prompt: Enter opens it whole in an editor under the row, at its end.
     await press(a, "down", 3);
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "enter save");
+    expect(a.frame()).toContain("propose the smallest fix.");
     await a.setup.mockInput.typeText(" Answer in English.");
     a.setup.mockInput.pressEnter();
     await eventually(() =>
@@ -80,7 +84,8 @@ test("Menu → Prompts edits a copy's prompt, turns the prompts off and resets t
         copyPrompts: { prompts: { "github.run": `${GITHUB_RUN_COPY.prompt} Answer in English.` } },
       }),
     );
-    await waitForFrame(a.setup, "smallest fix. Answer in");
+    // Saved, the editor closes: the row shows the prompt's start again.
+    await waitForFrame(a.setup, frame => !frame.includes("Answer in English.") && frame.includes("enter edit"));
     // Off: the copies are the JSON alone, the text kept.
     await press(a, "up", 3);
     a.setup.mockInput.pressEnter();
@@ -198,5 +203,27 @@ test("in the prompt shift+enter, ctrl+j and alt+enter start a new line, Enter sa
         copyPrompts: { prompts: { "github.run": `${GITHUB_RUN_COPY.prompt}\nOne.\nTwo.\nThree.` } },
       }),
     );
+  });
+});
+
+test("the prompt's editor grows with the text up to 8 lines, then scrolls: nothing is cut", async () => {
+  using _file = promptsFile({ copyPrompts: { prompts: { "github.run": "Short." } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 3);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "enter save");
+    /** The editor's lines: between its frame's top and bottom, under the Prompt row. */
+    const editorLines = () => {
+      const rows = a.rows();
+      const top = rows.findIndex(row => row.includes("┌"));
+      const bottom = rows.findIndex((row, at) => at > top && row.includes("└"));
+      return bottom - top - 1;
+    };
+    expect(editorLines()).toBe(3);
+    for (let line = 1; line <= 12; line++) a.setup.mockInput.pressKey("j", { ctrl: true });
+    await a.setup.mockInput.typeText("Last line.");
+    await waitForFrame(a.setup, "Last line.");
+    expect(editorLines()).toBe(8);
   });
 });

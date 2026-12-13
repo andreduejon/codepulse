@@ -86,8 +86,8 @@ export type SettingItem =
       /** Cut at the end, keeping the start (a command's program), instead of keeping the end (an address's path). */
       keepStart?: boolean;
       /**
-       * A text of several lines (a prompt): it shows whole under its label, in this many lines, wrapped at words, and
-       * is edited there. Enter saves it, as any field's.
+       * A text of several lines (a prompt): its start shows in the row's field, and Enter opens it whole in an editor
+       * under the row that grows to this many lines, then scrolls. Enter saves it, as any field's.
        */
       lines?: number;
     };
