@@ -329,7 +329,8 @@ export async function fetchRunJobs(
     return { jobs, error: null };
   } catch (err) {
     if (signal?.aborted) throw err;
-    return { jobs: [], error: bannerOrFallback(err, GITHUB_BANNER.jobsFailed, "GitHub") };
+    // As an HTTP error on a later page: the pages read before it still show, with the error.
+    return { jobs, error: bannerOrFallback(err, GITHUB_BANNER.jobsFailed, "GitHub") };
   }
 }
 

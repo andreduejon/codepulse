@@ -115,6 +115,7 @@ export interface ExcerptOptions {
 
 /** GitHub's heading of a step, `##[group]Run bun test`: its first line, then its script and settings. */
 const STEP_HEADING = "##[group]Run ";
+const isGitHubError = (line: string) => stripTimestamp(line).startsWith("##[error]");
 
 /**
  * A failed step's excerpt: its first error with 10 lines before and 19 after, and its last 10 lines, at most 40 lines
@@ -149,16 +150,23 @@ export function failureExcerpt(raw: string, options: ExcerptOptions = {}): LogEx
         let heading = -1;
         for (let index = at; index < until && (times[index] ?? 0) < step.start + 1000; index++) {
           const text = stripTimestamp(lines[index] ?? "");
-          if (text.startsWith("##[error]")) break;
+          if (isGitHubError(text)) break;
           if (text.startsWith(STEP_HEADING)) heading = index;
         }
         if (heading >= 0) at = heading;
+        // A step heading after the step's first error is the next step's (`if: failure()`), its own errors too.
+        const error = lines.findIndex((line, index) => index >= at && index < until && isGitHubError(line));
+        const next = lines.findIndex(
+          (line, index) =>
+            error >= 0 && index > error && index < until && stripTimestamp(line).startsWith(STEP_HEADING),
+        );
+        if (next >= 0) until = next;
       }
     }
   }
   if (actions) {
     // A failed step ends at its last `##[error]` line: what follows in the same second is the job's clean-up.
-    const lastError = lines.slice(at, until).findLastIndex(line => stripTimestamp(line).startsWith("##[error]"));
+    const lastError = lines.slice(at, until).findLastIndex(isGitHubError);
     if (lastError >= 0) until = at + lastError + 1;
   }
   const kept: { number: number; text: string; error: boolean }[] = [];

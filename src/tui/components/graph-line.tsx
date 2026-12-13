@@ -24,6 +24,7 @@ import { useT } from "../hooks/use-t";
 import { badgeOf, useGraphColumns } from "../providers/graph-columns-context";
 import type { ColumnOpens, RefOpens } from "../providers/module";
 import { formatDateTime, formatRelativeDate } from "../utils/date";
+import { truncateCells } from "../utils/terminal-text";
 import { GraphRowBadges } from "./graph-row-badges";
 import { graphCharsToContent } from "./graph-text";
 import { useHoverTip } from "./hover-tip";
@@ -38,7 +39,7 @@ function ConnectorRow(props: Readonly<{ content: () => StyledText; width?: numbe
   });
   return (
     <box flexDirection="row" width="100%">
-      <text ref={textRef} flexShrink={0} wrapMode="none" truncate width={props.width} />
+      <text ref={textRef} flexShrink={0} wrapMode="none" width={props.width} />
     </box>
   );
 }
@@ -289,10 +290,11 @@ export function GraphLine(
       {/* Commit row */}
       <box flexDirection="row" width="100%">
         {/* Graph part: styled via ref + StyledText to bypass reconciler stringification */}
-        <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" truncate />
+        {/* Sized to its column by the graph's viewport: never cut. */}
+        <text ref={graphTextRef} flexShrink={0} width={graphWidth()} wrapMode="none" />
         {/* Short hash */}
         <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
-          <text fg={secondaryColumnColor()} wrapMode="none" truncate>
+          <text fg={secondaryColumnColor()} wrapMode="none">
             {activeText(commit().shortHash)}
           </text>
         </box>
@@ -328,7 +330,6 @@ export function GraphLine(
                   <text
                     fg={secondaryColumnColor()}
                     wrapMode="none"
-                    truncate
                     onMouseOver={(event: MouseEvent) =>
                       hoverTip(
                         event.target,
@@ -337,7 +338,9 @@ export function GraphLine(
                     }
                     onMouseOut={() => hoverTip(null)}
                   >
-                    {activeText(isUncommitted() ? UNCOMMITTED_PLACEHOLDER : commit().author)}
+                    {activeText(
+                      truncateCells(isUncommitted() ? UNCOMMITTED_PLACEHOLDER : commit().author, AUTHOR_COL_WIDTH - 2),
+                    )}
                   </text>
                 </box>
                 {/* Date, whole in a tooltip */}
@@ -345,13 +348,17 @@ export function GraphLine(
                   <text
                     fg={secondaryColumnColor()}
                     wrapMode="none"
-                    truncate
                     onMouseOver={(event: MouseEvent) =>
                       hoverTip(event.target, isUncommitted() ? null : { text: formatDateTime(commit().authorDate) })
                     }
                     onMouseOut={() => hoverTip(null)}
                   >
-                    {activeText(isUncommitted() ? UNCOMMITTED_PLACEHOLDER : formatRelativeDate(commit().authorDate))}
+                    {activeText(
+                      truncateCells(
+                        isUncommitted() ? UNCOMMITTED_PLACEHOLDER : formatRelativeDate(commit().authorDate),
+                        DATE_COL_WIDTH,
+                      ),
+                    )}
                   </text>
                 </box>
               </>

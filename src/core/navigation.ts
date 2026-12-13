@@ -140,15 +140,21 @@ export function createGraphNavigation(ports: GraphNavigationPorts) {
     /** The first or the last row; while a highlight is on, the first or last highlighted one (the last loads on). */
     toEnd(end: "first" | "last"): void {
       const on = !!state.highlightSet();
+      const rows = state.graphRows().length;
+      // No highlighted row loaded: the search comes back where it began, outside the rows, and the cursor stays.
+      const selectFound = (index: number) => {
+        if (index >= 0 && index < rows) select(index);
+      };
       if (end === "first") {
-        select(on ? highlighted(-1, 1, 1) : 0);
+        if (on) selectFound(highlighted(-1, 1, 1));
+        else select(0);
         return;
       }
       if (on) {
-        select(highlighted(state.graphRows().length, -1, 1));
+        selectFound(highlighted(rows, -1, 1));
         if (state.hasMore()) loadMore();
       } else {
-        select(state.graphRows().length - 1);
+        select(rows - 1);
       }
     },
   };

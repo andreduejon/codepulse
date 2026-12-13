@@ -49,7 +49,7 @@ test("Help tabs hover and click. Help and Debug support wheel and clickable clos
         .slice(themeStart + 1, themeEnd)
         .filter(r => r.kind === "binding")
         .map(r => r.key),
-    ).toEqual(["↑/↓  or  j/k", "shift ↑/↓", "enter", "esc", "d", "PgUp/PgDn"]);
+    ).toEqual(["↑/↓  or  j/k", "shift ↑/↓", "enter", "esc", "d", "page up/page down"]);
     const header = d.line("esc close");
     expect(header).toContain("Help");
     expect(header).not.toContain("codepulse");
@@ -157,6 +157,26 @@ test("Help says which way its tab has more before the version, at the footer's l
     expect(row.indexOf("↓  more")).toBe(d.rows()[d.lineIndex("Open search mode")]?.indexOf("/"));
     await d.key("g", { shift: true });
     await waitForFrame(d, `↑  more · ${version}`);
+  } finally {
+    await d.dispose();
+  }
+});
+
+test("Help's next tab starts at its top, whatever was scrolled on the last one", async () => {
+  const d = await mountDialog("help");
+  try {
+    const scrollbox = () => d.findNode(ScrollBoxRenderable);
+    await d.key("g", { shift: true });
+    await waitForFrame(d, "↑  more");
+    expect(scrollbox()?.scrollTop ?? 0).toBeGreaterThan(0);
+    await d.key("ARROW_RIGHT");
+    await d.flush();
+    expect(scrollbox()?.scrollTop).toBe(0);
+    await d.key("g", { shift: true });
+    await d.flush();
+    await d.click("General");
+    await d.flush();
+    expect(scrollbox()?.scrollTop).toBe(0);
   } finally {
     await d.dispose();
   }

@@ -39,3 +39,37 @@ test("a stash whose files can't be read says so and closes again, so opening it 
     await setup.dispose();
   }
 });
+
+test("a stash read of repository A that fails after the switch to B leaves B without A's error", async () => {
+  const app = createAppState();
+  app.actions.setRepoPath("/repo/a");
+  let fail!: (error: Error) => void;
+  const git = {
+    getStashFiles: () =>
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+  } as unknown as GitPort;
+  const commit = { hash: "a".repeat(40) } as Commit;
+  let stash!: StashState;
+  const Probe = () => {
+    stash = useStashState(() => commit);
+    return <text>probe</text>;
+  };
+  const setup = await testRender(() => (
+    <PortsContext.Provider value={resolvePorts({ git })}>
+      <AppStateContext.Provider value={app}>
+        <Probe />
+      </AppStateContext.Provider>
+    </PortsContext.Provider>
+  ));
+  try {
+    const reading = stash.toggleStash("s1");
+    app.actions.setRepoPath("/repo/b");
+    fail(new Error("fatal: unable to read tree 0123456"));
+    await reading;
+    expect(app.state.error()).toBeNull();
+  } finally {
+    await setup.dispose();
+  }
+});

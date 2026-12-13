@@ -129,7 +129,7 @@ build's Git ref), else the branch the commit was made on.
 | Key | Action |
 |-----|--------|
 | `↑` / `↓` or `j` / `k` | Navigate events |
-| `shift ↑` / `shift ↓`, `PgUp` / `PgDn` | Jump 10 events |
+| `shift ↑` / `shift ↓`, `page up` / `page down` | Jump 10 events |
 | `g` / `G`, `home` / `end` | First / last event |
 | `enter` | Show the event's commit in its provider's view with its details on the event's own tab and row (wide layout) / open its details (compact layout) |
 | `→` / `l` | Give the event's provider tab the keyboard (wide layout); `←` on its first tab gives it back |

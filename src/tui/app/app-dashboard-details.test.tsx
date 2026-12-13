@@ -94,6 +94,14 @@ test("in the compact layout, Enter on a dashboard event opens its details with i
       expect(d.frame()).toContain("esc close");
       expect(d.frame()).toContain("Show in GitHub");
       expect(d.frame()).toContain("s show in GitHub");
+      // As the side panel's footer: ←/→ go to the event's other tabs.
+      expect(d.line("s show in GitHub")).toContain("←/→ switch tab");
+      // And what Enter does on the tab's row.
+      d.actions.setDetailCursorAction("rescan");
+      await d.flush();
+      expect(d.line("s show in GitHub")).toContain("enter rescan");
+      d.actions.setDetailCursorAction(null);
+      await d.flush();
       expect(d.frame()).not.toContain("Workflow");
       expect([d.state.detailActiveTab(), d.state.detailFocused(), d.state.activeProviderView()]).toEqual([
         "github-actions",

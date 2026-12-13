@@ -3,6 +3,7 @@ import type { Accessor, ComponentProps } from "solid-js";
 import type { DashboardEvent } from "../../../core/dashboard/events";
 import { tallDialogHeight } from "../../constants";
 import { useProviderSet } from "../../context/ports";
+import { useAppState } from "../../context/state";
 import { MORE_WIDTH, useScrollMore } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
@@ -31,6 +32,7 @@ export function DashboardEventDialog(
   }>,
 ) {
   const providers = useProviderSet();
+  const { state } = useAppState();
   const dimensions = useTerminalDimensions();
   const t = useT();
   const dialogWidth = () => Math.min(72, dimensions().width - 8);
@@ -52,8 +54,14 @@ export function DashboardEventDialog(
             disabled: !props.event(),
             onClick: () => props.onShowInGraph(),
           },
+      // The tab's row under the cursor, as the side panel's footer says it.
+      ...(hasTab() && state.detailCursorAction()
+        ? [{ key: "enter", desc: ` ${state.detailCursorAction()}`, rank: 1 }]
+        : []),
       ...(canOpen ? [{ key: "o", desc: " open", rank: 1, onClick: () => props.onOpen() }] : []),
-      { key: "↑/↓", desc: hasTab() ? " navigate" : " scroll", rank: 2 },
+      // As the graph's compact details: switching tab is needed before ↑/↓, which every list has.
+      ...((props.tabProps?.tabs?.().length ?? 0) > 1 ? [{ key: "←/→", desc: " switch tab", rank: 2 }] : []),
+      { key: "↑/↓", desc: hasTab() ? " navigate" : " scroll", rank: 3 },
     ];
     return fitHints(list, dialogWidth() - 10 - MORE_WIDTH - 2);
   };

@@ -87,7 +87,7 @@ async function mountPulls(
   );
   const s = screenHelpers(setup);
   await setup.renderOnce();
-  return { ...setup, ...s, theme: theme.theme(), navRef, setCursor, setFocused, setPulls };
+  return { ...setup, ...s, theme: theme.theme(), navRef, cursor, setCursor, setFocused, setPulls };
 }
 
 test("the tab lists the commit's open pull requests, one short row each: number, title, age; a draft muted", async () => {
@@ -164,6 +164,7 @@ test("Enter opens a pull request: its branch, target and author, then its files 
         source: "range",
         status: "M",
         fileList: ["src/api/metrics.ts", "README.md"],
+        statuses: ["A", "M"],
         fileIndex: 1,
         base: "b".repeat(40),
       });
@@ -176,6 +177,22 @@ test("Enter opens a pull request: its branch, target and author, then its files 
         "├─ @ana-lima",
         "└─ Its commits couldn't be fetched. Reload commit tries again.",
       ]);
+    },
+  );
+});
+
+test("a branch too long for the tab is cut with …, not clipped", async () => {
+  const headRef = `feature/${"checkout-".repeat(12)}end`;
+  const loadFiles = mock(async () => ({ mergeBase: "b".repeat(40), files: [] }));
+  await withSetup(
+    await mountPulls({ pulls: [pull({ headRef })], cursor: 1, height: 12, props: { loadFiles } }),
+    async t => {
+      t.navRef.activateCurrentItem();
+      await settle(t);
+      const branch = t.rows().find(line => line.includes("feature/checkout-")) ?? "";
+      expect(branch.trimEnd()).toEndWith("…");
+      expect(branch.trimEnd().length).toBeLessThanOrEqual(90);
+      expect(branch).not.toContain("→ main");
     },
   );
 });
@@ -303,6 +320,24 @@ test("a pull request's mark says its state under the mouse, in the legend's word
       };
       expect(await hover("✓")).toContain("│ merged │");
       expect(await hover("◀")).toContain("│ draft │");
+    },
+  );
+});
+
+test("the Dashboard's pull request has the cursor each time its tab gets the keyboard, not only the first", async () => {
+  await withSetup(
+    await mountPulls({ pulls: [pull(), pull({ number: 125, title: "wip: dark mode" })], props: { target: "125" } }),
+    async t => {
+      await t.renderOnce();
+      // Reload commit, #124, #125: the count isn't a row to select.
+      expect(t.cursor()).toBe(2);
+      // Closed (Esc), and opened again: the dashboard puts the cursor at the top first, as it does.
+      t.setFocused(false);
+      t.setCursor(0);
+      await t.renderOnce();
+      t.setFocused(true);
+      await t.renderOnce();
+      expect(t.cursor()).toBe(2);
     },
   );
 });

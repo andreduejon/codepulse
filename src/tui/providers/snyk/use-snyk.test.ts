@@ -216,6 +216,27 @@ describe("useSnyk", () => {
     });
   });
 
+  test("changing Stale after leaves a failed scan's error, and a running scan's status, as they are", async () => {
+    const running = deferred<SnykScanResult>();
+    let calls = 0;
+    const { state, snyk, setConfig } = mountSnyk({
+      scan: async () => {
+        calls++;
+        if (calls === 1) throw new Error("Snyk CLI not found on PATH. Install Snyk CLI to scan.");
+        return running.promise;
+      },
+    });
+    await snyk.scanCommit(SHA_A);
+    setConfig({ enabled: true, tokenEnvVar: TOKEN_ENV_VAR, staleAfterDays: 7 });
+    expect(state.providerStatusFor("snyk")).toMatchObject({ kind: "error" });
+    const scanning = snyk.scanCommit(SHA_B);
+    await waitFor(() => calls === 2);
+    setConfig({ enabled: true, tokenEnvVar: TOKEN_ENV_VAR, staleAfterDays: 14 });
+    expect(state.providerStatusFor("snyk").kind).toBe("loading");
+    running.resolve(result(SHA_B));
+    await scanning;
+  });
+
   test("a partial scan that kept the complete snapshot is a warning for the tab notice", async () => {
     const { state, snyk } = mountSnyk({
       scan: async () => {

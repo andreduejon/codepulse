@@ -118,8 +118,10 @@ export interface DiffTarget {
   source: DiffSource;
   /** Git status of this file: A=added, M=modified, D=deleted, R=renamed, etc. */
   status?: FileChange["status"];
-  /** All file paths in the same commit/section, for left/right navigation. */
+  /** All file paths in the same commit/section, for left/right navigation, in the order the list shows them. */
   fileList: string[];
+  /** Each file's status, beside `fileList`: the title keeps showing it as ←/→ go to another file. */
+  statuses?: (FileChange["status"] | undefined)[];
   /** Index of `filePath` within `fileList`. */
   fileIndex: number;
   /** A `range`'s other end: `commitHash` against it (a pull request: where its branch left the target's). */

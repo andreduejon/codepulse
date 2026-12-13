@@ -7,6 +7,7 @@ import { assertHoverAndRightClick, mountDetail } from "../../../testing/detail-h
 import { makeCommitDetail } from "../../../testing/fixtures";
 import { rgba, withSetup } from "../../../testing/ui-harness";
 import * as clipboard from "../../hooks/use-clipboard";
+import { buildDiffTarget } from "../../utils/diff-target";
 import { getDefaultDetailTab } from "../../utils/tab-utils";
 
 async function renderDetail(compact = true, fileCount = 40, family = false, jumpNavigation = false) {
@@ -155,14 +156,8 @@ test("compact footer Enter invokes the real current file activation, is nonselec
     await d.click("enter view diff", MouseButtons.RIGHT);
     expect(d.onOpenDiff).not.toHaveBeenCalled();
     await d.click("enter view diff");
-    const target: DiffTarget = {
-      commitHash: d.detail.hash,
-      filePath: "file-002.ts",
-      source: "commit",
-      status: "M",
-      fileList: d.detail.files.map(file => file.path),
-      fileIndex: 1,
-    };
+    const target: DiffTarget = buildDiffTarget(d.detail.hash, "file-002.ts", "commit", d.detail.files);
+    expect(target).toMatchObject({ status: "M", fileIndex: 1 });
     expect(d.onOpenDiff).toHaveBeenCalledTimes(1);
     expect(d.onOpenDiff).toHaveBeenLastCalledWith(target);
     await d.key("RETURN");

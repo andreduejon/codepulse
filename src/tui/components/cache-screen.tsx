@@ -19,7 +19,7 @@ import { formatGraphDate } from "../utils/date";
 import { repoDisplayName } from "../utils/group-repos";
 import { duplicateNameDetails } from "../utils/project-selector-rows";
 import { scrollIndexedItemIntoView } from "../utils/scroll";
-import { middleTruncateCells } from "../utils/terminal-text";
+import { cellWidth, middleTruncateCells } from "../utils/terminal-text";
 import {
   type CacheRow,
   type Confirmation,
@@ -32,6 +32,7 @@ import {
   selectableIndexes,
 } from "./cache-screen-model";
 import { CopiedBadge } from "./copied-badge";
+import { cutTo, FitText } from "./fit-text";
 import { type KeyHintItem, KeyHintList } from "./key-hint";
 import { LOGO_HEIGHT, LOGO_WIDTH } from "./logo-art";
 import LogoBanner from "./logo-banner";
@@ -359,33 +360,33 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                         <Show
                           when={asRepo(row())}
                           fallback={
-                            <text selectable={false} width="100%" wrapMode="none" truncate fg={t().accent}>
-                              <strong>
-                                {(() => {
-                                  const r = row();
-                                  return r.kind === "header" ? r.label : "";
-                                })()}
-                              </strong>
-                            </text>
+                            <FitText selectable={false} fg={t().accent}>
+                              {width => {
+                                const r = row();
+                                return <strong>{cutTo(r.kind === "header" ? r.label : "", width)}</strong>;
+                              }}
+                            </FitText>
                           }
                         >
                           {repoRow => (
                             <>
-                              <text
-                                selectable={false}
-                                flexGrow={1}
-                                flexShrink={1}
-                                minWidth={0}
-                                wrapMode="none"
-                                truncate
-                                fg={cursor() === index ? t().accent : t().foreground}
-                              >
-                                {repoRow().label}
-                                {props.currentRepo === repoRow().repo.repoPath ? " (current)" : ""}
-                                <Show when={nameDetails().get(repoRow().repo.repoPath)}>
-                                  {detail => <span style={{ fg: t().foregroundMuted }}>{` ${detail()}`}</span>}
-                                </Show>
-                              </text>
+                              {/* The name keeps its room: its muted detail is cut first. */}
+                              <FitText selectable={false} fg={cursor() === index ? t().accent : t().foreground}>
+                                {width => {
+                                  const name = `${repoRow().label}${props.currentRepo === repoRow().repo.repoPath ? " (current)" : ""}`;
+                                  const detail = nameDetails().get(repoRow().repo.repoPath);
+                                  const room = width - cellWidth(name);
+                                  if (width > 0 && room <= 0) return cutTo(name, width);
+                                  return (
+                                    <>
+                                      {name}
+                                      <Show when={detail}>
+                                        <span style={{ fg: t().foregroundMuted }}>{cutTo(` ${detail}`, room)}</span>
+                                      </Show>
+                                    </>
+                                  );
+                                }}
+                              </FitText>
                               <text selectable={false} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
                                 {` ${(repoRow().repo.bytes / 1024).toFixed(1)} KB · ${cleanupDate(repoRow().repo.cleanupAt)}`}
                               </text>

@@ -1,4 +1,4 @@
-import { createEffect, createMemo } from "solid-js";
+import { createEffect } from "solid-js";
 import { isUncommittedHash } from "../../../core/git/types";
 import type { SnykScanResult, SnykScanSummary } from "../../../core/snyk/types";
 import { useAppState } from "../../context/state";
@@ -6,7 +6,7 @@ import { type DetailEntryContext, detailEntry, type ProviderDetailSource } from 
 import { SnykDependenciesTab } from "./deps-tab";
 import { SnykDetailTab } from "./detail-tab";
 import { SNYK_SEVERITY_LEGEND } from "./legend";
-import { findSnykBaseline } from "./scan-diff";
+import { compareSnykScans, findSnykBaseline } from "./scan-diff";
 import type { SnykViewMemory } from "./view-memory";
 import { VULNERABILITY_LEGEND } from "./vulnerabilities-model";
 
@@ -19,11 +19,28 @@ export interface SnykDetailSource extends ProviderDetailSource<SnykScanResult> {
   isReading?: (sha: string) => boolean;
   /** Reads a commit's cached scan, for a tab that shows it. */
   readCachedScan?: (sha: string) => Promise<void>;
+  /** A loaded commit's first parent, to walk back to the scan NEW and FIXED compare with. */
+  firstParentOf?: (sha: string) => string | undefined;
   scanCommit: (sha: string, force?: boolean) => Promise<SnykScanResult | null>;
 }
 
 /** Whether a commit was scanned: its scan held, or what the cache keeps of it. */
 const scanned = (source: SnykDetailSource, sha: string) => !!(source.getCommitData(sha) ?? source.getSummary?.(sha));
+
+/** Where the scan NEW and FIXED compare with is: the first parent's, or the nearest scanned commit further back. */
+const baselineAt = (source: SnykDetailSource, sha: string) =>
+  findSnykBaseline(
+    sha,
+    at => source.firstParentOf?.(at),
+    at => (scanned(source, at) ? at : null),
+  );
+
+/** The scan NEW and FIXED compare with, once it is read. */
+function baselineOf(source: SnykDetailSource, sha: string) {
+  const at = baselineAt(source, sha);
+  const scan = at && source.getCommitData(at.sha);
+  return at && scan ? { ...at, scan } : null;
+}
 
 /** A commit's cached scan, read while a tab shows it: the graph holds only its counts. */
 function readWhenShown(source: SnykDetailSource, sha: () => string | undefined) {
@@ -79,24 +96,8 @@ function snykTabProps(props: SnykTabProps) {
 function VulnerabilitiesTab(props: SnykTabProps) {
   const { state } = useAppState();
   const tab = snykTabProps(props);
-  /** First parent of each loaded commit, to walk back to the nearest scanned one. */
-  const firstParents = createMemo(
-    () => new Map(state.graphRows().map(row => [row.commit.hash, row.commit.parents[0]] as const)),
-  );
-  /** The scan Vulnerabilities compares with: the first parent's, or the nearest scanned commit further back. */
-  const baselineAt = () =>
-    findSnykBaseline(
-      props.context.sha,
-      sha => firstParents().get(sha),
-      sha => (scanned(props.source, sha) ? sha : null),
-    );
   // Its scan is read too: NEW and FIXED show once it is there.
-  readWhenShown(props.source, () => baselineAt()?.sha);
-  const baseline = () => {
-    const at = baselineAt();
-    const scan = at && props.source.getCommitData(at.sha);
-    return at && scan ? { ...at, scan } : null;
-  };
+  readWhenShown(props.source, () => baselineAt(props.source, props.context.sha)?.sha);
   return (
     <SnykDetailTab
       {...tab}
@@ -106,7 +107,7 @@ function VulnerabilitiesTab(props: SnykTabProps) {
         tab.memory.pendingFilter = undefined;
         return query;
       }}
-      baseline={baseline()}
+      baseline={baselineOf(props.source, props.context.sha)}
     />
   );
 }
@@ -131,9 +132,17 @@ function DependenciesTab(props: SnykTabProps) {
 
 const hasFindings = (source: SnykDetailSource, sha: string) => (source.getCommitData(sha)?.findings.length ?? 0) > 0;
 
+/** Whether the tab shows FIXED: what an earlier scan found that this one no longer has. */
+function hasFixed(source: SnykDetailSource, sha: string) {
+  const scan = source.getCommitData(sha);
+  const baseline = scan && baselineOf(source, sha);
+  return !!baseline && (compareSnykScans(scan, baseline.scan)?.fixed.length ?? 0) > 0;
+}
+
 export const snykVulnerabilitiesDetail = detailEntry<SnykDetailSource>({
   Tab: VulnerabilitiesTab,
-  legend: (source, sha) => (hasFindings(source, sha) ? VULNERABILITY_LEGEND : null),
+  // FIXED rows carry the same marks as the findings, also on a commit that has none left.
+  legend: (source, sha) => (hasFindings(source, sha) || hasFixed(source, sha) ? VULNERABILITY_LEGEND : null),
 });
 
 export const snykDependenciesDetail = detailEntry<SnykDetailSource>({

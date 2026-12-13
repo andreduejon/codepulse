@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getBranches, getCommits, getPathMatchingHashes, runGit } from "../src/adapters/git/repo";
 import { debugLog } from "../src/core/debug-events";
+import { branchLabel } from "../src/core/git/log";
 import { removeFolder } from "../src/testing/remove-folder";
+import { branchItems } from "../src/tui/hooks/menu-branch-items";
 
 async function repo() {
   const root = await mkdtemp(join(tmpdir(), "codepulse all branches "));
@@ -81,6 +83,38 @@ test("a refresh reads no remotes, and a local branch named origin/x stays local 
         { name: "main", type: "branch", isCurrent: false },
       ]),
     );
+  } finally {
+    await removeFolder(root);
+  }
+});
+
+test("the Menu's remote branch origin/topic shows the remote's history, not a local branch of that name", async () => {
+  const { root, git } = await repo();
+  try {
+    await git("commit", "--allow-empty", "-m", "first");
+    await git("commit", "--allow-empty", "-m", "remote tip");
+    await git("update-ref", "refs/remotes/origin/topic", "HEAD");
+    await git("reset", "--hard", "HEAD~1");
+    await git("checkout", "-b", "origin/topic");
+    await git("commit", "--allow-empty", "-m", "local tip");
+    const viewed: (string | null)[] = [];
+    const rows = branchItems({
+      branches: await getBranches(root),
+      currentBranch: "origin/topic",
+      shown: null,
+      viewing: false,
+      colorIndex: () => 0,
+      collapsed: { local: () => false, remote: () => false },
+      toggle: { local: () => {}, remote: () => {} },
+      view: branch => viewed.push(branch),
+    });
+    const remoteRows = rows.slice(rows.findIndex(row => row.kind === "section" && row.label === "Remote"));
+    for (const row of remoteRows) if (row.kind === "branch" && row.name === "origin/topic") row.run();
+    expect(viewed).toHaveLength(1);
+    const [commit] = await getCommits(root, { branch: viewed[0] ?? "" });
+    expect(commit?.subject).toBe("remote tip");
+    // The bar and the Menu name it as the row did.
+    expect(branchLabel(viewed[0] ?? "")).toBe("origin/topic");
   } finally {
     await removeFolder(root);
   }

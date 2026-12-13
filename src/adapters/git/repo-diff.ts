@@ -1,3 +1,4 @@
+import { lstat, readlink } from "node:fs/promises";
 import { join } from "node:path";
 import {
   bytesAreBinary,
@@ -10,9 +11,15 @@ import type { BlameLine, DiffSource, FileContent, FileDiff } from "../../core/gi
 import { runGit } from "./repo-git";
 import { NO_REVISION } from "./repo-status";
 
-/** Read at most MAX_FILE_BYTES of a working-tree file; null when it does not exist. */
+/**
+ * Read at most MAX_FILE_BYTES of a working-tree file; null when it does not exist. A symbolic link is where it points,
+ * as Git stores and diffs it, not the file there (which may be outside the repository).
+ */
 async function readWorktreeFile(repoPath: string, filePath: string): Promise<FileContent | null> {
-  const file = Bun.file(join(repoPath, filePath));
+  const path = join(repoPath, filePath);
+  const link = await lstat(path).catch(() => null);
+  if (link?.isSymbolicLink()) return textToFileContent(filePath, await readlink(path));
+  const file = Bun.file(path);
   if (!(await file.exists())) return null;
   const cut = file.size > MAX_FILE_BYTES;
   const view = new Uint8Array(await (cut ? file.slice(0, MAX_FILE_BYTES) : file).arrayBuffer());

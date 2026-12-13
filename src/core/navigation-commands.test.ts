@@ -55,3 +55,13 @@ test("going up never loads a page", () => {
   expect(h.app.cursor).toBe(3);
   expect(h.app.loads).toBe(0);
 });
+
+test("g and G while a search matches nothing loaded keep the selection; G still loads on", () => {
+  const h = harness([]);
+  h.app.cursor = 7;
+  h.navigation.toEnd("first");
+  expect(h.app.cursor).toBe(7);
+  h.navigation.toEnd("last");
+  expect(h.app.cursor).toBe(7);
+  expect(h.app.loads).toBe(1);
+});

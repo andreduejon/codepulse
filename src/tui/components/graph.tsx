@@ -11,6 +11,7 @@ import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import type { RefOpens } from "../providers/module";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
+import { cutTo, FitText } from "./fit-text";
 import { useGraphGeometry } from "./graph-geometry";
 import { GraphLine, graphRowHeight } from "./graph-line";
 import { useHoverTip } from "./hover-tip";
@@ -210,18 +211,16 @@ export default function GraphView(
           </For>
           <box height={rowWindow.after()} flexShrink={0} />
           <Show when={state.historyError()}>
-            <box paddingLeft={2} height={1} flexShrink={0}>
-              <text wrapMode="none" truncate fg={t().warning}>
-                Could not load more history. Scroll to the end to retry.
-              </text>
+            <box flexDirection="row" paddingLeft={2} height={1} flexShrink={0}>
+              <FitText fg={t().warning}>
+                {width => cutTo("Could not load more history. Scroll to the end to retry.", width)}
+              </FitText>
             </box>
           </Show>
           <Show when={unseenDeployments()}>
             {text => (
-              <box paddingLeft={2} height={1} flexShrink={0}>
-                <text wrapMode="none" truncate fg={t().foregroundMuted}>
-                  {text()}
-                </text>
+              <box flexDirection="row" paddingLeft={2} height={1} flexShrink={0}>
+                <FitText fg={t().foregroundMuted}>{width => cutTo(text(), width)}</FitText>
               </box>
             )}
           </Show>

@@ -70,6 +70,8 @@ export interface ProviderRunTreeProps<TRaw, TJobRaw> extends DetailTabNavProps {
     run: ProviderTreeRun<TRaw>,
     jobs?: ProviderTreeJob<TJobRaw>[],
   ) => void;
+  /** The footer's verb for Enter on a job's row, null when Enter does nothing there: `view log` when not given. */
+  jobAction?: (job: ProviderTreeJob<TJobRaw>) => string | null;
   /** Enter on a note (an annotation, a failed test). */
   onOpenNote?: (
     note: ProviderTreeNote,
@@ -113,10 +115,16 @@ export interface ProviderRunTreeProps<TRaw, TJobRaw> extends DetailTabNavProps {
   /**
    * A row after an open run's jobs that copies the run as JSON (`Copy run as JSON`): `json` builds it from the run and
    * every job loaded for it, earlier attempts' too, reading what it needs (a failed step's log) through `signal`.
+   * `jobsError` is why the jobs may be only some of them (a later page failed), null when they are all.
    */
   copyRun?: {
     label: string;
-    json: (run: ProviderTreeRun<TRaw>, jobs: ProviderTreeJob<TJobRaw>[], signal: AbortSignal) => Promise<string>;
+    json: (
+      run: ProviderTreeRun<TRaw>,
+      jobs: ProviderTreeJob<TJobRaw>[],
+      signal: AbortSignal,
+      jobsError: string | null,
+    ) => Promise<string>;
   };
 }
 
@@ -194,7 +202,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     const copy = props.copyRun;
     if (copy)
       void copies.copy(run.id, rowKey.copy(run.id), signal =>
-        copy.json(run, runJobs.fetchedJobs().get(run.id) ?? [], signal),
+        copy.json(run, runJobs.fetchedJobs().get(run.id) ?? [], signal, runJobs.jobErrors().get(run.id) ?? null),
       );
   };
 
@@ -265,6 +273,8 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     opened.dataKey = props.dataKey;
     opened.autoExpandedSignature = null;
     opened.runSignatures.clear();
+    // What was opened is gone with the last commit: back on one seen before, its failed run opens again.
+    opened.failureOpenedKey = null;
   });
 
   createEffect(() => {
@@ -363,7 +373,8 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
       props.setDetailCursorAction(
         expandedAttempts().has(attemptKey(item.run.id, item.attempt.number)) ? "collapse" : "expand",
       );
-    else props.setDetailCursorAction(props.onOpenJobAction ? "view log" : null);
+    else if (!props.onOpenJobAction) props.setDetailCursorAction(null);
+    else props.setDetailCursorAction(props.jobAction ? props.jobAction(item.job) : "view log");
   });
 
   useOpenRowShortcut({
