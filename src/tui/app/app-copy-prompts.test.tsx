@@ -159,7 +159,7 @@ test("after Reset to default greys itself out, the keys still move the cursor an
     await waitForFrame(a.setup, "This is a GitHub Actions run");
     // The cursor is on Prompt now, the row above: Enter edits it.
     a.setup.mockInput.pressEnter();
-    await waitForFrame(a.setup, "ctrl+j new line");
+    await waitForFrame(a.setup, "shift+enter new line");
     a.setup.mockInput.pressEscape();
     await waitForFrame(a.setup, "enter edit");
     a.setup.mockInput.pressEscape();
@@ -175,5 +175,28 @@ test("a change the file can't take holds for the session: the Menu and the copie
     await waitForFrame(a.setup, "[off]");
     await waitForFrame(a.setup, "Not saved");
     expect(promptsEnabled(promptsInUse(a.state.copyPrompts()))).toBe(false);
+  });
+});
+
+test("in the prompt shift+enter, ctrl+j and alt+enter start a new line, Enter saves", async () => {
+  using file = promptsFile();
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 3);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "shift+enter new line");
+    // Kitty's keys, as the test's screen has them: ctrl+j is `j` with ctrl, not a line feed.
+    a.setup.mockInput.pressEnter({ shift: true });
+    await a.setup.mockInput.typeText("One.");
+    a.setup.mockInput.pressKey("j", { ctrl: true });
+    await a.setup.mockInput.typeText("Two.");
+    a.setup.mockInput.pressEnter({ meta: true });
+    await a.setup.mockInput.typeText("Three.");
+    a.setup.mockInput.pressEnter();
+    await eventually(() =>
+      expect(file.document()).toEqual({
+        copyPrompts: { prompts: { "github.run": `${GITHUB_RUN_COPY.prompt}\nOne.\nTwo.\nThree.` } },
+      }),
+    );
   });
 });

@@ -322,6 +322,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       keyName: e.name,
       shift: e.shift,
       ctrl: e.ctrl,
+      meta: e.meta,
       selectedKind:
         selected?.kind === "editable" || selected?.kind === "select" ? "editable" : selected ? "other" : null,
       multiline: selected?.kind === "editable" && !!selected.lines,
@@ -379,7 +380,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (edited?.kind === "editable" && edited.lines)
       return [
         { key: "enter", desc: " save", onClick: saveEdit },
-        { key: "ctrl+j", desc: " new line" },
+        { key: "shift+enter", desc: " new line" },
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
     if (editing != null)

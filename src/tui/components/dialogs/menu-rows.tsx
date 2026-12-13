@@ -1,4 +1,4 @@
-import type { MouseEvent, Renderable, TextareaRenderable } from "@opentui/core";
+import type { KeyBinding, MouseEvent, Renderable, TextareaRenderable } from "@opentui/core";
 import { createMemo, type JSX, untrack } from "solid-js";
 import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
@@ -400,6 +400,7 @@ const renderLines = (
             focusedTextColor={v.t().foreground}
             placeholderColor={v.t().foregroundMuted}
             cursorColor={v.t().accent}
+            keyBindings={NEW_LINE_KEYS}
             backgroundColor={v.t().backgroundElementActive}
             focusedBackgroundColor={v.t().backgroundElementActive}
           />
@@ -412,6 +413,19 @@ const renderLines = (
     </box>
   );
 };
+
+/**
+ * The keys that start a new line in a prompt (Enter saves it): shift+enter, and ctrl+j and alt+enter for a terminal
+ * that doesn't tell shift+enter from Enter. A terminal that tells keys apart sends ctrl+j as `j` with ctrl, not as a
+ * line feed, and shift+enter as Enter with shift: the field's own keys know neither, and alt+enter submits there.
+ */
+const NEW_LINE_KEYS: KeyBinding[] = [
+  { name: "return", shift: true, action: "newline" },
+  { name: "kpenter", shift: true, action: "newline" },
+  { name: "j", ctrl: true, action: "newline" },
+  { name: "return", meta: true, action: "newline" },
+  { name: "kpenter", meta: true, action: "newline" },
+];
 
 /** The text width inside a row: the Menu's 72 columns, less its frame's 1 and the row's 4 on each side. */
 const LINES_WIDTH = 72 - 2 - 8;

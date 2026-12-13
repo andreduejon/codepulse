@@ -20,6 +20,7 @@ export interface MenuKeyInput {
   keyName: string;
   shift?: boolean;
   ctrl?: boolean;
+  meta?: boolean;
   selectedKind: MenuSelectableKind;
   /** The field edited has several lines (a prompt): ↑/↓ move in it. */
   multiline?: boolean;
@@ -40,8 +41,9 @@ export function routeMenuKey(input: MenuKeyInput): MenuKeyDecision {
         return { action: "cancel-edit", consume: true };
       case "return":
       case "kpenter":
-        // A field of several lines: shift+enter (where the terminal tells it apart) is a new line, as ctrl+j is.
-        if (input.multiline && input.shift && keyName === "return") return { action: "none", consume: false };
+        // A field of several lines: shift+enter and alt+enter (where the terminal tells them apart) are a new line,
+        // as ctrl+j is. The field takes them.
+        if (input.multiline && (input.shift || input.meta)) return { action: "none", consume: false };
         return { action: "save-edit", consume: true };
       case "up":
       case "down":
