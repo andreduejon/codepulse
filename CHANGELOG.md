@@ -4,6 +4,78 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-12-13
+
+The rest of the bug hunt's fixes: the bugs found once, of lower severity, and
+the cut text that ended in `...`.
+
+### Fixed
+
+#### Git, diffs and search
+
+- A fast-forward reads the remote branch once and moves a branch only when
+  its commit is in that history: a fetch in another window can no longer move
+  it back.
+- A remote branch from the Menu shows its own history, not a local branch or
+  tag of the same name.
+- Before the first commit, and on an orphan branch, changes show as the
+  Uncommitted row.
+- A stash read of the last repository that fails after a switch no longer
+  shows its error on the next one.
+- g and G while a search matches nothing loaded keep the selection.
+- The Logs search moves a hit after wide characters into view by columns.
+- An untracked or changed symbolic link shows where it points, as Git stores
+  it, not the file there.
+- The diff goes through the files in the list's order and keeps each one's
+  status letter.
+
+#### Screens and dialogs
+
+- Text too long for its place ends in `…`, never `...` in its middle, in
+  every view: a file name is cut in its middle and keeps its extension. A
+  pull request's long branch is cut too, not clipped.
+- A dialog over the details as the terminal narrows (the Menu, Help) goes
+  back to the details when it closes.
+- Dialog titles count the frame, so a title that just doesn't fit no longer
+  runs into esc close.
+- Help's tabs each start at their top.
+- "Doesn't look like a Git repository", "page up/page down" and the OpenShift
+  kinds are spelled out.
+
+#### CI and the Dashboard
+
+- A failed step's excerpt ends at the next step's heading, also when that
+  step fails in the same second.
+- A run's jobs read before a later page failed still show, and Copy run as
+  JSON says the list is incomplete.
+- An answer that stalls after its headers is asked again, and an error's
+  answer is read at once, so its timer and a cancel let go.
+- A failed run opens by itself again on a commit visited before.
+- Jenkins' Tests row says view failure, and nothing when every test passed.
+- Reopening a Dashboard pull request puts the cursor on it again, not on
+  Reload commit.
+- At 80 columns a current project too long for its row is cut with `…`, both
+  arrows whole, its tooltip naming it.
+- The Dashboard's compact details say what Enter does on the tab's row, and
+  that ←/→ switch tab.
+
+#### Snyk and Sonar
+
+- A Snyk scan that fails in sight keeps its error after the scans queued
+  behind it, until that commit scans again.
+- Changing Stale after leaves a failed scan's error, and a running scan's
+  status, as they are.
+- A refused Snyk token is said as such, also when Bun is missing.
+- Cached scans the cache couldn't read at startup are read on the next look at
+  the graph.
+- A working tree check that ends after a newer scan of the working tree leaves
+  that scan, and a changed `.npmrc` makes the working tree's scan old.
+- The Vulnerabilities legend shows on a commit with no findings left that
+  shows FIXED ones.
+- Snyk's failure reasons leave out Windows worktree paths, and its temporary
+  folders are removed on Windows too.
+- A Sonar note at the top of the Issues tree lines up with the rows above it.
+
 ## [0.25.1] - 2026-12-12
 
 A release of fixes only, from a bug hunt over the whole app. The cut text that
