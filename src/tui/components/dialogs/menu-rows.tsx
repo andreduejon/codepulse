@@ -357,7 +357,7 @@ const renderLines = (
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
   const text = () => item.get();
-  /** The text in the lines it has, wrapped at words: past them, the last line ends in `…`, the whole under the mouse. */
+  /** The text in the lines it has, wrapped at words: past them, the last line ends in `…` (Enter shows it whole). */
   const shown = createMemo(() => fitLines(text().trim() || item.placeholder || "", lines));
   // Muted until edited: Enter makes it the text being written.
   let area: TextareaRenderable | undefined;
@@ -371,12 +371,9 @@ const renderLines = (
       width="100%"
       marginY={1}
       paddingX={4}
-      {...withWholeValue(
-        v,
-        v.rowMouse(item, idx),
-        () => (!isEditing() && shown().cut ? text() : null),
-        item.explanation,
-      )}
+      // No tooltip: the text is there to read, and Enter shows it whole. One over the block would close and open
+      // again as the mouse crosses its lines.
+      {...v.rowMouse(item, idx)}
       backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
       <text flexShrink={0} wrapMode="none" fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
