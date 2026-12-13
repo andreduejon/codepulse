@@ -18,7 +18,9 @@ test("the app removes a folder through removeFolder, which gives Windows time to
   const found = sourceFiles(src).flatMap(path =>
     readFileSync(path, "utf8")
       .split("\n")
-      .flatMap((line, index) => (recursive.test(line) ? [`${relative(src, path)}:${index + 1}`] : [])),
+      .flatMap((line, index) =>
+        recursive.test(line) ? [`${relative(src, path).replaceAll("\\", "/")}:${index + 1}`] : [],
+      ),
   );
   expect(found).toEqual(["adapters/system/remove-folder.ts:25"]);
 });

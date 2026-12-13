@@ -76,7 +76,9 @@ test("the app cuts text with FitText, ScrollingLabel or a known width, never wit
     readFileSync(path, "utf8")
       .split("\n")
       .flatMap((line, index) =>
-        attribute.test(line) && !/^\s*(?:\/\/|\*|\{\/\*)/.test(line) ? [`${relative(src, path)}:${index + 1}`] : [],
+        attribute.test(line) && !/^\s*(?:\/\/|\*|\{\/\*)/.test(line)
+          ? [`${relative(src, path).replaceAll("\\", "/")}:${index + 1}`]
+          : [],
       ),
   );
   expect(found).toEqual([]);
