@@ -160,22 +160,27 @@ export function edgeMarks(
 }
 
 /**
- * Whether a column of a commit row's graph (from its left edge, as drawn) is on the commit's node: both columns of its
- * lane, or the triangle that stands for it while the graph scrolls sideways and the node is out of sight.
+ * The column of a commit row's graph (from its left edge, as drawn) its node starts at: its lane's first, or the
+ * triangle's that stands for it while the graph scrolls sideways and the node is out of sight. It takes two.
  */
+export function nodeStart(
+  nodeColumn: number,
+  viewport: Readonly<{ active: boolean; offset: number; limit: number }>,
+): number {
+  if (!viewport.active) return nodeColumn * 2;
+  // The left edge's 2-column mark comes first, then the lanes in sight, then the right edge's mark.
+  if (nodeColumn < viewport.offset) return 0;
+  if (nodeColumn >= viewport.offset + viewport.limit) return 2 + viewport.limit * 2;
+  return 2 + (nodeColumn - viewport.offset) * 2;
+}
+
+/** Whether a column of a commit row's graph (from its left edge, as drawn) is on the commit's node. */
 export function isOnNode(
   x: number,
   nodeColumn: number,
   viewport: Readonly<{ active: boolean; offset: number; limit: number }>,
 ): boolean {
-  if (!viewport.active) return x >= nodeColumn * 2 && x < nodeColumn * 2 + 2;
-  // The left edge's 2-column mark comes first, then the lanes in sight, then the right edge's mark.
-  const start =
-    nodeColumn < viewport.offset
-      ? 0
-      : nodeColumn >= viewport.offset + viewport.limit
-        ? 2 + viewport.limit * 2
-        : 2 + (nodeColumn - viewport.offset) * 2;
+  const start = nodeStart(nodeColumn, viewport);
   return x >= start && x < start + 2;
 }
 

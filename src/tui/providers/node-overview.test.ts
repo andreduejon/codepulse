@@ -4,6 +4,7 @@ import type { SnykScanSummary } from "../../core/snyk/types";
 import type { SonarCommitData } from "../../core/sonar/types";
 import { createThemeState } from "../context/theme";
 import { statusColor } from "../utils/status-color";
+import { noteParts, plainNote } from "../utils/ui-name";
 import type { OverviewPart, ProviderGraphColumns } from "./module";
 import { nodeClickHint, nodeOverview } from "./node-overview";
 import { openShiftOverview } from "./openshift/graph-columns";
@@ -30,19 +31,24 @@ const badge = (fields: Partial<GraphBadge>): GraphBadge => ({
   ...fields,
 });
 
-test("a node's tooltip has a line per provider in the order given, the names padded so the badges line up", () => {
+test("a node's tooltip is a table without lines: names, badges and words each start in one column", () => {
   const words = (text: string): ProviderGraphColumns => ({ ...CI_GRAPH_COLUMNS, overview: () => [{ text }] });
   const lines = nodeOverview(
     [
       { name: "GitHub", columns: CI_GRAPH_COLUMNS, badges: new Map([[SHA, badge({ failCount: 1 })]]) },
+      { name: "Jenkins", columns: CI_GRAPH_COLUMNS, badges: new Map([[SHA, badge({ failCount: 1, passCount: 2 })]]) },
       { name: "OpenShift", columns: words("nothing in the cluster"), badges: new Map() },
     ],
     SHA,
     theme,
   );
-  expect(lines.map(line => read(line.line))).toEqual([
-    "GitHub    [✗1] 2h ago",
-    // Words alone start a column later: a badge has a space inside its colour before its name.
+  // As drawn: a badge is its name with a space on each side, one column between two parts.
+  const drawn = (parts: readonly OverviewPart[]) =>
+    parts.map(part => ("text" in part ? part.text : ` ${part.name} `)).join(" ");
+  expect(lines.map(line => drawn(line.line))).toEqual([
+    "GitHub     ✗1       2h ago",
+    "Jenkins    ✗1   ✓2  2h ago",
+    // Words alone take the badges' column, after the space a badge has inside its colour.
     "OpenShift  nothing in the cluster",
   ]);
 });
@@ -56,9 +62,12 @@ test("a provider keyed by lower-case hashes is found for the graph's hash", () =
   expect(read(lines[0]?.line ?? [])).toBe("Jenkins [✓2] 2h ago");
 });
 
-test("the click's hint says what it does: ancestry through the commit, or off on the commit it runs through", () => {
-  expect(nodeClickHint(false)).toBe("click for this commit's ancestry");
-  expect(nodeClickHint(true)).toBe("click to end ancestry mode");
+test("the click's hint names ancestry mode as the command bar does: on, off on its commit, or moved here", () => {
+  expect(plainNote(nodeClickHint(null, SHA))).toBe("click to enable ancestry mode");
+  expect(plainNote(nodeClickHint(SHA, SHA))).toBe("click to disable ancestry mode");
+  expect(plainNote(nodeClickHint("b".repeat(40), SHA))).toBe("click to move ancestry mode here");
+  // The mode's name reads as UI: in the accent, underlined, as a tab a click opens.
+  expect(noteParts(nodeClickHint(null, SHA))).toContainEqual({ text: "ancestry", ui: true });
 });
 
 /** A badge's colours as a part has them. */

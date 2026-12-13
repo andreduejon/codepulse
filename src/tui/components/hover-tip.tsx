@@ -22,11 +22,13 @@ export type { MarkedPart } from "./tooltip";
 export type HoverTipContent = (
   | { text: string; marked?: MarkedPart }
   | { badges: readonly TipBadge[]; room?: number; above?: boolean }
-  | { titled: readonly TitledBadge[]; tight?: boolean }
+  | { titled: readonly TitledBadge[] }
 ) & {
   hint?: string;
   /** The column it ends by (a card's right edge, so it stays on the card): the screen's edge without. */
   end?: number;
+  /** The column it starts at (a graph node's, within a wider anchor): the anchor's own without. */
+  start?: number;
 };
 
 interface HoverTip {
@@ -103,10 +105,6 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
     const content = shown()?.content;
     return content && "titled" in content ? content.titled : null;
   };
-  const tight = () => {
-    const content = shown()?.content;
-    return !!content && "titled" in content && !!content.tight;
-  };
   // All stay mounted, each with an anchor only when it's its turn: moving from one thing to the next opens the next
   // one's at once, as along a row of badges.
   return (
@@ -124,7 +122,6 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
       <TitledBadgeTooltip
         anchor={titled() === null ? null : (shown()?.anchor ?? null)}
         tips={titled()}
-        tight={tight()}
         hint={hint()}
         clock={clock}
         onResize={close}
@@ -150,7 +147,11 @@ export function useHoverTip(): (
     setTip?.(
       target && content
         ? {
-            anchor: { ...anchorOf(target), ...(content.end === undefined ? {} : { end: content.end }) },
+            anchor: {
+              ...anchorOf(target),
+              ...(content.end === undefined ? {} : { end: content.end }),
+              ...(content.start === undefined ? {} : { x: content.start }),
+            },
             content,
             target,
             onClose,

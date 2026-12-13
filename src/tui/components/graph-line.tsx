@@ -19,7 +19,7 @@ import {
   renderFanOutRow,
   renderGraphRow,
 } from "../graph/render";
-import { edgeMarks, isOnNode, sliceGraphToViewport, withNodeColor } from "../graph/viewport";
+import { edgeMarks, isOnNode, nodeStart, sliceGraphToViewport, withNodeColor } from "../graph/viewport";
 import { useT } from "../hooks/use-t";
 import { badgeOf, useGraphColumns, useGraphColumnsFor } from "../providers/graph-columns-context";
 import type { ColumnOpens, RefOpens } from "../providers/module";
@@ -267,15 +267,16 @@ export function GraphLine(
    */
   let onNode = false;
   let pointedNode = false;
+  const viewport = () => ({
+    active: props.viewportActive(),
+    offset: props.viewportOffset(),
+    limit: state.graphLaneLimit(),
+  });
   const nodeUnder = (event: MouseEvent) =>
     !!graphTextRef &&
     !isUncommitted() &&
     props.mouseEnabled?.() !== false &&
-    isOnNode(event.x - graphTextRef.x, props.row.nodeColumn, {
-      active: props.viewportActive(),
-      offset: props.viewportOffset(),
-      limit: state.graphLaneLimit(),
-    });
+    isOnNode(event.x - graphTextRef.x, props.row.nodeColumn, viewport());
   const columnsFor = useGraphColumnsFor();
   const overviewTip = (): HoverTipContent => {
     const hash = commit().hash;
@@ -288,8 +289,10 @@ export function GraphLine(
           ? [{ name: state.providers.set.displayName(view), columns, badges: state.graphBadgesFor(view) }]
           : [];
       });
-    const hint = nodeClickHint(state.ancestryAnchor() === hash);
-    return sources.length > 0 ? { titled: nodeOverview(sources, hash, t()), tight: true, hint } : { text: "", hint };
+    const hint = nodeClickHint(state.ancestryAnchor(), hash);
+    // Its left edge under the node, as the node's column starts.
+    const start = (graphTextRef?.screenX ?? 0) + nodeStart(props.row.nodeColumn, viewport());
+    return sources.length > 0 ? { titled: nodeOverview(sources, hash, t()), hint, start } : { text: "", hint, start };
   };
   const hoverNode = (event: MouseEvent) => {
     const now = nodeUnder(event);

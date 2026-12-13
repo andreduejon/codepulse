@@ -87,8 +87,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...WIDE,
       "--play",
-      'tab wait:"✗1" hover:█#4 wait:"click for this commit" shot:tooltip click:█#4 ' +
-        'wait:"click to end ancestry" shot:ancestry',
+      'tab wait:"✗1" hover:█#4 wait:"click to enable ancestry" shot:tooltip click:█#4 ' +
+        'wait:"click to disable ancestry" shot:ancestry',
     ],
   },
   {

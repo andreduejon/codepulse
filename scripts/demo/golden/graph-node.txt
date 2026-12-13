@@ -9,19 +9,19 @@
     █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   ✓2            28m ago
     │
     │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   ✗1            4h ago
-  ┌────────────────────────────────────────────┐
-  │ GitHub     ✗1  4h ago                      │yments): retry failed payments with exponential backoff, …   ✗1            51m ago
-  │ Jenkins    ✗1  5h ago                      │
-  │ OpenShift  nothing in the cluster          │rt): cache price lookups                                    ·······        ·······
-  │ Snyk       not scanned                     │
-  │ Sonar      ✓   S0   R10   M28   H2  5h ago │ull request #23 from demo/feature/i18n                      ·······        ·······
-  │                                            │
-  │ click for this commit's ancestry           │  feat(i18n): add French                                    ·······        ·······
-  └────────────────────────────────────────────┘
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              ·······        ·······
-    │ │ │
-    │ █ │                       484821c  feat(i18n): add German                                             ·······        ·······
-    │ │ │
+    │ ┌────────────────────────────────────────────┐
+    █─│ GitHub     ✗1                       4h ago │ts): retry failed payments with exponential backoff, …   ✗1            51m ago
+    │ │                                            │
+    █ │ Jenkins    ✗1                       5h ago │ cache price lookups                                    ·······        ·······
+    │ │                                            │
+    █─│ OpenShift  nothing in the cluster          │request #23 from demo/feature/i18n                      ·······        ·······
+    │ │                                            │
+    │ │ Snyk       not scanned                     │at(i18n): add French                                    ·······        ·······
+    │ │                                            │
+    │ │ Sonar      ✓   S0   R10   M28   H2  5h ago │h 'main' into feature/i18n                              ·······        ·······
+    │ │                                            │
+    │ │ click to enable ancestry mode              │ add German                                             ·······        ·······
+    │ └────────────────────────────────────────────┘
     │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                           ·······        ·······
     │ │ │
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                     ·······        ·······
@@ -56,19 +56,19 @@
     █                           3447db9   v0.42.0   main   +2   PR #122  docs: rewrite the README for the…   ✓2            28m ago
     │
     │ █                         6adc455   feature…   origin/…   PR #123  wip(payments): retry policy types   ✗1            4h ago
-  ┌────────────────────────────────────────────┐
-  │ GitHub     ✗1  4h ago                      │yments): retry failed payments with exponential backoff, …   ✗1            51m ago
-  │ Jenkins    ✗1  5h ago                      │
-  │ OpenShift  nothing in the cluster          │rt): cache price lookups                                    ·······        ·······
-  │ Snyk       not scanned                     │
-  │ Sonar      ✓   S0   R10   M28   H2  5h ago │ull request #23 from demo/feature/i18n                      ·······        ·······
-  │                                            │
-  │ click to end ancestry mode                 │  feat(i18n): add French                                    ·······        ·······
-  └────────────────────────────────────────────┘
-    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              ·······        ·······
-    │ │ │
-    │ █ │                       484821c  feat(i18n): add German                                             ·······        ·······
-    │ │ │
+    │ ┌────────────────────────────────────────────┐
+    █─│ GitHub     ✗1                       4h ago │ts): retry failed payments with exponential backoff, …   ✗1            51m ago
+    │ │                                            │
+    █ │ Jenkins    ✗1                       5h ago │ cache price lookups                                    ·······        ·······
+    │ │                                            │
+    █─│ OpenShift  nothing in the cluster          │request #23 from demo/feature/i18n                      ·······        ·······
+    │ │                                            │
+    │ │ Snyk       not scanned                     │at(i18n): add French                                    ·······        ·······
+    │ │                                            │
+    │ │ Sonar      ✓   S0   R10   M28   H2  5h ago │h 'main' into feature/i18n                              ·······        ·······
+    │ │                                            │
+    │ │ click to disable ancestry mode             │ add German                                             ·······        ·······
+    │ └────────────────────────────────────────────┘
     │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                           ·······        ·······
     │ │ │
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                     ·······        ·······

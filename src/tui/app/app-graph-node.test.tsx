@@ -62,13 +62,13 @@ test("the mouse on a node says what a click does there, on a lane passing by not
   await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
     await waitForFrame(a.setup, "Main work");
     await a.move(nodeOf(a, "Main work"));
-    await waitForFrame(a.setup, "click for this commit's ancestry");
+    await waitForFrame(a.setup, "click to enable ancestry mode");
     await a.move(nodeOf(a, "Main work", "│"));
-    await waitForFrame(a.setup, frame => !frame.includes("this commit's ancestry"));
+    await waitForFrame(a.setup, frame => !frame.includes("enable ancestry mode"));
     await a.click(nodeOf(a, "Main work"));
     await a.move(nodeOf(a, "Base"));
     await a.move(nodeOf(a, "Main work"));
-    await waitForFrame(a.setup, "click to end ancestry mode");
+    await waitForFrame(a.setup, "click to disable ancestry mode");
   });
 });
 

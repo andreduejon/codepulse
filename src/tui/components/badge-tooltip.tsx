@@ -146,8 +146,6 @@ export function TitledBadgeTooltip(
     anchor: TooltipAnchor | null;
     tips: readonly TitledBadge[] | null;
     room?: number;
-    /** No blank line between two: lines that read as a table (a node's providers). */
-    tight?: boolean;
     /** What a click opens, muted below. */
     hint?: string;
     clock?: TooltipClock;
@@ -173,7 +171,7 @@ export function TitledBadgeTooltip(
       title: tip.title ? wrapWords(tip.title, titleRoom) : [],
     }));
     const heightOf = (entries: typeof all) =>
-      entries.reduce((sum, entry) => sum + 1 + entry.title.length, props.tight ? 0 : Math.max(0, entries.length - 1));
+      entries.reduce((sum, entry) => sum + 1 + entry.title.length, Math.max(0, entries.length - 1));
     const hint = hintNotes(props.hint);
     const rows = props.anchor ? tooltipRows(props.anchor, renderer.height, hint.length) : heightOf(all);
     let entries = all;
@@ -205,7 +203,7 @@ export function TitledBadgeTooltip(
       clock={props.clock}
       onResize={props.onResize}
     >
-      <box flexDirection="column" gap={props.tight ? 0 : 1}>
+      <box flexDirection="column" gap={1}>
         <For each={layout().entries}>
           {entry => (
             <box flexDirection="column">
