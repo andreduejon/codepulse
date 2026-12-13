@@ -72,6 +72,8 @@ export async function githubRunJson(
   jobs: readonly GitHubJob[],
   readers: RunReaders,
   signal?: AbortSignal,
+  /** Why `jobs` may be only some of the run's (a later page failed): said in the copy. */
+  jobsError: string | null = null,
 ): Promise<string> {
   const latest = jobs.reduce((max, job) => Math.max(max, job.runAttempt ?? 1), 1);
   const failed = jobs.filter(
@@ -128,6 +130,8 @@ export async function githubRunJson(
         // Null when they weren't read (GitHub is asked only for a failed job's).
         annotations: job.annotations ?? null,
       })),
+      // Only when GitHub's list of jobs stopped early: the jobs above are some of the run's.
+      ...(jobsError ? { jobsIncomplete: jobsError } : {}),
       // Each failed job's failed step, from its log: none when nothing failed.
       logs,
       // The artifacts the run uploaded (reports, screenshots): null while it runs.

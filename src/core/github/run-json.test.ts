@@ -105,6 +105,16 @@ test("a log that can't be read is said so, and the rest is copied all the same",
   expect(json.jobs).toHaveLength(1);
 });
 
+test("jobs that are only some of the run's, a later page unread, are said so in the copy", async () => {
+  const readLog = async () => LOG;
+  const all = JSON.parse(await githubRunJson(RUN, [job(2, "build", "success")], { readLog }));
+  expect(all.jobsIncomplete).toBeUndefined();
+  const some = JSON.parse(
+    await githubRunJson(RUN, [job(2, "build", "success")], { readLog }, undefined, "Jobs could not be read"),
+  );
+  expect(some.jobsIncomplete).toBe("Jobs could not be read");
+});
+
 test("a run that passed reads no log", async () => {
   const readLog = mock(async () => LOG);
   const json = JSON.parse(

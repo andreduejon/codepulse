@@ -50,6 +50,8 @@ export interface CommandBarLayout {
   projectRoom: number;
   /** The projects shown: from `start`, `size` of them. */
   window: { start: number; size: number };
+  /** The longest a project's name may be: one alone on its row is cut to leave its arrows room. */
+  projectNameMax: number;
 }
 
 /** Each label, its padding and the gap after it. */
@@ -115,6 +117,10 @@ export function commandBarLayout(input: CommandBarLayoutInput): CommandBarLayout
   const branchRoom = rightBudget - (countBesideModes ? 0 : countWidth) - badges * 3;
   // On the Dashboard less all its provider badges take, so none is cut.
   const projectRoom = width - (dashboard ? rightWidth : Math.min(rightWidth, rightBudget)) - 2;
+  const window = fitProjectWindow(input.projects, current, projectRoom, input.manualStart, cellWidth);
+  // Alone and still too wide: the name gives way, never the arrows (each with its padding and a column, 4).
+  const arrows = window.size < input.projects.length ? 2 * 4 : 0;
+  const alone = window.size === 1 ? cellWidth(input.projects[window.start] ?? "") + 2 + arrows : 0;
   return {
     wide,
     countBesideModes,
@@ -123,6 +129,7 @@ export function commandBarLayout(input: CommandBarLayoutInput): CommandBarLayout
     filterShort,
     branchMaxLength: Math.max(8, Math.floor(branchRoom / badges)),
     projectRoom,
-    window: fitProjectWindow(input.projects, current, projectRoom, input.manualStart, cellWidth),
+    window,
+    projectNameMax: alone > projectRoom ? Math.max(1, projectRoom - 2 - arrows) : Number.POSITIVE_INFINITY,
   };
 }

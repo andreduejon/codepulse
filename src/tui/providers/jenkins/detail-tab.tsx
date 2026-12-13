@@ -114,6 +114,10 @@ export function JenkinsDetailTab(props: Readonly<JenkinsDetailTabProps>) {
       targetRunId={props.targetRunId}
       targetColor={props.targetColor}
       memory={props.memory}
+      // The Tests row opens its first failure, and nothing when every test passed.
+      jobAction={job =>
+        job.raw.kind === "log" ? "view log" : job.raw.report.failed.length > 0 ? "view failure" : null
+      }
       onOpenJobAction={(job, run) => {
         const row = job.raw;
         if (row.kind === "log") props.onOpenBuild?.(run.raw, row.pipeline, row.entry);

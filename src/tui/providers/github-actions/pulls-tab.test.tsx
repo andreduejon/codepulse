@@ -87,7 +87,7 @@ async function mountPulls(
   );
   const s = screenHelpers(setup);
   await setup.renderOnce();
-  return { ...setup, ...s, theme: theme.theme(), navRef, setCursor, setFocused, setPulls };
+  return { ...setup, ...s, theme: theme.theme(), navRef, cursor, setCursor, setFocused, setPulls };
 }
 
 test("the tab lists the commit's open pull requests, one short row each: number, title, age; a draft muted", async () => {
@@ -304,6 +304,24 @@ test("a pull request's mark says its state under the mouse, in the legend's word
       };
       expect(await hover("✓")).toContain("│ merged │");
       expect(await hover("◀")).toContain("│ draft │");
+    },
+  );
+});
+
+test("the Dashboard's pull request has the cursor each time its tab gets the keyboard, not only the first", async () => {
+  await withSetup(
+    await mountPulls({ pulls: [pull(), pull({ number: 125, title: "wip: dark mode" })], props: { target: "125" } }),
+    async t => {
+      await t.renderOnce();
+      // Reload commit, #124, #125: the count isn't a row to select.
+      expect(t.cursor()).toBe(2);
+      // Closed (Esc), and opened again: the dashboard puts the cursor at the top first, as it does.
+      t.setFocused(false);
+      t.setCursor(0);
+      await t.renderOnce();
+      t.setFocused(true);
+      await t.renderOnce();
+      expect(t.cursor()).toBe(2);
     },
   );
 });

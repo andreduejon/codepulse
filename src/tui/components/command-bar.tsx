@@ -14,7 +14,7 @@ import { providerColors } from "../providers/colors";
 import type { CommandBarMode } from "../types/ui-state";
 import { commandBarPlaceholder, commitCountText, filterBadgeLabel, realCommitCount } from "../utils/command-bar-utils";
 import { groupMembersForRepo, isSameRepo, repoDisplayName } from "../utils/group-repos";
-import { cellWidth } from "../utils/terminal-text";
+import { cellWidth, truncateCells } from "../utils/terminal-text";
 import { uiName } from "../utils/ui-name";
 import Badge from "./badge";
 import { commandBarLayout } from "./command-bar-layout";
@@ -418,7 +418,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                   <>
                     <Show when={idx() > 0}>{space()}</Show>
                     <Badge
-                      name={repoDisplayName(repo)}
+                      name={truncateCells(repoDisplayName(repo), layout().projectNameMax)}
                       dimmed={repo.path !== props.currentRepo}
                       color={t().accent}
                       noShrink
@@ -428,7 +428,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                       }}
                       onHover={hoverHint(() =>
                         isSameRepo(repo.path, props.currentRepo)
-                          ? null
+                          ? cellWidth(repoDisplayName(repo)) > layout().projectNameMax
+                            ? repoDisplayName(repo)
+                            : null
                           : `click to switch to ${uiName(repoDisplayName(repo))}`,
                       )}
                     />

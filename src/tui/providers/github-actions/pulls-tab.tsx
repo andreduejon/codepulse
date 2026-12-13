@@ -105,11 +105,16 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
   /** The Dashboard's pull request: its row in the Dashboard's colour. */
   const isTarget = (pr: GitHubPullRequest) => !!props.target && props.target === String(pr.number);
 
-  // The Dashboard's open pull request: the tab's focus starts on it, once per commit (kept in the memory).
+  // The Dashboard's open pull request: the tab's focus starts on it each time the tab gets the keyboard, once (kept in
+  // the memory), so the cursor moved from it stays where it was moved.
   const targetFocus = props.memory?.("targetFocus", () => ({ key: null as string | null })) ?? { key: null };
   createEffect(() => {
     const pr = pulls().find(isTarget);
-    if (!pr || !props.detailFocused()) return;
+    if (!props.detailFocused()) {
+      targetFocus.key = null;
+      return;
+    }
+    if (!pr) return;
     const key = `${props.sha}\u0000${pr.number}`;
     if (targetFocus.key === key) return;
     targetFocus.key = key;
