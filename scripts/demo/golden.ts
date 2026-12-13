@@ -94,13 +94,13 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   {
     name: "copy-prompts",
     covers:
-      "Menu → Prompts: the copy chosen, its prompt whole under its label, the list of every provider's copies, and " +
+      "Menu → Prompts: Enabled, Scope, the copy chosen, its prompt whole under its label, the list of every provider's copies, and " +
       "the prompt edited where it shows",
     args: [
       ...WIDE,
       "--play",
-      'wait:"86 commits" type::prompts enter wait:"for every repository" shot:tab enter ' +
-        'wait:"Jenkins · Copy build as JSON" shot:list esc esc down down enter type:" Answer in English." ' +
+      'wait:"86 commits" type::prompts enter wait:"Copy run as JSON" shot:tab down down enter ' +
+        'wait:"Jenkins · Copy build as JSON" shot:list esc esc down enter type:" Answer in English." ' +
         'wait:"Answer in English." shot:editing',
     ],
   },

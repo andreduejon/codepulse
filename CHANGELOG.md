@@ -13,7 +13,8 @@ All notable changes to this project will be documented in this file.
 - Menu → Prompts (`:prompts`): each copy as JSON (a CI run or build, Sonar's
   issues and analysis, Snyk's scan and dependencies) carries a prompt for the
   LLM it is pasted into, as the JSON's first field. Each comes with its own,
-  which you can change, turn off or reset there, once for every repository.
+  which you can change or reset there, and the prompts can be turned off. They
+  are one set for every repository, or a repository's own (Scope).
 
 ## [0.25.2] - 2026-12-13
 

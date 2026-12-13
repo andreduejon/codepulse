@@ -231,11 +231,13 @@ run, as nothing runs before its Save: a tool on PATH whose version command fails
 **Menu → Prompts** (`:prompts`) sets the prompt each copy as JSON carries for the LLM you paste it into: GitHub's
 *Copy run as JSON*, Jenkins' *Copy build as JSON*, Sonar's *Copy issues as JSON* and *Copy analysis as JSON*, and
 Snyk's *Copy scan as JSON* and *Copy dependencies as JSON*. The prompt goes into the copy as the JSON's first field,
-`"prompt"`, so the copy stays one JSON document. Each copy comes with a prompt of its own. *Copy* chooses which copy the
-rows below change, *Prompt in the copy* turns it off (the copy is then the JSON alone), `enter` on *Prompt* edits it
-where it shows (`enter` saves, `esc` cancels), and *Reset to default* brings back the one it came with. The prompts
-are one set for every repository, kept under `copyPrompts` at the top of the configuration file, which keeps only what
-you changed.
+`"prompt"`, so the copy stays one JSON document. Each copy comes with a prompt of its own. *Enabled* turns the prompts
+on or off (off, a copy is the JSON alone). *Scope* is `global`, one set of prompts for every repository, or
+`repository`, this repository's own, which starts as the global ones. *Copy* chooses which copy the rows below change,
+`enter` on *Prompt* edits it where it shows (`enter` saves, `esc` cancels, and an empty prompt leaves that copy without
+one), and *Reset to default* brings back the one it came with. The global prompts are kept under `copyPrompts` at the
+top of the configuration file, a repository's own under `copyPrompts` in its settings (with `"copyPromptScope":
+"repository"`), each keeping only what you changed.
 
 Other settings are saved per repository. Menu → Repository → Configuration shows the
 full config path. Click it or press Enter to copy. Windows AppData locations

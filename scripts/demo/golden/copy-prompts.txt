@@ -12,9 +12,9 @@
     │ │                                                              ──────────────────────────────────────────────────────────────
     █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
     │                                                                ──────────────────────────────────────────────────────────────
-    █                           917f7b3  perf(cart): cache price     Prompts                          for every repository
-    │                                                                Copy                     GitHub · Copy run as JSON ▾
-    █─╮                         1bb16fb  Merge pull request #23      Prompt in the copy                               [on]
+    █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
+    │                                                                Scope                                        [global]
+    █─╮                         1bb16fb  Merge pull request #23      Copy                     GitHub · Copy run as JSON ▾
     │ │                                                              Prompt
     │ █                         0166f71  feat(i18n): add French      This is a GitHub Actions run from codepulse, with its jobs,
     │ │                                                              the first error and the end of each failed step. Find the
@@ -35,7 +35,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight
     │ │ │ │ │
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                       enter choose · ←/→ switch tab · ↑/↓ navigate
+                                                                                       enter toggle · ←/→ switch tab · ↑/↓ navigate
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
@@ -59,17 +59,17 @@
     │ │                                                              ──────────────────────────────────────────────────────────────
     █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
     │                                                                ──────────────────────────────────────────────────────────────
-    █                           917f7b3  perf(cart): cache price     Prompts                          for every repository
-    │                                                                Copy                GitHub · Copy run as JSON               ▴
-    █─╮                         1bb16fb  Merge pull request #23      Prompt in the copy ┌─────────────────────────────────────────┐
-    │ │                                                              Prompt             │ GitHub · Copy run as JSON               │
-    │ █                         0166f71  feat(i18n): add French      This is a GitHub Ac│ Jenkins · Copy build as JSON            │
-    │ │                                                              the first error and│ Snyk · Copy scan as JSON                │
-    │ █─╮                       5245790  Merge branch 'main' int     cause of the failur│ Snyk · Copy dependencies as JSON        │
-    │ │ │                                                            the change, and pro│ Sonar · Copy issues as JSON             │
-    │ █ │                       484821c  feat(i18n): add German                         │ Sonar · Copy analysis as JSON           │
-    │ │ │                                                            Reset to default   └─────────────────────────────────────────┘
-    │ █ │                       3ad11a2  feat(i18n): extract the
+    █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
+    │                                                                Scope                                        [global]
+    █─╮                         1bb16fb  Merge pull request #23      Copy                GitHub · Copy run as JSON               ▴
+    │ │                                                              Prompt             ┌─────────────────────────────────────────┐
+    │ █                         0166f71  feat(i18n): add French      This is a GitHub Ac│ GitHub · Copy run as JSON               │
+    │ │                                                              the first error and│ Jenkins · Copy build as JSON            │
+    │ █─╮                       5245790  Merge branch 'main' int     cause of the failur│ Snyk · Copy scan as JSON                │
+    │ │ │                                                            the change, and pro│ Snyk · Copy dependencies as JSON        │
+    │ █ │                       484821c  feat(i18n): add German                         │ Sonar · Copy issues as JSON             │
+    │ │ │                                                            Reset to default   │ Sonar · Copy analysis as JSON           │
+    │ █ │                       3ad11a2  feat(i18n): extract the                        └─────────────────────────────────────────┘
     │ │ │
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
     │ │ │ │
@@ -106,9 +106,9 @@
     │ │                                                              ──────────────────────────────────────────────────────────────
     █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
     │                                                                ──────────────────────────────────────────────────────────────
-    █                           917f7b3  perf(cart): cache price     Prompts                          for every repository
-    │                                                                Copy                     GitHub · Copy run as JSON ▾
-    █─╮                         1bb16fb  Merge pull request #23      Prompt in the copy                               [on]
+    █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
+    │                                                                Scope                                        [global]
+    █─╮                         1bb16fb  Merge pull request #23      Copy                     GitHub · Copy run as JSON ▾
     │ │                                                              Prompt
     │ █                         0166f71  feat(i18n): add French      This is a GitHub Actions run from codepulse, with its jobs,
     │ │                                                              the first error and the end of each failed step. Find the

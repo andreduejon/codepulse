@@ -1171,24 +1171,32 @@ describe("writeConfig", () => {
 });
 
 describe("copy prompts", () => {
-  test("are kept at the top of the file, for every repository, beside the repositories' settings", () => {
+  test("are kept at the top of the file for every repository, and in a repository's settings for its own", () => {
     const repo = makeTempDir("prompts-repo");
     const path = makeRepoConfig("prompts", repo, { theme: "dracula" });
-    expect(loadCopyPrompts(path)).toEqual({});
-    expect(writeCopyPrompts({ "github.run": { enabled: false } }, path)).toBe(true);
+    expect(loadCopyPrompts(repo, path)).toEqual({ scope: "global", global: {}, repository: null });
+    expect(writeCopyPrompts(repo, { global: { enabled: false } }, path)).toBe(true);
+    expect(
+      writeCopyPrompts(repo, { scope: "repository", repository: { prompts: { "github.run": "Own." } } }, path),
+    ).toBe(true);
     // A repository's change keeps them, and they keep its settings.
     expect(writeConfig({ pageSize: 300 }, repo, path)).toBe(true);
-    expect(loadCopyPrompts(path)).toEqual({ "github.run": { enabled: false } });
+    expect(loadCopyPrompts(repo, path)).toEqual({
+      scope: "repository",
+      global: { enabled: false },
+      repository: { prompts: { "github.run": "Own." } },
+    });
     expect(loadConfig(repo, path).config).toMatchObject({ theme: "dracula", pageSize: 300 });
-    expect(writeCopyPrompts({}, path)).toBe(true);
+    expect(writeCopyPrompts(repo, { global: {} }, path)).toBe(true);
     expect(JSON.parse(readFileSync(path, "utf-8"))).not.toHaveProperty("copyPrompts");
   });
 
   test("never replace a file that can't be read", () => {
+    const repo = makeTempDir("prompts-broken-repo");
     const path = makeTempConfig("prompts-broken", "{ not json");
     const error = spyOn(console, "error").mockImplementation(() => {});
     try {
-      expect(writeCopyPrompts({ "github.run": { enabled: false } }, path)).toBe(false);
+      expect(writeCopyPrompts(repo, { global: { enabled: false } }, path)).toBe(false);
     } finally {
       error.mockRestore();
     }

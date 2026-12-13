@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { type CopyPrompts, copyPromptsIn } from "../../core/copy-prompts";
+import { type CopyPromptSettings, copyPromptSettingsIn } from "../../core/copy-prompts";
 import type { ProviderDefinition } from "../../core/provider-set";
 import {
   type CodepulseConfig,
@@ -122,11 +122,16 @@ export function loadConfig(
   };
 }
 
-/** The prompts the copies as JSON carry (the file's top-level `copyPrompts`): what is wrong in it goes to Debug. */
-export function loadCopyPrompts(configPath?: string): CopyPrompts {
+/**
+ * The prompts the copies as JSON carry, as a repository sees them: the file's top-level `copyPrompts`, and the
+ * repository's own scope and set. What is wrong in them goes to Debug.
+ */
+export function loadCopyPrompts(repoPath: string, configPath?: string): CopyPromptSettings {
   const warnings: string[] = [];
   const result = readRawConfig(configPath, warnings);
-  const prompts = result ? copyPromptsIn(result.parsed, result.globalPath, warnings) : {};
+  const prompts = result
+    ? copyPromptSettingsIn(result.parsed, resolve(repoPath), result.globalPath, warnings)
+    : { scope: "global" as const, global: {}, repository: null };
   reportConfigWarnings(warnings);
   return prompts;
 }

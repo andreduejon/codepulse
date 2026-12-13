@@ -319,20 +319,20 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     ];
   });
 
-  // ── Prompts tab items: one set for every repository ──────────────
-  const [copyPrompts, setCopyPrompts] = createSignal(savedSettings.copyPrompts());
+  // ── Prompts tab items: the open repository's, or the set for every repository ──
+  const [copyPrompts, setCopyPrompts] = createSignal(savedSettings.copyPrompts(state.repoPath()));
   const namedCopies = providers.definitions.flatMap(definition =>
     (definition.copies ?? []).map(copy => ({ copy, name: `${definition.displayName} · ${copy.label}` })),
   );
   const [chosenCopy, setChosenCopy] = createSignal(namedCopies[0]?.copy.id ?? "");
   const promptTabItems = promptItems({
     copies: namedCopies,
-    prompts: copyPrompts,
+    settings: copyPrompts,
     chosen: chosenCopy,
     choose: setChosenCopy,
-    save: next => {
-      setCopyPrompts(next);
-      setNotSaved(!savedSettings.writeCopyPrompts(next));
+    save: change => {
+      setCopyPrompts(prev => ({ ...prev, ...change }));
+      setNotSaved(!savedSettings.writeCopyPrompts(state.repoPath(), change));
     },
   });
 

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { type CopyPrompts, withCopyPrompts } from "../../core/copy-prompts";
+import { type CopyPromptChange, withCopyPromptSettings } from "../../core/copy-prompts";
 import type { ProviderDefinition } from "../../core/provider-set";
 import {
   type CodepulseConfig,
@@ -46,9 +46,12 @@ export function writeConfig(config: CodepulseConfig, repoPath: string, configPat
   return updateConfigFile(configPath, existing => withRepoSettings(existing, resolve(repoPath), config));
 }
 
-/** Sets the prompts the copies as JSON carry: the file's top-level `copyPrompts`, every repository's settings kept. */
-export function writeCopyPrompts(prompts: CopyPrompts, configPath?: string): boolean {
-  return updateConfigFile(configPath, existing => withCopyPrompts(existing, prompts));
+/**
+ * Changes the prompts the copies as JSON carry: the set for every repository (the file's top-level `copyPrompts`), a
+ * repository's scope or its own set. The rest of the file is kept.
+ */
+export function writeCopyPrompts(repoPath: string, change: CopyPromptChange, configPath?: string): boolean {
+  return updateConfigFile(configPath, existing => withCopyPromptSettings(existing, resolve(repoPath), change));
 }
 
 /**

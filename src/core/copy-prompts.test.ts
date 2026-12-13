@@ -1,16 +1,25 @@
 import { describe, expect, test } from "bun:test";
 import {
   type CopyCommand,
-  changedPrompts,
-  copyPromptsIn,
+  type CopyPromptSettings,
+  copyPromptSettingsIn,
   promptFor,
+  promptsInUse,
   withCopyPrompt,
-  withCopyPrompts,
+  withCopyPromptSettings,
+  withEnabled,
   withPrompt,
+  withPromptText,
 } from "./copy-prompts";
 
 const COPY: CopyCommand = { id: "test.run", label: "Copy run as JSON", prompt: "Find the cause." };
 const JSON_COPY = JSON.stringify({ run: 7, jobs: [] }, null, 2);
+const settings = (overrides: Partial<CopyPromptSettings> = {}): CopyPromptSettings => ({
+  scope: "global",
+  global: {},
+  repository: null,
+  ...overrides,
+});
 
 describe("the prompt in a copy", () => {
   test("goes first in the JSON, indented as the rest, and the copy stays one JSON document", () => {
@@ -27,48 +36,68 @@ describe("the prompt in a copy", () => {
 
   test("is the default until changed, none when turned off or emptied", () => {
     expect(promptFor({}, COPY)).toBe("Find the cause.");
-    expect(promptFor({ "test.run": { text: "  Mine.  " } }, COPY)).toBe("Mine.");
-    expect(promptFor({ "test.run": { enabled: false } }, COPY)).toBeNull();
-    expect(promptFor({ "test.run": { text: " " } }, COPY)).toBeNull();
-    expect(JSON.parse(withCopyPrompt(JSON_COPY, { "test.run": { enabled: false } }, COPY))).toEqual({
+    expect(promptFor({ prompts: { "test.run": "  Mine.  " } }, COPY)).toBe("Mine.");
+    expect(promptFor({ enabled: false }, COPY)).toBeNull();
+    expect(promptFor({ prompts: { "test.run": " " } }, COPY)).toBeNull();
+    expect(JSON.parse(withCopyPrompt(JSON_COPY, settings({ global: { enabled: false } }), COPY))).toEqual({
       run: 7,
       jobs: [],
     });
   });
+
+  test("comes from the repository's own set in its scope, the global one's until it has one", () => {
+    const global = { prompts: { "test.run": "Global." } };
+    const own = { prompts: { "test.run": "Own." } };
+    expect(promptsInUse(settings({ global, repository: own }))).toBe(global);
+    expect(promptsInUse(settings({ scope: "repository", global, repository: own }))).toBe(own);
+    expect(promptsInUse(settings({ scope: "repository", global }))).toBe(global);
+  });
 });
 
-describe("the prompts' settings", () => {
-  test("keep only what differs from the default, so a better default reaches the rest", () => {
-    const off = changedPrompts({}, COPY, { enabled: false });
-    expect(off).toEqual({ "test.run": { enabled: false } });
-    const mine = changedPrompts(off, COPY, { text: "Mine." });
-    expect(mine).toEqual({ "test.run": { enabled: false, text: "Mine." } });
-    expect(changedPrompts(mine, COPY, { enabled: true, text: "Find the cause." })).toEqual({});
-    expect(changedPrompts({ other: { enabled: false } }, COPY, { text: "Find the cause." })).toEqual({
-      other: { enabled: false },
-    });
+describe("a set of prompts", () => {
+  test("keeps only what differs from the default, so a better default reaches the rest", () => {
+    const off = withEnabled({}, false);
+    expect(off).toEqual({ enabled: false });
+    const mine = withPromptText(off, COPY, "Mine.");
+    expect(mine).toEqual({ enabled: false, prompts: { "test.run": "Mine." } });
+    expect(withEnabled(withPromptText(mine, COPY, "Find the cause."), true)).toEqual({});
   });
+});
 
-  test("are read from the file's top level, what is wrong in them named", () => {
+describe("the prompts in the settings file", () => {
+  test("are read from the top for every repository, and from the repository's settings for its own", () => {
     const warnings: string[] = [];
-    const prompts = copyPromptsIn(
-      { copyPrompts: { "test.run": { enabled: false, text: 3 }, broken: "yes" }, repos: {} },
+    const read = copyPromptSettingsIn(
+      {
+        copyPrompts: { enabled: false, prompts: { "test.run": "Global.", broken: 3 } },
+        repos: { "/a": { copyPromptScope: "repository", copyPrompts: { prompts: { "test.run": "Own." } } } },
+      },
+      "/a",
       "config.json",
       warnings,
     );
-    expect(prompts).toEqual({ "test.run": { enabled: false } });
-    expect(warnings).toEqual([
-      "config.json: copyPrompts.test.run.text is not text",
-      "config.json: copyPrompts.broken is not an object, ignoring",
-    ]);
-    expect(copyPromptsIn({ copyPrompts: [] }, "config.json", warnings)).toEqual({});
-    expect(copyPromptsIn({}, "config.json", [])).toEqual({});
+    expect(read).toEqual({
+      scope: "repository",
+      global: { enabled: false, prompts: { "test.run": "Global." } },
+      repository: { prompts: { "test.run": "Own." } },
+    });
+    expect(warnings).toEqual(["config.json: copyPrompts.prompts.broken is not text"]);
+    expect(
+      copyPromptSettingsIn({ repos: { "/a": { copyPromptScope: "mine" } } }, "/a", "config.json", warnings),
+    ).toEqual(settings());
+    expect(warnings.at(-1)).toBe("config.json [repos]: copyPromptScope is not global or repository, ignoring");
   });
 
-  test("are written at the top, the repositories' settings kept, and leave the file when empty", () => {
+  test("are written where they are read, the rest kept, the global set leaving the file when it changes nothing", () => {
     const document = { repos: { "/a": { theme: "x" } } };
-    const written = withCopyPrompts(document, { "test.run": { text: "Mine." } });
-    expect(written).toEqual({ copyPrompts: { "test.run": { text: "Mine." } }, repos: { "/a": { theme: "x" } } });
-    expect(withCopyPrompts(written, {})).toEqual(document);
+    const global = withCopyPromptSettings(document, "/a", { global: { prompts: { "test.run": "Mine." } } });
+    expect(global).toEqual({ copyPrompts: { prompts: { "test.run": "Mine." } }, repos: { "/a": { theme: "x" } } });
+    expect(withCopyPromptSettings(global, "/a", { global: {} })).toEqual(document);
+    const own = withCopyPromptSettings(document, "/a", { scope: "repository", repository: {} });
+    expect(own).toEqual({ repos: { "/a": { theme: "x", copyPromptScope: "repository", copyPrompts: {} } } });
+    // Back to the global set: the repository's own is kept for when it goes back.
+    expect(withCopyPromptSettings(own, "/a", { scope: "global" })).toEqual({
+      repos: { "/a": { theme: "x", copyPrompts: {} } },
+    });
   });
 });
