@@ -31,7 +31,10 @@ const { terminalPorts } = await import("../src/ports");
 const { builtInProviders, modulesOf } = await import("../src/providers");
 const { setDefaultPorts } = await import("../src/tui/context/ports");
 const { setDefaultProviderModules } = await import("../src/tui/context/provider-modules");
-setDefaultPorts(terminalPorts());
+const { testClipboard } = await import("../src/testing/clipboard");
+const ports = terminalPorts();
+// A copy stays in the test (src/testing/clipboard.ts): not the clipboard of whoever runs them, nor the terminal's.
+setDefaultPorts({ ...ports, system: { ...ports.system, copyToClipboard: text => testClipboard.copy(text) } });
 setDefaultProviderModules(modulesOf(builtInProviders));
 afterAll(async () => {
   // Windows can't remove a file that is open: close the provider cache's database in that home first. Imported here,
