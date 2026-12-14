@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mountApp } from "../../testing/app-harness";
 import { makeCommit } from "../../testing/fixtures";
 import { withSetup } from "../../testing/ui-harness";
-import { eventually, pause, waitFor, waitForFrame } from "../../testing/wait";
+import { eventually, pause, settle, waitFor, waitForFrame } from "../../testing/wait";
 import { DOUBLE_CLICK_MS } from "../utils/double-click";
 
 const hash = (c: string) => c.repeat(40);
@@ -30,6 +30,8 @@ test("a click on a node selects its commit and turns ancestry on there, a second
     expect([...(a.state.ancestrySet() ?? [])].sort()).toEqual([hash("a"), hash("b"), hash("m")]);
     // Past a double click's time: the second click is one of its own.
     await pause(DOUBLE_CLICK_MS + 200);
+    // A pause can end mid-draw: the screen is read once no draw is under way.
+    await settle();
     await a.click(nodeOf(a, "Main work"));
     await eventually(() => expect(a.state.ancestrySet()).toBeNull());
     expect(a.state.ancestryAnchor()).toBeNull();
