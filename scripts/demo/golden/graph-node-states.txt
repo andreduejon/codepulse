@@ -1,0 +1,47 @@
+=== shot 1: tooltip (200x45) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+  Graph                         Commit   Description                                                        Author         Date                    Files (1)           Stashes (1)           Info
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────    ────────────────────────────────────────────────────────
+    █                           bf08113   dev   origin/dev  feat(api): export request metrics               Demo Dev       5m ago             total lines changed                               +35 -2
+    ┌───────────────────────────────┐                                                                                                         └─ README.md                                    M +35 -2
+    │ GitHub    failed              │dd  feat(api): add a health endpoint                                   Demo Dev       50m ago
+    │                               │
+    │ Jenkins    ●1  running        │b9   v0.42.0   main   +2   +1  docs: rewrite the README for the new …  Noah Park      1h ago
+    │                               │
+    │ OpenShift  ✓1                 │55   feature/paym…   origin/featu…  wip(payments): retry policy types  Mei Chen       6h ago
+    │                               │
+    │ Snyk      unavailable         │8a  feat(payments): retry failed payments with exponential backoff, …  Demo Dev       7h ago
+    │                               │
+    │ Sonar     queued              │b3  perf(cart): cache price lookups                                    Noah Park      20h ago
+    │                               │
+    │ click to enable ancestry mode │fb  Merge pull request #23 from demo/feature/i18n                      Sam O'Brien    2d ago
+    └───────────────────────────────┘
+    │ █                         0166f71  feat(i18n): add French                                             Sam O'Brien    2d ago
+    │ │
+    │ █─╮                       5245790  Merge branch 'main' into feature/i18n                              Sam O'Brien    2d ago
+    │ │ │
+    │ █ │                       484821c  feat(i18n): add German                                             Sam O'Brien    3d ago
+    │ │ │
+    │ █ │                       3ad11a2  feat(i18n): extract the checkout strings                           Sam O'Brien    3d ago
+    │ │ │
+    █─┼─┼─╮                     fe7db4d  Merge pull request #9 from demo/feature/search                     Mei Chen       2d ago
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore accents                                        Mei Chen       2d ago
+    │ │ │ │
+    │ │ │ █                     cce93f9  feat(search): search as you type                                   Mei Chen       4d ago
+    │ │ │ │
+
+  │
+  │     CLI not found on PATH · Snyk                                                                                                ✕
+  │     Install Snyk CLI to scan.
+  │
+
+  │
+  │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
+  │
+  │   customer-notification-service   shop   shop-web                                                                 main   86 commits
+  │
+
+                                                            tab GitHub · enter/→ show details · shift ←/→ switch repository · ↑/↓ navigate
+
+

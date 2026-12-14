@@ -211,8 +211,15 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     onMouseDown: (event: MouseEvent) => {
       if (event.button !== MouseButton.LEFT) return;
       event.stopPropagation();
-      // Let the native input position its caret without restarting the draft.
-      if (editingIdx() === idx()) return;
+      // Let the native input position its caret without restarting the draft. A list open on its row closes, as
+      // the click that opened it would close a menu.
+      if (editingIdx() === idx()) {
+        if (item.kind === "select") {
+          event.preventDefault();
+          cancelEdit();
+        }
+        return;
+      }
       event.preventDefault();
       batch(() => {
         // Saving a provider draft can rebuild/insert rows before the clicked target.

@@ -92,6 +92,20 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "graph-node-states",
+    covers:
+      "the node tooltip with GitHub failing (401) and Snyk's command-line tool missing: `failed` and `unavailable`",
+    args: [
+      ...WIDE,
+      "--github",
+      "error:401",
+      "--snyk",
+      "error:no-cli",
+      "--play",
+      'wait:"86 commits" sleep:1500 hover:█ wait:"unavailable" shot:tooltip',
+    ],
+  },
+  {
     name: "copy-prompts",
     covers:
       "Menu → Prompts: Enabled, Scope, the copy chosen, its prompt whole under its label, the list of every provider's copies, and " +

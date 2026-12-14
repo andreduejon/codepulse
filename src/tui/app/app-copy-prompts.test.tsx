@@ -248,9 +248,12 @@ test("a prompt takes at most 1000 characters, and the Menu follows its cursor do
     await press(a, "down", 4);
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "enter save");
+    await waitForFrame(a.setup, "995/1000");
+    const below = String(a.cellOf("995/1000")?.fg);
     await a.setup.mockInput.typeText("abcdefghij");
-    // What went past 1000 characters is left out.
+    // What went past 1000 characters is left out. Full, the count says so in another colour.
     await waitForFrame(a.setup, "1000/1000");
+    expect(String(a.cellOf("1000/1000")?.fg)).not.toBe(below);
     a.setup.mockInput.pressEnter();
     await eventually(() =>
       expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": `${"x".repeat(995)}abcde` } } }),
@@ -532,5 +535,21 @@ test("at 80×24 Copy's list opens on the chosen copy, and the Menu's footer stay
     const copy = a.lineIndex("Copy");
     expect(a.rows().findIndex((row, at) => at > copy && row.includes("Sonar · analysis"))).toBeGreaterThan(copy);
     expect(a.frame()).toContain("↑/↓ navigate · enter choose · esc cancel");
+  });
+});
+
+test("a click on Copy's row while its list is open closes the list and keeps the copy", async () => {
+  using _file = promptsFile();
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 2);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "Jenkins · build");
+    await a.click("Copy");
+    await eventually(() => expect(a.frame()).not.toContain("Jenkins · build"));
+    expect(a.frame()).toMatch(/Copy +GitHub · run +$/m);
+    // Closed, Enter opens it again: the click left nothing half done.
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "Jenkins · build");
   });
 });

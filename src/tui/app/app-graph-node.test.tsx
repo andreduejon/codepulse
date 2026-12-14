@@ -119,6 +119,22 @@ test("in search mode a click on a node only selects its row, says nothing, and t
   });
 });
 
+test("in path mode a click on a node only selects its row, and the path stays", async () => {
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Main work");
+    const main = a.state.graphRows().find(row => row.commit.subject === "Main work")?.commit.hash ?? "";
+    a.actions.setPathFilter("src");
+    a.actions.setPathMatchSet(new Set([main]));
+    await waitFor(() => a.state.highlightMode() === "path");
+    await a.move(nodeOf(a, "Main work"));
+    await a.click(nodeOf(a, "Main work"));
+    await eventually(() => expect(a.state.cursorIndex()).toBe(2));
+    expect(a.state.ancestrySet()).toBeNull();
+    expect(a.state.pathFilter()).toBe("src");
+    expect(a.state.highlightMode()).toBe("path");
+  });
+});
+
 // Branches side by side, more than the graph shows at 80 columns: the last ones' nodes are out of sight to the right.
 const wide = [
   ...Array.from({ length: 14 }, (_, i) =>
