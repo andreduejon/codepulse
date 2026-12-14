@@ -12,7 +12,8 @@ export function copyToClipboard(text: string): Promise<boolean> | false {
     // Wayland session: prefer wl-copy over xclip (xclip doesn't work on Wayland)
     else if (process.env.WAYLAND_DISPLAY) cmd = ["wl-copy"];
     else cmd = ["xclip", "-selection", "clipboard"];
-    const proc = Bun.spawn(cmd, { stdin: new Response(text).body, stdout: "ignore", stderr: "ignore" });
+    const stdin = process.platform === "win32" ? clipInput(text) : text;
+    const proc = Bun.spawn(cmd, { stdin: new Response(stdin).body, stdout: "ignore", stderr: "ignore" });
     const killTimer = setTimeout(() => {
       try {
         proc.kill();
@@ -25,4 +26,12 @@ export function copyToClipboard(text: string): Promise<boolean> | false {
   } catch {
     return false;
   }
+}
+
+/**
+ * What `clip.exe` reads: UTF-16LE after a byte order mark, which it takes as Unicode whatever the console's code page.
+ * Plain UTF-8 it reads in that code page, so `…`, `✓` and umlauts arrived garbled.
+ */
+export function clipInput(text: string): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(Buffer.from(`\uFEFF${text}`, "utf16le"));
 }
