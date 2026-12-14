@@ -86,7 +86,8 @@ test("a typed path left with Esc (back to the list) does not open when its looku
     await s.key("ARROW_DOWN");
     await s.setup.mockInput.typeText("/repo/gamma");
     await s.key("RETURN");
-    expect(s.lookups.map(lookup => lookup.path)).toEqual(["/repo/gamma"]);
+    // The typed path, made absolute (a drive letter on Windows).
+    expect(s.lookups.map(lookup => lookup.path.replaceAll("\\", "/").endsWith("/repo/gamma"))).toEqual([true]);
     await s.key("ESCAPE");
     expect(s.lookups[0]?.signal?.aborted).toBe(true);
     s.lookups[0]?.answer("/repo/gamma");
