@@ -9,6 +9,7 @@ import type {
   DetailTab,
 } from "../../core/app-state";
 import { clampCursor, highlightModeOf, sameSet, searchMatches } from "../../core/app-state";
+import { type CopyPromptSettings, DEFAULT_COPY_PROMPTS } from "../../core/copy-prompts";
 import type { Branch, Commit, CommitDetail, GraphRow, TagInfo, UncommittedDetail } from "../../core/git/types";
 import type { GraphBadge, ProviderView } from "../../core/provider-model";
 import type { ProviderSet } from "../../core/provider-set";
@@ -72,6 +73,10 @@ export interface AppState extends Omit<CoreAppState, "detailFor"> {
   detailCursorShortcut: Accessor<CursorShortcut>;
   /** The tab the Menu opens on: the one it was left on, or the one a command (`:providers`) asked for. */
   menuTab: Accessor<MenuTab>;
+  /** The prompts the copies as JSON carry, as the open repository sees them (Menu → Prompts changes them). */
+  copyPrompts: Accessor<CopyPromptSettings>;
+  /** The copy Menu → Prompts shows (its id), as it was left: null, the first. */
+  promptCopy: Accessor<string | null>;
   /**
    * The merge the graph previews (a pull request's: its badge in the graph under the mouse, else the one its tab is on),
    * and where its line runs; null for none.
@@ -87,6 +92,8 @@ export interface AppActions extends Omit<CoreAppActions, "detailFor"> {
   detailFor: (owner: DetailOwner) => DetailSlotActions;
   setDetailCursorShortcut: (shortcut: CursorShortcut) => void;
   setMenuTab: (tab: MenuTab) => void;
+  setCopyPrompts: (settings: CopyPromptSettings) => void;
+  setPromptCopy: (id: string) => void;
   setMergePreview: (preview: MergePreview | null) => void;
   /** The merge of the pull request whose badge in the graph is under the mouse: it wins over the tab's while there. */
   setHoveredMergePreview: (preview: MergePreview | null) => void;
@@ -132,6 +139,8 @@ export function createAppState(
   const [searchQuery, setSearchQuery] = createSignal("");
   const [viewingBranch, setViewingBranch] = createSignal<string | null>(null);
   const [menuTab, setMenuTab] = createSignal<MenuTab>("repository");
+  const [copyPrompts, setCopyPrompts] = createSignal<CopyPromptSettings>(DEFAULT_COPY_PROMPTS);
+  const [promptCopy, setPromptCopy] = createSignal<string | null>(null);
   const [graphDetailTarget, setGraphDetailTarget] = createSignal<{ sha: string; entry: string } | null>(null);
   const samePreview = (a: MergePreview | null, b: MergePreview | null) =>
     a?.head === b?.head && a?.base === b?.base && a?.baseRef === b?.baseRef;
@@ -145,6 +154,9 @@ export function createAppState(
   const [pathMatchSet, setPathMatchSet] = createSignal<Set<string> | null>(null);
   // ── Ancestry highlighting ─────────────────────────────────────────────
   const [ancestrySet, setAncestrySet] = createSignal<Set<string> | null>(null);
+  const [anchorHash, setAncestryAnchor] = createSignal<string | null>(null);
+  /** Only while ancestry is on: a set turned off another way leaves no anchor behind. */
+  const ancestryAnchor = () => (ancestrySet() === null ? null : anchorHash());
 
   /**
    * The details' cursor, tab and focus, one set per view that has details: the graph's (Git and the provider views)
@@ -305,11 +317,14 @@ export function createAppState(
     workingTreeReads,
     viewingBranch,
     menuTab,
+    promptCopy,
+    copyPrompts,
     mergePreviewSpan,
     graphDetailTarget,
     pathFilter,
     pathMatchSet,
     ancestrySet,
+    ancestryAnchor,
     highlightSet,
     highlightMode,
     activeProviderView,
@@ -352,6 +367,7 @@ export function createAppState(
     setHasMore,
     setHistoryError,
     setAncestrySet,
+    setAncestryAnchor,
     setDetailLoading,
     setDetailCursorAction: value => changedDetail().actions.setDetailCursorAction(value),
     setDetailActiveTab: value => changedDetail().actions.setDetailActiveTab(value),
@@ -361,6 +377,8 @@ export function createAppState(
     noteWorkingTreeRead: () => setWorkingTreeReads(count => count + 1),
     setViewingBranch,
     setMenuTab,
+    setCopyPrompts,
+    setPromptCopy,
     setMergePreview,
     setHoveredMergePreview,
     setGraphDetailTarget,

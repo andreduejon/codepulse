@@ -20,5 +20,7 @@ export function fileSettings(providers: readonly ProviderDefinition[], configPat
     write: (settings, repoPath) => configWrite.writeConfig(settings, repoPath, ...at),
     backfill: repoPath => configWrite.backfillRepoConfig(repoPath, configPath, providers),
     remove: repoPath => configWrite.removeRepoConfig(repoPath, ...at),
+    copyPrompts: repoPath => config.loadCopyPrompts(repoPath, ...at),
+    writeCopyPrompts: (repoPath, change) => configWrite.writeCopyPrompts(repoPath, change, ...at),
   };
 }

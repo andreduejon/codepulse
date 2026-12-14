@@ -1,5 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import {
+  applyPromptChange,
+  type CopyPromptChange,
+  copyPromptSettingsIn,
+  withCopyPromptSettings,
+} from "../../core/copy-prompts";
 import type { ProviderDefinition } from "../../core/provider-set";
 import {
   type CodepulseConfig,
@@ -32,7 +38,7 @@ export function backfillRepoConfig(
 /**
  * Write config to the platform's per-user global config file.
  *
- * Always writes under `repos[repoPath]`. Global top-level fields are not used.
+ * Always writes under `repos[repoPath]`, the rest of the file (`copyPrompts`) kept.
  *
  * @param config - The config fields to write.
  * @param repoPath - The absolute repo path used as the key under `repos`.
@@ -42,11 +48,36 @@ export function backfillRepoConfig(
  * Creates parent directories as needed. Returns `true` on success, `false` on failure.
  */
 export function writeConfig(config: CodepulseConfig, repoPath: string, configPath?: string): boolean {
+  return updateConfigFile(configPath, existing => withRepoSettings(existing, resolve(repoPath), config));
+}
+
+/**
+ * Makes one change to the prompts the copies as JSON carry: a repository's scope, or the set of its scope (the file's
+ * top-level `copyPrompts`, or its own). The rest of the file is kept.
+ */
+export function writeCopyPrompts(repoPath: string, change: CopyPromptChange, configPath?: string): boolean {
+  const repoKey = resolve(repoPath);
+  // The change applies to the file as it is now: what another window or a hand edit changed since is kept.
+  return updateConfigFile(configPath, existing =>
+    withCopyPromptSettings(
+      existing,
+      repoKey,
+      applyPromptChange(copyPromptSettingsIn(existing, repoKey, "", []), change),
+    ),
+  );
+}
+
+/**
+ * Reads the file, changes it with `change`, and writes it back. Unparseable or non-object content throws: never
+ * replace a file we cannot understand. Creates parent directories as needed. False when it couldn't be written.
+ */
+function updateConfigFile(
+  configPath: string | undefined,
+  change: (existing: Record<string, unknown>) => Record<string, unknown>,
+): boolean {
   const globalPath = configPath ?? defaultConfigPath();
 
   try {
-    // Read existing file to preserve all existing data. Unparseable or non-object
-    // content throws: never replace a file we cannot understand.
     let existing: Record<string, unknown> = {};
     if (existsSync(globalPath)) {
       const parsed = JSON.parse(readFileSync(globalPath, "utf-8"));
@@ -56,7 +87,7 @@ export function writeConfig(config: CodepulseConfig, repoPath: string, configPat
       existing = parsed;
     }
 
-    const merged = withRepoSettings(existing, resolve(repoPath), config);
+    const merged = change(existing);
 
     // Create parent directories if needed: the user's own, as the cache's are (it names servers and token commands).
     const dir = dirname(globalPath);

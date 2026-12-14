@@ -23,8 +23,10 @@ import {
 } from "../settings/repository-preferences";
 import type { RepoSettings } from "../types/repo-settings";
 import { branchColors, branchItems, branchTrackWidths } from "./menu-branch-items";
+import { cursorAfterRowsChange } from "./menu-cursor";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
+import { copySubject, promptItems } from "./menu-prompt-items";
 import { explainedItems } from "./menu-provider-items";
 import { relativeAgeLabel, repositoryItems } from "./menu-repository-items";
 import { useMenuRequirements } from "./use-menu-requirements";
@@ -125,6 +127,7 @@ const FOOTER_VERBS: Partial<Record<SettingItem["kind"], string>> = {
   copyable: "copy",
   toggle: "toggle",
   cycle: "cycle",
+  select: "choose",
   dialog: "open",
   action: "confirm",
   branch: "view",
@@ -317,6 +320,24 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     ];
   });
 
+  // ── Prompts tab items: the open repository's, or the set for every repository ──
+  const namedCopies = providers.definitions.flatMap(definition =>
+    (definition.copies ?? []).map(copy => ({ copy, name: `${definition.displayName} · ${copySubject(copy)}` })),
+  );
+  // The copy chosen stays chosen as the Menu closes and opens again.
+  const chosenCopy = () => state.promptCopy() ?? namedCopies[0]?.copy.id ?? "";
+  const setChosenCopy = actions.setPromptCopy;
+  const promptTabItems = promptItems({
+    copies: namedCopies,
+    settings: state.copyPrompts,
+    chosen: chosenCopy,
+    choose: setChosenCopy,
+    save: change => {
+      const repoSettings = opts.providerSettings?.();
+      if (repoSettings) setNotSaved(!repoSettings.saveCopyPrompts(change));
+    },
+  });
+
   // ── What this machine has of what the providers need ──────────────
   const requirementItems = useMenuRequirements({
     shown: () => opts.activeTab() === "providers",
@@ -331,6 +352,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     const tab = opts.activeTab();
     if (tab === "repository") return repoItems();
     if (tab === "branch") return branchItemList();
+    if (tab === "prompts") return promptTabItems;
     return [...providerItems(), ...requirementItems()];
   });
 
@@ -338,6 +360,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     repository: createSignal(0),
     branch: createSignal(0),
     providers: createSignal(0),
+    prompts: createSignal(0),
   };
   const currentCursor = () => cursors[opts.activeTab()][0]();
   const rowKey = (item: SettingItem) =>
@@ -369,25 +392,19 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
   const selectedItemIndex = createMemo(() => selectableIndices()[currentCursor()]);
 
-  // Rows coming or going above the cursor (a provider turned on adds its settings) leave it on its row: each time the
-  // cursor is set it notes its tab's row (kind, label, and which of the rows alike it is: every provider has an
-  // `Enabled`), and once the rows change, or the tab shows again, it finds that row again. Its row gone (npm's, once
-  // pnpm is found, maybe while another tab showed), the cursor stays where it was, on the last row at most, and goes
-  // back to the row if it comes back.
+  // Rows coming, going or turning on or off above the cursor (a provider turned on adds its settings, Reset to default
+  // comes on once the prompt is changed) leave it on its row: each time the cursor is set it notes its tab's row (kind,
+  // label, and which of the rows alike it is: every provider has an `Enabled`), and once the rows change, or the tab
+  // shows again, it finds that row again (menu-cursor.ts says where it goes when the row is off or gone).
   createEffect(
-    on(activeItems, items => {
+    on([activeItems, () => selectableIndices().join(",")], ([items]) => {
       const row = cursorRows[opts.activeTab()];
       const target = row
         ? items.map((item, i) => (rowKey(item) === row.key ? i : -1)).filter(i => i >= 0)[row.occurrence]
         : undefined;
-      const selectable = selectableIndices();
-      if (target !== undefined) {
-        const cursor = selectable.indexOf(target);
-        if (cursor >= 0 && cursor !== currentCursor()) setCurrentCursor(cursor);
-        return;
-      }
-      const clamped = Math.max(0, Math.min(currentCursor(), selectable.length - 1));
-      if (clamped !== currentCursor()) setCurrentCursor(clamped, false);
+      const next = cursorAfterRowsChange({ selectable: selectableIndices(), target, current: currentCursor() });
+      if (next.cursor !== currentCursor()) setCurrentCursor(next.cursor, next.note);
+      else if (next.note) noteCursorRow();
     }),
   );
 

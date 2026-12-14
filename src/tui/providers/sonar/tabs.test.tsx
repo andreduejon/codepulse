@@ -5,6 +5,7 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { useKeyboard } from "@opentui/solid";
 import { createSignal, type JSX } from "solid-js";
+import { SONAR_ANALYSIS_COPY, SONAR_ISSUES_COPY } from "../../../core/sonar/copies";
 import type { SonarService } from "../../../core/sonar/service";
 import type { SonarAnalysis, SonarCommitData, SonarIssue, SonarIssues } from "../../../core/sonar/types";
 import { testRender } from "../../../testing/render";
@@ -189,6 +190,45 @@ test("Reload commit is busy until the branches and the newest analysis's issues 
     await eventually(() => expect(s.frame()).not.toContain("fetching analyses…"));
   } finally {
     await s.dispose();
+  }
+});
+
+test("Copy issues as JSON and Copy analysis as JSON carry their prompt as the JSON's first field", async () => {
+  const data = { sha: SHA, analyses: [analysis("an-1")], queued: [] };
+  const issues = await issuesTab(
+    () => data,
+    async () => issuesOf(issue("i1", "high")),
+  );
+  try {
+    await eventually(() => expect(issues.frame()).toContain("i1 message"));
+    // Reload, then Copy.
+    issues.actions.setDetailCursorIndex(1);
+    await issues.key("RETURN");
+    const copied = JSON.parse(issues.copies.mock.calls.at(-1)?.[0] ?? "{}");
+    expect(Object.keys(copied)[0]).toBe("prompt");
+    expect(copied.prompt).toBe(SONAR_ISSUES_COPY.prompt);
+  } finally {
+    await issues.dispose();
+  }
+  const gate = await render(props => (
+    <SonarQualityGateTab
+      sha={props.sha}
+      getCommitData={() => data}
+      fetchCommitData={async () => {}}
+      loading={props.loading}
+      navRef={props.navRef}
+      {...props.cursor}
+    />
+  ));
+  try {
+    await eventually(() => expect(gate.frame()).toContain("Copy analysis as JSON"));
+    gate.actions.setDetailCursorIndex(1);
+    await gate.key("RETURN");
+    const copied = JSON.parse(gate.copies.mock.calls.at(-1)?.[0] ?? "{}");
+    expect(Object.keys(copied)[0]).toBe("prompt");
+    expect(copied.prompt).toBe(SONAR_ANALYSIS_COPY.prompt);
+  } finally {
+    await gate.dispose();
   }
 });
 

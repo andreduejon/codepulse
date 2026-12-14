@@ -9,6 +9,7 @@ import { useT } from "../../hooks/use-t";
 import { hoverFill } from "../../utils/hover-fill";
 import { statusColor } from "../../utils/status-color";
 import { truncateCells } from "../../utils/terminal-text";
+import type { OverviewPart } from "../module";
 import { type ChipKind, type ChipWords, chipsWidth, countEntries, countText } from "../status-counts";
 
 /** One coloured count block in a provider graph column, rendered as ` text `. */
@@ -40,6 +41,10 @@ export function statusCountChips(theme: Theme, counts: GraphStatusCounts | undef
     weight: KIND_WEIGHT[kind],
   }));
 }
+
+/** Chips as badges in a node's tooltip (the providers' `overview`): as the column draws them, in their colours. */
+export const chipParts = (chips: readonly StatusChip[]): OverviewPart[] =>
+  chips.map(chip => ({ name: chip.text, color: chip.bg, fg: chip.fg }));
 
 /** A tab to open, as a hint takes it. */
 const tabOf = (opens: (() => string | undefined) | undefined) => {

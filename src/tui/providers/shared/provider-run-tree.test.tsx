@@ -3,6 +3,7 @@ import type { KeyEvent } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
 import type { ProviderTreeJob, ProviderTreeNote, ProviderTreeRun } from "../../../core/ci/run-tree";
+import { GITHUB_RUN_COPY } from "../../../core/github/copies";
 import { makeNavRef } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
 import { rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
@@ -678,7 +679,7 @@ test("an open run ends in its copy row: it reads what it needs, then copies the 
       }),
   );
   try {
-    await withSetup(await renderTree({ copyRun: { label: "Copy run as JSON", json } }), async t => {
+    await withSetup(await renderTree({ copyRun: { copy: GITHUB_RUN_COPY, json } }), async t => {
       const jobs = [attemptJob("j1", "test-first", 1, "failure"), attemptJob("j2", "test-again", 2, "success")];
       t.setJobs(jobs);
       t.setRuns([run("completed", "success", "2026-01-01T00:05:00Z")]);
@@ -700,8 +701,14 @@ test("an open run ends in its copy row: it reads what it needs, then copies the 
       // A second Enter while it reads starts nothing.
       t.navRef.activateCurrentItem();
       expect(json).toHaveBeenCalledTimes(1);
-      finish('{"run":7}');
-      await eventually(() => expect(copy).toHaveBeenCalledWith('{"run":7}', "copy:run-1"));
+      // The copy carries its prompt (Menu → Prompts) as the JSON's first field: the default, as nothing changed it.
+      finish(JSON.stringify({ run: 7 }, null, 2));
+      await eventually(() =>
+        expect(copy).toHaveBeenCalledWith(
+          `{\n  "prompt": ${JSON.stringify(GITHUB_RUN_COPY.prompt)},\n  "run": 7\n}`,
+          "copy:run-1",
+        ),
+      );
       await t.settle();
       expect(t.line("Copy run as JSON")).toContain("✓ copied");
       expect(t.line("Copy run as JSON")).not.toContain("fetching…");
@@ -724,7 +731,7 @@ test("a copy that fails says so beside its row, one that is stopped says nothing
     return "{}";
   });
   try {
-    await withSetup(await renderTree({ copyRun: { label: "Copy run as JSON", json } }), async t => {
+    await withSetup(await renderTree({ copyRun: { copy: GITHUB_RUN_COPY, json } }), async t => {
       t.setJobs([job("completed", "failure", "completed")]);
       t.setRuns([run("completed", "failure", "2026-01-01T00:05:00Z")]);
       t.setCursor(1);

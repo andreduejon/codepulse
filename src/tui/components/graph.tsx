@@ -28,6 +28,8 @@ export default function GraphView(
      * opens something, on it (`opens`: its tab and entry).
      */
     onOpenRow?: (index: number, opens?: RefOpens) => void;
+    /** A click on a commit's node: it selects the row and turns ancestry mode on there, or off. */
+    onClickNode?: (index: number) => void;
   }>,
 ) {
   const { state } = useAppState();
@@ -178,9 +180,17 @@ export default function GraphView(
                   terminalWidth={() => dimensions().width}
                   noColumns={() => !hasGraphColumns(dimensions().width)}
                   mouseEnabled={props.mouseEnabled}
-                  onMouseDown={(event, opens) => {
+                  onMouseDown={(event, opens, onNode) => {
                     if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
                     event.preventDefault();
+                    if (onNode && props.onClickNode) {
+                      // The second click of a double-click opens the commit, as on the row: ancestry stays as the
+                      // first click set it.
+                      if (isDoubleClick(row.commit.hash)) openRow(index(), undefined);
+                      else props.onClickNode(index());
+                      dropRepeatSelection(renderer);
+                      return;
+                    }
                     props.onSelectRow?.(index());
                     if (opens || isDoubleClick(row.commit.hash)) openRow(index(), opens);
                     dropRepeatSelection(renderer);

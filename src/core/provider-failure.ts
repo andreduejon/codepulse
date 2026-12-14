@@ -1,11 +1,12 @@
 /**
  * What kind of failure a provider's error is, beside its message: a service acts on the kind, never on the wording, so
  * any adapter can say it. `auth`: the credentials were refused (automatic requests stop until a Reload). `partial`: a
- * rescan kept the complete snapshot it had (a warning, not an error).
+ * rescan kept the complete snapshot it had (a warning, not an error). `tool`: the program the provider runs is missing
+ * (Snyk's command-line tool), so no commit can be scanned until it is installed.
  */
-export type ProviderFailure = "auth" | "partial";
+export type ProviderFailure = "auth" | "partial" | "tool";
 
-const KINDS: ReadonlySet<string> = new Set<ProviderFailure>(["auth", "partial"]);
+const KINDS: ReadonlySet<string> = new Set<ProviderFailure>(["auth", "partial", "tool"]);
 
 /** Thrown by an adapter with the kind of failure beside its message. */
 export class ProviderError extends Error {

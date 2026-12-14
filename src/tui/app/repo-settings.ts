@@ -5,6 +5,7 @@
  */
 
 import { type Accessor, createEffect, createSignal, untrack } from "solid-js";
+import { applyPromptChange } from "../../core/copy-prompts";
 import { dashboardSettings } from "../../core/dashboard-settings";
 import type { ProviderView } from "../../core/provider-model";
 import type { ProviderSet } from "../../core/provider-set";
@@ -75,6 +76,7 @@ export function useRepoSettings(opts: {
   const [tooltips, setTooltips] = createSignal(startConfig.tooltips ?? true);
   const [tooltipDelay, setTooltipDelay] = createSignal(startConfig.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS);
   const [display, setDisplay] = createSignal(opts.port.display(initialPath));
+  actions.setCopyPrompts(opts.port.copyPrompts(initialPath));
   actions.setActiveProviderView(startViewFor(startConfig, providers.definitions));
 
   // Menu → Providers → Dashboard → Enabled, per repository: off, it has no tab, and leaving it shows Git.
@@ -95,6 +97,7 @@ export function useRepoSettings(opts: {
     setTooltips(config.tooltips ?? true);
     setTooltipDelay(config.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS);
     setDisplay(opts.port.display(path));
+    actions.setCopyPrompts(opts.port.copyPrompts(path));
     // The theme is per repository; without this a switch keeps the previous repo's theme, and the next settings
     // change saves it into this one. An unknown theme falls back to the default, as at startup.
     const theme = config.theme ?? defaultConfig().theme;
@@ -135,6 +138,11 @@ export function useRepoSettings(opts: {
     setTooltipDelay,
     display,
     setDisplay,
+    saveCopyPrompts: change => {
+      // At once for the session, the copies included, whether or not the file takes it.
+      actions.setCopyPrompts(applyPromptChange(untrack(state.copyPrompts), change));
+      return opts.port.writeCopyPrompts(untrack(opts.repoPath), change);
+    },
     read,
     reload,
     port: opts.port,

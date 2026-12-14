@@ -2,13 +2,13 @@
  * Test: verifies the sliding graph viewport functions.
  *
  * Covers: computeSingleViewportOffset, sliceGraphToViewport,
- * getMaxGraphColumns, edgeMarks.
+ * getMaxGraphColumns, edgeMarks, isOnNode.
  */
 import { describe, expect, test } from "bun:test";
 import { buildGraph, computeSingleViewportOffset, getMaxGraphColumns } from "../src/core/git/graph";
 import type { GraphChar, RenderOptions } from "../src/tui/graph/render";
 import { renderConnectorRow, renderGraphRow } from "../src/tui/graph/render";
-import { edgeMarks, sliceGraphToViewport } from "../src/tui/graph/viewport";
+import { edgeMarks, isOnNode, sliceGraphToViewport, withNodeColor } from "../src/tui/graph/viewport";
 import { makeCommit, printGraph } from "./test-helpers";
 
 describe("Viewport", () => {
@@ -252,5 +252,46 @@ describe("Viewport", () => {
 
     offset = computeSingleViewportOffset(5, 10, maxColumns, maxColumns);
     expect(offset).toBe(0);
+  });
+});
+
+describe("isOnNode", () => {
+  const whole = { active: false, offset: 0, limit: 12 };
+  test("both columns of the node's lane, nothing beside them", () => {
+    // Lane 2 is drawn at columns 4 and 5.
+    expect([3, 4, 5, 6].map(x => isOnNode(x, 2, whole))).toEqual([false, true, true, false]);
+  });
+
+  test("while the graph scrolls sideways, after the left edge's mark", () => {
+    const scrolled = { active: true, offset: 3, limit: 6 };
+    // Lane 4 is the second lane in sight: after the 2-column mark, at columns 4 and 5.
+    expect([3, 4, 5, 6].map(x => isOnNode(x, 4, scrolled))).toEqual([false, true, true, false]);
+  });
+
+  test("a node out of sight is its triangle at that edge", () => {
+    const scrolled = { active: true, offset: 3, limit: 6 };
+    expect([0, 1, 2].map(x => isOnNode(x, 1, scrolled))).toEqual([true, true, false]);
+    // The right edge's mark follows the six lanes in sight: columns 14 and 15.
+    expect([13, 14, 15].map(x => isOnNode(x, 10, scrolled))).toEqual([false, true, true]);
+  });
+});
+
+describe("withNodeColor", () => {
+  const lighter = (color: string) => `${color}+`;
+  test("only the node's character takes the colour, split out of a run it shares", () => {
+    const row: GraphChar[] = [
+      { char: "│ ", color: "red" },
+      { char: "█─╮", color: "blue" },
+    ];
+    expect(withNodeColor(row, 1, lighter)).toEqual([
+      { char: "│ ", color: "red" },
+      { char: "█", color: "blue+" },
+      { char: "─╮", color: "blue" },
+    ]);
+  });
+
+  test("a blank where the node's column is stays as it is", () => {
+    const row: GraphChar[] = [{ char: "  │", color: "red" }];
+    expect(withNodeColor(row, 0, lighter)).toEqual(row);
   });
 });

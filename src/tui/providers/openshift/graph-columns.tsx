@@ -7,8 +7,8 @@ import type { Theme } from "../../context/theme";
 import { useT } from "../../hooks/use-t";
 import { statusColor } from "../../utils/status-color";
 import { cachedWidths, FIRST_COLUMN_PADDING } from "../graph-column-widths";
-import type { ProviderGraphColumns } from "../module";
-import { type StatusChip, StatusChips, statusCountChips, twoColumnHeaders } from "../shared/status-chips";
+import type { OverviewPart, ProviderGraphColumns } from "../module";
+import { chipParts, type StatusChip, StatusChips, statusCountChips, twoColumnHeaders } from "../shared/status-chips";
 import { chipsWidth, statusCountTexts } from "../status-counts";
 
 /** Status colors are semantic tokens, not provider accent (OpenShift brand is red). */
@@ -102,6 +102,18 @@ function OpenShiftChipsColumn(
   );
 }
 
+/**
+ * OpenShift's line in a node's tooltip, as its columns show the commit: its Resources' counts, then, after a muted
+ * `·` (two columns there), its Events'.
+ */
+export function openShiftOverview(badge: GraphBadge | undefined, theme: Theme): OverviewPart[] {
+  const resources = chipParts(resourceChips(theme, badge));
+  const events = chipParts(eventChips(theme, badge));
+  if (resources.length === 0 && events.length === 0) return [{ text: "nothing in the cluster" }];
+  const between = resources.length > 0 && events.length > 0 ? [{ text: "·", color: theme.foregroundMuted }] : [];
+  return [...resources, ...between, ...events];
+}
+
 export const OpenShiftColumnHeaders = twoColumnHeaders("Resources", "Events", FIRST_COLUMN_PADDING);
 
 /**
@@ -125,6 +137,7 @@ export const OPENSHIFT_GRAPH_COLUMNS: ProviderGraphColumns = {
     };
   }),
   Headers: OpenShiftColumnHeaders,
+  overview: (_sha, badge, theme) => openShiftOverview(badge, theme),
   Cells: props => {
     const t = useT();
     return (

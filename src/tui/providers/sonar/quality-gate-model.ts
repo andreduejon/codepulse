@@ -163,7 +163,7 @@ export function qualityGateTree(data: SonarCommitData | null): TreeNode<GateLine
   ];
 }
 
-/** An analysis as the copy gives it: what the tab shows, in words a reader (or an LLM) needs no legend for. */
+/** An analysis as the copy gives it: what the tab shows, in words a reader (or an AI assistant) needs no legend for. */
 function analysisJson(analysis: SonarAnalysis) {
   return {
     project: analysis.project,
@@ -185,7 +185,7 @@ function analysisJson(analysis: SonarAnalysis) {
   };
 }
 
-/** The commit's analyses and queued scans as JSON, for a reader or an LLM. */
+/** The commit's analyses and queued scans as JSON, for a reader or an AI assistant. */
 export function qualityGateJson(sha: string, data: SonarCommitData | null): string {
   const latest = latestAnalyses(data?.analyses ?? []);
   return JSON.stringify(

@@ -10,6 +10,7 @@ import {
 import { definedFields, type SettingsSection } from "../settings/provider-section";
 import type { TokenFrom } from "../token";
 import { GITHUB_BANNER } from "./banner";
+import { GITHUB_RUN_COPY } from "./copies";
 import { githubEvents } from "./events";
 import { normalizeGitHubHost } from "./host";
 import { GITHUB_ID, GITHUB_PULLS_TAB } from "./id";
@@ -37,6 +38,7 @@ export const githubProvider: ProviderDefinition<GitHubAdapters, GitHubSettings> 
   displayName: "GitHub",
   detailLabel: "Actions",
   category: "ci",
+  copies: [GITHUB_RUN_COPY],
   // Only on a commit a pull request's branch points at, like Stashes.
   moreTabs: [{ id: GITHUB_PULLS_TAB, label: "Pull requests" }],
   messages: GITHUB_BANNER,

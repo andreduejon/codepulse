@@ -1,5 +1,6 @@
 import { createMemo } from "solid-js";
 import type { ProviderTreeJob, ProviderTreeRun } from "../../../core/ci/run-tree";
+import { JENKINS_BUILD_COPY } from "../../../core/jenkins/copies";
 import {
   jenkinsBuildJson,
   type ReadArtifacts,
@@ -133,7 +134,7 @@ export function JenkinsDetailTab(props: Readonly<JenkinsDetailTabProps>) {
       copyRun={
         props.readConsole
           ? {
-              label: "Copy build as JSON",
+              copy: JENKINS_BUILD_COPY,
               json: (run, jobs, signal) => {
                 const row = jobs.find(job => job.raw.kind === "log")?.raw;
                 const pipeline = row?.kind === "log" ? row.pipeline : null;

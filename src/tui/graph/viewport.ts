@@ -158,3 +158,48 @@ export function edgeMarks(
     right: [inner(rightLine), outer(hiddenRight, rightLine, "▶")],
   };
 }
+
+/**
+ * The column of a commit row's graph (from its left edge, as drawn) its node starts at: its lane's first, or the
+ * triangle's that stands for it while the graph scrolls sideways and the node is out of sight. It takes two.
+ */
+export function nodeStart(
+  nodeColumn: number,
+  viewport: Readonly<{ active: boolean; offset: number; limit: number }>,
+): number {
+  if (!viewport.active) return nodeColumn * 2;
+  // The left edge's 2-column mark comes first, then the lanes in sight, then the right edge's mark.
+  if (nodeColumn < viewport.offset) return 0;
+  if (nodeColumn >= viewport.offset + viewport.limit) return 2 + viewport.limit * 2;
+  return 2 + (nodeColumn - viewport.offset) * 2;
+}
+
+/** Whether a column of a commit row's graph (from its left edge, as drawn) is on the commit's node. */
+export function isOnNode(
+  x: number,
+  nodeColumn: number,
+  viewport: Readonly<{ active: boolean; offset: number; limit: number }>,
+): boolean {
+  const start = nodeStart(nodeColumn, viewport);
+  return x >= start && x < start + 2;
+}
+
+/**
+ * A commit row's characters with its node's in another colour (lighter under the mouse, as a badge a click opens):
+ * the character at the node's column, split out of a longer one if it shares one.
+ */
+export function withNodeColor(chars: GraphChar[], nodeColumn: number, recolor: (color: string) => string): GraphChar[] {
+  const at = nodeColumn * 2;
+  let pos = 0;
+  return chars.flatMap(gc => {
+    const start = pos;
+    pos += gc.char.length;
+    if (at < start || at >= pos || gc.char[at - start] === " ") return [gc];
+    const cut = at - start;
+    return [
+      ...(cut > 0 ? [{ ...gc, char: gc.char.slice(0, cut) }] : []),
+      { ...gc, char: gc.char.charAt(cut), color: recolor(gc.color) },
+      ...(cut + 1 < gc.char.length ? [{ ...gc, char: gc.char.slice(cut + 1) }] : []),
+    ];
+  });
+}

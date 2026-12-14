@@ -79,6 +79,8 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
       ["shift ↑/↓", "Jump 10 commits"],
       ["↑/↓  or  j/k", "Navigate commits"],
       ["→  or  l", "Focus details (wide layout)"],
+      ["click a node", "Ancestry mode through that commit, or off"],
+      ["hover a node", "What every provider has for that commit"],
     ]),
     ...section("Dashboard", [
       ["/", "Filter the events"],
@@ -103,6 +105,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     ]),
     ...section("Menu", [
       ["enter", "Activate / start edit"],
+      ["ctrl+j", "New line in a prompt"],
       ["esc", "Close"],
       ["↑/↓", "Move selection"],
       ["←/→  or  h/l", "Switch tabs"],
@@ -179,8 +182,9 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     [":hide <provider>", "Hide a provider's events on the dashboard"],
     [":menu", "Open menu dialog"],
     [":path", "Switch to path mode"],
-    [":pull", "Fetch and fast-forward"],
+    [":prompts", "Open menu on Prompts tab"],
     [":providers", "Open menu on Providers tab"],
+    [":pull", "Fetch and fast-forward"],
     [":quit", "Quit application"],
     [":reload", "Reload repository data from disk"],
     [":repo", "Open menu on Repository tab"],

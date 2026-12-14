@@ -292,7 +292,7 @@
     │                                                                Menu                                                 esc close
     │ █                         6adc455   feature/p…   origin/fe
     │ │                                                              ──────────────────────────────────────────────────────────────
-    █─╯                         64ddc8a  feat(payments): retry f           Repository            Branches            Providers
+    █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Last scan                                    just now
     │                                                                Token from                                 [variable]

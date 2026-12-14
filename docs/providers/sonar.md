@@ -131,10 +131,10 @@ has analyses of several (`web · main`).
 
 Copy analysis as JSON copies the commit's analyses, their builds, their
 conditions, their measures and the ones before, and each scan still to come,
-queued or running and since when, for a reader or an LLM. `o` on an analysis
-opens it on the server. Opened from a Dashboard event, the tab starts on its
-analysis or queued scan (an earlier analysis's folded node opens), once: the
-cursor is then the user's.
+queued or running and since when, for a reader or an AI assistant. `o` on an
+analysis opens it on the server. Opened from a Dashboard event, the tab starts
+on its analysis or queued scan (an earlier analysis's folded node opens), once:
+the cursor is then the user's.
 
 Reload commit reads every branch again, through the same queue as every fetch:
 one at a time, its row busy (`fetching analyses…`) until done, also while it

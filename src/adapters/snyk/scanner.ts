@@ -199,7 +199,7 @@ export const runSnykCommand: SnykCommandRunner = async (command, options) => {
       });
     } catch (error) {
       if (command[0] === "snyk" && (error as NodeJS.ErrnoException).code === "ENOENT") {
-        throw new Error("Snyk CLI not found on PATH. Install Snyk CLI to scan.");
+        throw new ProviderError("Snyk CLI not found on PATH. Install Snyk CLI to scan.", "tool");
       }
       throw error;
     }

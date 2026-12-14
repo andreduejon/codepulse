@@ -2,9 +2,17 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { getKnownRepoInfos, loadConfig, loadConfigs, resolveConfigInfo } from "../src/adapters/settings/config";
-import { backfillRepoConfig, writeConfig } from "../src/adapters/settings/config-write";
+import {
+  getKnownRepoInfos,
+  loadConfig,
+  loadConfigs,
+  loadCopyPrompts,
+  resolveConfigInfo,
+} from "../src/adapters/settings/config";
+import { backfillRepoConfig, writeConfig, writeCopyPrompts } from "../src/adapters/settings/config-write";
 import { clearDebugEvents, getDebugEvents } from "../src/core/debug-events";
+import { GITHUB_RUN_COPY } from "../src/core/github/copies";
+import { JENKINS_BUILD_COPY } from "../src/core/jenkins/copies";
 import { PROVIDER_CACHE_LIMIT_OPTIONS } from "../src/core/provider-settings";
 import {
   type CodepulseConfig,
@@ -1161,6 +1169,60 @@ describe("writeConfig", () => {
     expect(loaded2.theme).toBeUndefined();
     expect(loaded2.pageSize).toBe(500);
     expect(loaded2.branch).toBe("develop");
+  });
+});
+
+describe("copy prompts", () => {
+  test("are kept at the top of the file for every repository, and in a repository's settings for its own", () => {
+    const repo = makeTempDir("prompts-repo");
+    const path = makeRepoConfig("prompts", repo, { theme: "dracula" });
+    expect(loadCopyPrompts(repo, path)).toEqual({ scope: "global", global: {}, repository: null });
+    expect(writeCopyPrompts(repo, { kind: "enabled", enabled: false }, path)).toBe(true);
+    expect(writeCopyPrompts(repo, { kind: "scope", scope: "repository" }, path)).toBe(true);
+    expect(writeCopyPrompts(repo, { kind: "text", copy: GITHUB_RUN_COPY, text: "Own." }, path)).toBe(true);
+    // A repository's change keeps them, and they keep its settings.
+    expect(writeConfig({ pageSize: 300 }, repo, path)).toBe(true);
+    expect(loadCopyPrompts(repo, path)).toEqual({
+      scope: "repository",
+      global: { enabled: false },
+      repository: { enabled: false, prompts: { "github.run": "Own." } },
+    });
+    expect(loadConfig(repo, path).config).toMatchObject({ theme: "dracula", pageSize: 300 });
+    // Back to global, prompts on: nothing global is changed, so the file holds none at its top.
+    expect(writeCopyPrompts(repo, { kind: "scope", scope: "global" }, path)).toBe(true);
+    expect(writeCopyPrompts(repo, { kind: "enabled", enabled: true }, path)).toBe(true);
+    expect(JSON.parse(readFileSync(path, "utf-8"))).not.toHaveProperty("copyPrompts");
+  });
+
+  test("a change applies to the file as it is, keeping what another window wrote since", () => {
+    const repo = makeTempDir("prompts-two-windows");
+    const path = makeRepoConfig("prompts-two", repo, {});
+    // Two windows read the same file: each writes only its own change.
+    expect(writeCopyPrompts(repo, { kind: "text", copy: GITHUB_RUN_COPY, text: "From A." }, path)).toBe(true);
+    expect(writeCopyPrompts(repo, { kind: "text", copy: JENKINS_BUILD_COPY, text: "From B." }, path)).toBe(true);
+    expect(loadCopyPrompts(repo, path).global).toEqual({
+      prompts: { "github.run": "From A.", "jenkins.build": "From B." },
+    });
+  });
+
+  test("a repository whose settings hold only its prompts is still new: the setup opens, the list leaves it out", () => {
+    const repo = makeTempDir("prompts-only");
+    const path = makeTempConfig("prompts-only-config", {});
+    expect(writeCopyPrompts(repo, { kind: "scope", scope: "repository" }, path)).toBe(true);
+    expect(resolveConfigInfo(repo, path).hasRepoOverrides).toBe(false);
+    expect(getKnownRepoInfos(path)).toEqual([]);
+  });
+
+  test("never replace a file that can't be read", () => {
+    const repo = makeTempDir("prompts-broken-repo");
+    const path = makeTempConfig("prompts-broken", "{ not json");
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(writeCopyPrompts(repo, { kind: "enabled", enabled: false }, path)).toBe(false);
+    } finally {
+      error.mockRestore();
+    }
+    expect(readFileSync(path, "utf-8")).toBe("{ not json");
   });
 });
 
