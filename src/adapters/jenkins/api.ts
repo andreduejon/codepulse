@@ -322,11 +322,18 @@ export const extractCandidateShas = (raw: unknown) => [
 ];
 
 /**
- * The wanted commit a build built: its first checkout's. A build that checks out more (a second branch, a library in
- * the same repository) still built one commit, so it shows under that one, not under each.
+ * The wanted commit a build built: its first checkout of this repository. A build that checks out more (a second
+ * branch, a library in the same repository) still built one commit, so it shows under that one, not under each, and
+ * under the same one whichever commits were asked about (Reload commit asks about one). `repoCommits`, the commits the
+ * graph has, tells this repository's from another's: a checkout of another repository first is passed over. Without
+ * it, the first wanted one.
  */
-const matchingHeadSha = (raw: unknown, wanted: Set<string>) =>
-  extractHeadShas(raw).find(sha => wanted.has(sha.toLowerCase()));
+const matchingHeadSha = (raw: unknown, wanted: ReadonlySet<string>, repoCommits?: ReadonlySet<string>) => {
+  const heads = extractHeadShas(raw).map(sha => sha.toLowerCase());
+  if (!repoCommits) return heads.find(sha => wanted.has(sha));
+  const built = heads.find(sha => repoCommits.has(sha) || wanted.has(sha));
+  return built && wanted.has(built) ? built : undefined;
+};
 
 /** Jenkins build results in the shared vocabulary, so builds and their stages (`mapWfapiStatus`) agree. */
 const BUILD_CONCLUSIONS: Record<string, string> = { aborted: "cancelled", not_built: "skipped" };
@@ -493,7 +500,12 @@ export const fetchJenkinsDataForSHAs = (
   username: string | undefined,
   token: string,
   shas: string[],
-  opts: { signal?: AbortSignal; buildLimit?: number; preferredBranches?: ReadonlySet<string> } = {},
+  opts: {
+    signal?: AbortSignal;
+    buildLimit?: number;
+    preferredBranches?: ReadonlySet<string>;
+    repoCommits?: ReadonlySet<string>;
+  } = {},
 ): Promise<JenkinsListedBuilds> => {
   const buildLimit = opts.buildLimit ?? 20;
   const refsTree = `builds[number,url]{0,${buildLimit}}`;
@@ -515,7 +527,7 @@ export const fetchJenkinsDataForSHAs = (
               ? jenkinsApiUrl(onOrigin(ref.url, job.url), treeApiSuffix(BUILD_DETAIL_FIELDS))
               : jenkinsApiUrl(`${job.url}/${ref.number}`, treeApiSuffix(BUILD_DETAIL_FIELDS));
             const build = await fetchJson<JenkinsBuildApi>(buildUrl, username, token, opts.signal);
-            const sha = matchingHeadSha(build, wanted);
+            const sha = matchingHeadSha(build, wanted, opts.repoCommits);
             if (sha) runs.push(mapRun(job, build, sha));
           } catch (err) {
             onError(err);
@@ -537,6 +549,7 @@ export const fetchJenkinsGraphDataForSHAs = (
     buildLimit?: number;
     knownLastBuilds?: ReadonlyMap<string, number>;
     preferredBranches?: ReadonlySet<string>;
+    repoCommits?: ReadonlySet<string>;
   } = {},
 ): Promise<JenkinsListedBuilds> => {
   const buildLimit = opts.buildLimit ?? 20;
@@ -567,7 +580,7 @@ export const fetchJenkinsGraphDataForSHAs = (
       const listed = settledNumber(api.lastBuild);
       if (listed !== null && !(api.builds ?? []).some(b => b.building)) lastBuilds.set(url, listed);
       for (const build of api.builds ?? []) {
-        const sha = matchingHeadSha(build, wanted);
+        const sha = matchingHeadSha(build, wanted, opts.repoCommits);
         if (sha) runs.push(mapRun(job, build, sha));
       }
     },

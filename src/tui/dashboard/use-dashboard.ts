@@ -77,7 +77,9 @@ export interface DashboardState {
   select: (index: number) => void;
   move: (delta: number) => void;
   moveToEnd: (end: "first" | "last") => void;
-  /** Enter: the selected event, for the caller to show. */
+  /** Keep the selected event while newer ones arrive (its details taken): the cursor no longer follows the newest. */
+  pin: () => void;
+  /** Enter: the selected event, for the caller to show, kept while newer ones arrive. */
   activate: () => DashboardEvent | null;
   /** Reading the app's events for the first time: nothing to show yet. Re-reads don't count. */
   loading: Accessor<boolean>;
@@ -273,6 +275,13 @@ export function useDashboard(
     const row = rows()[cursor()];
     return row?.kind === "event" ? row.event : null;
   };
+  /**
+   * Keep the selected event (Enter, its details taken): until then the cursor follows the newest event, and a newer
+   * one read in would take the place of the one being looked at.
+   */
+  const pin = () => {
+    if (selectedKey() === null) select(cursor());
+  };
 
   return {
     app: opts.app,
@@ -293,7 +302,11 @@ export function useDashboard(
     select,
     move,
     moveToEnd,
-    activate: selected,
+    pin,
+    activate: () => {
+      pin();
+      return selected();
+    },
     // Only the first read of an app shows as reading: a re-read (a provider wrote, r, the graph changed, back from
     // another app) keeps the events on screen, so it needs no label and doesn't make the footer blink.
     loading: () => loading() && !loaded().has(opts.app().path),

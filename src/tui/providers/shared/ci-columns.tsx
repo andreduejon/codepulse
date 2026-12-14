@@ -107,9 +107,14 @@ export function ciOverview(badge: GraphBadge | undefined, theme: Theme, words: C
 
 /**
  * A CI provider's columns: its runs' counts and its last run, a stopped run named as its legend does. With its runs
- * tab, a click on a commit's counts opens it (on a commit with no runs it only selects the row).
+ * tab, a click on a commit's counts opens it (on a commit with no runs it only selects the row). `known` says whether
+ * it has asked about a commit: one it hasn't (past the fetch size) reads `not fetched` in the overview, not `no runs`.
  */
-export function ciGraphColumns(cancelled: "cancelled" | "aborted", runsTab?: string): ProviderGraphColumns {
+export function ciGraphColumns(
+  cancelled: "cancelled" | "aborted",
+  runsTab?: string,
+  known?: (sha: string) => boolean,
+): ProviderGraphColumns {
   const words = runWords(cancelled);
   return {
     ...(runsTab
@@ -120,7 +125,8 @@ export function ciGraphColumns(cancelled: "cancelled" | "aborted", runsTab?: str
       : {}),
     widths: cachedWidths(badges => chipColumnWidths(badges, ciBadgeCounts)),
     Headers: ActionsColumnHeaders,
-    overview: (_sha, badge, theme) => ciOverview(badge, theme, words),
+    overview: (sha, badge, theme) =>
+      !badge && known?.(sha) === false ? [{ text: "not fetched" }] : ciOverview(badge, theme, words),
     Cells: props => (
       <>
         <ActionsCountsColumn

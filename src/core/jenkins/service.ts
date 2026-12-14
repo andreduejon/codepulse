@@ -59,6 +59,8 @@ export interface JenkinsApiPort {
       buildLimit?: number;
       knownLastBuilds?: ReadonlyMap<string, number>;
       preferredBranches?: ReadonlySet<string>;
+      /** The graph's commits: a build checking out several shows under its first of this repository. */
+      repoCommits?: ReadonlySet<string>;
     },
   ) => Promise<JenkinsListedBuilds>;
   /** The builds of the jobs for some commits, with their details. */
@@ -67,7 +69,12 @@ export interface JenkinsApiPort {
     username: string | undefined,
     token: string,
     shas: string[],
-    opts?: { signal?: AbortSignal; buildLimit?: number; preferredBranches?: ReadonlySet<string> },
+    opts?: {
+      signal?: AbortSignal;
+      buildLimit?: number;
+      preferredBranches?: ReadonlySet<string>;
+      repoCommits?: ReadonlySet<string>;
+    },
   ) => Promise<JenkinsListedBuilds>;
   fetchJenkinsRunsForBuilds: (
     runs: JenkinsRun[],
@@ -213,6 +220,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     if (!token) return { firstError: missingToken(), failure: undefined };
     const jobs = config.jobs;
     const shortcuts = !thorough && shas.every(sha => queriedSHAs.has(sha));
+    const repoCommits = new Set(app.graphRows().map(row => row.commit.hash.toLowerCase()));
     const result =
       mode === "shallow"
         ? await ports.api.fetchJenkinsGraphDataForSHAs(jobs, config.username, token, shas, {
@@ -220,11 +228,13 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
             buildLimit: config.fetchDepth,
             ...(shortcuts ? { knownLastBuilds: lastBuildByJob } : {}),
             preferredBranches: graphBranches(app.graphRows()),
+            repoCommits,
           })
         : await ports.api.fetchJenkinsDataForSHAs(jobs, config.username, token, shas, {
             signal,
             buildLimit: config.fetchDepth,
             preferredBranches: graphBranches(app.graphRows()),
+            repoCommits,
           });
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath))
       return { firstError: null, failure: undefined, stale: true };

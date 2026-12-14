@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { GraphBadge } from "../../../core/provider-model";
+import { createThemeState } from "../../context/theme";
 import { JENKINS_GRAPH_COLUMNS } from "../jenkins/module";
 import { CI_GRAPH_COLUMNS, ciGraphColumns } from "./ci-columns";
 
@@ -15,4 +16,15 @@ test("a click on a CI provider's counts opens its runs tab; on a commit with no 
 
 test("Jenkins's counts open its builds tab too", () => {
   expect(JENKINS_GRAPH_COLUMNS.opens?.(SHA, withCounts)).toEqual(["jenkins", undefined]);
+});
+
+test("the overview says a commit the provider never asked about (past the fetch size) is not fetched, not that it has no runs", () => {
+  const theme = createThemeState().theme();
+  const asked = new Set([SHA]);
+  const columns = ciGraphColumns("cancelled", "github-actions", sha => asked.has(sha));
+  const other = "b".repeat(40);
+  expect(columns.overview(other, undefined, theme)).toEqual([{ text: "not fetched" }]);
+  expect(columns.overview(SHA, undefined, theme)).toEqual([{ text: "no runs" }]);
+  // Without a way to tell, as before: no runs.
+  expect(CI_GRAPH_COLUMNS.overview(other, undefined, theme)).toEqual([{ text: "no runs" }]);
 });
