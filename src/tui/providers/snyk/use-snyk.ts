@@ -131,6 +131,8 @@ export function useSnyk(opts: {
     }
   });
 
+  // Another repository, provider or token: everything starts over. The cache count and the branches scanned are
+  // read where they're used (the auto scans below follow them), so a change keeps the scans and lets running ones end.
   let identity = "";
   createEffect(() => {
     const current = config();
@@ -140,8 +142,6 @@ export function useSnyk(opts: {
       tokenEnvVar: current.tokenEnvVar,
       tokenFrom: current.tokenFrom,
       tokenCommand: current.tokenCommand,
-      autoScanBranches: current.autoScanBranches,
-      maxCachedScans: current.maxCachedScans,
     });
     if (!identity) identity = nextIdentity;
     else if (nextIdentity !== identity) {

@@ -141,32 +141,46 @@ export function createRegistryLookup(options: {
       waiting.shift()?.();
     }
   };
-  let registryAsked: Promise<string> | undefined;
+  const configAsked = new Map<string, Promise<string>>();
+  /** One of the tool's settings, as the project's and the user's `.npmrc` set it. Asked once; empty when unset. */
+  const configValue = (key: string) => {
+    let asked = configAsked.get(key);
+    if (!asked) {
+      asked = (async () => {
+        const name = await tool();
+        if (!name) return "";
+        try {
+          const signals = [AbortSignal.timeout(COMMAND_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
+          const result = await options.runCommand([name, "config", "get", key], {
+            cwd: options.cwd,
+            env: options.env,
+            signal: AbortSignal.any(signals),
+          });
+          const value = result.exitCode === 0 ? result.stdout.trim() : "";
+          // npm and pnpm say `undefined` for a setting nobody set.
+          return value === "undefined" ? "" : value;
+        } catch {
+          if (options.signal?.aborted) throw options.signal.reason;
+          return "";
+        }
+      })();
+      configAsked.set(key, asked);
+    }
+    return asked;
+  };
   /**
-   * The registry the tool asks here, as the project's and the user's `.npmrc` set it: two checkouts of a repository,
-   * or two users of one machine, can point at different ones, so the answers are kept per registry too. Asked once;
-   * empty when the tool doesn't say.
+   * The registry the tool asks for a package: its scope's own (`@acme:registry`), else the default one. Two checkouts
+   * of a repository, or two users of one machine, can point at different ones, so the answers are kept per registry
+   * too. Empty when the tool doesn't say.
    */
-  const registryUrl = () =>
-    (registryAsked ??= (async () => {
-      const name = await tool();
-      if (!name) return "";
-      try {
-        const signals = [AbortSignal.timeout(COMMAND_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
-        const result = await options.runCommand([name, "config", "get", "registry"], {
-          cwd: options.cwd,
-          env: options.env,
-          signal: AbortSignal.any(signals),
-        });
-        return result.exitCode === 0 ? result.stdout.trim() : "";
-      } catch {
-        if (options.signal?.aborted) throw options.signal.reason;
-        return "";
-      }
-    })());
+  const registryFor = async (name: string) => {
+    const slash = name.indexOf("/");
+    const scoped = name.startsWith("@") && slash > 0 ? await configValue(`${name.slice(0, slash)}:registry`) : "";
+    return scoped || configValue("registry");
+  };
   const remembered = new Map<string, Promise<unknown>>();
-  const lookup = async (entry: string, maxAgeMs: number, load: () => Promise<unknown>) => {
-    const registry = await registryUrl();
+  const lookup = async (name: string, entry: string, maxAgeMs: number, load: () => Promise<unknown>) => {
+    const registry = await registryFor(name);
     const key = registry ? `${options.scope}@${registry}:${entry}` : `${options.scope}:${entry}`;
     let pending = remembered.get(key);
     if (!pending) {
@@ -183,17 +197,19 @@ export function createRegistryLookup(options: {
   };
   return {
     async versions(name) {
-      const value = await lookup(`versions:${name}`, VERSIONS_TTL_MS, () => view([name, "versions"]));
+      const value = await lookup(name, `versions:${name}`, VERSIONS_TTL_MS, () => view([name, "versions"]));
       if (typeof value === "string") return [value];
       return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : null;
     },
     async dependencies(name, version) {
-      const value = await lookup(`manifest:${name}@${version}`, Number.POSITIVE_INFINITY, async () => {
+      // `manifest2`: the ranges kept under `manifest` let `dependencies` win over `optionalDependencies`.
+      const value = await lookup(name, `manifest2:${name}@${version}`, Number.POSITIVE_INFINITY, async () => {
         const manifest = await view([`${name}@${version}`]);
-        // `view` of an exact version is one manifest; keep only what the check reads.
+        // `view` of an exact version is one manifest; keep only what the check reads. A package in both
+        // `dependencies` and `optionalDependencies` is installed by the optional one's range, as npm does.
         return isRecord(manifest)
           ? {
-              ranges: { ...ranges(manifest.optionalDependencies), ...ranges(manifest.dependencies) },
+              ranges: { ...ranges(manifest.dependencies), ...ranges(manifest.optionalDependencies) },
               peers: ranges(manifest.peerDependencies),
             }
           : undefined;

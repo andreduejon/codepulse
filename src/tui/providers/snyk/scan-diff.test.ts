@@ -20,6 +20,18 @@ test("a dependency bump that keeps the same vulnerability is neither new nor fix
   expect(diff.fixed).toEqual([]);
 });
 
+test("a vulnerability that moved to another manifest is new there and fixed where it was", () => {
+  const web = finding("SNYK-JS-LODASH-1", "lodash", "4.17.20", { targetFile: "web/package.json" });
+  const api = finding("SNYK-JS-LODASH-1", "lodash", "4.17.20", { targetFile: "api/package.json" });
+  const diff = diffSnykScans([api], [web]);
+  expect([...diff.added]).toEqual([api]);
+  expect(diff.fixed).toEqual([web]);
+  // In both manifests before, in one after: only the other one is fixed.
+  const both = diffSnykScans([web], [web, api]);
+  expect(both.added.size).toBe(0);
+  expect(both.fixed).toEqual([api]);
+});
+
 test("compares with the first parent's scan, or else the nearest scanned commit down the first-parent line", () => {
   const firstParent: Record<string, string> = { d: "c", c: "b", b: "a" };
   const scans = new Map<string, SnykScanResult>([["a", { sha: "a" } as SnykScanResult]]);

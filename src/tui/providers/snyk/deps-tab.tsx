@@ -1,7 +1,7 @@
 import type { KeyEvent, Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
-import { SNYK_DEPENDENCIES_COPY } from "../../../core/snyk/copies";
+import { SNYK_DEPENDENCIES_COPY, scannedAs } from "../../../core/snyk/copies";
 import { detailUsableWidth } from "../../components/detail-types";
 import { cutTo } from "../../components/fit-text";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
@@ -162,7 +162,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
     if (!scan) return "";
     return JSON.stringify(
       {
-        commit: scan.sha,
+        ...scannedAs(scan.sha),
         scannedAt: scan.scannedAt,
         includesDev: scan.includesDev,
         scope: scope(),
