@@ -377,17 +377,17 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
     setAreaLines(Math.max(wrapLines(text).length, area.virtualLineCount));
     showCursor();
   };
-  /** Its characters, counted as it is written: `412/1000 characters`, at the right under the text. */
+  /** Its characters, counted as it is written: `412/1000`, at the right an empty line under the text. */
   const counter = () => {
     const max = item.maxLength;
-    return max == null ? null : `${characters(isEditing() ? v.editDraft() : item.get())}/${max} characters`;
+    return max == null ? null : `${characters(isEditing() ? v.editDraft() : item.get())}/${max}`;
   };
   /** The Menu keeps the cursor's line in view, and at the last line the counter under it. */
   const showCursor = () =>
     v.showRows?.(() => {
       if (!area || area.isDestroyed) return null;
       const row = area.visualCursor.visualRow;
-      return { top: area.screenY + row, height: row >= areaLines() - 1 && counter() ? 2 : 1 };
+      return { top: area.screenY + row, height: row >= areaLines() - 1 && counter() ? 3 : 1 };
     });
   return (
     // An empty line above and below: the one-line settings, the text and what comes after read as their own groups.
@@ -444,7 +444,7 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
         </text>
       )}
       {counter() ? (
-        <box flexShrink={0} width="100%" flexDirection="row" justifyContent="flex-end">
+        <box flexShrink={0} width="100%" marginTop={1} flexDirection="row" justifyContent="flex-end">
           <text wrapMode="none" fg={v.t().foregroundMuted}>
             {counter()}
           </text>

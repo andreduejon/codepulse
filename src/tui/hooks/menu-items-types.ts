@@ -92,7 +92,7 @@ export type SettingItem =
       multiline?: boolean;
       /**
        * The most characters it takes: past them, what is typed or pasted is left out. A field of several lines counts
-       * them under its text (`412/1000 characters`).
+       * them under its text (`412/1000`).
        */
       maxLength?: number;
     };

@@ -76,6 +76,13 @@ export function promptItems(opts: {
       },
     },
     {
+      kind: "action",
+      label: "Reset to default",
+      explanation: "Brings back the prompt codepulse comes with. Off while the prompt is that one.",
+      disabled: () => promptText(set(), current().copy) === current().copy.prompt,
+      run: () => opts.save({ kind: "text", copy: current().copy, text: current().copy.prompt }),
+    },
+    {
       kind: "editable",
       label: "Edit prompt",
       placeholder: "No prompt",
@@ -83,13 +90,6 @@ export function promptItems(opts: {
       maxLength: PROMPT_MAX_LENGTH,
       get: () => promptText(set(), current().copy),
       set: text => opts.save({ kind: "text", copy: current().copy, text }),
-    },
-    {
-      kind: "action",
-      label: "Reset to default",
-      explanation: "Brings back the prompt codepulse comes with. Off while the prompt is that one.",
-      disabled: () => promptText(set(), current().copy) === current().copy.prompt,
-      run: () => opts.save({ kind: "text", copy: current().copy, text: current().copy.prompt }),
     },
   ];
 }

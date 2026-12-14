@@ -75,7 +75,8 @@ test("Menu → Prompts edits a copy's prompt, turns the prompts off and resets t
     expect(end(scope + 1)).toBe(end(scope));
     // The prompt shows in a box under its label.
     expect(a.frame()).toContain("This is a GitHub Actions run from codepulse");
-    // Enabled, Scope, Copy, then the prompt: Enter edits it where it shows, at its end.
+    // Enabled, Scope, Copy, then the prompt (Reset to default above it is off while the prompt is the default): Enter
+    // edits it where it shows, at its end.
     await press(a, "down", 3);
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "enter save");
@@ -87,13 +88,13 @@ test("Menu → Prompts edits a copy's prompt, turns the prompts off and resets t
       }),
     );
     await waitForFrame(a.setup, "smallest fix. Answer in");
-    // Off: the copies are the JSON alone, the text kept.
-    await press(a, "up", 3);
+    // Off: the copies are the JSON alone, the text kept. Reset to default is on now, above the prompt.
+    await press(a, "up", 4);
     a.setup.mockInput.pressEnter();
     await eventually(() => expect(file.document()).toMatchObject({ copyPrompts: { enabled: false } }));
     await waitForFrame(a.setup, "[off]");
     // Reset to default: the text the app comes with, which the file doesn't keep.
-    await press(a, "down", 4);
+    await press(a, "down", 3);
     a.setup.mockInput.pressEnter();
     await eventually(() => expect(file.document()).toEqual({ copyPrompts: { enabled: false } }));
   });
@@ -110,8 +111,8 @@ test("Menu → Prompts' Scope gives the repository prompts of its own, starting 
     expect(file.document()).toMatchObject({
       repos: { [REPO]: { copyPromptScope: "repository", copyPrompts: { prompts: { "github.run": "Global." } } } },
     });
-    // Its own prompt changed: the global one stays.
-    await press(a, "down", 2);
+    // Its own prompt changed: the global one stays. Copy, Reset to default, then the prompt.
+    await press(a, "down", 3);
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "enter save");
     await a.setup.mockInput.typeText(" Own.");
@@ -125,7 +126,7 @@ test("Menu → Prompts' Scope gives the repository prompts of its own, starting 
       }),
     );
     // Back to global: the global prompt shows, the repository's own kept for later.
-    await press(a, "up", 2);
+    await press(a, "up", 3);
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "[global]");
     await eventually(() => expect(a.frame()).not.toContain("Global. Own."));
@@ -158,10 +159,10 @@ test("after Reset to default greys itself out, the keys still move the cursor an
   using _file = promptsFile({ copyPrompts: { prompts: { "github.run": "Mine." } } });
   await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
     await openPrompts(a);
-    await press(a, "down", 4);
+    await press(a, "down", 3);
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "This is a GitHub Actions run");
-    // The cursor is on Prompt now, the row above: Enter edits it.
+    // The cursor is on the prompt now, the row below: Enter edits it.
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "shift+enter new line");
     a.setup.mockInput.pressEscape();
@@ -211,22 +212,21 @@ test("the prompt shows whole, its box as tall as its lines, and grows as it is w
   await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
     await openPrompts(a);
     await waitForFrame(a.setup, "Line 9 of the prompt.");
-    // Every line, its characters counted at the right under them, then an empty line and Reset on its own.
+    // Reset to default above, then every line and, an empty line under them, its characters counted at the right.
+    expect(a.lineIndex("Reset to default")).toBe(a.lineIndex("Edit prompt") - 2);
     expect(a.lineIndex("Line 9 of the prompt.") - a.lineIndex("Line 1 of the prompt.")).toBe(8);
-    const counter = a.lineIndex("197/1000 characters");
-    expect(counter).toBe(a.lineIndex("Line 9 of the prompt.") + 1);
-    expect(a.rows()[counter]).toMatch(/^ +197\/1000 characters +$/);
-    expect(a.rows()[a.lineIndex("Reset to default")]).toMatch(/Reset to default +$/);
-    expect(a.lineIndex("Reset to default")).toBe(counter + 2);
-    await press(a, "down", 3);
+    const counter = a.lineIndex("197/1000");
+    expect(counter).toBe(a.lineIndex("Line 9 of the prompt.") + 2);
+    expect(a.rows()[counter]).toMatch(/^ +197\/1000 +$/);
+    await press(a, "down", 4);
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "enter save");
     a.setup.mockInput.pressKey("j", { ctrl: true });
     await a.setup.mockInput.typeText("Line 10.");
-    const frame = await waitForFrame(a.setup, "206/1000 characters");
+    const frame = await waitForFrame(a.setup, "206/1000");
     expect(frame).toContain("Line 1 of the prompt.");
     expect(a.lineIndex("Line 10.")).toBe(a.lineIndex("Line 9 of the prompt.") + 1);
-    expect(a.lineIndex("206/1000 characters")).toBe(a.lineIndex("Line 10.") + 1);
+    expect(a.lineIndex("206/1000")).toBe(a.lineIndex("Line 10.") + 2);
   });
 });
 
@@ -235,13 +235,13 @@ test("a prompt takes at most 1000 characters, and the Menu follows its cursor do
   await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
     await openPrompts(a);
     // Taller than the Menu: the counter under it is out of view until the cursor at its end brings it.
-    expect(a.frame()).not.toContain("995/1000 characters");
-    await press(a, "down", 3);
+    expect(a.frame()).not.toContain("995/1000");
+    await press(a, "down", 4);
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "enter save");
     await a.setup.mockInput.typeText("abcdefghij");
     // What went past 1000 characters is left out.
-    await waitForFrame(a.setup, "1000/1000 characters");
+    await waitForFrame(a.setup, "1000/1000");
     a.setup.mockInput.pressEnter();
     await eventually(() =>
       expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": `${"x".repeat(995)}abcde` } } }),
