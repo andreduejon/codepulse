@@ -390,14 +390,12 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
       return { top: area.screenY + row, height: row >= areaLines() - 1 && counter() ? 3 : 1 };
     });
   return (
-    // An empty line above and below: the one-line settings, the text and what comes after read as their own groups.
     // The label and its lines are one row: the cursor and the mouse mark them together.
     <box
       ref={v.itemRef(item)}
       flexDirection="column"
       flexShrink={0}
       width="100%"
-      marginY={1}
       paddingX={4}
       // No tooltip: the text is there to read whole. One over the block would close and open again as the mouse
       // crosses its lines.

@@ -213,7 +213,7 @@ test("the prompt shows whole, its box as tall as its lines, and grows as it is w
     await openPrompts(a);
     await waitForFrame(a.setup, "Line 9 of the prompt.");
     // Reset to default above, then every line and, an empty line under them, its characters counted at the right.
-    expect(a.lineIndex("Reset to default")).toBe(a.lineIndex("Edit prompt") - 2);
+    expect(a.lineIndex("Reset to default")).toBe(a.lineIndex("Edit prompt") - 1);
     expect(a.lineIndex("Line 9 of the prompt.") - a.lineIndex("Line 1 of the prompt.")).toBe(8);
     const counter = a.lineIndex("197/1000");
     expect(counter).toBe(a.lineIndex("Line 9 of the prompt.") + 2);
