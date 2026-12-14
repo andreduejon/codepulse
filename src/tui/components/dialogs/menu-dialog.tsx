@@ -1,5 +1,5 @@
 import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { batch, createEffect, createSignal, For, Show } from "solid-js";
+import { batch, createEffect, createSignal, For, on, Show } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
 import { scrollDeltaFor } from "../../../core/scroll-window";
@@ -150,11 +150,14 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   const [autoEditSuppressedIdx, setAutoEditSuppressedIdx] = createSignal<number | null>(null);
   const [pendingSelectionLabel, setPendingSelectionLabel] = createSignal<string | null>(null);
 
+  const hoverTip = useHoverTip();
   const startEdit = () => {
     const idx = selectedItemIndex();
     const item = idx == null ? undefined : activeItems()[idx];
     if (idx == null || (item?.kind !== "editable" && item?.kind !== "select")) return;
     setAutoEditSuppressedIdx(null);
+    // The row's tooltip would cover the list or the editor opening under it.
+    hoverTip(null, null);
     // The draft first: a field of several lines takes it as it opens.
     setEditDraft(item.get());
     setEditingIdx(idx);
@@ -348,7 +351,10 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   /** Rows a field of several lines asks to see (its cursor's, and its counter at its end), once laid out. */
   const rowsSchedule = useScrollSchedule();
-  const showRows = (rows: () => { top: number; height: number } | null) =>
+  /** The rows last asked for: a resize moves them, and the Menu looks for them again. */
+  let lastRows: (() => { top: number; height: number } | null) | null = null;
+  const showRows = (rows: () => { top: number; height: number } | null) => {
+    lastRows = rows;
     scheduleScrollAfterLayout(rowsSchedule, () => {
       const at = rows();
       if (!scrollboxRef || !at) return true;
@@ -357,9 +363,19 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       if (delta !== 0) scrollboxRef.scrollBy({ x: 0, y: delta });
       return true;
     });
+  };
+  // The screen resized while a prompt is edited: its cursor and counter stay in view.
+  createEffect(
+    on(
+      dimensions,
+      () => {
+        if (lastRows && editingIdx() != null) showRows(lastRows);
+      },
+      { defer: true },
+    ),
+  );
 
   // ── Rows ──────────────────────────────────────────────────────────
-  const hoverTip = useHoverTip();
   const rowsView: MenuRowsView = {
     t,
     selectedIndex: selectedItemIndex,
@@ -394,7 +410,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (edited?.kind === "editable" && edited.multiline)
       return [
         { key: "enter", desc: " save", onClick: saveEdit },
-        { key: "shift+enter", desc: " new line" },
+        { key: "ctrl+j", desc: " new line" },
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
     if (editing != null)

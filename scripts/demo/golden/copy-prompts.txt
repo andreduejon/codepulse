@@ -61,7 +61,7 @@
     │                                                                ──────────────────────────────────────────────────────────────
     █                           917f7b3  perf(cart): cache price     Enabled                                          [on]
     │                                                                Scope                                        [global]
-    █─╮                         1bb16fb  Merge pull request #23      Copy                GitHub · run                   ▴
+    █─╮                         1bb16fb  Merge pull request #23      Copy                                     GitHub · run
     │ │                                                              Reset to default   ┌────────────────────────────────┐
     │ █                         0166f71  feat(i18n): add French      Edit prompt        │ GitHub · run                   │
     │ │                                                              This is a GitHub Ac│ Jenkins · build                │ jobs,
@@ -129,7 +129,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highlight
     │ │ │ │ │
     │ │ │ █ │                   52defc5  feat(search): rank resu
-                                                                                     enter save · shift+enter new line · esc cancel
+                                                                                          enter save · ctrl+j new line · esc cancel
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │

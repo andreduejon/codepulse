@@ -10,6 +10,8 @@ export interface Suggestion {
   group?: string;
   /** Where it comes from, whole, for the help above the list while it is chosen: `Used by shop-api and shop-web.` */
   about?: string;
+  /** A word muted at the right of its line in the list: `changed` (a copy's prompt not its default). */
+  note?: string;
 }
 
 /** The header of what this repository's group uses. */

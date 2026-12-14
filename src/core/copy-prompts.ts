@@ -1,5 +1,5 @@
 /**
- * The prompt a copy as JSON carries for an LLM (`Copy run as JSON`, `Copy issues as JSON`): each provider declares its
+ * The prompt a copy as JSON carries for an AI assistant (`Copy run as JSON`, `Copy issues as JSON`): each provider declares its
  * copies with a default prompt (`copies` on its definition), and Menu → Prompts changes them. The prompts are one set
  * for every repository, unless a repository has its own (its scope `repository`). The prompt goes inside the copy, as
  * the JSON's first field, so the copy stays one JSON document.
@@ -22,6 +22,35 @@ export interface CopyPromptSet {
   enabled?: boolean;
   /** A copy's prompt, by its id. */
   prompts?: Readonly<Record<string, string>>;
+}
+
+/** The most characters a prompt takes in the Menu's editor. One loaded longer (a settings file edited by hand) stays. */
+export const PROMPT_MAX_LENGTH = 1000;
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** A prompt's characters as the counter counts them: what shows as one (an emoji, a flag, `é` written in two) is one. */
+export const promptLength = (text: string): number => {
+  let count = 0;
+  for (const _ of graphemes.segment(text)) count++;
+  return count;
+};
+
+/**
+ * What of `text` fits in `room` characters: its start, never a character cut in two. Inserting it into a prompt of
+ * `length` characters keeps it to `max`, a prompt already longer taking nothing more.
+ */
+export function fittingInsert(text: string, length: number, max: number = PROMPT_MAX_LENGTH): string {
+  const room = max - length;
+  if (room <= 0) return "";
+  let kept = 0;
+  let end = 0;
+  for (const { segment } of graphemes.segment(text)) {
+    if (kept === room) break;
+    kept++;
+    end += segment.length;
+  }
+  return text.slice(0, end);
 }
 
 /** Whose prompts the copies carry: the set for every repository, or the repository's own. */

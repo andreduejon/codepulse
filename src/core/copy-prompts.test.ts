@@ -4,7 +4,9 @@ import {
   type CopyCommand,
   type CopyPromptSettings,
   copyPromptSettingsIn,
+  fittingInsert,
   promptFor,
+  promptLength,
   promptsInUse,
   withCopyPrompt,
   withCopyPromptSettings,
@@ -118,5 +120,24 @@ describe("the prompts in the settings file", () => {
     expect(
       applyPromptChange(settings({ global }), { kind: "text", copy: COPY, text: "Find the cause. " }).global,
     ).toEqual({});
+  });
+});
+
+describe("the prompt's 1000 characters", () => {
+  test("a character is what shows as one: wide, an emoji of several, a flag, an accent written in two", () => {
+    expect(promptLength("abc")).toBe(3);
+    expect(promptLength("字界")).toBe(2);
+    expect(promptLength("👨‍👩‍👧‍👦")).toBe(1);
+    expect(promptLength("🇩🇪")).toBe(1);
+    expect(promptLength("e\u0301")).toBe(1);
+    expect(promptLength("a\nb")).toBe(3);
+  });
+
+  test("an insert keeps what fits, never a character cut in two, and nothing once the prompt is full or over", () => {
+    expect(fittingInsert("XYZ", 998, 1000)).toBe("XY");
+    expect(fittingInsert("字👨‍👩‍👧‍👦界", 998, 1000)).toBe("字👨‍👩‍👧‍👦");
+    expect(fittingInsert("X", 1000, 1000)).toBe("");
+    expect(fittingInsert("X", 1500, 1000)).toBe("");
+    expect(fittingInsert("short", 0, 1000)).toBe("short");
   });
 });

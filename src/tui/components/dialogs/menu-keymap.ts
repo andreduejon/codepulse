@@ -41,9 +41,9 @@ export function routeMenuKey(input: MenuKeyInput): MenuKeyDecision {
         return { action: "cancel-edit", consume: true };
       case "return":
       case "kpenter":
-        // A field of several lines: shift+enter and alt+enter (where the terminal tells them apart) are a new line,
-        // as ctrl+j is. The field takes them.
-        if (input.multiline && (input.shift || input.meta)) return { action: "none", consume: false };
+        // A field of several lines: shift+enter, ctrl+enter and alt+enter (where the terminal tells them apart) are a
+        // new line, as ctrl+j is. The field takes them.
+        if (input.multiline && (input.shift || input.ctrl || input.meta)) return { action: "none", consume: false };
         return { action: "save-edit", consume: true };
       case "up":
       case "down":

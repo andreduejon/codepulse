@@ -53,6 +53,8 @@ export type SettingItem =
       label: string;
       explanation?: string;
       options: readonly string[];
+      /** A word muted beside an option in the list: `changed`. */
+      optionNote?: (option: string) => string | undefined;
       get: () => string;
       set: (v: string) => void;
     }

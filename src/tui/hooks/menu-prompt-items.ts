@@ -69,6 +69,11 @@ export function promptItems(opts: {
       label: "Copy",
       explanation: "Which copy as JSON the rows below change.",
       options: opts.copies.map(entry => entry.name),
+      // Which prompts differ from the one they came with, without opening each.
+      optionNote: name => {
+        const entry = opts.copies.find(copy => copy.name === name);
+        return entry && promptText(set(), entry.copy) !== entry.copy.prompt ? "changed" : undefined;
+      },
       get: () => current().name,
       set: name => {
         const entry = opts.copies.find(copy => copy.name === name);

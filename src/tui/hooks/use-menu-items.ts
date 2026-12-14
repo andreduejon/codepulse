@@ -23,6 +23,7 @@ import {
 } from "../settings/repository-preferences";
 import type { RepoSettings } from "../types/repo-settings";
 import { branchColors, branchItems, branchTrackWidths } from "./menu-branch-items";
+import { cursorAfterRowsChange } from "./menu-cursor";
 import { buildDashboardItems } from "./menu-dashboard-items";
 import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
 import { copySubject, promptItems } from "./menu-prompt-items";
@@ -389,37 +390,20 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
 
   const selectedItemIndex = createMemo(() => selectableIndices()[currentCursor()]);
 
-  // Rows coming or going above the cursor (a provider turned on adds its settings) leave it on its row: each time the
-  // cursor is set it notes its tab's row (kind, label, and which of the rows alike it is: every provider has an
-  // `Enabled`), and once the rows change, or the tab shows again, it finds that row again. Its row gone (npm's, once
-  // pnpm is found, maybe while another tab showed), the cursor stays where it was, on the last row at most, and goes
-  // back to the row if it comes back.
+  // Rows coming, going or turning on or off above the cursor (a provider turned on adds its settings, Reset to default
+  // comes on once the prompt is changed) leave it on its row: each time the cursor is set it notes its tab's row (kind,
+  // label, and which of the rows alike it is: every provider has an `Enabled`), and once the rows change, or the tab
+  // shows again, it finds that row again (menu-cursor.ts says where it goes when the row is off or gone).
   createEffect(
-    on(activeItems, items => {
+    on([activeItems, () => selectableIndices().join(",")], ([items]) => {
       const row = cursorRows[opts.activeTab()];
       const target = row
         ? items.map((item, i) => (rowKey(item) === row.key ? i : -1)).filter(i => i >= 0)[row.occurrence]
         : undefined;
-      const selectable = selectableIndices();
-      if (target !== undefined) {
-        const cursor = selectable.indexOf(target);
-        if (cursor >= 0 && cursor !== currentCursor()) setCurrentCursor(cursor);
-        return;
-      }
-      const clamped = Math.max(0, Math.min(currentCursor(), selectable.length - 1));
-      if (clamped !== currentCursor()) setCurrentCursor(clamped, false);
+      const next = cursorAfterRowsChange({ selectable: selectableIndices(), target, current: currentCursor() });
+      if (next.cursor !== currentCursor()) setCurrentCursor(next.cursor, next.note);
+      else if (next.note) noteCursorRow();
     }),
-  );
-
-  // A row the cursor is on turned unselectable while the rows stay the same (Reset to default, once the prompt is the
-  // default, greys itself out): the cursor goes to the last selectable row before it, never past the end.
-  createEffect(
-    on(
-      () => selectableIndices().length,
-      count => {
-        if (count > 0 && currentCursor() >= count) setCurrentCursor(count - 1);
-      },
-    ),
   );
 
   // Placed after selectedItemIndex/activeItems to avoid TDZ with createMemo's eager evaluation.

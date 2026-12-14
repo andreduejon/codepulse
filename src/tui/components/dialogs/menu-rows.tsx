@@ -1,7 +1,9 @@
 import type { KeyBinding, MouseEvent, Renderable, TextareaRenderable } from "@opentui/core";
 import { createSignal, type JSX, untrack } from "solid-js";
+import { fittingInsert, promptLength } from "../../../core/copy-prompts";
 import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
+import { useKeyWatch } from "../../keyboard/dispatcher";
 import { cellWidth, clipLeft, clipRight } from "../../utils/terminal-text";
 import { wrapWords } from "../../utils/wrap-words";
 import Badge from "../badge";
@@ -21,10 +23,13 @@ const withWholeValue = (
   mouse: ReturnType<MenuRowsView["rowMouse"]>,
   whole: () => string | null,
   explanation?: string,
+  /** No tooltip now: the row's list is open under it. */
+  quiet?: () => boolean,
 ) => ({
   ...mouse,
   onMouseOver: (event: MouseEvent) => {
     mouse.onMouseOver();
+    if (quiet?.()) return;
     const value = whole();
     v.hoverTip?.(event.target, value ?? explanation ?? null, value ? explanation : undefined);
   },
@@ -311,6 +316,7 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
         v.rowMouse(item, idx),
         () => (!isEditing() && cellWidth(item.get()) > width ? item.get() : null),
         item.explanation,
+        isEditing,
       )}
       backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
@@ -320,8 +326,9 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
           initial={item.get()}
           placeholder=""
           width={width}
-          suggestions={item.options.map(value => ({ value }))}
+          suggestions={item.options.map(value => ({ value, note: item.optionNote?.(value) }))}
           listFirst
+          readOnly
           listBottom={v.listBottom}
           // Only values from the list: the list closed (Esc, or typing that matches none) leaves the field as it was.
           onListChange={open => {
@@ -344,43 +351,31 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
 };
 
 /**
- * A text of several lines (a prompt): its label, then the text whole, wrapped at words, its box as tall as its lines,
- * edited where it shows. Past `maxLength` characters, what is typed or pasted is left out.
+ * A text of several lines (a prompt): its label, then the text whole, wrapped at words as the editor wraps it, its box
+ * as tall as its lines, edited where it shows. Past `maxLength` characters, what is typed or pasted is left out before
+ * it reaches the text, so undo keeps every step. Its characters are counted under it, in the warning colour once full.
  */
 const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: () => number) => {
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
-  // Muted until edited: Enter makes it the text being written.
-  const shown = () => wrapLines(item.get().trim() || item.placeholder || "");
   let area: TextareaRenderable | undefined;
-  /** The editor's lines as it wraps them: at first as the text wraps at words, then as the editor counts them. */
+  /** The editor's lines as it wraps them: all of them, so it never scrolls inside itself. */
   const [areaLines, setAreaLines] = createSignal(1);
-  /** The draft's length before the last change: what the change added is what goes past the limit. */
-  let before = 0;
+  const measure = (el: TextareaRenderable) =>
+    Math.max(1, el.editorView.measureForDimensions(LINES_WIDTH, 100_000)?.lineCount ?? 1);
   const changed = () => {
     if (!area) return;
-    let text = area.plainText;
-    const max = item.maxLength;
-    if (max != null && characters(text) > max && characters(text) > before) {
-      // Leave out what went past the limit: it was added just before the cursor.
-      const over = characters(text) - Math.max(before, max);
-      const cursor = area.cursorOffset;
-      const chars = Array.from(text);
-      const at = Array.from(text.slice(0, cursor)).length;
-      const from = Math.max(0, at - over);
-      text = [...chars.slice(0, from), ...chars.slice(at)].join("");
-      area.setText(text);
-      area.cursorOffset = chars.slice(0, from).join("").length;
-    }
-    before = characters(text);
-    v.setEditDraft(text);
-    setAreaLines(Math.max(wrapLines(text).length, area.virtualLineCount));
+    v.setEditDraft(area.plainText);
+    setAreaLines(measure(area));
     showCursor();
   };
-  /** Its characters, counted as it is written: `412/1000`, at the right an empty line under the text. */
-  const counter = () => {
-    const max = item.maxLength;
-    return max == null ? null : `${characters(isEditing() ? v.editDraft() : item.get())}/${max}`;
+  /** Its characters, counted as it is written: `412/1000`. */
+  const count = () => promptLength(isEditing() ? v.editDraft() : item.get());
+  const counter = () => (item.maxLength == null ? null : `${count()}/${item.maxLength}`);
+  /** Full, the counter says why typing stops: the warning colour, the error's once over (a file edited by hand). */
+  const counterColor = () => {
+    const max = item.maxLength ?? Number.POSITIVE_INFINITY;
+    return count() > max ? v.t().error : count() === max ? v.t().warning : v.t().foregroundMuted;
   };
   /** The Menu keeps the cursor's line in view, and at the last line the counter under it. */
   const showCursor = () =>
@@ -389,6 +384,26 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
       const row = area.visualCursor.visualRow;
       return { top: area.screenY + row, height: row >= areaLines() - 1 && counter() ? 3 : 1 };
     });
+  // ↑/↓ move the cursor without telling it moved: after any key while editing, the Menu looks where it is.
+  useKeyWatch(() => {
+    if (isEditing()) showCursor();
+  });
+  /** What may still be typed: the limit less the text, what is selected (typing replaces it) given back. */
+  const capInserts = (el: TextareaRenderable, max: number) => {
+    const length = () => promptLength(el.plainText) - (el.hasSelection() ? promptLength(el.getSelectedText()) : 0);
+    const insertText = el.insertText.bind(el);
+    const insertChar = el.insertChar.bind(el);
+    const newLine = el.newLine.bind(el);
+    el.insertText = text => {
+      const fitted = fittingInsert(text, length(), max);
+      if (fitted) insertText(fitted);
+    };
+    el.insertChar = char => {
+      if (fittingInsert(char, length(), max)) insertChar(char);
+    };
+    el.newLine = () => (fittingInsert("\n", length(), max) ? newLine() : false);
+  };
+  const mouse = v.rowMouse(item, idx);
   return (
     // The label and its lines are one row: the cursor and the mouse mark them together.
     <box
@@ -399,7 +414,15 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
       paddingX={4}
       // No tooltip: the text is there to read whole. One over the block would close and open again as the mouse
       // crosses its lines.
-      {...v.rowMouse(item, idx)}
+      {...mouse}
+      onMouseDown={(event: MouseEvent) => {
+        mouse.onMouseDown(event);
+        // A click beside the text while it is edited (the counter, the empty line) keeps the editor's keys.
+        if (isEditing())
+          queueMicrotask(() => {
+            if (area && !area.isDestroyed && !area.focused) area.focus();
+          });
+      }}
       backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
       <text flexShrink={0} wrapMode="none" fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
@@ -409,13 +432,13 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
         <textarea
           ref={el => {
             area = el;
-            before = characters(untrack(v.editDraft));
-            setAreaLines(wrapLines(untrack(v.editDraft)).length);
+            if (item.maxLength != null) capInserts(el, item.maxLength);
+            setAreaLines(Math.max(1, wrapWords(untrack(v.editDraft), LINES_WIDTH).length));
             // Opens at the end of the text: what is added most often goes there. Not once closed (Esc at once).
             queueMicrotask(() => {
               if (el.isDestroyed) return;
+              setAreaLines(measure(el));
               el.gotoBufferEnd();
-              setAreaLines(Math.max(areaLines(), el.virtualLineCount));
               showCursor();
             });
           }}
@@ -437,13 +460,14 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
           focusedBackgroundColor={v.t().backgroundElementActive}
         />
       ) : (
-        <text flexShrink={0} width="100%" wrapMode="none" fg={v.t().foregroundMuted}>
-          {shown().join("\n")}
+        // Wrapped as the editor wraps it: Enter changes nothing of where the words are.
+        <text flexShrink={0} width="100%" wrapMode="word" fg={v.t().foregroundMuted}>
+          {item.get().trim() || item.placeholder || ""}
         </text>
       )}
       {counter() ? (
         <box flexShrink={0} width="100%" marginTop={1} flexDirection="row" justifyContent="flex-end">
-          <text wrapMode="none" fg={v.t().foregroundMuted}>
+          <text wrapMode="none" fg={counterColor()}>
             {counter()}
           </text>
         </box>
@@ -453,26 +477,22 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
 };
 
 /**
- * The keys that start a new line in a prompt (Enter saves it): shift+enter, and ctrl+j and alt+enter for a terminal
- * that doesn't tell shift+enter from Enter. A terminal that tells keys apart sends ctrl+j as `j` with ctrl, not as a
+ * The keys that start a new line in a prompt (Enter saves it): ctrl+j in every terminal, and shift+enter, ctrl+enter
+ * and alt+enter where the terminal tells them from Enter (Windows Terminal keeps alt+enter for its full screen). A terminal that tells keys apart sends ctrl+j as `j` with ctrl, not as a
  * line feed, and shift+enter as Enter with shift: the field's own keys know neither, and alt+enter submits there.
  */
 const NEW_LINE_KEYS: KeyBinding[] = [
   { name: "return", shift: true, action: "newline" },
   { name: "kpenter", shift: true, action: "newline" },
   { name: "j", ctrl: true, action: "newline" },
+  { name: "return", ctrl: true, action: "newline" },
+  { name: "kpenter", ctrl: true, action: "newline" },
   { name: "return", meta: true, action: "newline" },
   { name: "kpenter", meta: true, action: "newline" },
 ];
 
 /** The text width inside a row: the Menu's 72 columns, less its frame's 1 and the row's 4 on each side. */
 const LINES_WIDTH = 72 - 2 - 8;
-
-/** Text wrapped at words to a row's width, each of its own lines too. */
-const wrapLines = (text: string): string[] => wrapWords(text, LINES_WIDTH);
-
-/** A text's characters, as the counter counts them: an emoji is one. */
-const characters = (text: string): number => Array.from(text).length;
 
 const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: () => number) => {
   if (item.multiline) return renderLines(v, item, idx);

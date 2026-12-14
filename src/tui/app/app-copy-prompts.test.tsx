@@ -87,7 +87,10 @@ test("Menu → Prompts edits a copy's prompt, turns the prompts off and resets t
         copyPrompts: { prompts: { "github.run": `${GITHUB_RUN_COPY.prompt} Answer in English.` } },
       }),
     );
-    await waitForFrame(a.setup, "smallest fix. Answer in");
+    // Saved, Reset to default comes on above the prompt and the cursor stays on the prompt: a second Enter edits it
+    // again, never resets what was just written.
+    await waitForFrame(a.setup, frame => frame.includes("smallest fix. Answer in") && frame.includes("enter edit"));
+    expect(a.frame()).not.toContain("enter confirm");
     // Off: the copies are the JSON alone, the text kept. Reset to default is on now, above the prompt.
     await press(a, "up", 4);
     a.setup.mockInput.pressEnter();
@@ -164,7 +167,7 @@ test("after Reset to default greys itself out, the keys still move the cursor an
     await waitForFrame(a.setup, "This is a GitHub Actions run");
     // The cursor is on the prompt now, the row below: Enter edits it.
     a.setup.mockInput.pressEnter();
-    await waitForFrame(a.setup, "shift+enter new line");
+    await waitForFrame(a.setup, "ctrl+j new line");
     a.setup.mockInput.pressEscape();
     await waitForFrame(a.setup, "enter edit");
     a.setup.mockInput.pressEscape();
@@ -183,13 +186,13 @@ test("a change the file can't take holds for the session: the Menu and the copie
   });
 });
 
-test("in the prompt shift+enter, ctrl+j and alt+enter start a new line, Enter saves", async () => {
+test("in the prompt shift+enter, ctrl+j, alt+enter and ctrl+enter start a new line, Enter saves", async () => {
   using file = promptsFile();
   await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
     await openPrompts(a);
     await press(a, "down", 3);
     a.setup.mockInput.pressEnter();
-    await waitForFrame(a.setup, "shift+enter new line");
+    await waitForFrame(a.setup, "ctrl+j new line");
     // Kitty's keys, as the test's screen has them: ctrl+j is `j` with ctrl, not a line feed.
     a.setup.mockInput.pressEnter({ shift: true });
     await a.setup.mockInput.typeText("One.");
@@ -197,10 +200,12 @@ test("in the prompt shift+enter, ctrl+j and alt+enter start a new line, Enter sa
     await a.setup.mockInput.typeText("Two.");
     a.setup.mockInput.pressEnter({ meta: true });
     await a.setup.mockInput.typeText("Three.");
+    a.setup.mockInput.pressEnter({ ctrl: true });
+    await a.setup.mockInput.typeText("Four.");
     a.setup.mockInput.pressEnter();
     await eventually(() =>
       expect(file.document()).toEqual({
-        copyPrompts: { prompts: { "github.run": `${GITHUB_RUN_COPY.prompt}\nOne.\nTwo.\nThree.` } },
+        copyPrompts: { prompts: { "github.run": `${GITHUB_RUN_COPY.prompt}\nOne.\nTwo.\nThree.\nFour.` } },
       }),
     );
   });
@@ -245,6 +250,98 @@ test("a prompt takes at most 1000 characters, and the Menu follows its cursor do
     a.setup.mockInput.pressEnter();
     await eventually(() =>
       expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": `${"x".repeat(995)}abcde` } } }),
+    );
+  });
+});
+
+test("Copy's list is a plain list: j/k move in it, a letter changes nothing, and it marks the prompts changed", async () => {
+  using _file = promptsFile({ copyPrompts: { prompts: { "sonar.issues": "Mark the false positives." } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 2);
+    a.setup.mockInput.pressEnter();
+    const list = await waitForFrame(a.setup, "Jenkins · build");
+    // Sonar's issues prompt is not its default: the list says so. The others are as they came.
+    expect(list).toMatch(/Sonar · issues +changed/);
+    expect(list).not.toMatch(/GitHub · run +changed/);
+    // The field keeps the value where the row showed it, at the right, as Scope's value ends.
+    const scope = a.lineIndex("Scope");
+    const end = (row: number) => (a.rows()[row] ?? "").trimEnd().length;
+    expect(end(scope + 1)).toBe(end(scope));
+    for (const key of ["j", "j", "s", "k"]) {
+      a.setup.mockInput.pressKey(key);
+      await settle(a.setup);
+    }
+    expect(a.frame()).toContain("Jenkins · build");
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, frame => /Copy +Jenkins · build +$/m.test(frame));
+  });
+});
+
+test("at 1000 characters wide ones stay whole: a key or a paste past the limit changes nothing it holds, and undo works", async () => {
+  // 990 characters, ten of them wide: at the start, so a cell and a character are not the same place.
+  const full = `${"字".repeat(10)}${"x".repeat(980)}`;
+  using file = promptsFile({ copyPrompts: { prompts: { "github.run": full } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 60 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 4);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "990/1000");
+    // A paste of 15 keeps the first 10, whole characters only.
+    await a.setup.mockInput.pasteBracketedText("界界界界界abcdefghij");
+    await waitForFrame(a.setup, "1000/1000");
+    // Full: a key and a new line take nothing.
+    await a.setup.mockInput.typeText("Q");
+    a.setup.mockInput.pressKey("j", { ctrl: true });
+    await settle(a.setup);
+    expect(a.frame()).toContain("1000/1000");
+    // Undo takes back the paste: nothing refused cleared it.
+    a.setup.mockInput.pressKey("-", { ctrl: true });
+    await waitForFrame(a.setup, "990/1000");
+    await a.setup.mockInput.pasteBracketedText("界界界界界abcdefghij");
+    await waitForFrame(a.setup, "1000/1000");
+    a.setup.mockInput.pressEnter();
+    await eventually(() =>
+      expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": `${full}界界界界界abcde` } } }),
+    );
+  });
+});
+
+test("on a small screen the Menu follows the prompt's cursor up and down, and after a resize", async () => {
+  const long = Array.from({ length: 14 }, (_, at) => `Line ${at + 1}.`).join("\n");
+  using _file = promptsFile({ copyPrompts: { prompts: { "github.run": long } } });
+  await withSetup(await mountApp({ commits, width: 100, height: 30 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 4);
+    a.setup.mockInput.pressEnter();
+    // Opened at its end: the last line and the counter show.
+    await waitForFrame(a.setup, frame => frame.includes("Line 14.") && frame.includes("/1000"));
+    // ↑ to the first line: the Menu follows it up.
+    for (let line = 0; line < 13; line++) a.setup.mockInput.pressArrow("up");
+    await waitForFrame(a.setup, frame => frame.includes("Line 1.") && !frame.includes("Line 14."));
+    // ↓ back to the end, then a smaller screen: the cursor's line and the counter still show.
+    for (let line = 0; line < 13; line++) a.setup.mockInput.pressArrow("down");
+    await waitForFrame(a.setup, frame => frame.includes("Line 14.") && frame.includes("/1000"));
+    a.setup.resize(80, 20);
+    await waitForFrame(a.setup, frame => frame.includes("Line 14.") && frame.includes("/1000"));
+  });
+});
+
+test("a click on the counter while the prompt is edited keeps the editor's keys", async () => {
+  using file = promptsFile();
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 3);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "ctrl+j new line");
+    await a.click("/1000");
+    await settle(a.setup);
+    await a.setup.mockInput.typeText(" Kept.");
+    a.setup.mockInput.pressEnter();
+    await eventually(() =>
+      expect(file.document()).toEqual({
+        copyPrompts: { prompts: { "github.run": `${GITHUB_RUN_COPY.prompt} Kept.` } },
+      }),
     );
   });
 });
