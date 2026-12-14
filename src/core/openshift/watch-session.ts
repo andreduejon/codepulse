@@ -181,8 +181,10 @@ export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
             child.abort();
             signal.removeEventListener("abort", onAbort);
           }
-          if (!signal.aborted && isCurrent()) ports.onLiveState("loading");
           if (signal.aborted || !isCurrent()) return;
+          // Its watches ended: no longer live. Waiting to read the list again is not fetching (with nothing to watch
+          // it was never live, and waits up to 10 s): the next read says it is.
+          if (running.length > 0) ports.onLiveState("idle");
           if (results.includes("auth")) {
             ports.freeze();
             ports.setStatus("error", OPENSHIFT_BANNER.tokenExpired);

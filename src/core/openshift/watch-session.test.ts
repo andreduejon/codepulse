@@ -51,8 +51,11 @@ function harness(lists: OpenShiftListedInventory[], token: string | null = "secr
   let held: OpenShiftListedInventory | null = null;
   let frozen = false;
   let listCalls = 0;
+  /** What it said while it waited to read the list again: the state before each later read's own `loading`. */
+  const waited: (OpenShiftLiveState | undefined)[] = [];
   const api: WatchApi = {
     fetchOpenShiftResources: async () => {
+      if (listCalls > 0) waited.push(states.at(-2));
       const next = lists[Math.min(listCalls, lists.length - 1)];
       listCalls++;
       return { ...next, resources: [...next.resources] };
@@ -85,6 +88,7 @@ function harness(lists: OpenShiftListedInventory[], token: string | null = "secr
     sessions,
     watches,
     states,
+    waited,
     statuses,
     applied,
     held: () => held,
@@ -160,6 +164,8 @@ test("one watch that ends reads the list again, and every watch starts from it",
   await waitFor(() => h.watches.length === 2);
   expect(h.watches[1].version).toBe("9");
   expect(h.listCalls()).toBe(2);
+  // Its watches ended: no longer live, and not fetching until the list is read.
+  expect(h.waited).toEqual(["idle"]);
   stop.abort();
   await session;
 });
@@ -218,6 +224,8 @@ test("with nothing to watch (no version to watch from), the list is read again l
   await waitFor(() => h.listCalls() >= 6);
   // Waits of 5, 10, 20, 40 and 80 ms between the six: at 5 ms each it took 25.
   expect(performance.now() - started).toBeGreaterThanOrEqual(150);
+  // Reading the list is fetching, the waits between are not (up to 10 s each).
+  expect(h.waited.slice(0, 5)).toEqual(["idle", "idle", "idle", "idle", "idle"]);
   stop.abort();
   await session;
 });
