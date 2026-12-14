@@ -1,5 +1,5 @@
 import type { KeyBinding, MouseEvent, Renderable, TextareaRenderable } from "@opentui/core";
-import { createMemo, type JSX, untrack } from "solid-js";
+import { createSignal, type JSX, untrack } from "solid-js";
 import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
 import { cellWidth, clipLeft, clipRight } from "../../utils/terminal-text";
@@ -60,12 +60,16 @@ export interface MenuRowsView {
   branchTrackWidths: () => { addColWidth: number; delColWidth: number };
   valueDisplay: (item: SettingItem) => string;
   editingIdx: () => number | null;
+  /** The row being edited, or null. */
+  editingItem: () => SettingItem | null;
   editDraft: () => string;
   setEditDraft: (value: string) => void;
   /** A list's value taken (Enter or a click in it): the row's `set`, and the list closes. */
   submitSelect: (value: string) => void;
   /** Esc in a list, or a field's edit dropped: nothing changes. */
   cancelEdit: () => void;
+  /** Scrolls the Menu, once laid out, so these screen rows show (a field of several lines: its cursor's). */
+  showRows?: (rows: () => { top: number; height: number } | null) => void;
   /** The first screen row an open list may not reach below (the Menu's end): longer, it opens above. */
   listBottom?: () => number | undefined;
   /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
@@ -260,7 +264,16 @@ const renderSettingRow = (
 ) => {
   const isDisabled = () => (item.kind === "action" || item.kind === "toggle") && !!item.disabled?.();
   const isSelected = () => !isDisabled() && v.selectedIndex() === idx();
+  /** A field's characters, counted as it is written: `412/1000 characters`, muted. */
+  const counter = () => {
+    const counted = item.kind === "action" ? item.counts : undefined;
+    if (!counted?.maxLength) return null;
+    const text = v.editingItem() === counted ? v.editDraft() : counted.get();
+    return `${characters(text)}/${counted.maxLength} characters`;
+  };
   const paddedVal = () => {
+    const count = counter();
+    if (count) return count.padStart(VALUE_COL_WIDTH);
     const val = v.valueDisplay(item);
     if (!val) return " ".padStart(VALUE_COL_WIDTH);
     return (item.kind === "dialog" || item.kind === "action" ? val : `[${val}]`).padStart(VALUE_COL_WIDTH);
@@ -280,7 +293,7 @@ const renderSettingRow = (
       backgroundColor={isDisabled() ? undefined : rowBg(v, item, isSelected())}
     >
       <FitText fg={labelColor()}>{width => cutTo(item.label, width)}</FitText>
-      <text flexShrink={0} wrapMode="none" fg={isDisabled() ? v.t().foregroundMuted : v.t().foreground}>
+      <text flexShrink={0} wrapMode="none" fg={isDisabled() || counter() ? v.t().foregroundMuted : v.t().foreground}>
         {paddedVal()}
       </text>
       <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
@@ -341,20 +354,47 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
   );
 };
 
-/** A text of several lines (a prompt): its label, then the text whole, wrapped at words, edited where it shows. */
-const renderLines = (
-  v: MenuRowsView,
-  item: Extract<SettingItem, { kind: "editable" }>,
-  idx: () => number,
-  lines: number,
-) => {
+/**
+ * A text of several lines (a prompt): its label, then the text whole, wrapped at words, its box as tall as its lines,
+ * edited where it shows. Past `maxLength` characters, what is typed or pasted is left out.
+ */
+const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: () => number) => {
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
-  const text = () => item.get();
-  /** The text in the lines it has, wrapped at words: past them, the last line ends in `…` (Enter shows it whole). */
-  const shown = createMemo(() => fitLines(text().trim() || item.placeholder || "", lines));
   // Muted until edited: Enter makes it the text being written.
+  const shown = () => wrapLines(item.get().trim() || item.placeholder || "");
   let area: TextareaRenderable | undefined;
+  /** The editor's lines as it wraps them: at first as the text wraps at words, then as the editor counts them. */
+  const [areaLines, setAreaLines] = createSignal(1);
+  /** The draft's length before the last change: what the change added is what goes past the limit. */
+  let before = 0;
+  const changed = () => {
+    if (!area) return;
+    let text = area.plainText;
+    const max = item.maxLength;
+    if (max != null && characters(text) > max && characters(text) > before) {
+      // Leave out what went past the limit: it was added just before the cursor.
+      const over = characters(text) - Math.max(before, max);
+      const cursor = area.cursorOffset;
+      const chars = Array.from(text);
+      const at = Array.from(text.slice(0, cursor)).length;
+      const from = Math.max(0, at - over);
+      text = [...chars.slice(0, from), ...chars.slice(at)].join("");
+      area.setText(text);
+      area.cursorOffset = chars.slice(0, from).join("").length;
+    }
+    before = characters(text);
+    v.setEditDraft(text);
+    setAreaLines(Math.max(wrapLines(text).length, area.virtualLineCount));
+    showCursor();
+  };
+  /** The Menu keeps the cursor's line in view, and at the last line the counter two rows under it. */
+  const showCursor = () =>
+    v.showRows?.(() => {
+      if (!area || area.isDestroyed) return null;
+      const row = area.visualCursor.visualRow;
+      return { top: area.screenY + row, height: row >= areaLines() - 1 ? 3 : 1 };
+    });
   return (
     // An empty line above and below: the one-line settings, the text and what comes after read as their own groups.
     // The label and its lines are one row: the cursor and the mouse mark them together.
@@ -365,45 +405,50 @@ const renderLines = (
       width="100%"
       marginY={1}
       paddingX={4}
-      // No tooltip: the text is there to read, and Enter shows it whole. One over the block would close and open
-      // again as the mouse crosses its lines.
+      // No tooltip: the text is there to read whole. One over the block would close and open again as the mouse
+      // crosses its lines.
       {...v.rowMouse(item, idx)}
       backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
       <text flexShrink={0} wrapMode="none" fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
         {item.label}
       </text>
-      <box flexShrink={0} height={lines} width="100%" overflow="hidden">
-        {isEditing() ? (
-          <textarea
-            ref={el => {
-              area = el;
-              // Opens at the end of the text: what is added most often goes there. Not once closed (Esc at once).
-              queueMicrotask(() => {
-                if (!el.isDestroyed) el.gotoBufferEnd();
-              });
-            }}
-            focused
-            height={lines}
-            width="100%"
-            wrapMode="word"
-            initialValue={untrack(v.editDraft)}
-            placeholder={item.placeholder ?? null}
-            onContentChange={() => v.setEditDraft(area?.plainText ?? "")}
-            textColor={v.t().foreground}
-            focusedTextColor={v.t().foreground}
-            placeholderColor={v.t().foregroundMuted}
-            cursorColor={v.t().accent}
-            keyBindings={NEW_LINE_KEYS}
-            backgroundColor={v.t().backgroundElementActive}
-            focusedBackgroundColor={v.t().backgroundElementActive}
-          />
-        ) : (
-          <text width="100%" wrapMode="none" fg={v.t().foregroundMuted}>
-            {shown().lines.join("\n")}
-          </text>
-        )}
-      </box>
+      {isEditing() ? (
+        <textarea
+          ref={el => {
+            area = el;
+            before = characters(untrack(v.editDraft));
+            setAreaLines(wrapLines(untrack(v.editDraft)).length);
+            // Opens at the end of the text: what is added most often goes there. Not once closed (Esc at once).
+            queueMicrotask(() => {
+              if (el.isDestroyed) return;
+              el.gotoBufferEnd();
+              setAreaLines(Math.max(areaLines(), el.virtualLineCount));
+              showCursor();
+            });
+          }}
+          focused
+          flexShrink={0}
+          height={areaLines()}
+          width="100%"
+          wrapMode="word"
+          initialValue={untrack(v.editDraft)}
+          placeholder={item.placeholder ?? null}
+          onContentChange={changed}
+          onCursorChange={showCursor}
+          textColor={v.t().foreground}
+          focusedTextColor={v.t().foreground}
+          placeholderColor={v.t().foregroundMuted}
+          cursorColor={v.t().accent}
+          keyBindings={NEW_LINE_KEYS}
+          backgroundColor={v.t().backgroundElementActive}
+          focusedBackgroundColor={v.t().backgroundElementActive}
+        />
+      ) : (
+        <text flexShrink={0} width="100%" wrapMode="none" fg={v.t().foregroundMuted}>
+          {shown().join("\n")}
+        </text>
+      )}
     </box>
   );
 };
@@ -424,18 +469,14 @@ const NEW_LINE_KEYS: KeyBinding[] = [
 /** The text width inside a row: the Menu's 72 columns, less its frame's 1 and the row's 4 on each side. */
 const LINES_WIDTH = 72 - 2 - 8;
 
-/** Text wrapped at words into at most `count` lines: cut, the last one ends in `…`. */
-export function fitLines(text: string, count: number, width = LINES_WIDTH): { lines: string[]; cut: boolean } {
-  const all = wrapWords(text, width);
-  if (all.length <= count) return { lines: all, cut: false };
-  const kept = all.slice(0, count);
-  const last = kept[count - 1] ?? "";
-  kept[count - 1] = `${cutTo(last, width - 1).replace(/…$/, "")}…`;
-  return { lines: kept, cut: true };
-}
+/** Text wrapped at words to a row's width, each of its own lines too. */
+const wrapLines = (text: string): string[] => wrapWords(text, LINES_WIDTH);
+
+/** A text's characters, as the counter counts them: an emoji is one. */
+const characters = (text: string): number => Array.from(text).length;
 
 const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: () => number) => {
-  if (item.lines) return renderLines(v, item, idx, item.lines);
+  if (item.multiline) return renderLines(v, item, idx);
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
   const valid = () => item.valid?.();

@@ -22,8 +22,8 @@
     │ │ │                                                            cause of the failure, say whether it looks flaky or caused by
     │ █ │                       484821c  feat(i18n): add German      the change, and propose the smallest fix.
     │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the
-    │ │ │                                                            Reset to default
+    │ █ │                       3ad11a2  feat(i18n): extract the     Reset to default                  221/1000 characters
+    │ │ │
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
     │ │ │ │
     │ │ │ █                     9d1b361  fix(search): ignore acc
@@ -69,8 +69,8 @@
     │ │ │                                                            cause of the failur│ Snyk · dependencies            │aused by
     │ █ │                       484821c  feat(i18n): add German      the change, and pro│ Sonar · issues                 │
     │ │ │                                                                               │ Sonar · analysis               │
-    │ █ │                       3ad11a2  feat(i18n): extract the                        └────────────────────────────────┘
-    │ │ │                                                            Reset to default
+    │ █ │                       3ad11a2  feat(i18n): extract the     Reset to default   └────────────────────────────────┘
+    │ │ │
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
     │ │ │ │
     │ │ │ █                     9d1b361  fix(search): ignore acc
@@ -116,8 +116,8 @@
     │ │ │                                                            cause of the failure, say whether it looks flaky or caused by
     │ █ │                       484821c  feat(i18n): add German      the change, and propose the smallest fix. Answer in English.
     │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the
-    │ │ │                                                            Reset to default
+    │ █ │                       3ad11a2  feat(i18n): extract the     Reset to default                  240/1000 characters
+    │ │ │
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
     │ │ │ │
     │ │ │ █                     9d1b361  fix(search): ignore acc

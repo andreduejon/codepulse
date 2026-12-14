@@ -204,3 +204,44 @@ test("in the prompt shift+enter, ctrl+j and alt+enter start a new line, Enter sa
     );
   });
 });
+
+test("the prompt shows whole, its box as tall as its lines, and grows as it is written", async () => {
+  const long = Array.from({ length: 9 }, (_, at) => `Line ${at + 1} of the prompt.`).join("\n");
+  using _file = promptsFile({ copyPrompts: { prompts: { "github.run": long } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await waitForFrame(a.setup, "Line 9 of the prompt.");
+    // Every line, then an empty one, then Reset with the prompt's characters counted.
+    expect(a.lineIndex("Line 9 of the prompt.") - a.lineIndex("Line 1 of the prompt.")).toBe(8);
+    expect(a.lineIndex("Reset to default")).toBe(a.lineIndex("Line 9 of the prompt.") + 2);
+    expect(a.rows()[a.lineIndex("Reset to default")]).toMatch(/Reset to default +197\/1000 characters/);
+    await press(a, "down", 3);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "enter save");
+    a.setup.mockInput.pressKey("j", { ctrl: true });
+    await a.setup.mockInput.typeText("Line 10.");
+    const frame = await waitForFrame(a.setup, "206/1000 characters");
+    expect(frame).toContain("Line 1 of the prompt.");
+    expect(a.lineIndex("Line 10.")).toBe(a.lineIndex("Line 9 of the prompt.") + 1);
+    expect(a.lineIndex("Reset to default")).toBe(a.lineIndex("Line 10.") + 2);
+  });
+});
+
+test("a prompt takes at most 1000 characters, and the Menu follows its cursor down to the counter", async () => {
+  using file = promptsFile({ copyPrompts: { prompts: { "github.run": "x".repeat(995) } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await openPrompts(a);
+    // Taller than the Menu: the counter under it is out of view until the cursor at its end brings it.
+    expect(a.frame()).not.toContain("995/1000 characters");
+    await press(a, "down", 3);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "enter save");
+    await a.setup.mockInput.typeText("abcdefghij");
+    // What went past 1000 characters is left out.
+    await waitForFrame(a.setup, "1000/1000 characters");
+    a.setup.mockInput.pressEnter();
+    await eventually(() =>
+      expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": `${"x".repeat(995)}abcde` } } }),
+    );
+  });
+});

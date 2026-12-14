@@ -65,6 +65,8 @@ export type SettingItem =
       run: () => void;
       disabled?: () => boolean;
       explanation?: string;
+      /** Its value column counts this field's characters, muted (`412/1000 characters`): the draft's while edited. */
+      counts?: Extract<SettingItem, { kind: "editable" }>;
     }
   | { kind: "section"; label: string; count: number; collapsed: () => boolean; toggle: () => void }
   | { kind: "badge"; name: string; colorIndex: number; dimmed?: boolean }
@@ -86,10 +88,12 @@ export type SettingItem =
       /** Cut at the end, keeping the start (a command's program), instead of keeping the end (an address's path). */
       keepStart?: boolean;
       /**
-       * A text of several lines (a prompt): it shows whole under its label, in this many lines, wrapped at words, and
-       * is edited there. Enter saves it, as any field's.
+       * A text of several lines (a prompt): it shows whole under its label, wrapped at words, its box as tall as its
+       * lines, and is edited there. Enter saves it, as any field's.
        */
-      lines?: number;
+      multiline?: boolean;
+      /** The most characters it takes: past them, what is typed or pasted is left out. */
+      maxLength?: number;
     };
 
 /** Usable width for copyable text: dialog=70 - 2(paddingX=1) - 8(paddingX=4) = 60 */

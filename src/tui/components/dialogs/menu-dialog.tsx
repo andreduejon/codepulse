@@ -2,6 +2,7 @@ import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable
 import { batch, createEffect, createSignal, For, Show } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
+import { scrollDeltaFor } from "../../../core/scroll-window";
 import type { ConfigInfo } from "../../../core/settings/config";
 import { SHIFT_JUMP } from "../../constants";
 import { useAppState } from "../../context/state";
@@ -15,7 +16,7 @@ import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import type { RepoSettings } from "../../types/repo-settings";
-import { scrollIndexedItemIntoView } from "../../utils/scroll";
+import { scheduleScrollAfterLayout, scrollIndexedItemIntoView, useScrollSchedule } from "../../utils/scroll";
 import { scrolledCells } from "../../utils/terminal-text";
 import { useHoverTip } from "../hover-tip";
 import { type KeyHintItem, KeyHintList } from "../key-hint";
@@ -325,7 +326,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       meta: e.meta,
       selectedKind:
         selected?.kind === "editable" || selected?.kind === "select" ? "editable" : selected ? "other" : null,
-      multiline: selected?.kind === "editable" && !!selected.lines,
+      multiline: selected?.kind === "editable" && !!selected.multiline,
     });
     if (decision.consume) {
       e.preventDefault();
@@ -345,6 +346,18 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (scrollboxRef && ref) scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
   });
 
+  /** Rows a field of several lines asks to see (its cursor's, and the counter under it at its end), once laid out. */
+  const rowsSchedule = useScrollSchedule();
+  const showRows = (rows: () => { top: number; height: number } | null) =>
+    scheduleScrollAfterLayout(rowsSchedule, () => {
+      const at = rows();
+      if (!scrollboxRef || !at) return true;
+      const view = scrollboxRef.viewport;
+      const delta = scrollDeltaFor(at.top, at.height, view.screenY, view.height, 0);
+      if (delta !== 0) scrollboxRef.scrollBy({ x: 0, y: delta });
+      return true;
+    });
+
   // ── Rows ──────────────────────────────────────────────────────────
   const hoverTip = useHoverTip();
   const rowsView: MenuRowsView = {
@@ -360,10 +373,15 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     branchTrackWidths,
     valueDisplay,
     editingIdx,
+    editingItem: () => {
+      const idx = editingIdx();
+      return idx == null ? null : (activeItems()[idx] ?? null);
+    },
     editDraft,
     setEditDraft,
     submitSelect,
     cancelEdit,
+    showRows,
     listBottom: () => (scrollboxRef ? scrollboxRef.screenY + scrollboxRef.height : undefined),
     hoverTip: (target, text, note) => hoverTip(target, target && text ? { text, hint: note } : null),
   };
@@ -377,7 +395,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
     const edited = editing == null ? undefined : activeItems()[editing];
-    if (edited?.kind === "editable" && edited.lines)
+    if (edited?.kind === "editable" && edited.multiline)
       return [
         { key: "enter", desc: " save", onClick: saveEdit },
         { key: "shift+enter", desc: " new line" },

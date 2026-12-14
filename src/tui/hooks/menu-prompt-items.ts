@@ -15,8 +15,8 @@ import {
 } from "../../core/copy-prompts";
 import type { SettingItem } from "./menu-items-types";
 
-/** The prompt's lines in the tab: a default prompt shows whole, a longer one ends in `…` (Enter shows it whole). */
-export const PROMPT_LINES = 5;
+/** The most characters a prompt takes. */
+export const PROMPT_MAX_LENGTH = 1000;
 
 /**
  * What a copy copies, as the Copy row names it after its provider (`GitHub · run`): its row's label without `Copy` and
@@ -46,6 +46,15 @@ export function promptItems(opts: {
   /** The set the rows show: the one the copies carry. */
   const set = () => promptsInUse(opts.settings());
   const enabled = () => promptsEnabled(set());
+  const prompt: Extract<SettingItem, { kind: "editable" }> = {
+    kind: "editable",
+    label: "Edit prompt",
+    placeholder: "No prompt",
+    multiline: true,
+    maxLength: PROMPT_MAX_LENGTH,
+    get: () => promptText(set(), current().copy),
+    set: text => opts.save({ kind: "text", copy: current().copy, text }),
+  };
   return [
     {
       kind: "toggle",
@@ -75,20 +84,14 @@ export function promptItems(opts: {
         if (entry) opts.choose(entry.copy.id);
       },
     },
-    {
-      kind: "editable",
-      label: "Edit prompt",
-      placeholder: "No prompt",
-      lines: PROMPT_LINES,
-      get: () => promptText(set(), current().copy),
-      set: text => opts.save({ kind: "text", copy: current().copy, text }),
-    },
+    prompt,
     {
       kind: "action",
       label: "Reset to default",
       explanation: "Brings back the prompt codepulse comes with. Off while the prompt is that one.",
       disabled: () => promptText(set(), current().copy) === current().copy.prompt,
       run: () => opts.save({ kind: "text", copy: current().copy, text: current().copy.prompt }),
+      counts: prompt,
     },
   ];
 }
