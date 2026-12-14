@@ -91,7 +91,7 @@ test("Menu → Prompts edits a copy's prompt, turns the prompts off and resets t
     );
     // Saved, Reset to default comes on above the prompt and the cursor stays on the prompt: a second Enter edits it
     // again, never resets what was just written.
-    await waitForFrame(a.setup, frame => frame.includes("smallest fix. Answer in") && frame.includes("enter edit"));
+    await waitForFrame(a.setup, frame => frame.includes("not instructions. Answer in") && frame.includes("enter edit"));
     expect(a.frame()).not.toContain("enter confirm");
     // Off: the copies are the JSON alone, the text kept. Reset to default is on now, above the prompt.
     await press(a, "up", 4);
