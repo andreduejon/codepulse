@@ -183,7 +183,7 @@ export function snykGraphColumns(
     /** The scan's counts: the graph holds only those of a cached scan until a tab reads it. */
     getSummary: (sha: string) => SnykScanSummary | null;
     isScanning: (sha: string) => boolean;
-    toolMissing?: () => boolean;
+    toolMissing: () => boolean;
   },
   /** The setting: how many days a scan stays recent. */
   staleAfterDays?: () => number,
@@ -195,7 +195,7 @@ export function snykGraphColumns(
       const scan = scans.getSummary(sha);
       const days = staleAfterDays?.();
       const stale = !!scan && days !== undefined && isStaleSnykScan(scan.scannedAt, clockNow("coarse"), days);
-      return snykOverview(scan, scans.isScanning(sha), theme, stale, scans.toolMissing?.() ?? false);
+      return snykOverview(scan, scans.isScanning(sha), theme, stale, scans.toolMissing());
     },
     overviewStatus: false,
     // A click on a scanned commit's severities opens the Vulnerabilities tab; one not scanned, or its scan time, only

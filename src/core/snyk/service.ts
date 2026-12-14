@@ -310,12 +310,16 @@ export function createSnykService(ports: SnykServicePorts) {
         entry.epoch === epoch &&
         entry.repoPath === app.repoPath()
       ) {
+        // The tool ran (not the cache answering): asked to scan again, the working tree (never cached), or a commit
+        // this window knew no scan of. A cached scan another window wrote says nothing of the tool here.
+        const key = scanResult.sha.toLowerCase();
+        const ran = entry.force || ofWorkingTree || !(results.has(key) || summaries.has(key));
         // The working tree's scan replaces the last whatever it found: it is of other files.
         mergeResult(scanResult, entry.epoch, entry.force || ofWorkingTree);
         if (ofWorkingTree) workingTreeBasis = basis;
         if (failedOutOfSight?.sha === entry.sha) clearBackgroundError();
         if (failedInSight?.sha === entry.sha) failedInSight = null;
-        setToolMissing(false);
+        if (ran) setToolMissing(false);
         app.noteSuccess();
         // Coverage gaps (failed or skipped projects) show in the Dependencies tab, not the banner.
         if (queue.length === 0) app.setStatus(settledStatus());
@@ -338,6 +342,8 @@ export function createSnykService(ports: SnykServicePorts) {
         // A partial rescan kept the complete snapshot: Snyk still works, so it's a warning for the tab notice.
         const partial = failureOf(error) === "partial";
         if (failureOf(error) === "tool") setToolMissing(true);
+        // A partial rescan ran the tool: it is there.
+        else if (partial) setToolMissing(false);
         app.setStatus(partial ? providerWarning(message) : providerError(message));
         if (!partial && app.view() !== "snyk") setFailedOutOfSight({ sha: entry.sha, message });
         else if (!partial) failedInSight = { sha: entry.sha, message };

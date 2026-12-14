@@ -77,14 +77,15 @@ badge does. An empty cell (`·······`) or a column of dates only selects t
 under the mouse, as a clickable one does: its colour 20% lighter (darker when it is near the text colour, or in a
 light theme), a muted one's text brighter.
 
-A commit's node in the graph (its `█`, or the `◀` / `▶` that stands for it while the graph scrolls sideways) turns
-20% lighter under the mouse, as a badge a click opens, and explains itself: a line for every provider turned on, in the
-views' order and in every view, with the badges its own columns show for that commit (`✗1`, `C0 H3 M1 L0`,
-`✓ S0 R16 M80 H3`) and its time, or that it has nothing (`no runs`, `not scanned`). Where the table doesn't fit (a
-small terminal) there is no tooltip. A click on a node does what `a` does, through that commit: ancestry mode on, off
-again with a click on the same node, and on another commit's node it moves there. In search or path mode a click
-only selects the commit, the mode kept. A double click opens the commit's details, as on its row. The working tree's
-row has no node to click.
+A commit's node in the graph (its `█`, or the `◀` / `▶` that stands for it while the graph scrolls sideways) turns 20%
+lighter under the mouse, as a badge a click opens, and explains itself: a line for every provider turned on, in the
+views' order and in every view, with the badges its own columns show for that commit (`✗1`, `C0 H3 M1 L0`, `✓ S0 R16
+M80 H3`) and its time, or that it has nothing (`no runs`, `not scanned`). A provider still loading says `fetching…`,
+one whose request failed `failed`, and one that can't run (Snyk without its token or its command-line tool)
+`unavailable`. Where the table doesn't fit (a small terminal) there is no tooltip. A click on a node does what `a`
+does, through that commit: ancestry mode on, off again with a click on the same node, and on another commit's node it
+moves there. In search or path mode a click only selects the commit, the mode kept. A double click opens the commit's
+details, as on its row. The working tree's row has no node to click.
 
 The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
 more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the
@@ -233,7 +234,9 @@ run, as nothing runs before its Save: a tool on PATH whose version command fails
 **Menu → Prompts** (`:prompts`) sets the prompt each copy as JSON carries for the AI assistant you paste it into:
 GitHub's *Copy run as JSON*, Jenkins' *Copy build as JSON*, Sonar's *Copy issues as JSON* and *Copy analysis as JSON*,
 and Snyk's *Copy scan as JSON* and *Copy dependencies as JSON*. The prompt goes into the copy as the JSON's first
-field, `"prompt"`, so the copy stays one JSON document. Each copy comes with a prompt of its own, on from the start.
+field, `"prompt"`, so the copy stays one JSON document. Each copy comes with a prompt of its own, on from the start,
+written for a coding agent that can read the repository: it sends the agent to the code at the copied commit, asks for
+a brief answer and for no files to be changed until asked. For a chat that can't read the repository, change them.
 *Enabled* turns the prompts off or on again (off, a copy is the JSON alone). *Scope* is `global`, one set of prompts
 for every repository, or `repository`, this repository's own: the first time it is chosen they start as a copy of the
 global ones, and later changes to the global ones leave them alone. *Copy* chooses which copy the rows below change
@@ -242,8 +245,8 @@ that isn't the one it came with. The Menu opens again on the copy chosen last wh
 brings that one back, greyed out while the prompt is it. *Edit prompt* under it shows the prompt whole, up to 1000
 characters, counted under it (in the warning colour once full). `enter` or a click edits it where it shows. `enter`
 saves, `ctrl+j` starts a new line in every terminal (`shift enter`, `ctrl enter` and `alt enter` too where the
-terminal tells them from `enter`, and Windows Terminal keeps `alt enter` for its full screen), `esc` cancels, `ctrl+-`
-undoes and `ctrl+.` redoes, and an empty prompt leaves that copy without one. A prompt made longer than 1000
+terminal tells them from `enter`, and Windows Terminal keeps `alt enter` for its full screen), `esc` cancels, `ctrl+z`
+undoes and `ctrl+y` redoes, and an empty prompt leaves that copy without one. A prompt made longer than 1000
 characters in the settings file stays, its count in the error colour, and takes nothing more until it is shorter. The
 global prompts are kept under `copyPrompts` at the top of the configuration file, a repository's own under
 `copyPrompts` in its settings (with `"copyPromptScope": "repository"`), each keeping only what you changed.

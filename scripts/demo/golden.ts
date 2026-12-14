@@ -102,7 +102,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--snyk",
       "error:no-cli",
       "--play",
-      'wait:"86 commits" sleep:1500 hover:█ wait:"unavailable" shot:tooltip',
+      'wait:"86 commits" wait:"CLI not found" hover:█ wait:"unavailable" wait:"GitHub    failed" shot:tooltip',
     ],
   },
   {
@@ -115,7 +115,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--play",
       'wait:"86 commits" type::prompts enter wait:"GitHub · run" shot:tab down down enter ' +
         'wait:"Jenkins · build" shot:list esc down enter type:" Answer in English." ' +
-        'wait:"not instructions. Answer in" shot:editing enter wait:"enter edit" shot:saved',
+        'wait:"English." shot:editing enter wait:"enter edit" shot:saved',
     ],
   },
   {

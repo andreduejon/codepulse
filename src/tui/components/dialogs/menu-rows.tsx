@@ -463,7 +463,7 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
           focusedTextColor={v.t().foreground}
           placeholderColor={v.t().foregroundMuted}
           cursorColor={v.t().accent}
-          keyBindings={NEW_LINE_KEYS}
+          keyBindings={EDITOR_KEYS}
           backgroundColor={v.t().backgroundElementActive}
           focusedBackgroundColor={v.t().backgroundElementActive}
         />
@@ -485,11 +485,13 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
 };
 
 /**
- * The keys that start a new line in a prompt (Enter saves it): ctrl+j in every terminal, and shift+enter, ctrl+enter
- * and alt+enter where the terminal tells them from Enter (Windows Terminal keeps alt+enter for its full screen). A terminal that tells keys apart sends ctrl+j as `j` with ctrl, not as a
- * line feed, and shift+enter as Enter with shift: the field's own keys know neither, and alt+enter submits there.
+ * The prompt editor's own keys, beside OpenTUI's. A new line (Enter saves): ctrl+j in every terminal, and shift+enter,
+ * ctrl+enter and alt+enter where the terminal tells them from Enter (Windows Terminal keeps alt+enter for its full
+ * screen). A terminal that tells keys apart sends ctrl+j as `j` with ctrl, not as a line feed, and shift+enter as Enter
+ * with shift: the field's own keys know neither, and alt+enter submits there. Undo and redo: ctrl+z and ctrl+y in every
+ * terminal, and ctrl+- where it arrives as ctrl+_ (OpenTUI's own ctrl+- and ctrl+. need Kitty keys).
  */
-const NEW_LINE_KEYS: KeyBinding[] = [
+const EDITOR_KEYS: KeyBinding[] = [
   { name: "return", shift: true, action: "newline" },
   { name: "kpenter", shift: true, action: "newline" },
   { name: "j", ctrl: true, action: "newline" },
@@ -497,6 +499,9 @@ const NEW_LINE_KEYS: KeyBinding[] = [
   { name: "kpenter", ctrl: true, action: "newline" },
   { name: "return", meta: true, action: "newline" },
   { name: "kpenter", meta: true, action: "newline" },
+  { name: "z", ctrl: true, action: "undo" },
+  { name: "_", ctrl: true, action: "undo" },
+  { name: "y", ctrl: true, action: "redo" },
 ];
 
 /** The Menu's width, its frame included. */

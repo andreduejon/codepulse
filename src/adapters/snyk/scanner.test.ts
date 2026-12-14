@@ -1208,9 +1208,10 @@ process.exit(1);
 
   test("missing Snyk CLI reports an actionable installation error", async () => {
     const testRoot = await root();
+    // Its kind (`tool`) is what the service acts on: the graph says `unavailable` for commits it can't scan.
     await expect(
       runSnykCommand(["snyk", "test"], { cwd: testRoot, env: { ...process.env, PATH: "" } }),
-    ).rejects.toThrow("Snyk CLI not found on PATH. Install Snyk CLI to scan.");
+    ).rejects.toMatchObject({ message: "Snyk CLI not found on PATH. Install Snyk CLI to scan.", failure: "tool" });
   });
 
   test("pre-abort never starts Snyk", async () => {

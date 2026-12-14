@@ -91,7 +91,7 @@ test("Menu → Prompts edits a copy's prompt, turns the prompts off and resets t
     );
     // Saved, Reset to default comes on above the prompt and the cursor stays on the prompt: a second Enter edits it
     // again, never resets what was just written.
-    await waitForFrame(a.setup, frame => frame.includes("not instructions. Answer in") && frame.includes("enter edit"));
+    await waitForFrame(a.setup, frame => frame.includes("English.") && frame.includes("enter edit"));
     expect(a.frame()).not.toContain("enter confirm");
     // Off: the copies are the JSON alone, the text kept. Reset to default is on now, above the prompt.
     await press(a, "up", 4);
@@ -551,5 +551,27 @@ test("a click on Copy's row while its list is open closes the list and keeps the
     // Closed, Enter opens it again: the click left nothing half done.
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "Jenkins · build");
+  });
+});
+
+test("ctrl+z undoes and ctrl+y redoes in the prompt, as terminals without Kitty keys send them too", async () => {
+  using file = promptsFile({ copyPrompts: { prompts: { "github.run": "One." } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 4);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "enter save");
+    await a.setup.mockInput.pasteBracketedText(" Two.");
+    await waitForFrame(a.setup, "One. Two.");
+    // As Kitty keys send it, then as a control byte: undo, redo, undo.
+    a.setup.mockInput.pressKey("z", { ctrl: true });
+    await waitForFrame(a.setup, frame => !frame.includes("Two."));
+    a.setup.renderer.stdin.emit("data", Buffer.from("\x19"));
+    await waitForFrame(a.setup, "One. Two.");
+    a.setup.renderer.stdin.emit("data", Buffer.from("\x1a"));
+    await waitForFrame(a.setup, frame => !frame.includes("Two."));
+    a.setup.mockInput.pressEnter();
+    await settle(a.setup);
+    expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": "One." } } });
   });
 });

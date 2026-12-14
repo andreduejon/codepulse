@@ -195,6 +195,38 @@ test("Snyk's tool missing is said for every commit until a scan runs again, and 
   expect(h.service.toolMissing()).toBe(false);
 });
 
+test("a partial rescan says Snyk's tool is there again: it ran, though it kept the complete scan", async () => {
+  const h = harness();
+  const other = "b".repeat(40);
+  const failed = h.service.scanCommit(other);
+  await Promise.resolve();
+  h.fail(new ProviderError("Snyk CLI not found on PATH. Install Snyk CLI to scan.", "tool"));
+  await failed;
+  expect(h.service.toolMissing()).toBe(true);
+  const partial = h.service.scanCommit(SHA, true);
+  await settleSoon();
+  h.fail(new ProviderError("Kept the complete scan.", "partial"));
+  await partial;
+  expect(h.service.toolMissing()).toBe(false);
+});
+
+test("a scan the cache answers for a commit it already had says nothing of Snyk's tool", async () => {
+  const h = harness();
+  h.readSummaries.mockImplementation(async () => [summarizeSnykScan(result())]);
+  h.service.readGraphScans("/repo", [SHA]);
+  await eventually(() => expect(h.service.getSummary(SHA)).not.toBeNull());
+  const other = "b".repeat(40);
+  const failed = h.service.scanCommit(other);
+  await Promise.resolve();
+  h.fail(new ProviderError("Snyk CLI not found on PATH. Install Snyk CLI to scan.", "tool"));
+  await failed;
+  const cached = h.service.scanCommit(SHA);
+  await settleSoon();
+  h.finish(result());
+  await cached;
+  expect(h.service.toolMissing()).toBe(true);
+});
+
 test("a commit that isn't a full hash is refused without scanning", async () => {
   const h = harness();
   expect(await h.service.scanCommit("abc123")).toBeNull();
