@@ -184,7 +184,8 @@ export function useKeyboardNavigation(opts: KeyboardNavigationOptions) {
       return;
 
     // ── Group repo switching ─────────────────────────────────────────────────
-    if (e.shift && (e.name === "left" || e.name === "right")) {
+    // Not while something is typed (a command, a search, a path): there shift+←/→ is the input's.
+    if (e.shift && (e.name === "left" || e.name === "right") && commandBarMode() === "idle" && !searchFocused()) {
       e.preventDefault();
       onSwitchGroupRepo?.(e.name === "right" ? 1 : -1);
       return;

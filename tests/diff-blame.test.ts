@@ -575,6 +575,14 @@ describe("expandWithContinuations", () => {
   /** Build a minimal DisplayLine-like object for testing. */
   const line = (kind: DisplayLineKind, content: string) => ({ kind, content });
 
+  test("wide characters are split by the columns they take, so nothing runs past the row and is clipped away", () => {
+    const content = `${"字".repeat(35)}WRAP-END`;
+    const result = expandWithContinuations([line("add", content)], 20);
+    expect(result.map(row => row.content).join("")).toBe(content);
+    for (const row of result) expect(Bun.stringWidth(row.content)).toBeLessThanOrEqual(20);
+    expect(result.at(-1)?.content).toContain("WRAP-END");
+  });
+
   test("zero-length content emits 1 row", () => {
     const result = expandWithContinuations([line("context", "")], 10);
     expect(result).toHaveLength(1);

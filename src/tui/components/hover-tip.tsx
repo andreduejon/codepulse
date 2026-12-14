@@ -40,7 +40,13 @@ interface HoverTip {
   onClose?: () => void;
 }
 
-const HoverTipContext = createContext<(tip: HoverTip | null) => void>();
+interface HoverTipHostApi {
+  set: (tip: HoverTip | null) => void;
+  /** Whether the open tooltip explains this: one a key closed is not, until something opens it again. */
+  isOpenOn: (target: Renderable) => boolean;
+}
+
+const HoverTipContext = createContext<HoverTipHostApi>();
 
 /**
  * One tooltip for everything below it that explains itself under the mouse (a date, a count, a cut name): a row
@@ -108,7 +114,7 @@ export function HoverTipHost(props: Readonly<{ layer?: Accessor<unknown>; childr
   // All stay mounted, each with an anchor only when it's its turn: moving from one thing to the next opens the next
   // one's at once, as along a row of badges.
   return (
-    <HoverTipContext.Provider value={setTip}>
+    <HoverTipContext.Provider value={{ set: setTip, isOpenOn: target => open?.target === target }}>
       {props.children}
       <TextTooltip
         anchor={text() === null ? null : (shown()?.anchor ?? null)}
@@ -142,9 +148,9 @@ export function useHoverTip(): (
   content?: HoverTipContent | null,
   onClose?: () => void,
 ) => void {
-  const setTip = useContext(HoverTipContext);
+  const host = useContext(HoverTipContext);
   return (target, content, onClose) => {
-    setTip?.(
+    host?.set(
       target && content
         ? {
             anchor: {
@@ -159,6 +165,12 @@ export function useHoverTip(): (
         : null,
     );
   };
+}
+
+/** Whether the nearest `HoverTipHost`'s open tooltip explains `target`: false without a host. */
+export function useHoverTipOpen(): (target: Renderable) => boolean {
+  const host = useContext(HoverTipContext);
+  return target => host?.isOpenOn(target) ?? false;
 }
 
 /**

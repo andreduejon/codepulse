@@ -1,10 +1,11 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRoot, createSignal } from "solid-js";
 import { gitCli } from "../src/adapters/git/git-cli";
 import { fastForwardBranches, runGit } from "../src/adapters/git/repo";
+import * as commands from "../src/adapters/git/repo-git";
 import type { FastForwardResult } from "../src/core/git/log";
 import { removeFolder } from "../src/testing/remove-folder";
 import { createAppState } from "../src/tui/context/state";
@@ -282,6 +283,34 @@ test(
       result: { moved: [{ branch: "main", commits: 1 }], skipped: [] },
       explicit: false,
     });
+  },
+  GIT_TIMEOUT,
+);
+
+test(
+  "a branch switched to in another terminal while it runs is not moved in place of the checked-out one",
+  async () => {
+    const { local, push, head } = await setup();
+    await push("main", "merge pull request 1");
+    await git(local, "branch", "other");
+    const before = { main: await head("main"), other: await head("other") };
+    const run = commands.runGit;
+    // Right after the clean-status check, someone switches branch.
+    const spy = spyOn(commands, "runGit").mockImplementation(async (...args) => {
+      const result = await run(...args);
+      if (args[1][0] === "status") await run(local, ["switch", "-q", "other"]);
+      return result;
+    });
+    try {
+      const result = await fastForwardBranches(local);
+      expect(result.moved).toEqual([]);
+      expect(result.skipped).toEqual([
+        { branch: "main", reason: "failed", detail: "The checkout changed while it ran" },
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect({ main: await head("main"), other: await head("other") }).toEqual(before);
   },
   GIT_TIMEOUT,
 );

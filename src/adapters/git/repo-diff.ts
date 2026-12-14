@@ -36,6 +36,9 @@ const PLAIN = ["--no-ext-diff", "--no-color"];
 /** A file with a merge conflict: Git gives a combined diff (`diff --cc`) or, for the index, only says it's unmerged. */
 const UNMERGED = /^(diff --cc |\* Unmerged path )/m;
 
+/** Git's word for a file with a merge conflict, which the index holds only as its two sides and their base. */
+const CONFLICTED = /is in the index, but not at stage 0/i;
+
 /** Git's word for a path a commit hasn't, as `show` and `blame` say it. */
 const MISSING_PATH = /exists on disk, but not in|does not exist|no such path/i;
 
@@ -190,6 +193,9 @@ export async function getFileContent(
       if (stdout.includes("\0")) return { filePath, lines: [], isBinary: true };
       return textToFileContent(filePath, stdout, truncated);
     }
+    // A staged file with a merge conflict: its diff shows the working tree's file with its markers, so this does too.
+    if (source === "staged" && CONFLICTED.test(stderr))
+      return (await readWorktreeFile(repoPath, filePath)) ?? { filePath, lines: [], isBinary: false };
     // A side without the file (added or deleted) is no error: the next one is tried. Anything else is.
     if (!MISSING_PATH.test(stderr) && !signal?.aborted) throw new Error(stderr.trim() || "git could not read the file");
   }

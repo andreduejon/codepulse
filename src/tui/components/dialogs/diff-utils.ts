@@ -11,6 +11,7 @@ export interface DisplayLine {
 
 /** Flatten all hunks of a FileDiff into a single display-line array. */
 import type { FileContent, FileDiff } from "../../../core/git/types";
+import { splitCells } from "../../utils/terminal-text";
 export function buildDisplayLines(diff: FileDiff): DisplayLine[] {
   const lines: DisplayLine[] = [];
   for (let i = 0; i < diff.hunks.length; i++) {
@@ -188,23 +189,15 @@ export function expandWithContinuations<T extends { kind: DisplayLineKind; conte
       result.push(line);
       continue;
     }
-    const text = line.content;
-    if (text.length <= maxWidth) {
+    // Split by terminal columns, between whole characters: a wide one takes two, so a cut by string length overflows
+    // the row, and what overflows is clipped away.
+    const [first = "", ...rest] = splitCells(line.content, maxWidth);
+    if (rest.length === 0) {
       result.push(line);
       continue;
     }
-    // Push the original line with content truncated to first chunk
-    result.push({ ...line, content: text.slice(0, maxWidth) });
-    // Push continuation rows for the rest
-    let offset = maxWidth;
-    while (offset < text.length) {
-      result.push({
-        kind: "continuation",
-        content: text.slice(offset, offset + maxWidth),
-        originalKind: line.kind,
-      });
-      offset += maxWidth;
-    }
+    result.push({ ...line, content: first });
+    for (const content of rest) result.push({ kind: "continuation", content, originalKind: line.kind });
   }
   return result;
 }

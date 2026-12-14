@@ -78,3 +78,22 @@ test("a project picked and then left with Esc does not open when its lookup ends
     await s.setup.dispose();
   }
 });
+
+test("a typed path left with Esc (back to the list) does not open when its lookup ends, and the list stays", async () => {
+  const s = await selector();
+  try {
+    await s.key("ARROW_DOWN");
+    await s.key("ARROW_DOWN");
+    await s.setup.mockInput.typeText("/repo/gamma");
+    await s.key("RETURN");
+    expect(s.lookups.map(lookup => lookup.path)).toEqual(["/repo/gamma"]);
+    await s.key("ESCAPE");
+    expect(s.lookups[0]?.signal?.aborted).toBe(true);
+    s.lookups[0]?.answer("/repo/gamma");
+    await s.setup.flush();
+    expect(s.selected).toEqual([]);
+    expect(s.setup.captureCharFrame()).toContain("Alpha");
+  } finally {
+    await s.setup.dispose();
+  }
+});

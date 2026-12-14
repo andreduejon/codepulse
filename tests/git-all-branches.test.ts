@@ -48,6 +48,23 @@ test("all branches skip tool refs and stash internals but keep branches, tags an
   }
 });
 
+test("the checked-out branch alone (Show all branches off) loads before the first commit, and then its own history", async () => {
+  const { root, git } = await repo();
+  try {
+    await writeFile(join(root, "new.txt"), "new\n");
+    // Before the first commit: no history, and no failure (the Uncommitted row still shows the change).
+    expect(await getCommits(root, { all: false })).toEqual([]);
+    await git("add", "new.txt");
+    await git("commit", "-m", "first");
+    await git("checkout", "-b", "side");
+    await git("commit", "--allow-empty", "-m", "side work");
+    await git("checkout", "main");
+    expect((await getCommits(root, { all: false })).map(commit => commit.subject)).toEqual(["first"]);
+  } finally {
+    await removeFolder(root);
+  }
+});
+
 test("all branches load an empty repository and a file named HEAD", async () => {
   const { root, git } = await repo();
   try {

@@ -3,7 +3,7 @@
  * current first) and the remote ones, each section folding. Plain: the hook gives it the app's branches and what a row
  * does.
  */
-import { isDetachedRow, remoteBranchRef } from "../../core/git/log";
+import { isDetachedRow, localBranchRef, remoteBranchRef } from "../../core/git/log";
 import type { Branch, GraphRow } from "../../core/git/types";
 import type { SettingItem } from "./menu-items-types";
 
@@ -67,7 +67,7 @@ export function branchItems(input: BranchTabInput): SettingItem[] {
     if (locals.length === 0) result.push({ kind: "info", label: "", get: () => "(no local branches)" });
     else
       for (const b of [...locals].sort((a, b) => (a.isCurrent ? -1 : b.isCurrent ? 1 : a.name.localeCompare(b.name))))
-        result.push(branchItem(b));
+        result.push(branchItem(b, localBranchRef(b.name)));
   }
   if (remotes.length > 0) {
     result.push({

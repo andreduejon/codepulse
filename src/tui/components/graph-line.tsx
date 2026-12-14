@@ -37,7 +37,7 @@ import { hoverFill } from "../utils/hover-fill";
 import { truncateCells } from "../utils/terminal-text";
 import { GraphRowBadges } from "./graph-row-badges";
 import { graphCharsToContent } from "./graph-text";
-import { type HoverTipContent, useHoverTip } from "./hover-tip";
+import { type HoverTipContent, useHoverTip, useHoverTipOpen } from "./hover-tip";
 import { ScrollingLabel } from "./scrolling-label";
 import { anchorOf, hintNotes, tooltipRows } from "./tooltip";
 
@@ -259,6 +259,7 @@ export function GraphLine(
   const subjectText = () => (isUncommitted() ? "Staged and unstaged changes in working tree" : commit().subject);
   /** A cut subject, an author or a date under the mouse: the app's one tooltip shows it whole. */
   const hoverTip = useHoverTip();
+  const tipOpenOn = useHoverTipOpen();
   const hoverSubject = (target: Renderable | null) => hoverTip(target, { text: subjectText() });
 
   /**
@@ -321,23 +322,33 @@ export function GraphLine(
     if (overviewHeight(lines) > rows || overviewWidth(lines) > renderer.width - 4) return null;
     return { titled: lines, hint, start };
   };
-  const showOverview = (target: Renderable | null) => hoverTip(target, target ? overviewTip() : null);
+  /** What the overview was last opened on: a key closes it, and only the mouse opens it again. */
+  let overviewTarget: Renderable | null = null;
+  const showOverview = (target: Renderable | null) => {
+    overviewTarget = target;
+    hoverTip(target, target ? overviewTip() : null);
+  };
   /** Where the mouse last was on the graph: the graph scrolling sideways under it can move the node away from it. */
   let lastMouseX: number | null = null;
   const hoverNode = (event: MouseEvent) => {
     lastMouseX = event.x;
     const now = nodeUnder(event);
-    if (now === onNode) return;
+    if (now === onNode) {
+      // Still on the node after a key closed its overview: the mouse moving opens it again.
+      if (now && overviewTarget && !tipOpenOn(overviewTarget)) showOverview(event.target);
+      return;
+    }
     onNode = now;
     setNodeHovered(now);
     showOverview(now ? event.target : null);
   };
-  // What it says changes under the mouse (a provider's runs arrive, ancestry mode moves): it says it at once.
+  // What it says changes under the mouse (a provider's runs arrive, ancestry mode moves): it says it at once. Only
+  // while it is open: one a key closed stays closed until the mouse moves.
   createEffect(
     on(
       () => (nodeHovered() ? overviewTip() : undefined),
       tip => {
-        if (tip !== undefined && onNode && graphTextRef) hoverTip(graphTextRef, tip);
+        if (tip !== undefined && onNode && overviewTarget && tipOpenOn(overviewTarget)) hoverTip(overviewTarget, tip);
       },
       { defer: true },
     ),
