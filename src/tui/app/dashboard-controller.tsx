@@ -184,6 +184,8 @@ export function useDashboardController(opts: {
   /** The provider tab takes the keyboard (→ beside the events, the compact dialog). */
   const focusDashboardTab = (tab: DetailTab | null = dashboardActiveTab()) => {
     if (!tab) return false;
+    // The event looked at stays while newer ones are read in.
+    dashboard.pin();
     batch(() => {
       setDetail.setDetailCursorAction(null);
       setDetail.setDetailActiveTab(tab);

@@ -81,7 +81,7 @@ test("Git's messages are read in English and the user's character set is kept", 
   expect(env).toEqual({ LANG: "de_DE.UTF-8", LC_CTYPE: "de_DE.UTF-8", LC_MESSAGES: "C", HOME: "/home/a" });
 });
 
-test("a file with a merge conflict shows its conflict against HEAD, not 'No changes'", async () => {
+test("a file with a merge conflict shows its conflict against HEAD, not 'No changes', and its whole file opens", async () => {
   const { root, git } = await repo();
   try {
     await writeFile(join(root, "a.txt"), "1\n2\n3\n");
@@ -98,6 +98,10 @@ test("a file with a merge conflict shows its conflict against HEAD, not 'No chan
       const diff = await getFileDiff(root, "", "a.txt", source);
       const added = diff.hunks.flatMap(hunk => hunk.lines).filter(line => line.type === "add");
       expect(added.map(line => line.content)).toContain("side");
+      // The whole file (v) is the one the diff shows: the working tree's, with its conflict markers.
+      const file = await getFileContent(root, "", "a.txt", source);
+      expect(file.lines).toContain("side");
+      expect(file.lines).toContain("main");
     }
   } finally {
     await removeFolder(root);

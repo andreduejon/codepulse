@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
-import { pause, waitFor } from "../../testing/wait";
+import { eventually, pause, waitFor } from "../../testing/wait";
 import { getRepoRoot } from "./repo";
 import { gitTimeLimitMs, runGit } from "./repo-git";
 
@@ -151,3 +151,44 @@ test("helpers that went on SIGTERM get no SIGKILL later: their process ids may b
     Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
   }
 }, 90_000);
+
+test("a helper left holding Git's output after Git is gone doesn't keep the call waiting", async () => {
+  if (process.platform === "win32") return;
+  const marker = "60.2718281";
+  try {
+    // The alias's shell starts a sleep in the background and ends: Git is done, the sleep holds its output open.
+    const result = await runGit(
+      process.cwd(),
+      ["-c", `alias.bg=!(sleep ${marker} &); echo done`, "bg"],
+      undefined,
+      undefined,
+      {
+        timeoutMs: 30_000,
+      },
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.trim()).toBe("done");
+  } finally {
+    Bun.spawnSync(["pkill", "-f", `sleep ${marker}`]);
+  }
+}, 20_000);
+
+test("a helper that ignores SIGTERM and holds none of Git's output still gets its SIGKILL", async () => {
+  if (process.platform === "win32") return;
+  const marker = "60.1414213";
+  const running = () => Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`]).exitCode === 0;
+  // The alias's shell holds Git's output and goes on SIGTERM. Its background sleep ignores SIGTERM and holds none of
+  // it: once the shell is gone the call returns, and the sleep is still there.
+  const alias = `!(trap '' TERM; exec sleep ${marker} </dev/null >/dev/null 2>&1) & wait`;
+  try {
+    const result = await runGit(process.cwd(), ["-c", `alias.stubborn=${alias}`, "stubborn"], undefined, undefined, {
+      slowMs: 10_000,
+      timeoutMs: 300,
+      killGraceMs: 100,
+    });
+    expect(result.exitCode).toBe(124);
+    await eventually(() => expect(running()).toBe(false));
+  } finally {
+    Bun.spawnSync(["pkill", "-9", "-f", `sleep ${marker}`]);
+  }
+}, 20_000);

@@ -578,35 +578,43 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     }
   }
 
+  /**
+   * A log beside its commit's entry. Another codepulse holding the file delays it, as an entry's write: a Sonar
+   * analysis's issues, written once, are not lost to a moment's lock.
+   */
   async writeLog(repoPath: string, revision: string, key: string, log: string): Promise<void> {
     const epoch = this.registry.writeEpoch(this.root);
-    if (!log || !this.canWrite(epoch)) return;
+    if (!log || !this.mayWrite(epoch)) return;
     const sha = assertExactSha(revision);
     const body = encodeBody(log);
     const { hash } = await repositoryIdentity(repoPath);
-    if (!this.canWrite(epoch)) return;
-    try {
-      const db = this.registry.database(this.root);
-      db.transaction(() => {
-        adoptLegacyKey(db, this.provider, hash, sha);
-        // Resolve parent in the write itself, never retain IDs across a log download.
-        const result = db
-          .query(`
+    if (!this.mayWrite(epoch)) return;
+    await this.whenFree(epoch, () => {
+      try {
+        const db = this.registry.database(this.root);
+        db.transaction(() => {
+          adoptLegacyKey(db, this.provider, hash, sha);
+          // Resolve parent in the write itself, never retain IDs across a log download.
+          const result = db
+            .query(`
           INSERT INTO entry_logs (entry_id, log_key, bytes, body)
           SELECT id, ?, ?, ? FROM entries WHERE provider = ? AND repo_hash = ? AND sha = ?
           ON CONFLICT (entry_id, log_key) DO UPDATE SET bytes = excluded.bytes, body = excluded.body
         `)
-          .run(key, body.length, body, this.provider, hash, sha);
-        if (result.changes > 0)
-          db.query("UPDATE entries SET accessed_at = ? WHERE provider = ? AND repo_hash = ? AND sha = ?").run(
-            Date.now(),
-            this.provider,
-            hash,
-            sha,
-          );
-      }).immediate();
-    } catch (error) {
-      this.registry.reportError(this.root, error);
-    }
+            .run(key, body.length, body, this.provider, hash, sha);
+          if (result.changes > 0)
+            db.query("UPDATE entries SET accessed_at = ? WHERE provider = ? AND repo_hash = ? AND sha = ?").run(
+              Date.now(),
+              this.provider,
+              hash,
+              sha,
+            );
+        }).immediate();
+        return true;
+      } catch (error) {
+        this.registry.reportError(this.root, error);
+        return isCacheBusy(error) ? BUSY : false;
+      }
+    });
   }
 }

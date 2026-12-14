@@ -254,9 +254,13 @@ export function parseYarnResolutions(resolutions: unknown): OverrideRule[] {
   return rules;
 }
 
+/**
+ * A manifest's ranges by package, as npm installs them: `dependencies` over `devDependencies`, and
+ * `optionalDependencies` over both (a package in both is installed by its optional range).
+ */
 export function rangesOf(manifest: Record<string, unknown>): Record<string, string> {
   const ranges: Record<string, string> = {};
-  for (const field of ["optionalDependencies", "devDependencies", "dependencies"]) {
+  for (const field of ["devDependencies", "dependencies", "optionalDependencies"]) {
     const value = manifest[field];
     if (!isRecord(value)) continue;
     for (const [name, range] of Object.entries(value)) if (typeof range === "string") ranges[name] = range;

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { monotonicNow } from "../../core/monotonic";
 
@@ -27,25 +27,47 @@ function spawnGit(repoPath: string, args: string[]) {
   });
 }
 
-/** Read a stream as text, stopping (and calling `onLimit`) once it exceeds `maxBytes`. */
+/**
+ * Read a stream as text, stopping (and calling `onLimit`) once it exceeds `maxBytes`. It ends when the stream does, or
+ * when `until` comes first: a helper Git started may hold the stream open after Git is gone, and what was read stays.
+ */
 async function readCapped(
   stream: ReadableStream<Uint8Array>,
   maxBytes: number | undefined,
   onLimit: () => void,
+  until: Promise<void>,
 ): Promise<{ text: string; truncated: boolean }> {
-  if (maxBytes === undefined) return { text: await new Response(stream).text(), truncated: false };
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of stream) {
-    chunks.push(chunk);
-    size += chunk.byteLength;
-    if (size > maxBytes) {
-      onLimit();
-      return { text: new TextDecoder().decode(Buffer.concat(chunks).subarray(0, maxBytes)), truncated: true };
+  const reader = stream.getReader();
+  const ended = until.then(() => null);
+  try {
+    for (;;) {
+      const next = await Promise.race([reader.read(), ended]);
+      if (next === null) {
+        void reader.cancel().catch(() => {});
+        break;
+      }
+      if (next.done) break;
+      chunks.push(next.value);
+      size += next.value.byteLength;
+      if (maxBytes !== undefined && size > maxBytes) {
+        onLimit();
+        void reader.cancel().catch(() => {});
+        return { text: new TextDecoder().decode(Buffer.concat(chunks).subarray(0, maxBytes)), truncated: true };
+      }
     }
+  } finally {
+    reader.releaseLock();
   }
   return { text: new TextDecoder().decode(Buffer.concat(chunks)), truncated: false };
 }
+
+/**
+ * How long Git's output may stay open once Git is gone: what it wrote is read in far less. Past it, a helper holding
+ * it open (an ssh master of `ControlPersist`, an alias's background job) no longer keeps the call waiting.
+ */
+const OUTPUT_AFTER_EXIT_MS = 500;
 
 /** A Git command still running after this says so in the debug log. */
 const GIT_SLOW_MS = 10_000;
@@ -106,8 +128,13 @@ export async function runGit(
   // cursor move that leaves a commit's details behind), and the tree is listed before Git goes, as its helpers are
   // found under it.
   let stopping = false;
-  /** The SIGKILL for helpers that outlast SIGTERM: off once the call returns, their output closed, so they are gone. */
+  /**
+   * The SIGKILL for helpers that outlast SIGTERM. Off once the call returns if they are gone (their ids may be another
+   * process's by then), kept for one still there (it may have no output of Git's to hold), and then sent only to those
+   * still running: one may be going just as the call returns.
+   */
   let lateKill: ReturnType<typeof setTimeout> | undefined;
+  let stopped: number[] = [];
   const stop = () => {
     if (stopping) return;
     stopping = true;
@@ -125,12 +152,14 @@ export async function runGit(
     treeCleanup = descendantsOf(proc.pid)
       .then(tree => {
         const helpers = [...tree].reverse();
+        stopped = helpers;
         for (const pid of helpers) signalProcess(pid, "SIGTERM");
         proc.kill();
         // One that ignores SIGTERM (an ssh waiting on a prompt) would hold Git's output open: it goes for good.
         if (helpers.length > 0) {
           lateKill = setTimeout(() => {
-            for (const pid of helpers) signalProcess(pid, "SIGKILL");
+            // Only those still there: one that went on SIGTERM just as the call returned is left alone.
+            for (const pid of helpers) if (isRunning(pid)) signalProcess(pid, "SIGKILL");
           }, limits.killGraceMs ?? HELPER_KILL_GRACE_MS);
           lateKill.unref?.();
         }
@@ -158,11 +187,21 @@ export async function runGit(
     clearTimeout(limit);
   };
 
+  let afterExit: ReturnType<typeof setTimeout> | undefined;
+  const outputClosed = proc.exited.then(
+    () =>
+      new Promise<void>(done => {
+        afterExit = setTimeout(done, OUTPUT_AFTER_EXIT_MS);
+        afterExit.unref?.();
+      }),
+    () => {},
+  );
   try {
-    const [out, stderr] = await Promise.all([
-      readCapped(proc.stdout, maxStdoutBytes, stop),
-      new Response(proc.stderr).text(),
+    const [out, err] = await Promise.all([
+      readCapped(proc.stdout, maxStdoutBytes, stop, outputClosed),
+      readCapped(proc.stderr, undefined, () => {}, outputClosed),
     ]);
+    const stderr = err.text;
     await proc.exited;
     clearTimers();
     if (timedOut) return timedOutResult(command, started, timeoutMs);
@@ -182,13 +221,34 @@ export async function runGit(
     return { stdout: "", stderr: "aborted", exitCode: 1 };
   } finally {
     clearTimers();
+    clearTimeout(afterExit);
     await treeCleanup;
-    clearTimeout(lateKill);
+    if (!stopped.some(isRunning)) clearTimeout(lateKill);
   }
 }
 
 /** How long a stopped Git's helper has after SIGTERM before it gets SIGKILL. */
 const HELPER_KILL_GRACE_MS = 2_000;
+
+/**
+ * Whether a process is still there (signal 0 checks without sending one). On Linux one that ended but wasn't collected
+ * by its parent yet (a zombie) answers too: its state says it has gone.
+ */
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+  if (process.platform !== "linux") return true;
+  try {
+    // `pid (name) S …`: the state follows the name's closing bracket.
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    return stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z";
+  } catch {
+    return false;
+  }
+}
 
 /** A signal to a process that may be gone already. */
 function signalProcess(pid: number, signal: NodeJS.Signals): void {

@@ -125,6 +125,9 @@ export function buildCommitLogArgs(options: {
     // Place branch before "--" so git treats it as a revision, not a path.
     // The "--" prevents ambiguity if a file exists with the same name as the branch.
     args.push(options.branch, "--");
+  } else {
+    // The checked-out branch: before its first commit it has none to show, and Git would fail on it.
+    args.push("--ignore-missing", "HEAD", "--");
   }
 
   return args;
@@ -142,12 +145,17 @@ export function currentBranchOf(branches: readonly Branch[]): string {
 }
 
 /**
- * A remote branch is viewed by its full ref: "origin/topic" alone means a local branch of that name first, if there is
- * one. The screen shows the short name.
+ * A branch is viewed by its full ref: "origin/topic" alone means a local branch of that name first, if there is one,
+ * and "topic" a tag of that name before the branch. The screen shows the short name.
  */
 export const remoteBranchRef = (name: string) => `refs/remotes/${name}`;
+export const localBranchRef = (name: string) => `refs/heads/${name}`;
 export const branchLabel = (view: string) =>
-  view.startsWith("refs/remotes/") ? view.slice("refs/remotes/".length) : view;
+  view.startsWith("refs/remotes/")
+    ? view.slice("refs/remotes/".length)
+    : view.startsWith("refs/heads/")
+      ? view.slice("refs/heads/".length)
+      : view;
 
 /** Git's own row in the branch list for a detached HEAD or a rebase ("(HEAD detached at …)"): no branch to show. */
 export const isDetachedRow = (name: string) => name.startsWith("(") && name.includes(" ");

@@ -442,6 +442,16 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
         result.skipped.push({ branch: branch.name, reason: "local-changes" });
         continue;
       }
+      // A merge moves whatever is checked out: a switch in another terminal since the list above would move that
+      // branch instead. Still this branch, at the commit read, or nothing.
+      const [head, at] = await Promise.all([
+        runGit(repoPath, ["symbolic-ref", "-q", "HEAD"]),
+        runGit(repoPath, ["rev-parse", "--verify", "HEAD"]),
+      ]);
+      if (head.stdout.trim() !== branch.ref || at.stdout.trim() !== branch.sha) {
+        result.skipped.push({ branch: branch.name, reason: "failed", detail: "The checkout changed while it ran" });
+        continue;
+      }
       // Git overwrites ignored files by default: a file the upstream starts tracking (a local `.env`) must stay.
       const merge = await runGit(repoPath, ["merge", "--ff-only", "--no-overwrite-ignore", "--quiet", to]);
       if (merge.exitCode !== 0) {

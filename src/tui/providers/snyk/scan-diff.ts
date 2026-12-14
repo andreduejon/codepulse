@@ -1,8 +1,12 @@
 import { findingIdentity } from "../../../core/snyk/parser";
 import type { SnykFinding, SnykScanResult } from "../../../core/snyk/types";
 
-/** A vulnerability in a package, whatever its version: a bump that keeps it vulnerable is not a change. */
-export const diffKey = (finding: SnykFinding) => `${findingIdentity(finding)}:${finding.dependency}`;
+/**
+ * A vulnerability in a package of one manifest (project), whatever its version: a bump that keeps it vulnerable is
+ * not a change, the same package vulnerable in another manifest is.
+ */
+export const diffKey = (finding: SnykFinding) =>
+  [findingIdentity(finding), finding.dependency, finding.targetFile ?? finding.project ?? ""].join("\u0000");
 
 /**
  * What a commit changed against its parent's scan: the findings it added (marked `new`), and the parent's findings

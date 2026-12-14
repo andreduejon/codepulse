@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { mountApp } from "../../testing/app-harness";
 import { makeCommit } from "../../testing/fixtures";
 import { withSetup } from "../../testing/ui-harness";
-import { waitForFrame } from "../../testing/wait";
+import { eventually, waitForFrame } from "../../testing/wait";
 
 const first = resolve("/repo/a-first");
 const second = resolve("/repo/b-second");
@@ -60,4 +60,26 @@ test("the compact Details dialog keeps the screen's keys from acting behind it: 
       expect(a.state.detailFocused()).toBe(false);
     },
   );
+});
+
+test("shift+←/→ while a search, a command or a path is typed is the input's: the repository stays, and so does the text", async () => {
+  await withSetup(await mountApp({ repo: first, width: 120, displayConfig: { group: "g" }, knownRepos }), async a => {
+    for (const [open, text] of [
+      ["/", "payments"],
+      [":", "men"],
+    ] as const) {
+      a.setup.mockInput.pressKey(open);
+      await a.setup.mockInput.typeText(text);
+      await waitForFrame(a.setup, text);
+      await a.key("ARROW_RIGHT", { shift: true });
+      await a.key("ARROW_LEFT", { shift: true });
+      await waitForFrame(a.setup, text);
+      expect(resolve(a.state.repoPath())).toBe(first);
+      await a.key("ESCAPE");
+      await a.key("ESCAPE");
+    }
+    // With nothing typed, it switches.
+    await a.key("ARROW_RIGHT", { shift: true });
+    await eventually(() => expect(resolve(a.state.repoPath())).toBe(second));
+  });
 });

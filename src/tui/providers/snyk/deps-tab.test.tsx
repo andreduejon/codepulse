@@ -3,6 +3,7 @@ import { InputRenderable, type Renderable, TextAttributes, TextRenderable } from
 import { MouseButtons } from "@opentui/core/testing";
 import { useKeyboard } from "@opentui/solid";
 import { batch, createSignal, Show } from "solid-js";
+import { UNCOMMITTED_HASH } from "../../../core/git/types";
 import { SNYK_DEPENDENCIES_COPY } from "../../../core/snyk/copies";
 import type { SnykDependencyGraph, SnykDependencyProjectResult, SnykScanResult } from "../../../core/snyk/types";
 import { makeNavRef, makeSnykDepProject, makeSnykFinding, makeSnykScan } from "../../../testing/fixtures";
@@ -748,6 +749,17 @@ test("Copy dependencies as JSON copies the flat package list with scope and filt
         vulnerabilities: [],
       },
     ]);
+  });
+});
+
+test("a working tree scan's copy says it is the working tree, not a commit no one has", async () => {
+  await withSetup(await renderDependencies({ ...scanFixture(), sha: UNCOMMITTED_HASH }), async d => {
+    d.actions.setDetailCursorIndex(1);
+    await d.flush();
+    await d.key("RETURN");
+    const json = JSON.parse(d.copy.mock.calls.at(-1)?.[0] ?? "{}");
+    expect(json).toMatchObject({ commit: null, workingTree: true });
+    expect(JSON.stringify(json)).not.toContain(UNCOMMITTED_HASH);
   });
 });
 

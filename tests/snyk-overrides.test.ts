@@ -13,6 +13,7 @@ import {
   parseNpmOverrides,
   parsePnpmLockfileOverrides,
   parseYarnResolutions,
+  rangesOf,
 } from "../src/core/snyk/overrides";
 import type { PackageRanges, RegistryLookup } from "../src/core/snyk/registry-lookup";
 import type { SnykDependencyGraph } from "../src/core/snyk/types";
@@ -116,6 +117,18 @@ describe("parseYarnResolutions", () => {
       { name: "qs", spec: "6.13.0" },
       { name: "baz", spec: "npm:1.4.0" },
     ]);
+  });
+});
+
+describe("rangesOf", () => {
+  test("takes a package's range as npm installs it: optional over production over development", () => {
+    expect(
+      rangesOf({
+        devDependencies: { child: "^0.1.0", tool: "^3" },
+        dependencies: { child: "^2.0.0", tool: "^4" },
+        optionalDependencies: { child: "^1.0.0" },
+      }),
+    ).toEqual({ child: "^1.0.0", tool: "^4" });
   });
 });
 

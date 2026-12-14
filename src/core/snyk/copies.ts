@@ -1,5 +1,13 @@
 /** Snyk's copies as JSON and the prompt each carries by default (Menu → Prompts changes it). */
 import type { CopyCommand } from "../copy-prompts";
+import { UNCOMMITTED_HASH } from "../git/types";
+
+/**
+ * What a copy says it scanned: the commit, or the working tree (its scan's hash is a stand-in no commit has, which an
+ * agent would look for in vain).
+ */
+export const scannedAs = (sha: string): { commit: string | null; workingTree?: true } =>
+  sha === UNCOMMITTED_HASH ? { commit: null, workingTree: true } : { commit: sha };
 
 /** The Snyk tab's `Copy scan as JSON`. */
 export const SNYK_SCAN_COPY: CopyCommand = {

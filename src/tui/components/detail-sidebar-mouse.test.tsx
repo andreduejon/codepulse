@@ -22,6 +22,7 @@ import {
 } from "../../testing/fixtures";
 import { testRender } from "../../testing/render";
 import { descendants, rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
+import { eventually, waitFor } from "../../testing/wait";
 import { defaultProviderModules } from "../context/provider-modules";
 import { AppStateContext, createAppState, type ProviderStatus } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
@@ -383,9 +384,15 @@ test("clearing either Snyk filter reveals its row after navigating deep into a l
       d.navRef.activateCurrentItem();
       await d.flush();
       d.actions.setDetailCursorIndex(150);
-      d.scrollbox.scrollTo(110);
-      await d.flush();
-      expect(d.scrollbox.scrollTop).toBeGreaterThan(0);
+      // The 200 rows may not be laid out after one frame (a slow runner): a scroll before then stays at the top.
+      await waitFor(
+        async () => {
+          d.scrollbox.scrollTo(110);
+          await d.flush();
+          return d.scrollbox.scrollTop > 0;
+        },
+        { what: "the long tree to scroll" },
+      );
       handleDetailKey({ name: "escape", preventDefault() {}, stopPropagation() {} } as KeyEvent, {
         state: d.state,
         actions: d.actions,
@@ -393,16 +400,18 @@ test("clearing either Snyk filter reveals its row after navigating deep into a l
         getDetailScrollboxRef: () => d.scrollbox,
         detailNavRef: d.navRef,
       });
-      await d.flush();
       const filterIndex = tab === "snyk" ? 3 : 4;
-      expect(d.state.detailCursorIndex()).toBe(filterIndex);
-      expect(d.scrollbox.scrollTop).toBeLessThanOrEqual(filterIndex);
-      const row = d.navRef.itemRefs[filterIndex];
-      expect(row.screenY).toBeGreaterThanOrEqual(d.scrollbox.viewport.screenY);
-      expect(row.screenY).toBeLessThan(d.scrollbox.viewport.screenY + d.scrollbox.viewport.height);
+      await eventually(async () => {
+        await d.flush();
+        expect(d.state.detailCursorIndex()).toBe(filterIndex);
+        expect(d.scrollbox.scrollTop).toBeLessThanOrEqual(filterIndex);
+        const row = d.navRef.itemRefs[filterIndex];
+        expect(row.screenY).toBeGreaterThanOrEqual(d.scrollbox.viewport.screenY);
+        expect(row.screenY).toBeLessThan(d.scrollbox.viewport.screenY + d.scrollbox.viewport.height);
+      });
     });
   }
-}, 20_000);
+}, 60_000);
 
 test("Info row establishes focus before copy activation", async () => {
   let focused!: () => boolean;

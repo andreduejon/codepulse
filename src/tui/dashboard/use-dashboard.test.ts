@@ -155,6 +155,42 @@ test("a busy hour shows every event, and Enter hands the selected one over", asy
   expect(d.state.activate()).toMatchObject({ id: "/shop:7" });
 });
 
+test("the newest event is selected until one is chosen: Enter or the details keep it while newer events arrive", async () => {
+  const events = [event("/shop", 5)];
+  const d = dashboard(events);
+  d.setActive(true);
+  await settle();
+  const readAgain = async (graph: number) => {
+    const before = d.loads.length;
+    d.setGraph(graph);
+    await waitFor(() => d.loads.length > before);
+    await settle();
+  };
+  // Untouched, the cursor follows the newest event.
+  events.push(event("/shop", 4));
+  await readAgain(1);
+  expect(d.state.selected()?.id).toBe("/shop:4");
+  // Enter hands it over: a newer event no longer takes its place.
+  expect(d.state.activate()?.id).toBe("/shop:4");
+  events.push(event("/shop", 3));
+  await readAgain(2);
+  expect(d.state.selected()?.id).toBe("/shop:4");
+});
+
+test("the details taken (→, a click) keep their event while newer events arrive", async () => {
+  const events = [event("/shop", 5)];
+  const d = dashboard(events);
+  d.setActive(true);
+  await settle();
+  d.state.pin();
+  events.push(event("/shop", 4));
+  const before = d.loads.length;
+  d.setGraph(1);
+  await waitFor(() => d.loads.length > before);
+  await settle();
+  expect(d.state.selected()?.id).toBe("/shop:5");
+});
+
 test("the time window decides how far back it reads, and a new window reads again", async () => {
   const d = dashboard([event("/shop", 5), event("/shop", 3 * 24 * 60)], {
     enabled: true,

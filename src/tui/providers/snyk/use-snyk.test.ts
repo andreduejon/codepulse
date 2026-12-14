@@ -237,6 +237,32 @@ describe("useSnyk", () => {
     await scanning;
   });
 
+  test("changing Cache count or the branches scanned keeps the working tree's scan and lets a running scan end", async () => {
+    const running = deferred<SnykScanResult>();
+    let aborted = false;
+    const { snyk, setConfig } = mountSnyk({
+      scan: async ({ signal }) => {
+        signal?.addEventListener("abort", () => {
+          aborted = true;
+        });
+        return running.promise;
+      },
+      scanWorkingTree: async () => ({ ...result(SHA_A), sha: UNCOMMITTED_HASH }),
+      workingTreeFingerprint: async () => "package.json a",
+    });
+    await snyk.scanCommit(UNCOMMITTED_HASH);
+    const scanning = snyk.scanCommit(SHA_B);
+    await waitFor(() => snyk.isScanning(SHA_B));
+    setConfig({ enabled: true, tokenEnvVar: TOKEN_ENV_VAR, maxCachedScans: 50 });
+    setConfig({ enabled: true, tokenEnvVar: TOKEN_ENV_VAR, maxCachedScans: 50, autoScanBranches: ["release"] });
+    await settle();
+    expect(snyk.getCommitData(UNCOMMITTED_HASH)?.sha).toBe(UNCOMMITTED_HASH);
+    expect(aborted).toBe(false);
+    running.resolve(result(SHA_B));
+    await scanning;
+    expect(snyk.getCommitData(SHA_B)?.sha).toBe(SHA_B);
+  });
+
   test("a partial scan that kept the complete snapshot is a warning for the tab notice", async () => {
     const { state, snyk } = mountSnyk({
       scan: async () => {

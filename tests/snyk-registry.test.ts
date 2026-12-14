@@ -82,6 +82,26 @@ describe("registry lookup", () => {
     expect(calls).toHaveLength(2);
   });
 
+  test("a package in both dependencies and optionalDependencies takes the optional range, as npm installs it", async () => {
+    const root = await cacheRoot();
+    const { run } = runner({
+      "parent@1.0.0": JSON.stringify({
+        dependencies: { child: "^2.0.0" },
+        optionalDependencies: { child: "^1.0.0" },
+      }),
+    });
+    const lookup = createRegistryLookup({
+      runCommand: run,
+      cwd: "/repo",
+      env: {},
+      scope: "repo",
+      which: () => "/usr/bin/npm",
+      cache: new RegistryCache(root),
+    });
+    // With `^2.0.0` an override pinning 2.x looked removable, and removing it let 1.x back in.
+    expect((await lookup?.dependencies("parent", "1.0.0"))?.ranges).toEqual({ child: "^1.0.0" });
+  });
+
   test("answers null when the registry fails, without caching the failure", async () => {
     const root = await cacheRoot();
     const { run, calls } = runner({});
@@ -129,6 +149,41 @@ describe("registry lookup", () => {
     expect(await make("https://registry.npmjs.org/", ["1.0.0"])?.versions("shared")).toEqual(["1.0.0"]);
     expect(await make("https://npm.example.com/", ["2.0.0"])?.versions("shared")).toEqual(["2.0.0"]);
     expect(await make("https://registry.npmjs.org/", ["3.0.0"])?.versions("shared")).toEqual(["1.0.0"]);
+  });
+
+  test("a scoped package's answers are kept per its own registry (@scope:registry), not the default one's", async () => {
+    const root = await cacheRoot();
+    const make = (scoped: string | undefined, versions: string[]) => {
+      const configs: string[] = [];
+      const run: SnykCommandRunner = async command => {
+        if (command[1] === "--version") return { stdout: "10.12.1\n", exitCode: 0 };
+        if (command[1] === "config") {
+          configs.push(command[3] ?? "");
+          // npm says `undefined` for a scope without a registry of its own.
+          if (command[3] === "@acme:registry") return { stdout: `${scoped ?? "undefined"}\n`, exitCode: 0 };
+          return { stdout: "https://registry.npmjs.org/\n", exitCode: 0 };
+        }
+        return { stdout: JSON.stringify(versions), exitCode: 0 };
+      };
+      const lookup = createRegistryLookup({
+        runCommand: run,
+        cwd: "/repo",
+        env: {},
+        scope: "repo",
+        which: () => "/usr/bin/npm",
+        cache: new RegistryCache(root),
+      });
+      return { lookup, configs };
+    };
+    const first = make("https://npm.acme.example/", ["1.0.0"]);
+    expect(await first.lookup?.versions("@acme/kit")).toEqual(["1.0.0"]);
+    // Another checkout whose .npmrc sends @acme elsewhere, under the same default registry.
+    expect(await make("https://npm.other.example/", ["2.0.0"]).lookup?.versions("@acme/kit")).toEqual(["2.0.0"]);
+    // A scope without its own registry is the default registry's, and asked once.
+    const plain = make(undefined, ["3.0.0"]);
+    expect(await plain.lookup?.versions("@acme/kit")).toEqual(["3.0.0"]);
+    expect(await plain.lookup?.versions("@acme/tools")).toEqual(["3.0.0"]);
+    expect(plain.configs.filter(key => key === "@acme:registry")).toHaveLength(1);
   });
 
   test("a pnpm on PATH that doesn't run leaves the lookups to npm", async () => {

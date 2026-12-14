@@ -205,11 +205,18 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   const copyRun = (run: ProviderTreeRun<TRaw>) => {
     const copy = props.copyRun;
     if (copy)
-      void copies.copy(run.id, rowKey.copy(run.id), signal =>
-        copy
-          .json(run, runJobs.fetchedJobs().get(run.id) ?? [], signal, runJobs.jobErrors().get(run.id) ?? null)
-          .then(json => addPrompt(copy.copy, json)),
-      );
+      void copies.copy(run.id, rowKey.copy(run.id), async signal => {
+        // Its jobs being read again (the run moved on): the copy waits for them, so the run and its jobs agree.
+        await runJobs.settled(run.id, signal);
+        const current = untrack(() => props.runs.find(candidate => candidate.id === run.id)) ?? run;
+        const json = await copy.json(
+          current,
+          untrack(runJobs.fetchedJobs).get(run.id) ?? [],
+          signal,
+          untrack(runJobs.jobErrors).get(run.id) ?? null,
+        );
+        return addPrompt(copy.copy, json);
+      });
   };
 
   const flatItems = createMemo((): RunTreeItem<TRaw, TJobRaw>[] =>
@@ -317,7 +324,12 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
 
   createEffect(() => {
     const id = props.targetRunId;
-    if (!id || !props.detailFocused()) return;
+    // Left (←): coming back starts on the event's run again, as the first time.
+    if (!props.detailFocused()) {
+      opened.targetFocusedKey = null;
+      return;
+    }
+    if (!id) return;
     const key = `${props.dataKey}\u0000${id}`;
     if (opened.targetFocusedKey === key) return;
     const index = flatIndexOf(rowKey.run(id));
