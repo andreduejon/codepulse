@@ -239,6 +239,25 @@ test("one pull request list read and the other not: a pull request merged since 
   expect(h.service.heldPullRequests().map(pr => [pr.number, pr.state])).toEqual([[123, "merged"]]);
 });
 
+test("a pull request that changed between the two lists' reads shows once, as its newest copy says", async () => {
+  const h = harness();
+  // The open list read before it merged, the ended list after: both answered.
+  const merged = pull({ state: "merged", closedAt: "2026-03-02T10:00:00Z", updatedAt: "2026-03-02T10:00:00Z" });
+  h.api.fetchOpenPullRequests.mockResolvedValue({ data: [pull()], error: null });
+  h.api.fetchClosedPullRequests.mockResolvedValue({ data: [merged], error: null });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  await settle();
+  expect(h.service.pullRequestsAt(SHA)).toEqual([]);
+  expect(h.service.heldPullRequests().map(pr => [pr.number, pr.state])).toEqual([[123, "merged"]]);
+  // And the other way: reopened between the reads, the open list's copy is the newer.
+  const reopened = pull({ updatedAt: "2026-03-02T11:00:00Z" });
+  h.api.fetchOpenPullRequests.mockResolvedValue({ data: [reopened], error: null });
+  h.api.fetchClosedPullRequests.mockResolvedValue({ data: [merged], error: null });
+  await h.lifecycle.fetchRefresh(undefined, true, true);
+  await settle();
+  expect(h.service.heldPullRequests().map(pr => [pr.number, pr.state])).toEqual([[123, "open"]]);
+});
+
 test("an older pull request list that answers after a newer one changes nothing", async () => {
   const h = harness();
   const first = deferred<{ data: GitHubPullRequest[]; error: string | null }>();
