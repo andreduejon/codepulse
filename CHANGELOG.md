@@ -4,10 +4,64 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [0.26.0] - 2026-12-14
+## [0.26.1] - 2026-12-14
 
-A commit's node in the graph explains itself, and each copy as JSON carries a
-prompt for the agent it is pasted to.
+### Fixed
+
+- Shift+←/→ in the command bar, the search or the path field moves the
+  cursor. Before, it switched to another repository and lost what was typed.
+- Copy run as JSON on a run that ended while it was open waits for its jobs
+  to be read again. Before, the copy said the run had ended and listed its
+  jobs as still running.
+- Sonar's issues are written once a moment's lock on the cache is let go.
+  Before, they were lost for good.
+- On Windows, a copy keeps its accents, dashes, arrows and emoji. Before,
+  they were pasted as other characters.
+- A fast-forward leaves the checked-out branch alone when the checkout
+  changed while it ran. Before, it could move the other branch.
+- A local branch chosen in the Menu shows its own history. Before, a tag of
+  the same name was shown instead.
+- A Jenkins build that checks out two repositories (a shared library) shows
+  on the commit it built. Before, which commit it showed on depended on which
+  commits were asked for, and Reload commit could move it.
+- A Snyk scan or dependencies copy of the working tree says it is the working
+  tree. Before, it named the commit 0000000.
+- A package in both `dependencies` and `optionalDependencies` is checked with
+  the optional range, as npm installs it. Before, a needed override could be
+  marked as one to remove.
+- A Git call ends at its time limit when a helper it started keeps its output
+  open, and a helper that ignores the request to stop is still stopped. Before,
+  the call could wait for good.
+- A node overview closed with a key stays closed until the mouse moves.
+  Before, it came back as soon as what it said changed.
+- A node overview says "not fetched" for a commit the CI provider hasn't read
+  (beyond Fetch size). Before, it said "no runs".
+- A wrapped diff shows the whole line after wide characters (CJK, emoji).
+  Before, the end of the line was lost.
+- Menu → Branches opens with the selected branch in view on a small screen.
+  Before, it could be off-screen, and Enter collapsed a section out of sight.
+- Before the first commit, with Show all branches off, the changes show as
+  the Uncommitted row. Before, the log failed.
+- The whole file (`v`) of a staged file with a merge conflict opens with its
+  conflict markers. Before, it failed.
+- Esc from a typed path in Switch repository stops looking it up. Before, the
+  repository opened anyway once found.
+- Ancestry mode ends when its commit is no longer listed (another branch
+  shown). Before, every row stayed dimmed and `j`/`k` did nothing.
+- The Dashboard keeps the event whose details are open, or that Enter
+  opened, while newer events arrive. Before, a newer event took its place.
+- On the Dashboard, ← and then → back into a run's details start on the
+  event's run. Before, they started on Reload commit.
+- Changing Snyk's Cache count or the branches it scans keeps the working
+  tree's scan and lets a running scan end. Before, both were thrown away.
+- A scoped npm package (`@scope/name`) is looked up in its own registry's
+  answers. Before, two checkouts whose scopes used different registries
+  shared them.
+- Snyk's NEW and FIXED tell manifests apart: a vulnerable package that moved
+  to another `package.json` is new there and fixed where it was. Before, it
+  was neither.
+
+## [0.26.0] - 2026-12-14
 
 ### Added
 
@@ -30,9 +84,6 @@ prompt for the agent it is pasted to.
   it came with.
 
 ## [0.25.2] - 2026-12-13
-
-The rest of the bug hunt's fixes: the bugs found once, of lower severity, and
-the cut text that ended in `...`.
 
 ### Fixed
 
@@ -75,7 +126,7 @@ the cut text that ended in `...`.
   cut in its middle so it keeps its extension. Before, many views cut it with
   `...` in its middle, and a pull request's long branch was clipped.
 - The Logs search moves a hit after wide characters into view. Before, the
-  hit could stay off screen.
+  hit could stay off-screen.
 - An untracked or changed symbolic link shows where it points, as Git stores
   it. Before, it showed the file it points to.
 - The diff dialog's ←/→ go through the files in the list's order, each with
@@ -99,9 +150,6 @@ the cut text that ended in `...`.
   kinds are spelled out.
 
 ## [0.25.1] - 2026-12-12
-
-A release of fixes only, from a bug hunt over the whole app. The cut text that
-still ends in `...` instead of `…` follows in 0.25.2.
 
 ### Fixed
 
@@ -209,7 +257,7 @@ still ends in `...` instead of `…` follows in 0.25.2.
 - A version check out of time stops everything it started. Before, its
   process kept running.
 - The Logs dialog shows the search hit again after the lines wrap or unwrap.
-  Before, the hit went off screen.
+  Before, the hit went off-screen.
 
 ## [0.25.0] - 2026-12-10
 
