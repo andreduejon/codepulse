@@ -9,6 +9,7 @@ import * as monotonic from "../../core/monotonic";
 import { removeFolder } from "../../testing/remove-folder";
 import { waitFor } from "../../testing/wait";
 import { decodeBody, encodeBody } from "./frames";
+import { CachePausedError } from "./registry";
 import {
   closeProviderCaches,
   mergeById,
@@ -817,6 +818,29 @@ describe("read without touch", () => {
     await disk.read("/repo", sha);
     expect(accessed()).not.toBe(1_000);
   });
+});
+
+test("a read that meets a moment's lock waits it out and reads the entry, not none", async () => {
+  const root = await cacheRoot();
+  const disk = cache(root);
+  const sha = "d".repeat(40);
+  await disk.write("/repo", { sha, value: "kept" });
+  // SQLite's own lock, and the pause after one, before this codepulse opened the file.
+  for (const busy of [
+    Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" }),
+    new CachePausedError(),
+  ]) {
+    const opened = spyOn(providerCacheRegistry, "database").mockImplementationOnce(() => {
+      throw busy;
+    });
+    try {
+      // None would make a scanned commit show as not scanned until the provider starts over.
+      expect((await disk.read("/repo", sha, { touch: false }))?.value).toBe("kept");
+      expect(opened.mock.calls.length).toBeGreaterThan(1);
+    } finally {
+      opened.mockRestore();
+    }
+  }
 });
 
 describe("merge without touch", () => {

@@ -9,7 +9,7 @@ import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
 import { SNYK_BANNER } from "./banner";
 import { createSnykService, type SnykServicePorts } from "./service";
-import { type SnykScanResult, type SnykScanSummary, summarizeSnykScan } from "./types";
+import { type SnykScanOptions, type SnykScanResult, type SnykScanSummary, summarizeSnykScan } from "./types";
 
 const SHA = "c".repeat(40);
 
@@ -21,20 +21,27 @@ function harness(view = "snyk", tokens = fixedTokens()) {
     /** How often the badges were set. */
     publishes: 0,
   };
-  let finish!: (result: SnykScanResult) => void;
+  /** Ends the scan on its way: Snyk ran (it asked for the token), or with `fromCache` the cache answered. */
+  let finish!: (result: SnykScanResult, answer?: { fromCache: true }) => void;
   let fail!: (error: Error) => void;
   const scan = mock(
-    () =>
+    (options: SnykScanOptions) =>
       new Promise<SnykScanResult>((resolve, reject) => {
-        finish = resolve;
+        finish = (result, answer) => {
+          if (!answer?.fromCache) void options.token?.().catch(() => {});
+          resolve(result);
+        };
         fail = reject;
       }),
   );
   let finishTree!: (result: SnykScanResult) => void;
   const scanWorkingTree = mock(
-    () =>
+    (options: Pick<SnykScanOptions, "token">) =>
       new Promise<SnykScanResult>(resolve => {
-        finishTree = resolve;
+        finishTree = result => {
+          void options.token?.().catch(() => {});
+          resolve(result);
+        };
       }),
   );
   const readCache = mock(async () => null);
@@ -88,7 +95,7 @@ function harness(view = "snyk", tokens = fixedTokens()) {
     service,
     backgroundErrors,
     tokens,
-    finish: (r: SnykScanResult) => finish(r),
+    finish: (r: SnykScanResult, answer?: { fromCache: true }) => finish(r, answer),
     finishTree: (r: SnykScanResult) => finishTree(r),
     fail: (e: Error) => fail(e),
   };
@@ -222,8 +229,25 @@ test("a scan the cache answers for a commit it already had says nothing of Snyk'
   await failed;
   const cached = h.service.scanCommit(SHA);
   await settleSoon();
-  h.finish(result());
+  h.finish(result(), { fromCache: true });
   await cached;
+  expect(h.service.toolMissing()).toBe(true);
+});
+
+test("a scan the cache answers for a commit it didn't know says nothing of Snyk's tool either", async () => {
+  const h = harness();
+  const failed = h.service.scanCommit(SHA);
+  await Promise.resolve();
+  h.fail(new ProviderError("Snyk CLI not found on PATH. Install Snyk CLI to scan.", "tool"));
+  await failed;
+  expect(h.service.toolMissing()).toBe(true);
+  // Another window scanned it: the cache answers, Snyk doesn't run.
+  const other = "b".repeat(40);
+  const cached = h.service.scanCommit(other);
+  await settleSoon();
+  h.finish({ ...result(), sha: other }, { fromCache: true });
+  await cached;
+  expect(h.service.getSummary(other)).not.toBeNull();
   expect(h.service.toolMissing()).toBe(true);
 });
 

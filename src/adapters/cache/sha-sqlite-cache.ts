@@ -5,6 +5,7 @@ import { decodeBody, encodeBody, isForeignFrame } from "./frames";
 import {
   DEFAULT_PROVIDER_CACHE_ROOT,
   isCacheBusy,
+  isCacheBusyRead,
   type ProviderCacheRegistry,
   providerCacheRegistry,
   repositoryIdentity,
@@ -29,6 +30,8 @@ export { tidyProviderCache } from "./tidy";
 export const TOUCH_EVERY_MS = 60 * 60_000;
 /** How many times a write waits out a busy database's pause before it is given up. */
 const BUSY_ATTEMPTS = 3;
+/** How long a read that met another codepulse's lock waits before it tries again, in milliseconds. */
+const BUSY_READ_WAIT_MS = 100;
 /** A write's try that met another codepulse's lock. */
 const BUSY = Symbol("busy");
 
@@ -302,21 +305,29 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     const epoch = this.registry.writeEpoch(this.root);
     const sha = assertExactSha(revision);
     const { hash } = await repositoryIdentity(repoPath);
-    try {
-      const db = this.registry.database(this.root);
-      const found = this.find(db, hash, sha);
-      if (!found) return null;
-      const value = this.parse(found.text, sha);
-      if (value === null) {
-        // A later codepulse's entry is left as it is.
-        if (this.canWrite(epoch) && !isForeignFrame(found.body)) this.drop(db, found);
+    // Another codepulse holding the file a moment: waited out (a few times at most), as a write does. None would say
+    // the commit has no entry, and a scanned one would show as not scanned until the provider starts over.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const db = this.registry.database(this.root);
+        const found = this.find(db, hash, sha);
+        if (!found) return null;
+        const value = this.parse(found.text, sha);
+        if (value === null) {
+          // A later codepulse's entry is left as it is.
+          if (this.canWrite(epoch) && !isForeignFrame(found.body)) this.drop(db, found);
+          return null;
+        }
+        if (options?.touch !== false) this.touch(db, found, epoch);
+        return value;
+      } catch (error) {
+        if (attempt < BUSY_ATTEMPTS && isCacheBusyRead(error)) {
+          await new Promise(done => setTimeout(done, BUSY_READ_WAIT_MS));
+          continue;
+        }
+        this.registry.reportError(this.root, error);
         return null;
       }
-      if (options?.touch !== false) this.touch(db, found, epoch);
-      return value;
-    } catch (error) {
-      this.registry.reportError(this.root, error);
-      return null;
     }
   }
 
