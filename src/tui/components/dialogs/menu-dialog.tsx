@@ -395,6 +395,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     cancelEdit,
     showRows,
     listBottom: () => (scrollboxRef ? scrollboxRef.screenY + scrollboxRef.height : undefined),
+    listTop: () => scrollboxRef?.screenY,
     hoverTip: (target, text, note) => hoverTip(target, target && text ? { text, hint: note } : null),
   };
 
@@ -473,6 +474,11 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           scrollY
           scrollX={false}
           verticalScrollbarOptions={{ visible: false }}
+          // The wheel over the Menu moves its rows: an open list would stay behind, away from its row. It closes.
+          onMouseScroll={() => {
+            const editing = editingIdx();
+            if (editing != null && activeItems()[editing]?.kind === "select") cancelEdit();
+          }}
         >
           <box flexDirection="column">
             <For each={activeItems()}>

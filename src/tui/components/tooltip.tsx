@@ -241,6 +241,8 @@ export function TooltipBox(
     height: number;
     /** The first row it may not reach below its anchor (past a card's edge): longer, it opens above when that has room. */
     bottom?: number;
+    /** The first row it may reach above its anchor (a card's rows, under its title and tabs). */
+    ceiling?: number;
     onResize?: () => void;
     children: JSX.Element;
   }>,
@@ -261,7 +263,7 @@ export function TooltipBox(
     const below = props.anchor.y + 1;
     const above = props.anchor.y - height();
     if (below + height() <= Math.min(props.bottom ?? dimensions().height, dimensions().height)) return below;
-    if (above >= 0) return above;
+    if (above >= Math.max(0, props.ceiling ?? 0)) return above;
     return below + height() <= dimensions().height ? below : Math.max(0, above);
   };
   return (

@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import type { GraphBadge } from "../../core/provider-model";
+import type { ProviderStatus } from "../../core/provider-status";
 import type { SnykScanSummary } from "../../core/snyk/types";
 import type { SonarCommitData } from "../../core/sonar/types";
 import { createThemeState } from "../context/theme";
 import { statusColor } from "../utils/status-color";
 import { noteParts, plainNote } from "../utils/ui-name";
 import type { OverviewPart, ProviderGraphColumns } from "./module";
-import { nodeClickHint, nodeOverview } from "./node-overview";
+import { nodeClickHint, nodeOverview, overviewStatus } from "./node-overview";
 import { openShiftOverview } from "./openshift/graph-columns";
 import { CI_GRAPH_COLUMNS, ciOverview } from "./shared/ci-columns";
 import { snykOverview } from "./snyk/graph-columns";
@@ -109,6 +110,16 @@ test("a provider with nothing for the commit says it is fetching, failed or unav
   expect(read(loaded[0]?.line ?? [])).toBe("Jenkins [✓2] 2h ago");
 });
 
+test("a provider whose own words say its state (Snyk) still says when it can't run at all", () => {
+  const own = { ...CI_GRAPH_COLUMNS, overviewStatus: false, overview: () => [{ text: "not scanned" }] };
+  const line = (status: ProviderStatus) =>
+    read(nodeOverview([{ name: "Snyk", columns: own, badges: new Map(), status }], SHA, theme)[0]?.line ?? []);
+  expect(line({ kind: "unavailable", message: "No token" })).toBe("Snyk unavailable");
+  // Busy or failed, its words for the commit (`scanning…`, `not scanned`) are the truer ones.
+  expect(line({ kind: "loading" })).toBe("Snyk not scanned");
+  expect(line({ kind: "error", message: "x" })).toBe("Snyk not scanned");
+});
+
 /** A badge's colours as a part has them. */
 const colours = (part: OverviewPart | undefined) =>
   part && "name" in part ? { color: part.color, fg: part.fg } : part?.color;
@@ -170,4 +181,18 @@ test("OpenShift: the badges of its Resources column, then its Events column's", 
     counts: { warnings: 2, normal: 5 },
   });
   expect(read(openShiftOverview(running, theme))).toBe("[●1] [✓1] · [2] [5]");
+});
+
+test("the tooltip knows what the footer knows: unavailable, or fetching in the background, before the tab shows it", () => {
+  const idle: ProviderStatus = { kind: "idle" };
+  const provider = (available: boolean, activity: string | null = null) => ({
+    isAvailable: () => available,
+    activity: () => activity,
+  });
+  expect(overviewStatus(idle, provider(false))).toEqual({ kind: "unavailable", message: "" });
+  expect(overviewStatus(idle, provider(true, "fetching"))).toEqual({ kind: "loading" });
+  expect(overviewStatus(idle, provider(true))).toEqual(idle);
+  expect(overviewStatus(idle, undefined)).toEqual(idle);
+  // Its tab's own status, once there, says it.
+  expect(overviewStatus({ kind: "error", message: "401" }, provider(false))).toEqual({ kind: "error", message: "401" });
 });

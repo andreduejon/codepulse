@@ -66,12 +66,14 @@ export interface CopyPromptSettings {
 
 /**
  * One change the Menu makes: the scope, or in the set of the scope, prompts on or off or one copy's prompt. A change,
- * not the whole set, so it applies to the settings as they are when it is written (another window's change kept).
+ * not the whole set, so it applies to the settings as they are when it is written (another window's change kept). A
+ * set's change names the scope the Menu showed (`in`): another window having switched the scope since, it still goes
+ * to the set the user changed.
  */
 export type CopyPromptChange =
   | { kind: "scope"; scope: PromptScope }
-  | { kind: "enabled"; enabled: boolean }
-  | { kind: "text"; copy: CopyCommand; text: string };
+  | { kind: "enabled"; enabled: boolean; in?: PromptScope }
+  | { kind: "text"; copy: CopyCommand; text: string; in?: PromptScope };
 
 /** No prompts changed anywhere: every copy carries its default. */
 export const DEFAULT_COPY_PROMPTS: CopyPromptSettings = Object.freeze({
@@ -146,8 +148,13 @@ function promptSetIn(raw: unknown, source: string, warnings: string[]): CopyProm
   if (isRecord(raw.prompts)) {
     const prompts: Record<string, string> = {};
     for (const [id, text] of Object.entries(raw.prompts)) {
-      if (typeof text === "string") prompts[id] = text;
-      else warnings.push(`${source}: ${COPY_PROMPTS_KEY}.prompts.${id} is not text`);
+      if (typeof text === "string") {
+        prompts[id] = text;
+        if (promptLength(text) > PROMPT_MAX_LENGTH)
+          warnings.push(
+            `${source}: ${COPY_PROMPTS_KEY}.prompts.${id} is longer than ${PROMPT_MAX_LENGTH} characters, kept`,
+          );
+      } else warnings.push(`${source}: ${COPY_PROMPTS_KEY}.prompts.${id} is not text`);
     }
     if (Object.keys(prompts).length > 0) set.prompts = prompts;
   } else if (raw.prompts !== undefined) warnings.push(`${source}: ${COPY_PROMPTS_KEY}.prompts is not an object`);
@@ -187,10 +194,11 @@ export function applyPromptChange(settings: CopyPromptSettings, change: CopyProm
       // The repository's own set, the first time: the global one, to change from there.
       repository: change.scope === "repository" ? (settings.repository ?? settings.global) : settings.repository,
     };
-  const set = promptsInUse(settings);
+  const scope = change.in ?? settings.scope;
+  const set = scope === "repository" ? (settings.repository ?? settings.global) : settings.global;
   const next =
     change.kind === "enabled" ? withEnabled(set, change.enabled) : withPromptText(set, change.copy, change.text);
-  return settings.scope === "repository" ? { ...settings, repository: next } : { ...settings, global: next };
+  return scope === "repository" ? { ...settings, repository: next } : { ...settings, global: next };
 }
 
 /** Whether a set changes anything: one that doesn't leaves the file. */

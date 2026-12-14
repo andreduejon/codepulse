@@ -75,6 +75,8 @@ export interface MenuRowsView {
   showRows?: (rows: () => { top: number; height: number } | null) => void;
   /** The first screen row an open list may not reach below (the Menu's end): longer, it opens above. */
   listBottom?: () => number | undefined;
+  /** The first screen row an open list may reach above its row (the Menu's rows, under its tabs). */
+  listTop?: () => number | undefined;
   /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
   hoverTip?: (target: Renderable | null, text: string | null, note?: string) => void;
 }
@@ -330,6 +332,7 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
           listFirst
           readOnly
           listBottom={v.listBottom}
+          listTop={v.listTop}
           // Only values from the list: the list closed (Esc, or typing that matches none) leaves the field as it was.
           onListChange={open => {
             if (!open) v.cancelEdit();

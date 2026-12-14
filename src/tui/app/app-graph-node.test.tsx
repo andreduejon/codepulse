@@ -112,6 +112,9 @@ test("in search mode a click on a node only selects its row, says nothing, and t
     await eventually(() => expect(a.state.cursorIndex()).toBe(2));
     expect(a.state.ancestrySet()).toBeNull();
     expect(a.state.searchQuery()).toBe("work");
+    // Past the tooltip's delay (500 ms), so a tooltip on its way would show by now.
+    await pause(800);
+    await settle(a.setup);
     expect(a.rows().join("\n")).not.toContain("ancestry mode");
   });
 });
@@ -135,5 +138,35 @@ test("the graph scrolled sideways: a click on the ▶ that stands for a node out
     expect(x).toBeGreaterThanOrEqual(0);
     await a.click({ x, y });
     await eventually(() => expect(a.state.ancestryAnchor()).toBe(hash("n")));
+  });
+});
+
+test("the graph scrolling sideways under a still mouse (j/k to another lane) leaves the node it lit, its tooltip closed", async () => {
+  const onLoader = (options: { actions: { setMaxGraphColumns: (lanes: number) => void } }) =>
+    options.actions.setMaxGraphColumns(14);
+  await withSetup(await mountApp({ commits: wide, width: 80, height: 40, onLoader }), async a => {
+    await waitForFrame(a.setup, "Branch 13");
+    const y = a.lineIndex("Branch 13");
+    const x = (a.rows()[y] ?? "").indexOf("▶");
+    const colour = () => String(a.cellAt(x, y)?.fg);
+    const before = colour();
+    await a.move({ x, y });
+    await waitForFrame(a.setup, "click to enable ancestry mode");
+    expect(colour()).not.toBe(before);
+    // The cursor down to Branch 13: the graph scrolls to its lane, and the ▶ under the mouse is gone.
+    for (let row = 0; row < 13; row++) a.setup.mockInput.pressKey("j");
+    await eventually(() => expect(a.state.cursorIndex()).toBe(13));
+    await waitFor(() => !(a.rows()[y] ?? "").includes("▶"));
+    // Past the tooltip's delay: it stays closed.
+    await pause(800);
+    await settle(a.setup);
+    expect(a.rows().join("\n")).not.toContain("ancestry mode");
+    // Its node, in sight now beside the mouse, isn't lit: it has the colour it keeps once the mouse is elsewhere.
+    const node = (a.rows()[y] ?? "").indexOf("█");
+    expect(node).not.toBe(x);
+    const shown = String(a.cellAt(node, y)?.fg);
+    await a.move("Branch 0");
+    await settle(a.setup);
+    expect(String(a.cellAt(node, y)?.fg)).toBe(shown);
   });
 });

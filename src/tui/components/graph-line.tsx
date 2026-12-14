@@ -31,7 +31,7 @@ import { edgeMarks, isOnNode, nodeStart, sliceGraphToViewport, withNodeColor } f
 import { useT } from "../hooks/use-t";
 import { badgeOf, useGraphColumns, useGraphColumnsFor } from "../providers/graph-columns-context";
 import type { ColumnOpens, RefOpens } from "../providers/module";
-import { nodeClickHint, nodeOverview, overviewHeight, overviewWidth } from "../providers/node-overview";
+import { nodeClickHint, nodeOverview, overviewHeight, overviewStatus, overviewWidth } from "../providers/node-overview";
 import { formatDateTime, formatRelativeDate } from "../utils/date";
 import { hoverFill } from "../utils/hover-fill";
 import { truncateCells } from "../utils/terminal-text";
@@ -306,7 +306,7 @@ export function GraphLine(
                 name: state.providers.set.displayName(view),
                 columns,
                 badges: state.graphBadgesFor(view),
-                status: state.providerStatusFor(view),
+                status: overviewStatus(state.providerStatusFor(view), state.providers.get(view)),
               },
             ]
           : [];
@@ -322,7 +322,10 @@ export function GraphLine(
     return { titled: lines, hint, start };
   };
   const showOverview = (target: Renderable | null) => hoverTip(target, target ? overviewTip() : null);
+  /** Where the mouse last was on the graph: the graph scrolling sideways under it moves the node away, or onto it. */
+  let lastMouseX: number | null = null;
   const hoverNode = (event: MouseEvent) => {
+    lastMouseX = event.x;
     const now = nodeUnder(event);
     if (now === onNode) return;
     onNode = now;
@@ -340,11 +343,28 @@ export function GraphLine(
     ),
   );
   const leaveNode = () => {
+    lastMouseX = null;
     if (!onNode) return;
     onNode = false;
     setNodeHovered(false);
     hoverTip(null);
   };
+  // The graph scrolled sideways under a still mouse (j/k to a commit on another lane): the node it lit is somewhere
+  // else now. It stays lit only if the mouse is still on it.
+  createEffect(
+    on(
+      props.viewportOffset,
+      () => {
+        if (!onNode) return;
+        const still =
+          lastMouseX !== null &&
+          !!graphTextRef &&
+          isOnNode(lastMouseX - graphTextRef.x, props.row.nodeColumn, viewport());
+        if (!still) leaveNode();
+      },
+      { defer: true },
+    ),
+  );
 
   /** What a click on each provider column opens: read on hover and click only. */
   const columnOpens = (): ColumnOpens => providerColumns()?.opens?.(commit().hash, rowBadge()) ?? NO_COLUMN_OPENS;

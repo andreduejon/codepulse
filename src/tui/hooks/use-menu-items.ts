@@ -324,7 +324,9 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const namedCopies = providers.definitions.flatMap(definition =>
     (definition.copies ?? []).map(copy => ({ copy, name: `${definition.displayName} · ${copySubject(copy)}` })),
   );
-  const [chosenCopy, setChosenCopy] = createSignal(namedCopies[0]?.copy.id ?? "");
+  // The copy chosen stays chosen as the Menu closes and opens again.
+  const chosenCopy = () => state.promptCopy() ?? namedCopies[0]?.copy.id ?? "";
+  const setChosenCopy = actions.setPromptCopy;
   const promptTabItems = promptItems({
     copies: namedCopies,
     settings: state.copyPrompts,

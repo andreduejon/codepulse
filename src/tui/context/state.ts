@@ -75,6 +75,8 @@ export interface AppState extends Omit<CoreAppState, "detailFor"> {
   menuTab: Accessor<MenuTab>;
   /** The prompts the copies as JSON carry, as the open repository sees them (Menu → Prompts changes them). */
   copyPrompts: Accessor<CopyPromptSettings>;
+  /** The copy Menu → Prompts shows (its id), as it was left: null, the first. */
+  promptCopy: Accessor<string | null>;
   /**
    * The merge the graph previews (a pull request's: its badge in the graph under the mouse, else the one its tab is on),
    * and where its line runs; null for none.
@@ -91,6 +93,7 @@ export interface AppActions extends Omit<CoreAppActions, "detailFor"> {
   setDetailCursorShortcut: (shortcut: CursorShortcut) => void;
   setMenuTab: (tab: MenuTab) => void;
   setCopyPrompts: (settings: CopyPromptSettings) => void;
+  setPromptCopy: (id: string) => void;
   setMergePreview: (preview: MergePreview | null) => void;
   /** The merge of the pull request whose badge in the graph is under the mouse: it wins over the tab's while there. */
   setHoveredMergePreview: (preview: MergePreview | null) => void;
@@ -137,6 +140,7 @@ export function createAppState(
   const [viewingBranch, setViewingBranch] = createSignal<string | null>(null);
   const [menuTab, setMenuTab] = createSignal<MenuTab>("repository");
   const [copyPrompts, setCopyPrompts] = createSignal<CopyPromptSettings>(DEFAULT_COPY_PROMPTS);
+  const [promptCopy, setPromptCopy] = createSignal<string | null>(null);
   const [graphDetailTarget, setGraphDetailTarget] = createSignal<{ sha: string; entry: string } | null>(null);
   const samePreview = (a: MergePreview | null, b: MergePreview | null) =>
     a?.head === b?.head && a?.base === b?.base && a?.baseRef === b?.baseRef;
@@ -313,6 +317,7 @@ export function createAppState(
     workingTreeReads,
     viewingBranch,
     menuTab,
+    promptCopy,
     copyPrompts,
     mergePreviewSpan,
     graphDetailTarget,
@@ -373,6 +378,7 @@ export function createAppState(
     setViewingBranch,
     setMenuTab,
     setCopyPrompts,
+    setPromptCopy,
     setMergePreview,
     setHoveredMergePreview,
     setGraphDetailTarget,

@@ -141,3 +141,29 @@ describe("the prompt's 1000 characters", () => {
     expect(fittingInsert("short", 0, 1000)).toBe("short");
   });
 });
+
+describe("a change goes where the Menu showed it", () => {
+  const copy = { id: "github.run", label: "Copy run as JSON", prompt: "Default." };
+  test("another window switched the scope since: the text still goes to the set the user changed", () => {
+    // This window showed the global set; the file says repository now.
+    const now = { scope: "repository" as const, global: {}, repository: {} };
+    const next = applyPromptChange(now, { kind: "text", copy, text: "Mine.", in: "global" });
+    expect(next.global).toEqual({ prompts: { "github.run": "Mine." } });
+    expect(next.repository).toEqual({});
+    // Without a scope named, the change goes to the file's.
+    expect(applyPromptChange(now, { kind: "enabled", enabled: false }).repository).toEqual({ enabled: false });
+  });
+
+  test("a prompt longer than 1000 characters in the file is kept, and Debug says so", () => {
+    const warnings: string[] = [];
+    const long = "x".repeat(1001);
+    const settings = copyPromptSettingsIn(
+      { copyPrompts: { prompts: { "github.run": long } } },
+      "/repo",
+      "config.json",
+      warnings,
+    );
+    expect(settings.global.prompts?.["github.run"]).toBe(long);
+    expect(warnings).toEqual(["config.json: copyPrompts.prompts.github.run is longer than 1000 characters, kept"]);
+  });
+});

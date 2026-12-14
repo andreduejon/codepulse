@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
+import { KeyCodes } from "@opentui/core/testing";
 import * as config from "../../adapters/settings/config";
 import * as configWrite from "../../adapters/settings/config-write";
 import {
@@ -343,5 +344,124 @@ test("a click on the counter while the prompt is edited keeps the editor's keys"
         copyPrompts: { prompts: { "github.run": `${GITHUB_RUN_COPY.prompt} Kept.` } },
       }),
     );
+  });
+});
+
+test("at 1000 characters a key in the middle of the prompt is refused as one at its end", async () => {
+  using file = promptsFile({ copyPrompts: { prompts: { "github.run": "x".repeat(995) } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 60 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 4);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "995/1000");
+    // Home: the start of the prompt, ahead of every x.
+    a.setup.mockInput.pressKey(KeyCodes.HOME);
+    await settle(a.setup);
+    await a.setup.mockInput.typeText("abcdefghij");
+    await waitForFrame(a.setup, "1000/1000");
+    a.setup.mockInput.pressEnter();
+    await eventually(() =>
+      expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": `abcde${"x".repeat(995)}` } } }),
+    );
+  });
+});
+
+test("a prompt the file keeps past 1000 characters shows whole, its count in another colour, and takes no more", async () => {
+  const long = "y".repeat(1005);
+  using file = promptsFile({ copyPrompts: { prompts: { "github.run": long } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 60 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 4);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "1005/1000");
+    const over = String(a.cellOf("1005/1000")?.fg);
+    await a.setup.mockInput.typeText("Q");
+    await settle(a.setup);
+    expect(a.frame()).toContain("1005/1000");
+    // Six taken out, it is under the limit again: the count is muted as any other.
+    for (let at = 0; at < 6; at++) a.setup.mockInput.pressBackspace();
+    await waitForFrame(a.setup, "999/1000");
+    expect(String(a.cellOf("999/1000")?.fg)).not.toBe(over);
+    a.setup.mockInput.pressEnter();
+    await eventually(() =>
+      expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": "y".repeat(999) } } }),
+    );
+  });
+});
+
+test("a click on another row while the prompt is edited saves the draft first", async () => {
+  using file = promptsFile();
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 3);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "ctrl+j new line");
+    await a.setup.mockInput.typeText(" Clicked away.");
+    // Copy: the draft is saved, and Copy's list opens.
+    await a.click("Copy");
+    await eventually(() =>
+      expect(file.document()).toEqual({
+        copyPrompts: { prompts: { "github.run": `${GITHUB_RUN_COPY.prompt} Clicked away.` } },
+      }),
+    );
+    await waitForFrame(a.setup, "Jenkins · build");
+  });
+});
+
+test("Esc in the prompt drops the draft: the file and the prompt shown stay as they were", async () => {
+  using file = promptsFile();
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 3);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "ctrl+j new line");
+    await a.setup.mockInput.typeText(" Dropped.");
+    await waitForFrame(a.setup, "Dropped.");
+    a.setup.mockInput.pressEscape();
+    await waitForFrame(a.setup, frame => frame.includes("enter edit") && !frame.includes("Dropped."));
+    expect(file.document()).toEqual({});
+  });
+});
+
+test("the Menu opens again on the copy chosen last, and its list closes when the Menu scrolls", async () => {
+  using _file = promptsFile({ copyPrompts: { prompts: { "sonar.issues": "Mark the false positives." } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 2);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "Jenkins · build");
+    await press(a, "down", 4);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "Mark the false positives.");
+    a.setup.mockInput.pressEscape();
+    await eventually(() => expect(a.frame()).not.toContain("Mark the false positives."));
+    a.setup.mockInput.pressKey(":");
+    await a.setup.mockInput.typeText("prompts");
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, frame => /Copy +Sonar · issues +$/m.test(frame));
+    // Its list open, the wheel on the Menu's rows closes it: it would stay where the field was.
+    await press(a, "down", 2);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "Jenkins · build");
+    const { x, y } = a.point("Enabled");
+    await a.setup.mockMouse.scroll(x, y, "down");
+    await eventually(() => expect(a.frame()).not.toContain("Jenkins · build"));
+    expect(a.frame()).toMatch(/Copy +Sonar · issues +$/m);
+  });
+});
+
+test("on a small screen Copy's list keeps under the Menu's tabs, two copies and the way to more in view", async () => {
+  using _file = promptsFile();
+  await withSetup(await mountApp({ commits, width: 80, height: 20 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 2);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "Jenkins · build");
+    const tabs = a.lineIndex("Prompts");
+    const first = a.rows().findIndex((row, at) => at > tabs && row.includes("┌"));
+    // Its frame starts below the tabs, never over the Menu's title or its tabs.
+    expect(first).toBeGreaterThan(tabs);
+    expect(a.lineIndex("GitHub · run")).toBeLessThan(a.lineIndex("Jenkins · build"));
+    expect(a.frame()).toContain("↓  more");
   });
 });

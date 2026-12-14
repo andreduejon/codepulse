@@ -3,7 +3,7 @@
  * order, in every view (the open view's provider too, so it reads the same wherever it opens).
  */
 import type { HighlightMode } from "../../core/app-state";
-import type { GraphBadge } from "../../core/provider-model";
+import type { GraphBadge, ProviderRegistration } from "../../core/provider-model";
 import type { ProviderStatus } from "../../core/provider-status";
 import type { Theme } from "../context/theme";
 import { cellWidth } from "../utils/terminal-text";
@@ -17,6 +17,19 @@ export interface OverviewSource {
   columns: ProviderGraphColumns;
   badges: ReadonlyMap<string, GraphBadge>;
   status?: ProviderStatus;
+}
+
+/**
+ * What a provider is doing, as the footer knows it in every view: its own status once its tab has shown it, else
+ * unavailable (no token, no matching remote) or busy in the background (`fetching`, its activity).
+ */
+export function overviewStatus(
+  own: ProviderStatus,
+  provider: Pick<ProviderRegistration, "isAvailable" | "activity"> | undefined,
+): ProviderStatus {
+  if (own.kind !== "idle") return own;
+  if (provider && !provider.isAvailable()) return { kind: "unavailable", message: "" };
+  return provider?.activity?.() ? { kind: "loading" } : own;
 }
 
 /**
@@ -53,7 +66,9 @@ export function nodeOverview(
 ): { line: readonly OverviewPart[] }[] {
   const rows = sources.map(source => {
     const badge = badgeOf(source.badges, sha);
-    const status = !badge && source.columns.overviewStatus !== false ? statusWords(source.status, theme) : null;
+    const said =
+      source.columns.overviewStatus !== false || source.status?.kind === "unavailable" ? source.status : undefined;
+    const status = badge ? null : statusWords(said, theme);
     const parts = status ? [status] : source.columns.overview(sha, badge, theme);
     // The badges' run ends at its last badge (words between two, OpenShift's `·`, stay in it); the words follow.
     const end = parts.findLastIndex(part => !("text" in part)) + 1;

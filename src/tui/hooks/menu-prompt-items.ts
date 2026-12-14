@@ -53,7 +53,7 @@ export function promptItems(opts: {
       explanation:
         "On: each copy as JSON carries its prompt as the JSON's first field, for the AI assistant it is pasted into.",
       get: enabled,
-      set: on => opts.save({ kind: "enabled", enabled: on }),
+      set: on => opts.save({ kind: "enabled", enabled: on, in: opts.settings().scope }),
     },
     {
       kind: "cycle",
@@ -85,7 +85,8 @@ export function promptItems(opts: {
       label: "Reset to default",
       explanation: "Brings back the prompt codepulse comes with. Off while the prompt is that one.",
       disabled: () => promptText(set(), current().copy) === current().copy.prompt,
-      run: () => opts.save({ kind: "text", copy: current().copy, text: current().copy.prompt }),
+      run: () =>
+        opts.save({ kind: "text", copy: current().copy, text: current().copy.prompt, in: opts.settings().scope }),
     },
     {
       kind: "editable",
@@ -94,7 +95,7 @@ export function promptItems(opts: {
       multiline: true,
       maxLength: PROMPT_MAX_LENGTH,
       get: () => promptText(set(), current().copy),
-      set: text => opts.save({ kind: "text", copy: current().copy, text }),
+      set: text => opts.save({ kind: "text", copy: current().copy, text, in: opts.settings().scope }),
     },
   ];
 }

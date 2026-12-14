@@ -230,21 +230,22 @@ The guided setup shows the same tools in each provider's step, under *Requiremen
 *Still needed* on its Summary. There they are only looked up (on PATH, a wrapper committed, `JAVA_HOME`'s Java), never
 run, as nothing runs before its Save: a tool on PATH whose version command fails shows ✓ there and `doesn't run` here.
 
-**Menu → Prompts** (`:prompts`) sets the prompt each copy as JSON carries for the AI assistant you paste it into: GitHub's
-*Copy run as JSON*, Jenkins' *Copy build as JSON*, Sonar's *Copy issues as JSON* and *Copy analysis as JSON*, and
-Snyk's *Copy scan as JSON* and *Copy dependencies as JSON*. The prompt goes into the copy as the JSON's first field,
-`"prompt"`, so the copy stays one JSON document. Each copy comes with a prompt of its own, on from the start.
+**Menu → Prompts** (`:prompts`) sets the prompt each copy as JSON carries for the AI assistant you paste it into:
+GitHub's *Copy run as JSON*, Jenkins' *Copy build as JSON*, Sonar's *Copy issues as JSON* and *Copy analysis as JSON*,
+and Snyk's *Copy scan as JSON* and *Copy dependencies as JSON*. The prompt goes into the copy as the JSON's first
+field, `"prompt"`, so the copy stays one JSON document. Each copy comes with a prompt of its own, on from the start.
 *Enabled* turns the prompts off or on again (off, a copy is the JSON alone). *Scope* is `global`, one set of prompts
 for every repository, or `repository`, this repository's own: the first time it is chosen they start as a copy of the
 global ones, and later changes to the global ones leave them alone. *Copy* chooses which copy the rows below change
 (`GitHub · run`, `Snyk · dependencies`) from a list, `↑`/`↓` or `j`/`k` moving in it, `changed` beside each prompt
-that isn't the one it came with. *Reset to default* brings that one back, greyed out while the prompt is it. *Edit
-prompt* under it shows the prompt whole, up to 1000 characters, counted under it (in the warning colour once full).
-`enter` or a click edits it where it shows. `enter` saves, `ctrl+j` starts a new line in every terminal (`shift+enter`,
-`ctrl+enter` and `alt+enter` too where the terminal tells them from `enter`, and Windows Terminal keeps `alt+enter`
-for its full screen), `esc` cancels, and an empty prompt leaves that copy without one. A prompt made longer than 1000
-characters in the settings file stays, its count in the error colour, and takes nothing more until it is shorter. The global prompts are kept under `copyPrompts` at the
-top of the configuration file, a repository's own under `copyPrompts` in its settings (with `"copyPromptScope":
+that isn't the one it came with. The Menu opens again on the copy chosen last while codepulse runs. *Reset to default*
+brings that one back, greyed out while the prompt is it. *Edit prompt* under it shows the prompt whole, up to 1000
+characters, counted under it (in the warning colour once full). `enter` or a click edits it where it shows. `enter`
+saves, `ctrl+j` starts a new line in every terminal (`shift+enter`, `ctrl+enter` and `alt+enter` too where the
+terminal tells them from `enter`, and Windows Terminal keeps `alt+enter` for its full screen), `esc` cancels, and an
+empty prompt leaves that copy without one. A prompt made longer than 1000 characters in the settings file stays, its
+count in the error colour, and takes nothing more until it is shorter. The global prompts are kept under `copyPrompts`
+at the top of the configuration file, a repository's own under `copyPrompts` in its settings (with `"copyPromptScope":
 "repository"`), each keeping only what you changed.
 
 Other settings are saved per repository. Menu → Repository → Configuration shows the

@@ -52,6 +52,8 @@ export interface DropdownFieldProps {
   listOverhang?: number;
   /** The first screen row the open list may not reach below the field (past its card's edge): longer, it opens above. */
   listBottom?: () => number | undefined;
+  /** The first screen row the open list may reach above the field (its card's rows): no room either way, it scrolls. */
+  listTop?: () => number | undefined;
   /** The list opened or closed: the footer says what ↑/↓ and Esc do. */
   onListChange?: (open: boolean) => void;
   /** The value chosen in the open list, or null: the setup's help says what it is. */
@@ -108,9 +110,20 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       0,
       lines().findIndex(line => "item" in line && line.at === index()),
     );
+  /**
+   * The lines the list has room for, below the field or above it within its card (a small screen): at most `LIST_ROWS`,
+   * at least four (two lines, the empty one and `↓ more`: one line alone reads as no list).
+   */
+  const listLines = () => {
+    const at = anchor();
+    if (!at) return LIST_ROWS;
+    const below = (props.listBottom?.() ?? Number.POSITIVE_INFINITY) - (at.y + 1) - 2;
+    const above = at.y - (props.listTop?.() ?? 0) - 2;
+    return Math.max(4, Math.min(LIST_ROWS, Math.max(below, above)));
+  };
   /** Longer than the list: its last line says which way there is more, as under the setup's steps, after an empty one. */
-  const scrolls = () => lines().length > LIST_ROWS;
-  const rows = () => (scrolls() ? LIST_ROWS - 2 : LIST_ROWS);
+  const scrolls = () => lines().length > listLines();
+  const rows = () => (scrolls() ? listLines() - 2 : listLines());
   /** The first line shown: the wheel scrolls it, ↑/↓ move it as little as keeps the chosen in view. */
   const [view, setView] = createSignal(0);
   const within = (at: number) => Math.max(0, Math.min(at, lines().length - rows()));
@@ -295,6 +308,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             width={inner()}
             height={visible().length + (scrolls() ? 2 : 0)}
             bottom={props.listBottom?.()}
+            ceiling={props.listTop?.()}
             // The screen resized: the field moved, and the list closes.
             onResize={() => setOpenList(false)}
           >
