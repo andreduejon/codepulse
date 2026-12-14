@@ -13,6 +13,7 @@ import {
 import { definedFields, type SettingsSection } from "../settings/provider-section";
 import type { TokenFrom } from "../token";
 import { JENKINS_BANNER } from "./banner";
+import { JENKINS_BUILD_COPY } from "./copies";
 import { jenkinsEvents } from "./events";
 import { JENKINS_ID } from "./id";
 import type { JenkinsAdapters } from "./service";
@@ -40,6 +41,7 @@ export const jenkinsProvider: ProviderDefinition<JenkinsAdapters, JenkinsSetting
   displayName: "Jenkins",
   detailLabel: "Builds",
   category: "ci",
+  copies: [JENKINS_BUILD_COPY],
   messages: JENKINS_BANNER,
   // As the view shows them: a job no longer configured takes its builds along.
   storedEvents: async (adapters, app, settings) => {

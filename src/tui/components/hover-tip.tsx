@@ -27,6 +27,8 @@ export type HoverTipContent = (
   hint?: string;
   /** The column it ends by (a card's right edge, so it stays on the card): the screen's edge without. */
   end?: number;
+  /** The column it starts at (a graph node's, within a wider anchor): the anchor's own without. */
+  start?: number;
 };
 
 interface HoverTip {
@@ -145,7 +147,11 @@ export function useHoverTip(): (
     setTip?.(
       target && content
         ? {
-            anchor: { ...anchorOf(target), ...(content.end === undefined ? {} : { end: content.end }) },
+            anchor: {
+              ...anchorOf(target),
+              ...(content.end === undefined ? {} : { end: content.end }),
+              ...(content.start === undefined ? {} : { x: content.start }),
+            },
             content,
             target,
             onClose,

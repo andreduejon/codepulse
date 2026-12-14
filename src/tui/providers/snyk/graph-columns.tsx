@@ -13,8 +13,8 @@ import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { severityColor } from "../../utils/severity";
 import { truncateCells } from "../../utils/terminal-text";
 import { cachedWidths } from "../graph-column-widths";
-import type { ProviderGraphColumns } from "../module";
-import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
+import type { OverviewPart, ProviderGraphColumns } from "../module";
+import { chipParts, providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
 
 export interface SnykGraphColumnProps {
   /** What the row's commit's scan found (its counts, when it ran), or null when that commit has not been scanned. */
@@ -153,12 +153,37 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
 
 export const SnykColumnHeaders = twoColumnHeaders("Severity", "Last scan");
 
+/**
+ * Snyk's line in a node's tooltip, as its columns show the commit: the four severity counts, then when it was scanned,
+ * in the warning colour when stale, and a partial scan's `?`; `scanning…` while it scans.
+ */
+export function snykOverview(
+  scan: SnykScanSummary | null,
+  scanning: boolean,
+  theme: Theme,
+  stale: boolean,
+  /** Its command-line tool is missing: a commit without a scan can't get one, as the provider's status says. */
+  toolMissing = false,
+): OverviewPart[] {
+  if (!scan && !scanning)
+    return [toolMissing ? { text: "unavailable", color: theme.warning } : { text: "not scanned" }];
+  const chips = scan ? chipParts(severityChips(theme, scan)) : [];
+  if (scanning) return [...chips, { text: BUSY.scanning }];
+  if (!scan) return chips;
+  return [
+    ...chips,
+    { text: formatRelativeDate(scan.scannedAt), ...(stale ? { color: theme.warning } : {}) },
+    ...(scan.partial ? [{ text: "?", color: theme.warning }] : []),
+  ];
+}
+
 /** Snyk's columns: each scanned commit's findings by severity, and when it was scanned. */
 export function snykGraphColumns(
   scans: {
     /** The scan's counts: the graph holds only those of a cached scan until a tab reads it. */
     getSummary: (sha: string) => SnykScanSummary | null;
     isScanning: (sha: string) => boolean;
+    toolMissing: () => boolean;
   },
   /** The setting: how many days a scan stays recent. */
   staleAfterDays?: () => number,
@@ -166,6 +191,13 @@ export function snykGraphColumns(
   return {
     widths: cachedWidths(badges => ({ first: severityColumnWidth(badges.values()), second: LAST_SCAN_COL_WIDTH })),
     Headers: SnykColumnHeaders,
+    overview: (sha, _badge, theme) => {
+      const scan = scans.getSummary(sha);
+      const days = staleAfterDays?.();
+      const stale = !!scan && days !== undefined && isStaleSnykScan(scan.scannedAt, clockNow("coarse"), days);
+      return snykOverview(scan, scans.isScanning(sha), theme, stale, scans.toolMissing());
+    },
+    overviewStatus: false,
     // A click on a scanned commit's severities opens the Vulnerabilities tab; one not scanned, or its scan time, only
     // selects the row.
     opens: sha => [scans.getSummary(sha) ? SNYK_ID : undefined, undefined],

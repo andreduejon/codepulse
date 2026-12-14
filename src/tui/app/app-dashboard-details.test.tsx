@@ -1,10 +1,10 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { TextAttributes } from "@opentui/core";
-import * as clipboardModule from "../../adapters/system/clipboard";
 import * as openUrlModule from "../../adapters/system/open-url";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { CodepulseConfig } from "../../core/settings/config";
 import { mountApp } from "../../testing/app-harness";
+import { testClipboard } from "../../testing/clipboard";
 import { makeCommit } from "../../testing/fixtures";
 import { withSetup } from "../../testing/ui-harness";
 import { waitForFrame } from "../../testing/wait";
@@ -225,7 +225,7 @@ test("in the compact dialog, o opens the row's own page when the row has one, th
 
 test("o with no browser on this machine copies the event's page, and the message box says so with the address", async () => {
   const opened = spyOn(openUrlModule, "openUrl").mockImplementation(async () => false);
-  const copied = spyOn(clipboardModule, "copyToClipboard").mockImplementation(async () => true);
+  const copied = spyOn(testClipboard, "copy").mockImplementation(() => true);
   const event: DashboardEvent = { ...outsideEvent, sha: "e".repeat(40), url: "https://example.invalid/runs/1" };
   await withSetup(
     await launchDashboard({ width: 200, shas: ["e".repeat(40)], events: [event], extraSpies: () => [opened, copied] }),

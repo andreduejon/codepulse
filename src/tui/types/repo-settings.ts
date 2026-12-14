@@ -1,5 +1,6 @@
 /** What the app keeps of the open repository's settings, as the Menu, the providers and the Dashboard use them. */
 import type { Accessor, Setter } from "solid-js";
+import type { CopyPromptChange } from "../../core/copy-prompts";
 import type { dashboardSettings } from "../../core/dashboard-settings";
 import type { ProviderView } from "../../core/provider-model";
 import type { CodepulseConfig } from "../../core/settings/config";
@@ -30,6 +31,11 @@ export interface RepoSettings {
   /** The app's name and group, for the project row and switching within the group. */
   display: Accessor<Pick<CodepulseConfig, "group" | "appName">>;
   setDisplay: Setter<Pick<CodepulseConfig, "group" | "appName">>;
+  /**
+   * Makes one change to the prompts the copies as JSON carry (Menu → Prompts): at once for the session, and in the
+   * settings file. False when the file couldn't be written.
+   */
+  saveCopyPrompts: (change: CopyPromptChange) => boolean;
   /** A repository's config; what it ignores goes to Debug. */
   read: (path: string) => CodepulseConfig;
   /** Reads the open repository's settings again (`:reload` and Menu → Reload). */

@@ -9,6 +9,7 @@
  */
 import { createMemo } from "solid-js";
 import type { ProviderTreeJob, ProviderTreeRun, ProviderTreeStep } from "../../../core/ci/run-tree";
+import { GITHUB_RUN_COPY } from "../../../core/github/copies";
 import { githubRunJson, type ReadJobLog, type ReadRunArtifacts, runPage } from "../../../core/github/run-json";
 import type {
   GitHubCommitData,
@@ -135,7 +136,7 @@ export function ActionsDetailTab(props: Readonly<ActionsDetailTabProps>) {
       copyRun={
         props.readJobLog
           ? {
-              label: "Copy run as JSON",
+              copy: GITHUB_RUN_COPY,
               json: (run, jobs, signal, jobsError) => {
                 const readLog = props.readJobLog as ReadJobLog;
                 return githubRunJson(

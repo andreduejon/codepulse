@@ -8,6 +8,7 @@ import {
 } from "../provider-settings";
 import { definedFields, type SettingsSection } from "../settings/provider-section";
 import { SONAR_BANNER } from "./banner";
+import { SONAR_ANALYSIS_COPY, SONAR_ISSUES_COPY } from "./copies";
 import { sonarEvents } from "./events";
 import { SONAR_ID, SONAR_ISSUES_TAB } from "./id";
 import type { SonarAdapters } from "./service";
@@ -22,6 +23,7 @@ export const sonarProvider: ProviderDefinition<SonarAdapters, SonarSettings> = {
   displayName: "Sonar",
   detailLabel: "Quality",
   category: "scan-quality",
+  copies: [SONAR_ISSUES_COPY, SONAR_ANALYSIS_COPY],
   messages: SONAR_BANNER,
   moreTabs: [{ id: SONAR_ISSUES_TAB, label: "Issues" }],
   // As the view shows them: only the configured projects' analyses on the configured server.

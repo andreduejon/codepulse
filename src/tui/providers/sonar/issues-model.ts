@@ -229,7 +229,7 @@ export function issuesTree(
   });
 }
 
-/** The commit's analyses and the issues the filter keeps, as JSON, for a reader or an LLM. */
+/** The commit's analyses and the issues the filter keeps, as JSON, for a reader or an AI assistant. */
 export function issuesJson(
   sha: string,
   data: SonarCommitData | null,

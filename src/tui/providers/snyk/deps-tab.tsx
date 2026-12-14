@@ -1,10 +1,12 @@
 import type { KeyEvent, Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { SNYK_BANNER } from "../../../core/snyk/banner";
+import { SNYK_DEPENDENCIES_COPY } from "../../../core/snyk/copies";
 import { detailUsableWidth } from "../../components/detail-types";
 import { cutTo } from "../../components/fit-text";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
+import { useCopyPrompt } from "../../hooks/use-copy-prompt";
 import { useT } from "../../hooks/use-t";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { scrolledCells } from "../../utils/terminal-text";
@@ -115,6 +117,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
       }),
   );
   const { copiedId, copyToClipboard } = useClipboard();
+  const addPrompt = useCopyPrompt();
   /** Copy, Group by, Scope and filter only when there is something to browse (like Vulnerabilities without findings). */
   const controls = () => !!props.scan && projects().length > 0;
   const itemCount = () => (controls() ? rowBase() + navRows().length : base());
@@ -189,7 +192,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
       return false;
     }
     if (controls() && index === copyIndex()) {
-      copyToClipboard(dependenciesJson(), "copyJson");
+      copyToClipboard(addPrompt(SNYK_DEPENDENCIES_COPY, dependenciesJson()), "copyJson");
       return false;
     }
     if (controls() && index === groupByIndex()) {
@@ -371,7 +374,7 @@ export function SnykDependenciesTab(props: Readonly<SnykDependenciesTabProps>) {
           rows={rowsUi}
           id="copyJson"
           index={copyIndex()}
-          label="Copy dependencies as JSON"
+          label={SNYK_DEPENDENCIES_COPY.label}
           copied={copiedId() === "copyJson"}
           mouseEnabled={props.mouseEnabled}
           rowRef={rowRef("copyJson")}

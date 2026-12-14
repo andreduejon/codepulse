@@ -128,7 +128,7 @@ function fitLine(line: readonly TipPart[], room: number): readonly TipPart[] {
 }
 
 /** A part of a titled badge's line: a badge, or muted text (`◀`, `draft`). */
-export type TipPart = TipBadge | { text: string };
+export type TipPart = TipBadge | { text: string; color?: string };
 
 /** A badge and what it stands for: a line of badges and words (a pull request's: `PR #123  main ◀ feature/x`), its title below. */
 export interface TitledBadge {
@@ -211,7 +211,7 @@ export function TitledBadgeTooltip(
                 <For each={entry.line}>
                   {part =>
                     "text" in part ? (
-                      <text fg={t().foregroundMuted} wrapMode="none" flexShrink={0}>
+                      <text fg={part.color ?? t().foregroundMuted} wrapMode="none" flexShrink={0}>
                         {part.text}
                       </text>
                     ) : (

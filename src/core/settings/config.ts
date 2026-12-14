@@ -1,4 +1,6 @@
 /** The settings of a repository: their shape, defaults, how the settings file is read and checked, and what the app opens with. */
+
+import { PROMPT_ONLY_KEYS } from "../copy-prompts";
 import {
   DASHBOARD_MODES,
   DASHBOARD_WINDOW_DAYS,
@@ -302,8 +304,15 @@ const reposOf = (document: Record<string, unknown>): Record<string, unknown> | n
 /** Whether the document holds settings for a repository (by its absolute path). */
 export function hasRepoSettings(document: Record<string, unknown>, repoKey: string): boolean {
   const repos = reposOf(document);
-  return !!repos && repoKey in repos;
+  return !!repos && repoKey in repos && !promptsOnly(repos[repoKey]);
 }
+
+/**
+ * A repository's entry holding only its prompts (Menu → Prompts' Scope, set before the guided setup's Save): it isn't
+ * a repository with settings, so the setup still opens and the project list doesn't show it.
+ */
+const promptsOnly = (entry: unknown): boolean =>
+  isRecord(entry) && Object.keys(entry).length > 0 && Object.keys(entry).every(key => PROMPT_ONLY_KEYS.includes(key));
 
 /** A repository's settings from the document, checked: what is wrong is left out and named in `warnings`. */
 export function repoSettingsIn(
@@ -319,7 +328,8 @@ export function repoSettingsIn(
 
 /** Every repository the document holds, with its group and app name. */
 export function knownReposIn(document: Record<string, unknown>, source: string, warnings: string[]): KnownRepoInfo[] {
-  return Object.entries(reposOf(document) ?? {}).map(([path, entry]) => {
+  return Object.entries(reposOf(document) ?? {}).flatMap(([path, entry]) => {
+    if (promptsOnly(entry)) return [];
     if (!isRecord(entry)) return { path };
     // Only the group and the app name: no provider's section is read.
     const config = validateConfig(entry, `${source} [repos]`, warnings, []);

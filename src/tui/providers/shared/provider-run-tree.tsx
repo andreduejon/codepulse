@@ -7,11 +7,13 @@ import {
   type ProviderTreeRun,
   siblingJobs,
 } from "../../../core/ci/run-tree";
+import type { CopyCommand } from "../../../core/copy-prompts";
 import type { DebugEventSource } from "../../../core/debug-events";
 import { categorize } from "../../../core/status";
 import type { CancelledWord } from "../../components/detail-legend";
 import { ScrollingLabel } from "../../components/scrolling-label";
 import { createRememberedSignal } from "../../hooks/detail-memory";
+import { useCopyPrompt } from "../../hooks/use-copy-prompt";
 import { useT } from "../../hooks/use-t";
 import { BUSY } from "../../utils/busy-text";
 import { formatRelativeDate } from "../../utils/date";
@@ -118,7 +120,8 @@ export interface ProviderRunTreeProps<TRaw, TJobRaw> extends DetailTabNavProps {
    * `jobsError` is why the jobs may be only some of them (a later page failed), null when they are all.
    */
   copyRun?: {
-    label: string;
+    /** Which copy it is (`Copy run as JSON`): its label, and the prompt it carries. */
+    copy: CopyCommand;
     json: (
       run: ProviderTreeRun<TRaw>,
       jobs: ProviderTreeJob<TJobRaw>[],
@@ -169,6 +172,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
   });
   const { loader, jobsOf } = runJobs;
   const copies = useCopyRun({ debugSource: () => props.debugSource });
+  const addPrompt = useCopyPrompt();
 
   const reloadEnabled = () => props.reloadEnabled !== false && !!props.onReloadCommit;
   const reloadBusy = () => !!props.reloadBusy;
@@ -202,7 +206,9 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     const copy = props.copyRun;
     if (copy)
       void copies.copy(run.id, rowKey.copy(run.id), signal =>
-        copy.json(run, runJobs.fetchedJobs().get(run.id) ?? [], signal, runJobs.jobErrors().get(run.id) ?? null),
+        copy
+          .json(run, runJobs.fetchedJobs().get(run.id) ?? [], signal, runJobs.jobErrors().get(run.id) ?? null)
+          .then(json => addPrompt(copy.copy, json)),
       );
   };
 
@@ -469,7 +475,7 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
                     <CopyRow
                       ctx={ctx}
                       run={run}
-                      label={copy().label}
+                      label={copy().copy.label}
                       lead={runLead() + (attempts().length === 0 ? "└─ " : "├─ ")}
                       copying={copies.copying(run.id)}
                       copied={copies.copied(rowKey.copy(run.id))}

@@ -81,6 +81,44 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "graph-node",
+    covers:
+      "a commit's node: every provider's line in its tooltip, in a provider's view, and a click on it for ancestry",
+    args: [
+      ...WIDE,
+      "--play",
+      'tab wait:"✗1" hover:█#4 wait:"click to enable ancestry" shot:tooltip click:█#4 ' +
+        'wait:"click to disable ancestry" shot:ancestry',
+    ],
+  },
+  {
+    name: "graph-node-states",
+    covers:
+      "the node tooltip with GitHub failing (401) and Snyk's command-line tool missing: `failed` and `unavailable`",
+    args: [
+      ...WIDE,
+      "--github",
+      "error:401",
+      "--snyk",
+      "error:no-cli",
+      "--play",
+      'wait:"86 commits" wait:"CLI not found" hover:█ wait:"unavailable" wait:"GitHub    failed" shot:tooltip',
+    ],
+  },
+  {
+    name: "copy-prompts",
+    covers:
+      "Menu → Prompts: Enabled, Scope, the copy chosen, its prompt whole under its label, the list of every provider's copies, and " +
+      "the prompt edited where it shows, then saved: Reset to default on above it, the cursor still on the prompt",
+    args: [
+      ...WIDE,
+      "--play",
+      'wait:"86 commits" type::prompts enter wait:"GitHub · run" shot:tab down down enter ' +
+        'wait:"Jenkins · build" shot:list esc down enter type:" Answer in English." ' +
+        'wait:"English." shot:editing enter wait:"enter edit" shot:saved',
+    ],
+  },
+  {
     name: "snyk-working-tree",
     covers:
       "Snyk's scan of the working tree on the uncommitted node: its tabs instead of the files, Scan working tree, the " +

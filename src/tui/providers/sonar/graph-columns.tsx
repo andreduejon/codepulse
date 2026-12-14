@@ -25,8 +25,8 @@ import { formatDateTime, formatRelativeDate } from "../../utils/date";
 import { statusColor } from "../../utils/status-color";
 import { truncateCells } from "../../utils/terminal-text";
 import { cachedWidths } from "../graph-column-widths";
-import type { ProviderGraphColumns } from "../module";
-import { providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
+import type { OverviewPart, ProviderGraphColumns } from "../module";
+import { chipParts, providerTextColor, type StatusChip, StatusChips, twoColumnHeaders } from "../shared/status-chips";
 import { chipsWidth } from "../status-counts";
 import { ratingColor } from "./colors";
 
@@ -241,6 +241,24 @@ export function SonarAnalysedColumn(
 
 export const SonarColumnHeaders = twoColumnHeaders("Quality", "Last analysis");
 
+/**
+ * Sonar's line in a node's tooltip, as its columns show the commit: the gate's badge and each quality's, then when it
+ * was analysed, or `queued`, or `running` in the running colour.
+ */
+export function sonarOverview(data: SonarCommitData | null, theme: Theme): OverviewPart[] {
+  const analysis = shownAnalysis(data);
+  const scans = data?.queued ?? [];
+  const when: OverviewPart[] = scans.some(scan => scan.startedAt !== null)
+    ? [{ text: "running", color: statusColor(theme, "running") }]
+    : scans.length > 0
+      ? [{ text: "queued" }]
+      : analysis
+        ? [{ text: formatRelativeDate(analysis.date) }]
+        : [];
+  if (!analysis && when.length === 0) return [{ text: "not analysed" }];
+  return [...(analysis ? chipParts(qualityChips(theme, analysis)) : []), ...when];
+}
+
 export function sonarGraphColumns(sonar: {
   getCommitData: (sha: string) => SonarCommitData | null;
   projectCount?: () => number;
@@ -248,6 +266,7 @@ export function sonarGraphColumns(sonar: {
   return {
     widths: cachedWidths(badges => ({ first: qualityColumnWidth(badges.values()), second: DATE_COL_WIDTH })),
     Headers: SonarColumnHeaders,
+    overview: (sha, _badge, theme) => sonarOverview(sonar.getCommitData(sha), theme),
     // A click on an analysed commit's badges opens the Quality tab; the date only selects the row.
     opens: sha => [(sonar.getCommitData(sha)?.analyses.length ?? 0) > 0 ? SONAR_ID : undefined, undefined],
     Cells: props => (

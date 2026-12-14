@@ -1,7 +1,8 @@
 import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { batch, createEffect, createSignal, For, Show } from "solid-js";
+import { batch, createEffect, createSignal, For, on, Show } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
+import { scrollDeltaFor } from "../../../core/scroll-window";
 import type { ConfigInfo } from "../../../core/settings/config";
 import { SHIFT_JUMP } from "../../constants";
 import { useAppState } from "../../context/state";
@@ -15,14 +16,14 @@ import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import type { RepoSettings } from "../../types/repo-settings";
-import { scrollIndexedItemIntoView } from "../../utils/scroll";
+import { scheduleScrollAfterLayout, scrollIndexedItemIntoView, useScrollSchedule } from "../../utils/scroll";
 import { scrolledCells } from "../../utils/terminal-text";
 import { useHoverTip } from "../hover-tip";
 import { type KeyHintItem, KeyHintList } from "../key-hint";
 import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar, listDialogHeight, NOT_SAVED } from "./dialog-chrome";
 import { type MenuKeyAction, routeMenuKey } from "./menu-keymap";
-import { MenuRow, type MenuRowsView } from "./menu-rows";
+import { MENU_WIDTH, MenuRow, type MenuRowsView } from "./menu-rows";
 import { middleTruncate } from "./title-utils";
 
 interface MenuDialogProps {
@@ -58,6 +59,7 @@ const MENU_TABS: readonly { id: MenuTab; label: string }[] = [
   { id: "repository", label: "Repository" },
   { id: "branch", label: "Branches" },
   { id: "providers", label: "Providers" },
+  { id: "prompts", label: "Prompts" },
 ];
 
 export default function MenuDialog(props: Readonly<MenuDialogProps>) {
@@ -65,7 +67,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   const { theme, themeName, setTheme, themes } = useTheme();
   const t = () => theme();
   const dimensions = useTerminalDimensions();
-  const dialogWidth = 72;
+  const dialogWidth = MENU_WIDTH;
   const dialogHeight = () => listDialogHeight(dimensions());
 
   // ── Tab state ─────────────────────────────────────────────────────
@@ -148,13 +150,28 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   const [autoEditSuppressedIdx, setAutoEditSuppressedIdx] = createSignal<number | null>(null);
   const [pendingSelectionLabel, setPendingSelectionLabel] = createSignal<string | null>(null);
 
+  const hoverTip = useHoverTip();
   const startEdit = () => {
     const idx = selectedItemIndex();
     const item = idx == null ? undefined : activeItems()[idx];
-    if (idx == null || item?.kind !== "editable") return;
+    if (idx == null || (item?.kind !== "editable" && item?.kind !== "select")) return;
     setAutoEditSuppressedIdx(null);
-    setEditingIdx(idx);
+    // The row's tooltip would cover the list or the editor opening under it.
+    hoverTip(null, null);
+    // The draft first: a field of several lines takes it as it opens.
     setEditDraft(item.get());
+    setEditingIdx(idx);
+  };
+
+  /** A value taken from a list (Menu → Prompts' Copy): it is set, and the list closes. */
+  const submitSelect = (value: string) => {
+    const idx = editingIdx();
+    const item = idx == null ? undefined : activeItems()[idx];
+    batch(() => {
+      setEditingIdx(null);
+      setEditDraft("");
+      if (item?.kind === "select" && item.options.includes(value)) item.set(value);
+    });
   };
 
   const saveEdit = (): boolean => {
@@ -162,6 +179,10 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (idx == null) return true;
     const item = activeItems()[idx];
     const draft = editDraft();
+    if (item?.kind === "select") {
+      cancelEdit();
+      return true;
+    }
     if (item?.kind === "editable" && item.isDraftValid && !item.isDraftValid(draft)) return false;
     batch(() => {
       setEditingIdx(null);
@@ -190,8 +211,15 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     onMouseDown: (event: MouseEvent) => {
       if (event.button !== MouseButton.LEFT) return;
       event.stopPropagation();
-      // Let the native input position its caret without restarting the draft.
-      if (editingIdx() === idx()) return;
+      // Let the native input position its caret without restarting the draft. A list open on its row closes, as
+      // the click that opened it would close a menu.
+      if (editingIdx() === idx()) {
+        if (item.kind === "select") {
+          event.preventDefault();
+          cancelEdit();
+        }
+        return;
+      }
       event.preventDefault();
       batch(() => {
         // Saving a provider draft can rebuild/insert rows before the clicked target.
@@ -207,7 +235,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           .map((candidate, index) => (matches(candidate) ? index : -1))
           .filter(index => index >= 0)[occurrence];
         if (!selectItem(target)) return;
-        if (item.kind === "editable") startEdit();
+        if (item.kind === "editable" || item.kind === "select") startEdit();
         else activateItem();
       });
     },
@@ -299,13 +327,16 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       quit();
       return;
     }
-    if (idx == null) return;
+    // Nothing selected (a tab without rows to select) still has Esc, the tabs and the arrows.
     const decision = routeMenuKey({
       mode: editingIdx() == null ? "normal" : "token-edit",
       keyName: e.name,
       shift: e.shift,
       ctrl: e.ctrl,
-      selectedKind: selected?.kind === "editable" ? "editable" : selected ? "other" : null,
+      meta: e.meta,
+      selectedKind:
+        selected?.kind === "editable" || selected?.kind === "select" ? "editable" : selected ? "other" : null,
+      multiline: selected?.kind === "editable" && !!selected.multiline,
     });
     if (decision.consume) {
       e.preventDefault();
@@ -325,8 +356,33 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (scrollboxRef && ref) scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
   });
 
+  /** Rows a field of several lines asks to see (its cursor's, and its counter at its end), once laid out. */
+  const rowsSchedule = useScrollSchedule();
+  /** The rows last asked for: a resize moves them, and the Menu looks for them again. */
+  let lastRows: (() => { top: number; height: number } | null) | null = null;
+  const showRows = (rows: () => { top: number; height: number } | null) => {
+    lastRows = rows;
+    scheduleScrollAfterLayout(rowsSchedule, () => {
+      const at = rows();
+      if (!scrollboxRef || !at) return true;
+      const view = scrollboxRef.viewport;
+      const delta = scrollDeltaFor(at.top, at.height, view.screenY, view.height, 0);
+      if (delta !== 0) scrollboxRef.scrollBy({ x: 0, y: delta });
+      return true;
+    });
+  };
+  // The screen resized while a prompt is edited: its cursor and counter stay in view.
+  createEffect(
+    on(
+      dimensions,
+      () => {
+        if (lastRows && editingIdx() != null) showRows(lastRows);
+      },
+      { defer: true },
+    ),
+  );
+
   // ── Rows ──────────────────────────────────────────────────────────
-  const hoverTip = useHoverTip();
   const rowsView: MenuRowsView = {
     t,
     selectedIndex: selectedItemIndex,
@@ -342,11 +398,30 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     editingIdx,
     editDraft,
     setEditDraft,
+    submitSelect,
+    cancelEdit,
+    showRows,
+    listBottom: () => (scrollboxRef ? scrollboxRef.screenY + scrollboxRef.height : undefined),
+    listTop: () => scrollboxRef?.screenY,
     hoverTip: (target, text, note) => hoverTip(target, target && text ? { text, hint: note } : null),
   };
 
   const footerHints = (): KeyHintItem[] => {
-    if (editingIdx() != null)
+    const editing = editingIdx();
+    if (editing != null && activeItems()[editing]?.kind === "select")
+      return [
+        { key: "↑/↓", desc: " navigate" },
+        { key: "enter", desc: " choose" },
+        { key: "esc", desc: " cancel", onClick: cancelEdit },
+      ];
+    const edited = editing == null ? undefined : activeItems()[editing];
+    if (edited?.kind === "editable" && edited.multiline)
+      return [
+        { key: "enter", desc: " save", onClick: saveEdit },
+        { key: "ctrl+j", desc: " new line" },
+        { key: "esc", desc: " cancel", onClick: cancelEdit },
+      ];
+    if (editing != null)
       return [
         { key: "enter", desc: " save", onClick: saveEdit },
         { key: "esc", desc: " cancel", onClick: cancelEdit },
@@ -359,7 +434,8 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         desc: ` ${footerVerb()}`,
         onClick: () => {
           const i = selectedItemIndex();
-          if (i != null) runMenuAction(activeItems()[i]?.kind === "editable" ? "start-edit" : "activate");
+          const kind = i == null ? undefined : activeItems()[i]?.kind;
+          if (i != null) runMenuAction(kind === "editable" || kind === "select" ? "start-edit" : "activate");
         },
       },
       ...(item?.kind === "copyable" && item.onForget ? [{ key: "f", desc: " remove", onClick: forgetSelected }] : []),
@@ -405,6 +481,11 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           scrollY
           scrollX={false}
           verticalScrollbarOptions={{ visible: false }}
+          // The wheel over the Menu moves its rows: an open list would stay behind, away from its row. It closes.
+          onMouseScroll={() => {
+            const editing = editingIdx();
+            if (editing != null && activeItems()[editing]?.kind === "select") cancelEdit();
+          }}
         >
           <box flexDirection="column">
             <For each={activeItems()}>

@@ -18,6 +18,7 @@ import { definedFields, type SettingsSection } from "./core/settings/provider-se
 import { startupProps } from "./main";
 import { terminalPorts } from "./ports";
 import { builtInProviders, modulesOf, providerPlugin } from "./providers";
+import { testClipboard } from "./testing/clipboard";
 import { removeFolder } from "./testing/remove-folder";
 import { testRender } from "./testing/render";
 import { waitFor } from "./testing/wait";
@@ -137,6 +138,12 @@ const fakePlugin = providerPlugin(fakeModule, ({ cacheRoot, registry }) => ({
 }));
 
 const cleanup: Array<() => Promise<void> | void> = [];
+/** The app's ports with the test clipboard in place of the real one: a copy stays in the test (`testClipboard`). */
+const testPorts = <Ports extends ReturnType<typeof terminalPorts>>(ports: Ports): Ports => ({
+  ...ports,
+  system: { ...ports.system, copyToClipboard: (text: string) => testClipboard.copy(text) },
+});
+
 afterEach(async () => {
   for (const finish of cleanup.splice(0).reverse()) await finish();
 });
@@ -154,7 +161,7 @@ async function launch() {
   const registry = new ProviderCacheRegistry();
   cleanup.push(() => registry.close());
   const plugins = [...builtInProviders, fakePlugin];
-  const ports = terminalPorts({ cacheRoot: join(root, "cache"), registry }, plugins);
+  const ports = testPorts(terminalPorts({ cacheRoot: join(root, "cache"), registry }, plugins));
   const settings = fileSettings(ports.providers.definitions, configPath);
   const commit: Commit = {
     hash: SHA,
@@ -373,7 +380,7 @@ test("startup builds the app from the same list: its module, its settings and it
     plugins.map(plugin => plugin.definition),
     configPath,
   );
-  const ports = terminalPorts({ cacheRoot: join(root, "cache"), registry }, plugins);
+  const ports = testPorts(terminalPorts({ cacheRoot: join(root, "cache"), registry }, plugins));
   // Startup registers its ports and modules for the whole process: the other tests get theirs back.
   const before = { ports: defaultPorts(), modules: defaultProviderModules() };
   cleanup.push(() => {

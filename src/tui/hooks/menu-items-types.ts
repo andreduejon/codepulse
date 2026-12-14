@@ -1,6 +1,6 @@
 import type { ToolCheck } from "../../core/requirements";
 
-export type MenuTab = "repository" | "branch" | "providers";
+export type MenuTab = "repository" | "branch" | "providers" | "prompts";
 
 export type SettingItem =
   | { kind: "header"; label: string; tone?: "accent" | "muted"; get?: () => string }
@@ -47,6 +47,17 @@ export type SettingItem =
       set: (v: string) => void;
       needsReload?: boolean;
     }
+  /** One of a list's values: Enter opens the list under it (Menu → Prompts' Copy). */
+  | {
+      kind: "select";
+      label: string;
+      explanation?: string;
+      options: readonly string[];
+      /** A word muted beside an option in the list: `changed`. */
+      optionNote?: (option: string) => string | undefined;
+      get: () => string;
+      set: (v: string) => void;
+    }
   | { kind: "dialog"; label: string; hotkey?: string; dialogId: "theme"; get: () => string; explanation?: string }
   | {
       kind: "action";
@@ -76,6 +87,16 @@ export type SettingItem =
       fullWidth?: boolean;
       /** Cut at the end, keeping the start (a command's program), instead of keeping the end (an address's path). */
       keepStart?: boolean;
+      /**
+       * A text of several lines (a prompt): it shows whole under its label, wrapped at words, its box as tall as its
+       * lines, and is edited there. Enter saves it, as any field's.
+       */
+      multiline?: boolean;
+      /**
+       * The most characters it takes: past them, what is typed or pasted is left out. A field of several lines counts
+       * them under its text (`412/1000`).
+       */
+      maxLength?: number;
     };
 
 /** Usable width for copyable text: dialog=70 - 2(paddingX=1) - 8(paddingX=4) = 60 */
@@ -85,6 +106,7 @@ export const COPYABLE_VISIBLE_WIDTH = 60;
 export const isSelectable = (item: SettingItem): boolean =>
   (item.kind === "toggle" && !item.disabled?.()) ||
   item.kind === "cycle" ||
+  item.kind === "select" ||
   item.kind === "dialog" ||
   item.kind === "branch" ||
   item.kind === "section" ||

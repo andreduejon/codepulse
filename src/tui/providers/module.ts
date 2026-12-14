@@ -132,7 +132,22 @@ export interface ProviderGraphColumns {
   opens?: (sha: string, badge: GraphBadge | undefined) => ColumnOpens;
   /** A line at the end of the graph about what it holds for commits the graph doesn't show. */
   unseen?: (shown: ReadonlySet<string>, badges: ReadonlyMap<string, GraphBadge>) => string | null;
+  /**
+   * Its line in the tooltip of a commit's node, every provider's in every view: the badges its columns show for the
+   * commit, as they show them, then its second column's words (`2h ago`, a stale scan's in the warning colour). Words
+   * alone when it has nothing for the commit (`no runs`).
+   */
+  overview: (sha: string, badge: GraphBadge | undefined, theme: Theme) => readonly OverviewPart[];
+  /**
+   * Whether the overview says the provider's state for a commit it has nothing for (`fetching…`, `failed`,
+   * `unavailable`) in place of its words (`no runs`). False: only `unavailable` (it can't run at all), its own words
+   * saying the rest (Snyk's `scanning…` and `not scanned`, as its status is about the commit it scans, not this one).
+   */
+  overviewStatus?: boolean;
 }
+
+/** A part of a provider's line in a node's tooltip: a badge in its colours, or words (muted unless coloured). */
+export type OverviewPart = { name: string; color: string; fg: string } | { text: string; color?: string };
 
 /** The tab a click on each of a provider's two graph columns opens for a commit, or none. */
 export type ColumnOpens = readonly [first: string | undefined, second: string | undefined];

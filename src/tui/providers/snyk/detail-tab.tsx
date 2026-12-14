@@ -1,5 +1,6 @@
 import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { SNYK_SCAN_COPY } from "../../../core/snyk/copies";
 import {
   countUniqueFindings,
   groupSnykFixes,
@@ -10,6 +11,7 @@ import type { SnykFinding } from "../../../core/snyk/types";
 import { detailUsableWidth } from "../../components/detail-types";
 import { useBannerScroll } from "../../hooks/use-banner-scroll";
 import { useClipboard } from "../../hooks/use-clipboard";
+import { useCopyPrompt } from "../../hooks/use-copy-prompt";
 import { useT } from "../../hooks/use-t";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { scrolledCells } from "../../utils/terminal-text";
@@ -70,6 +72,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
   const filterIndex = () => base() + 2;
   const filter = useSnykFilter(props, filterIndex);
   const { copiedId, copyToClipboard } = useClipboard();
+  const addPrompt = useCopyPrompt();
   let resettingFilter = false;
   const rowsUi = useSnykRows(props, () => activateCurrentItem());
 
@@ -308,7 +311,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
     filter.stop();
     if (item.kind === "scan") {
       if (!props.loading) void props.onScan();
-    } else if (item.kind === "copyJson") copyToClipboard(scanJson(), "copyJson");
+    } else if (item.kind === "copyJson") copyToClipboard(addPrompt(SNYK_SCAN_COPY, scanJson()), "copyJson");
     else if (item.kind === "groupBy")
       setGroupBy(GROUP_BY_OPTIONS[(GROUP_BY_OPTIONS.indexOf(groupBy()) + 1) % GROUP_BY_OPTIONS.length]);
     else if (item.kind === "section") toggleSection(item.section);
@@ -395,7 +398,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
             rows={rowsUi}
             id="copyJson"
             index={copyIndex()}
-            label="Copy scan as JSON"
+            label={SNYK_SCAN_COPY.label}
             copied={copiedId() === "copyJson"}
             mouseEnabled={props.mouseEnabled}
             rowRef={rowRef({ kind: "copyJson" })}

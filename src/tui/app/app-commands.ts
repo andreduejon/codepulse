@@ -98,6 +98,10 @@ export function runAppCommand(cmd: string, ctx: AppCommandContext): void {
       ctx.actions.setMenuTab("providers");
       ctx.setDialog("menu");
       break;
+    case "prompts":
+      ctx.actions.setMenuTab("prompts");
+      ctx.setDialog("menu");
+      break;
     case "switch":
       ctx.openRepoSelector();
       break;

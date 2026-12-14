@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-14
+
+A commit's node in the graph explains itself, and each copy as JSON carries a
+prompt for the agent it is pasted to.
+
+### Added
+
+- The graph: the mouse on a commit's node lightens it and shows what every
+  provider turned on has for that commit, a line each in every view, with the
+  badges and times its own columns show, or that a provider is still
+  fetching, failed or can't run. A click on a node turns ancestry mode on
+  through that commit, off on the same node, and moves it to another one. In
+  search or path mode a click only selects the commit, and a double click
+  opens its details.
+- Menu → Prompts (`:prompts`): each copy as JSON (a CI run or build, Sonar's
+  issues and analysis, Snyk's scan and dependencies) carries a prompt for the
+  AI assistant it is pasted into, as the JSON's first field. Each comes with
+  its own, on from the start, written for a coding agent that can read the
+  repository: it sends the agent to the code at the copied commit, asks for a
+  brief answer and for no files to be changed until asked. Enabled turns the
+  prompts off. They are one set for every repository, or a repository's own
+  (Scope). A prompt is edited where it shows, up to 1000 characters: `ctrl+j`
+  starts a new line, `ctrl+z` undoes, and Reset to default brings back the one
+  it came with.
+
 ## [0.25.2] - 2026-12-13
 
 The rest of the bug hunt's fixes: the bugs found once, of lower severity, and

@@ -1,5 +1,5 @@
 import { type BoxRenderable, MouseButton, type MouseEvent } from "@opentui/core";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
 import { matchingSuggestions, type Suggestion } from "../../core/settings/suggestions";
 import { MORE_WIDTH, moreLabel } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
@@ -39,6 +39,11 @@ export interface DropdownFieldProps {
   /** Opens with its list open: a field that only takes what the list has (Copy from). */
   listFirst?: boolean;
   /**
+   * A list to choose from, nothing typed (Menu → Prompts' Copy): the field shows its value where the row showed it, at
+   * its right, without ▾, ↑/↓ or j/k move in the list, and a letter changes nothing.
+   */
+  readOnly?: boolean;
+  /**
    * The most the open list's values may take: a list as wide as the field unless a value (a job's address) needs more,
    * then growing to the left, its right edge the field's. None: never wider than the field.
    */
@@ -47,6 +52,8 @@ export interface DropdownFieldProps {
   listOverhang?: number;
   /** The first screen row the open list may not reach below the field (past its card's edge): longer, it opens above. */
   listBottom?: () => number | undefined;
+  /** The first screen row the open list may reach above the field (its card's rows): no room either way, it scrolls. */
+  listTop?: () => number | undefined;
   /** The list opened or closed: the footer says what ↑/↓ and Esc do. */
   onListChange?: (open: boolean) => void;
   /** The value chosen in the open list, or null: the setup's help says what it is. */
@@ -70,7 +77,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const [anchor, setAnchor] = createSignal<TooltipAnchor | null>(null);
   const [value, setValue] = createSignal(untrack(() => props.initial));
   /** Values to pick from at all: the ▾'s room is kept for them, so typing never moves the field. */
-  const hasList = () => props.suggestions.length > 0;
+  const hasList = () => props.suggestions.length > 0 && !props.readOnly;
   /** What the field held: all of it. Typed since: what holds it. */
   const items = createMemo(() => matchingSuggestions(props.suggestions, value() === props.initial ? "" : value()));
   /** Something to pick now: the ▾ shows, as the footer's `↓ open list` does, only then. */
@@ -103,9 +110,25 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       0,
       lines().findIndex(line => "item" in line && line.at === index()),
     );
-  /** Longer than the list: its last line says which way there is more, as under the setup's steps, after an empty one. */
-  const scrolls = () => lines().length > LIST_ROWS;
-  const rows = () => (scrolls() ? LIST_ROWS - 2 : LIST_ROWS);
+  /**
+   * The lines the list has room for, below the field or above it within its card (a small screen): at most `LIST_ROWS`,
+   * at least three (two values and `↓ more`: one value alone reads as no list).
+   */
+  const listLines = () => {
+    const at = anchor();
+    if (!at) return LIST_ROWS;
+    const below = (props.listBottom?.() ?? Number.POSITIVE_INFINITY) - (at.y + 1) - 2;
+    const above = at.y - (props.listTop?.() ?? 0) - 2;
+    return Math.max(3, Math.min(LIST_ROWS, Math.max(below, above)));
+  };
+  /**
+   * Longer than the list: its last line says which way there is more, as under the setup's steps, after an empty one.
+   * Short of room (a small screen), the empty line goes first, so two values still show.
+   */
+  const scrolls = () => lines().length > listLines();
+  const moreGap = () => (scrolls() && listLines() > 3 ? 1 : 0);
+  const moreLines = () => (scrolls() ? 1 + moreGap() : 0);
+  const rows = () => listLines() - moreLines();
   /** The first line shown: the wheel scrolls it, ↑/↓ move it as little as keeps the chosen in view. */
   const [view, setView] = createSignal(0);
   const within = (at: number) => Math.max(0, Math.min(at, lines().length - rows()));
@@ -134,7 +157,10 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
    * room. Measured on all it offers, so narrowing it by typing doesn't change it.
    */
   const inner = createMemo(() => {
-    const longest = Math.max(MORE_WIDTH, ...props.suggestions.map(s => Math.max(s.value.length, s.group?.length ?? 0)));
+    const longest = Math.max(
+      MORE_WIDTH,
+      ...props.suggestions.map(s => Math.max(s.value.length + (s.note ? s.note.length + 2 : 0), s.group?.length ?? 0)),
+    );
     return Math.max(fieldInner(), Math.min(longest, props.listRoom ?? fieldInner()));
   });
 
@@ -149,6 +175,16 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     setChosen(opening ? firstChoice() : -1);
     if (opening) follow();
   };
+  // The field placed, the list knows its room: on a small screen fewer lines, the chosen one still among them.
+  createEffect(
+    on(
+      anchor,
+      () => {
+        if (shown()) follow();
+      },
+      { defer: true },
+    ),
+  );
   const pick = (picked: string) => {
     setValue(picked);
     props.onInput?.(picked);
@@ -175,16 +211,21 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       own();
       if (shown()) setOpenList(false);
       else props.onCancel();
-    } else if (event.name === "down" || event.name === "up") {
+    } else if (
+      event.name === "down" ||
+      event.name === "up" ||
+      (props.readOnly && (event.name === "j" || event.name === "k") && !event.ctrl && !event.meta)
+    ) {
       own();
+      const down = event.name === "down" || event.name === "j";
       if (!open()) {
-        if (event.name === "down") setOpenList(true);
+        if (down) setOpenList(true);
         return;
       }
       const count = items().length;
       if (count === 0) return;
       const at = index();
-      setChosen(event.name === "down" ? (at + 1) % count : at <= 0 ? count - 1 : at - 1);
+      setChosen(down ? (at + 1) % count : at <= 0 ? count - 1 : at - 1);
       follow();
     } else if (event.name === "return" || event.name === "tab") {
       // Enter on a value in the open list puts it in the field. Tab leaves the field: what is typed, or the value
@@ -207,30 +248,46 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
           setAnchor(anchorOf(this));
         }}
       >
-        <box width={inputWidth()} paddingX={1} backgroundColor={t().backgroundElementActive}>
-          <input
-            focused
-            width={Math.max(1, inputWidth() - 2)}
-            value={value()}
-            placeholder={props.placeholder}
-            maxLength={props.maxLength}
-            onInput={next => {
-              // The input reports the value it opens with: nothing was typed, so the choice the list opened on stays.
-              if (next === value()) return;
-              setValue(next);
-              // What was typed is what Enter takes, but in a list it takes only from (Copy from): its first match.
-              setChosen(props.listFirst ? 0 : -1);
-              setView(0);
-              props.onInput?.(next);
-            }}
-            textColor={t().foreground}
-            focusedTextColor={t().foreground}
-            placeholderColor={t().foregroundMuted}
-            cursorColor={t().accent}
-            backgroundColor={t().backgroundElementActive}
-            focusedBackgroundColor={t().backgroundElementActive}
-          />
-        </box>
+        <Show
+          when={!props.readOnly}
+          fallback={
+            <box
+              width={props.width}
+              flexDirection="row"
+              justifyContent="flex-end"
+              backgroundColor={t().backgroundElementActive}
+            >
+              <text wrapMode="none" fg={t().foreground}>
+                {truncateCells(value(), props.width)}
+              </text>
+            </box>
+          }
+        >
+          <box width={inputWidth()} paddingX={1} backgroundColor={t().backgroundElementActive}>
+            <input
+              focused
+              width={Math.max(1, inputWidth() - 2)}
+              value={value()}
+              placeholder={props.placeholder}
+              maxLength={props.maxLength}
+              onInput={next => {
+                // The input reports the value it opens with: nothing was typed, so the choice the list opened on stays.
+                if (next === value()) return;
+                setValue(next);
+                // What was typed is what Enter takes, but in a list it takes only from (Copy from): its first match.
+                setChosen(props.listFirst ? 0 : -1);
+                setView(0);
+                props.onInput?.(next);
+              }}
+              textColor={t().foreground}
+              focusedTextColor={t().foreground}
+              placeholderColor={t().foregroundMuted}
+              cursorColor={t().accent}
+              backgroundColor={t().backgroundElementActive}
+              focusedBackgroundColor={t().backgroundElementActive}
+            />
+          </box>
+        </Show>
         <Show when={hasList()}>
           <box
             width={DROPDOWN_BADGE_WIDTH}
@@ -264,8 +321,9 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             // Its right edge the field's (and its mark's): wider, it grows to the left.
             anchor={{ ...at(), x: at().x + props.width + (props.listOverhang ?? 0) - (inner() + 4) }}
             width={inner()}
-            height={visible().length + (scrolls() ? 2 : 0)}
+            height={visible().length + moreLines()}
             bottom={props.listBottom?.()}
+            ceiling={props.listTop?.()}
             // The screen resized: the field moved, and the list closes.
             onResize={() => setOpenList(false)}
           >
@@ -306,17 +364,24 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                       }}
                     >
                       {/* Cut only when longer than its room: an address keeps its end. */}
-                      <box width={inner()}>
+                      <box width={inner()} flexDirection="row" justifyContent="space-between">
                         <text wrapMode="none" fg={t().foreground}>
-                          {cutValue(item.value, inner())}
+                          {cutValue(item.value, inner() - (item.note ? item.note.length + 2 : 0))}
                         </text>
+                        {item.note ? (
+                          <text wrapMode="none" fg={t().foregroundMuted}>
+                            {item.note}
+                          </text>
+                        ) : null}
                       </box>
                     </box>
                   );
                 }}
               </For>
               <Show when={scrolls()}>
-                <text wrapMode="none"> </text>
+                <Show when={moreGap()}>
+                  <text wrapMode="none"> </text>
+                </Show>
                 <text wrapMode="none" fg={t().foregroundMuted}>
                   {more()}
                 </text>
