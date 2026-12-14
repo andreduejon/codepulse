@@ -45,6 +45,42 @@ test("the cache screen stays while the terminal is too small, under the screen s
   });
 });
 
+test("what is open stays while the terminal is too small, with what was typed in it", async () => {
+  await withSetup(await mountApp({ commits, width: 100, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Description");
+    // A prompt being edited in Menu → Prompts: its draft is the dialog's own.
+    await a.key(":");
+    await a.type("prompts");
+    await a.key("RETURN");
+    await waitForFrame(a.setup, "Edit prompt");
+    for (let row = 0; row < 4; row++) await a.key("ARROW_DOWN");
+    await a.key("RETURN");
+    await waitForFrame(a.setup, "enter save");
+    await a.type("ZZ");
+    await waitForFrame(a.setup, "instructions.ZZ");
+    a.setup.resize(MIN_TERMINAL_WIDTH - 1, 30);
+    expect(await waitForFrame(a.setup, "Terminal too small")).not.toContain("instructions.ZZ");
+    // What is typed meanwhile goes nowhere: the editor isn't on screen.
+    await a.type("XY");
+    a.setup.resize(100, 30);
+    const back = await waitForFrame(a.setup, frame => frame.includes("instructions.ZZ"));
+    expect(back).toContain("enter save");
+    expect(back).not.toContain("Terminal too small");
+    expect(back).not.toContain("XY");
+    // The editor has its keys again.
+    await a.type("W");
+    await waitForFrame(a.setup, "instructions.ZZW");
+  });
+});
+
+test("the screen saying the terminal is too small fits one narrower than the logo", async () => {
+  await withSetup(await mountApp({ commits, width: 40, height: 12 }), async a => {
+    const frame = await waitForFrame(a.setup, "q quit");
+    expect(frame).toContain("Terminal too small (40×12)");
+    expect(frame).toContain("Resize to at least 80 columns");
+  });
+});
+
 test("below 90 columns or 30 rows no screen shows the logo", async () => {
   await withSetup(await mountApp({ commits, width: 100, height: 40 }), async a => {
     await waitForFrame(a.setup, "Description");
