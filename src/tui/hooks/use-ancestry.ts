@@ -92,6 +92,13 @@ export function useAncestry(state: AppState, actions: AppActions) {
     if (rows === prevGraphRows) return; // same reference — skip redundant flush
     prevGraphRows = rows;
     if (ancestryAnchorHash !== null) {
+      // The commit is no longer listed (another branch viewed, a reset): its chain would dim every row
+      // and leave j/k nowhere to go, so ancestry ends. Rows still loading (none) keep it.
+      const anchor = ancestryAnchorHash;
+      if (rows.length > 0 && !rows.some(row => row.commit.hash === anchor)) {
+        clearAnchor();
+        return;
+      }
       const newSet = buildFirstParentChain(ancestryAnchorHash);
       // Structural comparison: skip setAncestrySet if the chain hasn't changed.
       // buildFirstParentChain always returns a new Set, but SolidJS uses ===

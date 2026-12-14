@@ -1,10 +1,10 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import type { KeyEvent } from "@opentui/core";
-import { createSignal, Show } from "solid-js";
+import { batch, createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
 import type { ProviderTreeJob, ProviderTreeNote, ProviderTreeRun } from "../../../core/ci/run-tree";
 import { GITHUB_RUN_COPY } from "../../../core/github/copies";
-import { makeNavRef } from "../../../testing/fixtures";
+import { deferred, makeNavRef } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
 import { rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
 import { eventually, pause, settle, waitFor, waitForFrame } from "../../../testing/wait";
@@ -607,6 +607,36 @@ test("the dashboard's event: its run opens at once and is marked, and the tab's 
   );
 });
 
+test("the dashboard's event: ← then → back into the tab starts on the event's run again, not on the first row", async () => {
+  await withSetup(
+    await renderTree({
+      runs: [
+        { ...run("completed", "failure", "2026-01-01T00:03:00Z"), id: "failed", label: "Lint", runNumber: 9 },
+        { ...run("completed", "success", "2026-01-01T00:02:00Z"), id: "event", label: "Deploy", runNumber: 8 },
+      ],
+      jobs: [job("completed", "success", "completed")],
+      focused: false,
+      targetRunId: "event",
+      width: 70,
+    }),
+    async t => {
+      await waitForFrame(t, "▾ Deploy #8");
+      t.setFocused(true);
+      await t.settle();
+      const onEvent = t.cursor();
+      // ← leaves the tab, → comes back to it with the cursor at the top (the dashboard's focusDashboardTab).
+      t.setFocused(false);
+      await t.settle();
+      batch(() => {
+        t.setCursor(0);
+        t.setFocused(true);
+      });
+      await t.settle();
+      expect(t.cursor()).toBe(onEvent);
+    },
+  );
+});
+
 test("browsing past an event loads nothing: its run opens once the selection stays on it, or at once with the focus", async () => {
   await withSetup(
     await renderTree({
@@ -801,4 +831,48 @@ test("a run opened earlier that brings no jobs leaves the cursor going to the ru
       await eventually(() => expect(t.cursor()).toBe(2));
     },
   );
+});
+
+test("a run that moved on while open: its copy waits for the jobs read again, so the run and its jobs agree", async () => {
+  const copy = mock((_text: string, _id: string) => true);
+  const clipboardSpy = spyOn(clipboard, "useClipboard").mockImplementation((() => ({
+    copiedId: () => null,
+    copyToClipboard: copy,
+  })) as unknown as typeof clipboard.useClipboard);
+  const json = mock(async (r: ProviderTreeRun<null>, jobs: ProviderTreeJob<null>[]) =>
+    JSON.stringify({ run: r.status, jobs: jobs.map(entry => entry.status) }),
+  );
+  const fresh = deferred<{ jobs: ProviderTreeJob<null>[]; error: string | null }>();
+  let reads = 0;
+  try {
+    await withSetup(
+      await renderTree({
+        copyRun: { copy: GITHUB_RUN_COPY, json },
+        fetchJobs: async () =>
+          ++reads === 1 ? { jobs: [job("in_progress", null, "in_progress")], error: null } : fresh.promise,
+      }),
+      async t => {
+        t.setCursor(1);
+        await t.settle();
+        t.navRef.activateCurrentItem();
+        await waitForFrame(t, "Copy run as JSON");
+        // It finished: its jobs are read again, the old ones still on screen.
+        t.setRuns([run("completed", "failure", "2026-01-01T00:05:00Z")]);
+        await eventually(() => expect(reads).toBe(2));
+        await t.settle();
+        t.setCursor(t.navRef.itemCount - 1);
+        await t.settle();
+        t.navRef.activateCurrentItem();
+        await t.settle();
+        expect(t.line("Copy run as JSON")).toContain("fetching…");
+        expect(json).not.toHaveBeenCalled();
+        fresh.resolve({ jobs: [job("completed", "failure", "completed")], error: null });
+        await eventually(() => expect(copy).toHaveBeenCalledTimes(1));
+        expect(JSON.parse(copy.mock.calls[0]?.[0] ?? "{}")).toMatchObject({ run: "completed", jobs: ["completed"] });
+      },
+    );
+  } finally {
+    fresh.resolve({ jobs: [], error: null });
+    clipboardSpy.mockRestore();
+  }
 });

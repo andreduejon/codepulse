@@ -392,6 +392,47 @@ describe("fetchJenkinsGraphDataForSHAs", () => {
         [second, first],
       );
       expect(result.data.map(run => run.headSha)).toEqual([first]);
+      // Reload commit on the second asks about it alone: the build stays its first commit's, not the second's.
+      const alone = await fetchJenkinsGraphDataForSHAs(
+        [{ url: "https://jenkins.example.com/job/foo/" }],
+        "user",
+        "token",
+        [second],
+        { repoCommits: new Set([first, second]) },
+      );
+      expect(alone.data).toEqual([]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("a build that checks out another repository first (a shared library) shows under this one's commit", async () => {
+    const originalFetch = globalThis.fetch;
+    const library = "c".repeat(40);
+    const ours = "a".repeat(40);
+    globalThis.fetch = (async () =>
+      Response.json({
+        builds: [
+          {
+            number: 3,
+            url: "https://jenkins.example.com/job/foo/3/",
+            result: "FAILURE",
+            building: false,
+            timestamp: 1_700_000_000_000,
+            duration: 1_000,
+            actions: [{ lastBuiltRevision: { SHA1: library } }, { lastBuiltRevision: { SHA1: ours } }],
+          },
+        ],
+      })) as unknown as typeof fetch;
+    try {
+      const result = await fetchJenkinsGraphDataForSHAs(
+        [{ url: "https://jenkins.example.com/job/foo/" }],
+        "user",
+        "token",
+        [ours],
+        { repoCommits: new Set([ours]) },
+      );
+      expect(result.data.map(run => run.headSha)).toEqual([ours]);
     } finally {
       globalThis.fetch = originalFetch;
     }

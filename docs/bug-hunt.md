@@ -73,4 +73,6 @@ reviewers come first.
   `bun run check:types`, `bun run test` and `bun run demo:golden`.
 - The patch release follows [RELEASING.md](RELEASING.md) like any other, the flake hunt included. A test that a fix
   added and the flake hunt lists is fixed there: a new test's flake is often a real race it found.
-- The CHANGELOG lists the fixes by area under `### Fixed`, and says what moved on to the next patch release.
+- The CHANGELOG lists the fixes under `### Fixed` as its other sections do: one list, the most severe first, one fix
+  per line. Each line says what happens now in the user's words, then what happened before (`Before, …`). It says
+  what moved on to the next patch release.

@@ -125,6 +125,8 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
   /** Handle Esc — go back (in-app) or quit (startup). */
   const handleEscape = () => {
     if (pathFocused() && hasRepos()) {
+      // Back to the list: the typed path being looked up opens nothing.
+      lookup?.abort();
       setCursor(firstSelectableIndex());
       setPathInputValue("");
     } else if (props.onCancel) props.onCancel();
@@ -289,6 +291,8 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                             onInput={value => {
                               setPathInputValue(value);
                               setPathError(null);
+                              // A path changed after Enter: the old one is no longer what's asked for.
+                              lookup?.abort();
                             }}
                             textColor={t().foreground}
                             focusedTextColor={t().foreground}

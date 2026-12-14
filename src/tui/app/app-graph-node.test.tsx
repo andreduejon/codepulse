@@ -186,3 +186,20 @@ test("the graph scrolling sideways under a still mouse (j/k to another lane) lea
     expect(String(a.cellAt(node, y)?.fg)).toBe(shown);
   });
 });
+
+test("a key closes the node's overview, and it stays closed when what it says changes, until the mouse moves", async () => {
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Main work");
+    await a.move(nodeOf(a, "Main work"));
+    await waitForFrame(a.setup, "click to enable ancestry mode");
+    // `a` closes it, then turns ancestry on at the cursor's commit: what the overview says changes under the mouse.
+    a.setup.mockInput.pressKey("a");
+    await eventually(() => expect(a.state.ancestryAnchor()).toBe(hash("m")));
+    // Past the tooltip's delay: it stays closed.
+    await pause(800);
+    await settle(a.setup);
+    expect(a.rows().join("\n")).not.toContain("ancestry mode");
+    await a.move(nodeOf(a, "Main work"));
+    await waitForFrame(a.setup, "ancestry mode");
+  });
+});

@@ -64,7 +64,8 @@ test("a branch row views it; Clear filter only while one is viewed; the ahead an
   if (clear?.kind === "action") clear.run();
   const feature = items.find(item => item.kind === "branch" && item.name === "feature");
   if (feature?.kind === "branch") feature.run();
-  expect(viewed).toEqual([null, "feature"]);
+  // By its full ref: a tag named "feature" would come first under its short name.
+  expect(viewed).toEqual([null, "refs/heads/feature"]);
   expect(describe(items)[3]).toBe("badge:feature");
   expect(branchTrackWidths(items)).toEqual({ addColWidth: 3, delColWidth: 2 });
 });

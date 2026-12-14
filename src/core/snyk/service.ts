@@ -239,7 +239,7 @@ export function createSnykService(ports: SnykServicePorts) {
     for (const { sha, force, repoPath } of again) if (repoPath === app.repoPath()) void enqueueScan(sha, force);
   }
 
-  /** Another repository or other settings: everything starts over. */
+  /** Another repository, provider switch or token: everything starts over. */
   function resetForIdentityChange(): void {
     cancelWork();
     interrupted = [];
@@ -444,7 +444,7 @@ export function createSnykService(ports: SnykServicePorts) {
           return;
         }
         // A scan that failed isn't asked again on the next branch change: each would cost a test of the quota, and
-        // bring back the banner. Scan commit asks again, as do other settings, another repository and the cache screen.
+        // bring back the banner. Scan commit asks again, as do another token, another repository and the cache screen.
         void enqueueScan(sha, false);
       });
     }

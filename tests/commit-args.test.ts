@@ -26,6 +26,9 @@ describe("buildCommitLogArgs", () => {
       "--decorate=full",
       `--format=${EXPECTED_FORMAT}`,
       `--max-count=${DEFAULT_MAX_COUNT}`,
+      "--ignore-missing",
+      "HEAD",
+      "--",
     ]);
   });
 
@@ -67,10 +70,10 @@ describe("buildCommitLogArgs", () => {
     expect(args).not.toContain("--all");
   });
 
-  test("all=false adds no revisions", () => {
+  test("all=false reads the checked-out branch, and nothing before its first commit", () => {
     const args = buildCommitLogArgs({ all: false });
     expect(args).not.toContain("--branches");
-    expect(args).not.toContain("HEAD");
+    expect(args.slice(-3)).toEqual(["--ignore-missing", "HEAD", "--"]);
   });
 
   // ── branch ────────────────────────────────────────────────────────

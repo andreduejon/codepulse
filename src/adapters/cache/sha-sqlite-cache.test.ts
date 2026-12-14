@@ -604,7 +604,33 @@ describe("ShaSqliteCache", () => {
     }
   });
 
-  test.each(["logs", "eviction"] as const)("queued %s writes respect contention cooldown", async kind => {
+  test("queued log writes wait out the contention cooldown, and are written once the lock is let go", async () => {
+    const root = await cacheRoot();
+    const disk = cache(root);
+    const sha = "a".repeat(40);
+    await disk.write("/repo", { sha, value: "keep" });
+    const writer = new Database(join(root, "cache.sqlite"));
+    const reported = spyOn(providerCacheRegistry, "reportError");
+    try {
+      writer.exec("BEGIN IMMEDIATE;");
+      // Sonar's issues are written once, as a log: a moment's lock must not lose them.
+      const writes = Promise.all(
+        Array.from({ length: 10 }, (_, index) => disk.writeLog("/repo", sha, `issues-${index}`, `log ${index}`)),
+      );
+      await waitFor(() => reported.mock.calls.length > 0);
+      writer.exec("ROLLBACK;");
+      await writes;
+      // The first met the lock; the cooldown kept the other nine from waiting on it too.
+      expect(reported).toHaveBeenCalledTimes(1);
+      for (let index = 0; index < 10; index++)
+        expect(await disk.readLog("/repo", sha, `issues-${index}`)).toBe(`log ${index}`);
+    } finally {
+      reported.mockRestore();
+      writer.close();
+    }
+  });
+
+  test("queued eviction writes respect contention cooldown", async () => {
     const root = await cacheRoot();
     const disk = cache(root);
     const sha = "a".repeat(40);
@@ -616,12 +642,7 @@ describe("ShaSqliteCache", () => {
     const reported = spyOn(providerCacheRegistry, "reportError");
     try {
       writer.exec("BEGIN IMMEDIATE;");
-      await Promise.all(
-        Array.from({ length: 10 }, (_, index) => {
-          if (kind === "logs") return disk.writeLog("/repo", sha, `locked-${index}`, "locked");
-          return disk.evictForRepo("/repo");
-        }),
-      );
+      await Promise.all(Array.from({ length: 10 }, () => disk.evictForRepo("/repo")));
       // The first meets the lock; the cooldown keeps the other nine from waiting on it too.
       expect(reported).toHaveBeenCalledTimes(1);
       expect(await disk.list("/repo")).toEqual([sha]);

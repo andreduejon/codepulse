@@ -13,6 +13,7 @@ import type { SonarSettings } from "../../../core/sonar/definition";
 import { DEFAULT_SONAR_CONFIG } from "../../../core/sonar/types";
 import { testRender } from "../../../testing/render";
 import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
+import { waitForFrame } from "../../../testing/wait";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import * as clipboard from "../../hooks/use-clipboard";
@@ -285,7 +286,7 @@ test("menu row hover never selects; clicks share copy, action, dialog, toggle, c
     await m.key("RETURN");
     expect(m.frame()).toContain("feature-mouse");
     await m.click("feature-mouse");
-    expect(m.branch).toHaveBeenLastCalledWith("feature-mouse");
+    expect(m.branch).toHaveBeenLastCalledWith("refs/heads/feature-mouse");
     expect(m.close).toHaveBeenCalledTimes(1);
   });
 });
@@ -607,6 +608,15 @@ test("Showing names the current branch when all branches are off, and (all branc
     m.app.actions.setShowAllBranches(true);
     await m.flush();
     expect(showing()).toContain("(all branches)");
+  });
+});
+
+test("on a small screen the Branches tab opens with its selected row in view, as its footer's enter names it", async () => {
+  await withSetup(await renderMenu(20), async m => {
+    await m.click("Branches");
+    await waitForFrame(m, "enter collapse");
+    // The footer's Enter collapses the Local section: that row is on screen, not below it.
+    await waitForFrame(m, "Local (2)");
   });
 });
 

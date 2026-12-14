@@ -44,7 +44,7 @@ export const jenkinsModule = providerModule({
       refresh: jenkins.refresh,
       heldEvents: app => jenkinsEvents(app, jenkins.heldEntries()),
       detailSource,
-      graphColumns: JENKINS_GRAPH_COLUMNS,
+      graphColumns: ciGraphColumns("aborted", JENKINS_ID, sha => jenkins.getCommitData(sha) !== null),
     };
   },
   colors: theme => ({ bg: theme.jenkinsBg, fg: theme.jenkinsFg }),

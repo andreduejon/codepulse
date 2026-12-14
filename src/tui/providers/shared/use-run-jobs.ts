@@ -4,6 +4,7 @@
  * moved load again, open runs whose jobs hadn't arrived load once the tree is back, and leaving stops every request.
  */
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js";
+import { abortError } from "../../../core/abort";
 import { createRunJobsLoader, type RunJobsLoader } from "../../../core/ci/run-jobs";
 import {
   type ProviderTreeJob,
@@ -24,6 +25,11 @@ export interface RunJobs<TRaw, TJobRaw> {
   loadingRuns: Accessor<ReadonlySet<string>>;
   /** A run's jobs split by attempt: none before they load. */
   jobsOf: (runId: string) => RunAttempts<TJobRaw>;
+  /**
+   * Once no request for the run's jobs is under way, a second one after a move included: what a copy reads then is
+   * of the run as it is. Rejects when `signal` aborts.
+   */
+  settled: (runId: string, signal: AbortSignal) => Promise<void>;
 }
 
 export function useRunJobs<TRaw, TJobRaw>(opts: {
@@ -75,7 +81,39 @@ export function useRunJobs<TRaw, TJobRaw>(opts: {
   onMount(() => loader.resume(opts.runs()));
   onCleanup(loader.stop);
 
+  const waiters = new Set<{ runId: string; resolve: () => void }>();
+  createEffect(() => {
+    const loading = loadingRuns();
+    for (const waiter of [...waiters])
+      if (!loading.has(waiter.runId)) {
+        waiters.delete(waiter);
+        waiter.resolve();
+      }
+  });
+  const settled = async (runId: string, signal: AbortSignal) => {
+    // A request that ends with the run moved starts the next one at once: wait for that one too.
+    while (untrack(loadingRuns).has(runId)) {
+      if (signal.aborted) throw abortError(signal);
+      await new Promise<void>((resolve, reject) => {
+        const onAbort = () => {
+          waiters.delete(waiter);
+          reject(abortError(signal));
+        };
+        const waiter = {
+          runId,
+          resolve: () => {
+            signal.removeEventListener("abort", onAbort);
+            resolve();
+          },
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+        waiters.add(waiter);
+      });
+    }
+  };
+  onCleanup(() => waiters.clear());
+
   const split = createMemo(() => new Map([...fetchedJobs()].map(([id, list]) => [id, splitAttempts(list)])));
   const none: RunAttempts<TJobRaw> = { latest: 1, current: [], attempts: [] };
-  return { loader, fetchedJobs, jobErrors, loadingRuns, jobsOf: runId => split().get(runId) ?? none };
+  return { loader, fetchedJobs, jobErrors, loadingRuns, jobsOf: runId => split().get(runId) ?? none, settled };
 }

@@ -1,6 +1,6 @@
 import type { Renderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
-import { SNYK_SCAN_COPY } from "../../../core/snyk/copies";
+import { SNYK_SCAN_COPY, scannedAs } from "../../../core/snyk/copies";
 import {
   countUniqueFindings,
   groupSnykFixes,
@@ -186,7 +186,7 @@ export function SnykDetailTab(props: Readonly<SnykDetailTabProps>) {
     const changes = diff();
     return JSON.stringify(
       {
-        commit: scan.sha,
+        ...scannedAs(scan.sha),
         scannedAt: scan.scannedAt,
         includesDev: scan.includesDev,
         partial: scan.partial ?? false,

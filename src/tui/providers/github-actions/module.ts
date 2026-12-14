@@ -48,7 +48,7 @@ export const githubModule = providerModule({
       // The CI columns, and after a commit's refs a chip per pull request whose branch points at it.
       // Its runs' counts open the runs tab (beside Pull requests).
       graphColumns: {
-        ...ciGraphColumns("cancelled", GITHUB_ID),
+        ...ciGraphColumns("cancelled", GITHUB_ID, sha => github.getCommitData(sha) !== null),
         refs: sha => pullRequestRefs(github.pullRequestsAt(sha), github.closedPullRequestsAt(sha)),
       },
     };

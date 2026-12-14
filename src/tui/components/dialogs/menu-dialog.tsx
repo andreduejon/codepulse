@@ -1,5 +1,5 @@
 import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { batch, createEffect, createSignal, For, on, Show } from "solid-js";
+import { batch, createEffect, createSignal, For, on, Show, untrack } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
 import { scrollDeltaFor } from "../../../core/scroll-window";
@@ -16,7 +16,12 @@ import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import type { RepoSettings } from "../../types/repo-settings";
-import { scheduleScrollAfterLayout, scrollIndexedItemIntoView, useScrollSchedule } from "../../utils/scroll";
+import {
+  scheduleScrollAfterLayout,
+  scrollElementIntoView,
+  scrollIndexedItemIntoView,
+  useScrollSchedule,
+} from "../../utils/scroll";
 import { scrolledCells } from "../../utils/terminal-text";
 import { useHoverTip } from "../hover-tip";
 import { type KeyHintItem, KeyHintList } from "../key-hint";
@@ -349,11 +354,21 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   let scrollboxRef: ScrollBoxRenderable | undefined;
   const scrollMore = useScrollMore();
   const itemRefs = new Map<SettingItem, Renderable>();
-  createEffect(() => {
+  const selectedRef = () => {
     const idx = selectedItemIndex();
     const item = idx == null ? undefined : activeItems()[idx];
-    const ref = item ? itemRefs.get(item) : undefined;
-    if (scrollboxRef && ref) scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
+    return item ? itemRefs.get(item) : undefined;
+  };
+  /** The selected row's scroll once laid out: a tab that just opened has its rows' places only then. */
+  const selectedSchedule = useScrollSchedule();
+  createEffect(() => {
+    const ref = selectedRef();
+    if (!scrollboxRef || !ref) return;
+    scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
+    scheduleScrollAfterLayout(selectedSchedule, () => {
+      const now = untrack(selectedRef);
+      return !scrollboxRef || !now || scrollElementIntoView(scrollboxRef, now, 0);
+    });
   });
 
   /** Rows a field of several lines asks to see (its cursor's, and its counter at its end), once laid out. */
