@@ -1,5 +1,5 @@
 import type { KeyBinding, MouseEvent, Renderable, TextareaRenderable } from "@opentui/core";
-import { createSignal, type JSX, Show, untrack } from "solid-js";
+import { createMemo, type JSX, untrack } from "solid-js";
 import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
 import { cellWidth, clipLeft, clipRight } from "../../utils/terminal-text";
@@ -7,7 +7,6 @@ import { wrapWords } from "../../utils/wrap-words";
 import Badge from "../badge";
 import { DropdownField } from "../dropdown-field";
 import { cutTo, FitText } from "../fit-text";
-import { anchorOf, type TooltipAnchor, TooltipBox } from "../tooltip";
 
 /** Column widths for the menu item value and hotkey display columns. */
 const VALUE_COL_WIDTH = 34;
@@ -342,12 +341,7 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
   );
 };
 
-/**
- * A text of several lines (a prompt): a row as the others, its value's start in a field as wide as the value column,
- * ending where a cycle's `[global]` does (the whole under the mouse when cut). Enter or a click opens it whole in a
- * framed editor under the row, as wide as the row, floating over what is below: it grows with the text up to `lines`
- * lines, then scrolls.
- */
+/** A text of several lines (a prompt): its label, then the text whole, wrapped at words, edited where it shows. */
 const renderLines = (
   v: MenuRowsView,
   item: Extract<SettingItem, { kind: "editable" }>,
@@ -357,92 +351,59 @@ const renderLines = (
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
   const text = () => item.get();
-  const width = VALUE_COL_WIDTH;
-  /** The text on one line: its lines joined by a space, cut to the value column with `…`. */
-  const oneLine = () =>
-    text()
-      .trim()
-      .replace(/\s*\n\s*/g, " ");
-  const [field, setField] = createSignal<TooltipAnchor | null>(null);
+  /** The text in the lines it has, wrapped at words: past them, the last line ends in `…` (Enter shows it whole). */
+  const shown = createMemo(() => fitLines(text().trim() || item.placeholder || "", lines));
+  // Muted until edited: Enter makes it the text being written.
   let area: TextareaRenderable | undefined;
-  /** The editor's lines: the draft's, wrapped at words, one more for the cursor, up to `lines`. */
-  const editorLines = () => {
-    const wrapped = v
-      .editDraft()
-      .split("\n")
-      .reduce((count, line) => count + Math.max(1, wrapWords(line, EDITOR_WIDTH).length), 0);
-    return Math.min(lines, Math.max(3, wrapped + 1));
-  };
   return (
+    // An empty line above and below: the one-line settings, the text and what comes after read as their own groups.
+    // The label and its lines are one row: the cursor and the mouse mark them together.
     <box
       ref={v.itemRef(item)}
-      flexDirection="row"
+      flexDirection="column"
+      flexShrink={0}
       width="100%"
+      marginY={1}
       paddingX={4}
-      {...withWholeValue(
-        v,
-        v.rowMouse(item, idx),
-        () => (!isEditing() && cellWidth(oneLine()) > width ? text() : null),
-        item.explanation,
-      )}
+      // No tooltip: the text is there to read, and Enter shows it whole. One over the block would close and open
+      // again as the mouse crosses its lines.
+      {...v.rowMouse(item, idx)}
       backgroundColor={isEditing() ? v.t().backgroundElementActive : rowBg(v, item, isSel())}
     >
-      <FitText fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>{w => cutTo(item.label, w)}</FitText>
-      {/* Its start as an input's value, at the right of the value column: Enter or a click opens the editor under it. */}
-      <box
-        width={width}
-        flexShrink={0}
-        flexDirection="row"
-        justifyContent="flex-end"
-        onSizeChange={function (this: Renderable) {
-          setField(anchorOf(this));
-        }}
-      >
-        <text
-          wrapMode="none"
-          fg={!oneLine() ? v.t().foregroundMuted : isSel() || isEditing() ? v.t().accent : v.t().foreground}
-        >
-          {cutTo(oneLine() || item.placeholder || "", width)}
-        </text>
-      </box>
-      <box width={HOTKEY_COL_WIDTH} flexShrink={0} />
-      <Show when={isEditing() && field()}>
-        {at => (
-          <TooltipBox
-            // Under the row, from its label to its right edge: the field's right edge and the hotkey column past it.
-            anchor={{ ...at(), x: at().x + width + HOTKEY_COL_WIDTH - (EDITOR_WIDTH + 4) }}
-            width={EDITOR_WIDTH}
-            height={editorLines()}
-            bottom={v.listBottom?.()}
-            // The screen resized: the row moved. What was written stays in the draft, the editor closes.
-            onResize={v.cancelEdit}
-          >
-            <textarea
-              ref={el => {
-                area = el;
-                // Opens at the end of the text: what is added most often goes there. Not once closed (Esc at once).
-                queueMicrotask(() => {
-                  if (!el.isDestroyed) el.gotoBufferEnd();
-                });
-              }}
-              focused
-              height={editorLines()}
-              width={EDITOR_WIDTH}
-              wrapMode="word"
-              initialValue={untrack(v.editDraft)}
-              placeholder={item.placeholder ?? null}
-              onContentChange={() => v.setEditDraft(area?.plainText ?? "")}
-              textColor={v.t().foreground}
-              focusedTextColor={v.t().foreground}
-              placeholderColor={v.t().foregroundMuted}
-              cursorColor={v.t().accent}
-              keyBindings={NEW_LINE_KEYS}
-              backgroundColor={v.t().backgroundPanel}
-              focusedBackgroundColor={v.t().backgroundPanel}
-            />
-          </TooltipBox>
+      <text flexShrink={0} wrapMode="none" fg={isSel() || isEditing() ? v.t().accent : v.t().foreground}>
+        {item.label}
+      </text>
+      <box flexShrink={0} height={lines} width="100%" overflow="hidden">
+        {isEditing() ? (
+          <textarea
+            ref={el => {
+              area = el;
+              // Opens at the end of the text: what is added most often goes there. Not once closed (Esc at once).
+              queueMicrotask(() => {
+                if (!el.isDestroyed) el.gotoBufferEnd();
+              });
+            }}
+            focused
+            height={lines}
+            width="100%"
+            wrapMode="word"
+            initialValue={untrack(v.editDraft)}
+            placeholder={item.placeholder ?? null}
+            onContentChange={() => v.setEditDraft(area?.plainText ?? "")}
+            textColor={v.t().foreground}
+            focusedTextColor={v.t().foreground}
+            placeholderColor={v.t().foregroundMuted}
+            cursorColor={v.t().accent}
+            keyBindings={NEW_LINE_KEYS}
+            backgroundColor={v.t().backgroundElementActive}
+            focusedBackgroundColor={v.t().backgroundElementActive}
+          />
+        ) : (
+          <text width="100%" wrapMode="none" fg={v.t().foregroundMuted}>
+            {shown().lines.join("\n")}
+          </text>
         )}
-      </Show>
+      </box>
     </box>
   );
 };
@@ -460,8 +421,18 @@ const NEW_LINE_KEYS: KeyBinding[] = [
   { name: "kpenter", meta: true, action: "newline" },
 ];
 
-/** The prompt editor's text width: the Menu's 72 columns, less its frame's 1, the row's 4 on each side and its own frame and padding. */
-const EDITOR_WIDTH = 72 - 2 - 8 - 4;
+/** The text width inside a row: the Menu's 72 columns, less its frame's 1 and the row's 4 on each side. */
+const LINES_WIDTH = 72 - 2 - 8;
+
+/** Text wrapped at words into at most `count` lines: cut, the last one ends in `…`. */
+export function fitLines(text: string, count: number, width = LINES_WIDTH): { lines: string[]; cut: boolean } {
+  const all = wrapWords(text, width);
+  if (all.length <= count) return { lines: all, cut: false };
+  const kept = all.slice(0, count);
+  const last = kept[count - 1] ?? "";
+  kept[count - 1] = `${cutTo(last, width - 1).replace(/…$/, "")}…`;
+  return { lines: kept, cut: true };
+}
 
 const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: () => number) => {
   if (item.lines) return renderLines(v, item, idx, item.lines);

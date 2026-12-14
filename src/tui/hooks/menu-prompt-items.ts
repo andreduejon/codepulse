@@ -15,8 +15,8 @@ import {
 } from "../../core/copy-prompts";
 import type { SettingItem } from "./menu-items-types";
 
-/** The most lines the prompt's editor grows to: a longer prompt scrolls in it. */
-export const PROMPT_LINES = 8;
+/** The prompt's lines in the tab: a default prompt shows whole, a longer one ends in `…` (Enter shows it whole). */
+export const PROMPT_LINES = 5;
 
 /**
  * What a copy copies, as the Copy row names it after its provider (`GitHub · run`): its row's label without `Copy` and
@@ -77,8 +77,7 @@ export function promptItems(opts: {
     },
     {
       kind: "editable",
-      label: "Prompt",
-      explanation: "What the copy asks of the AI assistant it is pasted into. Empty: the copy is the JSON alone.",
+      label: "Edit prompt",
       placeholder: "No prompt",
       lines: PROMPT_LINES,
       get: () => promptText(set(), current().copy),
