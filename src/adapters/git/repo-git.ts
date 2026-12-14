@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { monotonicNow } from "../../core/monotonic";
 
@@ -130,7 +130,8 @@ export async function runGit(
   let stopping = false;
   /**
    * The SIGKILL for helpers that outlast SIGTERM. Off once the call returns if they are gone (their ids may be another
-   * process's by then), kept for one still there: it may have no output of Git's to hold.
+   * process's by then), kept for one still there (it may have no output of Git's to hold), and then sent only to those
+   * still running: one may be going just as the call returns.
    */
   let lateKill: ReturnType<typeof setTimeout> | undefined;
   let stopped: number[] = [];
@@ -157,7 +158,8 @@ export async function runGit(
         // One that ignores SIGTERM (an ssh waiting on a prompt) would hold Git's output open: it goes for good.
         if (helpers.length > 0) {
           lateKill = setTimeout(() => {
-            for (const pid of helpers) signalProcess(pid, "SIGKILL");
+            // Only those still there: one that went on SIGTERM just as the call returned is left alone.
+            for (const pid of helpers) if (isRunning(pid)) signalProcess(pid, "SIGKILL");
           }, limits.killGraceMs ?? HELPER_KILL_GRACE_MS);
           lateKill.unref?.();
         }
@@ -228,11 +230,21 @@ export async function runGit(
 /** How long a stopped Git's helper has after SIGTERM before it gets SIGKILL. */
 const HELPER_KILL_GRACE_MS = 2_000;
 
-/** Whether a process is still there (signal 0 checks without sending one). */
+/**
+ * Whether a process is still there (signal 0 checks without sending one). On Linux one that ended but wasn't collected
+ * by its parent yet (a zombie) answers too: its state says it has gone.
+ */
 function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0);
-    return true;
+  } catch {
+    return false;
+  }
+  if (process.platform !== "linux") return true;
+  try {
+    // `pid (name) S …`: the state follows the name's closing bracket.
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    return stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z";
   } catch {
     return false;
   }
