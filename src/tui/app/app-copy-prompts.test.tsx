@@ -211,10 +211,13 @@ test("the prompt shows whole, its box as tall as its lines, and grows as it is w
   await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
     await openPrompts(a);
     await waitForFrame(a.setup, "Line 9 of the prompt.");
-    // Every line, then an empty one, then Reset with the prompt's characters counted.
+    // Every line, its characters counted at the right under them, then an empty line and Reset on its own.
     expect(a.lineIndex("Line 9 of the prompt.") - a.lineIndex("Line 1 of the prompt.")).toBe(8);
-    expect(a.lineIndex("Reset to default")).toBe(a.lineIndex("Line 9 of the prompt.") + 2);
-    expect(a.rows()[a.lineIndex("Reset to default")]).toMatch(/Reset to default +197\/1000 characters/);
+    const counter = a.lineIndex("197/1000 characters");
+    expect(counter).toBe(a.lineIndex("Line 9 of the prompt.") + 1);
+    expect(a.rows()[counter]).toMatch(/^ +197\/1000 characters +$/);
+    expect(a.rows()[a.lineIndex("Reset to default")]).toMatch(/Reset to default +$/);
+    expect(a.lineIndex("Reset to default")).toBe(counter + 2);
     await press(a, "down", 3);
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "enter save");
@@ -223,7 +226,7 @@ test("the prompt shows whole, its box as tall as its lines, and grows as it is w
     const frame = await waitForFrame(a.setup, "206/1000 characters");
     expect(frame).toContain("Line 1 of the prompt.");
     expect(a.lineIndex("Line 10.")).toBe(a.lineIndex("Line 9 of the prompt.") + 1);
-    expect(a.lineIndex("Reset to default")).toBe(a.lineIndex("Line 10.") + 2);
+    expect(a.lineIndex("206/1000 characters")).toBe(a.lineIndex("Line 10.") + 1);
   });
 });
 

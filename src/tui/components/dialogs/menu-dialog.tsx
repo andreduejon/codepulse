@@ -346,7 +346,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     if (scrollboxRef && ref) scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
   });
 
-  /** Rows a field of several lines asks to see (its cursor's, and the counter under it at its end), once laid out. */
+  /** Rows a field of several lines asks to see (its cursor's, and its counter at its end), once laid out. */
   const rowsSchedule = useScrollSchedule();
   const showRows = (rows: () => { top: number; height: number } | null) =>
     scheduleScrollAfterLayout(rowsSchedule, () => {
@@ -373,10 +373,6 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     branchTrackWidths,
     valueDisplay,
     editingIdx,
-    editingItem: () => {
-      const idx = editingIdx();
-      return idx == null ? null : (activeItems()[idx] ?? null);
-    },
     editDraft,
     setEditDraft,
     submitSelect,

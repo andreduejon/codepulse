@@ -21,9 +21,9 @@
     │ █─╮                       5245790  Merge branch 'main' int     the first error and the end of each failed step. Find the
     │ │ │                                                            cause of the failure, say whether it looks flaky or caused by
     │ █ │                       484821c  feat(i18n): add German      the change, and propose the smallest fix.
-    │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the     Reset to default                  221/1000 characters
-    │ │ │
+    │ │ │                                                                                                       221/1000 characters
+    │ █ │                       3ad11a2  feat(i18n): extract the
+    │ │ │                                                            Reset to default
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
     │ │ │ │
     │ │ │ █                     9d1b361  fix(search): ignore acc
@@ -68,9 +68,9 @@
     │ █─╮                       5245790  Merge branch 'main' int     the first error and│ Snyk · scan                    │ the
     │ │ │                                                            cause of the failur│ Snyk · dependencies            │aused by
     │ █ │                       484821c  feat(i18n): add German      the change, and pro│ Sonar · issues                 │
-    │ │ │                                                                               │ Sonar · analysis               │
-    │ █ │                       3ad11a2  feat(i18n): extract the     Reset to default   └────────────────────────────────┘
-    │ │ │
+    │ │ │                                                                               │ Sonar · analysis               │haracters
+    │ █ │                       3ad11a2  feat(i18n): extract the                        └────────────────────────────────┘
+    │ │ │                                                            Reset to default
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
     │ │ │ │
     │ │ │ █                     9d1b361  fix(search): ignore acc
@@ -115,9 +115,9 @@
     │ █─╮                       5245790  Merge branch 'main' int     the first error and the end of each failed step. Find the
     │ │ │                                                            cause of the failure, say whether it looks flaky or caused by
     │ █ │                       484821c  feat(i18n): add German      the change, and propose the smallest fix. Answer in English.
-    │ │ │
-    │ █ │                       3ad11a2  feat(i18n): extract the     Reset to default                  240/1000 characters
-    │ │ │
+    │ │ │                                                                                                       240/1000 characters
+    │ █ │                       3ad11a2  feat(i18n): extract the
+    │ │ │                                                            Reset to default
     █─┼─┼─╮                     fe7db4d  Merge pull request #9 f
     │ │ │ │
     │ │ │ █                     9d1b361  fix(search): ignore acc

@@ -46,15 +46,6 @@ export function promptItems(opts: {
   /** The set the rows show: the one the copies carry. */
   const set = () => promptsInUse(opts.settings());
   const enabled = () => promptsEnabled(set());
-  const prompt: Extract<SettingItem, { kind: "editable" }> = {
-    kind: "editable",
-    label: "Edit prompt",
-    placeholder: "No prompt",
-    multiline: true,
-    maxLength: PROMPT_MAX_LENGTH,
-    get: () => promptText(set(), current().copy),
-    set: text => opts.save({ kind: "text", copy: current().copy, text }),
-  };
   return [
     {
       kind: "toggle",
@@ -84,14 +75,21 @@ export function promptItems(opts: {
         if (entry) opts.choose(entry.copy.id);
       },
     },
-    prompt,
+    {
+      kind: "editable",
+      label: "Edit prompt",
+      placeholder: "No prompt",
+      multiline: true,
+      maxLength: PROMPT_MAX_LENGTH,
+      get: () => promptText(set(), current().copy),
+      set: text => opts.save({ kind: "text", copy: current().copy, text }),
+    },
     {
       kind: "action",
       label: "Reset to default",
       explanation: "Brings back the prompt codepulse comes with. Off while the prompt is that one.",
       disabled: () => promptText(set(), current().copy) === current().copy.prompt,
       run: () => opts.save({ kind: "text", copy: current().copy, text: current().copy.prompt }),
-      counts: prompt,
     },
   ];
 }

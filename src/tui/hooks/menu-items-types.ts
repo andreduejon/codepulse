@@ -65,8 +65,6 @@ export type SettingItem =
       run: () => void;
       disabled?: () => boolean;
       explanation?: string;
-      /** Its value column counts this field's characters, muted (`412/1000 characters`): the draft's while edited. */
-      counts?: Extract<SettingItem, { kind: "editable" }>;
     }
   | { kind: "section"; label: string; count: number; collapsed: () => boolean; toggle: () => void }
   | { kind: "badge"; name: string; colorIndex: number; dimmed?: boolean }
@@ -92,7 +90,10 @@ export type SettingItem =
        * lines, and is edited there. Enter saves it, as any field's.
        */
       multiline?: boolean;
-      /** The most characters it takes: past them, what is typed or pasted is left out. */
+      /**
+       * The most characters it takes: past them, what is typed or pasted is left out. A field of several lines counts
+       * them under its text (`412/1000 characters`).
+       */
       maxLength?: number;
     };
 

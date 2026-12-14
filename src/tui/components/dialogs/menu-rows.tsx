@@ -60,8 +60,6 @@ export interface MenuRowsView {
   branchTrackWidths: () => { addColWidth: number; delColWidth: number };
   valueDisplay: (item: SettingItem) => string;
   editingIdx: () => number | null;
-  /** The row being edited, or null. */
-  editingItem: () => SettingItem | null;
   editDraft: () => string;
   setEditDraft: (value: string) => void;
   /** A list's value taken (Enter or a click in it): the row's `set`, and the list closes. */
@@ -264,16 +262,7 @@ const renderSettingRow = (
 ) => {
   const isDisabled = () => (item.kind === "action" || item.kind === "toggle") && !!item.disabled?.();
   const isSelected = () => !isDisabled() && v.selectedIndex() === idx();
-  /** A field's characters, counted as it is written: `412/1000 characters`, muted. */
-  const counter = () => {
-    const counted = item.kind === "action" ? item.counts : undefined;
-    if (!counted?.maxLength) return null;
-    const text = v.editingItem() === counted ? v.editDraft() : counted.get();
-    return `${characters(text)}/${counted.maxLength} characters`;
-  };
   const paddedVal = () => {
-    const count = counter();
-    if (count) return count.padStart(VALUE_COL_WIDTH);
     const val = v.valueDisplay(item);
     if (!val) return " ".padStart(VALUE_COL_WIDTH);
     return (item.kind === "dialog" || item.kind === "action" ? val : `[${val}]`).padStart(VALUE_COL_WIDTH);
@@ -293,7 +282,7 @@ const renderSettingRow = (
       backgroundColor={isDisabled() ? undefined : rowBg(v, item, isSelected())}
     >
       <FitText fg={labelColor()}>{width => cutTo(item.label, width)}</FitText>
-      <text flexShrink={0} wrapMode="none" fg={isDisabled() || counter() ? v.t().foregroundMuted : v.t().foreground}>
+      <text flexShrink={0} wrapMode="none" fg={isDisabled() ? v.t().foregroundMuted : v.t().foreground}>
         {paddedVal()}
       </text>
       <text flexShrink={0} wrapMode="none" fg={v.t().foregroundMuted}>
@@ -388,12 +377,17 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
     setAreaLines(Math.max(wrapLines(text).length, area.virtualLineCount));
     showCursor();
   };
-  /** The Menu keeps the cursor's line in view, and at the last line the counter two rows under it. */
+  /** Its characters, counted as it is written: `412/1000 characters`, at the right under the text. */
+  const counter = () => {
+    const max = item.maxLength;
+    return max == null ? null : `${characters(isEditing() ? v.editDraft() : item.get())}/${max} characters`;
+  };
+  /** The Menu keeps the cursor's line in view, and at the last line the counter under it. */
   const showCursor = () =>
     v.showRows?.(() => {
       if (!area || area.isDestroyed) return null;
       const row = area.visualCursor.visualRow;
-      return { top: area.screenY + row, height: row >= areaLines() - 1 ? 3 : 1 };
+      return { top: area.screenY + row, height: row >= areaLines() - 1 && counter() ? 2 : 1 };
     });
   return (
     // An empty line above and below: the one-line settings, the text and what comes after read as their own groups.
@@ -449,6 +443,13 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
           {shown().join("\n")}
         </text>
       )}
+      {counter() ? (
+        <box flexShrink={0} width="100%" flexDirection="row" justifyContent="flex-end">
+          <text wrapMode="none" fg={v.t().foregroundMuted}>
+            {counter()}
+          </text>
+        </box>
+      ) : null}
     </box>
   );
 };
