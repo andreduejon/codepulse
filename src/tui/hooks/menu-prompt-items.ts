@@ -7,6 +7,7 @@ import {
   type CopyCommand,
   type CopyPromptChange,
   type CopyPromptSettings,
+  PROMPT_MAX_LENGTH,
   PROMPT_SCOPES,
   type PromptScope,
   promptsEnabled,
@@ -14,9 +15,6 @@ import {
   promptText,
 } from "../../core/copy-prompts";
 import type { SettingItem } from "./menu-items-types";
-
-/** The most characters a prompt takes. */
-export const PROMPT_MAX_LENGTH = 1000;
 
 /**
  * What a copy copies, as the Copy row names it after its provider (`GitHub · run`): its row's label without `Copy` and

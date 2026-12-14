@@ -396,7 +396,6 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
     const length = () => promptLength(el.plainText) - (el.hasSelection() ? promptLength(el.getSelectedText()) : 0);
     const insertText = el.insertText.bind(el);
     const insertChar = el.insertChar.bind(el);
-    const newLine = el.newLine.bind(el);
     el.insertText = text => {
       const fitted = fittingInsert(text, length(), max);
       if (fitted) insertText(fitted);
@@ -404,7 +403,13 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
     el.insertChar = char => {
       if (fittingInsert(char, length(), max)) insertChar(char);
     };
-    el.newLine = () => (fittingInsert("\n", length(), max) ? newLine() : false);
+    // A new line replaces what is selected, as a key does: OpenTUI's own only drops the selection, which the limit
+    // above gave back.
+    el.newLine = () => {
+      if (!fittingInsert("\n", length(), max)) return false;
+      el.insertText("\n");
+      return true;
+    };
   };
   const mouse = v.rowMouse(item, idx);
   return (
@@ -494,8 +499,11 @@ const NEW_LINE_KEYS: KeyBinding[] = [
   { name: "kpenter", meta: true, action: "newline" },
 ];
 
-/** The text width inside a row: the Menu's 72 columns, less its frame's 1 and the row's 4 on each side. */
-const LINES_WIDTH = 72 - 2 - 8;
+/** The Menu's width, its frame included. */
+export const MENU_WIDTH = 72;
+
+/** The text width inside a row: the Menu's width, less its frame's 1 and the row's 4 on each side. */
+const LINES_WIDTH = MENU_WIDTH - 2 - 8;
 
 const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: () => number) => {
   if (item.multiline) return renderLines(v, item, idx);

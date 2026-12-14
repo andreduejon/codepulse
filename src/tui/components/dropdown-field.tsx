@@ -1,5 +1,5 @@
 import { type BoxRenderable, MouseButton, type MouseEvent } from "@opentui/core";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
 import { matchingSuggestions, type Suggestion } from "../../core/settings/suggestions";
 import { MORE_WIDTH, moreLabel } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
@@ -112,18 +112,23 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     );
   /**
    * The lines the list has room for, below the field or above it within its card (a small screen): at most `LIST_ROWS`,
-   * at least four (two lines, the empty one and `↓ more`: one line alone reads as no list).
+   * at least three (two values and `↓ more`: one value alone reads as no list).
    */
   const listLines = () => {
     const at = anchor();
     if (!at) return LIST_ROWS;
     const below = (props.listBottom?.() ?? Number.POSITIVE_INFINITY) - (at.y + 1) - 2;
     const above = at.y - (props.listTop?.() ?? 0) - 2;
-    return Math.max(4, Math.min(LIST_ROWS, Math.max(below, above)));
+    return Math.max(3, Math.min(LIST_ROWS, Math.max(below, above)));
   };
-  /** Longer than the list: its last line says which way there is more, as under the setup's steps, after an empty one. */
+  /**
+   * Longer than the list: its last line says which way there is more, as under the setup's steps, after an empty one.
+   * Short of room (a small screen), the empty line goes first, so two values still show.
+   */
   const scrolls = () => lines().length > listLines();
-  const rows = () => (scrolls() ? listLines() - 2 : listLines());
+  const moreGap = () => (scrolls() && listLines() > 3 ? 1 : 0);
+  const moreLines = () => (scrolls() ? 1 + moreGap() : 0);
+  const rows = () => listLines() - moreLines();
   /** The first line shown: the wheel scrolls it, ↑/↓ move it as little as keeps the chosen in view. */
   const [view, setView] = createSignal(0);
   const within = (at: number) => Math.max(0, Math.min(at, lines().length - rows()));
@@ -170,6 +175,16 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     setChosen(opening ? firstChoice() : -1);
     if (opening) follow();
   };
+  // The field placed, the list knows its room: on a small screen fewer lines, the chosen one still among them.
+  createEffect(
+    on(
+      anchor,
+      () => {
+        if (shown()) follow();
+      },
+      { defer: true },
+    ),
+  );
   const pick = (picked: string) => {
     setValue(picked);
     props.onInput?.(picked);
@@ -306,7 +321,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             // Its right edge the field's (and its mark's): wider, it grows to the left.
             anchor={{ ...at(), x: at().x + props.width + (props.listOverhang ?? 0) - (inner() + 4) }}
             width={inner()}
-            height={visible().length + (scrolls() ? 2 : 0)}
+            height={visible().length + moreLines()}
             bottom={props.listBottom?.()}
             ceiling={props.listTop?.()}
             // The screen resized: the field moved, and the list closes.
@@ -364,7 +379,9 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                 }}
               </For>
               <Show when={scrolls()}>
-                <text wrapMode="none"> </text>
+                <Show when={moreGap()}>
+                  <text wrapMode="none"> </text>
+                </Show>
                 <text wrapMode="none" fg={t().foregroundMuted}>
                   {more()}
                 </text>

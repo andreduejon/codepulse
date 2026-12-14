@@ -322,7 +322,7 @@ export function GraphLine(
     return { titled: lines, hint, start };
   };
   const showOverview = (target: Renderable | null) => hoverTip(target, target ? overviewTip() : null);
-  /** Where the mouse last was on the graph: the graph scrolling sideways under it moves the node away, or onto it. */
+  /** Where the mouse last was on the graph: the graph scrolling sideways under it can move the node away from it. */
   let lastMouseX: number | null = null;
   const hoverNode = (event: MouseEvent) => {
     lastMouseX = event.x;
@@ -350,7 +350,8 @@ export function GraphLine(
     hoverTip(null);
   };
   // The graph scrolled sideways under a still mouse (j/k to a commit on another lane): the node it lit is somewhere
-  // else now. It stays lit only if the mouse is still on it.
+  // else now. It stays lit only if the mouse is still on it. One scrolled under the mouse waits for the mouse to move:
+  // a tooltip nobody pointed at would open as j/k go by.
   createEffect(
     on(
       props.viewportOffset,

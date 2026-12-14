@@ -2,7 +2,7 @@
  * Sonar's Quality tab, a tree as the other tabs' are: a scan still waiting in Sonar's queue, then each project's
  * and branch's newest analysis of the commit, with its gate's conditions and what it measured, and the earlier analyses
  * of the commit folded below. `Copy analysis as JSON` copies it all, for
- * a reader or an LLM. `o` on an analysis opens it on the server.
+ * a reader or an AI assistant. `o` on an analysis opens it on the server.
  */
 import { createEffect, createMemo, For, Show } from "solid-js";
 import { hasSeveralProjects, latestAnalyses, sonarRunName } from "../../../core/sonar/commit-data";

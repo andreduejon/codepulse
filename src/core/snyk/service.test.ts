@@ -4,7 +4,7 @@ import { expect, mock, test } from "bun:test";
 import { fixedTokens } from "../../testing/tokens";
 import { eventually } from "../../testing/wait";
 import { type GraphRow, UNCOMMITTED_HASH } from "../git/types";
-import { ProviderAuthError } from "../provider-failure";
+import { ProviderAuthError, ProviderError } from "../provider-failure";
 import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
 import { SNYK_BANNER } from "./banner";
@@ -170,6 +170,29 @@ test("Snyk refusing the token forgets a command's token, and a scan asked for ru
   expect(await scanned).toBeNull();
   expect(h.app.status).toEqual({ kind: "error", message: SNYK_BANNER.authFailed });
   expect(h.tokens.refusals).toHaveLength(1);
+});
+
+test("Snyk's tool missing is said for every commit until a scan runs again, and a new repository forgets it", async () => {
+  const h = harness();
+  expect(h.service.toolMissing()).toBe(false);
+  const failed = h.service.scanCommit(SHA);
+  await Promise.resolve();
+  h.fail(new ProviderError("Snyk CLI not found on PATH. Install Snyk CLI to scan.", "tool"));
+  expect(await failed).toBeNull();
+  expect(h.service.toolMissing()).toBe(true);
+  // Installed since: the next scan that runs says it is there again.
+  const again = h.service.scanCommit(SHA);
+  await settleSoon();
+  h.finish(result());
+  await again;
+  expect(h.service.toolMissing()).toBe(false);
+  const third = h.service.scanCommit(SHA, true);
+  await settleSoon();
+  h.fail(new ProviderError("Snyk CLI not found on PATH. Install Snyk CLI to scan.", "tool"));
+  await third;
+  expect(h.service.toolMissing()).toBe(true);
+  h.service.resetForIdentityChange();
+  expect(h.service.toolMissing()).toBe(false);
 });
 
 test("a commit that isn't a full hash is refused without scanning", async () => {

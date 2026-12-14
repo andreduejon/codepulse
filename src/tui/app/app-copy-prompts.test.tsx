@@ -8,6 +8,7 @@ import {
   copyPromptSettingsIn,
   promptsEnabled,
   promptsInUse,
+  withCopyPrompt,
   withCopyPromptSettings,
 } from "../../core/copy-prompts";
 import { GITHUB_RUN_COPY } from "../../core/github/copies";
@@ -184,6 +185,8 @@ test("a change the file can't take holds for the session: the Menu and the copie
     await waitForFrame(a.setup, "[off]");
     await waitForFrame(a.setup, "Not saved");
     expect(promptsEnabled(promptsInUse(a.state.copyPrompts()))).toBe(false);
+    // What a copy carries is what the Menu shows: the JSON alone.
+    expect(withCopyPrompt('{\n  "run": 7\n}', a.state.copyPrompts(), GITHUB_RUN_COPY)).toBe('{\n  "run": 7\n}');
   });
 });
 
@@ -463,5 +466,71 @@ test("on a small screen Copy's list keeps under the Menu's tabs, two copies and 
     expect(first).toBeGreaterThan(tabs);
     expect(a.lineIndex("GitHub · run")).toBeLessThan(a.lineIndex("Jenkins · build"));
     expect(a.frame()).toContain("↓  more");
+  });
+});
+
+test("at 1000 characters a new line or a paste over what is selected replaces it, and never passes the limit", async () => {
+  using file = promptsFile({ copyPrompts: { prompts: { "github.run": "x".repeat(1000) } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 60 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 4);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "1000/1000");
+    // Five selected, a new line takes their place: 996.
+    for (let at = 0; at < 5; at++) a.setup.mockInput.pressArrow("left", { shift: true });
+    await settle(a.setup);
+    a.setup.mockInput.pressKey("j", { ctrl: true });
+    await waitForFrame(a.setup, "996/1000");
+    // Four selected again (the new line among them): room for eight. A paste of nine, a Windows line end one of them,
+    // keeps eight, the line end saved as one.
+    for (let at = 0; at < 4; at++) a.setup.mockInput.pressArrow("left", { shift: true });
+    await settle(a.setup);
+    await a.setup.mockInput.pasteBracketedText("A\r\nBCDEFGH");
+    await waitForFrame(a.setup, "1000/1000");
+    a.setup.mockInput.pressEnter();
+    await eventually(() =>
+      expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": `${"x".repeat(992)}A\nBCDEFG` } } }),
+    );
+  });
+});
+
+test("ctrl+j as a terminal without Kitty keys sends it, a line feed, starts a new line, and the copy carries it", async () => {
+  using file = promptsFile({ copyPrompts: { prompts: { "github.run": "One." } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 4);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "enter save");
+    a.setup.renderer.stdin.emit("data", Buffer.from("\n"));
+    await settle(a.setup);
+    a.setup.renderer.stdin.emit("data", Buffer.from("Two."));
+    await waitForFrame(a.setup, "Two.");
+    a.setup.mockInput.pressEnter();
+    await eventually(() =>
+      expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": "One.\nTwo." } } }),
+    );
+    // The copy as JSON carries the prompt as the Menu saved it, as its first field.
+    expect(withCopyPrompt('{\n  "run": 7\n}', a.state.copyPrompts(), GITHUB_RUN_COPY)).toBe(
+      '{\n  "prompt": "One.\\nTwo.",\n  "run": 7\n}',
+    );
+  });
+});
+
+test("at 80×24 Copy's list opens on the chosen copy, and the Menu's footer stays whole under it", async () => {
+  using _file = promptsFile();
+  await withSetup(await mountApp({ commits, width: 80, height: 24 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 2);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "Jenkins · build");
+    // The last copy chosen, the list opens again where it is.
+    await press(a, "down", 5);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, frame => /Copy +Sonar · analysis +$/m.test(frame));
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "↑  more");
+    const copy = a.lineIndex("Copy");
+    expect(a.rows().findIndex((row, at) => at > copy && row.includes("Sonar · analysis"))).toBeGreaterThan(copy);
+    expect(a.frame()).toContain("↑/↓ navigate · enter choose · esc cancel");
   });
 });

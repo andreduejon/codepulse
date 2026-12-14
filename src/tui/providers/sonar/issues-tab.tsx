@@ -1,7 +1,7 @@
 /**
  * Sonar's Issues tab, shaped as Snyk's Vulnerabilities: Reload, `Copy issues as JSON` (the issues the filter keeps, for
- * a reader or an LLM), Group by (severity, quality, file) and a filter, then the open issues of each of the commit's
- * analyses as a tree. An issue opens to where it is and what it is. Sonar keeps issues only for a branch's newest
+ * a reader or an AI assistant), Group by (severity, quality, file) and a filter, then the open issues of each of the
+ * commit's analyses as a tree. An issue opens to where it is and what it is. Sonar keeps issues only for a branch's newest
  * analysis: an older one says so. `o` opens an issue, or a project's issues, on the server.
  */
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";

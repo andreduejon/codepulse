@@ -141,6 +141,13 @@ test("Snyk: its four severity badges, then when it scanned, stale in the warning
     ({ scannedAt: TWO_HOURS_AGO, counts, partial }) as unknown as SnykScanSummary;
   expect(read(snykOverview(null, false, theme, false))).toBe("not scanned");
   expect(read(snykOverview(null, true, theme, false))).toBe("scanning…");
+  // Its tool missing: a commit without a scan can't get one, said in the warning colour. One with a scan shows it.
+  const missing = snykOverview(null, false, theme, false, true);
+  expect(read(missing)).toBe("unavailable");
+  expect(colours(missing[0])).toBe(theme.warning);
+  expect(read(snykOverview(scan({ critical: 0, high: 1, medium: 0, low: 0 }), false, theme, false, true))).toBe(
+    "[C0] [H1] [M0] [L0] 2h ago",
+  );
   const stale = snykOverview(scan({ critical: 1, high: 0, medium: 4, low: 0 }), false, theme, true);
   expect(read(stale)).toBe("[C1] [H0] [M4] [L0] 2h ago");
   expect(colours(stale[1])).toEqual({ color: theme.backgroundElementActive, fg: theme.foregroundMuted });

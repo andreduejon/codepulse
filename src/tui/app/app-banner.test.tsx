@@ -45,6 +45,7 @@ test("Git view: a running Snyk scan shows in the footer, a failed one as an erro
             readCachedScan: async () => {},
             firstParentOf: () => undefined,
             isAvailable: () => true,
+            toolMissing: () => false,
             invalidate: () => {},
             backgroundError: error,
             dismissBackgroundError: () => setError(null),

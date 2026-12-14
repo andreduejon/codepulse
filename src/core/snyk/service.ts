@@ -163,6 +163,13 @@ export function createSnykService(ports: SnykServicePorts) {
     ports.onBackgroundError(failed);
   };
   const clearBackgroundError = () => setFailedOutOfSight(null);
+  /** Its command-line tool was missing at the last scan: no commit without a scan can get one until it is installed. */
+  let toolMissing = false;
+  const setToolMissing = (missing: boolean) => {
+    if (toolMissing === missing) return;
+    toolMissing = missing;
+    ports.onResultsChange();
+  };
   /**
    * A scan that failed in sight, with its commit: the scans queued after it don't take its error away when they end,
    * a scan of that commit without an error does.
@@ -239,6 +246,7 @@ export function createSnykService(ports: SnykServicePorts) {
     autoScanAttempted.clear();
     clearBackgroundError();
     failedInSight = null;
+    toolMissing = false;
     results = new Map();
     summaries = new Map();
     publishResults();
@@ -307,6 +315,7 @@ export function createSnykService(ports: SnykServicePorts) {
         if (ofWorkingTree) workingTreeBasis = basis;
         if (failedOutOfSight?.sha === entry.sha) clearBackgroundError();
         if (failedInSight?.sha === entry.sha) failedInSight = null;
+        setToolMissing(false);
         app.noteSuccess();
         // Coverage gaps (failed or skipped projects) show in the Dependencies tab, not the banner.
         if (queue.length === 0) app.setStatus(settledStatus());
@@ -328,6 +337,7 @@ export function createSnykService(ports: SnykServicePorts) {
         if (failureOf(error) === "auth") ports.token.refused(ports.config());
         // A partial rescan kept the complete snapshot: Snyk still works, so it's a warning for the tab notice.
         const partial = failureOf(error) === "partial";
+        if (failureOf(error) === "tool") setToolMissing(true);
         app.setStatus(partial ? providerWarning(message) : providerError(message));
         if (!partial && app.view() !== "snyk") setFailedOutOfSight({ sha: entry.sha, message });
         else if (!partial) failedInSight = { sha: entry.sha, message };
@@ -495,6 +505,8 @@ export function createSnykService(ports: SnykServicePorts) {
       publishResults();
     },
     isAvailable,
+    /** Its command-line tool was missing at the last scan (the failure kind `tool`). */
+    toolMissing: () => toolMissing,
     cancelWork,
     resumeWork,
     resetForIdentityChange,

@@ -241,12 +241,12 @@ global ones, and later changes to the global ones leave them alone. *Copy* choos
 that isn't the one it came with. The Menu opens again on the copy chosen last while codepulse runs. *Reset to default*
 brings that one back, greyed out while the prompt is it. *Edit prompt* under it shows the prompt whole, up to 1000
 characters, counted under it (in the warning colour once full). `enter` or a click edits it where it shows. `enter`
-saves, `ctrl+j` starts a new line in every terminal (`shift+enter`, `ctrl+enter` and `alt+enter` too where the
-terminal tells them from `enter`, and Windows Terminal keeps `alt+enter` for its full screen), `esc` cancels, and an
-empty prompt leaves that copy without one. A prompt made longer than 1000 characters in the settings file stays, its
-count in the error colour, and takes nothing more until it is shorter. The global prompts are kept under `copyPrompts`
-at the top of the configuration file, a repository's own under `copyPrompts` in its settings (with `"copyPromptScope":
-"repository"`), each keeping only what you changed.
+saves, `ctrl+j` starts a new line in every terminal (`shift enter`, `ctrl enter` and `alt enter` too where the
+terminal tells them from `enter`, and Windows Terminal keeps `alt enter` for its full screen), `esc` cancels, `ctrl+-`
+undoes and `ctrl+.` redoes, and an empty prompt leaves that copy without one. A prompt made longer than 1000
+characters in the settings file stays, its count in the error colour, and takes nothing more until it is shorter. The
+global prompts are kept under `copyPrompts` at the top of the configuration file, a repository's own under
+`copyPrompts` in its settings (with `"copyPromptScope": "repository"`), each keeping only what you changed.
 
 Other settings are saved per repository. Menu → Repository → Configuration shows the
 full config path. Click it or press Enter to copy. Windows AppData locations

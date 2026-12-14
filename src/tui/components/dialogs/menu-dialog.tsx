@@ -23,7 +23,7 @@ import { type KeyHintItem, KeyHintList } from "../key-hint";
 import MoreMarker from "../more-marker";
 import { DialogFooter, DialogOverlay, DialogTabs, DialogTitleBar, listDialogHeight, NOT_SAVED } from "./dialog-chrome";
 import { type MenuKeyAction, routeMenuKey } from "./menu-keymap";
-import { MenuRow, type MenuRowsView } from "./menu-rows";
+import { MENU_WIDTH, MenuRow, type MenuRowsView } from "./menu-rows";
 import { middleTruncate } from "./title-utils";
 
 interface MenuDialogProps {
@@ -67,7 +67,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   const { theme, themeName, setTheme, themes } = useTheme();
   const t = () => theme();
   const dimensions = useTerminalDimensions();
-  const dialogWidth = 72;
+  const dialogWidth = MENU_WIDTH;
   const dialogHeight = () => listDialogHeight(dimensions());
 
   // ── Tab state ─────────────────────────────────────────────────────

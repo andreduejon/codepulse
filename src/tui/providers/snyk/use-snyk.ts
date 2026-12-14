@@ -32,6 +32,8 @@ export interface UseSnykResult {
   isReading: (sha: string) => boolean;
   scanCommit: (sha: string, force?: boolean) => Promise<SnykScanResult | null>;
   isAvailable: () => boolean;
+  /** Its command-line tool was missing at the last scan: a commit without a scan can't get one. */
+  toolMissing: () => boolean;
   invalidate: () => void;
   /**
    * One commit's cached scan, read without scanning (and without counting as a use): for a tab that shows it, and for a
@@ -225,6 +227,10 @@ export function useSnyk(opts: {
     scanCommit: service.scanCommit,
     readCachedScan: service.readCachedScan,
     isAvailable: service.isAvailable,
+    toolMissing: () => {
+      resultsVersion();
+      return service.toolMissing();
+    },
     invalidate: service.resetForIdentityChange,
     backgroundError: () => failedOutOfSight()?.message ?? null,
     dismissBackgroundError: service.clearBackgroundError,
