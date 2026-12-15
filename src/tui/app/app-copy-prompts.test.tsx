@@ -16,7 +16,7 @@ import { SONAR_ISSUES_COPY } from "../../core/sonar/copies";
 import { mountApp } from "../../testing/app-harness";
 import { makeCommit } from "../../testing/fixtures";
 import { withSetup } from "../../testing/ui-harness";
-import { eventually, settle, waitForFrame } from "../../testing/wait";
+import { eventually, pause, settle, waitForFrame } from "../../testing/wait";
 
 const commits = [makeCommit({ hash: "a".repeat(40), subject: "Main work", parents: [] })];
 /** mountApp's repository, as the settings file names it. */
@@ -258,6 +258,22 @@ test("a prompt takes at most 1000 characters, and the Menu follows its cursor do
     await eventually(() =>
       expect(file.document()).toEqual({ copyPrompts: { prompts: { "github.run": `${"x".repeat(995)}abcde` } } }),
     );
+  });
+});
+
+test("a prompt opened before the screen is drawn again still brings its cursor and counter into view", async () => {
+  using _file = promptsFile({ copyPrompts: { prompts: { "github.run": "x".repeat(995) } } });
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 4);
+    // A slow machine: no frame is drawn before the Menu first tries to show the cursor, so the editor isn't laid out.
+    const { renderer } = a.setup;
+    const requestRender = renderer.requestRender;
+    renderer.requestRender = () => {};
+    a.setup.mockInput.pressEnter();
+    await pause(100);
+    renderer.requestRender = requestRender;
+    await waitForFrame(a.setup, "995/1000");
   });
 });
 

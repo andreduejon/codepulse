@@ -49,6 +49,8 @@ All notable changes to this project will be documented in this file.
   it said it was fetching for up to 10 s.
 - The screen saying the terminal is too small fits a terminal narrower than
   its logo. Before, it was cut off on both sides.
+- A prompt opened for editing on a slow machine shows its cursor and its
+  counter. Before, the Menu could stay above them until a key was pressed.
 - A tooltip over live data (an age, a status coming in) opens after its
   delay. Before, each change started the delay over.
 - Help names ctrl+z and ctrl+y, undo and redo in a prompt. Before, nothing
