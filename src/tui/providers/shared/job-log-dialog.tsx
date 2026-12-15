@@ -179,6 +179,8 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
   const fetchJob = (job: JobLogEntry) => {
     const download = new AbortController();
     downloads.add(download);
+    // A log on screen read again (`r`): a failure keeps it, and says so above it.
+    const shown = refreshing().has(String(job.id)) ? logs().get(String(job.id)) : undefined;
     props
       .fetchLog(job, download.signal)
       .finally(() => {
@@ -200,12 +202,12 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
       })
       .catch(error => {
         if (download.signal.aborted) return;
-        setLoadedLog(job.id, {
-          raw: null,
-          summary: [],
-          loading: false,
-          error: error instanceof Error && error.message ? error.message : String(error),
-        });
+        const reason = error instanceof Error && error.message ? error.message : String(error);
+        if (shown?.raw?.trim()) {
+          setLoadedLog(job.id, { ...shown, note: `Not read again. ${reason}` });
+          return;
+        }
+        setLoadedLog(job.id, { raw: null, summary: [], loading: false, error: reason });
       });
   };
   /**

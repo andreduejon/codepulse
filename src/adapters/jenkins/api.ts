@@ -349,6 +349,8 @@ const WFAPI_STATUS: Record<string, { status: string; conclusion: string | null }
   IN_PROGRESS: { status: "running", conclusion: null },
   // Waiting for someone to approve it (an `input` step): not finished, and not running either.
   PAUSED_PENDING_INPUT: { status: "queued", conclusion: null },
+  // Waiting for an agent (Jenkins' own graph says it, a REST API may pass it on): not finished either.
+  QUEUED: { status: "queued", conclusion: null },
   SUCCESS: { status: "completed", conclusion: "success" },
   FAILED: { status: "completed", conclusion: "failure" },
   FAILURE: { status: "completed", conclusion: "failure" },

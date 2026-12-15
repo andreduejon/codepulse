@@ -30,8 +30,10 @@ const apiBase = (repo: GitHubRepo) =>
       `https://${repo.hostname}/api/v3/repos/${repo.owner}/${repo.repo}`;
 const graphqlEndpoint = (repo: GitHubRepo) =>
   repo.hostname === "github.com" ? "https://api.github.com/graphql" : `https://${repo.hostname}/api/graphql`;
+/** Its rate limit, or a secondary one: a 403 that says when to try again, with requests left. */
 const isGitHubRateLimit = (res: Response) =>
-  res.status === 429 || (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0");
+  res.status === 429 ||
+  (res.status === 403 && (res.headers.get("x-ratelimit-remaining") === "0" || res.headers.has("retry-after")));
 /** A 401 is an auth failure: the service stops automatic requests until a Reload. */
 const httpFailure = (res: Response): { failure?: "auth" } => (res.status === 401 ? { failure: "auth" } : {});
 
@@ -105,7 +107,8 @@ interface GqlCommitObject {
 /** Shape of the batched object(oid:) GraphQL query result. */
 interface GqlBatchQueryResult {
   data?: { repository?: Record<string, GqlCommitObject | null> | null };
-  errors?: Array<{ message: string }>;
+  /** GraphQL's own rate limit comes as one of these (`RATE_LIMITED`), with HTTP 200. */
+  errors?: Array<{ message: string; type?: string }>;
 }
 
 function mapGqlCheckSuiteToRun(suite: GqlCheckSuite, sha: string): GitHubWorkflowRun | null {
@@ -240,7 +243,10 @@ export async function fetchCIDataForSHAs(
     const json = (await res.json()) as GqlBatchQueryResult;
     if (json.errors?.length) {
       debugError("GitHub", [...new Set(json.errors.map(e => e.message))].join(". "));
-      return { err: { data: runs, error: GITHUB_BANNER.fetchFailed } as GraphQLFetchResult };
+      const limited = json.errors.some(e => e.type === "RATE_LIMITED");
+      return {
+        err: { data: runs, error: limited ? GITHUB_BANNER.rateLimit : GITHUB_BANNER.fetchFailed } as GraphQLFetchResult,
+      };
     }
     return { repoData: json.data?.repository ?? {} };
   };
