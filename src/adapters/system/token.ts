@@ -5,7 +5,14 @@
  */
 import { homedir } from "node:os";
 import type { ToolCheck } from "../../core/requirements";
-import { PROGRAM_NOT_FOUND, splitCommand, type TokenPort, type TokenSettings, tokenCommandOf } from "../../core/token";
+import {
+  EMPTY_VARIABLE,
+  PROGRAM_NOT_FOUND,
+  splitCommand,
+  type TokenPort,
+  type TokenSettings,
+  tokenCommandOf,
+} from "../../core/token";
 import { batchCommand, isBatch } from "./launch";
 import { collect, killTree, OUTPUT_GRACE_MS, runVersionCommand } from "./version-command";
 
@@ -182,6 +189,10 @@ export function tokenStore(
       return read;
     },
     failure: settings => {
+      if (settings.tokenFrom !== "command") {
+        const value = env()[settings.tokenEnvVar];
+        return value !== undefined && !value.trim() ? EMPTY_VARIABLE : null;
+      }
       const command = tokenCommandOf(settings);
       return command ? (answered.get(command) ?? null) : null;
     },
