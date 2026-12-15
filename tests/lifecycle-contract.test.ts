@@ -339,6 +339,25 @@ const openshift: ContractFixture = {
       ...mount,
       hasData: () => provider.getCommitData(SHA)?.namespaces.some(namespace => namespace.builds.length > 0) ?? false,
       refresh: () => provider.refresh(),
+      diagnose: () => {
+        const data = provider.getCommitData(SHA);
+        return {
+          available: provider.isAvailable(),
+          frozen: provider.isFrozen(),
+          live: provider.liveAge() || (provider.isLoading(SHA) ? "loading" : "idle"),
+          commit: data
+            ? data.namespaces.map(namespace => `${namespace.namespace}: ${namespace.builds.length} builds`)
+            : "none",
+          // How far the build list got: its request, then the warnings it reads after the answer. The live list and
+          // its watches run beside it.
+          calls: {
+            buildList: inventory.mock.calls.length,
+            warnings: warnings.mock.calls.length,
+            liveList: live.mock.calls.length,
+            watches: watch.mock.calls.length,
+          },
+        };
+      },
     };
   },
 };
