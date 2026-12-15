@@ -4,6 +4,56 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.26.2] - 2026-12-15
+
+### Fixed
+
+- A prompt being edited, or any dialog's draft, stays when the terminal is
+  too small for a moment. Before, it came back empty, and what was typed
+  while the terminal was too small went into the field beneath.
+- A run whose jobs were loading when the settings or the repository changed
+  loads its jobs when it is opened again. Before, it showed no jobs and no
+  error until a Reload.
+- A pull request merged or reopened between the two list reads shows once.
+  Before, it showed as open and merged at once.
+- A scanned commit stays scanned when another codepulse holds the cache for a
+  moment. Before, it showed as not scanned until Snyk started over.
+- OpenShift waits longer between list reads when its watches end at once (a
+  proxy closing long requests). Before, it read the whole list every second.
+- A Sonar issue read shared by two tabs goes on when one of them closes.
+  Before, the other said its issues weren't read yet.
+- "Snyk CLI missing" stays until Snyk itself runs a scan. Before, a scan
+  answered from the cache cleared it.
+- An npm registry that doesn't answer (a VPN down) stops the override check
+  from asking for the rest of that scan. Before, it waited 20 s at each
+  package, minutes on a large repository.
+- GitHub's rate limit is named when GraphQL reports it or a secondary limit
+  refuses a request. Before, it said "fetch failed".
+- A token variable that is set but empty says so. Before, it said the
+  variable was missing, as if its name were wrong.
+- Jenkins' Reload commit runs a token command that gave no token again, as
+  the other providers do. Before, only a Reload did.
+- A repository whose folder name ends in a space is found. Before,
+  codepulse looked for the folder without the space.
+- r in Logs that fails keeps the log on screen and says why it wasn't read
+  again. Before, the error replaced the log.
+- ctrl or alt with a graph key does nothing in the graph. Before, ctrl+a
+  turned ancestry on and ctrl+p opened path mode.
+- A Jenkins stage waiting for an agent shows as queued. Before, it showed as
+  finished with an unknown result.
+- A commit's GitHub runs are listed newest started first. Before, a workflow
+  that started later (a deploy after CI) went below the older runs.
+- A node overview names the namespaces that run a commit below the window.
+  Before, it said nothing in the cluster runs it.
+- OpenShift says it is idle while it waits to read the list again. Before,
+  it said it was fetching for up to 10 s.
+- The screen saying the terminal is too small fits a terminal narrower than
+  its logo. Before, it was cut off on both sides.
+- A tooltip over live data (an age, a status coming in) opens after its
+  delay. Before, each change started the delay over.
+- Help names ctrl+z and ctrl+y, undo and redo in a prompt. Before, nothing
+  said so.
+
 ## [0.26.1] - 2026-12-14
 
 ### Fixed
