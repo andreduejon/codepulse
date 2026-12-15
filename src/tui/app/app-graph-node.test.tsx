@@ -203,3 +203,17 @@ test("a key closes the node's overview, and it stays closed when what it says ch
     await waitForFrame(a.setup, "ancestry mode");
   });
 });
+
+test("the graph's letter keys held with ctrl or alt do nothing: ctrl+a is no a", async () => {
+  await withSetup(await mountApp({ commits }), async a => {
+    await waitForFrame(a.setup, "Main work");
+    for (const modifiers of [{ ctrl: true }, { meta: true }]) {
+      await a.key("a", modifiers);
+      await settle();
+      expect(a.state.ancestryAnchor()).toBeNull();
+    }
+    // Without: ancestry, as ever.
+    await a.key("a");
+    await eventually(() => expect(a.state.ancestryAnchor()).toBe(hash("m")));
+  });
+});
