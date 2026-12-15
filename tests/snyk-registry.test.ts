@@ -119,6 +119,33 @@ describe("registry lookup", () => {
     expect(new RegistryCache(root).read("repo:versions:missing")).toBeUndefined();
   });
 
+  test("a registry that doesn't answer in time is given up for the rest of the check, not waited for at each package", async () => {
+    const root = await cacheRoot();
+    let views = 0;
+    // pnpm runs, its registry never answers: each view waits until its time limit stops it.
+    const run: SnykCommandRunner = async (command, options) => {
+      if (command[1] === "--version") return { stdout: "10.12.1\n", exitCode: 0 };
+      if (command[1] === "config") return { stdout: "", exitCode: 1 };
+      views++;
+      return await new Promise((_, reject) =>
+        options?.signal?.addEventListener("abort", () => reject(new Error("timed out")), { once: true }),
+      );
+    };
+    const lookup = createRegistryLookup({
+      runCommand: run,
+      cwd: "/repo",
+      env: {},
+      scope: "repo",
+      which: () => "/usr/bin/pnpm",
+      cache: new RegistryCache(root),
+      timeoutMs: 50,
+    });
+    const names = Array.from({ length: 8 }, (_, index) => `package-${index}`);
+    expect(await Promise.all(names.map(name => lookup?.versions(name)))).toEqual(names.map(() => null));
+    // The first four ran at once and timed out: the four waiting behind them didn't ask.
+    expect(views).toBe(4);
+  });
+
   test("keeps each repository's answers apart, since their registries can differ", async () => {
     const root = await cacheRoot();
     const make = (scope: string, versions: string[]) =>
