@@ -85,7 +85,10 @@ export function createRegistryLookup(options: {
   signal?: AbortSignal;
   which: (command: string) => string | null;
   cache: RegistryCache;
+  /** How long one command may take, in milliseconds (20 s). */
+  timeoutMs?: number;
 }): RegistryLookup | null {
+  const timeoutMs = options.timeoutMs ?? COMMAND_TIMEOUT_MS;
   const candidates = ["pnpm", "npm"].filter(name => options.which(name));
   if (candidates.length === 0) {
     addDebugEvent({
@@ -104,7 +107,7 @@ export function createRegistryLookup(options: {
     (chosen ??= (async () => {
       for (const name of candidates) {
         try {
-          const signals = [AbortSignal.timeout(COMMAND_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
+          const signals = [AbortSignal.timeout(timeoutMs), ...(options.signal ? [options.signal] : [])];
           const result = await options.runCommand([name, "--version"], {
             cwd: options.cwd,
             env: options.env,
@@ -120,13 +123,20 @@ export function createRegistryLookup(options: {
     })());
   let running = 0;
   const waiting: (() => void)[] = [];
+  /**
+   * A registry that didn't answer in time (unreachable, a VPN down): the rest of this check asks it nothing, so a
+   * repository with many packages doesn't wait 20 s for each. The next check asks again.
+   */
+  let unanswered = false;
   const view = async (args: string[]): Promise<unknown> => {
     if (running >= MAX_PARALLEL_COMMANDS) await new Promise<void>(resolve => waiting.push(resolve));
     running++;
+    const timeout = AbortSignal.timeout(timeoutMs);
     try {
+      if (unanswered) return undefined;
       const name = await tool();
       if (!name) return undefined;
-      const signals = [AbortSignal.timeout(COMMAND_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
+      const signals = [timeout, ...(options.signal ? [options.signal] : [])];
       const result = await options.runCommand([name, "view", ...args, "--json"], {
         cwd: options.cwd,
         env: options.env,
@@ -135,6 +145,14 @@ export function createRegistryLookup(options: {
       return result.exitCode === 0 && result.stdout.trim() ? JSON.parse(result.stdout) : undefined;
     } catch {
       if (options.signal?.aborted) throw options.signal.reason;
+      if (timeout.aborted && !unanswered) {
+        unanswered = true;
+        addDebugEvent({
+          source: "Snyk",
+          message: "Override check stopped asking the registry: it didn't answer in time.",
+          status: "info",
+        });
+      }
       return undefined;
     } finally {
       running--;
@@ -150,7 +168,7 @@ export function createRegistryLookup(options: {
         const name = await tool();
         if (!name) return "";
         try {
-          const signals = [AbortSignal.timeout(COMMAND_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])];
+          const signals = [AbortSignal.timeout(timeoutMs), ...(options.signal ? [options.signal] : [])];
           const result = await options.runCommand([name, "config", "get", key], {
             cwd: options.cwd,
             env: options.env,

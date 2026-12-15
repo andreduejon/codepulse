@@ -222,7 +222,8 @@ export const TOKEN_SETUP = {
   rows: ["Token from", "Token variable", "Command"],
   explanations: {
     "Token from": "Where the token comes from: an environment variable, or a command that prints it.",
-    "Token variable": "The environment variable holding the token. ✓ means it is set, not that the token works.",
+    "Token variable":
+      "The environment variable holding the token. ✓ means it is set and not empty, not that the token works.",
     Command: commandExplanation(),
   },
   suggest: {

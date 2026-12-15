@@ -115,8 +115,8 @@ export function ActionsDetailTab(props: Readonly<ActionsDetailTabProps>) {
       setDetailCursorIndex={props.setDetailCursorIndex}
       setDetailCursorShortcut={props.setDetailCursorShortcut}
       fetchJobsForRun={async (run, signal) => {
-        const { jobs, error } = await props.fetchJobsForRun(run.raw, signal);
-        return { jobs: jobs.map(job => mapJob(job, run.url)), error };
+        const { jobs, error, stale } = await props.fetchJobsForRun(run.raw, signal);
+        return { jobs: jobs.map(job => mapJob(job, run.url)), error, ...(stale ? { stale } : {}) };
       }}
       debugSource="GitHub"
       dataKey={props.sha}

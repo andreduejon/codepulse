@@ -188,6 +188,14 @@ test("OpenShift: the badges of its Resources column, then its Events column's", 
     counts: { warnings: 2, normal: 5 },
   });
   expect(read(openShiftOverview(running, theme))).toBe("[●1] [✓1] · [2] [5]");
+  // Only the namespaces that run it (a commit below the window the resources were listed for): it is in the cluster.
+  const deployed = badge({
+    namespaces: [
+      { namespace: "shop-dev", state: "live" },
+      { namespace: "shop-test", state: "rolling" },
+    ],
+  });
+  expect(read(openShiftOverview(deployed, theme))).toBe("runs in shop-dev, shop-test");
 });
 
 test("the tooltip knows what the footer knows: unavailable, or fetching in the background, before the tab shows it", () => {

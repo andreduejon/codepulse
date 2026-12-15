@@ -152,6 +152,8 @@ export interface JenkinsJobFetchResult {
   error: string | null;
   /** What kind of failure `error` is (core/provider-failure.ts). */
   failure?: ProviderFailure;
+  /** Answered after the settings or the repository changed: no one's answer, not a run with no jobs. */
+  stale?: true;
 }
 
 /** One listing of the configured jobs' builds for some commits. */

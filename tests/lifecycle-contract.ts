@@ -90,6 +90,8 @@ export interface ContractMount {
   /** Opens another repository, as the app does: its path and graph in one update. */
   openRepo(repo: string): void;
   dispose(): void;
+  /** What the provider was doing, beyond the state and the requests: said when a wait gives up. */
+  diagnose?(): Record<string, unknown>;
 }
 
 export interface ContractFixture {
@@ -114,9 +116,39 @@ export interface ContractFixture {
   }): ContractMount;
 }
 
-/** Waits until `done` holds (failing after 5 s instead of going on), then lets what follows from it run. */
+/** The test's providers, with their backends and views: a wait that gives up says what each was doing. */
+let mounted: { backend: ContractBackend; app: ContractMount; view: ProviderView }[] = [];
+
+/** Each provider's view, status, data and requests, and what its fixture adds. */
+const describeMounted = () =>
+  mounted
+    .map(({ backend, app, view }, at) =>
+      JSON.stringify({
+        mount: at + 1,
+        view: app.state.activeProviderView(),
+        status: app.state.providerStatusFor(view),
+        hasData: app.hasData(),
+        requests: backend.requests.map(request => ({
+          repo: request.repo,
+          settled: request.settled,
+          aborted: request.signal?.aborted ?? false,
+        })),
+        ...app.diagnose?.(),
+      }),
+    )
+    .join("\n");
+
+/**
+ * Waits until `done` holds (failing after 5 s instead of going on), then lets what follows from it run. Failing, it
+ * says what each provider was doing: a failure on a slow runner shows only once, and "it did not" doesn't say where.
+ */
 async function until(done: () => boolean) {
-  await waitFor(done);
+  try {
+    await waitFor(done);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`${message}\n${describeMounted()}`);
+  }
   await settle();
 }
 
@@ -136,6 +168,7 @@ let repoCount = 0;
 export function lifecycleContract(fixture: ContractFixture): void {
   const cleanups: (() => void | Promise<void>)[] = [];
   afterEach(async () => {
+    mounted = [];
     for (const finish of cleanups.splice(0).reverse()) await finish();
   });
 
@@ -148,8 +181,8 @@ export function lifecycleContract(fixture: ContractFixture): void {
     backend: ContractBackend,
     repo: string,
     options: { view?: ProviderView; suspended?: boolean; enabled?: boolean } = {},
-  ) =>
-    fixture.mount({
+  ) => {
+    const app = fixture.mount({
       backend,
       repo,
       view: options.view ?? fixture.view,
@@ -157,6 +190,9 @@ export function lifecycleContract(fixture: ContractFixture): void {
       enabled: options.enabled,
       onCleanup: finish => cleanups.push(finish),
     });
+    mounted.push({ backend, app, view: fixture.view });
+    return app;
+  };
   /** Moves the monotonic clock to `ms` after the test's first move; restored after the test. */
   let clock: { spy: ReturnType<typeof spyOn>; start: number } | null = null;
   const later = (ms: number) => {

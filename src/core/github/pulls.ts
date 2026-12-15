@@ -118,6 +118,20 @@ export function createPullRequests(ports: PullRequestPorts) {
         const read = new Set((openRead ? pullRequests : closedPullRequests).map(pr => pr.number));
         if (openRead) closedPullRequests = closedPullRequests.filter(pr => !read.has(pr.number));
         else pullRequests = pullRequests.filter(pr => !read.has(pr.number));
+      } else if (openRead) {
+        // Both read, each at its own moment: one merged (or reopened) between the two is in both. Its newer copy
+        // stays, the ended one on a tie (to the second).
+        const ended = new Map(closedPullRequests.map(pr => [pr.number, pr]));
+        const openNewer = new Set<number>();
+        const endedNewer = new Set<number>();
+        for (const pr of pullRequests) {
+          const other = ended.get(pr.number);
+          if (!other) continue;
+          if (Date.parse(pr.updatedAt) > Date.parse(other.updatedAt)) openNewer.add(pr.number);
+          else endedNewer.add(pr.number);
+        }
+        pullRequests = pullRequests.filter(pr => !endedNewer.has(pr.number));
+        closedPullRequests = closedPullRequests.filter(pr => !openNewer.has(pr.number));
       }
       // Only both lists read whole make a starting point: else the next refresh reads them whole again.
       pullsWholeAt = openRead && closedRead ? startedAt : null;

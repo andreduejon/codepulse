@@ -70,7 +70,9 @@ export function ActionsDateColumn(props: Readonly<ActionsColumnProps>) {
     return running() ? "running" : queued() ? "queued" : formatRelativeDate(b.latestRunAt);
   };
   const fg = () =>
-    running() && !props.dimmed ? statusColor(t(), "running") : providerTextColor(t(), props.active, props.dimmed);
+    running() && !props.dimmed
+      ? statusColor(t(), "running")
+      : providerTextColor(t(), props.active, props.dimmed, !props.badge?.latestRunAt);
   return (
     <box flexShrink={0} width={props.width} overflow="hidden">
       <text

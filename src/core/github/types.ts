@@ -104,6 +104,8 @@ export interface GitHubJobFetchResult {
   error: string | null;
   /** What kind of failure `error` is (core/provider-failure.ts). */
   failure?: ProviderFailure;
+  /** Answered after the settings or the repository changed: no one's answer, not a run with no jobs. */
+  stale?: true;
 }
 
 export interface GitHubResult<T> {

@@ -2,6 +2,7 @@ import { For } from "solid-js";
 import packageJson from "../../../package.json";
 import { useQuit } from "../hooks/use-quit";
 import { useT } from "../hooks/use-t";
+import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { KeyHint } from "./key-hint";
 import { LOGO_WIDTH } from "./logo-art";
@@ -31,6 +32,9 @@ export default function ErrorScreen(props: Readonly<ErrorScreenProps>) {
   });
 
   const errorLines = () => props.error.split("\n");
+  // The logo's width, or the terminal's when it is narrower (the screen saying it is too small): never cut off.
+  const dimensions = useTerminalDimensions();
+  const width = () => Math.min(LOGO_WIDTH, dimensions().width);
 
   return (
     <box width="100%" height="100%" flexDirection="column" backgroundColor={t().backgroundPanel}>
@@ -38,9 +42,9 @@ export default function ErrorScreen(props: Readonly<ErrorScreenProps>) {
       <box flexGrow={1} flexDirection="column" justifyContent="center" alignItems="center">
         <ScreenLogo />
 
-        {/* Error section — width matches logo */}
+        {/* Error section: as wide as the logo */}
         <box
-          width={LOGO_WIDTH}
+          width={width()}
           flexDirection="column"
           backgroundColor={t().background}
           paddingX={1}
@@ -82,7 +86,7 @@ export default function ErrorScreen(props: Readonly<ErrorScreenProps>) {
         <box height={1} />
 
         {/* Footer hint */}
-        <box flexDirection="row" width={LOGO_WIDTH} height={1}>
+        <box flexDirection="row" width={width()} height={1}>
           <box flexGrow={1} />
           <KeyHint key="q" desc=" quit" onClick={quit} />
         </box>

@@ -107,8 +107,8 @@ export function JenkinsDetailTab(props: Readonly<JenkinsDetailTabProps>) {
       setDetailCursorIndex={props.setDetailCursorIndex}
       setDetailCursorShortcut={props.setDetailCursorShortcut}
       fetchJobsForRun={async (run, signal) => {
-        const { jobs, error } = await props.fetchJobsForRun(run.raw, signal);
-        return { jobs: jobs.flatMap(pipeline => buildRows(pipeline, run.raw.url)), error };
+        const { jobs, error, stale } = await props.fetchJobsForRun(run.raw, signal);
+        return { jobs: jobs.flatMap(pipeline => buildRows(pipeline, run.raw.url)), error, ...(stale ? { stale } : {}) };
       }}
       debugSource="Jenkins"
       dataKey={props.sha}

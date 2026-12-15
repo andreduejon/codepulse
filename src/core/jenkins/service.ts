@@ -143,6 +143,9 @@ export interface JenkinsServicePorts {
 /** A job's URL as Jenkins lists it and as it is configured, compared without the trailing slash. */
 
 /** Whether every job knows its test report: one, or none (`null`). */
+/** A run's jobs answered after the settings or the repository changed: no one's (core/ci/run-jobs.ts). */
+const staleJobs = (): JenkinsJobFetchResult => ({ jobs: [], error: null, stale: true });
+
 const reportsKnown = (jobs: readonly JenkinsJob[]) => jobs.every(job => job.tests !== undefined);
 
 export function createJenkinsService(ports: JenkinsServicePorts) {
@@ -446,18 +449,18 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     // without its report (not read, or cached before reports were), is fetched again.
     const cached = jobsCache.get(run.id);
     if (cached && jobsSettled(cached.jobs) && reportsKnown(cached.jobs)) return cached;
-    if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    if (!lifecycle().isCurrent(epoch, repoPath)) return staleJobs();
     // Frozen after an auth failure: no requests until Reload; say why instead of asking Jenkins again.
     if (auth.isFrozen()) return { jobs: [], error: auth.error() ?? JENKINS_BANNER.authFailed };
     const config = ports.config();
     const token = await ports.token.get(config);
-    if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    if (!lifecycle().isCurrent(epoch, repoPath)) return staleJobs();
     if (!token) return { jobs: [], error: missingToken() };
     const result = await lifecycle().runRequest(
       reqSignal => ports.api.fetchJenkinsRunJobs(run, config.username, token, reqSignal),
       signal,
     );
-    if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return staleJobs();
     // An expired token here freezes automatic requests as the builds' own failure does, and says so.
     if (result.failure === "auth") {
       auth.record(result.failure, result.error);
@@ -545,7 +548,9 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     // Turned off or not set up (a cached event on the dashboard can still offer Load commit): the cache only.
     if (!force || !isAvailable()) return;
     queriedSHAs.delete(sha);
+    // Asked for, as Reload is: a token command that gave no token runs again (signed in since).
     auth.reset();
+    ports.token.retry(ports.config());
     let firstError: string | null;
     let failure: ProviderFailure | undefined;
     try {

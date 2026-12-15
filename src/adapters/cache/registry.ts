@@ -25,6 +25,16 @@ export function isCacheBusy(error: unknown): boolean {
   );
 }
 
+/** The cache not opened while a busy one's pause lasts: a read waits it out, as it does SQLite's own lock. */
+export class CachePausedError extends Error {
+  constructor() {
+    super("Provider cache temporarily busy.");
+  }
+}
+
+/** Another codepulse holds the file, or its pause lasts: a read waits a moment and tries again. */
+export const isCacheBusyRead = (error: unknown): boolean => isCacheBusy(error) || error instanceof CachePausedError;
+
 /**
  * The open cache databases (one connection per folder) and what belongs to each: a folder that couldn't open, a busy
  * one's pause, the cache screen's suspension, the write epochs that drop writes started before an eviction, and the
@@ -100,8 +110,7 @@ export class ProviderCacheRegistry {
     const cached = this.databases.get(directory);
     if (cached) return cached;
     if (this.unavailableRoots.has(directory)) throw new Error("Provider cache unavailable for this session.");
-    if (monotonicNow() < (this.writesBlockedUntil.get(directory) ?? NEVER))
-      throw new Error("Provider cache temporarily busy.");
+    if (monotonicNow() < (this.writesBlockedUntil.get(directory) ?? NEVER)) throw new CachePausedError();
     let db: Database | undefined;
     try {
       mkdirSync(directory, { recursive: true, mode: 0o700 });

@@ -109,7 +109,11 @@ function OpenShiftChipsColumn(
 export function openShiftOverview(badge: GraphBadge | undefined, theme: Theme): OverviewPart[] {
   const resources = chipParts(resourceChips(theme, badge));
   const events = chipParts(eventChips(theme, badge));
-  if (resources.length === 0 && events.length === 0) return [{ text: "nothing in the cluster" }];
+  if (resources.length === 0 && events.length === 0) {
+    // Below the window its resources are counted for, a commit a namespace runs still is in the cluster.
+    const namespaces = badge?.namespaces?.map(marker => marker.namespace) ?? [];
+    return [{ text: namespaces.length > 0 ? `runs in ${namespaces.join(", ")}` : "nothing in the cluster" }];
+  }
   const between = resources.length > 0 && events.length > 0 ? [{ text: "·", color: theme.foregroundMuted }] : [];
   return [...resources, ...between, ...events];
 }

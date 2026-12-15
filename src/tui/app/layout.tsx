@@ -4,7 +4,8 @@
  * draws: the root (app-content.tsx) builds the controllers it shows and hands them over.
  */
 
-import { type Accessor, Show } from "solid-js";
+import { useRenderer } from "@opentui/solid";
+import { type Accessor, type JSX, onCleanup, Show } from "solid-js";
 import type { ConfigInfo } from "../../core/settings/config";
 import CacheScreen from "../components/cache-screen";
 import CommandBar from "../components/command-bar";
@@ -121,9 +122,11 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
   const display = () => props.settings.display();
 
   const tooSmall = () => (
-    <ErrorScreen
-      error={`Terminal too small (${dimensions().width}×${dimensions().height})\nResize to at least ${MIN_TERMINAL_WIDTH} columns and ${MIN_TERMINAL_HEIGHT} rows.`}
-    />
+    <TakesTheKeys>
+      <ErrorScreen
+        error={`Terminal too small (${dimensions().width}×${dimensions().height})\nResize to at least ${MIN_TERMINAL_WIDTH} columns and ${MIN_TERMINAL_HEIGHT} rows.`}
+      />
+    </TakesTheKeys>
   );
 
   return (
@@ -156,7 +159,9 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
         </box>
       }
     >
-      <Show when={props.cacheScreenVisible() || props.layoutMode() !== "too-small"} fallback={tooSmall()}>
+      {/* Everything stays while the terminal is too small, under the screen saying so: a dialog's draft, the
+          selector's path, the cache screen's cursor aren't lost to a moment's resize. */}
+      <box width="100%" height="100%">
         <Show
           when={!props.session.selectorVisible() && !props.cacheScreenVisible()}
           fallback={
@@ -171,19 +176,11 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                 />
               }
             >
-              {/* As the guided setup: it stays while the terminal is too small, under the screen saying so. */}
-              <box width="100%" height="100%">
-                <CacheScreen
-                  currentRepo={props.repoPath()}
-                  onEvict={props.session.evictCache}
-                  onClose={props.session.closeCacheScreen}
-                />
-                <Show when={props.layoutMode() === "too-small"}>
-                  <box position="absolute" left={0} top={0} width="100%" height="100%" zIndex={10}>
-                    {tooSmall()}
-                  </box>
-                </Show>
-              </box>
+              <CacheScreen
+                currentRepo={props.repoPath()}
+                onEvict={props.session.evictCache}
+                onClose={props.session.closeCacheScreen}
+              />
             </Show>
           }
         >
@@ -374,7 +371,26 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
             />
           </box>
         </Show>
-      </Show>
+        <Show when={props.layoutMode() === "too-small"}>
+          <box position="absolute" left={0} top={0} width="100%" height="100%" zIndex={10}>
+            {tooSmall()}
+          </box>
+        </Show>
+      </box>
     </Show>
   );
+}
+
+/**
+ * A screen over what stays beneath it (the terminal too small): the input focused there (a draft being edited) gets no
+ * keys while it shows, and has them again after.
+ */
+function TakesTheKeys(props: Readonly<{ children: JSX.Element }>) {
+  const renderer = useRenderer();
+  const beneath = renderer.currentFocusedRenderable;
+  beneath?.blur();
+  onCleanup(() => {
+    if (beneath && !beneath.isDestroyed && !renderer.currentFocusedRenderable) beneath.focus();
+  });
+  return props.children;
 }

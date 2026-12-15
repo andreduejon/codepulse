@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TokenSettings } from "../../core/token";
+import { EMPTY_VARIABLE, type TokenSettings } from "../../core/token";
 import { removeFolder } from "../../testing/remove-folder";
 import { waitFor } from "../../testing/wait";
 import { type CommandToken, locateTokenProgram, runTokenCommand, tokenStore, withoutSecrets } from "./token";
@@ -119,8 +119,14 @@ describe("the token store", () => {
     const variable: TokenSettings = { tokenEnvVar: "GITHUB_TOKEN" };
     expect(tokens.isSet(variable)).toBe(false);
     expect(await tokens.get(variable)).toBeNull();
+    expect(tokens.failure(variable)).toBeNull();
+    // Set to nothing, or only spaces: no token, and the banner says why.
+    env.GITHUB_TOKEN = "  ";
+    expect(tokens.isSet(variable)).toBe(false);
+    expect(tokens.failure(variable)).toBe(EMPTY_VARIABLE);
     env.GITHUB_TOKEN = " ghp_x ";
     expect(tokens.isSet(variable)).toBe(true);
+    expect(tokens.failure(variable)).toBeNull();
     expect(await tokens.get(variable)).toBe("ghp_x");
 
     const gh = command(" gh auth token ");

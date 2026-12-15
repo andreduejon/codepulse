@@ -74,6 +74,21 @@ test("with a delay it opens once the mouse has rested that long, and not when it
   }
 });
 
+test("what it shows changing while the mouse rests (an age, a status) doesn't start the delay over", async () => {
+  const { setup, setAnchor } = await render({ delay: DELAY });
+  try {
+    setAnchor({ x: 3, y: 1, width: 4 });
+    await pause(DELAY * 0.6);
+    // The same place, drawn again with new content: a new anchor object.
+    setAnchor({ x: 3, y: 1, width: 4 });
+    await pause(DELAY * 0.6);
+    // Started over, it would open only at 1.6 delays.
+    await waitForFrame(setup, "tip!", { timeoutMs: DELAY / 4 });
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("back on an anchor just after one closed (the next badge in a row), it opens at once", async () => {
   const { setup, setAnchor } = await render({ delay: DELAY });
   try {

@@ -5,6 +5,7 @@ import { createSignal, Show } from "solid-js";
 import * as browser from "../../../adapters/system/open-url";
 import { testRender } from "../../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
+import { eventually } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import JobLogDialog from "./job-log-dialog";
 
@@ -620,5 +621,23 @@ test("r keeps the lines and the place in them while the log loads again, then sh
     await d.flush();
     expect(sb.scrollTop).toBe(top);
     expect(d.frame()).toContain(shown);
+  });
+});
+
+test("r that fails keeps the log on screen, and says above it that it wasn't read again", async () => {
+  await withSetup(await renderLog("jenkins", true), async d => {
+    const shown =
+      d
+        .rows()
+        .find(row => /row-\d{3}/.test(row))
+        ?.match(/row-\d{3}/)?.[0] ?? "";
+    expect(shown).not.toBe("");
+    d.fetchLog.mockImplementationOnce(async () => {
+      throw new Error("Jenkins log fetch failed.");
+    });
+    await d.key("r");
+    await eventually(() => expect(d.frame()).toContain("Not read again. Jenkins log fetch failed."));
+    expect(d.frame()).toContain(shown);
+    expect(d.frame()).not.toContain("Failed to load log");
   });
 });
