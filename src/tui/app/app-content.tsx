@@ -4,7 +4,7 @@ import { clickNodeAncestry } from "../../core/highlights";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import type { SystemPort } from "../../core/system";
 import { HoverTipHost } from "../components/hover-tip";
-import { SelectionCopy } from "../components/selection-copy-notice";
+import { SelectionCopy } from "../components/selection-copy";
 import { COMPACT_THRESHOLD_WIDTH, isBasicLayout, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { PortsContext, resolvePorts } from "../context/ports";
 import { defaultProviderModules, ProviderModulesContext } from "../context/provider-modules";

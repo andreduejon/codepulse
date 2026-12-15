@@ -3,8 +3,7 @@ import { mountApp } from "../../testing/app-harness";
 import { testClipboard } from "../../testing/clipboard";
 import { makeCommit } from "../../testing/fixtures";
 import { withSetup } from "../../testing/ui-harness";
-import { eventually, settle, waitForFrame } from "../../testing/wait";
-import { selectionCopyNotice } from "../hooks/use-selection-copy";
+import { eventually, settle, waitFor, waitForFrame } from "../../testing/wait";
 
 const hash = (c: string) => c.repeat(40);
 const commits = [
@@ -23,17 +22,24 @@ const at = (a: App, text: string) => {
 let copy: ReturnType<typeof spyOn<typeof testClipboard, "copy">>;
 afterEach(() => copy?.mockRestore());
 
-test("text dragged over goes to the clipboard as the mouse is let go, a notice says so, and no highlight stays", async () => {
+test("text dragged over is copied as the mouse is let go, flashes in the copy's colour, then clears", async () => {
   copy = spyOn(testClipboard, "copy");
   await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
     await waitForFrame(a.setup, "Base commit here");
     const from = at(a, "Branch A work");
     const to = at(a, "Base commit here");
+    const { renderer } = a.setup;
+    const colours = spyOn(renderer, "setSelectionColors");
     await a.setup.mockMouse.drag(from.x, from.y, to.end + 1, to.y);
     await eventually(() => expect(copy).toHaveBeenCalledWith("Branch A work\nBase commit here"));
-    const frame = await waitForFrame(a.setup, "Copied 2 lines");
-    expect(frame).toContain("Branch A work");
-    expect(a.setup.renderer.hasSelection).toBe(false);
+    const theme = a.themeState.theme();
+    expect(colours.mock.calls[0]).toEqual([theme.primary, theme.background]);
+    // Nothing else says so: no notice over the screen.
+    expect(a.rows().join("\n")).not.toContain("Copied");
+    await waitFor(() => !renderer.hasSelection);
+    // The next drag is marked as any selection is.
+    expect(colours.mock.calls.at(-1)).toEqual([undefined, undefined]);
+    expect(renderer.selectionBg).toBeUndefined();
   });
 });
 
@@ -49,32 +55,19 @@ test("a click or a double click on text copies nothing and leaves no highlight",
     await settle(a.setup);
     expect(a.setup.renderer.hasSelection).toBe(false);
     expect(copy).not.toHaveBeenCalled();
-    expect(a.rows().join("\n")).not.toContain("Copied");
   });
 });
 
-test("a copy the clipboard refused says so", async () => {
+test("a copy the clipboard refused flashes in the error's colour", async () => {
   copy = spyOn(testClipboard, "copy").mockReturnValue(false);
   await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
     await waitForFrame(a.setup, "Base commit here");
     a.setup.renderer.copyToClipboardOSC52 = () => false;
+    const colours = spyOn(a.setup.renderer, "setSelectionColors");
     const word = at(a, "Base commit here");
     await a.setup.mockMouse.drag(word.x, word.y, word.end + 1, word.y);
-    await waitForFrame(a.setup, "Not copied");
-  });
-});
-
-test("a copy's notice counts lines, or characters on one line, and shows the first line with something on it", () => {
-  expect(selectionCopyNotice("abc", true)).toEqual({ copied: true, title: "Copied 3 characters", detail: "abc" });
-  expect(selectionCopyNotice("a", true).title).toBe("Copied 1 character");
-  expect(selectionCopyNotice("  \n  second\nthird", true)).toEqual({
-    copied: true,
-    title: "Copied 3 lines",
-    detail: "second",
-  });
-  expect(selectionCopyNotice("abc", false)).toEqual({
-    copied: false,
-    title: "Not copied",
-    detail: "The clipboard couldn't be reached.",
+    const theme = a.themeState.theme();
+    await eventually(() => expect(colours.mock.calls[0]).toEqual([theme.error, theme.background]));
+    await waitFor(() => !a.setup.renderer.hasSelection);
   });
 });

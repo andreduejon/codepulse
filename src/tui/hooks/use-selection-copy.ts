@@ -4,31 +4,13 @@
  */
 import type { Selection } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
-import { type Accessor, createSignal, onCleanup } from "solid-js";
+import { onCleanup } from "solid-js";
 import { useSystem } from "../context/ports";
 import { clipboardCopy } from "./use-clipboard";
+import { useT } from "./use-t";
 
-/** How long the notice of a copy shows. */
-export const SELECTION_COPY_NOTICE_MS = 2500;
-
-/** What a copy says, for a moment: how much went to the clipboard and how it starts, or that nothing did. */
-export interface SelectionCopyNotice {
-  copied: boolean;
-  /** `Copied 2 lines`, `Copied 12 characters`, `Not copied`. */
-  title: string;
-  /** The text's first line that has something on it, or why nothing was copied. */
-  detail: string;
-}
-
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-
-/** What a copy of this text says: by its lines, or its characters when it is one line. */
-export function selectionCopyNotice(text: string, copied: boolean): SelectionCopyNotice {
-  if (!copied) return { copied, title: "Not copied", detail: "The clipboard couldn't be reached." };
-  const lines = text.split("\n");
-  const size = lines.length > 1 ? plural(lines.length, "line") : plural([...text].length, "character");
-  return { copied, title: `Copied ${size}`, detail: lines.find(line => line.trim())?.trim() ?? "" };
-}
+/** How long a copied selection stays marked in the copy's colour before it clears. */
+export const SELECTION_COPY_FLASH_MS = 500;
 
 /**
  * A drag: the mouse moved between press and release (OpenTUI's selection is no longer at its start). A click, a double
@@ -42,45 +24,58 @@ type SelectionSource = Pick<ReturnType<typeof useRenderer>, "on" | "off" | "clea
 
 /**
  * Ends each selection as the mouse is let go: a click's (OpenTUI starts one on every press on text, and its empty cell
- * would stay marked), a double click's word, a triple click's line, all cleared. A drag's text goes to `onDrag`, which
- * clears it too; without one it stays (a screen of its own in a test). Returns what stops it.
+ * would stay marked), a double click's word, a triple click's line, all cleared, and a drag over nothing. A drag's text
+ * goes to `onDrag`, which clears it in its time; without one it stays (a screen of its own in a test). Returns what
+ * stops it.
  */
-export function endSelections(renderer: SelectionSource, onDrag?: (text: string) => void): () => void {
+export function endSelections(
+  renderer: SelectionSource,
+  onDrag?: (text: string, selection: Selection) => void,
+): () => void {
   const onSelection = (selection: Selection) => {
     if (onDrag === undefined && isDrag(selection)) return;
     const text = isDrag(selection) ? selection.getSelectedText() : "";
-    renderer.clearSelection();
-    if (text.trim()) onDrag?.(text);
+    if (text.trim() && onDrag) onDrag(text, selection);
+    else renderer.clearSelection();
   };
   renderer.on("selection", onSelection);
   return () => renderer.off("selection", onSelection);
 }
 
 /**
- * Copies each drag's text as the mouse is let go, and leaves no highlight: a click on text marks none either. The
- * notice of the last copy, until it has shown for `SELECTION_COPY_NOTICE_MS`.
+ * Copies each drag's text as the mouse is let go. The text stays marked a moment in the colour of `✓ copied` (the
+ * error's when the clipboard couldn't be reached), then clears: where it was dragged, in a dialog too, nothing else
+ * shows. A click on text marks none.
  */
-export function useSelectionCopy(): Accessor<SelectionCopyNotice | null> {
+export function useSelectionCopy(): void {
   const renderer = useRenderer();
+  const t = useT();
   const copy = clipboardCopy(renderer, useSystem());
-  const [notice, setNotice] = createSignal<SelectionCopyNotice | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let alive = true;
-  const show = (next: SelectionCopyNotice) => {
-    if (!alive) return;
-    setNotice(next);
+  /** Back to OpenTUI's own selection colours (inverted cells), for the next drag. */
+  const plain = () => renderer.setSelectionColors(undefined, undefined);
+  const flash = (selection: Selection, copied: boolean) => {
+    if (!alive || renderer.getSelection() !== selection) return;
+    renderer.setSelectionColors(copied ? t().primary : t().error, t().background);
+    renderer.requestRender();
     clearTimeout(timer);
-    timer = setTimeout(() => setNotice(null), SELECTION_COPY_NOTICE_MS);
+    timer = setTimeout(() => {
+      // A drag started meanwhile is the next one's: only this one clears.
+      if (renderer.getSelection() === selection) renderer.clearSelection();
+      plain();
+      renderer.requestRender();
+    }, SELECTION_COPY_FLASH_MS);
   };
-  const stop = endSelections(renderer, text => {
+  const stop = endSelections(renderer, (text, selection) => {
     const result = copy(text);
-    if (typeof result === "boolean") show(selectionCopyNotice(text, result));
-    else void result.then(ok => show(selectionCopyNotice(text, ok)));
+    if (typeof result === "boolean") flash(selection, result);
+    else void result.then(ok => flash(selection, ok));
   });
   onCleanup(() => {
     alive = false;
     clearTimeout(timer);
     stop();
+    plain();
   });
-  return notice;
 }
