@@ -121,6 +121,16 @@ test("a first fetch asks GitHub about the graph's commits, shows their runs and 
   expect(h.saved.get(SHA)?.runs.map(r => r.id)).toEqual([7]);
 });
 
+test("a commit's runs list the newest started first: a workflow that started later goes on top, and none moves as it runs", async () => {
+  const h = harness();
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  // A later workflow on the same commit (a deploy after CI), and CI updated after it.
+  const deploy = run({ id: 9, name: "Deploy", runNumber: 3, updatedAt: "2026-03-02T09:10:00Z", status: "in_progress" });
+  h.answer({ data: [run({ updatedAt: "2026-03-02T09:20:00Z" }), deploy], error: null });
+  await h.lifecycle.fetchRefresh(undefined, true, true);
+  expect(h.service.getCommitData(SHA)?.runs.map(r => r.id)).toEqual([9, 7]);
+});
+
 test("a batch that failed on a later page still shows the runs of the commits it read whole", async () => {
   const h = harness();
   h.answer({ data: [run()], error: GITHUB_BANNER.fetchFailed, incomplete: ["b".repeat(40)] });
