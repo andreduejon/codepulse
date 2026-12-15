@@ -190,12 +190,11 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
         width="100%"
         backgroundColor={isCursored() ? t().backgroundElementActive : hoverBg(key)}
       >
-        <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+        <text flexShrink={0} wrapMode="none" fg={t().border}>
           {lead}
           {connector}
         </text>
         <ScrollingLabel
-          selectable={!props.mouseEnabled}
           text={resource.kind === "ImageStreamTag" ? imageStreamParts(resource).tag : resource.name}
           tail={resourceTail(resource)}
           tailFg={t().foregroundMuted}
@@ -207,7 +206,6 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
         <Show when={warned()}>
           {set => (
             <text
-              selectable={!props.mouseEnabled}
               flexShrink={0}
               width={2}
               wrapMode="none"
@@ -222,7 +220,6 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
           )}
         </Show>
         <text
-          selectable={!props.mouseEnabled}
           flexShrink={0}
           width={2}
           wrapMode="none"
@@ -275,24 +272,18 @@ export function OpenShiftDetailTab(props: Readonly<OpenShiftDetailTabProps>) {
                     width="100%"
                     backgroundColor={isNamespaceCursored() ? t().backgroundElementActive : hoverBg(nsKey)}
                   >
-                    <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+                    <text flexShrink={0} wrapMode="none" fg={t().border}>
                       {namespaceIsLast() ? "└─ " : "├─ "}
                     </text>
-                    <text
-                      selectable={!props.mouseEnabled}
-                      flexShrink={0}
-                      wrapMode="none"
-                      fg={isNamespaceCursored() ? t().accent : t().foregroundMuted}
-                    >
+                    <text flexShrink={0} wrapMode="none" fg={isNamespaceCursored() ? t().accent : t().foregroundMuted}>
                       {namespaceIsExpanded() ? "▾ " : "▸ "}
                     </text>
                     <ScrollingLabel
-                      selectable={!props.mouseEnabled}
                       text={ns.namespace}
                       active={isNamespaceCursored()}
                       fg={isNamespaceCursored() ? t().accent : t().foreground}
                     />
-                    <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+                    <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
                       {String(namespaceResources(ns).length).padStart(3)}
                     </text>
                   </box>

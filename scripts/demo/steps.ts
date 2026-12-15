@@ -27,6 +27,8 @@ export type Step =
   | { kind: "click"; target: Target }
   | { kind: "dblclick"; target: Target }
   | { kind: "hover"; target: Target }
+  /** Presses at `from`'s first column and lets go past `to`'s last: a text alone drags over it, start to end. */
+  | { kind: "drag"; from: Target; to: Target }
   | { kind: "scroll"; direction: "up" | "down" | "left" | "right"; repeat: number; target: Target | null }
   | { kind: "sleep"; ms: number }
   /** The clock moves on at once (`later:8d`), without waiting: what a scan's or a run's age says after days. */
@@ -183,6 +185,19 @@ function parseStep({ text: source, quotedTo }: StepSource): Step {
     case "dblclick":
     case "hover":
       return { kind: command, target: parseTarget(value, source, quotedIn()) };
+    case "drag": {
+      // Two cells (`drag:2,5>40,7`), or a text, from its start to its end.
+      const cells = /^(\d+,\d+)>(\d+,\d+)$/.exec(value);
+      if (cells && quotedIn() === 0) {
+        return {
+          kind: "drag",
+          from: parseTarget(cells[1] ?? "", source, 0),
+          to: parseTarget(cells[2] ?? "", source, 0),
+        };
+      }
+      const target = parseTarget(value, source, quotedIn());
+      return { kind: "drag", from: target, to: target };
+    }
     case "scroll": {
       const match = /^(up|down|left|right)(?:\*(\d+))?(?:@(.+))?$/.exec(value);
       if (!match) throw new PlayError(`${source}: scroll up, down, left or right, like scroll:down*5@Console.`);

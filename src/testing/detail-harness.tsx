@@ -166,7 +166,8 @@ export async function assertHoverAndRightClick(
   const count = d.navRef.itemCount;
   const top = d.scrollbox.scrollTop;
   const tLabel = opts.textLabel ?? label;
-  expect((opts.exact ? d.exactText(tLabel) : d.text(tLabel)).selectable).toBe(false);
+  // A row a click activates can still be dragged over: its text is copied as the mouse is let go.
+  expect((opts.exact ? d.exactText(tLabel) : d.text(tLabel)).selectable).toBe(true);
   await d.move({ x, y });
   expect(d.cellAt(x, y)?.bg).toEqual(rgba(d.theme.backgroundElement));
   expect(d.state.detailCursorIndex()).toBe(cursor);

@@ -78,23 +78,22 @@ export function TabControlRow(props: {
       backgroundColor={props.rows.background(props.id, props.index)}
     >
       <ScrollingLabel
-        selectable={!props.mouseEnabled}
         text={props.label}
         active={false}
         fg={props.disabled ? t().foregroundMuted : props.rows.cursored(props.index) ? t().accent : t().foreground}
       />
       <Show when={props.status}>
-        <text selectable={!props.mouseEnabled} flexShrink={0} fg={t().foregroundMuted} wrapMode="none">
+        <text flexShrink={0} fg={t().foregroundMuted} wrapMode="none">
           {props.status}
         </text>
       </Show>
       <Show when={props.value !== undefined}>
-        <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foreground}>
+        <text flexShrink={0} wrapMode="none" fg={t().foreground}>
           {`[${props.value}]`}
         </text>
       </Show>
       <Show when={props.copied}>
-        <CopiedBadge selectable={!props.mouseEnabled} />
+        <CopiedBadge />
       </Show>
     </box>
   );

@@ -69,7 +69,6 @@ export function ProviderActionRow(
       backgroundColor={props.cursored ? t().backgroundElementActive : props.rows.hoverBg(props.rowKey)}
     >
       <text
-        selectable={!props.mouseEnabled}
         flexGrow={1}
         fg={props.disabled ? t().foregroundMuted : props.cursored ? t().accent : t().foreground}
         wrapMode="none"
@@ -77,7 +76,7 @@ export function ProviderActionRow(
         {props.label}
       </text>
       <Show when={props.status}>
-        <text selectable={!props.mouseEnabled} flexShrink={0} fg={t().foregroundMuted} wrapMode="none">
+        <text flexShrink={0} fg={t().foregroundMuted} wrapMode="none">
           {props.status}
         </text>
       </Show>

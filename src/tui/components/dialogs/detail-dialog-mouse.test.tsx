@@ -321,7 +321,8 @@ test("compact Info toggles headers and navigates exact family entries after flat
       .parent?.getChildren()
       .find(node => node instanceof TextRenderable && node.plainText !== "def1234");
     if (!badge) throw new Error("Missing parent badge");
-    expect(badge.selectable).toBe(false);
+    // Its name can be dragged over to copy it, and a click on it still jumps.
+    expect(badge.selectable).toBe(true);
     await d.click({ x: badge.x + 1, y: badge.y });
     expect(d.state.detailCursorIndex()).toBe(8);
     expect(d.onJumpToCommit).toHaveBeenLastCalledWith("def123456789", "parent");

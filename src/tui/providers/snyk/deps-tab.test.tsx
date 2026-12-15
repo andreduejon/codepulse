@@ -260,7 +260,7 @@ test("left-click focuses rows; hover, right-click and modal ownership do not act
     const p = d.point("parent@1.0.0");
     await d.move(p);
     expect(d.cellAt(p.x, p.y)?.bg).toEqual(rgba(d.theme.backgroundElement));
-    expect(d.text("parent@1.0.0").selectable).toBe(false);
+    expect(d.text("parent@1.0.0").selectable).toBe(true);
     await d.click("parent@1.0.0", MouseButtons.RIGHT);
     expect(d.navRef.itemCount).toBe(9);
     expect(d.onMouseFocus).not.toHaveBeenCalled();

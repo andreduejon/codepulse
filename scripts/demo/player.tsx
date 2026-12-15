@@ -80,8 +80,9 @@ export async function play(config: PlayConfig): Promise<number> {
   };
 
   /** The cell to point the mouse at: the middle of the nth place a text shows, or the cell itself. */
-  const locate = (target: Target): { x: number; y: number } => {
-    if (target.kind === "cell") return { x: target.x, y: target.y };
+  /** Where a target is: its middle, or for a drag its first column and its last (`start`, `end`). */
+  const span = (target: Target): { x: number; y: number; start: number; end: number } => {
+    if (target.kind === "cell") return { x: target.x, y: target.y, start: target.x, end: target.x };
     let seen = 0;
     const rows = lines();
     for (let y = 0; y < rows.length; y++) {
@@ -89,8 +90,11 @@ export async function play(config: PlayConfig): Promise<number> {
       for (;;) {
         const index = rows[y].indexOf(target.text, from);
         if (index < 0) break;
-        if (++seen === target.nth)
-          return { x: Bun.stringWidth(rows[y].slice(0, index)) + Math.floor(Bun.stringWidth(target.text) / 2), y };
+        if (++seen === target.nth) {
+          const start = Bun.stringWidth(rows[y].slice(0, index));
+          const width = Bun.stringWidth(target.text);
+          return { x: start + Math.floor(width / 2), y, start, end: start + width - 1 };
+        }
         from = index + 1;
       }
     }
@@ -98,6 +102,7 @@ export async function play(config: PlayConfig): Promise<number> {
       `"${target.text}"${target.nth > 1 ? ` #${target.nth}` : ""} is not on screen (seen ${seen} time${seen === 1 ? "" : "s"})`,
     );
   };
+  const locate = (target: Target): { x: number; y: number } => span(target);
 
   const run = async (step: Step) => {
     switch (step.kind) {
@@ -158,6 +163,13 @@ export async function play(config: PlayConfig): Promise<number> {
         await setup.mockMouse.moveTo(x, y);
         // A tooltip opens once the mouse has rested its delay (the demo keeps the default): the screen is still until then.
         return settle(SETTLE_MS, Math.max(quietMs, DEFAULT_TOOLTIP_DELAY_MS + 100));
+      }
+      case "drag": {
+        const from = span(step.from);
+        const to = span(step.to);
+        // Let go just past the last column: a selection ends before the cell the mouse is on.
+        await setup.mockMouse.drag(from.start, from.y, to.end + 1, to.y);
+        return settle();
       }
       case "scroll": {
         const { x, y } = step.target

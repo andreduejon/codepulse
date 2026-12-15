@@ -86,7 +86,7 @@ export function StashEntry(props: Readonly<StashEntryProps>) {
           props.onActivate(index);
         }}
       >
-        <FitText selectable={!props.mouseEnabled} fg={t().accent}>
+        <FitText fg={t().accent}>
           {width => (
             <strong>
               {cutTo(

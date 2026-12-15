@@ -87,6 +87,11 @@ does, through that commit: ancestry mode on, off again with a click on the same 
 moves there. In search or path mode a click only selects the commit, the mode kept. A double click opens the commit's
 details, as on its row. The working tree's row has no node to click.
 
+A commit that starts several branches is one block: the lines above it, where its branches join its lane, draw `├─`.
+**Menu → Repository → Preferences → Tall blocks** (off by default, saved per repository as `tallCommitBlocks`) draws
+the block on those lines too, a tall bar. The whole bar is the node: it lightens under the mouse, explains itself, and
+a click on any part of it does what a click on the node does.
+
 The graph shows at most 6 lanes in a terminal narrower than 135 columns, 9 up to 179 and 12 from 180; a graph with
 more scrolls sideways to the selected commit's lane. A row's badges leave its subject at least half of the
 Description column, folding the rest into `+N`: one for the branches and tags, one for the stashes' badge (`stash (2)`,
@@ -314,7 +319,12 @@ again.
 and **Tooltip delay** sets how long the mouse rests first: 250ms, 500ms (the default), 750ms or 1000ms, saved as
 `tooltipDelayMs`. Both apply at once.
 
-A copy (Enter on a copyable value) uses the platform's tool: `pbcopy` on macOS, `clip.exe` on Windows, `wl-copy` or
+Text dragged over with the mouse is copied as the mouse is let go, wherever it shows: a commit's subject, the details,
+a provider's rows, a log. A notice at the top right says how much was copied (`Copied 2 lines`) and how it starts,
+or `Not copied` when the clipboard couldn't be reached. A click or a double click copies nothing and leaves no
+highlight. The terminal's own selection still works with Shift held while dragging (Option in iTerm2).
+
+A copy (Enter on a copyable value, or a drag) uses the platform's tool: `pbcopy` on macOS, `clip.exe` on Windows, `wl-copy` or
 `xclip` on Linux. Over SSH it goes through the terminal instead (OSC 52), so it lands in the clipboard of the machine
 in front of you, not the remote one's; the same happens locally when the tool is missing. The terminal has to allow
 it: most do, iTerm2 asks under Settings → General → Selection, and tmux needs `set -g set-clipboard on`. The app

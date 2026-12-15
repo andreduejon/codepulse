@@ -4,6 +4,7 @@ import { clickNodeAncestry } from "../../core/highlights";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import type { SystemPort } from "../../core/system";
 import { HoverTipHost } from "../components/hover-tip";
+import { SelectionCopy } from "../components/selection-copy-notice";
 import { COMPACT_THRESHOLD_WIDTH, isBasicLayout, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { PortsContext, resolvePorts } from "../context/ports";
 import { defaultProviderModules, ProviderModulesContext } from "../context/provider-modules";
@@ -396,6 +397,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
                       run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
                       detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
                     />
+                    <SelectionCopy />
                   </HoverTipHost>
                 </TooltipSettingsContext.Provider>
               </TallCommitBlocksContext.Provider>
