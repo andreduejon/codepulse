@@ -625,6 +625,39 @@ test("one read of an analysis's issues at a time; a forced one started later win
   expect(h.api.issues.mock.calls.filter(c => c[3] === "develop")).toHaveLength(3);
 });
 
+test("a shared read of an analysis's issues goes on for the asker still waiting when the first one leaves", async () => {
+  const h = harness();
+  h.api.issues.mockImplementation(async () => {
+    throw new Error("Sonar request timed out.");
+  });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  const parent = firstAnalysis(h, PARENT);
+  const gate = deferred<SonarIssues>();
+  let stopped = false;
+  let asked = 0;
+  h.api.issues.mockImplementation((_server, _token, _project, _branch, signal?: AbortSignal) => {
+    asked++;
+    // As a request does: it stops when its signal aborts.
+    signal?.addEventListener("abort", () => {
+      stopped = true;
+      gate.reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+    });
+    return gate.promise;
+  });
+  const leaving = new AbortController();
+  const first = h.service.fetchIssues(parent, leaving.signal);
+  const second = h.service.fetchIssues(parent);
+  await waitFor(() => asked > 0);
+  // The tab that asked first closes: the other asker still waits for the answer.
+  leaving.abort();
+  expect(stopped).toBe(false);
+  gate.resolve(issuesNamed("shared"));
+  expect(await first).toEqual({ kind: "unknown" });
+  expect(await second).toMatchObject({ issues: { issues: [{ key: "shared" }] } });
+  // One read, shared.
+  expect(asked).toBe(1);
+});
+
 test("refused credentials when the branches are listed again after an issue read stop automatic requests", async () => {
   const h = harness();
   let lists = 0;
