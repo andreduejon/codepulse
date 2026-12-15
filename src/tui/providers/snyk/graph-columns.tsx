@@ -126,7 +126,10 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
     );
   };
   // A stale scan's age in the warning colour, as its partial `?`: the counts beside it may be fewer than today's.
-  const fg = () => (stale() && !props.dimmed ? t().warning : providerTextColor(t(), props.active, props.dimmed));
+  const fg = () =>
+    stale() && !props.dimmed
+      ? t().warning
+      : providerTextColor(t(), props.active, props.dimmed, label() === UNCOMMITTED_PLACEHOLDER);
 
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">

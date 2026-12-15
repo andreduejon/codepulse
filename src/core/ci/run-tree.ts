@@ -61,6 +61,8 @@ export interface ProviderTreeJob<TJobRaw> {
 export interface ProviderTreeJobFetchResult<TJobRaw> {
   jobs: ProviderTreeJob<TJobRaw>[];
   error: string | null;
+  /** Answered after the settings or the repository changed: as if cancelled, the run isn't loaded. */
+  stale?: true;
 }
 
 /** The jobs of an earlier attempt of a re-run. */

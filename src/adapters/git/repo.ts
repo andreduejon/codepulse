@@ -248,7 +248,8 @@ export async function getCurrentBranch(repoPath: string, signal?: AbortSignal): 
 export async function getRepoRoot(repoPath: string, signal?: AbortSignal): Promise<string | null> {
   const { stdout, exitCode } = await runGit(repoPath, ["rev-parse", "--show-toplevel"], signal);
   if (exitCode !== 0) return null;
-  const root = stdout.trim();
+  // Only Git's line end goes: a folder's name may end in a space.
+  const root = stdout.replace(/\r?\n$/, "");
   return root || null;
 }
 

@@ -98,18 +98,24 @@ export function Tooltip(
     clock.closedAt = monotonicNow();
     setOpen(false);
   };
+  /**
+   * Where it is wanted, or null: the mouse resting on a place starts the delay, one moving to another place starts it
+   * again. What it shows changing meanwhile (an age, a status), drawn with a new anchor in the same place, does not.
+   */
+  const wantedAt = createMemo(() => {
+    const anchor = props.anchor;
+    if (!settings.enabled() || anchor === null || props.height + (props.notes?.length ?? 0) <= 0) return null;
+    return `${anchor.x},${anchor.y},${anchor.width}`;
+  });
   createEffect(
-    on(
-      () => settings.enabled() && props.anchor !== null && props.height + (props.notes?.length ?? 0) > 0,
-      wanted => {
-        clearTimeout(timer);
-        if (!wanted) return hide();
-        // At once while another is open (it is handing over) or one closed just before (the next badge in a row).
-        const delay = untrack(settings.delay);
-        if (delay <= 0 || clock.open > 0 || monotonicNow() - clock.closedAt < REOPEN_MS) show();
-        else timer = setTimeout(show, delay);
-      },
-    ),
+    on(wantedAt, wanted => {
+      clearTimeout(timer);
+      if (!wanted) return hide();
+      // At once while another is open (it is handing over) or one closed just before (the next badge in a row).
+      const delay = untrack(settings.delay);
+      if (delay <= 0 || clock.open > 0 || monotonicNow() - clock.closedAt < REOPEN_MS) show();
+      else timer = setTimeout(show, delay);
+    }),
   );
   onCleanup(() => {
     clearTimeout(timer);

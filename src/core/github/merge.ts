@@ -57,10 +57,14 @@ export const isGitHubCacheEntry = shape<GitHubCacheEntry>({
   jobs: opt(recordOf(arr(isGitHubJob))),
 });
 
+/**
+ * A commit's runs, each the newest read of it, the newest started first: GitHub numbers runs in the order they start,
+ * so a workflow that started later goes on top, and a run (or its re-run) keeps its place while it updates.
+ */
 export const mergeGitHubRuns = (
   existing: readonly GitHubWorkflowRun[],
   incoming: readonly GitHubWorkflowRun[],
-): GitHubWorkflowRun[] => mergeById(existing, incoming);
+): GitHubWorkflowRun[] => mergeById(existing, incoming).sort((a, b) => b.id - a.id);
 
 export const mergeGitHubJobs = (
   existing: Record<string, GitHubJob[]> | undefined,

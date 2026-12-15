@@ -1618,13 +1618,14 @@ test("a build's archived files, each with its URL on the build, its path's parts
   }
 });
 
-test("a stage waiting for someone's input is queued, not finished with a result Jenkins didn't give", async () => {
+test("a stage waiting for someone's input, or for an agent, is queued, not finished with a result Jenkins didn't give", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async () =>
     Response.json({
       stages: [
         { id: "1", name: "Build", status: "SUCCESS" },
         { id: "2", name: "Deploy to production", status: "PAUSED_PENDING_INPUT" },
+        { id: "3", name: "Smoke tests", status: "QUEUED" },
       ],
     })) as unknown as typeof fetch;
   try {
@@ -1648,6 +1649,7 @@ test("a stage waiting for someone's input is queued, not finished with a result 
     expect(jobs[0]?.steps.map(step => [step.name, step.status, step.conclusion])).toEqual([
       ["Build", "completed", "success"],
       ["Deploy to production", "queued", null],
+      ["Smoke tests", "queued", null],
     ]);
   } finally {
     globalThis.fetch = originalFetch;

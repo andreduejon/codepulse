@@ -106,6 +106,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     ...section("Menu", [
       ["enter", "Activate / start edit"],
       ["ctrl+j", "New line in a prompt"],
+      ["ctrl+z / ctrl+y", "Undo / redo in a prompt"],
       ["esc", "Close"],
       ["↑/↓", "Move selection"],
       ["←/→  or  h/l", "Switch tabs"],

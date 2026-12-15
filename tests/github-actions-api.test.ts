@@ -647,6 +647,23 @@ describe("fetchCIDataForSHAs", () => {
     expect(getDebugEvents().some(event => event.message.includes("Not Found"))).toBe(true);
   });
 
+  it("says GitHub's rate limit when GraphQL reports it as an error, or a secondary limit refuses the request", async () => {
+    const limited = { errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded for user ID 1." }] };
+    mockFetch(mock(async () => new Response(JSON.stringify(limited), { status: 200 })));
+    expect((await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"])).error).toBe(GITHUB_BANNER.rateLimit);
+    // A secondary limit: requests are left, GitHub says when to try again.
+    mockFetch(
+      mock(
+        async () =>
+          new Response(JSON.stringify({ message: "You have exceeded a secondary rate limit." }), {
+            status: 403,
+            headers: { "retry-after": "60", "x-ratelimit-remaining": "4000" },
+          }),
+      ),
+    );
+    expect((await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"])).error).toBe(GITHUB_BANNER.rateLimit);
+  });
+
   it("keeps check suites found before the page limit and logs the truncation", async () => {
     let page = 0;
     mockFetch(

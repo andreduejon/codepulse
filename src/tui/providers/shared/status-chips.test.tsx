@@ -6,8 +6,9 @@ import type { SnykScanResult } from "../../../core/snyk/types";
 import { testRender } from "../../../testing/render";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
-import { ActionsCountsColumn } from "../shared/ci-columns";
+import { ActionsCountsColumn, ActionsDateColumn } from "../shared/ci-columns";
 import { SnykScanColumn } from "../snyk/graph-columns";
+import { SonarAnalysedColumn } from "../sonar/graph-columns";
 
 const theme = createThemeState();
 
@@ -125,5 +126,29 @@ test("a tight column keeps the chips that matter, padded, and a muted +N holding
     expect(clipped.captureCharFrame()).toContain(" +4 ");
   } finally {
     await clipped.dispose();
+  }
+});
+
+test("on the selected row a date column's placeholder stays muted, as the chips' does, and a date is highlighted", async () => {
+  const muted = RGBA.fromHex(theme.theme().foregroundMuted);
+  const empty = [
+    () => <ActionsDateColumn badge={undefined} active dimmed={false} width={11} />,
+    () => <SnykScanColumn scan={null} scanning={false} active dimmed={false} width={11} />,
+    () => <SonarAnalysedColumn data={null} active dimmed={false} width={11} />,
+    () => <ActionsCountsColumn badge={undefined} active dimmed={false} width={11} />,
+  ];
+  for (const column of empty) {
+    const setup = await render(column);
+    try {
+      expect(spanFor(setup, "·······")?.fg).toEqual(muted);
+    } finally {
+      await setup.dispose();
+    }
+  }
+  const dated = await render(() => <ActionsDateColumn badge={badge} active dimmed={false} width={11} />);
+  try {
+    expect(spanFor(dated, "Jan")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
+  } finally {
+    await dated.dispose();
   }
 });

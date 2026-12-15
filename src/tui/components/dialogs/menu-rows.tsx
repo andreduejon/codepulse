@@ -437,36 +437,41 @@ const renderLines = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editab
         {item.label}
       </text>
       {isEditing() ? (
-        <textarea
-          ref={el => {
-            area = el;
-            if (item.maxLength != null) capInserts(el, item.maxLength);
-            setAreaLines(Math.max(1, wrapWords(untrack(v.editDraft), LINES_WIDTH).length));
-            // Opens at the end of the text: what is added most often goes there. Not once closed (Esc at once).
-            queueMicrotask(() => {
-              if (el.isDestroyed) return;
-              setAreaLines(measure(el));
-              el.gotoBufferEnd();
-              showCursor();
-            });
-          }}
-          focused
-          flexShrink={0}
-          height={areaLines()}
-          width="100%"
-          wrapMode="word"
-          initialValue={untrack(v.editDraft)}
-          placeholder={item.placeholder ?? null}
-          onContentChange={changed}
-          onCursorChange={showCursor}
-          textColor={v.t().foreground}
-          focusedTextColor={v.t().foreground}
-          placeholderColor={v.t().foregroundMuted}
-          cursorColor={v.t().accent}
-          keyBindings={EDITOR_KEYS}
-          backgroundColor={v.t().backgroundElementActive}
-          focusedBackgroundColor={v.t().backgroundElementActive}
-        />
+        // Laid out (just opened, its lines measured): only now does it know where its cursor is. A slow machine's first
+        // look, before that, scrolled to the rows as they were. The editor is resized natively, without telling: its
+        // box tells.
+        <box flexShrink={0} width="100%" onSizeChange={showCursor}>
+          <textarea
+            ref={el => {
+              area = el;
+              if (item.maxLength != null) capInserts(el, item.maxLength);
+              setAreaLines(Math.max(1, wrapWords(untrack(v.editDraft), LINES_WIDTH).length));
+              // Opens at the end of the text: what is added most often goes there. Not once closed (Esc at once).
+              queueMicrotask(() => {
+                if (el.isDestroyed) return;
+                setAreaLines(measure(el));
+                el.gotoBufferEnd();
+                showCursor();
+              });
+            }}
+            focused
+            flexShrink={0}
+            height={areaLines()}
+            width="100%"
+            wrapMode="word"
+            initialValue={untrack(v.editDraft)}
+            placeholder={item.placeholder ?? null}
+            onContentChange={changed}
+            onCursorChange={showCursor}
+            textColor={v.t().foreground}
+            focusedTextColor={v.t().foreground}
+            placeholderColor={v.t().foregroundMuted}
+            cursorColor={v.t().accent}
+            keyBindings={EDITOR_KEYS}
+            backgroundColor={v.t().backgroundElementActive}
+            focusedBackgroundColor={v.t().backgroundElementActive}
+          />
+        </box>
       ) : (
         // Wrapped as the editor wraps it: Enter changes nothing of where the words are.
         <text flexShrink={0} width="100%" wrapMode="word" fg={v.t().foregroundMuted}>

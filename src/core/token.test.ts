@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { fixedTokens } from "../testing/tokens";
 import { ProviderAuthError } from "./provider-failure";
 import {
+  EMPTY_VARIABLE,
   missingTokenText,
   refusingToken,
   splitCommand,
@@ -44,6 +45,10 @@ describe("a token from a command", () => {
     expect(tokenSourceName(variable)).toBe("GITHUB_TOKEN");
     expect(tokenSourceName(command)).toBe("gh auth token");
     expect(missingTokenText("GitHub", variable)).toBe("GitHub unavailable. Missing GITHUB_TOKEN.");
+    // Set, but to nothing (a password manager's lookup that found none): not a name codepulse refused.
+    expect(missingTokenText("GitHub", variable, EMPTY_VARIABLE)).toBe(
+      "GitHub unavailable. GITHUB_TOKEN is set but empty.",
+    );
     // The program only: the whole command is in the Menu, and a long one would take the banner's lines.
     expect(missingTokenText("GitHub", command)).toBe("GitHub unavailable. No token from gh.");
     expect(missingTokenText("GitHub", command, "not logged in")).toBe(

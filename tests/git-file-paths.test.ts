@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { fetchRemoteRefs, getCommitDetail, runGit } from "../src/adapters/git/repo";
+import { fetchRemoteRefs, getCommitDetail, getRepoRoot, isGitRepo, runGit } from "../src/adapters/git/repo";
 import { getFileBlame, getFileContent, getFileDiff } from "../src/adapters/git/repo-diff";
 import { getRangeFiles, getStagedFiles, getStashFiles, getUntrackedFiles } from "../src/adapters/git/repo-status";
 import { removeFolder } from "../src/testing/remove-folder";
@@ -276,6 +276,24 @@ test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     } finally {
       await chmod(join(root, "secret.txt"), 0o644).catch(() => {});
       await removeFolder(root);
+    }
+  },
+);
+
+// Windows takes a trailing space off a folder's name itself.
+test.skipIf(process.platform === "win32")(
+  "a repository whose folder name ends in a space is found at its own folder, not one without the space",
+  async () => {
+    const parent = await mkdtemp(join(tmpdir(), "codepulse-git-root-"));
+    try {
+      const folder = join(parent, "project ");
+      await mkdir(folder);
+      expect((await runGit(folder, ["init", "-q"])).exitCode).toBe(0);
+      const root = await getRepoRoot(folder);
+      expect(root).toBe(await realpath(folder));
+      expect(await isGitRepo(root ?? "")).toBe(true);
+    } finally {
+      await removeFolder(parent);
     }
   },
 );

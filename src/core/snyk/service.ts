@@ -280,12 +280,18 @@ export function createSnykService(ports: SnykServicePorts) {
       const settings = ports.config();
       const ofWorkingTree = entry.sha === UNCOMMITTED_HASH;
       let basis: string | null = null;
+      // Snyk asks for its token only when it runs: a scan that never asked was the cache's answer.
+      let ran = false;
+      const token = () => {
+        ran = true;
+        return scanToken();
+      };
       if (ofWorkingTree) {
         // Read when it starts, not when it was queued: it snapshots the files as they are then.
         basis = await ports.workingTreeFingerprint(entry.repoPath, controller.signal);
         scanResult = await ports.scanWorkingTree({
           repoPath: entry.repoPath,
-          token: scanToken,
+          token,
           withheld: ports.withheld?.(),
           signal: controller.signal,
         });
@@ -295,7 +301,7 @@ export function createSnykService(ports: SnykServicePorts) {
         scanResult = await ports.scan({
           repoPath: entry.repoPath,
           sha: entry.sha,
-          token: scanToken,
+          token,
           withheld: ports.withheld?.(),
           signal: controller.signal,
           force: entry.force,
@@ -310,10 +316,7 @@ export function createSnykService(ports: SnykServicePorts) {
         entry.epoch === epoch &&
         entry.repoPath === app.repoPath()
       ) {
-        // The tool ran (not the cache answering): asked to scan again, the working tree (never cached), or a commit
-        // this window knew no scan of. A cached scan another window wrote says nothing of the tool here.
-        const key = scanResult.sha.toLowerCase();
-        const ran = entry.force || ofWorkingTree || !(results.has(key) || summaries.has(key));
+        // Only a scan Snyk ran says the tool is there: a cached one (this window's or another's) says nothing of it.
         // The working tree's scan replaces the last whatever it found: it is of other files.
         mergeResult(scanResult, entry.epoch, entry.force || ofWorkingTree);
         if (ofWorkingTree) workingTreeBasis = basis;

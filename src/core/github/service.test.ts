@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { deferred, makeGitHubJob, makeGitHubRun, makeServiceHarness } from "../../testing/fixtures";
 import { fixedTokens } from "../../testing/tokens";
-import { settle } from "../../testing/wait";
+import { settle, waitFor } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import type { ProviderFailure } from "../provider-failure";
@@ -121,6 +121,16 @@ test("a first fetch asks GitHub about the graph's commits, shows their runs and 
   expect(h.saved.get(SHA)?.runs.map(r => r.id)).toEqual([7]);
 });
 
+test("a commit's runs list the newest started first: a workflow that started later goes on top, and none moves as it runs", async () => {
+  const h = harness();
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  // A later workflow on the same commit (a deploy after CI), and CI updated after it.
+  const deploy = run({ id: 9, name: "Deploy", runNumber: 3, updatedAt: "2026-03-02T09:10:00Z", status: "in_progress" });
+  h.answer({ data: [run({ updatedAt: "2026-03-02T09:20:00Z" }), deploy], error: null });
+  await h.lifecycle.fetchRefresh(undefined, true, true);
+  expect(h.service.getCommitData(SHA)?.runs.map(r => r.id)).toEqual([9, 7]);
+});
+
 test("a batch that failed on a later page still shows the runs of the commits it read whole", async () => {
   const h = harness();
   h.answer({ data: [run()], error: GITHUB_BANNER.fetchFailed, incomplete: ["b".repeat(40)] });
@@ -169,6 +179,18 @@ test("an expired token on a run's jobs freezes automatic requests too, and says 
   await h.lifecycle.fetchRefresh(undefined, true, false);
   expect(h.api.fetchRunJobs).toHaveBeenCalledTimes(1);
   expect(h.api.fetchCIDataForSHAs).toHaveBeenCalledTimes(1);
+});
+
+test("a run's jobs answered after the settings changed say so: not a run with no jobs", async () => {
+  const h = harness();
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  const answer = deferred<GitHubJobFetchResult>();
+  h.api.fetchRunJobs.mockImplementationOnce(() => answer.promise);
+  const read = h.service.fetchJobsForRun(run({ id: 8, status: "in_progress", conclusion: null }));
+  await waitFor(() => h.api.fetchRunJobs.mock.calls.length > 0);
+  h.lifecycle.resetCaches();
+  answer.resolve({ jobs: [job], error: null });
+  expect(await read).toEqual({ jobs: [], error: null, stale: true });
 });
 
 test("a finished run's jobs are read from GitHub once, then kept", async () => {
@@ -237,6 +259,25 @@ test("one pull request list read and the other not: a pull request merged since 
   await settle();
   expect(h.service.pullRequestsAt(SHA)).toEqual([]);
   expect(h.service.heldPullRequests().map(pr => [pr.number, pr.state])).toEqual([[123, "merged"]]);
+});
+
+test("a pull request that changed between the two lists' reads shows once, as its newest copy says", async () => {
+  const h = harness();
+  // The open list read before it merged, the ended list after: both answered.
+  const merged = pull({ state: "merged", closedAt: "2026-03-02T10:00:00Z", updatedAt: "2026-03-02T10:00:00Z" });
+  h.api.fetchOpenPullRequests.mockResolvedValue({ data: [pull()], error: null });
+  h.api.fetchClosedPullRequests.mockResolvedValue({ data: [merged], error: null });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  await settle();
+  expect(h.service.pullRequestsAt(SHA)).toEqual([]);
+  expect(h.service.heldPullRequests().map(pr => [pr.number, pr.state])).toEqual([[123, "merged"]]);
+  // And the other way: reopened between the reads, the open list's copy is the newer.
+  const reopened = pull({ updatedAt: "2026-03-02T11:00:00Z" });
+  h.api.fetchOpenPullRequests.mockResolvedValue({ data: [reopened], error: null });
+  h.api.fetchClosedPullRequests.mockResolvedValue({ data: [merged], error: null });
+  await h.lifecycle.fetchRefresh(undefined, true, true);
+  await settle();
+  expect(h.service.heldPullRequests().map(pr => [pr.number, pr.state])).toEqual([[123, "open"]]);
 });
 
 test("an older pull request list that answers after a newer one changes nothing", async () => {

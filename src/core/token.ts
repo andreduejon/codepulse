@@ -28,6 +28,9 @@ export function tokenCommandOf(settings: TokenSettings): string | null {
   return command ? command : null;
 }
 
+/** Why a variable gives no token when it is set, but to nothing (a password manager's lookup that found none). */
+export const EMPTY_VARIABLE = "empty";
+
 /** What a missing token names: the variable, or the command it comes from. */
 export const tokenSourceName = (settings: TokenSettings): string =>
   settings.tokenFrom === "command" ? (settings.tokenCommand?.trim() ?? "") : settings.tokenEnvVar;
@@ -37,7 +40,10 @@ export const tokenSourceName = (settings: TokenSettings): string =>
  * is in the Menu) and why it gave none, then what to do: `No token from gh: not logged in. Sign in, then Reload.`
  */
 export function missingTokenText(provider: string, settings: TokenSettings, failure?: string | null): string {
-  if (settings.tokenFrom !== "command") return `${provider} unavailable. Missing ${settings.tokenEnvVar}.`;
+  if (settings.tokenFrom !== "command")
+    return failure === EMPTY_VARIABLE
+      ? `${provider} unavailable. ${settings.tokenEnvVar} is set but empty.`
+      : `${provider} unavailable. Missing ${settings.tokenEnvVar}.`;
   const command = settings.tokenCommand?.trim();
   if (!command) return `${provider} unavailable. No token command.`;
   const program = tokenProgramOf(command) ?? command;
@@ -91,7 +97,10 @@ export interface TokenPort {
    * command that gave none gives none again, without running, until `retry`.
    */
   get: (settings: TokenSettings) => Promise<string | null>;
-  /** Why the command gave no token the last time it ran (`not logged in`); null when it gave one or hasn't run. */
+  /**
+   * Why the command gave no token the last time it ran (`not logged in`), or `EMPTY_VARIABLE` for a variable set to
+   * nothing; null when it gave one, hasn't run, or the variable isn't set.
+   */
   failure: (settings: TokenSettings) => string | null;
   /** Whether the command has run, and gave a token or why not: a variable has nothing to run. */
   ran: (settings: TokenSettings) => boolean;

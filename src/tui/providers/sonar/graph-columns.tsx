@@ -222,7 +222,9 @@ export function SonarAnalysedColumn(
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
       <text
         fg={
-          running() && !props.dimmed ? statusColor(t(), "running") : providerTextColor(t(), props.active, props.dimmed)
+          running() && !props.dimmed
+            ? statusColor(t(), "running")
+            : providerTextColor(t(), props.active, props.dimmed, label() === UNCOMMITTED_PLACEHOLDER)
         }
         wrapMode="none"
         onMouseOver={(event: MouseEvent) => {

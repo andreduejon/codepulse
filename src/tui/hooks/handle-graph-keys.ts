@@ -61,6 +61,9 @@ export function handleGraphKey(e: KeyEvent, opts: GraphKeyOptions): boolean {
 
   const navigation = createGraphNavigation({ state, actions, loadMore: loadMoreData });
 
+  // Its keys are bare (Shift jumps): held with ctrl or alt, a letter is another key (ctrl+a is no `a`).
+  if (e.ctrl || e.meta || e.option) return false;
+
   switch (e.name) {
     case "down":
     case "j":

@@ -192,7 +192,10 @@ export function createSonarService(ports: SonarServicePorts) {
   const lifecycle = () => ports.lifecycle();
 
   /** Each analysis's issue read in flight (one at a time), and how many were started: a later one wins. */
-  const reading = new Map<string, { promise: Promise<IssuesRead>; force: boolean }>();
+  const reading = new Map<
+    string,
+    { promise: Promise<IssuesRead>; force: boolean; join: (asker: AbortSignal | undefined) => void }
+  >();
   const readCount = new Map<string, number>();
   const store = createSonarStore();
   const queriedSHAs = new Set<string>();
@@ -520,10 +523,31 @@ export function createSonarService(ports: SonarServicePorts) {
   ): Promise<IssuesRead> {
     const key = analysis.key;
     const running = reading.get(key);
-    if (running && (!force || running.force)) return running.promise;
+    if (running && (!force || running.force)) {
+      running.join(signal);
+      return running.promise;
+    }
     const number = (readCount.get(key) ?? 0) + 1;
     readCount.set(key, number);
-    const current = () => !signal?.aborted && lifecycle().isCurrent(epoch, repoPath);
+    // Its own signal: it stops once every asker has gone, not when the first one does (a second shares it).
+    const shared = new AbortController();
+    let askers = 0;
+    const leaves: (() => void)[] = [];
+    const join = (asker: AbortSignal | undefined) => {
+      // One that never leaves keeps it going.
+      if (!asker) askers = Number.POSITIVE_INFINITY;
+      else if (!asker.aborted) {
+        askers++;
+        const leave = () => {
+          if (--askers <= 0) shared.abort();
+        };
+        asker.addEventListener("abort", leave, { once: true });
+        leaves.push(() => asker.removeEventListener("abort", leave));
+      }
+    };
+    join(signal);
+    if (askers === 0) shared.abort();
+    const current = () => !shared.signal.aborted && lifecycle().isCurrent(epoch, repoPath);
     const outcome = (err: unknown): IssuesRead => {
       if (!current() || (err instanceof Error && err.name === "AbortError")) return { kind: "stale" };
       if (failureOf(err) === "auth")
@@ -536,9 +560,9 @@ export function createSonarService(ports: SonarServicePorts) {
       let issues: SonarIssues;
       let branches: SonarBranchInfo[];
       try {
-        issues = await ports.api.issues(server, token, analysis.project, analysis.sonarBranch as string, signal);
+        issues = await ports.api.issues(server, token, analysis.project, analysis.sonarBranch as string, shared.signal);
         if (!current()) return { kind: "stale" };
-        branches = await ports.api.branches(server, token, analysis.project, signal);
+        branches = await ports.api.branches(server, token, analysis.project, shared.signal);
       } catch (err) {
         return outcome(err);
       }
@@ -560,9 +584,10 @@ export function createSonarService(ports: SonarServicePorts) {
       return { kind: "issues", issues };
     })();
     self.promise = promise;
-    reading.set(key, { promise, force });
+    reading.set(key, { promise, force, join });
     void promise.finally(() => {
       if (reading.get(key)?.promise === promise) reading.delete(key);
+      for (const leave of leaves) leave();
     });
     return promise;
   }

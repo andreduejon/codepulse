@@ -48,6 +48,16 @@ describe("fetchProviderJobs", () => {
     expect(getDebugEvents()).toEqual([]);
   });
 
+  test("an answer that came too late (the settings changed meanwhile) is cancelled, not a run with no jobs", async () => {
+    const ctrl = new AbortController();
+    const outcome = await fetchProviderJobs(
+      async () => ({ jobs: [], error: null, stale: true }),
+      ctrl.signal,
+      "GitHub",
+    );
+    expect(outcome).toEqual({ kind: "cancelled" });
+  });
+
   test("allows a successful retry after rejection", async () => {
     const ctrl = new AbortController();
     let attempt = 0;
