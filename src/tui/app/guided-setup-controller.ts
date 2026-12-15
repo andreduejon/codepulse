@@ -85,6 +85,8 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
     setMaxCount: actions.setMaxCount,
     showAllBranches: state.showAllBranches,
     setShowAllBranches: actions.setShowAllBranches,
+    tallCommitBlocks: settings.tallCommitBlocks,
+    setTallCommitBlocks: settings.setTallCommitBlocks,
     autoRefreshInterval: state.autoRefreshInterval,
     setAutoRefreshInterval: actions.setAutoRefreshInterval,
     autoFetchInterval: state.autoFetchInterval,

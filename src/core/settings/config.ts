@@ -46,6 +46,8 @@ export interface CodepulseConfig {
   pageSize?: number;
   branch?: string;
   showAllBranches?: boolean;
+  /** A commit that starts several branches draws its block on each of their rows, a tall bar. Off by default. */
+  tallCommitBlocks?: boolean;
   /** Auto-refresh interval in seconds. 0 = off. */
   autoRefreshSeconds?: number;
   /** Auto-fetch interval in seconds. 0 = off. */
@@ -79,6 +81,7 @@ export function defaultConfig(
     theme: DEFAULT_THEME,
     pageSize: DEFAULT_MAX_COUNT,
     showAllBranches: true,
+    tallCommitBlocks: false,
     autoRefreshSeconds: DEFAULT_AUTO_REFRESH_INTERVAL / 1000,
     autoFetchSeconds: DEFAULT_AUTO_FETCH_INTERVAL / 1000,
     startView: "git",
@@ -131,6 +134,7 @@ const SCALAR_KEYS = [
   "pageSize",
   "branch",
   "showAllBranches",
+  "tallCommitBlocks",
   "autoRefreshSeconds",
   "autoFetchSeconds",
   "startView",
@@ -204,6 +208,7 @@ export function validateConfig(
   }
 
   check("autoFastForward", v => typeof v === "boolean", "must be a boolean");
+  check("tallCommitBlocks", v => typeof v === "boolean", "must be a boolean");
   check("tooltips", v => typeof v === "boolean", "must be a boolean");
   check("tooltipDelayMs", v => typeof v === "number" && Number.isFinite(v) && v >= 0, "must be a non-negative number");
 

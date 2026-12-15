@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Menu → Repository → Preferences → Tall blocks, off by default: a commit
+  that starts several branches draws its block on each line where one of them
+  joins it, a tall bar, as it did before 0.17.0. The whole bar is the commit's
+  node: it lightens under the mouse, shows the node's overview, and a click on
+  any part of it turns ancestry mode on.
+
 ## [0.26.2] - 2026-12-15
 
 ### Fixed

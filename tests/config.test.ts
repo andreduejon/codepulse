@@ -1262,6 +1262,20 @@ describe("tooltips", () => {
   });
 });
 
+describe("tall commit blocks", () => {
+  test("are off by default, round-trip per repository, and a wrong value is ignored with a warning", () => {
+    expect(defaultConfig(PROVIDERS).tallCommitBlocks).toBe(false);
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("tall-commit-blocks", repoPath, {});
+    expect(writeConfig({ tallCommitBlocks: true }, repoPath, configPath)).toBe(true);
+    expect(loadConfig(repoPath, configPath, PROVIDERS)).toEqual({ config: { tallCommitBlocks: true }, warnings: [] });
+    const invalid = makeRepoConfig("tall-commit-blocks-invalid", repoPath, { tallCommitBlocks: "yes" });
+    const { config, warnings } = loadConfig(repoPath, invalid, PROVIDERS);
+    expect(config.tallCommitBlocks).toBeUndefined();
+    expect(warnings).toEqual([expect.stringContaining('"tallCommitBlocks" must be a boolean')]);
+  });
+});
+
 describe("config warnings", () => {
   test("go to Debug, each once: the config is read again on every reload and repository switch", () => {
     clearDebugEvents();

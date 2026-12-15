@@ -53,6 +53,8 @@ interface MenuDialogProps {
   onStartViewChange?: (view: ProviderView) => void;
   autoFastForward?: boolean;
   onAutoFastForwardChange?: (enabled: boolean) => void;
+  tallCommitBlocks?: boolean;
+  onTallCommitBlocksChange?: (enabled: boolean) => void;
   tooltips?: boolean;
   onTooltipsChange?: (enabled: boolean) => void;
   tooltipDelay?: number;
@@ -118,6 +120,8 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     onStartViewChange: props.onStartViewChange,
     autoFastForward: () => props.autoFastForward,
     onAutoFastForwardChange: props.onAutoFastForwardChange,
+    tallCommitBlocks: () => props.tallCommitBlocks,
+    onTallCommitBlocksChange: props.onTallCommitBlocksChange,
     tooltips: () => props.tooltips,
     onTooltipsChange: props.onTooltipsChange,
     tooltipDelay: () => props.tooltipDelay,

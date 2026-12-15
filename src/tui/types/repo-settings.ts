@@ -22,6 +22,9 @@ export interface RepoSettings {
   /** Menu → Repository → Preferences → Auto fast-forward: `f` and Auto fetch fast-forward too. */
   autoFastForward: Accessor<boolean>;
   setAutoFastForward: Setter<boolean>;
+  /** Menu → Repository → Preferences → Tall blocks: a commit that starts several branches is a tall bar. */
+  tallCommitBlocks: Accessor<boolean>;
+  setTallCommitBlocks: Setter<boolean>;
   /** Menu → Repository → Preferences → Tooltips: a badge whose text is cut or that counts hidden ones shows the rest. */
   tooltips: Accessor<boolean>;
   setTooltips: Setter<boolean>;

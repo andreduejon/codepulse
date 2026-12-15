@@ -16,6 +16,7 @@ import { commitRowHasConnections } from "../../core/git/graph";
 import type { GraphRow } from "../../core/git/types";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH, HASH_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../constants";
 import { useAppState } from "../context/state";
+import { useTallCommitBlocks } from "../context/tall-commit-blocks";
 import { layoutBadges, rowBadges } from "../graph/badge-layout";
 import { type GraphColumnWidths, refsRoom } from "../graph/column-budget";
 import { dimGraphChars } from "../graph/dim";
@@ -43,14 +44,30 @@ import { anchorOf, hintNotes, tooltipRows } from "./tooltip";
 
 const NO_COLUMN_OPENS: ColumnOpens = [undefined, undefined];
 
-function ConnectorRow(props: Readonly<{ content: () => StyledText; width?: number }>) {
+/** The mouse on a line's part of a tall commit block: the node's own hover and click. */
+interface NodeMouse {
+  move: (event: MouseEvent) => void;
+  out: () => void;
+  down: (event: MouseEvent) => void;
+}
+
+function ConnectorRow(props: Readonly<{ content: () => StyledText; width?: number; node?: NodeMouse }>) {
   let textRef: TextRenderable | undefined;
   createEffect(() => {
     if (textRef) textRef.content = props.content();
   });
   return (
     <box flexDirection="row" width="100%">
-      <text ref={textRef} flexShrink={0} wrapMode="none" width={props.width} />
+      <text
+        ref={textRef}
+        flexShrink={0}
+        wrapMode="none"
+        width={props.width}
+        onMouseMove={event => props.node?.move(event)}
+        onMouseOver={event => props.node?.move(event)}
+        onMouseOut={() => props.node?.out()}
+        onMouseDown={event => props.node?.down(event)}
+      />
     </box>
   );
 }
@@ -112,6 +129,8 @@ export function GraphLine(
   const columnWidths = () => props.columnWidths();
   const commit = () => props.row.commit;
   const graphWidth = () => props.graphWidth();
+  /** Menu → Repository → Preferences → Tall blocks: the lines above the commit draw its block too. */
+  const tall = useTallCommitBlocks();
   const rowBadge = createMemo(() => badgeOf(state.graphBadges(), commit().hash));
   const renderOpts = () => ({
     themeColors: t().graphColors,
@@ -203,27 +222,32 @@ export function GraphLine(
     const foHBrightMap = props.brightFanOutHorizontals();
     const foVBright = props.brightFanOutVerticals();
     const nodeFrom = props.fanOutNodeFrom();
-    // The last row stands in for the commit's own row when the commit has no connections: only it draws the block.
+    // The last row stands in for the commit's own row when the commit has no connections: only it draws the block,
+    // unless every line does (Tall blocks).
     const lastIsCommitRow = canMergeFanOut();
+    const block = tall();
     return foRows.map((foConnectors, idx) => {
       const isCommitRow = lastIsCommitRow && idx === foRows.length - 1;
+      // A line with the block on it is the node's: bright and dim as the node is.
+      const isNodeLine = isCommitRow || block;
       const hBright = foHBrightMap?.get(idx);
       // The line the path comes in on from another lane: it turns down the node's column there.
-      const turns = !isCommitRow && idx === nodeFrom && [...(hBright ?? [])].some(col => col !== props.row.nodeColumn);
+      const turns = !isNodeLine && idx === nodeFrom && [...(hBright ?? [])].some(col => col !== props.row.nodeColumn);
       return dimChars(
-        renderFanOutRow(foConnectors, renderOpts(), props.row.nodeColumn, isCommitRow),
+        renderFanOutRow(foConnectors, renderOpts(), props.row.nodeColumn, isNodeLine),
         hBright,
         foVBright,
-        !isCommitRow && (nodeFrom === undefined || idx < nodeFrom),
+        !isNodeLine && (nodeFrom === undefined || idx < nodeFrom),
         turns ? props.row.nodeColumn : undefined,
       );
     });
   });
 
   // The rows above the commit and the commit row's graph, apart: the node lightening under the mouse redraws only the
-  // commit row, never the fan-out rows above it (their own memo, which doesn't read the node's hover).
+  // commit row, never the fan-out rows above it (their own memo, which doesn't read the node's hover). A tall block's
+  // lines are the node's: they lighten with it, and show its triangle while the graph scrolls it out of sight.
   const frameFanOut = (chars: GraphChar[], isCommitRow: boolean) =>
-    frameRow(withPreview(chars, isCommitRow ? "commit" : "above"), isCommitRow ? props.row.nodeColumn : null);
+    frameRow(withPreview(chars, isCommitRow ? "commit" : "above"), isCommitRow || tall() ? props.row.nodeColumn : null);
   const fanOutAboveContents = createMemo(() => fanOutAbove(fullFanOutChars(), canMergeFanOut(), frameFanOut));
   const commitRowGraphContent = createMemo(() =>
     fanOutCommitRow(fullFanOutChars(), canMergeFanOut(), graphContent, frameFanOut),
@@ -335,12 +359,13 @@ export function GraphLine(
     const now = nodeUnder(event);
     if (now === onNode) {
       // Still on the node after a key closed its overview: the mouse moving opens it again.
-      if (now && overviewTarget && !tipOpenOn(overviewTarget)) showOverview(event.target);
+      if (now && overviewTarget && !tipOpenOn(overviewTarget)) showOverview(graphTextRef ?? event.target);
       return;
     }
     onNode = now;
     setNodeHovered(now);
-    showOverview(now ? event.target : null);
+    // Under the commit's line, from any line of a tall block.
+    showOverview(now ? (graphTextRef ?? event.target) : null);
   };
   // What it says changes under the mouse (a provider's runs arrive, ancestry mode moves): it says it at once. Only
   // while it is open: one a key closed stays closed until the mouse moves.
@@ -377,6 +402,15 @@ export function GraphLine(
       { defer: true },
     ),
   );
+
+  /** A tall block's lines above the commit: the node's hover and click there too. */
+  const nodeMouse: NodeMouse = {
+    move: hoverNode,
+    out: leaveNode,
+    down: event => {
+      pointedNode = event.button === MouseButton.LEFT && nodeUnder(event);
+    },
+  };
 
   /** What a click on each provider column opens: read on hover and click only. */
   const columnOpens = (): ColumnOpens => providerColumns()?.opens?.(commit().hash, rowBadge()) ?? NO_COLUMN_OPENS;
@@ -417,7 +451,9 @@ export function GraphLine(
       onMouseOut={() => setHovered(false)}
     >
       <For each={fanOutAboveContents()}>
-        {foContent => <ConnectorRow content={() => foContent} width={graphWidth()} />}
+        {foContent => (
+          <ConnectorRow content={() => foContent} width={graphWidth()} node={tall() ? nodeMouse : undefined} />
+        )}
       </For>
 
       {/* Commit row */}

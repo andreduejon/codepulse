@@ -315,12 +315,12 @@
                    │     Start in                                       [Git]
                    │     Page size                                      [200]
                    │     Show all branches                              [off]
+                   │     Tall blocks                                    [off]
                    │     Auto refresh                                   [30s]
                    │     Auto fetch                                     [off]
                    │     Auto fast-forward                              [off]
                    │     Tooltips                                        [on]
                    │     Tooltip delay                                [500ms]
-                   │
                    │
                    │
                    │

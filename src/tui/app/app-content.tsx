@@ -8,6 +8,7 @@ import { COMPACT_THRESHOLD_WIDTH, isBasicLayout, MIN_TERMINAL_HEIGHT, MIN_TERMIN
 import { PortsContext, resolvePorts } from "../context/ports";
 import { defaultProviderModules, ProviderModulesContext } from "../context/provider-modules";
 import { AppStateContext, createAppState } from "../context/state";
+import { TallCommitBlocksContext } from "../context/tall-commit-blocks";
 import { ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
 import { graphLaneLimit } from "../graph/viewport";
@@ -373,29 +374,31 @@ export function AppContent(props: Readonly<AppContentProps>) {
         <GraphColumnsContext.Provider value={providers.graphColumns}>
           <ThemeContext.Provider value={{ ...themeState, theme: providerTheme }}>
             <AppStateContext.Provider value={{ state, actions }}>
-              <TooltipSettingsContext.Provider value={{ enabled: settings.tooltips, delay: settings.tooltipDelay }}>
-                <HoverTipHost layer={dialogs.dialog}>
-                  <AppLayout
-                    baseTheme={themeState.theme}
-                    layoutMode={layoutMode}
-                    repoPath={activeRepoPath}
-                    configInfo={props.configInfo}
-                    setup={guidedSetup}
-                    session={session}
-                    cacheScreenVisible={cacheScreenVisible}
-                    settings={settings}
-                    providers={providers}
-                    dialogs={dialogs}
-                    messages={messages}
-                    commandBar={commandBar}
-                    graph={graph}
-                    dashboard={dashboardController}
-                    keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
-                    run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
-                    detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
-                  />
-                </HoverTipHost>
-              </TooltipSettingsContext.Provider>
+              <TallCommitBlocksContext.Provider value={settings.tallCommitBlocks}>
+                <TooltipSettingsContext.Provider value={{ enabled: settings.tooltips, delay: settings.tooltipDelay }}>
+                  <HoverTipHost layer={dialogs.dialog}>
+                    <AppLayout
+                      baseTheme={themeState.theme}
+                      layoutMode={layoutMode}
+                      repoPath={activeRepoPath}
+                      configInfo={props.configInfo}
+                      setup={guidedSetup}
+                      session={session}
+                      cacheScreenVisible={cacheScreenVisible}
+                      settings={settings}
+                      providers={providers}
+                      dialogs={dialogs}
+                      messages={messages}
+                      commandBar={commandBar}
+                      graph={graph}
+                      dashboard={dashboardController}
+                      keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
+                      run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
+                      detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
+                    />
+                  </HoverTipHost>
+                </TooltipSettingsContext.Provider>
+              </TallCommitBlocksContext.Provider>
             </AppStateContext.Provider>
           </ThemeContext.Provider>
         </GraphColumnsContext.Provider>

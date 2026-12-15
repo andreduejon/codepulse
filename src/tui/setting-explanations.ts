@@ -11,6 +11,7 @@ export const SETTING_EXPLANATIONS = {
   startView: "The view this repository opens in: Git, or a view turned on.",
   pageSize: "Commits read at a time. More are read as you scroll.",
   showAllBranches: "Every branch in the graph, or only the current one.",
+  tallCommitBlocks: "A commit that starts several branches draws its block on each of their rows.",
   autoRefresh: "How often the graph reads this repository again. Nothing is fetched from the remote.",
   autoFetch: "How often new commits are fetched from the remote.",
   autoFastForward: "After each fetch, updates local branches that are behind and have no new local commits.",

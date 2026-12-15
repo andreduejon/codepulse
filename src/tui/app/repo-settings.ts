@@ -73,6 +73,7 @@ export function useRepoSettings(opts: {
   const [dashboard, setDashboard] = createSignal(dashboardSettings(startConfig.dashboard));
   const [startView, setStartView] = createSignal<ProviderView>(startConfig.startView ?? "git");
   const [autoFastForward, setAutoFastForward] = createSignal(startConfig.autoFastForward ?? false);
+  const [tallCommitBlocks, setTallCommitBlocks] = createSignal(startConfig.tallCommitBlocks ?? false);
   const [tooltips, setTooltips] = createSignal(startConfig.tooltips ?? true);
   const [tooltipDelay, setTooltipDelay] = createSignal(startConfig.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS);
   const [display, setDisplay] = createSignal(opts.port.display(initialPath));
@@ -94,6 +95,7 @@ export function useRepoSettings(opts: {
     setDashboard(dashboardSettings(config.dashboard));
     setStartView(config.startView ?? "git");
     setAutoFastForward(config.autoFastForward ?? false);
+    setTallCommitBlocks(config.tallCommitBlocks ?? false);
     setTooltips(config.tooltips ?? true);
     setTooltipDelay(config.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS);
     setDisplay(opts.port.display(path));
@@ -132,6 +134,8 @@ export function useRepoSettings(opts: {
     setStartView,
     autoFastForward,
     setAutoFastForward,
+    tallCommitBlocks,
+    setTallCommitBlocks,
     tooltips,
     setTooltips,
     tooltipDelay,

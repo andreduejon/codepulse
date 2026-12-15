@@ -93,6 +93,7 @@ describe("preferenceItem", () => {
       "Start in",
       "Page size",
       "Show all branches",
+      "Tall blocks",
       "Auto refresh",
       "Auto fetch",
       "Auto fast-forward",

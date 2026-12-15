@@ -24,6 +24,7 @@ export interface RepositoryPreferences {
   startView: string;
   pageSize: number;
   showAllBranches: boolean;
+  tallCommitBlocks: boolean;
   autoRefreshSeconds: number;
   autoFetchSeconds: number;
   autoFastForward: boolean;
@@ -113,6 +114,12 @@ export const REPOSITORY_PREFERENCES: readonly PreferenceDefinition[] = [
     needsReload: true,
   },
   {
+    key: "tallCommitBlocks",
+    kind: "toggle",
+    label: "Tall blocks",
+    explanation: SETTING_EXPLANATIONS.tallCommitBlocks,
+  },
+  {
     key: "autoRefreshSeconds",
     kind: "cycle",
     label: "Auto refresh",
@@ -186,6 +193,7 @@ export function preferencesIn(config: CodepulseConfig): RepositoryPreferences {
     startView: all.startView,
     pageSize: all.pageSize,
     showAllBranches: all.showAllBranches,
+    tallCommitBlocks: all.tallCommitBlocks,
     autoRefreshSeconds: all.autoRefreshSeconds,
     autoFetchSeconds: all.autoFetchSeconds,
     autoFastForward: all.autoFastForward,
@@ -222,6 +230,8 @@ export interface LivePreferenceSources {
   setMaxCount: (count: number) => void;
   showAllBranches: () => boolean;
   setShowAllBranches: (all: boolean) => void;
+  tallCommitBlocks: () => boolean;
+  setTallCommitBlocks: (enabled: boolean) => void;
   /** Milliseconds, as the app's state keeps them. */
   autoRefreshInterval: () => number;
   setAutoRefreshInterval: (ms: number) => void;
@@ -242,6 +252,7 @@ export function livePreferenceStore(app: LivePreferenceSources): PreferenceStore
     startView: { get: app.startView, set: app.setStartView },
     pageSize: { get: app.maxCount, set: app.setMaxCount },
     showAllBranches: { get: app.showAllBranches, set: app.setShowAllBranches },
+    tallCommitBlocks: { get: app.tallCommitBlocks, set: app.setTallCommitBlocks },
     autoRefreshSeconds: {
       get: () => app.autoRefreshInterval() / 1000,
       set: seconds => app.setAutoRefreshInterval(seconds * 1000),

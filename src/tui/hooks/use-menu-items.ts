@@ -63,6 +63,8 @@ export interface MenuItemsOptions {
   onStartViewChange?: (view: ProviderView) => void;
   autoFastForward?: Accessor<boolean | undefined>;
   onAutoFastForwardChange?: (enabled: boolean) => void;
+  tallCommitBlocks?: Accessor<boolean | undefined>;
+  onTallCommitBlocksChange?: (enabled: boolean) => void;
   tooltips?: Accessor<boolean | undefined>;
   onTooltipsChange?: (enabled: boolean) => void;
   /** How long (ms) the mouse rests before a tooltip opens. */
@@ -211,6 +213,8 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     setMaxCount: actions.setMaxCount,
     showAllBranches: state.showAllBranches,
     setShowAllBranches: actions.setShowAllBranches,
+    tallCommitBlocks: () => opts.tallCommitBlocks?.() ?? false,
+    setTallCommitBlocks: enabled => opts.onTallCommitBlocksChange?.(enabled),
     autoRefreshInterval: state.autoRefreshInterval,
     setAutoRefreshInterval: actions.setAutoRefreshInterval,
     autoFetchInterval: state.autoFetchInterval,
