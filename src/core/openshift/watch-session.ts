@@ -6,6 +6,7 @@
 
 import { sleep } from "../abort";
 import { debugError } from "../banner";
+import { monotonicNow } from "../monotonic";
 import { OPENSHIFT_BANNER } from "./banner";
 import { keepFailedLiveSlices } from "./commit-data";
 import { openShiftKindPath } from "./resources";
@@ -70,6 +71,9 @@ export interface WatchSessions {
   /** Drops the events gathered and not built yet: the commits are built from the whole list now, or cleared. */
   cancelFlush: () => void;
 }
+
+/** How long its watches must last before the list is read again soon after they end: else the wait grows. */
+const WATCH_LASTED_MS = 10_000;
 
 export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
   let generation = 0;
@@ -173,6 +177,7 @@ export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
             return;
           }
           ports.onLiveState(running.length > 0 ? "live" : "idle");
+          const watchedFrom = monotonicNow();
           let results: Awaited<(typeof running)[number]>[] = [];
           try {
             results = running.length > 0 ? await Promise.all(running) : [];
@@ -196,10 +201,12 @@ export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
             ports.setStatus("warning", OPENSHIFT_BANNER.watchDenied);
             return;
           }
-          // Nothing to watch (no kind gave a version to watch from): the list is read again, less often each time.
-          if (running.length > 0) delayMs = baseDelayMs;
+          // Watches that lasted (the server ends each after a while) read the list again soon. Nothing to watch (no
+          // kind gave a version to watch from), or watches ended at once (a proxy closing them): less often each time.
+          const lasted = running.length > 0 && monotonicNow() - watchedFrom >= WATCH_LASTED_MS;
+          if (lasted) delayMs = baseDelayMs;
           await sleep(delayMs, signal);
-          if (running.length === 0) delayMs = Math.min(delayMs * 2, 10_000);
+          if (!lasted) delayMs = Math.min(delayMs * 2, 10_000);
         } catch (err) {
           if (signal.aborted || !isCurrent()) return;
           debugError("OpenShift", err);

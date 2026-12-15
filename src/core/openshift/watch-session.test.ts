@@ -230,6 +230,22 @@ test("with nothing to watch (no version to watch from), the list is read again l
   await session;
 });
 
+test("watches that end at once (a proxy closing them) read the list again less often each time, as nothing to watch does", async () => {
+  const h = harness([list()]);
+  const stop = new AbortController();
+  const started = performance.now();
+  const session = h.sessions.run(stop.signal, () => true);
+  for (let watch = 0; watch < 6; watch++) {
+    await waitFor(() => h.watches.length === watch + 1);
+    h.watches[watch].end("end");
+  }
+  await waitFor(() => h.listCalls() >= 7);
+  // Waits of 5, 10, 20, 40, 80 and 160 ms between the seven: at 5 ms each it took 30.
+  expect(performance.now() - started).toBeGreaterThanOrEqual(300);
+  stop.abort();
+  await session;
+});
+
 test("a session no longer current stops", async () => {
   const h = harness([list()]);
   let current = true;
