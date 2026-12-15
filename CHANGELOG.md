@@ -51,6 +51,9 @@ All notable changes to this project will be documented in this file.
   its logo. Before, it was cut off on both sides.
 - A prompt opened for editing on a slow machine shows its cursor and its
   counter. Before, the Menu could stay above them until a key was pressed.
+- On the selected row, a provider column with nothing to show keeps its
+  dots muted. Before, the date column's dots took the row's highlight and
+  the status column's didn't, as if one of them had something to show.
 - A tooltip over live data (an age, a status coming in) opens after its
   delay. Before, each change started the delay over.
 - Help names ctrl+z and ctrl+y, undo and redo in a prompt. Before, nothing

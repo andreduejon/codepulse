@@ -185,9 +185,12 @@ export function StatusChips(
   );
 }
 
-/** Text colour for provider text columns (dates, scan times), matching the Git author/date columns. */
-export function providerTextColor(theme: Theme, active: boolean, dimmed: boolean): string {
-  if (dimmed) return theme.foregroundMuted;
+/**
+ * Text colour for provider text columns (dates, scan times), matching the Git author/date columns. The placeholder
+ * (`empty`: nothing to show) stays muted on the selected row too, as the chips' does: it is no data to highlight.
+ */
+export function providerTextColor(theme: Theme, active: boolean, dimmed: boolean, empty = false): string {
+  if (dimmed || empty) return theme.foregroundMuted;
   return active ? theme.accent : theme.foregroundMuted;
 }
 
