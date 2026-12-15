@@ -207,6 +207,14 @@ test("a log Jenkins refuses the token for forgets a command's token, so the next
   expect(h.tokens.refusals).toHaveLength(1);
 });
 
+test("Reload commit runs a token command that gave no token again, as Reload does (signed in since)", async () => {
+  const h = harness();
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.tokens.retries).toHaveLength(0);
+  await h.service.fetchCommitDataForSHA(SHA, true);
+  expect(h.tokens.retries).toHaveLength(1);
+});
+
 test("a build's stages answered after the settings changed say so: not a build with no stages", async () => {
   const h = harness();
   await h.lifecycle.fetchInitial(undefined, undefined, true);

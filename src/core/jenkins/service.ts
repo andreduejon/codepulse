@@ -548,7 +548,9 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     // Turned off or not set up (a cached event on the dashboard can still offer Load commit): the cache only.
     if (!force || !isAvailable()) return;
     queriedSHAs.delete(sha);
+    // Asked for, as Reload is: a token command that gave no token runs again (signed in since).
     auth.reset();
+    ports.token.retry(ports.config());
     let firstError: string | null;
     let failure: ProviderFailure | undefined;
     try {
