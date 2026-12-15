@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { deferred, makeGitHubJob, makeGitHubRun, makeServiceHarness } from "../../testing/fixtures";
 import { fixedTokens } from "../../testing/tokens";
-import { settle } from "../../testing/wait";
+import { settle, waitFor } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import type { ProviderFailure } from "../provider-failure";
@@ -179,6 +179,18 @@ test("an expired token on a run's jobs freezes automatic requests too, and says 
   await h.lifecycle.fetchRefresh(undefined, true, false);
   expect(h.api.fetchRunJobs).toHaveBeenCalledTimes(1);
   expect(h.api.fetchCIDataForSHAs).toHaveBeenCalledTimes(1);
+});
+
+test("a run's jobs answered after the settings changed say so: not a run with no jobs", async () => {
+  const h = harness();
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  const answer = deferred<GitHubJobFetchResult>();
+  h.api.fetchRunJobs.mockImplementationOnce(() => answer.promise);
+  const read = h.service.fetchJobsForRun(run({ id: 8, status: "in_progress", conclusion: null }));
+  await waitFor(() => h.api.fetchRunJobs.mock.calls.length > 0);
+  h.lifecycle.resetCaches();
+  answer.resolve({ jobs: [job], error: null });
+  expect(await read).toEqual({ jobs: [], error: null, stale: true });
 });
 
 test("a finished run's jobs are read from GitHub once, then kept", async () => {

@@ -24,12 +24,14 @@ export type ProviderJobFetchOutcome<T> =
  * and a stopped one as `cancelled`.
  */
 export async function fetchProviderJobs<T>(
-  fetcher: () => Promise<{ jobs: T[]; error: string | null }>,
+  fetcher: () => Promise<{ jobs: T[]; error: string | null; stale?: true }>,
   signal: AbortSignal,
   debugSource: DebugEventSource,
 ): Promise<ProviderJobFetchOutcome<T>> {
   try {
-    const result = await fetcher();
+    const { stale, ...result } = await fetcher();
+    // Too late for anyone (the settings changed meanwhile): not a run with no jobs, which would never load again.
+    if (stale) return { kind: "cancelled" };
     return { kind: "result", ...result };
   } catch (err) {
     if (isAbortError(err, signal)) return { kind: "cancelled" };

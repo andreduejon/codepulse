@@ -1,13 +1,14 @@
 import { expect, mock, test } from "bun:test";
-import { makeJenkinsRun, makeServiceHarness } from "../../testing/fixtures";
+import { deferred, makeJenkinsRun, makeServiceHarness } from "../../testing/fixtures";
 import { fixedTokens } from "../../testing/tokens";
+import { waitFor } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import { ProviderAuthError } from "../provider-failure";
 import { JENKINS_BANNER } from "./banner";
 import type { JenkinsCacheEntry } from "./merge";
 import { createJenkinsService, type JenkinsApiPort, type JenkinsCachePort } from "./service";
-import type { JenkinsRun } from "./types";
+import type { JenkinsJobFetchResult, JenkinsRun } from "./types";
 import { DEFAULT_JENKINS_CONFIG } from "./types";
 
 const SHA = "b".repeat(40);
@@ -52,9 +53,7 @@ function harness(tokens = fixedTokens()) {
     fetchJenkinsGraphDataForSHAs: mock(async () => listed()),
     fetchJenkinsDataForSHAs: mock(async () => listed()),
     fetchJenkinsRunsForBuilds: mock(async () => ({ data: [], error: null })),
-    fetchJenkinsRunJobs: mock(
-      async (): Promise<{ jobs: never[]; error: string | null; failure?: "auth" }> => ({ jobs: [], error: null }),
-    ),
+    fetchJenkinsRunJobs: mock(async (): Promise<JenkinsJobFetchResult> => ({ jobs: [], error: null })),
     fetchJenkinsConsoleLog: mock(async () => "log"),
   };
   let lifecycle!: FetchLifecycle;
@@ -206,6 +205,19 @@ test("a log Jenkins refuses the token for forgets a command's token, so the next
     h.service.fetchRunLog({ ...build, id: `${JOB}#4`, runNumber: 4, status: "running", conclusion: null }),
   ).rejects.toThrow(JENKINS_BANNER.authFailed);
   expect(h.tokens.refusals).toHaveLength(1);
+});
+
+test("a build's stages answered after the settings changed say so: not a build with no stages", async () => {
+  const h = harness();
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  const answer = deferred<JenkinsJobFetchResult>();
+  h.api.fetchJenkinsRunJobs.mockImplementationOnce(() => answer.promise);
+  const running = { ...build, id: `${JOB}#4`, runNumber: 4, status: "in_progress", conclusion: null };
+  const read = h.service.fetchJobsForRun(running);
+  await waitFor(() => h.api.fetchJenkinsRunJobs.mock.calls.length > 0);
+  h.lifecycle.resetCaches();
+  answer.resolve({ jobs: [], error: null });
+  expect(await read).toEqual({ jobs: [], error: null, stale: true });
 });
 
 test("an authentication failure on a build's stages freezes automatic requests too, and says so", async () => {

@@ -36,6 +36,9 @@ import type {
   GraphQLFetchResult,
 } from "./types";
 
+/** A run's jobs answered after the settings or the repository changed: no one's (core/ci/run-jobs.ts). */
+const staleJobs = (): GitHubJobFetchResult => ({ jobs: [], error: null, stale: true });
+
 /** The app, as GitHub sees it. */
 export type GitHubAppPort = ProviderAppPort;
 
@@ -426,14 +429,14 @@ export function createGitHubService(ports: GitHubServicePorts) {
     if (cached && run.status === "completed" && jobsSettled(cached) && attemptsKnown) {
       if (!cached.some(annotationsMissing(cached))) return { jobs: cached, error: null };
       const annotated = await withAnnotations(cached, signal);
-      if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+      if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return staleJobs();
       if (annotated.some((job, index) => job !== cached[index])) {
         cacheJobs(run, annotated);
         await persistTerminalRuns(repoPath, [run.headSha], epoch);
       }
       return { jobs: annotated, error: null };
     }
-    if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    if (!lifecycle().isCurrent(epoch, repoPath)) return staleJobs();
     // Finished GraphQL jobs still show when REST cannot be asked about attempts.
     const fallback = cached && jobsSettled(cached) ? { jobs: cached, error: null } : null;
     // Frozen after a 401: no requests until Reload; say why instead of asking GitHub again.
@@ -441,12 +444,12 @@ export function createGitHubService(ports: GitHubServicePorts) {
 
     const repo = ports.repo();
     const token = await ports.token.get(ports.config());
-    if (!lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    if (!lifecycle().isCurrent(epoch, repoPath)) return staleJobs();
     if (!token) return fallback ?? { jobs: [], error: missingToken() };
     if (!repo) return fallback ?? { jobs: [], error: GITHUB_BANNER.unavailable };
 
     const fetched = await lifecycle().runRequest(signal => ports.api.fetchRunJobs(repo, token, run.id, signal), signal);
-    if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return staleJobs();
     if (fetched.error) {
       // An expired token here freezes automatic requests as the runs' own 401 does, and says so.
       if (fetched.failure === "auth") {
@@ -458,7 +461,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
     // REST lists every attempt, so its jobs know theirs (1 where the host does not say).
     const listed = fetched.jobs.map(job => (job.runAttempt === undefined ? { ...job, runAttempt: 1 } : job));
     const jobs = await withAnnotations(listed, signal);
-    if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { jobs: [], error: null };
+    if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return staleJobs();
     if (run.status === "completed" && jobsSettled(jobs)) {
       cacheJobs(run, jobs);
       await persistTerminalRuns(repoPath, [run.headSha], epoch);
