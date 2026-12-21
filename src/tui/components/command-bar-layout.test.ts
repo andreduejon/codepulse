@@ -9,6 +9,7 @@ const input = (over: Partial<CommandBarLayoutInput> = {}): CommandBarLayoutInput
   searchQuery: null,
   pathFilter: null,
   count: "200 commits",
+  since: "",
   filter: "",
   checkedOutBranch: "main",
   viewingBranch: null,
@@ -55,5 +56,23 @@ describe("the command bar's layout", () => {
     const whole = commandBarLayout(input({ ...dashboard, width: 200, filter: "fail" }));
     expect(whole.filterShort).toBe(false);
     expect(whole.filterLabel).toBe("filter · fail");
+  });
+
+  test("on the Dashboard, what came in since gives way first: it shows only where it takes no one's room", () => {
+    const dashboard = {
+      dashboard: true,
+      providers: ["Git", "GitHub", "Jenkins", "OpenShift", "Snyk", "Sonar"],
+      sources: ["GitHub", "Jenkins", "OpenShift", "Snyk", "Sonar"],
+      count: "19 / 61 events",
+      since: " · 2 new, 1 failed",
+      projects: ["customer-notification-service", "shop", "shop-web"],
+      current: 1,
+    };
+    expect(commandBarLayout(input({ ...dashboard, width: 160 })).sinceShown).toBe(true);
+    // A 90-column screen (80 inside the bar): with it the count leaves the modes' row and the projects go.
+    const short = commandBarLayout(input({ ...dashboard, width: 80 }));
+    expect(short.sinceShown).toBe(false);
+    expect(short).toEqual({ ...commandBarLayout(input({ ...dashboard, width: 80, since: "" })), sinceShown: false });
+    expect(commandBarLayout(input({ ...dashboard, width: 160, since: "" })).sinceShown).toBe(false);
   });
 });

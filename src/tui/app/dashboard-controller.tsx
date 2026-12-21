@@ -35,8 +35,8 @@ export function useDashboardController(opts: {
   /** Reads an app's Dashboard events (the root gives the app's Git and the provider caches). */
   loadEvents: (app: string, options: ReadOptions) => Promise<DashboardEvent[]>;
   /** When an app's Dashboard was last left, and saving it: the "since you last looked" line. */
-  readSeen?: (app: string) => number | null;
-  writeSeen?: (app: string, time: number) => void;
+  readSeen: (app: string) => number | null;
+  writeSeen: (app: string, time: number) => void;
   /** Calls back after each provider write to the caches; returns the function that stops it. */
   onCacheWrite: (listener: (repoPath: string) => void) => () => void;
   /** Opens an event's page in the browser. */
@@ -82,14 +82,15 @@ export function useDashboardController(opts: {
   });
   /**
    * Where the line goes: when the shown app's Dashboard was last left. Read as it shows (or shows another app), and
-   * saved as it is left: another view, another app, or quitting while it shows. So the line stays put while it shows.
+   * saved as it is left: another view, another app, or quitting while it shows. So the line stays put while it shows,
+   * also through `:reload`: it follows the path, not the app's object, which a reload makes anew.
    */
   const [seenAt, setSeenAt] = createSignal<number | null>(null);
   createEffect(() => {
     if (!dashboardShown()) return;
-    const path = dashboardApp().path;
-    setSeenAt(untrack(() => opts.readSeen?.(path) ?? null));
-    onCleanup(() => opts.writeSeen?.(path, Date.now()));
+    const path = opts.repoPath();
+    setSeenAt(untrack(() => opts.readSeen(path)));
+    onCleanup(() => opts.writeSeen(path, Date.now()));
   });
   const dashboard = useDashboard({
     seenAt,

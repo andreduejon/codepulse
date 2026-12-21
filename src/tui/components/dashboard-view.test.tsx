@@ -12,7 +12,7 @@ import { useDashboard } from "../dashboard/use-dashboard";
 import { getColorForColumn } from "../graph/render";
 import * as dates from "../utils/date";
 import { hoverFill } from "../utils/hover-fill";
-import { DashboardView } from "./dashboard-view";
+import { DashboardView, seenLabel } from "./dashboard-view";
 import { HoverTipHost } from "./hover-tip";
 
 const NOW = new Date(2026, 2, 2, 11, 0).getTime();
@@ -628,4 +628,11 @@ test("an event its provider calls too old to trust (an old scan) shows its time 
       expect(span?.fg).toEqual(rgba(d.theme.warning));
     },
   );
+});
+
+test("the line says when the Dashboard was last left: the time today, the weekday within a week, else the date", () => {
+  expect(seenLabel(new Date(2026, 2, 2, 8, 35).getTime(), NOW)).toBe("08:35");
+  expect(seenLabel(new Date(2026, 2, 1, 16, 40).getTime(), NOW)).toBe("Sun 16:40");
+  expect(seenLabel(new Date(2026, 1, 24, 9, 5).getTime(), NOW)).toBe("Tue 09:05");
+  expect(seenLabel(new Date(2026, 1, 23, 9, 5).getTime(), NOW)).toBe("Mon, 23 Feb 09:05");
 });

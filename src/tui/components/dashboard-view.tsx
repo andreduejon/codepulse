@@ -26,6 +26,15 @@ import { type HoverTipContent, useHoverTip } from "./hover-tip";
 /** Width of the Time column: `09:05` and its padding. */
 const TIME_COL_WIDTH = 7;
 
+/** When the Dashboard was last left, as its line says it: `16:40` today, `Fri 16:40` within a week, else with its date. */
+export function seenLabel(time: number, now: number = clockNow("day")): string {
+  const day = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+  const days = Math.round((day(now) - day(time)) / 86_400_000);
+  if (days <= 0) return formatClock(time);
+  const date = days < 7 ? new Date(time).toLocaleDateString("en-US", { weekday: "short" }) : formatDayLabel(time, now);
+  return `${date} ${formatClock(time)}`;
+}
+
 /**
  * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
  * the provider, the branch, what happened, then its commit and time. On the selected row the provider is its tab's
@@ -242,7 +251,7 @@ export function DashboardView(
                         // is above it.
                         <box flexDirection="row" flexGrow={1} minWidth={0}>
                           <text flexShrink={0} wrapMode="none" fg={t().primary}>
-                            {`${"─".repeat(providerWidth() + branchWidth() + 3)} since you last looked · ${formatClock(seen().time)} `}
+                            {`${"─".repeat(providerWidth() + branchWidth() + 3)} ↑ new since you last looked · ${seenLabel(seen().time, props.now?.())} `}
                           </text>
                           <box
                             flexGrow={1}

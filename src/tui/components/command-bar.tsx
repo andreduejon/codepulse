@@ -136,9 +136,15 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     if (!dashboard) return "";
     const shown = dashboard.eventCount();
     const total = dashboard.totalCount();
-    const { count, failed } = dashboard.since();
-    const since = count === 0 ? "" : ` · ${count} new${failed > 0 ? `, ${failed} failed` : ""}`;
-    return `${shown === total ? total : `${shown} / ${total}`} ${total === 1 ? "event" : "events"}${since}`;
+    return `${shown === total ? total : `${shown} / ${total}`} ${total === 1 ? "event" : "events"}`;
+  };
+  /** What came in since the Dashboard was last left, after its count: ` · 3 new` and `1 failed`, empty when none. */
+  const sinceText = () => {
+    const { count, failed } = props.dashboard?.since() ?? { count: 0, failed: 0 };
+    return {
+      fresh: count === 0 ? "" : ` · ${count} new`,
+      failed: count === 0 || failed === 0 ? "" : `${failed} failed`,
+    };
   };
   /** Where the bar puts what it shows, from the widths alone (command-bar-layout.ts). */
   const layout = createMemo(() => {
@@ -154,6 +160,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       searchQuery: dashboard ? null : state.searchQuery(),
       pathFilter: dashboard ? null : state.pathFilter(),
       count: dashboard ? eventCountText() : countText(),
+      since: dashboard ? `${sinceText().fresh}${sinceText().failed && `, ${sinceText().failed}`}` : "",
       filter: dashboard ? (props.dashboard?.filter() ?? "") : "",
       checkedOutBranch: dashboard ? "" : checkedOutBranch(),
       viewingBranch: dashboard ? null : viewingBranch(),
@@ -245,14 +252,20 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     );
   };
 
-  /** The count: the graph's commits, or the dashboard's events where the graph's commit count is. */
+  /**
+   * The count: the graph's commits, or the dashboard's events where the graph's commit count is, and what came in since
+   * it was last left where the bar has room for it (`· 3 new, 1 failed`, the failed in the error colour). The
+   * Dashboard's is drawn as a muted badge is, for its two colours.
+   */
   const CountBadge = () => (
-    <Badge
-      name={dashboardShown() ? eventCountText() : countText()}
-      dimmed
-      noShrink
-      fg={dashboardShown() ? undefined : countColor()}
-    />
+    <Show when={dashboardShown()} fallback={<Badge name={countText()} dimmed noShrink fg={countColor()} />}>
+      <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted} bg={t().backgroundElementActive}>
+        {` ${eventCountText()}${layout().sinceShown ? `${sinceText().fresh}${sinceText().failed && ", "}` : ""}`}
+        <Show when={layout().sinceShown && sinceText().failed}>
+          {failed => <span style={{ fg: t().error }}>{failed()}</span>}
+        </Show>{" "}
+      </text>
+    </Show>
   );
 
   /**

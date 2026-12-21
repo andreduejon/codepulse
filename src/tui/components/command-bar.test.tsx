@@ -557,6 +557,7 @@ async function renderDashboardBar(
   const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
   const [mode, setMode] = createSignal<DashboardMode>("most recent");
   const [filter, setFilter] = createSignal("");
+  const [since, setSince] = createSignal({ count: 0, failed: 0 });
   const dashboard = {
     hidden,
     filter,
@@ -566,7 +567,7 @@ async function renderDashboardBar(
     mode,
     setMode,
     eventCount: () => (hidden().has("snyk") ? 20 : 23),
-    since: () => ({ count: 0, failed: 0 }),
+    since,
     totalCount: () => 23,
   } as unknown as DashboardState;
   const d = await mountBar({
@@ -586,7 +587,7 @@ async function renderDashboardBar(
       dashboard,
     },
   });
-  return { ...d, selected, top: d.lineIndex("Dashboard"), dashboard };
+  return { ...d, selected, top: d.lineIndex("Dashboard"), dashboard, setSince };
 }
 
 test("on the dashboard: its modes take the Git modes' place, its provider badges filter beside the event count", async () => {
@@ -661,6 +662,32 @@ test("narrow, with every provider, the filter's term gives way before the curren
       expect(row).not.toContain("github fa");
       await d.move({ x: row.lastIndexOf("filter") + 1, y: d.rows().indexOf(row) });
       expect(d.frame()).toContain("filter · github fail");
+    },
+  );
+});
+
+test("on the Dashboard, the count says what came in since it was last left, the failed in red, where it has room", async () => {
+  await withSetup(
+    await renderDashboardBar(
+      [
+        { path: "/repo/shop", group: "demo", appName: "shop" },
+        { path: "/repo/web", group: "demo", appName: "shop-web" },
+      ],
+      ["github-actions", "jenkins", "openshift", "snyk", "sonar"],
+    ),
+    async d => {
+      const t = themes[DEFAULT_THEME];
+      d.setSince({ count: 3, failed: 1 });
+      await d.flush();
+      const row = d.rows().find(line => line.includes("events")) ?? "";
+      expect(row).toMatch(/shop-web\s.*Sonar {3}filter {3}23 events · 3 new, 1 failed\s*$/);
+      expect(d.spanAt(d.rows().indexOf(row), "1 failed")?.fg).toEqual(rgba(t.error));
+      // Narrow, it would take the projects' room: the count alone.
+      d.resize(90, 12);
+      await d.flush();
+      expect(d.frame()).toMatch(/most recent {3}problems first {3}problems only\s+filter {3}23 events\s/);
+      expect(d.frame()).not.toContain("new");
+      expect(d.frame()).toMatch(/\bshop\b/);
     },
   );
 });
