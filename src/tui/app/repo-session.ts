@@ -104,6 +104,9 @@ export function useRepoSession(opts: {
       const snapshot = sessions.get(nextPath);
       if (snapshot) {
         applyRepoSession(actions, snapshot);
+        // For display only, until Git answers: their tips may have moved (Snyk waits). Marked, they never read the
+        // same as Git's, so its first read replaces them.
+        actions.setBranches(snapshot.branches.map(branch => ({ ...branch, restored: true })));
         setPendingGraphScrollTop(snapshot.graphScrollTop);
         // The app holds it now, and leaving saves what it shows then: kept here too, the old graph would stay in
         // memory after the reload replaced it, until the next switch.

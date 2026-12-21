@@ -35,7 +35,11 @@ Enable Snyk in **Menu → Providers**. Configure concrete local branch names for
   tip scans once. A tip whose scan is stale is scanned again when codepulse
   opens or reloads ([Stale scans](#stale-scans)). A tip's automatic scan that
   waits in the queue doesn't run once its branch is taken out of the setting,
-  moves or is deleted.
+  moves or is deleted, nor a stale rescan once **Rescan stale** is turned off
+  or **Stale after** no longer finds the scan stale. Switching back to a
+  repository, its branches show at once, but nothing scans until Git has read
+  them again: a tip may have moved meanwhile. A cache that can't be read (said
+  in Debug) starts no automatic scan: it isn't taken for a missing one.
   Manual **Scan commit** / **Rescan commit** still run from details.
 - Scans include development dependencies (`--dev`) and run sequentially in
   detached temporary Git worktrees. Current checkout remains unchanged.
@@ -44,7 +48,7 @@ Enable Snyk in **Menu → Providers**. Configure concrete local branch names for
 
 In the Snyk view the uncommitted node shows Snyk's tabs instead of its files (the Git view lists them). Its
 **Scan working tree** scans the files as they are now: changed, staged and new ones, not the ignored. It runs only when
-you ask, since every `snyk test` counts against your Snyk test limit.
+you ask: each `snyk test` run can count towards your Snyk test allowance.
 
 - Codepulse copies your index, adds every file to the copy and makes a commit of that, which it scans in a temporary
   worktree like any commit. Your index, files, branch and stash stay as they are; the commit has no branch or tag, so
@@ -145,7 +149,7 @@ Each stale scan is rescanned at most once a session, so a reload while the new
 scan is fresh, or after a rescan that failed, scans nothing. Only a rescan that
 got no token (its command not signed in) is tried again: sign in, then `:reload`.
 A scan runs `snyk test --all-projects` for its findings, and may run it again
-for the dependency graph. Each can count towards your Snyk test allowance.
+for the dependency graph. Each `snyk test` run can count towards your Snyk test allowance.
 Auto refresh never rescans,
 not even when a branch moves to a commit with a stale scan: that waits for the
 next reload. Older commits and other branches only show as stale. The old scan

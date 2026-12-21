@@ -89,7 +89,8 @@ export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
     "Branch #": "codepulse scans the newest commit of this branch.",
     "Cache count": "Caches the scans of this many commits.",
     "Stale after": "Scans older than this get a warning. They miss vulnerabilities found since then.",
-    "Rescan stale": "A branch's stale scan runs again once a session, on open or reload. Each scan can use Snyk tests.",
+    "Rescan stale":
+      "Stale branch scans rerun on open or reload. Each snyk test run can count towards your Snyk allowance.",
   },
   suggest: TOKEN_SETUP.suggest,
 };

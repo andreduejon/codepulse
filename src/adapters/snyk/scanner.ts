@@ -712,6 +712,7 @@ export async function getCachedSnykScan(
     registry?: ProviderCacheRegistry;
     maxCachedScans?: SnykCacheLimit;
     touch?: boolean;
+    strict?: boolean;
   } = {},
 ): Promise<SnykScanResult | null> {
   return new SnykCache({
@@ -720,5 +721,6 @@ export async function getCachedSnykScan(
     maxEntries: options.maxCachedScans,
   }).read(repoPath, sha, {
     touch: options.touch,
+    strict: options.strict,
   });
 }

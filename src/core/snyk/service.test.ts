@@ -687,6 +687,51 @@ describe("Rescan stale", () => {
     expect(h.scan).not.toHaveBeenCalled();
   });
 
+  test("a queued stale rescan doesn't run once the settings no longer ask for it; one the user asks for does", async () => {
+    const other = "d".repeat(40);
+    for (const change of ["off", "days", "manual"] as const) {
+      const settings: Partial<SnykSettings> = { autoScanBranches: ["main"], rescanStale: true, staleAfterDays: 7 };
+      const h = harness("snyk", fixedTokens(), { config: settings, now: () => scannedAt + 8 * DAY });
+      h.readCache.mockImplementation((async () => result()) as never);
+      // A scan the user asked for runs first: the stale rescan waits behind it.
+      const first = h.service.scanCommit(other);
+      await settleSoon();
+      h.service.autoScanTips("/repo", branches);
+      await settleSoon();
+      expect(h.service.isScanning(SHA)).toBe(true);
+      if (change === "off") settings.rescanStale = false;
+      if (change === "days") settings.staleAfterDays = 14;
+      if (change === "manual") {
+        settings.rescanStale = false;
+        void h.service.scanCommit(SHA, true);
+      }
+      h.finish({ ...result(), sha: other });
+      await first;
+      await settleSoon();
+      expect(h.scan.mock.calls.map(([call]) => call.sha)).toEqual(change === "manual" ? [other, SHA] : [other]);
+      if (change !== "manual") {
+        expect(h.service.isScanning(SHA)).toBe(false);
+        expect(h.app.status.kind).toBe("idle");
+      }
+    }
+  });
+
+  test("a repository shown again scans nothing for the branches it kept until Git reads them", async () => {
+    const moved = "d".repeat(40);
+    const h = opened({ now: scannedAt + 8 * DAY });
+    h.readCache.mockImplementation((async (_repo: string, sha: string) => ({ ...result(), sha })) as never);
+    const restored = [{ ...branches[0], restored: true as const }];
+    h.service.autoScanTips("/repo", restored);
+    h.service.rescanStaleTips("/repo", restored);
+    await settleSoon();
+    expect(h.readCache).not.toHaveBeenCalled();
+    // Git's read: `main` moved since. Its tip is the one read, and its stale scan the one rescanned.
+    h.service.autoScanTips("/repo", [{ name: "main", isRemote: false, lastCommitHash: moved }]);
+    await settleSoon();
+    expect(h.readCache.mock.calls.map(call => (call as unknown[])[1])).toEqual([moved]);
+    expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([[moved, true]]);
+  });
+
   test("a scan the user asked for runs though its commit is no longer a configured tip", async () => {
     const h = harness("snyk", fixedTokens(), { config: { autoScanBranches: ["main"] } });
     const other = "d".repeat(40);

@@ -9,7 +9,7 @@
  * service what changed (the graph's commits, the branches, suspension, another repository).
  */
 
-import { UNCOMMITTED_HASH } from "../git/types";
+import { type Branch, UNCOMMITTED_HASH } from "../git/types";
 import { failureOf } from "../provider-failure";
 import type { ProviderAppPort } from "../provider-ports";
 import { providerError, providerIdle, providerLoading, providerUnavailable, providerWarning } from "../provider-status";
@@ -40,9 +40,12 @@ export interface SnykSettings {
   rescanStale: boolean;
 }
 
+/** A branch as Snyk reads it: `restored` ones are a repository's last visit shown again, before Git read it. */
+export type SnykBranch = Pick<Branch, "name" | "isRemote" | "lastCommitHash" | "restored">;
+
 /** The local branch tips the settings opt in to scanning (each once). */
 export function collectSnykAutoScanTips(
-  branches: readonly { name: string; isRemote: boolean; lastCommitHash: string }[],
+  branches: readonly SnykBranch[],
   configuredBranchNames: readonly string[],
 ): string[] {
   const configured = new Set(configuredBranchNames);
@@ -99,11 +102,14 @@ export interface SnykServicePorts {
    * shows these, and a commit's whole scan is read when a tab shows it.
    */
   readSummaries: (repoPath: string) => Promise<SnykScanSummary[]>;
-  /** A commit's cached scan, or null; `touch: false` leaves the eviction order alone. */
+  /**
+   * A commit's cached scan, or null; `touch: false` leaves the eviction order alone. `strict`: a read that failed
+   * (reported in Debug) throws instead of reading as no scan.
+   */
   readCache: (
     repoPath: string,
     sha: string,
-    options?: { maxCachedScans?: SnykCacheLimit; touch?: boolean },
+    options?: { maxCachedScans?: SnykCacheLimit; touch?: boolean; strict?: boolean },
   ) => Promise<SnykScanResult | null>;
   /** Results changed (getCommitData reads again). */
   onResultsChange: () => void;
@@ -295,12 +301,16 @@ export function createSnykService(ports: SnykServicePorts) {
 
   /**
    * The next scan to run. An automatic one whose commit is no longer a configured tip (the branch taken out of the
-   * setting, moved or deleted) is dropped, and read again if it comes back; a scan the user asked for always runs.
+   * setting, moved or deleted), or a stale rescan the settings no longer ask for (Rescan stale off, Stale after
+   * raised), is dropped, and read again if it comes back; a scan the user asked for always runs.
    */
   function nextEntry(): ScanQueueEntry | undefined {
     for (let entry = queue.shift(); entry; entry = queue.shift()) {
       queuedBySHA.delete(entry.sha);
-      if (!entry.auto || session.configuredTips.has(entry.sha)) return entry;
+      if (!entry.auto) return entry;
+      const staleScan = session.staleRescansAsked.get(entry.sha);
+      const wanted = !entry.force || (staleScan !== undefined && staleRescanWanted(staleScan));
+      if (session.configuredTips.has(entry.sha) && wanted) return entry;
       session.autoScanAttempted.delete(entry.sha);
       session.staleRescansAsked.delete(entry.sha);
       entry.resolve(null);
@@ -494,10 +504,9 @@ export function createSnykService(ports: SnykServicePorts) {
   }
 
   /** The configured branches' tips: each new tip's cached scan, else a scan, once. */
-  function autoScanTips(
-    repoPath: string,
-    branches: readonly { name: string; isRemote: boolean; lastCommitHash: string }[],
-  ): void {
+  function autoScanTips(repoPath: string, branches: readonly SnykBranch[]): void {
+    // A repository shown again keeps its last visit's branches until Git reads them: their tips may have moved since.
+    if (branches.some(branch => branch.restored)) return;
     const settings = ports.config();
     const s = session;
     // Only the tips codepulse opens on have a stale scan scanned again: a branch that moves to one waits for a reload.
@@ -513,7 +522,8 @@ export function createSnykService(ports: SnykServicePorts) {
       if (s.autoScanAttempted.has(sha)) continue;
       s.autoScanAttempted.add(sha);
       s.tipReads.set(sha, opening || s.tipReads.get(sha) === true);
-      void ports.readCache(repoPath, sha, { maxCachedScans: settings.maxCachedScans }).then(
+      // Strict: a cache that can't be read is no reason to scan (each scan can cost a Snyk test).
+      void ports.readCache(repoPath, sha, { maxCachedScans: settings.maxCachedScans, strict: true }).then(
         cached => {
           if (!current(expectedEpoch, repoPath)) return;
           const checkStale = s.tipReads.get(sha) === true;
@@ -533,7 +543,8 @@ export function createSnykService(ports: SnykServicePorts) {
           // bring back the banner. Scan commit asks again, as do another token, another repository and the cache screen.
           void enqueueScan(sha, false, false, true);
         },
-        // Not read (the cache busy a moment): the next look at the branches asks again.
+        // Not read (the cache busy a moment, or unreadable: said in Debug): nothing scans, and the next look at the
+        // branches asks again.
         () => {
           s.tipReads.delete(sha);
           s.autoScanAttempted.delete(sha);
@@ -548,25 +559,28 @@ export function createSnykService(ports: SnykServicePorts) {
    * doesn't replace a complete one: only a rescan the user started does.
    */
   function rescanIfStale(sha: string, scan: Pick<SnykScanResult, "scannedAt">): void {
-    const settings = ports.config();
-    if (!settings.rescanStale) return;
-    if (!isStaleSnykScan(scan.scannedAt, ports.now?.() ?? Date.now(), settings.staleAfterDays)) return;
+    if (!staleRescanWanted(scan.scannedAt)) return;
     if (session.staleRescansAsked.get(sha) === scan.scannedAt) return;
     session.staleRescansAsked.set(sha, scan.scannedAt);
     void enqueueScan(sha, true, false, true);
+  }
+
+  /** Whether the settings, as they are now, ask for a scan made then to be scanned again. */
+  function staleRescanWanted(scannedAt: string): boolean {
+    const settings = ports.config();
+    return settings.rescanStale && isStaleSnykScan(scannedAt, ports.now?.() ?? Date.now(), settings.staleAfterDays);
   }
 
   /**
    * Reload: a token command that gave none runs again (signed in since), and the configured tips whose scan went stale
    * since codepulse opened are scanned again.
    */
-  function rescanStaleTips(
-    repoPath: string,
-    branches: readonly { name: string; isRemote: boolean; lastCommitHash: string }[],
-  ): void {
+  function rescanStaleTips(repoPath: string, branches: readonly SnykBranch[]): void {
     const settings = ports.config();
     ports.token.retry(settings);
     if (!repoPath || repoPath !== app.repoPath() || !isAvailable() || app.suspended()) return;
+    // Git hasn't read them yet: its first read is the repository opening, which rescans what is stale.
+    if (branches.some(branch => branch.restored)) return;
     const tips = collectSnykAutoScanTips(branches, settings.autoScanBranches);
     session.configuredTips = new Set(tips);
     for (const sha of tips) {
