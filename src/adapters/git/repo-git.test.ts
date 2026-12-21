@@ -1,5 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
+import { mkdtemp, stat, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { BANNER, classifyGitFailure } from "../../core/banner";
+import { removeFolder } from "../../testing/remove-folder";
 import { eventually, pause, waitFor } from "../../testing/wait";
 import { getRepoRoot } from "./repo";
 import { gitTimeLimitMs, runGit } from "./repo-git";
@@ -192,3 +196,55 @@ test("a helper that ignores SIGTERM and holds none of Git's output still gets it
     Bun.spawnSync(["pkill", "-9", "-f", `sleep ${marker}`]);
   }
 }, 20_000);
+
+test("Git runs in a session of its own: no prompt of its, or of an ssh under it, reaches the app's terminal", async () => {
+  if (process.platform === "win32") return;
+  const group = (pid: number | string) =>
+    Bun.spawnSync(["ps", "-o", "pgid=", "-p", String(pid)])
+      .stdout.toString()
+      .trim();
+  // A new session is a new process group: the alias's shell, as an ssh would, is in Git's, not the app's.
+  const result = await runGit(process.cwd(), ["-c", "alias.group=!ps -o pgid= -p $$", "group"]);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout.trim()).not.toBe(group(process.pid));
+});
+
+test("a status in the background leaves the index alone: a commit in another terminal never meets its lock", async () => {
+  const root = await mkdtemp(join(tmpdir(), "codepulse-locks-"));
+  try {
+    const git = (...args: string[]) => runGit(root, ["-c", "user.name=T", "-c", "user.email=t@example.test", ...args]);
+    await git("init", "-q");
+    await writeFile(join(root, "a.txt"), "a\n");
+    await git("add", ".");
+    await git("commit", "-q", "-m", "a");
+    // Same content, new time: a status that may refresh the index writes it, under index.lock.
+    const later = new Date(Date.now() + 60_000);
+    await utimes(join(root, "a.txt"), later, later);
+    const before = await stat(join(root, ".git", "index"));
+    expect((await git("status", "--porcelain")).stdout).toBe("");
+    const after = await stat(join(root, ".git", "index"));
+    expect([after.ino, after.mtimeMs]).toEqual([before.ino, before.mtimeMs]);
+  } finally {
+    await removeFolder(root);
+  }
+});
+
+test("a fetch from a remote that asks for a password fails as an authentication error instead of asking", async () => {
+  const server = Bun.serve({
+    port: 0,
+    fetch: () => new Response("", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="codepulse"' } }),
+  });
+  const root = await mkdtemp(join(tmpdir(), "codepulse-auth-"));
+  try {
+    await runGit(root, ["init", "-q"]);
+    await runGit(root, ["remote", "add", "origin", `http://127.0.0.1:${server.port}/repo.git`]);
+    // No credential helper of the user's answers for this test's server.
+    const result = await runGit(root, ["-c", "credential.helper=", "fetch", "origin"]);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("terminal prompts disabled");
+    expect(classifyGitFailure(result.stderr)).toBe(BANNER.git.authFailed);
+  } finally {
+    server.stop(true);
+    await removeFolder(root);
+  }
+});

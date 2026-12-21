@@ -404,6 +404,7 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
   if (branches.length === 0) return result;
 
   const worktrees = await runGit(repoPath, ["worktree", "list", "--porcelain"]);
+  if (worktrees.exitCode !== 0 && worktrees.stderr.trim()) debugError("Git", worktrees.stderr.trim());
   const checkedOut = new Set(
     worktrees.stdout
       .split("\n")
@@ -418,6 +419,15 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
     }
     if (!branch.current && checkedOut.has(branch.ref)) {
       result.skipped.push({ branch: branch.name, reason: "other-worktree" });
+      continue;
+    }
+    // Without the list, another worktree may have it checked out: moving it would leave that worktree's files behind.
+    if (!branch.current && worktrees.exitCode !== 0) {
+      result.skipped.push({
+        branch: branch.name,
+        reason: "failed",
+        detail: "Could not check other worktrees. Branch left unchanged.",
+      });
       continue;
     }
     // The remote branch is read once: a fetch in another window may have moved it since the list above, even back.

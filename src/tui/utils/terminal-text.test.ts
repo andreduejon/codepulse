@@ -16,6 +16,7 @@ test.each([
   ["unterminated OSC", "ok\x1b]8;;https://x", "ok"],
   ["terminal reset and charset escapes", "\x1bcA\x1b(BB", "AB"],
   ["bell, CR, and DEL; tabs kept", "x\x07\ty\r\x7f", "x\ty"],
+  ["C1 CSI, OSC and DCS; accented letters kept", "\x9b31mrot\x9b0m \x9d0;PWNED\x9cé\x90\x85", "rot é"],
 ])("stripTerminalControls removes %s", (_name, input, expected) => {
   expect(stripTerminalControls(input)).toBe(expected);
 });

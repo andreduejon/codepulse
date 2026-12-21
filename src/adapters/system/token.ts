@@ -218,5 +218,9 @@ export function tokenStore(
   };
 }
 
-/** The terminal app's one store: every provider's adapters read their tokens from it. */
+/**
+ * The terminal app's one store: every provider's adapters read their tokens from it. The process's, so a token command
+ * (a password manager that asks) runs once for every provider and repository that names it; Reload and Retry run it
+ * again. It holds one answer per command the settings name.
+ */
 export const terminalTokens: TokenPort = tokenStore();

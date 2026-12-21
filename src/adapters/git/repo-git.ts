@@ -5,7 +5,8 @@ import { monotonicNow } from "../../core/monotonic";
 /**
  * Git's environment: its messages in English, since the app reads them (`ahead 1`, `does not exist`), and the user's
  * character set kept, so paths and messages with accents stay as they are. `LC_ALL` would override both, so its value
- * moves to `LC_CTYPE`.
+ * moves to `LC_CTYPE`. Git never asks for a user name on the terminal the app draws on (a fetch fails instead), and
+ * never takes the index lock only to save what a `status` refreshed: a commit in another terminal would fail on it.
  */
 export function gitEnvironment(env: Record<string, string | undefined>): Record<string, string> {
   const result: Record<string, string> = {};
@@ -15,6 +16,8 @@ export function gitEnvironment(env: Record<string, string | undefined>): Record<
   const charset = env.LC_ALL || env.LC_CTYPE || env.LANG;
   if (charset) result.LC_CTYPE = charset;
   result.LC_MESSAGES = "C";
+  result.GIT_TERMINAL_PROMPT = "0";
+  result.GIT_OPTIONAL_LOCKS = "0";
   return result;
 }
 
@@ -22,6 +25,9 @@ function spawnGit(repoPath: string, args: string[]) {
   return Bun.spawn(["git", "-c", "core.quotePath=false", ...args], {
     cwd: repoPath,
     env: gitEnvironment(process.env),
+    // A session of its own has no terminal: an ssh asking for a passphrase or a new host's key fails at once instead of
+    // writing over the app and reading its keys. The user's own ssh command stays. Windows has no such session.
+    detached: process.platform !== "win32",
     stdout: "pipe",
     stderr: "pipe",
   });

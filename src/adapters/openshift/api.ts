@@ -173,6 +173,14 @@ export const fetchOpenShiftPodLog = (
     signal,
   );
 
+/** The server ends a watch after this, and one quiet for `WATCH_SILENCE_MS` ends here: either way it starts again. */
+const WATCH_TIMEOUT_SECONDS = 300;
+/**
+ * A watch with no event or bookmark for this long is taken as a connection lost without a word (a VPN that dropped, a
+ * laptop that slept): ended, so it starts again from a fresh list instead of showing what it last heard as live.
+ */
+const WATCH_SILENCE_MS = 150_000;
+
 export async function watchOpenShiftStream(
   serverUrl: string,
   token: string,
@@ -180,10 +188,11 @@ export async function watchOpenShiftStream(
   resourceVersion: string,
   signal: AbortSignal,
   onEvent: (event: OpenShiftWatchEvent) => void,
+  silenceMs = WATCH_SILENCE_MS,
 ): Promise<OpenShiftWatchResult> {
   const url = openShiftApiUrl(
     serverUrl,
-    `${path}?watch=true&allowWatchBookmarks=true&resourceVersion=${encodeURIComponent(resourceVersion)}`,
+    `${path}?watch=true&allowWatchBookmarks=true&timeoutSeconds=${WATCH_TIMEOUT_SECONDS}&resourceVersion=${encodeURIComponent(resourceVersion)}`,
   );
   let res: Response;
   try {
@@ -200,9 +209,18 @@ export async function watchOpenShiftStream(
   if (!reader) return "end";
   const decoder = new TextDecoder();
   let buffer = "";
+  let silent: ReturnType<typeof setTimeout> | undefined;
   try {
     while (!signal.aborted) {
-      const { done, value } = await reader.read();
+      const next = await Promise.race([
+        reader.read(),
+        new Promise<null>(resolve => {
+          silent = setTimeout(() => resolve(null), silenceMs);
+        }),
+      ]);
+      clearTimeout(silent);
+      if (next === null) break;
+      const { done, value } = next;
       if (done) break;
       const parsed = parseOpenShiftWatchBuffer(buffer + decoder.decode(value, { stream: true }));
       buffer = parsed.rest;
@@ -215,6 +233,9 @@ export async function watchOpenShiftStream(
     if (isAbortError(err, signal)) return "end";
     throw err;
   } finally {
+    clearTimeout(silent);
+    // A watch that ends before its body does (gone, quiet) closes its connection now, not when the caller aborts.
+    await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
   return "end";
@@ -337,13 +358,17 @@ async function runRequests(ctx: NsCtx, requests: InventoryRequest[], acc: ListAc
 }
 
 /**
- * Namespaces (by server, namespace and annotation key) and whether their last full Build list held a build with the
- * commit only in its annotation, and when it was read: a label query misses those, so such a namespace is read in full
- * each time. Another is read in full once, then by label while labelled builds come back, and in full again every
- * `FULL_BUILD_LIST_EVERY_MS`, so a build with only the annotation added since is found.
+ * Namespaces (by server, namespace and annotation key) whose last full Build list held no build with the commit only in
+ * its annotation, and when it was read: a label query misses those, so any other namespace is read in full each time.
+ * One kept here is read by label while labelled builds come back, and in full again every `FULL_BUILD_LIST_EVERY_MS`,
+ * so a build with only the annotation added since is found. Only those read within it are kept, so it can't grow with
+ * every namespace a long session has seen.
  */
-const annotatedBuildNamespaces = new Map<string, { annotatedOnly: boolean; at: number }>();
+const labelledBuildNamespaces = new Map<string, number>();
 const FULL_BUILD_LIST_EVERY_MS = 10 * 60_000;
+const isRecent = (at: number, now: number) => Math.abs(now - at) < FULL_BUILD_LIST_EVERY_MS;
+/** @internal Exported for testing: how many namespaces are kept as read by label. */
+export const labelledBuildNamespaceCount = () => labelledBuildNamespaces.size;
 const buildNamespaceKey = (ctx: NsCtx) => `${ctx.config.serverUrl}|${ctx.ns}|${ctx.key}`;
 
 /** Lists one kind of resource and keeps what `onItems` makes of it, also of a list cut short. */
@@ -377,9 +402,8 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
   const known = new Set(acc.resources.filter(r => r.kind === "Build" && r.namespace === ctx.ns).map(r => r.id));
   // A namespace may hold labelled builds beside builds with only the annotation (a failed one among them): it is
   // listed in full while none came back by label, on its first read, and each time its full list held such a build.
-  const last = annotatedBuildNamespaces.get(buildNamespaceKey(ctx));
-  const listInFull =
-    known.size === 0 || !last || last.annotatedOnly || Math.abs(Date.now() - last.at) >= FULL_BUILD_LIST_EVERY_MS;
+  const last = labelledBuildNamespaces.get(buildNamespaceKey(ctx));
+  const listInFull = known.size === 0 || last === undefined || !isRecent(last, Date.now());
   // Every Build in the namespace, keeping those the label query didn't bring.
   if (!listInFull || acc.failures.some(f => f.namespace === ctx.ns && f.kind === "Build")) return;
   await fetchWithPartial(ctx, acc, "Build", buildPath(ctx.encoded, "Build"), null, (items, complete) => {
@@ -387,8 +411,12 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
       item => commitShaFromItem(item, ctx.key) !== undefined && labelValue(item, ctx.key) === undefined,
     );
     // A list cut short can't tell that no such build exists.
-    if (annotatedOnly || complete)
-      annotatedBuildNamespaces.set(buildNamespaceKey(ctx), { annotatedOnly, at: Date.now() });
+    if (annotatedOnly) labelledBuildNamespaces.delete(buildNamespaceKey(ctx));
+    else if (complete) {
+      const now = Date.now();
+      for (const [key, at] of labelledBuildNamespaces) if (!isRecent(at, now)) labelledBuildNamespaces.delete(key);
+      labelledBuildNamespaces.set(buildNamespaceKey(ctx), now);
+    }
     return items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []).filter(b => !known.has(b.id));
   });
 }

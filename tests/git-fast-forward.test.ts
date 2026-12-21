@@ -314,3 +314,29 @@ test(
   },
   GIT_TIMEOUT,
 );
+
+test(
+  "leaves the other branches alone when Git can't list the worktrees: one may have them checked out",
+  async () => {
+    const { local, push, head } = await setup();
+    await push("main", "merged");
+    await push("dev", "dev work");
+    const devBefore = await head("dev");
+    const run = commands.runGit;
+    const spy = spyOn(commands, "runGit").mockImplementation(async (...args) =>
+      args[1][0] === "worktree" ? { stdout: "", stderr: "fatal: worktree list failed", exitCode: 1 } : run(...args),
+    );
+    try {
+      expect(await fastForwardBranches(local)).toEqual({
+        moved: [{ branch: "main", commits: 1 }],
+        skipped: [
+          { branch: "dev", reason: "failed", detail: "Could not check other worktrees. Branch left unchanged." },
+        ],
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await head("dev")).toBe(devBefore);
+  },
+  GIT_TIMEOUT,
+);

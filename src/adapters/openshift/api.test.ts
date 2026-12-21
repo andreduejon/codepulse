@@ -17,9 +17,11 @@ import {
   fetchOpenShiftInventory,
   fetchOpenShiftResources,
   fetchOpenShiftWarnings,
+  labelledBuildNamespaceCount,
   listOpenShiftProjects,
   MAX_LIST_ITEMS,
   MAX_LIST_PAGES,
+  watchOpenShiftStream,
 } from "./api";
 
 const SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -1617,4 +1619,94 @@ describe("listOpenShiftProjects", () => {
       OPENSHIFT_BANNER.inventoryFailed,
     );
   });
+});
+
+describe("watchOpenShiftStream", () => {
+  /** A watch whose body sends `lines` and then stays open, as a connection lost without a word does. */
+  function openWatch(lines: unknown[]) {
+    const seen = { url: "", cancelled: false };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      seen.url = input.toString();
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const line of lines) controller.enqueue(new TextEncoder().encode(`${JSON.stringify(line)}\n`));
+        },
+        cancel() {
+          seen.cancelled = true;
+        },
+      });
+      return new Response(body);
+    }) as unknown as typeof fetch;
+    return { seen, restore: () => (globalThis.fetch = originalFetch) };
+  }
+  const bookmark = { type: "BOOKMARK", object: { metadata: { resourceVersion: "8" } } };
+
+  test("the server ends it after a while, and one quiet past the silence limit ends here and closes", async () => {
+    const { seen, restore } = openWatch([bookmark]);
+    try {
+      const events: unknown[] = [];
+      const result = await watchOpenShiftStream(
+        "https://api.example.com",
+        "token",
+        "/api/v1/namespaces/ns/pods",
+        "7",
+        new AbortController().signal,
+        event => events.push(event),
+        50,
+      );
+      expect(result).toBe("end");
+      expect(events).toEqual([bookmark]);
+      expect(seen.url).toContain("timeoutSeconds=300");
+      expect(seen.cancelled).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  test("a watch told its version is gone closes its connection at once, not when the caller aborts", async () => {
+    const { seen, restore } = openWatch([{ type: "ERROR", object: { code: 410, reason: "Expired" } }]);
+    try {
+      const result = await watchOpenShiftStream(
+        "https://api.example.com",
+        "token",
+        "/api/v1/namespaces/ns/pods",
+        "7",
+        new AbortController().signal,
+        () => {},
+      );
+      expect(result).toBe("gone");
+      expect(seen.cancelled).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+});
+
+test("only namespaces read by label within the full-list interval are kept: a long session's others go", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    if (!input.toString().includes("/builds")) return Response.json({ items: [] });
+    return Response.json({
+      items: [{ metadata: { name: "ok", labels: { "dev/commit-sha": SHA } }, status: { phase: "Complete" } }],
+    });
+  }) as unknown as typeof fetch;
+  const read = (ns: string) =>
+    fetchOpenShiftResources(
+      { serverUrl: "https://bounded.example.com", namespaces: [ns], commitShaAnnotation: "dev/commit-sha" },
+      "token",
+      undefined,
+      "builds",
+      { commitShas: [SHA] },
+    );
+  try {
+    await read("first");
+    expect(labelledBuildNamespaceCount()).toBeGreaterThan(0);
+    setSystemTime(new Date(Date.now() + 10 * 60_000));
+    await read("second");
+    expect(labelledBuildNamespaceCount()).toBe(1);
+  } finally {
+    setSystemTime();
+    globalThis.fetch = originalFetch;
+  }
 });
