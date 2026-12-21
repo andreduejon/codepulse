@@ -164,6 +164,11 @@ build's Git ref), else the branch the commit was made on.
   GitHub workflow, Jenkins job, OpenShift BuildConfig in its namespace, Sonar project, or Snyk's scans of the branch.
   A cancelled, queued, running or partial run fixes nothing, and neither does a Snyk scan past Stale after: that one
   reads `out of date`.
+- What came in since you last left the Dashboard (another view, another app, or quitting while it showed) is above a
+  line, `── since you last looked · 08:35 ──`, in the theme's main colour, and the count says how many: `61 events ·
+  3 new, 1 failed`. The line stays where it is while the Dashboard shows and moves on once you leave it. The time is
+  kept per repository beside the cache, so it outlasts a restart; the first time there is no line. `problems first`
+  isn't in time order, so it has no line, only the count.
 - Each provider has a badge in its color beside the event count. A click on it, or `:hide <provider>` and
   `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`, `sonar`), hides or shows that provider's events:
   they leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.

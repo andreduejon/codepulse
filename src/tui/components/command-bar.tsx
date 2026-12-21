@@ -136,7 +136,9 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
     if (!dashboard) return "";
     const shown = dashboard.eventCount();
     const total = dashboard.totalCount();
-    return `${shown === total ? total : `${shown} / ${total}`} ${total === 1 ? "event" : "events"}`;
+    const { count, failed } = dashboard.since();
+    const since = count === 0 ? "" : ` · ${count} new${failed > 0 ? `, ${failed} failed` : ""}`;
+    return `${shown === total ? total : `${shown} / ${total}`} ${total === 1 ? "event" : "events"}${since}`;
   };
   /** Where the bar puts what it shows, from the widths alone (command-bar-layout.ts). */
   const layout = createMemo(() => {

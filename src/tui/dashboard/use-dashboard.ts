@@ -5,6 +5,7 @@ import {
   dashboardFilterWords,
   dashboardRows,
   eventsInWindow,
+  eventsSince,
   isDashboardProblem,
   keepUnchangedRows,
   markFixed,
@@ -81,6 +82,8 @@ export interface DashboardState {
   pin: () => void;
   /** Enter: the selected event, for the caller to show, kept while newer ones arrive. */
   activate: () => DashboardEvent | null;
+  /** The events shown that came in since the Dashboard was last left (above its line), and how many of them failed. */
+  since: Accessor<{ count: number; failed: number }>;
   /** Reading the app's events for the first time: nothing to show yet. Re-reads don't count. */
   loading: Accessor<boolean>;
   reload: () => Promise<void>;
@@ -114,6 +117,8 @@ export function useDashboard(
     shownSources?: Accessor<ReadonlySet<EventSource>>;
     /** A provider's name as the Dashboard shows it, which the filter matches too. Its id without. */
     sourceName?: (source: EventSource) => string;
+    /** When the open app's Dashboard was last left: a line goes under what came in since. None without. */
+    seenAt?: Accessor<number | null>;
   }>,
 ): DashboardState {
   const settings = () => opts.settings?.() ?? DEFAULT_DASHBOARD_SETTINGS;
@@ -238,7 +243,10 @@ export function useDashboard(
   // A row read again unchanged stays the same row, so the view keeps it mounted.
   const rows = createMemo<DashboardRow[]>(previous => {
     if (!opts.active()) return previous;
-    return keepUnchangedRows(previous, dashboardRows(shown(), { problemsFirst: mode() === "problems first" }));
+    return keepUnchangedRows(
+      previous,
+      dashboardRows(shown(), { problemsFirst: mode() === "problems first", seenAt: opts.seenAt?.() }),
+    );
   }, []);
   const setMode = (next: DashboardMode) => {
     if (next !== mode()) opts.onSettingsChange?.({ ...settings(), mode: next });
@@ -293,6 +301,7 @@ export function useDashboard(
     filter,
     setFilter: (next: string) => setFilter(next.trim()),
     eventCount: () => shown().length,
+    since: () => eventsSince(shown(), opts.seenAt?.()),
     totalCount: () => all().length,
     allEvents: all,
     hidden,

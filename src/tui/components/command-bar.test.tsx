@@ -566,6 +566,7 @@ async function renderDashboardBar(
     mode,
     setMode,
     eventCount: () => (hidden().has("snyk") ? 20 : 23),
+    since: () => ({ count: 0, failed: 0 }),
     totalCount: () => 23,
   } as unknown as DashboardState;
   const d = await mountBar({

@@ -138,13 +138,21 @@ export function runEvents<T extends { id: string | number; updatedAt: string; he
 
 export type DashboardRow =
   /** The first row of a day: the date, so the times beside the events stay short. */
-  { kind: "date"; time: number } | { kind: "event"; event: DashboardEvent };
+  | { kind: "date"; time: number }
+  | { kind: "event"; event: DashboardEvent }
+  /** The line under what came in since the Dashboard was last left: the events above it are newer. */
+  | { kind: "seen"; time: number };
 
 export interface DashboardRowOptions {
   /** Each day's problems first, newest first, then the rest (the mode `problems first`). */
   problemsFirst?: boolean;
   /** Milliseconds to add to a UTC time to get local time, so days follow the local clock. */
   utcOffset?: (time: number) => number;
+  /**
+   * When the Dashboard was last left: a line goes under the events newer than that, when there are any. Not with
+   * `problemsFirst`, which isn't in time order.
+   */
+  seenAt?: number | null;
 }
 
 const DAY = 86_400_000;
@@ -297,11 +305,29 @@ export function dashboardRows(events: readonly DashboardEvent[], options: Dashbo
       : day;
     for (const event of ordered) rows.push({ kind: "event", event });
   }
+  const seenAt = options.seenAt;
+  if (seenAt == null || options.problemsFirst || !rows.some(row => row.kind === "event" && row.event.time > seenAt))
+    return rows;
+  const older = rows.findIndex(row => row.kind === "event" && row.event.time <= seenAt);
+  // Above the day an older event starts, when it starts one; at the end when every event is newer.
+  const at = older < 0 ? rows.length : rows[older - 1]?.kind === "date" ? older - 1 : older;
+  rows.splice(at, 0, { kind: "seen", time: seenAt });
   return rows;
 }
 
-/** Each row's identity: an event by its id, a date by its time. */
-const rowKey = (row: DashboardRow): string => (row.kind === "event" ? `event:${row.event.id}` : `date:${row.time}`);
+/** The events newer than `seenAt` (when the Dashboard was last left), and how many of them failed. */
+export function eventsSince(
+  events: readonly DashboardEvent[],
+  seenAt: number | null | undefined,
+): { count: number; failed: number } {
+  if (seenAt == null) return { count: 0, failed: 0 };
+  const newer = events.filter(event => event.time > seenAt);
+  return { count: newer.length, failed: newer.filter(event => event.status === "fail").length };
+}
+
+/** Each row's identity: an event by its id, a date or the line by its time. */
+const rowKey = (row: DashboardRow): string =>
+  row.kind === "event" ? `event:${row.event.id}` : `${row.kind}:${row.time}`;
 
 /** Each row's content, once per row: a row kept stays kept, so it is serialized only when it is new. */
 const contents = new WeakMap<DashboardRow, string>();

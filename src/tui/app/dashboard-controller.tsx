@@ -4,7 +4,7 @@
  * `r`, and showing an event's commit in its provider's view.
  */
 import { KeyEvent, parseKeypress, type ScrollBoxRenderable } from "@opentui/core";
-import { type Accessor, batch, createEffect, createMemo, createSignal, Show, untrack } from "solid-js";
+import { type Accessor, batch, createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { CommitInfo, ReadOptions } from "../../core/dashboard/load";
 import type { EventSource, ProviderView } from "../../core/provider-model";
@@ -34,6 +34,9 @@ export function useDashboardController(opts: {
   repoPath: Accessor<string>;
   /** Reads an app's Dashboard events (the root gives the app's Git and the provider caches). */
   loadEvents: (app: string, options: ReadOptions) => Promise<DashboardEvent[]>;
+  /** When an app's Dashboard was last left, and saving it: the "since you last looked" line. */
+  readSeen?: (app: string) => number | null;
+  writeSeen?: (app: string, time: number) => void;
   /** Calls back after each provider write to the caches; returns the function that stops it. */
   onCacheWrite: (listener: (repoPath: string) => void) => () => void;
   /** Opens an event's page in the browser. */
@@ -77,7 +80,19 @@ export function useDashboardController(opts: {
     state.providers.getVersion();
     return new Set(state.providers.getEnabledViews().filter((v): v is EventSource => v !== "dashboard"));
   });
+  /**
+   * Where the line goes: when the shown app's Dashboard was last left. Read as it shows (or shows another app), and
+   * saved as it is left: another view, another app, or quitting while it shows. So the line stays put while it shows.
+   */
+  const [seenAt, setSeenAt] = createSignal<number | null>(null);
+  createEffect(() => {
+    if (!dashboardShown()) return;
+    const path = dashboardApp().path;
+    setSeenAt(untrack(() => opts.readSeen?.(path) ?? null));
+    onCleanup(() => opts.writeSeen?.(path, Date.now()));
+  });
   const dashboard = useDashboard({
+    seenAt,
     app: dashboardApp,
     active: dashboardShown,
     live: heldDashboardEvents,

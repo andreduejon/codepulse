@@ -236,6 +236,24 @@ export function DashboardView(
                         </box>
                       )}
                     </Match>
+                    <Match when={row.kind === "seen" && row}>
+                      {seen => (
+                        // As a day's row, in the theme's main colour: what came in since the Dashboard was last left
+                        // is above it.
+                        <box flexDirection="row" flexGrow={1} minWidth={0}>
+                          <text flexShrink={0} wrapMode="none" fg={t().primary}>
+                            {`${"─".repeat(providerWidth() + branchWidth() + 3)} since you last looked · ${formatClock(seen().time)} `}
+                          </text>
+                          <box
+                            flexGrow={1}
+                            height={1}
+                            border={["top"]}
+                            borderStyle="single"
+                            borderColor={t().primary}
+                          />
+                        </box>
+                      )}
+                    </Match>
                     <Match when={row.kind === "event" && row}>
                       {eventRow => {
                         const colors = () => providerColors(t(), eventRow().event.source, modules);

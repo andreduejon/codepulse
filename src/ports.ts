@@ -7,6 +7,7 @@
 import { providerCacheStore } from "./adapters/cache/cache-store";
 import { DEFAULT_PROVIDER_CACHE_ROOT } from "./adapters/cache/sha-sqlite-cache";
 import * as dashboardLoad from "./adapters/dashboard/load";
+import * as dashboardSeen from "./adapters/dashboard/seen";
 import { gitCli } from "./adapters/git/git-cli";
 import { fileSettings } from "./adapters/settings/settings-file";
 import { terminalSystem } from "./adapters/system/system-port";
@@ -20,10 +21,17 @@ import { builtInProviders, type CacheOptions, type ProviderPlugin, providerSetOf
 export type { CacheOptions } from "./providers";
 
 /** The Dashboard's reads: Git through the app's Git port, and each provider's stored events (through the module, for
- * tests' spies). */
-export function terminalDashboard(git: GitPort, providers: ProviderSet, settings?: SettingsPort): DashboardReader {
+ * tests' spies), and when each app's Dashboard was last left, beside the cache. */
+export function terminalDashboard(
+  git: GitPort,
+  providers: ProviderSet,
+  settings?: SettingsPort,
+  cacheRoot: string = DEFAULT_PROVIDER_CACHE_ROOT,
+): DashboardReader {
   return {
     readEvents: (app, options) => dashboardLoad.loadAppEvents(app, options, providers, git, settings),
+    readSeen: app => dashboardSeen.readSeen(cacheRoot, app),
+    writeSeen: (app, time) => dashboardSeen.writeSeen(cacheRoot, app, time),
   };
 }
 
@@ -51,6 +59,7 @@ export function portsFrom(
       given.cacheStore ?? providerCacheStore(caches.cacheRoot ?? DEFAULT_PROVIDER_CACHE_ROOT, caches.registry),
     providers,
     system: given.system ?? terminalSystem(),
-    dashboard: given.dashboard ?? terminalDashboard(git, providers, settings),
+    dashboard:
+      given.dashboard ?? terminalDashboard(git, providers, settings, caches.cacheRoot ?? DEFAULT_PROVIDER_CACHE_ROOT),
   };
 }

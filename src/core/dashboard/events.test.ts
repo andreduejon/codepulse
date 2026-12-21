@@ -11,6 +11,7 @@ import {
   dashboardFilterWords,
   dashboardRows,
   eventsInWindow,
+  eventsSince,
   gitEvents,
   isDashboardProblem,
   keepUnchangedRows,
@@ -572,7 +573,47 @@ describe("dashboardRows", () => {
   });
 
   const ids = (rows: ReturnType<typeof dashboardRows>) =>
-    rows.map(row => (row.kind === "event" ? row.event.id : `date ${new Date(row.time).toISOString().slice(0, 10)}`));
+    rows.map(row =>
+      row.kind === "event"
+        ? row.event.id
+        : row.kind === "seen"
+          ? `seen ${new Date(row.time).toISOString().slice(11, 16)}`
+          : `date ${new Date(row.time).toISOString().slice(0, 10)}`,
+    );
+
+  test("a line under what came in since the Dashboard was last left: above the day an older event starts", () => {
+    const yesterday = { ...event("shop", 0), id: "yesterday", time: at("2026-03-01T15:00:00Z") };
+    const events = [event("shop", 52), event("shop", 12), event("shop", -40), yesterday];
+    const rows = (seenAt: number | null, problemsFirst = false) =>
+      ids(dashboardRows(events, { utcOffset: () => 0, seenAt, problemsFirst }));
+    expect(rows(at("2026-03-02T10:30:00Z"))).toEqual([
+      "date 2026-03-02",
+      "shop:git:52",
+      "seen 10:30",
+      "shop:git:12",
+      "shop:git:-40",
+      "date 2026-03-01",
+      "yesterday",
+    ]);
+    // Left yesterday evening: today's events are all newer, the line goes above yesterday's date.
+    expect(rows(at("2026-03-01T20:00:00Z")).slice(3)).toEqual([
+      "shop:git:-40",
+      "seen 20:00",
+      "date 2026-03-01",
+      "yesterday",
+    ]);
+    // Every event newer: the line at the end. None newer, never left, or problems first: no line.
+    expect(rows(at("2026-02-28T20:00:00Z")).at(-1)).toBe("seen 20:00");
+    for (const none of [rows(at("2026-03-02T11:00:00Z")), rows(null), rows(at("2026-03-02T10:30:00Z"), true)])
+      expect(none.some(id => id.startsWith("seen"))).toBe(false);
+  });
+
+  test("what came in since: how many events are newer, and how many of them failed", () => {
+    const failed = { ...event("shop", 30), id: "failed", status: "fail" as const };
+    const events = [event("shop", 52), failed, event("shop", -40)];
+    expect(eventsSince(events, at("2026-03-02T10:00:00Z"))).toEqual({ count: 2, failed: 1 });
+    expect(eventsSince(events, null)).toEqual({ count: 0, failed: 0 });
+  });
 
   test("newest first, a date row where a day starts, and nothing else between the events of a day", () => {
     const yesterday = { ...event("shop", 0), id: "yesterday", time: at("2026-03-01T15:00:00Z") };

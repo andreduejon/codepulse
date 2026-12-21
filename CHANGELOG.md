@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- The Dashboard draws a line under what came in since you last left it
+  (another view, another app, or quitting while it showed):
+  `── since you last looked · 08:35 ──`. The count says how many and how many
+  failed (`61 events · 3 new, 1 failed`). The time is kept per repository, so
+  it outlasts a restart.
 - Text dragged over with the mouse is copied as the mouse is let go: a
   commit's subject, its details, a provider's rows, a log. While dragged, the
   text keeps its colours on a background tinted toward the colour of

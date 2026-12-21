@@ -70,6 +70,10 @@ export interface ReadOptions {
 /** Reads an app's Dashboard events; the terminal app's reads Git and the provider caches. */
 export interface DashboardReader {
   readEvents: (app: string, options: ReadOptions) => Promise<DashboardEvent[]>;
+  /** When the app's Dashboard was last left (ms); null before the first time. Without it, no line is drawn. */
+  readSeen?: (app: string) => number | null;
+  /** The app's Dashboard was left at `time`. */
+  writeSeen?: (app: string, time: number) => void;
 }
 
 /** An event's commit hash as the side panel may ask Git about it: hex only, so it is never read as an option. */

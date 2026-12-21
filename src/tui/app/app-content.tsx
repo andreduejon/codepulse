@@ -223,6 +223,8 @@ export function AppContent(props: Readonly<AppContentProps>) {
     actions,
     repoPath: activeRepoPath,
     loadEvents: ports.dashboard.readEvents,
+    readSeen: ports.dashboard.readSeen,
+    writeSeen: ports.dashboard.writeSeen,
     openUrl: system.openUrl,
     onCacheWrite: cacheStore.onWrite,
     settings,

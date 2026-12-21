@@ -410,6 +410,20 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "dashboard-since-last-looked",
+    covers:
+      "what came in since the Dashboard was last left: a line under it and the count says how many, none the first time",
+    args: [
+      ...WIDE,
+      "--play",
+      [
+        'click:Dashboard wait:"events" absent:"since you last looked" tab',
+        // The world moves on while another view shows: the running work ends, a refresh reads it.
+        'later:20m advance click:Dashboard r wait:"3 new, 1 failed" shot:back',
+      ].join("\n"),
+    ],
+  },
+  {
     name: "dashboard-wide",
     covers: "the Dashboard with its side panel, the panel's keyboard, Show in provider",
     args: [
