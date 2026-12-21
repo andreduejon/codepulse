@@ -30,11 +30,14 @@ All notable changes to this project will be documented in this file.
   of what matches (typing narrows them all), then how many more typing finds
   (`3 more · type to find one`). It chooses the value the field holds, else
   the first it has, following it as the server's values come until ↑/↓ or a
-  click chooses; typing chooses the one it names whole, else the first match.
-  Enter puts the chosen value in the field to edit, Tab saves it. The chosen
-  value always shows: the wheel scrolling it away chooses one in view, on a
-  small screen the Menu's list covers its title and tabs rather than
-  shrinking, and scrolling the Menu closes it. Other repositories' values show
+  click chooses; typing chooses the one it names whole (also past the first
+  100), else the first match, but a whole address the list doesn't have is
+  kept as typed. Enter puts the chosen value in the field to edit, Tab saves
+  it, and one already listed says `Already listed`. The chosen value always
+  shows: the wheel scrolling it away chooses one in view (none, if only added
+  ones show), on a small screen the Menu's list covers its title and tabs
+  rather than shrinking, and the Menu's rows hold still while a field is
+  edited. Other repositories' values show
   under `Used by other repositories`. The Menu's provider fields
   offer what the other repositories use, as the guided setup's do, its footer
   says `↓ open list`, and under the list where the chosen value comes from
@@ -73,8 +76,9 @@ All notable changes to this project will be documented in this file.
   Snyk opens or on `:reload` (or the Dashboard's `r`), once a session, so its
   badge says what is known today. A scan runs `snyk test --all-projects`, and
   may run it again for the dependency graph: each can count towards your Snyk
-  test allowance. A queued rescan of a branch taken out of the setting, moved
-  or deleted doesn't run. Auto refresh and the graph's own settings never rescan, and other
+  test allowance. It waits for Git to read the branches, so a repository shown
+  again rescans the tips they point to now, and a queued rescan runs only if
+  its branch is still configured and the settings still ask for it. Auto refresh and the graph's own settings never rescan, and other
   commits only show as stale. A partial rescan keeps the last complete scan,
   and that commit's Vulnerabilities tab says so.
 
@@ -91,12 +95,24 @@ All notable changes to this project will be documented in this file.
 - `:reload` applies Page size, Show all branches, Auto refresh and Auto fetch
   as saved, and a Menu or Dashboard change writes only that setting. Before,
   Reload kept the old values and the next change wrote them over the file.
-- Two codepulse windows saving settings at once keep each other's changes.
-  Before, one could write over the other's.
+- Two codepulse windows saving settings at once keep each other's changes,
+  the guided setup's Save included. Before, one could write over the other's.
+  A settings file that is a link stays a link, a failed save says so in Debug
+  (and for the Dashboard's mode, on screen), not over the screen.
+- On Windows the command bar marks the open repository, and the cache screen
+  says which is current. Before, a path's case or slashes could hide it.
+- A `:reload` that ends after you switched repository leaves the new one's
+  providers alone.
+- A Snyk cache that can't be read starts no automatic scan.
 - `:reload` reloads every provider even when the graph can't be read, and Help
   says it does. Page size and Show all branches only read the graph again.
-- A Git command stopped at its time limit stops with everything it started,
-  and one still running when codepulse quits stops too (macOS, Linux).
+- A Git command stopped at its time limit stops with everything it started.
+  Quitting (`q`, Ctrl+C, the terminal closing) during a fetch stops it and
+  its ssh or https helper at once; a fast-forward under way finishes first.
+  Before, codepulse kept running until the fetch ended.
+- Fast-forward says "Could not list local branches. No branches were
+  fast-forwarded." when Git can't list them. Before, it said every branch was
+  up to date.
 - Fast-forward checks the worktrees again before moving each branch. Before, a
   branch checked out while it ran could still move.
 - A token or password in a remote's https address is no longer shown or
@@ -108,8 +124,10 @@ All notable changes to this project will be documented in this file.
   Before, the older could replace it.
 - Blame and the Dashboard's commit details work in SHA-256 repositories.
 - An OpenShift watch that hears nothing for 150 s (a VPN down, a laptop that
-  slept), or whose server never answers, starts again from where it was, alone.
-  Before, the views could show old data as live.
+  slept) starts again from where it was, alone; one whose server doesn't
+  answer within 15 s reads the list again. A followed log that doesn't start
+  within 15 s says the request timed out. Before, the views could show old
+  data as live, and a log could load forever.
 - Logs lose C1 terminal control characters too.
 - Help scrolls a page with pgup/pgdn.
 - The Dashboard keeps the branches it read for the last 10 repositories.

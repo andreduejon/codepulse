@@ -51,9 +51,11 @@ none. The other repositories' values outside this repository's group, or that
 the server didn't name, are under `Used by other repositories`. The value the field holds is chosen as the list opens,
 else its first; until ↑/↓ choose another, the first stays chosen as the
 server's values arrive above it, and typing chooses the value typed whole (a
-job's whole address or path), else the first match. The chosen value always
-shows: the wheel scrolling it away chooses the nearest one shown, and the wheel
-over the rows around the field closes the list. Enter puts the chosen value in
+job's whole address or path), else the first match. A whole address typed that
+the list doesn't have is kept as typed: Enter and Tab take it. The chosen value
+always shows: the wheel scrolling it away chooses the nearest one shown, or none
+when it shows none that can be chosen. The wheel over the rows around the field
+closes the list; over the Menu's rows it moves nothing while a field is edited. Enter puts the chosen value in
 the field to edit; Tab saves it. The
 Menu's provider fields have the same list, its footer saying `↓ open list`, and
 a muted line under it saying where the chosen value comes from. It shows 7
@@ -61,8 +63,10 @@ values at a time, its headers (bold, in the theme's accent) besides, as the
 screen has room: on a small screen the Menu's list covers its title and tabs
 first.
 A value already added (a job listed) is muted with `✓` at its right and can't
-be picked. The list holds the first 100 of what matches, a last line saying how
-many there are (`100 of 640 · type to narrow`): typing narrows all of them.
+be picked; typed whole, the Menu's footer says `Already listed`. The list holds
+the first 100 of what matches, the value typed whole among them, a last line
+saying how many there are (`100 of 640 · type to narrow`): typing narrows all of
+them.
 
 A provider's token comes from an environment variable or, where personal tokens
 aren't allowed, from a command that prints it (`gh auth token`, `oc whoami
@@ -196,7 +200,7 @@ build's Git ref), else the branch the commit was made on.
 | `→` / `l` | Give the event's provider tab the keyboard (wide layout); `←` on its first tab gives it back |
 | `o` | Open the run's or build's page in the browser |
 | `p` | Next mode: `most recent`, `problems first`, `problems only` |
-| `r` | Reload every provider (Snyk rescans stale branch tips) and read the events |
+| `r` | Read the events again, refresh every enabled provider, and recheck stale Snyk branch tips |
 | `/` | Filter the events: Enter applies, `esc` cancels, and `esc` again clears the filter |
 
 - While the Dashboard is shown, each provider fetches and auto refreshes as on its own tab. `f` and `:reload` fetch
@@ -218,7 +222,8 @@ build's Git ref), else the branch the commit was made on.
   how many: `61 events · 3 new, 1 failed`, the failed in the error colour; it drops that part only where it would
   hide or cut the open project's name in the command bar. Short of room, the line's dashes give way, never its time.
   The line stays where it is while the Dashboard shows (`:reload` too) and moves on once you leave it. The time is
-  kept per repository in the cache folder, so it outlasts a restart; the first time there is no line. `problems
+  kept per repository in the cache folder, so it outlasts a restart; the first time there is no line. Two windows on
+  the same repository share it: the newer of their newest events is kept. `problems
   first` isn't in time order, so it has no line, only the count.
 - Each provider has a badge in its color beside the event count. A click on it, or `:hide <provider>` and
   `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`, `sonar`), hides or shows that provider's events:
@@ -263,7 +268,7 @@ Theme controls and custom configuration are in the [theme guide](themes.md).
 | `:providers` | Open menu dialog on Providers tab |
 | `:pull` | Fetch and fast-forward |
 | `:quit` | Quit application |
-| `:reload` | Read the settings and the repository again, and reload every provider (Snyk rescans stale branch tips) |
+| `:reload` | Read the settings and Git history again, refresh the open provider (every enabled one on the Dashboard), and recheck stale Snyk branch tips |
 | `:repo` | Open menu dialog on Repository tab |
 | `:search` | Switch to search mode |
 | `:setup` | Open the guided setup |
@@ -337,7 +342,8 @@ out and back twice, then rests.
 A Git command that hangs says `still running` in Debug after 10 seconds and stops
 at a time limit, as a failure: 5 minutes for a fetch and for reading the history
 (`log`, `rev-list`, `blame`), 1 minute for the rest. What it started (an `ssh`, a credential
-helper) stops with it, and outside Windows so does a Git still running when codepulse quits.
+helper) stops with it. Quitting (`q`, Ctrl+C, the terminal closing) stops a fetch in progress, and what it
+started; a fast-forward already moving a branch finishes first, which is quick.
 Git never asks for a password, a passphrase or a new host's key over the app:
 such a fetch fails. Load the key into `ssh-agent` or use a credential helper,
 then fetch again. On Windows an ssh passphrase prompt can still appear.

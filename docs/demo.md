@@ -81,7 +81,7 @@ Steps are separated by spaces or new lines. Quote text with spaces: `wait:"full 
 
 The same play prints the same screens every run: the commits and the app's clock start at a fixed moment
 (2 March 2026, 09:30 UTC), and the clock stands still however long the run takes, so a slow machine shows the
-same ages. Only `sleep:` moves it, by exactly its time. Dates are shown in UTC, and long text in the selected row
+same ages. Only `sleep:` (by exactly its time) and `later:` move it. Dates are shown in UTC, and long text in the selected row
 stays still instead of scrolling sideways. So comparing before and after a change shows only what the change did:
 
 ```sh

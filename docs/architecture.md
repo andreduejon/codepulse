@@ -98,7 +98,7 @@ so a test's `spyOn` on such a function sees the app's calls.
 | `SettingsPort` | `core/settings/port.ts` | `adapters/settings/settings-file.ts` | hook parameters, `useSettings()` |
 | `CacheStorePort` | `core/cache-store.ts` | `adapters/cache/cache-store.ts` | hook parameters, `useCacheStore()` |
 | `SystemPort` | `core/system.ts` | `adapters/system/system-port.ts` | hook parameters, `useSystem()` |
-| `DashboardReader` | `core/dashboard/load.ts` | `src/ports.ts` over `adapters/dashboard/load.ts`, and `adapters/dashboard/seen.ts` for when the Dashboard was last left and the newest event it showed (`readSeen`, `writeSeen`: one file per repository in the cache folder's `dashboard-seen/`, named by a hash of its real path, replaced whole) | the Dashboard controller |
+| `DashboardReader` | `core/dashboard/load.ts` | `src/ports.ts` over `adapters/dashboard/load.ts`, and `adapters/dashboard/seen.ts` for when the Dashboard was last left and the newest event it showed (`readSeen`, `writeSeen`: one file per repository in the cache folder's `dashboard-seen/`, named by a hash of its real path, replaced whole under a lock that keeps the later of each time, `adapters/file-lock.ts`, which the settings file's writes take too) | the Dashboard controller |
 | the providers: their definitions and adapters (`ProviderSet`) | `core/provider-set.ts` | `src/providers.ts` | `state.providers.set`, `useProviderSet()` |
 | a provider's adapters (API, cache, token) | `core/<provider>/service.ts` | `adapters/<provider>/adapters.ts` | the provider's module |
 | the app's state, for a provider | `core/provider-ports.ts` | `tui/providers/shared/app-port.ts` | the provider's hook |
@@ -250,4 +250,5 @@ A few more are the process's, each kept small:
 - Each repository's Git folders (`folders`, `adapters/git/repo-watch.ts`) and its identity in the cache
   (`identities`, `adapters/cache/registry.ts`): the last `RECENT_APPS` repositories'; an older one's are read again.
 - The Git commands running (`runningGroups`, `adapters/git/repo-git.ts`), as process groups: what is still running
-  when the app exits is stopped.
+  when the process exits without stopping it (a fatal error) is stopped, outside Windows. Quitting doesn't rely on it:
+  the Git data service's `dispose` aborts a fetch (`core/git/data-service.ts`), and a fast-forward finishes first.
