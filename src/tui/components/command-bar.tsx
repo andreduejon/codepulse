@@ -434,7 +434,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                     <Show when={idx() > 0}>{space()}</Show>
                     <Badge
                       name={truncateCells(repoDisplayName(repo), layout().projectNameMax)}
-                      dimmed={repo.path !== props.currentRepo}
+                      dimmed={!isSameRepo(repo.path, props.currentRepo)}
                       color={t().accent}
                       noShrink
                       mouseEnabled={props.mouseEnabled}

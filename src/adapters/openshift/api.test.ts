@@ -12,11 +12,13 @@ import {
 } from "../../core/openshift/resources";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../core/openshift/types";
 import { linkWarningsToCommits } from "../../core/openshift/warnings";
+import { pause, waitFor } from "../../testing/wait";
 import {
   fetchOpenShiftEvents,
   fetchOpenShiftInventory,
   fetchOpenShiftResources,
   fetchOpenShiftWarnings,
+  followOpenShiftLog,
   labelledBuildNamespaceCount,
   listOpenShiftProjects,
   MAX_LIST_ITEMS,
@@ -1720,7 +1722,7 @@ describe("watchOpenShiftStream", () => {
     }
   });
 
-  test("a server that never starts its answer fails the watch at the silence limit instead of keeping it", async () => {
+  test("a server that never starts its answer fails the watch at the headers limit, well before the silence one", async () => {
     const server = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
     try {
       const started = performance.now();
@@ -1732,6 +1734,7 @@ describe("watchOpenShiftStream", () => {
           "7",
           new AbortController().signal,
           () => {},
+          60_000,
           100,
         ),
       ).rejects.toThrow(OPENSHIFT_BANNER.timeout);
@@ -1741,7 +1744,7 @@ describe("watchOpenShiftStream", () => {
     }
   });
 
-  test("a real connection quiet after its headers ends as quiet", async () => {
+  test("a real connection quiet after its headers ends as quiet at the silence limit, not the headers one", async () => {
     const server = Bun.serve({
       port: 0,
       fetch: () =>
@@ -1755,6 +1758,7 @@ describe("watchOpenShiftStream", () => {
     });
     try {
       const events: unknown[] = [];
+      const started = performance.now();
       const result = await watchOpenShiftStream(
         `http://127.0.0.1:${server.port}`,
         "token",
@@ -1762,12 +1766,67 @@ describe("watchOpenShiftStream", () => {
         "7",
         new AbortController().signal,
         event => events.push(event),
-        100,
+        300,
+        20,
       );
       expect(result).toBe("quiet");
       expect(events).toEqual([bookmark]);
+      expect(performance.now() - started).toBeGreaterThanOrEqual(250);
     } finally {
       server.stop(true);
+    }
+  });
+});
+
+describe("followOpenShiftLog", () => {
+  test("a server that never starts its answer fails the follow at the headers limit, not when the dialog closes", async () => {
+    const server = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+    try {
+      await expect(
+        followOpenShiftLog(`http://127.0.0.1:${server.port}/log`, "token", new AbortController().signal, () => {}, 100),
+      ).rejects.toThrow(OPENSHIFT_BANNER.timeout);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("a log quiet long after its headers stays followed until the dialog closes", async () => {
+    let send = (_text: string) => {};
+    const originalFetch = globalThis.fetch;
+    // Headers at once, then the body only when the test sends; an abort ends it, as a real connection's does.
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            send = text => controller.enqueue(new TextEncoder().encode(text));
+            init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason), { once: true });
+          },
+        }),
+      )) as unknown as typeof fetch;
+    try {
+      const ctrl = new AbortController();
+      const chunks: string[] = [];
+      let ended = false;
+      const following = followOpenShiftLog(
+        "https://api.example.com/log",
+        "token",
+        ctrl.signal,
+        text => chunks.push(text),
+        20,
+      ).finally(() => {
+        ended = true;
+      });
+      // Its headers, then nothing for many times the headers limit: still followed.
+      await waitFor(() => chunks.length > 0);
+      await pause(200);
+      expect(ended).toBe(false);
+      send("step 1\n");
+      await waitFor(() => chunks.includes("step 1\n"));
+      ctrl.abort();
+      await following;
+      expect(chunks).toEqual(["", "step 1\n"]);
+    } finally {
+      globalThis.fetch = originalFetch;
     }
   });
 });

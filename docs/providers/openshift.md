@@ -124,7 +124,10 @@ in full; they cannot be labeled.
 Live inventory lists Deployments, DeploymentConfigs, and Pods in the configured
 namespaces, then watches those kinds (`watch=true` from the list
 `resourceVersion`). A 410 Gone or one dropped stream ends the other watches too and
-lists again, so no kind stays stale behind the others. Leave the
+lists again, so no kind stays stale behind the others. After 150 seconds without
+data, a watch reconnects on its own from the last version it heard. An expired
+version or a dropped stream reads the whole list again, as does a watch whose
+answer doesn't start within 15 seconds. Leave the
 OpenShift view and the Dashboard to stop watches. Matching still prefers labels, then
 annotations, then digest / owner-chain:
 
@@ -151,7 +154,8 @@ that produced them.
 - Running Build logs and Pod logs use `?follow=true`. History then tail. Last
   1000 lines. Open at the bottom; stay pinned only if you are already at the
   bottom. When the stream closes the title shows `log ended`. Press `r` to
-  restart. They are not stored.
+  restart. A log that doesn't start within 15 seconds shows *OpenShift request
+  timed out.*; once started, it may stay quiet as long as it likes. They are not stored.
 - `c` cycles the view: log (Builds and Pods), JSON, and events (Pods, Builds,
   Deployments, DeploymentConfigs). Terminal Build JSON uses the cached object when
   present; otherwise JSON is a live snapshot. Leave the log view or close the

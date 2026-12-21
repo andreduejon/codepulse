@@ -177,10 +177,14 @@ export const fetchOpenShiftPodLog = (
 const WATCH_TIMEOUT_SECONDS = 300;
 /**
  * A watch with no event or bookmark for this long is taken as a connection lost without a word (a VPN that dropped, a
- * laptop that slept): ended as `quiet`, so it starts again from the last version it heard. A request whose answer
- * doesn't start within it fails.
+ * laptop that slept): ended as `quiet`, so it starts again from the last version it heard.
  */
 const WATCH_SILENCE_MS = 150_000;
+/**
+ * A watch or a followed log whose answer doesn't start within this fails: the cluster answers at once, even when the
+ * stream then stays quiet, so a connection that is gone is found soon, not after the silence limit.
+ */
+const STREAM_HEADERS_MS = 15_000;
 
 export async function watchOpenShiftStream(
   serverUrl: string,
@@ -190,6 +194,7 @@ export async function watchOpenShiftStream(
   signal: AbortSignal,
   onEvent: (event: OpenShiftWatchEvent) => void,
   silenceMs = WATCH_SILENCE_MS,
+  headersMs = STREAM_HEADERS_MS,
 ): Promise<OpenShiftWatchResult> {
   const url = openShiftApiUrl(
     serverUrl,
@@ -197,11 +202,16 @@ export async function watchOpenShiftStream(
   );
   let res: Response;
   try {
-    // Its timeout covers the wait for the answer to start, then each silence of its body.
     res = await fetchWithTimeout(
       url,
       { signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
-      { timeoutMs: silenceMs, attempts: 1, retryDelayMs: 0, timeoutMessage: OPENSHIFT_BANNER.timeout },
+      {
+        timeoutMs: silenceMs,
+        headersTimeoutMs: headersMs,
+        attempts: 1,
+        retryDelayMs: 0,
+        timeoutMessage: OPENSHIFT_BANNER.timeout,
+      },
     );
   } catch (err) {
     if (isAbortError(err, signal)) return "end";
@@ -247,8 +257,20 @@ export async function followOpenShiftLog(
   token: string,
   signal: AbortSignal,
   onChunk: (text: string) => void,
+  headersMs = STREAM_HEADERS_MS,
 ): Promise<void> {
-  const res = await fetch(url, { signal, headers: { Authorization: `Bearer ${token}`, Accept: "text/plain, */*" } });
+  // A log can be quiet for long (a build waiting on a step): only the wait for the answer to start has a limit.
+  const res = await fetchWithTimeout(
+    url,
+    { signal, headers: { Authorization: `Bearer ${token}`, Accept: "text/plain, */*" } },
+    {
+      timeoutMs: Number.POSITIVE_INFINITY,
+      headersTimeoutMs: headersMs,
+      attempts: 1,
+      retryDelayMs: 0,
+      timeoutMessage: OPENSHIFT_BANNER.timeout,
+    },
+  );
   if (!res.ok) await res.body?.cancel().catch(() => {});
   if (isOpenShiftAuthStatus(res.status)) throw new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired);
   if (!res.ok) throw new Error(`OpenShift log follow failed: ${res.status}`);

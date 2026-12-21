@@ -17,7 +17,7 @@ import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../keyboard/dispatcher";
 import { onClick } from "../utils/click";
 import { formatGraphDate } from "../utils/date";
-import { repoDisplayName } from "../utils/group-repos";
+import { isSameRepo, repoDisplayName } from "../utils/group-repos";
 import { duplicateNameDetails } from "../utils/project-selector-rows";
 import { scrollIndexedItemIntoView } from "../utils/scroll";
 import { cellWidth, middleTruncateCells } from "../utils/terminal-text";
@@ -374,7 +374,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                               {/* The name keeps its room: its muted detail is cut first. */}
                               <FitText selectable={false} fg={cursor() === index ? t().accent : t().foreground}>
                                 {width => {
-                                  const name = `${repoRow().label}${props.currentRepo === repoRow().repo.repoPath ? " (current)" : ""}`;
+                                  const name = `${repoRow().label}${props.currentRepo && isSameRepo(props.currentRepo, repoRow().repo.repoPath) ? " (current)" : ""}`;
                                   const detail = nameDetails().get(repoRow().repo.repoPath);
                                   const room = width - cellWidth(name);
                                   if (width > 0 && room <= 0) return cutTo(name, width);
