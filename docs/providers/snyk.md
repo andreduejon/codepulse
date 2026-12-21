@@ -95,8 +95,9 @@ A partial scan shows a notice under **Vulnerabilities** naming the projects that
 failed (**Partial scan · N projects failed**). It does not replace an existing
 complete snapshot, unless you rescan the commit yourself (**Rescan commit**): then
 it is stored, so its failed projects stay visible. When an automatic scan comes back
-partial and a complete snapshot exists, the Snyk tabs show **Partial scan** with
-*Kept last complete snapshot.* Fix the project or environment problem, then scan again. Technical
+partial and a complete snapshot exists, that commit's **Vulnerabilities** tab shows
+**Partial rescan** with *Kept the last complete scan for this commit.* until a scan
+of it succeeds. Fix the project or environment problem, then scan again. Technical
 details appear in Debug.
 
 ## Display
@@ -140,7 +141,7 @@ settings file) scans a configured branch's tip again once its scan is stale:
 when codepulse opens, and when it reloads (`:reload`, Menu → Reload, `r` on the
 Dashboard). Each stale scan is asked for once, so a reload while the new scan is
 fresh, or after a rescan that failed, costs nothing. With `main` and `dev`
-configured that is at most two Snyk tests a week. Auto refresh never rescans,
+configured and **Stale after** at `7d`, that is at most two Snyk tests a week. Auto refresh never rescans,
 not even when a branch moves to a commit with a stale scan: that waits for the
 next reload. Older commits and other branches only show as stale. The old scan
 shows until the new one is in, and a complete one stays when the new one comes

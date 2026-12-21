@@ -157,6 +157,13 @@ export function createSnykService(ports: SnykServicePorts) {
    * open, and the scan it brings is asked again only once it is stale in its turn.
    */
   const staleRescansAsked = new Set<string>();
+  /**
+   * The configured tips whose cached scan is being read, and whether a stale one is scanned again once read:
+   * codepulse opening, or a reload while it read.
+   */
+  const tipReads = new Map<string, boolean>();
+  /** The commits whose stale rescan came back partial: they keep their complete scan, and their tab says so. */
+  const keptComplete = new Set<string>();
   const cacheProbeAttempted = new Set<string>();
   const queue: ScanQueueEntry[] = [];
   const queuedBySHA = new Map<string, ScanQueueEntry>();
@@ -260,6 +267,8 @@ export function createSnykService(ports: SnykServicePorts) {
     autoScanAttempted.clear();
     branchesRead = false;
     staleRescansAsked.clear();
+    tipReads.clear();
+    keptComplete.clear();
     clearBackgroundError();
     failedInSight = null;
     toolMissing = false;
@@ -339,6 +348,7 @@ export function createSnykService(ports: SnykServicePorts) {
         if (ofWorkingTree) workingTreeBasis = basis;
         if (failedOutOfSight?.sha === entry.sha) clearBackgroundError();
         if (failedInSight?.sha === entry.sha) failedInSight = null;
+        if (keptComplete.delete(entry.sha)) ports.onResultsChange();
         if (ran) setToolMissing(false);
         app.noteSuccess();
         // Coverage gaps (failed or skipped projects) show in the Dependencies tab, not the banner.
@@ -359,14 +369,20 @@ export function createSnykService(ports: SnykServicePorts) {
         const message = error instanceof Error ? error.message : String(error);
         // Snyk refused the token: a command's is forgotten, so the next scan runs the command again.
         if (failureOf(error) === "auth") ports.token.refused(ports.config());
-        // A partial rescan kept the complete snapshot: Snyk still works, so it's a warning for the tab notice.
+        // A partial rescan kept the complete scan: Snyk still works, so the commit's tab notice says so, not the status.
         const partial = failureOf(error) === "partial";
         if (failureOf(error) === "tool") setToolMissing(true);
         // A partial rescan ran the tool: it is there.
         else if (partial) setToolMissing(false);
-        app.setStatus(partial ? providerWarning(message) : providerError(message));
-        if (!partial && app.view() !== "snyk") setFailedOutOfSight({ sha: entry.sha, message });
-        else if (!partial) failedInSight = { sha: entry.sha, message };
+        if (partial) {
+          keptComplete.add(entry.sha);
+          ports.onResultsChange();
+          if (queue.length === 0) app.setStatus(settledStatus());
+        } else {
+          app.setStatus(providerError(message));
+          if (app.view() !== "snyk") setFailedOutOfSight({ sha: entry.sha, message });
+          else failedInSight = { sha: entry.sha, message };
+        }
       }
     } finally {
       entry.resolve(controller.signal.aborted || entry.epoch !== epoch ? null : scanResult);
@@ -455,17 +471,22 @@ export function createSnykService(ports: SnykServicePorts) {
     const settings = ports.config();
     // Only the tips codepulse opens on have a stale scan scanned again: a branch that moves to one waits for a reload.
     const opening = !branchesRead;
-    if (repoPath && branches.length > 0) branchesRead = true;
-    if (!repoPath || !isAvailable() || settings.autoScanBranches.length === 0) return;
+    if (!repoPath || !isAvailable()) return;
+    // Without a token the branches don't count as read: the first read with one is Snyk opening.
+    if (branches.length > 0) branchesRead = true;
+    if (settings.autoScanBranches.length === 0) return;
     const expectedEpoch = epoch;
     for (const sha of collectSnykAutoScanTips(branches, settings.autoScanBranches)) {
       if (autoScanAttempted.has(sha)) continue;
       autoScanAttempted.add(sha);
+      tipReads.set(sha, opening || tipReads.get(sha) === true);
       void ports.readCache(repoPath, sha, { maxCachedScans: settings.maxCachedScans }).then(cached => {
         if (!current(expectedEpoch, repoPath)) return;
+        const checkStale = tipReads.get(sha) === true;
+        tipReads.delete(sha);
         if (cached) {
           mergeResult(cached, expectedEpoch);
-          if (opening) rescanIfStale(sha, cached);
+          if (checkStale) rescanIfStale(sha, cached);
           return;
         }
         // A scan that failed isn't asked again on the next branch change: each would cost a test of the quota, and
@@ -500,12 +521,16 @@ export function createSnykService(ports: SnykServicePorts) {
     for (const sha of collectSnykAutoScanTips(branches, settings.autoScanBranches)) {
       const scan = results.get(sha);
       if (scan) rescanIfStale(sha, scan);
+      // Its cached scan is still being read: checked once it is in.
+      else if (tipReads.has(sha)) tipReads.set(sha, true);
     }
   }
 
   return {
     /** A commit's scan, or null. Not reactive: the adapter makes it so. */
     getCommitData: (sha: string) => results.get(sha.toLowerCase()) ?? null,
+    /** Whether a commit's stale rescan came back partial and its complete scan was kept. Not reactive. */
+    keptComplete: (sha: string) => keptComplete.has(sha.toLowerCase()),
     /** Whether a commit is being scanned or waits for it. Not reactive: the adapter makes it so. */
     isScanning: (sha: string) => scanningSHAs.has(sha.toLowerCase()),
     /** How many commits scan or wait. */

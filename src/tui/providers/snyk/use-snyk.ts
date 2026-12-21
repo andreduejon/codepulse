@@ -25,6 +25,8 @@ export const DEFAULT_SNYK_PROVIDER_CONFIG: SnykProviderConfig = snykProvider.set
 
 export interface UseSnykResult {
   getCommitData: (sha: string) => SnykScanResult | null;
+  /** Whether a commit's stale rescan came back partial, so it keeps its last complete scan. */
+  keptComplete: (sha: string) => boolean;
   /** What a commit's badge shows: its scan, or what the cache keeps of it until a tab reads the scan. */
   getSummary: (sha: string) => SnykScanSummary | null;
   isScanning: (sha: string) => boolean;
@@ -213,6 +215,10 @@ export function useSnyk(opts: {
     getCommitData: sha => {
       resultsVersion();
       return service.getCommitData(sha);
+    },
+    keptComplete: sha => {
+      resultsVersion();
+      return service.keptComplete(sha);
     },
     getSummary: sha => {
       resultsVersion();

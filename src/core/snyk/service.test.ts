@@ -540,4 +540,72 @@ describe("Rescan stale", () => {
       [moved, true],
     ]);
   });
+
+  test("a reload while a moved tip's cached scan is still being read rescans it once read", async () => {
+    const clock = { now: scannedAt + 8 * DAY };
+    const h = opened(clock);
+    const moved = "d".repeat(40);
+    let read!: (scan: SnykScanResult) => void;
+    h.readCache.mockImplementation((async (_repo: string, sha: string) =>
+      sha === SHA
+        ? { ...result(), scannedAt: new Date(clock.now).toISOString() }
+        : new Promise<SnykScanResult>(resolve => {
+            read = resolve;
+          })) as never);
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    const movedTo = [{ name: "main", isRemote: false, lastCommitHash: moved }];
+    h.service.autoScanTips("/repo", movedTo);
+    h.service.rescanStaleTips("/repo", movedTo);
+    read({ ...result(), sha: moved });
+    await settleSoon();
+    expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([[moved, true]]);
+  });
+
+  test("a stale rescan that comes back partial keeps the complete scan for that commit only", async () => {
+    const other = "d".repeat(40);
+    const both = [...branches, { name: "dev", isRemote: false, lastCommitHash: other }];
+    const partial = new ProviderError(SNYK_BANNER.partialRescan, "partial");
+    for (const partialSHA of [SHA, other]) {
+      const clock = { now: scannedAt + 8 * DAY };
+      const h = opened(clock, { autoScanBranches: ["main", "dev"] });
+      h.readCache.mockImplementation((async (_repo: string, sha: string) => ({ ...result(), sha })) as never);
+      h.service.autoScanTips("/repo", both);
+      await settleSoon();
+      for (const sha of [SHA, other]) {
+        if (sha === partialSHA) h.fail(partial);
+        else h.finish({ ...result(), sha, scannedAt: new Date(clock.now).toISOString() });
+        await settleSoon();
+      }
+      expect(h.scan).toHaveBeenCalledTimes(2);
+      expect(h.service.keptComplete(partialSHA)).toBe(true);
+      expect(h.service.keptComplete(partialSHA === SHA ? other : SHA)).toBe(false);
+      expect(h.app.status.kind).toBe("idle");
+      // A scan of it that succeeds takes the notice away.
+      const manual = h.service.scanCommit(partialSHA, true);
+      await settleSoon();
+      h.finish({ ...result(), sha: partialSHA, scannedAt: new Date(clock.now).toISOString() });
+      await manual;
+      expect(h.service.keptComplete(partialSHA)).toBe(false);
+    }
+  });
+
+  test("branches read before the token is set don't count: the first read with one rescans a stale tip", async () => {
+    const token = { set: false };
+    const h = harness(
+      "snyk",
+      { ...fixedTokens(), isSet: () => token.set },
+      {
+        config: { autoScanBranches: ["main"] },
+        now: () => scannedAt + 8 * DAY,
+      },
+    );
+    h.readCache.mockImplementation((async () => result()) as never);
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    token.set = true;
+    h.service.autoScanTips("/repo", [...branches]);
+    await settleSoon();
+    expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([[SHA, true]]);
+  });
 });
