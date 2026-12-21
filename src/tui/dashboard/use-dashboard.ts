@@ -2,6 +2,7 @@ import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untra
 import {
   type DashboardEvent,
   type DashboardRow,
+  type DashboardSeen,
   dashboardFilterWords,
   dashboardRows,
   eventsInWindow,
@@ -20,7 +21,6 @@ import {
   nextDashboardMode,
 } from "../../core/dashboard-settings";
 import type { EventSource } from "../../core/provider-model";
-import { RECENT_APPS } from "../constants";
 import { clockNow } from "../utils/clock";
 
 /**
@@ -29,7 +29,7 @@ import { clockNow } from "../utils/clock";
  */
 const coarseNow = () => clockNow("coarse");
 
-import { rememberRecent } from "../utils/recent";
+import { RECENT_APPS, rememberRecent } from "../../core/recent";
 
 export interface DashboardApp {
   path: string;
@@ -118,7 +118,7 @@ export function useDashboard(
     /** A provider's name as the Dashboard shows it, which the filter matches too. Its id without. */
     sourceName?: (source: EventSource) => string;
     /** When the open app's Dashboard was last left: a line goes under what came in since. None without. */
-    seenAt?: Accessor<number | null>;
+    seen?: Accessor<DashboardSeen | null>;
   }>,
 ): DashboardState {
   const settings = () => opts.settings?.() ?? DEFAULT_DASHBOARD_SETTINGS;
@@ -245,7 +245,7 @@ export function useDashboard(
     if (!opts.active()) return previous;
     return keepUnchangedRows(
       previous,
-      dashboardRows(shown(), { problemsFirst: mode() === "problems first", seenAt: opts.seenAt?.() }),
+      dashboardRows(shown(), { problemsFirst: mode() === "problems first", seen: opts.seen?.() }),
     );
   }, []);
   const setMode = (next: DashboardMode) => {
@@ -291,7 +291,7 @@ export function useDashboard(
     if (selectedKey() === null) select(cursor());
   };
   /** Counted once for what shows and when it was last left: the command bar reads it at each draw. */
-  const newSince = createMemo(() => eventsSince(shown(), opts.seenAt?.()));
+  const newSince = createMemo(() => eventsSince(shown(), opts.seen?.()));
 
   return {
     app: opts.app,

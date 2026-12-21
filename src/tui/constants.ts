@@ -81,12 +81,6 @@ export const MS_TO_LABEL: Record<number, string> = {
   60000: "60s",
 };
 
-/**
- * How many apps keep what was read for them once you leave them (their graph and their Dashboard events), so coming
- * back shows them at once. An older one reads again.
- */
-export const RECENT_APPS = 10;
-
 /** A badge's name is cut at this many columns, ending in `…`: a longer one shows whole in its tooltip. */
 export const BADGE_NAME_MAX = 30;
 /** At most this many badges of a kind show in a graph row; the others go into a `+N` badge with a tooltip. */

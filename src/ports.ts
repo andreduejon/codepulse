@@ -1,7 +1,7 @@
 /**
  * The composition root's one place for the adapters: the ports the terminal app runs on, built from the Git command
- * line, the user's settings file, the providers' SQLite cache, and each provider's HTTP client, scanner and token. startupProps builds them and registers them
- * (context/ports.ts) for a component rendered without them.
+ * line, the user's settings file, the providers' SQLite cache, and each provider's HTTP client, scanner and token. startupProps builds them and hands
+ * them to the app; it registers none (only a test's preload and the bench's worker do, context/ports.ts).
  */
 
 import { providerCacheStore } from "./adapters/cache/cache-store";
@@ -21,7 +21,7 @@ import { builtInProviders, type CacheOptions, type ProviderPlugin, providerSetOf
 export type { CacheOptions } from "./providers";
 
 /** The Dashboard's reads: Git through the app's Git port, and each provider's stored events (through the module, for
- * tests' spies), and when each app's Dashboard was last left, beside the cache. */
+ * tests' spies), and when each app's Dashboard was last left, in the cache folder. */
 export function terminalDashboard(
   git: GitPort,
   providers: ProviderSet,
@@ -31,7 +31,7 @@ export function terminalDashboard(
   return {
     readEvents: (app, options) => dashboardLoad.loadAppEvents(app, options, providers, git, settings),
     readSeen: app => dashboardSeen.readSeen(cacheRoot, app),
-    writeSeen: (app, time) => dashboardSeen.writeSeen(cacheRoot, app, time),
+    writeSeen: (app, seen) => dashboardSeen.writeSeen(cacheRoot, app, seen),
   };
 }
 

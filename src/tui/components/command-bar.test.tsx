@@ -682,10 +682,15 @@ test("on the Dashboard, the count says what came in since it was last left, the 
       const row = d.rows().find(line => line.includes("events")) ?? "";
       expect(row).toMatch(/shop-web\s.*Sonar {3}filter {3}23 events · 3 new, 1 failed\s*$/);
       expect(d.spanAt(d.rows().indexOf(row), "1 failed")?.fg).toEqual(rgba(t.error));
-      // Narrow, it would take the projects' room: the count alone.
+      // Narrow, it stays where it leaves the open project whole, though the filter moves down beside the providers.
       d.resize(90, 12);
       await d.flush();
-      expect(d.frame()).toMatch(/most recent {3}problems first {3}problems only\s+filter {3}23 events\s/);
+      expect(d.frame()).toMatch(/most recent {3}problems first {3}problems only\s+23 events · 3 new, 1 failed\s/);
+      expect(d.frame()).toMatch(/\bshop\s+shop-web\s.*filter\s/);
+      // Narrower, it would hide the open project: the count alone.
+      d.resize(78, 12);
+      await d.flush();
+      expect(d.frame()).toMatch(/problems only\s+filter {3}23 events\s/);
       expect(d.frame()).not.toContain("new");
       expect(d.frame()).toMatch(/\bshop\b/);
     },

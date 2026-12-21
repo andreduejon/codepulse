@@ -1,23 +1,69 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeFolder } from "../../testing/remove-folder";
 import { readSeen, writeSeen } from "./seen";
 
+const seen = (time: number) => ({ newest: time - 1, left: time });
+
 test("when each repository's Dashboard was last left is kept per repository, and nothing before the first time", async () => {
   const root = mkdtempSync(join(tmpdir(), "codepulse-seen-"));
   try {
     expect(readSeen(root, "/repo/shop")).toBeNull();
-    writeSeen(root, "/repo/shop", 1000);
-    writeSeen(root, "/repo/web", 2000);
-    writeSeen(root, "/repo/shop", 3000);
-    expect(readSeen(root, "/repo/shop")).toBe(3000);
-    expect(readSeen(root, "/repo/web")).toBe(2000);
+    writeSeen(root, "/repo/shop", seen(1000));
+    writeSeen(root, "/repo/web", seen(2000));
+    writeSeen(root, "/repo/shop", seen(3000));
+    expect(readSeen(root, "/repo/shop")).toEqual(seen(3000));
+    expect(readSeen(root, "/repo/web")).toEqual(seen(2000));
+    // A file of its own each, in the cache folder's `dashboard-seen`, readable by the user only.
+    const files = readdirSync(join(root, "dashboard-seen"));
+    expect(files).toHaveLength(2);
+    if (process.platform !== "win32")
+      expect(statSync(join(root, "dashboard-seen", files[0] ?? "")).mode & 0o777).toBe(0o600);
+    // A file it can't read is no time.
+    writeFileSync(join(root, "dashboard-seen", files[0] ?? ""), "{ not json");
+    writeFileSync(join(root, "dashboard-seen", files[1] ?? ""), '{ "left": 5 }');
+    expect([readSeen(root, "/repo/shop"), readSeen(root, "/repo/web")]).toEqual([null, null]);
     // A folder it can't write to (a file is in its way) only costs the line.
     writeFileSync(join(root, "file"), "");
-    expect(() => writeSeen(join(root, "file", "cache"), "/repo/shop", 1)).not.toThrow();
+    expect(() => writeSeen(join(root, "file", "cache"), "/repo/shop", seen(1))).not.toThrow();
     expect(readSeen(join(root, "file", "cache"), "/repo/shop")).toBeNull();
+  } finally {
+    await removeFolder(root);
+  }
+});
+
+test("a repository opened through a link is the same repository", async () => {
+  const root = mkdtempSync(join(tmpdir(), "codepulse-seen-"));
+  try {
+    const repo = join(root, "shop");
+    const link = join(root, "link");
+    mkdirSync(repo);
+    symlinkSync(repo, link, process.platform === "win32" ? "junction" : "dir");
+    writeSeen(join(root, "cache"), link, seen(1000));
+    expect(readSeen(join(root, "cache"), repo)).toEqual(seen(1000));
+  } finally {
+    await removeFolder(root);
+  }
+});
+
+test("two windows leaving their Dashboards at once lose none of each other's times", async () => {
+  const root = mkdtempSync(join(tmpdir(), "codepulse-seen-"));
+  try {
+    const writer = (name: string) =>
+      Bun.spawn(
+        [
+          process.execPath,
+          "-e",
+          `const { writeSeen } = await import(${JSON.stringify(join(import.meta.dir, "seen.ts"))});
+           for (let i = 0; i < 50; i++) writeSeen(${JSON.stringify(root)}, "/repo/${name}-" + i, { newest: i, left: i });`,
+        ],
+        { stdout: "ignore", stderr: "inherit" },
+      ).exited;
+    expect(await Promise.all([writer("a"), writer("b")])).toEqual([0, 0]);
+    for (const name of ["a", "b"])
+      for (let i = 0; i < 50; i++) expect(readSeen(root, `/repo/${name}-${i}`)).toEqual({ newest: i, left: i });
   } finally {
     await removeFolder(root);
   }

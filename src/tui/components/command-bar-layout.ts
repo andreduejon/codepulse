@@ -55,7 +55,7 @@ export interface CommandBarLayout {
   window: { start: number; size: number };
   /** The longest a project's name may be: one alone on its row is cut to leave its arrows room. */
   projectNameMax: number;
-  /** The count shows its `since`: it gives way first, so it shows only where it takes no one else's room. */
+  /** The count shows its `since`: it gives way only where it would hide the open project's name, or cut it more. */
   sinceShown: boolean;
 }
 
@@ -68,14 +68,17 @@ export function commandBarLayout(input: CommandBarLayoutInput): CommandBarLayout
   const without = layoutOf(input);
   if (!input.since) return { ...without, sinceShown: false };
   const whole = layoutOf({ ...input, count: input.count + input.since });
-  // Where the count's since would move the count or the filter, or take the projects' room (fewer, or a name cut).
-  const costs =
-    whole.countBesideModes !== without.countBesideModes ||
-    whole.filterBesideModes !== without.filterBesideModes ||
-    whole.filterShort !== without.filterShort ||
-    whole.window.size !== without.window.size ||
-    whole.projectNameMax !== without.projectNameMax;
-  return costs ? { ...without, sinceShown: false } : { ...whole, sinceShown: true };
+  // It gives way only to the open project's name: where with it the name is hidden or cut, and without it more shows.
+  const name = cellWidth(input.projects[input.current] ?? "");
+  const shown = (layout: Omit<CommandBarLayout, "sinceShown">) => {
+    const { start, size } = layout.window;
+    return input.current < start || input.current >= start + size ? 0 : Math.min(name, layout.projectNameMax);
+  };
+  const gives =
+    input.current >= 0 &&
+    shown(whole) < name &&
+    (shown(whole) < shown(without) || whole.projectRoom < without.projectRoom);
+  return gives ? { ...without, sinceShown: false } : { ...whole, sinceShown: true };
 }
 
 function layoutOf(input: CommandBarLayoutInput): Omit<CommandBarLayout, "sinceShown"> {

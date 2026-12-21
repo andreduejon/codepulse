@@ -58,7 +58,7 @@ describe("the command bar's layout", () => {
     expect(whole.filterLabel).toBe("filter · fail");
   });
 
-  test("on the Dashboard, what came in since gives way first: it shows only where it takes no one's room", () => {
+  test("on the Dashboard, what came in since gives way only to the open project's name: where it would hide or cut it", () => {
     const dashboard = {
       dashboard: true,
       providers: ["Git", "GitHub", "Jenkins", "OpenShift", "Snyk", "Sonar"],
@@ -69,7 +69,11 @@ describe("the command bar's layout", () => {
       current: 1,
     };
     expect(commandBarLayout(input({ ...dashboard, width: 160 })).sinceShown).toBe(true);
-    // A 90-column screen (80 inside the bar): with it the count leaves the modes' row and the projects go.
+    // 200 columns with the side panel open (136 inside the bar): it takes another project's room, and stays.
+    const panel = commandBarLayout(input({ ...dashboard, width: 136 }));
+    expect(panel.sinceShown).toBe(true);
+    expect(panel.window).toEqual({ start: 1, size: 2 });
+    // A 90-column screen (80 inside the bar): with it the count leaves the modes' row and the open project goes.
     const short = commandBarLayout(input({ ...dashboard, width: 80 }));
     expect(short.sinceShown).toBe(false);
     expect(short).toEqual({ ...commandBarLayout(input({ ...dashboard, width: 80, since: "" })), sinceShown: false });

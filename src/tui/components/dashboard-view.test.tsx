@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { TextAttributes } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import { createRoot, createSignal } from "solid-js";
-import type { DashboardEvent } from "../../core/dashboard/events";
+import type { DashboardEvent, DashboardSeen } from "../../core/dashboard/events";
 import type { DashboardSettings } from "../../core/dashboard-settings";
 import { testRender } from "../../testing/render";
 import { rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
@@ -12,7 +12,7 @@ import { useDashboard } from "../dashboard/use-dashboard";
 import { getColorForColumn } from "../graph/render";
 import * as dates from "../utils/date";
 import { hoverFill } from "../utils/hover-fill";
-import { DashboardView, seenLabel } from "./dashboard-view";
+import { DashboardView, seenLabel, seenLine } from "./dashboard-view";
 import { HoverTipHost } from "./hover-tip";
 
 const NOW = new Date(2026, 2, 2, 11, 0).getTime();
@@ -34,6 +34,7 @@ async function mountDashboard(
     tips?: boolean;
     settings?: DashboardSettings;
     now?: () => number;
+    seen?: DashboardSeen;
     props?: Omit<Parameters<typeof DashboardView>[0], "dashboard" | "now">;
   } = {},
 ) {
@@ -54,6 +55,7 @@ async function mountDashboard(
         : {}),
       now,
       load,
+      ...(opts.seen ? { seen: () => opts.seen ?? null } : {}),
     }),
   );
   const themeState = createThemeState();
@@ -635,4 +637,20 @@ test("the line says when the Dashboard was last left: the time today, the weekda
   expect(seenLabel(new Date(2026, 2, 1, 16, 40).getTime(), NOW)).toBe("Sun 16:40");
   expect(seenLabel(new Date(2026, 1, 24, 9, 5).getTime(), NOW)).toBe("Tue 09:05");
   expect(seenLabel(new Date(2026, 1, 23, 9, 5).getTime(), NOW)).toBe("Mon, 23 Feb 09:05");
+});
+
+test("the line's label shows whole where the room is short: the dashes before it give way", async () => {
+  const left = new Date(2026, 1, 20, 9, 30).getTime();
+  const events = [
+    ev({ id: "new", source: "github-actions", status: "fail", text: "CI #812 failed", branch: "main" }),
+    ev({ id: "old", source: "git", time: left - 60_000, text: "fix(cart): round totals", branch: "main" }),
+  ];
+  for (const width of [80, 60]) {
+    await withSetup(await mountDashboard(events, { width, seen: { newest: left, left } }), async d => {
+      expect(d.rows()[d.lineIndex("new since")]).toContain("↑ new since you last looked · Fri, 20 Feb 09:30 ");
+    });
+  }
+  expect(seenLine(10, " label ", 0)).toBe("────────── label ");
+  expect(seenLine(10, " label ", 12)).toBe("───── label ");
+  expect(seenLine(10, " label ", 4)).toBe(" la…");
 });

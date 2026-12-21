@@ -36,6 +36,15 @@ export function seenLabel(time: number, now: number = clockNow("day")): string {
 }
 
 /**
+ * The line's text in `width` columns: `dashes` of them before the label where there is room, fewer where there isn't,
+ * so the label shows whole; cut only where it alone is wider. Whole before the room is measured (0).
+ */
+export function seenLine(dashes: number, label: string, width: number): string {
+  const room = width <= 0 ? dashes : Math.max(0, Math.min(dashes, width - label.length));
+  return cutTo(`${"─".repeat(room)}${label}`, width);
+}
+
+/**
  * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
  * the provider, the branch, what happened, then its commit and time. On the selected row the provider is its tab's
  * badge
@@ -246,22 +255,26 @@ export function DashboardView(
                       )}
                     </Match>
                     <Match when={row.kind === "seen" && row}>
-                      {seen => (
+                      {seen => {
+                        const dashes = () => providerWidth() + branchWidth() + 3;
+                        const label = () => ` ↑ new since you last looked · ${seenLabel(seen().time, props.now?.())} `;
                         // As a day's row, in the theme's main colour: what came in since the Dashboard was last left
-                        // is above it.
-                        <box flexDirection="row" flexGrow={1} minWidth={0}>
-                          <text flexShrink={0} wrapMode="none" fg={t().primary}>
-                            {`${"─".repeat(providerWidth() + branchWidth() + 3)} ↑ new since you last looked · ${seenLabel(seen().time, props.now?.())} `}
-                          </text>
-                          <box
-                            flexGrow={1}
-                            height={1}
-                            border={["top"]}
-                            borderStyle="single"
-                            borderColor={t().primary}
-                          />
-                        </box>
-                      )}
+                        // is above it. Short of room, the dashes before the label give way, never the label.
+                        return (
+                          <box flexDirection="row" flexGrow={1} minWidth={0}>
+                            <FitText fg={t().primary} grow={false} fullWidth={dashes() + label().length}>
+                              {width => seenLine(dashes(), label(), width)}
+                            </FitText>
+                            <box
+                              flexGrow={1}
+                              height={1}
+                              border={["top"]}
+                              borderStyle="single"
+                              borderColor={t().primary}
+                            />
+                          </box>
+                        );
+                      }}
                     </Match>
                     <Match when={row.kind === "event" && row}>
                       {eventRow => {

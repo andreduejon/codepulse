@@ -18,6 +18,7 @@ import {
   markFixed,
   matchesDashboardFilter,
   mergeEvents,
+  seenOnLeaving,
 } from "./events";
 
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
@@ -585,7 +586,13 @@ describe("dashboardRows", () => {
     const yesterday = { ...event("shop", 0), id: "yesterday", time: at("2026-03-01T15:00:00Z") };
     const events = [event("shop", 52), event("shop", 12), event("shop", -40), yesterday];
     const rows = (seenAt: number | null, problemsFirst = false) =>
-      ids(dashboardRows(events, { utcOffset: () => 0, seenAt, problemsFirst }));
+      ids(
+        dashboardRows(events, {
+          utcOffset: () => 0,
+          seen: seenAt === null ? null : { newest: seenAt, left: seenAt },
+          problemsFirst,
+        }),
+      );
     expect(rows(at("2026-03-02T10:30:00Z"))).toEqual([
       "date 2026-03-02",
       "shop:git:52",
@@ -611,8 +618,27 @@ describe("dashboardRows", () => {
   test("what came in since: how many events are newer, and how many of them failed", () => {
     const failed = { ...event("shop", 30), id: "failed", status: "fail" as const };
     const events = [event("shop", 52), failed, event("shop", -40)];
-    expect(eventsSince(events, at("2026-03-02T10:00:00Z"))).toEqual({ count: 2, failed: 1 });
+    const time = at("2026-03-02T10:00:00Z");
+    expect(eventsSince(events, { newest: time, left: time })).toEqual({ count: 2, failed: 1 });
     expect(eventsSince(events, null)).toEqual({ count: 0, failed: 0 });
+  });
+
+  test("new is newer than the newest event shown on leaving, not than the leaving: one read after it still counts", () => {
+    // Shown: an event at 09:40. Left at 09:50. The refresh after it reads a build that failed at 09:49.
+    const shown = { ...event("shop", 0), id: "shown", time: at("2026-03-02T09:40:00Z") };
+    const late = { ...event("shop", 0), id: "late", status: "fail" as const, time: at("2026-03-02T09:49:00Z") };
+    const seen = seenOnLeaving([shown], at("2026-03-02T09:50:00Z"));
+    expect(seen).toEqual({ newest: shown.time, left: at("2026-03-02T09:50:00Z") });
+    expect(eventsSince([late, shown], seen)).toEqual({ count: 1, failed: 1 });
+    // The line says when it was left, under the late one.
+    expect(ids(dashboardRows([late, shown], { utcOffset: () => 0, seen }))).toEqual([
+      "date 2026-03-02",
+      "late",
+      "seen 09:50",
+      "shown",
+    ]);
+    // Nothing shown: the leaving's time.
+    expect(seenOnLeaving([], 5)).toEqual({ newest: 5, left: 5 });
   });
 
   test("newest first, a date row where a day starts, and nothing else between the events of a day", () => {

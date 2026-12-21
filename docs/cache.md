@@ -16,6 +16,13 @@ These files consume additional disk space but are not separate rows in the UI.
 SQLite manages them. Do not delete them while Codepulse is running. The recent
 changes file is cut back to 4 MB once its changes are in the database.
 
+Beside the database, the `dashboard-seen` folder keeps when each repository's
+Dashboard was last left, for its "since you last looked" line: one small JSON
+file per repository (`<sha256 of its real path>.json`), readable by you only,
+replaced whole on each write so two running instances never lose each other's.
+Deleting the folder only removes the lines until the Dashboards are left again.
+Cache eviction leaves it alone.
+
 Each snapshot and log is stored compressed (zstd) with a checksum: a Snyk scan
 takes about a seventh (npm) to a twenty-fifth (Maven) of its size, and one
 damaged on disk reads as missing, so it is fetched or scanned again. The small
